@@ -61,6 +61,18 @@ router.post('/', async (req, res) => {
     });
     res.json(r);
   } catch (e) {
+    // 23505 = `shop_project_code_idx` (project_id, drawing_code) đã có bản ghi đó.
+    // Đo 2026-10-03: tạo trùng `drawing_code` trả **500 "Internal error"** vì Postgres
+    // ném unique violation và `e.status` không có. 500 là câu trả lời sai: nó nói "lỗi
+    // hệ thống, thử lại", trong khi nguyên nhân là người dùng nhập mã đã tồn tại và chỉ
+    // cần sửa lại mã. Chuẩn 409 đã dùng ở `routes/payment.js:54,109,429`.
+    if (String(e.code) === '23505') {
+      return res.status(409).json({
+        error: `drawing_code đã tồn tại trong dự án: ${drawing_code}`,
+        code: 'DUPLICATE_DRAWING_CODE',
+        field: 'drawing_code',
+      });
+    }
     res.status(e.status || 500).json(errorBody(e));
   }
 });
@@ -152,6 +164,14 @@ router.patch('/:id', async (req, res) => {
     });
     res.json(result);
   } catch (e) {
+    // Đổi `drawing_code` sang mã đã có ở hồ sơ khác cũng dính `shop_project_code_idx`.
+    if (String(e.code) === '23505') {
+      return res.status(409).json({
+        error: 'drawing_code đã tồn tại ở hồ sơ khác trong dự án',
+        code: 'DUPLICATE_DRAWING_CODE',
+        field: 'drawing_code',
+      });
+    }
     res.status(e.status || 500).json(errorBody(e));
   }
 });
