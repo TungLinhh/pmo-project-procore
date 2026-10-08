@@ -1,11 +1,12 @@
-import assert from 'node:assert/strict';import {spawnSync,execFileSync} from 'node:child_process';import {mkdirSync,writeFileSync,rmSync,cpSync,symlinkSync,mkdtempSync} from 'node:fs';import {resolve} from 'node:path';import pg from 'pg';import {scratch} from './support/scratch.mjs';
+import assert from 'node:assert/strict';import {spawnSync,execFileSync} from 'node:child_process';import {mkdirSync,writeFileSync,rmSync,cpSync,symlinkSync,mkdtempSync,readdirSync} from 'node:fs';import {resolve} from 'node:path';import {orderedMigrationFiles} from '../../backend/src/db/migrate.js';import pg from 'pg';import {scratch} from './support/scratch.mjs';
 const root=resolve(process.argv.find(a=>a.startsWith('--root='))?.slice(7)||'.'),label=process.argv.find(a=>a.startsWith('--label='))?.slice(8)||'after';
 // Build the pre-history migration fixture from checked-in source, without a lost /tmp checkout.
 const old=mkdtempSync('/tmp/pmo-prehistory-');
 for(const path of ['backend/src','backend/scripts','backend/drizzle'])cpSync(resolve(path),`${old}/${path}`,{recursive:true});
 cpSync(resolve('backend/package.json'),`${old}/backend/package.json`);
 symlinkSync(resolve('node_modules'),`${old}/node_modules`);
-rmSync(`${old}/backend/drizzle/9999az_phase2_history.sql`);
+const ordered=orderedMigrationFiles(readdirSync(`${old}/backend/drizzle`).filter(f=>f.endsWith('.sql')));
+for(const file of ordered.slice(ordered.indexOf('9999az_phase2_history.sql')))rmSync(`${old}/backend/drizzle/${file}`);
 const s=await scratch({root:old,demo:true,port:3375,prefix:'upgrade'}).catch(e=>{rmSync(old,{recursive:true,force:true});throw e;});const results=[];const run=async(id,fn)=>{try{await fn();results.push({id,status:'PASS'});}catch(e){results.push({id,status:'FAIL',error:e.message});}console.log(JSON.stringify(results.at(-1)));};
 const dump=`/tmp/${s.name}.dump`,restored=`${s.name}_restore`;const admin=new pg.Client({host:'/tmp',port:5433,user:process.env.USER,database:'postgres'});await admin.connect();
 try{

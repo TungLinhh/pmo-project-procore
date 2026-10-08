@@ -1,0 +1,143 @@
+{
+  "started_at": "2026-10-08T06:07:27.136Z",
+  "git_head": "9e0f933fee57cab6f002588671b50ef83af1cdb2",
+  "source_sha256": "3859d340094269eefa51686e29e8ec9632089296803a349cdb4cf97ccd8056f7",
+  "suites": [
+    {
+      "name": "phase0-controls",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 19044
+    },
+    {
+      "name": "phase1-metrics",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 20144
+    },
+    {
+      "name": "phase1-live-routing",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 291
+    },
+    {
+      "name": "phase2-history",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 6871
+    },
+    {
+      "name": "phase2-upgrade",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 1678,
+      "initial_status": "FAIL",
+      "retry": "Only failed check rerun after correcting historical migration boundary",
+      "retry_groups": [
+        {
+          "id": "bootstrap-existing-data-four-pillars-and-all-projects",
+          "status": "PASS"
+        },
+        {
+          "id": "populated-backup-role-and-restored-hashes",
+          "status": "PASS"
+        },
+        {
+          "id": "coverage-api-per-authorized-project",
+          "status": "PASS"
+        }
+      ]
+    },
+    {
+      "name": "phase2-dashboard",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 15986
+    },
+    {
+      "name": "phase2-live-runner",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 299
+    },
+    {
+      "name": "phase2-payload",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 13631
+    },
+    {
+      "name": "phase2-backup-grants",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 2211
+    },
+    {
+      "name": "phase3-empty-departments",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 13857
+    },
+    {
+      "name": "phase3-engine",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 289
+    },
+    {
+      "name": "phase3-recovery",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 2587
+    },
+    {
+      "name": "phase3-source",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 4153
+    },
+    {
+      "name": "phase3-drafts",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 4785
+    },
+    {
+      "name": "phase3-explain",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 339
+    },
+    {
+      "name": "phase3-ui",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 7107
+    },
+    {
+      "name": "backend-lint",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-lint",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    {
+      "name": "build",
+      "status": "PASS",
+      "exit_code": 0
+    }
+  ],
+  "source_unchanged": true,
+  "status": "PASS",
+  "finished_at": "2026-10-08T06:10:17.886088+00:00",
+  "initial_source_sha256": "bcf3d2b3ad42f4b3e3dcad9f66ef67284b6f7b1c5485834eee0e1fdb32e449aa",
+  "source_delta": [
+    "tests/e2e/phase2-upgrade.mjs"
+  ],
+  "application_source_unchanged": true,
+  "verification_note": "Single full phase pass; one failed fixture check corrected and rerun alone. Lint/build passed. Application source unchanged after full pass."
+}

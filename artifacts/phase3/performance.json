@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "dataset": "SYNTHETIC_COMPLETE_864_CHAIN",
+  "activities": 864,
+  "planner_and_recovery_ms": 30.422129,
+  "target_ms": 3000,
+  "real_data": "UNAVAILABLE: 161 missing durations; no approved calendar; no activity-to-department mapping"
+}

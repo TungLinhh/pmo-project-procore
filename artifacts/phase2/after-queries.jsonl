@@ -1,556 +1,556 @@
-{"sql":"SELECT 1 AS ok LIMIT 1","ms":1.513883000000078,"rows":1}
-{"sql":"SELECT u.*, t.code AS tenant_code, t.name AS tenant_name\n     FROM users u JOIN tenants t ON t.id = u.tenant_id\n     WHERE u.email = $1 ORDER BY u.tenant_id","ms":3.8914629999999306,"rows":1}
-{"sql":"SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = 'id' LIMIT 1","ms":6.154333000000179,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.9001399999999649,"rows":0}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7431120000001101,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5965650000000551,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.9702409999999873,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.502601999999797,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4831540000000132,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4636040000000321,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.615257000000156,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4129609999999957,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4604899999999361,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.41253499999993437,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4669829999998001,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4304509999999482,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.42016400000011345,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5050119999998515,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.534729999999854,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3839629999999943,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5125620000001163,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.41368899999997666,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4536669999999958,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3879429999999502,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.398729000000003,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4001509999998234,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6718009999999595,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4222869999998693,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4995089999999891,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42287800000008247,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.48888799999986077,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4681380000001809,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4292319999999563,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5621849999999995,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5686299999999846,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.47064099999988684,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.47939500000006774,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.45395299999995586,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4551259999998365,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3643210000000181,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.38921800000002804,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4298229999999421,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5139140000001134,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5020110000000386,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4653950000001714,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35786499999994703,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4114830000000893,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3524810000001253,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.39276300000005904,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.34379100000001017,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4646379999999226,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.45774900000014895,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4837910000001102,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3585120000000188,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4050550000001749,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35832700000014484,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.36251100000004044,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.32891399999994064,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6010069999999814,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.38005699999985154,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4181590000000597,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.44994500000007065,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.43394999999986794,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35457799999994677,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.3861419999998361,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35286900000005517,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4761630000000423,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4862559999999121,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5239900000001398,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4252889999997933,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.40814000000000306,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3471349999999802,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6674060000000281,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3479569999999512,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.42176999999992404,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4502310000000307,"rows":1}
-{"sql":"SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=$1 AND project_id=$2 LIMIT 1","ms":4.9527700000001005,"rows":1}
-{"sql":"SELECT set_config('app.current_tenant',$1,true)","ms":0.3465249999999287,"rows":1}
-{"sql":"SELECT * FROM projects WHERE id=$1 AND tenant_id=$2","ms":0.5477410000000873,"rows":1}
-{"sql":"SELECT * FROM project_metric_policies WHERE project_id=$1 AND tenant_id=$2","ms":0.5576689999998052,"rows":0}
-{"sql":"SELECT t.* FROM construction_schedule_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":13.972577000000001,"rows":864}
-{"sql":"SELECT t.* FROM work_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":10.941318000000138,"rows":864}
-{"sql":"SELECT * FROM activity_metric_inputs WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":1.0175239999998666,"rows":0}
-{"sql":"SELECT t.* FROM schedule_links t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":0.9405050000000301,"rows":0}
-{"sql":"SELECT id,holiday_date FROM site_holidays WHERE tenant_id IS NULL OR tenant_id=$1 ORDER BY id","ms":0.6827169999999114,"rows":20}
-{"sql":"SELECT dw.*,dr.report_date FROM daily_work_items dw JOIN daily_reports dr ON dr.id=dw.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.status IN ('SUBMITTED','REVIEW','APPROVED') ORDER BY dr.report_date,dw.id","ms":2.5098789999999553,"rows":0}
-{"sql":"SELECT dm.*,dr.project_id,dr.report_date::text AS report_date FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 ORDER BY dr.report_date,dm.id","ms":1.8149450000000797,"rows":0}
-{"sql":"SELECT * FROM manpower_plans WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":0.8538829999999962,"rows":0}
-{"sql":"SELECT * FROM issues WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":0.8878950000000714,"rows":0}
-{"sql":"SELECT t.* FROM shop_drawings t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":4.201189000000113,"rows":200}
-{"sql":"SELECT t.* FROM materials t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":3.324957999999924,"rows":203}
-{"sql":"SELECT t.* FROM contracts t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":1.6353469999999106,"rows":77}
-{"sql":"SELECT pay.* FROM payments pay JOIN projects p ON p.id=pay.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND pay.status='PAID' AND pay.paid_at::date<=$3 ORDER BY pay.id","ms":1.107488000000103,"rows":4}
-{"sql":"SELECT pr.* FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id JOIN projects p ON p.id=c.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY pr.id","ms":8.223409000000174,"rows":248}
-{"sql":"SELECT * FROM departments WHERE tenant_id=$1 ORDER BY id","ms":0.720735999999988,"rows":4}
-{"sql":"SELECT id,operation AS action,source_table,source_key,content_hash,recorded_at AS created_at,\n      CASE WHEN source_table='construction_schedule_items' THEN 'schedule_item' ELSE source_table END AS resource_type,\n      CASE WHEN source_key ~ '^[0-9]+$' THEN source_key::integer ELSE NULL END AS resource_id,true AS history_event\n      FROM project_history_events WHERE project_id=$1 AND tenant_id=$2 AND operation<>'BOOTSTRAP' AND source_table=ANY($3::text[]) AND recorded_at >= $4::date AND recorded_at <= $5::timestamptz ORDER BY recorded_at,id","ms":36.45377600000006,"rows":7333}
-{"sql":"SELECT dr.id,dr.notes,dr.report_date FROM daily_reports dr JOIN projects p ON p.id=dr.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.notes IS NOT NULL ORDER BY dr.report_date DESC,dr.id DESC LIMIT 12","ms":1.404894000000013,"rows":0}
-{"sql":"SELECT DISTINCT ON(source_table,source_key) source_table,source_key,id AS revision,content_hash,schema_version FROM project_history_events WHERE project_id=$1 AND tenant_id=$2 AND source_table=ANY($3::text[]) ORDER BY source_table,source_key,id DESC","ms":4.69687399999998,"rows":1609}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.7454210000000785,"rows":0}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7158409999999549,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4214469999999437,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.47922899999980473,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35130899999990106,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.41103900000007343,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3474300000000312,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6056150000001708,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.34417099999996026,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.41064299999993636,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3377700000000914,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.40102900000010777,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35727399999996123,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.3601929999999811,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3347880000001169,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4390760000001137,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4454570000000331,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5000529999999799,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3586410000000342,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.3989970000000085,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3132060000000365,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.3616790000000947,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.41584100000000035,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4572129999999106,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.371949000000086,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4381060000000616,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42704299999991235,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.49622999999996864,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.36437599999999293,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.3735830000000533,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42782800000009047,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4760149999999612,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.43953800000008414,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4367489999999634,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5221980000001167,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5111909999998261,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4054989999999634,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.38488699999993514,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3587710000001607,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4909659999998439,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4602700000000368,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.527370000000019,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35045100000002094,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.41049500000008265,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4225739999999405,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4643700000001445,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42765299999996387,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5260579999999209,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.34810399999992114,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4022010000001046,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.37659400000006826,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.40661599999998543,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3428399999997964,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.3553349999999682,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3580419999998412,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.461812000000009,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3509950000000117,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.40118600000005245,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3359980000000178,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.3970209999999952,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.34788300000013805,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.3837499999999636,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.343550999999934,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.44261299999993753,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3395340000001852,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.3958669999999529,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3664449999998851,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.3689839999999549,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3372349999999642,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.42842799999993986,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.34930499999995845,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.41177799999991294,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4285489999999754,"rows":1}
-{"sql":"SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=$1 AND project_id=$2 LIMIT 1","ms":4.490468999999848,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.850112000000081,"rows":0}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6571309999999357,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42597200000000157,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5378140000000258,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6428040000000692,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5499019999999746,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4834399999999732,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6132250000000568,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.40702200000009725,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.47814800000014657,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.48838900000009744,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.518226999999797,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.40566499999999905,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4322979999999461,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4103099999999813,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.624121999999943,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.40586800000005496,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.7677879999998822,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5751870000001418,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5220140000001265,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4066810000001624,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.42700600000011946,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.38742600000000493,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5226600000000872,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.405460999999832,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4679069999999683,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.358752000000095,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4379310000001624,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.36886500000014166,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4772339999999531,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3595460000001367,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.45928200000003017,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.504624000000149,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5199539999998706,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3514099999999871,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.41736599999990176,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.34859400000004825,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.36723800000004303,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.45994599999994534,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.518154000000095,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3471720000000005,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4107899999999063,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.41946200000006684,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4573059999997895,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3517059999999219,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.34096599999998034,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.39384399999994457,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4842240000000402,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3686330000000453,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.42712600000004386,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.349322999999913,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4216590000000906,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4991010000001097,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.44284399999992274,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3610510000000886,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5073489999999765,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.44910600000002887,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4974770000001172,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3803609999999935,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4494560000000547,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3716530000001512,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.42014500000004773,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.40808500000002823,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5368630000000394,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.41327400000000125,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.45020399999998517,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.49445700000001125,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.40884200000004967,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3792160000000422,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5448419999997896,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4299890000002051,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4565210000000661,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5734869999998864,"rows":1}
-{"sql":"SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=$1 AND project_id=$2 LIMIT 1","ms":4.564116000000013,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":3.5120069999998123,"rows":0}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.8673389999999017,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.6586839999999938,"rows":0}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.5432490000002872,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.9744840000003023,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.369654999999966,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.605430999999953,"rows":0}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.4320120000002134,"rows":0}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":3.118525000000318,"rows":0}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.987412999999833,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":3.7790259999997033,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.225379999999859,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":3.111934999999903,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":3.6089959999999337,"rows":0}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.918373999999858,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":3.9537390000000414,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":4.4630779999997685,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":5.450906000000032,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":5.952546999999868,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.9236869999999726,"rows":0}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":2.5510239999998703,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.301191999999901,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.3956539999999222,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.1210819999996602,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.0006650000000263,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.2413689999998496,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.132492000000184,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.977730999999949,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.6067050000001473,"rows":0}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.4840730000000804,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":3.438556999999946,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.228697999999895,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.5184150000000045,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.7338819999999942,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.5020170000002508,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.8217919999997321,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.4784389999999803,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.7806279999999788,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.3828230000003714,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.1384250000000975,"rows":1}
-{"sql":"SELECT * FROM projects WHERE tenant_id = $1 AND status != 'CLOSED' ORDER BY id","ms":4.301174999999603,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":2.809991000000082,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.9393650000001799,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":3.071538000000146,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.9626399999997375,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.5983420000002297,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.1726940000003196,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.6332499999998618,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.011185000000296,"rows":0}
-{"sql":"SELECT plan, feature_flags FROM tenants WHERE id = $1 LIMIT 1","ms":11.151514000000134,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":9.978447999999844,"rows":0}
-{"sql":"SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = 'id' LIMIT 1","ms":24.331975000000057,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.895748999999796,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.780573000000004,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.8238099999998667,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.021850000000086,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.2085579999998117,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.1120999999998276,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.6037830000000213,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 LIMIT 1","ms":4.918073000000277,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.165153999999802,"rows":1}
-{"sql":"SELECT zone_id, COUNT(*) as count FROM materials WHERE project_id = $1 GROUP BY zone_id ORDER BY count DESC","ms":5.892589999999927,"rows":14}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.8998489999999038,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.4024739999999838,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.4445200000000114,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.8725650000001224,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 AND status = 'APPROVED' LIMIT 1","ms":5.8455119999998715,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 AND status IN ('APPROVED', 'CLOSED') LIMIT 1","ms":4.362926999999672,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 LIMIT 1","ms":4.7468730000000505,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.1294000000002598,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":3.065082000000075,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 LIMIT 1","ms":4.087545999999747,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.1526740000003883,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":4.982072000000244,"rows":1}
-{"sql":"SELECT csi.*, z.code AS zone_code, wi.code AS work_item_code FROM construction_schedule_items csi\n         LEFT JOIN zones z ON z.id = csi.zone_id\n         LEFT JOIN work_items wi ON wi.id = csi.work_item_id\n         WHERE csi.project_id = $1 ORDER BY csi.plan_start_date LIMIT $2","ms":32.83819799999992,"rows":864}
-{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 AND procurement_status IN ('DELIVERED', 'ACCEPTED') LIMIT 1","ms":22.237604999999803,"rows":1}
-{"sql":"SELECT * FROM payments WHERE project_id = $1 ORDER BY id DESC","ms":26.486178999999993,"rows":4}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":21.118942999999945,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 LIMIT 1","ms":21.658742000000075,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.8031769999997778,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 AND (COALESCE(progress_pct, 0) >= 1 OR status = $2) LIMIT 1","ms":23.5841089999999,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM daily_reports WHERE project_id = $1 AND report_date >= CURRENT_DATE - INTERVAL '7 days' LIMIT 1","ms":5.187433999999939,"rows":1}
-{"sql":"SELECT sd.*, z.code AS zone_code, wi.code AS work_item_code FROM shop_drawings sd\n         LEFT JOIN zones z ON z.id = sd.zone_id\n         LEFT JOIN work_items wi ON wi.id = sd.work_item_id\n         WHERE sd.project_id = $1 ORDER BY sd.id DESC LIMIT $2","ms":37.11234400000012,"rows":200}
-{"sql":"SELECT m.*, z.code AS zone_code, wi.code AS work_item_code FROM materials m\n         LEFT JOIN zones z ON z.id = m.zone_id\n         LEFT JOIN work_items wi ON wi.id = m.work_item_id\n         WHERE m.project_id = $1 ORDER BY m.id LIMIT $2","ms":37.97694799999999,"rows":203}
-{"sql":"SELECT COALESCE(SUM(dm.headcount), 0) AS c FROM daily_manpower dm\n       JOIN daily_reports dr ON dr.id = dm.daily_report_id\n       WHERE dr.project_id = $1 AND dr.report_date >= CURRENT_DATE - INTERVAL '7 days'\n         AND COALESCE(dm.kind, 'labor') = 'labor' LIMIT 1","ms":17.75110900000027,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":11.001640999999836,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":11.169786999999815,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":11.186725999999908,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":11.19507399999975,"rows":1}
-{"sql":"SELECT pr.*, i.contract_id, c.contract_no FROM payment_requests pr\n         JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n         WHERE c.project_id = $1 ORDER BY pr.due_date ASC LIMIT $2","ms":46.72742100000005,"rows":200}
-{"sql":"SELECT * FROM pillar_gate_configs WHERE tenant_id = $1 AND project_id IN (0, $2)","ms":4.569766999999956,"rows":0}
-{"sql":"SELECT planned_submit_date, actual_submit_date FROM shop_drawings WHERE project_id = $1","ms":5.245251999999709,"rows":200}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.300960000000032,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.1247450000000754,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.4344420000002174,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.7598890000003848,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.9916639999996733,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.33028000000013,"rows":1}
-{"sql":"SELECT submitted_date, approved_date FROM material_submittals WHERE project_id = $1","ms":4.3739080000000286,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.407807999999932,"rows":1}
-{"sql":"SELECT due_date, paid_at, paid_amount, amount FROM payments WHERE project_id = $1","ms":3.157818000000134,"rows":4}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.6003630000000157,"rows":1}
-{"sql":"SELECT plan_end_date, actual_end_date, progress_pct, status FROM construction_schedule_items WHERE project_id = $1","ms":7.51407700000027,"rows":864}
-{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 AND status IN ('APPROVED', 'CLOSED') LIMIT 1","ms":4.596031000000039,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 LIMIT 1","ms":4.459401999999955,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 LIMIT 1","ms":17.441937000000053,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 LIMIT 1","ms":8.27979600000026,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 LIMIT 1","ms":7.535632000000078,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 AND status = 'APPROVED' LIMIT 1","ms":7.513690000000224,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":11.747709000000214,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":11.157016999999996,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 AND pr.status = 'PAID' LIMIT 1","ms":33.81671499999993,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.090132000000267,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.9745769999999538,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.1240329999995993,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.2231589999996686,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.2581390000000283,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 AND procurement_status IN ('DELIVERED', 'ACCEPTED') LIMIT 1","ms":6.928445999999894,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":3.948019999999815,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":4.010262000000239,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 LIMIT 1","ms":8.022072000000207,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM daily_reports WHERE project_id = $1 AND report_date >= CURRENT_DATE - INTERVAL '7 days' LIMIT 1","ms":6.512824999999793,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 AND (COALESCE(progress_pct, 0) >= 1 OR status = $2) LIMIT 1","ms":7.754521999999724,"rows":1}
-{"sql":"SELECT * FROM health_thresholds WHERE tenant_id = $1 AND project_id IN (0, $2)","ms":2.5068300000002637,"rows":0}
-{"sql":"SELECT * FROM manpower_plans WHERE project_id=$1 ORDER BY week_start,id","ms":2.5273409999999785,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.6733720000001995,"rows":1}
-{"sql":"SELECT COALESCE(SUM(dm.headcount), 0) AS c FROM daily_manpower dm\n       JOIN daily_reports dr ON dr.id = dm.daily_report_id\n       WHERE dr.project_id = $1 AND dr.report_date >= CURRENT_DATE - INTERVAL '7 days'\n         AND COALESCE(dm.kind, 'labor') = 'labor' LIMIT 1","ms":9.705617000000075,"rows":1}
-{"sql":"SELECT status, COUNT(*) AS c FROM qa_inspections WHERE project_id = $1 GROUP BY status","ms":2.654117999999926,"rows":0}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.418177999999898,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.984559999999874,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":3.2175670000001446,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":4.549367000000075,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.870473999999831,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.9010229999998955,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.9883460000000923,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":3.77503999999999,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.085034000000178,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.8457660000003671,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.4644839999996293,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.5858479999997144,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.5949820000000727,"rows":1}
-{"sql":"SELECT dm.*,dr.project_id,dr.report_date::text AS report_date,\n    date_trunc('week',dr.report_date)::date::text AS week_start\n    FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id WHERE dr.project_id=$1 ORDER BY dr.report_date,dm.id","ms":7.142973999999867,"rows":0}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":2.7735280000001694,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 AND pr.status = 'PAID' LIMIT 1","ms":23.44037299999991,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 LIMIT 1","ms":25.67961800000012,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.963629999999739,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.3804549999999836,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.9978630000000521,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":2.1428530000002866,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.148356999999578,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.4038409999998294,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.6191869999997834,"rows":1}
-{"sql":"SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2","ms":2.950959000000239,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.6739929999998822,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.7187830000002577,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.520411999999851,"rows":1}
-{"sql":"SELECT * FROM projects WHERE tenant_id = $1 AND status != 'CLOSED' ORDER BY id","ms":2.6150079999997615,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM materials\n       WHERE project_id = $1 AND procurement_status NOT IN ('DELIVERED', 'ACCEPTED') AND COALESCE(expected_delivery_at, created_at::date) < CURRENT_DATE - INTERVAL '30 days' LIMIT 1","ms":6.9416409999998905,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.0475029999997787,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":4.478422000000137,"rows":0}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.000301000000036,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7599700000000666,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.6504650000001675,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 AND pr.status != 'PAID'\n         AND pr.due_date IS NOT NULL AND pr.due_date < CURRENT_DATE LIMIT 1","ms":20.977706000000126,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.8462039999999433,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.0649899999998524,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.053096000000096,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.6775050000001102,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.4514750000003005,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.2825229999998555,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.8565349999998944,"rows":1}
-{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items\n     WHERE project_id = $1 AND COALESCE(progress_pct, 0) < 1\n       AND plan_end_date IS NOT NULL AND plan_end_date < CURRENT_DATE LIMIT 1","ms":3.2249550000001364,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.986637000000428,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.7666380000000572,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.2072610000000168,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.2993209999999635,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7027469999998175,"rows":1}
-{"sql":"SELECT * FROM projects WHERE tenant_id = $1 AND status != 'CLOSED' ORDER BY id","ms":1.5887400000001435,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.6850020000001678,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.5377079999998386,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.0395900000003166,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.9895059999998921,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.2578199999998105,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.1682950000003984,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.1017430000001696,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.0376440000000002,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.0485820000003514,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.8886410000000069,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.35062999999991,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.8462560000002668,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.0987760000002709,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.778327999999874,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.103610000000117,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.8210650000000896,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.8574650000000474,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7299570000000131,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7686650000000554,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7970699999996214,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.8622129999998833,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5628030000002582,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.6926180000000386,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.77174100000002,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.7163870000003953,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.645513999999821,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.8204909999999472,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7225279999997838,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.8286809999999605,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6948840000000018,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.8689399999998386,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6692579999998998,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.6578420000000733,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6422679999996035,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.9289409999996678,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6033160000001772,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.7804489999998623,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7296849999997903,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.6814840000001823,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7019439999999122,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.8684840000000804,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5872090000002572,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.6714329999999791,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.48384600000008504,"rows":1}
-{"sql":"SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=$1 AND project_id=$2 LIMIT 1","ms":7.345034999999825,"rows":1}
-{"sql":"SELECT wi.id AS work_item_id, wi.code, wi.name_vi,\n            COUNT(DISTINCT sd.id) AS shop_total,\n            COUNT(DISTINCT sd.id) FILTER (WHERE sd.status = 'APPROVED') AS shop_approved,\n            COUNT(DISTINCT ms.id) AS msb_total,\n            COUNT(DISTINCT ms.id) FILTER (WHERE ms.status IN ('APPROVED', 'CLOSED')) AS msb_approved,\n            COUNT(DISTINCT m.id) AS material_total,\n            COUNT(DISTINCT m.id) FILTER (WHERE m.procurement_status IN ('DELIVERED', 'ACCEPTED')) AS material_arrived,\n            COUNT(DISTINCT csi.id) AS schedule_total,\n            COUNT(DISTINCT csi.id) FILTER (WHERE COALESCE(csi.progress_pct, 0) >= 1 OR csi.status = 'DONE') AS schedule_done,\n            COUNT(DISTINCT pri.id) AS pr_total,\n            COUNT(DISTINCT pri.id) FILTER (WHERE pr.status = 'PAID') AS pr_paid\n     FROM work_items wi\n     LEFT JOIN construction_schedule_items csi ON csi.work_item_id = wi.id\n     LEFT JOIN shop_drawings sd ON sd.work_item_id = wi.id\n     LEFT JOIN material_submittals ms ON ms.work_item_id = wi.id\n     LEFT JOIN materials m ON m.work_item_id = wi.id\n     LEFT JOIN payment_request_items pri ON pri.work_item_id = wi.id\n     LEFT JOIN payment_requests pr ON pr.id = pri.payment_request_id\n     WHERE wi.project_id = $1 \n     GROUP BY wi.id, wi.code, wi.name_vi\n     ORDER BY wi.code, wi.id\n     LIMIT 500","ms":425.0254319999999,"rows":500}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.9198649999998452,"rows":0}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7256849999998849,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4530209999998078,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5252090000003591,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42237900000009176,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5938410000003387,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.44895599999972546,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5222359999997934,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4879470000000765,"rows":1}
-{"sql":"SELECT * FROM audit_log WHERE 1=1 AND context->>'project_id' = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3","ms":1.1090110000000095,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.46911800000043513,"rows":1}
-{"sql":"SELECT count(*)::int AS total FROM audit_log WHERE 1=1 AND context->>'project_id' = $1","ms":0.6504589999999553,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.8515659999998206,"rows":0}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7753779999998187,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.44843100000025515,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4317719999999099,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3149700000003577,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.3353239999996731,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.31850800000029267,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5163250000000517,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3354899999999361,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.38819299999977375,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.329921000000013,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.3702120000002651,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4590709999997671,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.39324400000032256,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.361051999999745,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.44170800000028976,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35490100000015445,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.7777420000002166,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35093000000006214,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4171339999998054,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3930689999997412,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.37892100000044593,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3987769999998818,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4768460000000232,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35649899999998524,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4255929999999353,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4359460000000581,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.778103000000101,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.38618899999983114,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4865239999999176,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3662779999999657,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5328819999999723,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.36427499999990687,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.43127199999980803,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.37550400000009176,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.44749799999999595,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3815429999999651,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4334990000002108,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3860690000001341,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5095929999997679,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4132559999998193,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.45125599999983024,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.40617299999985335,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.43952900000022055,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.382162999999764,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.48188900000013746,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.41059599999971397,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4725060000000667,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3652159999996911,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.42834499999980835,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.491298999999799,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.47738200000003417,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3664910000002237,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.40749300000015864,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4260819999999512,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5239540000002307,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3794940000002498,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4012870000001385,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3646160000002965,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4331099999999424,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.36544800000001487,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.384932999999819,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3470800000000054,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.466715000000022,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4794489999999314,"rows":1}
-{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.538644999999633,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4690700000001016,"rows":1}
-{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.45816500000000815,"rows":0}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5063049999998839,"rows":1}
-{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5726300000001174,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4187320000000909,"rows":1}
-{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5026960000000145,"rows":1}
-{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6737759999996342,"rows":1}
-{"sql":"SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=$1 AND project_id=$2 LIMIT 1","ms":5.154781000000185,"rows":1}
+{"sql":"SELECT 1 AS ok LIMIT 1","ms":1.5650180000000091,"rows":1}
+{"sql":"SELECT u.*, t.code AS tenant_code, t.name AS tenant_name\n     FROM users u JOIN tenants t ON t.id = u.tenant_id\n     WHERE u.email = $1 ORDER BY u.tenant_id","ms":4.07199300000002,"rows":1}
+{"sql":"SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = 'id' LIMIT 1","ms":5.995853000000125,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.1143349999999828,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7058439999998427,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.631305999999995,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.9936560000001009,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4924799999998868,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.47034599999983584,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4433259999998427,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5915940000002138,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42267100000003666,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4721079999999347,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4094000000000051,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4596559999999954,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4123210000000199,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.46646999999984473,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3895169999998416,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5307310000000598,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3774479999999585,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.44815700000003744,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4040730000001531,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.513548000000128,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4136060000000725,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4071040000001176,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5364799999999832,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7285200000001169,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.38670600000000377,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4902480000000651,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.38206800000011754,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4576990000000478,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4542639999999665,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4987340000000131,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.572262000000137,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6094840000000659,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.37186499999984335,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.6354300000000421,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.414506000000074,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.537518000000091,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4126880000001165,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.42181699999991906,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4647429999999986,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6994429999999738,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4682060000000092,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5443789999999353,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3914909999998599,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5129879999999503,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4004539999998542,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.42306600000006256,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5022790000000441,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5878929999998945,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5163119999999708,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5637659999999869,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4198149999999714,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4944439999999304,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.44308700000010504,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.44293999999990774,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4335999999998421,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7534089999999196,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5039500000000317,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.48189000000002125,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.39448399999992034,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.44423500000016247,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3973229999999148,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4125779999999395,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6147930000001907,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6436400000000049,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.645670999999993,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5090099999999893,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4966950000000452,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5036199999999553,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.38875400000006266,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7080390000000989,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4010329999998703,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5327059999999619,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5208479999998872,"rows":1}
+{"sql":"SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=$1 AND project_id=$2 LIMIT 1","ms":5.237025000000131,"rows":1}
+{"sql":"SELECT set_config('app.current_tenant',$1,true)","ms":0.45258399999988796,"rows":1}
+{"sql":"SELECT * FROM projects WHERE id=$1 AND tenant_id=$2","ms":0.5896840000000338,"rows":1}
+{"sql":"SELECT * FROM project_metric_policies WHERE project_id=$1 AND tenant_id=$2","ms":0.6563790000000154,"rows":0}
+{"sql":"SELECT t.* FROM construction_schedule_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":16.96632199999999,"rows":864}
+{"sql":"SELECT t.* FROM work_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":12.810899000000063,"rows":864}
+{"sql":"SELECT * FROM activity_metric_inputs WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":1.240011000000095,"rows":0}
+{"sql":"SELECT t.* FROM schedule_links t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":1.1078150000000733,"rows":0}
+{"sql":"SELECT id,holiday_date FROM site_holidays WHERE tenant_id IS NULL OR tenant_id=$1 ORDER BY id","ms":0.9713930000000346,"rows":20}
+{"sql":"SELECT dw.*,dr.report_date FROM daily_work_items dw JOIN daily_reports dr ON dr.id=dw.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.status IN ('SUBMITTED','REVIEW','APPROVED') ORDER BY dr.report_date,dw.id","ms":2.7827010000000882,"rows":0}
+{"sql":"SELECT dm.*,dr.project_id,dr.report_date::text AS report_date FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 ORDER BY dr.report_date,dm.id","ms":1.8720699999998942,"rows":0}
+{"sql":"SELECT * FROM manpower_plans WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":0.9573880000000372,"rows":0}
+{"sql":"SELECT * FROM issues WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":0.9769779999999173,"rows":0}
+{"sql":"SELECT t.* FROM shop_drawings t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":4.993433999999979,"rows":200}
+{"sql":"SELECT t.* FROM materials t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":4.334806999999955,"rows":203}
+{"sql":"SELECT t.* FROM contracts t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":1.640585000000101,"rows":77}
+{"sql":"SELECT pay.* FROM payments pay JOIN projects p ON p.id=pay.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND pay.status='PAID' AND pay.paid_at::date<=$3 ORDER BY pay.id","ms":1.2258209999999963,"rows":4}
+{"sql":"SELECT pr.* FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id JOIN projects p ON p.id=c.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY pr.id","ms":9.072977999999921,"rows":248}
+{"sql":"SELECT * FROM departments WHERE tenant_id=$1 ORDER BY id","ms":0.7459800000001451,"rows":4}
+{"sql":"SELECT id,operation AS action,source_table,source_key,content_hash,recorded_at AS created_at,\n      CASE WHEN source_table='construction_schedule_items' THEN 'schedule_item' ELSE source_table END AS resource_type,\n      CASE WHEN source_key ~ '^[0-9]+$' THEN source_key::integer ELSE NULL END AS resource_id,true AS history_event\n      FROM project_history_events WHERE project_id=$1 AND tenant_id=$2 AND operation<>'BOOTSTRAP' AND source_table=ANY($3::text[]) AND recorded_at >= $4::date AND recorded_at <= $5::timestamptz ORDER BY recorded_at,id","ms":40.68983100000014,"rows":7333}
+{"sql":"SELECT dr.id,dr.notes,dr.report_date FROM daily_reports dr JOIN projects p ON p.id=dr.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.notes IS NOT NULL ORDER BY dr.report_date DESC,dr.id DESC LIMIT 12","ms":1.2200720000000729,"rows":0}
+{"sql":"SELECT DISTINCT ON(source_table,source_key) source_table,source_key,id AS revision,content_hash,schema_version FROM project_history_events WHERE project_id=$1 AND tenant_id=$2 AND source_table=ANY($3::text[]) ORDER BY source_table,source_key,id DESC","ms":3.9639609999999266,"rows":1609}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.0017290000000685,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.8237030000000232,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4171329999999216,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5113619999999628,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5168269999999211,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4648170000000391,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.48094399999990856,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6103109999999106,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5278379999999743,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5407970000001114,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4582500000001346,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5371600000000853,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.44666899999992893,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4848930000000564,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4400479999999334,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5963059999999132,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5302350000001752,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5395390000001044,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4672689999999875,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.747190000000046,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3741529999999784,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4397710000000643,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35139299999991636,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5134269999998651,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.34402799999998024,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.42008099999998194,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4513440000000628,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5390700000000379,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35199099999999817,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.43347000000017033,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3776869999999235,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5454810000001089,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5277450000000954,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5187929999999596,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6139390000000731,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.6372400000000198,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5059439999999995,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4810449999999946,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.477628999999979,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5709570000001349,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7057700000000295,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.6056549999998424,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4382100000000264,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.515751999999793,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5415219999999863,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4888149999999314,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5566029999999955,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6898270000001503,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.452694000000065,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5229709999998704,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4342340000000604,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5242010000001756,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.43813599999998587,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4682060000000092,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6952729999998155,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.4315630000000965,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.45066399999996065,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5592380000000503,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4791809999999259,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5645099999999275,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4709889999999177,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5228329999999914,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4482029999999213,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6287709999999151,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.44192999999995664,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5407969999998841,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4387890000000425,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.49022899999999936,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4293210000000727,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5570979999999963,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4656799999997929,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5343130000001111,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.45738699999992605,"rows":1}
+{"sql":"SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=$1 AND project_id=$2 LIMIT 1","ms":6.57712400000014,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.8529929999999695,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7688290000000961,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5034820000000764,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5253020000000106,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5011949999998251,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5251729999999952,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5174510000001646,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7874830000000657,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6207819999999629,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5597070000001168,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4778310000001511,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4950219999998353,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.49295599999982187,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5241280000000188,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.553342000000157,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5720690000000559,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.45631200000002536,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.8090729999998985,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6107340000000931,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.54730799999993,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.40091400000005706,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4589669999998023,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4374569999999949,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6137280000000374,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4176469999999881,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4940400000000409,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4545219999999972,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.555464000000029,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.49074400000017704,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.45497199999999793,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42869599999994534,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6615870000000541,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5604599999999209,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5149069999999938,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4451529999998911,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.6339880000000448,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4437040000000252,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5132900000000973,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.43384800000012547,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7219809999999143,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42511400000012145,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.50028599999996,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4235710000000381,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.665360999999848,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42921899999987545,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.7380420000001777,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4823420000000169,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6755270000001019,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.43456399999990936,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5051159999998163,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.40144599999985076,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5776439999999639,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.49683200000004035,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4039820000000418,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42748299999993833,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5939649999997982,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4160030000000461,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5279120000000148,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.41224800000009054,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.6177230000000691,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4302940000000035,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4898889999999483,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.519360000000006,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.64095999999995,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4395230000000083,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4835160000000087,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5140530000001036,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5617459999998573,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.409556000000066,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6713210000000345,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4904950000000099,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.6005389999997988,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5206840000000739,"rows":1}
+{"sql":"SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=$1 AND project_id=$2 LIMIT 1","ms":4.82483400000001,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.9001459999999497,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.3230989999997291,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.302150999999867,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.205359000000044,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.49450800000022355,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5408339999999043,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.509356999999909,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.2610929999996188,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.33055400000012,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5259280000000217,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.6726320000002488,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.5718030000002727,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":3.0283260000001064,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":3.326662999999826,"rows":0}
+{"sql":"SELECT * FROM projects WHERE tenant_id = $1 AND status != 'CLOSED' ORDER BY id","ms":2.5803430000000844,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6061050000002979,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6934369999999035,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.9715489999998681,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.854645999999775,"rows":0}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.388792000000194,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.369434000000183,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.180978000000323,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.7205340000000433,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":4.44804699999986,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.345096999999896,"rows":0}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.1360559999998259,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.110384999999951,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.2025480000002062,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.1955689999999777,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6619449999998324,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.5177189999999428,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5822440000001734,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.7539509999996881,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.6100550000001022,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6377809999999045,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5427709999999024,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5602850000000217,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.48643700000002354,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.6202309999998761,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5286919999998645,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6515749999998661,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6361100000003717,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7853329999998095,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7696280000000115,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.4415919999996731,"rows":1}
+{"sql":"SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = 'id' LIMIT 1","ms":8.208771999999954,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6742520000002514,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7164429999997992,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.2124129999997422,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.2241770000000542,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.40506500000037704,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4080410000001393,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.49254400000017995,"rows":0}
+{"sql":"SELECT plan, feature_flags FROM tenants WHERE id = $1 LIMIT 1","ms":1.4299380000002202,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.8987560000000485,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5100390000002335,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.853617000000213,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.5416439999999056,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.2475690000001123,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.2335170000001199,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.0264889999998559,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.0689469999997527,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.6227859999999055,"rows":1}
+{"sql":"SELECT * FROM projects WHERE tenant_id = $1 AND status != 'CLOSED' ORDER BY id","ms":1.7049279999996543,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.6792660000000978,"rows":0}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.8622770000001765,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":4.83348500000011,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.3592109999999593,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.3967830000001413,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.0825049999998555,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.2079389999998966,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5210139999999228,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7961420000001453,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.6939779999997882,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.624431000000186,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6078639999996085,"rows":1}
+{"sql":"SELECT * FROM payments WHERE project_id = $1 ORDER BY id DESC","ms":2.390200000000277,"rows":4}
+{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 LIMIT 1","ms":2.1041199999999662,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.1565719999998691,"rows":1}
+{"sql":"SELECT sd.*, z.code AS zone_code, wi.code AS work_item_code FROM shop_drawings sd\n         LEFT JOIN zones z ON z.id = sd.zone_id\n         LEFT JOIN work_items wi ON wi.id = sd.work_item_id\n         WHERE sd.project_id = $1 ORDER BY sd.id DESC LIMIT $2","ms":5.2175170000000435,"rows":200}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":2.897693999999774,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 AND status IN ('APPROVED', 'CLOSED') LIMIT 1","ms":3.879733000000215,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.0063850000001366,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.696411999999782,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.47028999999974985,"rows":1}
+{"sql":"SELECT zone_id, COUNT(*) as count FROM materials WHERE project_id = $1 GROUP BY zone_id ORDER BY count DESC","ms":4.351631999999881,"rows":14}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.151843000000099,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7943140000002131,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.2365849999996499,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 LIMIT 1","ms":2.0074249999997846,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 LIMIT 1","ms":1.3423119999997652,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 AND procurement_status IN ('DELIVERED', 'ACCEPTED') LIMIT 1","ms":2.3691960000001018,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.540447999999742,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.7682340000001204,"rows":1}
+{"sql":"SELECT csi.*, z.code AS zone_code, wi.code AS work_item_code FROM construction_schedule_items csi\n         LEFT JOIN zones z ON z.id = csi.zone_id\n         LEFT JOIN work_items wi ON wi.id = csi.work_item_id\n         WHERE csi.project_id = $1 ORDER BY csi.plan_start_date LIMIT $2","ms":18.342321000000084,"rows":864}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":7.862982000000102,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 AND (COALESCE(progress_pct, 0) >= 1 OR status = $2) LIMIT 1","ms":9.905573000000004,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 LIMIT 1","ms":10.171111999999994,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 AND status = 'APPROVED' LIMIT 1","ms":9.97326000000021,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM daily_reports WHERE project_id = $1 AND report_date >= CURRENT_DATE - INTERVAL '7 days' LIMIT 1","ms":9.30814700000019,"rows":1}
+{"sql":"SELECT COALESCE(SUM(dm.headcount), 0) AS c FROM daily_manpower dm\n       JOIN daily_reports dr ON dr.id = dm.daily_report_id\n       WHERE dr.project_id = $1 AND dr.report_date >= CURRENT_DATE - INTERVAL '7 days'\n         AND COALESCE(dm.kind, 'labor') = 'labor' LIMIT 1","ms":11.148576999999932,"rows":1}
+{"sql":"SELECT m.*, z.code AS zone_code, wi.code AS work_item_code FROM materials m\n         LEFT JOIN zones z ON z.id = m.zone_id\n         LEFT JOIN work_items wi ON wi.id = m.work_item_id\n         WHERE m.project_id = $1 ORDER BY m.id LIMIT $2","ms":21.591989000000012,"rows":203}
+{"sql":"SELECT pr.*, i.contract_id, c.contract_no FROM payment_requests pr\n         JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n         WHERE c.project_id = $1 ORDER BY pr.due_date ASC LIMIT $2","ms":27.42116699999997,"rows":200}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":10.385709000000134,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 LIMIT 1","ms":10.681445000000167,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.8995279999999184,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.9333069999997861,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.9334450000001198,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4738809999998921,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5265709999998762,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.425373000000036,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.4790539999999055,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.401622999999745,"rows":1}
+{"sql":"SELECT * FROM pillar_gate_configs WHERE tenant_id = $1 AND project_id IN (0, $2)","ms":1.536877000000004,"rows":0}
+{"sql":"SELECT planned_submit_date, actual_submit_date FROM shop_drawings WHERE project_id = $1","ms":2.093011999999817,"rows":200}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.9636330000002999,"rows":1}
+{"sql":"SELECT submitted_date, approved_date FROM material_submittals WHERE project_id = $1","ms":2.2000520000001416,"rows":0}
+{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 LIMIT 1","ms":1.8806749999998829,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 AND status = 'APPROVED' LIMIT 1","ms":3.276292000000012,"rows":1}
+{"sql":"SELECT due_date, paid_at, paid_amount, amount FROM payments WHERE project_id = $1","ms":3.0098699999998644,"rows":4}
+{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 AND status IN ('APPROVED', 'CLOSED') LIMIT 1","ms":1.8310349999997015,"rows":1}
+{"sql":"SELECT plan_end_date, actual_end_date, progress_pct, status FROM construction_schedule_items WHERE project_id = $1","ms":3.961775000000216,"rows":864}
+{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 LIMIT 1","ms":3.891958000000159,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.9122299999999086,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5246279999996659,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":5.109366000000136,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 LIMIT 1","ms":5.0765739999997095,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 LIMIT 1","ms":6.144643999999971,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 AND pr.status = 'PAID' LIMIT 1","ms":12.797518999999738,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6224160000001575,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.3956440000001749,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.5632810000001882,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.481525000000147,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5996210000002975,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.4258139999997184,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 AND procurement_status IN ('DELIVERED', 'ACCEPTED') LIMIT 1","ms":3.494322000000011,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.6359189999998307,"rows":1}
+{"sql":"SELECT * FROM health_thresholds WHERE tenant_id = $1 AND project_id IN (0, $2)","ms":1.5776179999998021,"rows":0}
+{"sql":"SELECT COALESCE(SUM(dm.headcount), 0) AS c FROM daily_manpower dm\n       JOIN daily_reports dr ON dr.id = dm.daily_report_id\n       WHERE dr.project_id = $1 AND dr.report_date >= CURRENT_DATE - INTERVAL '7 days'\n         AND COALESCE(dm.kind, 'labor') = 'labor' LIMIT 1","ms":1.5227979999999661,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.340769000000364,"rows":0}
+{"sql":"SELECT COUNT(*) AS c FROM daily_reports WHERE project_id = $1 AND report_date >= CURRENT_DATE - INTERVAL '7 days' LIMIT 1","ms":2.542316999999912,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 AND (COALESCE(progress_pct, 0) >= 1 OR status = $2) LIMIT 1","ms":2.5361629999997604,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6511989999999059,"rows":1}
+{"sql":"SELECT * FROM manpower_plans WHERE project_id=$1 ORDER BY week_start,id","ms":1.4382299999997485,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4138079999997899,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7251040000001012,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6057650000002468,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.9285500000000866,"rows":1}
+{"sql":"SELECT status, COUNT(*) AS c FROM qa_inspections WHERE project_id = $1 GROUP BY status","ms":1.9729199999997036,"rows":0}
+{"sql":"SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2","ms":1.3737590000000637,"rows":0}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.3747780000003331,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.7958670000002712,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.925666000000092,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.582147999999961,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5993310000003476,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.7235099999998056,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 LIMIT 1","ms":8.086493000000246,"rows":1}
+{"sql":"SELECT dm.*,dr.project_id,dr.report_date::text AS report_date,\n    date_trunc('week',dr.report_date)::date::text AS week_start\n    FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id WHERE dr.project_id=$1 ORDER BY dr.report_date,dm.id","ms":2.4280100000000857,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.1359729999999217,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5913270000000921,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.41406599999982063,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 AND pr.status = 'PAID' LIMIT 1","ms":10.426833999999872,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.6865840000000389,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5683129999997618,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5171660000000884,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5373900000004141,"rows":1}
+{"sql":"SELECT * FROM projects WHERE tenant_id = $1 AND status != 'CLOSED' ORDER BY id","ms":0.8693900000002941,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.6212080000000242,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.8135419999998703,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM materials\n       WHERE project_id = $1 AND procurement_status NOT IN ('DELIVERED', 'ACCEPTED') AND COALESCE(expected_delivery_at, created_at::date) < CURRENT_DATE - INTERVAL '30 days' LIMIT 1","ms":1.683179999999993,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.8367319999997562,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.6253740000001926,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5854119999999057,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.6158949999999095,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 AND pr.status != 'PAID'\n         AND pr.due_date IS NOT NULL AND pr.due_date < CURRENT_DATE LIMIT 1","ms":6.70865700000013,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4639440000000832,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3562979999996969,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5107610000000022,"rows":0}
+{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items\n     WHERE project_id = $1 AND COALESCE(progress_pct, 0) < 1\n       AND plan_end_date IS NOT NULL AND plan_end_date < CURRENT_DATE LIMIT 1","ms":1.2678580000001602,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4328650000002199,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5969479999998839,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.44314200000007986,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5457099999998718,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3894700000000739,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.48522400000001653,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.38188399999989997,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.42368100000021514,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.45514600000024075,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4968330000001515,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4768859999999222,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5636839999997392,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4427930000001652,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5720590000000811,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4371720000003734,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4582319999999527,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.44671500000004016,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6040109999999004,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5160909999999603,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5068799999999101,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4276119999999537,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.49016500000016094,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4942980000000716,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4678199999998469,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4104749999996784,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6204230000003008,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5217219999999543,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5437999999999192,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4156449999995857,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.7468880000001263,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5976370000003044,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.9165539999999055,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":1.2789880000000267,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.6653260000002774,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.8657909999997173,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.8653340000000753,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5422210000001542,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4682239999997364,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.37749399999984234,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5526719999998022,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.32325300000002244,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.45892100000037317,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.41522299999996903,"rows":1}
+{"sql":"SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=$1 AND project_id=$2 LIMIT 1","ms":6.319739000000027,"rows":1}
+{"sql":"SELECT wi.id AS work_item_id, wi.code, wi.name_vi,\n            COUNT(DISTINCT sd.id) AS shop_total,\n            COUNT(DISTINCT sd.id) FILTER (WHERE sd.status = 'APPROVED') AS shop_approved,\n            COUNT(DISTINCT ms.id) AS msb_total,\n            COUNT(DISTINCT ms.id) FILTER (WHERE ms.status IN ('APPROVED', 'CLOSED')) AS msb_approved,\n            COUNT(DISTINCT m.id) AS material_total,\n            COUNT(DISTINCT m.id) FILTER (WHERE m.procurement_status IN ('DELIVERED', 'ACCEPTED')) AS material_arrived,\n            COUNT(DISTINCT csi.id) AS schedule_total,\n            COUNT(DISTINCT csi.id) FILTER (WHERE COALESCE(csi.progress_pct, 0) >= 1 OR csi.status = 'DONE') AS schedule_done,\n            COUNT(DISTINCT pri.id) AS pr_total,\n            COUNT(DISTINCT pri.id) FILTER (WHERE pr.status = 'PAID') AS pr_paid\n     FROM work_items wi\n     LEFT JOIN construction_schedule_items csi ON csi.work_item_id = wi.id\n     LEFT JOIN shop_drawings sd ON sd.work_item_id = wi.id\n     LEFT JOIN material_submittals ms ON ms.work_item_id = wi.id\n     LEFT JOIN materials m ON m.work_item_id = wi.id\n     LEFT JOIN payment_request_items pri ON pri.work_item_id = wi.id\n     LEFT JOIN payment_requests pr ON pr.id = pri.payment_request_id\n     WHERE wi.project_id = $1 \n     GROUP BY wi.id, wi.code, wi.name_vi\n     ORDER BY wi.code, wi.id\n     LIMIT 500","ms":277.7815949999999,"rows":500}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.3911089999996875,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.6660460000002786,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.41998899999998685,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4946469999999863,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4809989999998834,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.6120219999997971,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.40945500000043467,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6702199999999721,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.46377499999971405,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5377109999999448,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4062859999999091,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5064390000002277,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3796439999996437,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4208340000000135,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3611829999999827,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4962999999997919,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3749769999999444,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4453929999999673,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5269390000003114,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4851690000000417,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.36120200000004843,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.38359300000001895,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.42335400000001755,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5876859999998487,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3481329999999616,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.44081899999991947,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.35392700000011246,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4503509999999551,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.40416499999992084,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5203989999999976,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.34049199999981283,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4922959999998966,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3957609999997658,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.45894799999996394,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4036599999999453,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.46944500000017797,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3887539999996079,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.41800499999999374,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.37603400000034526,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7083429999997861,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3639109999999164,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.44629299999996874,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3589240000001155,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.42226700000037454,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3759700000000521,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.39064600000028804,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3609529999998813,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4767379999998411,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3639020000000528,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4135230000001684,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.37629100000003746,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4531429999997272,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3494460000001709,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.37997400000040216,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3886579999998503,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5161889999999403,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.38472600000022794,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.58366500000011,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.7076090000000477,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5101589999999305,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5532230000003437,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4993490000001657,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3859700000002704,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.7085449999999582,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.43183700000008685,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.37850499999967724,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.37173600000005536,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4984669999998914,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.5282609999999295,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.36318600000004153,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.4537679999998545,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4066170000000966,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3395919999998114,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3080080000004273,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.4765540000003057,"rows":1}
+{"sql":"SELECT * FROM audit_log WHERE 1=1 AND context->>'project_id' = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3","ms":1.0388880000000427,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3241809999999532,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.3140410000000884,"rows":0}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.3747710000002371,"rows":1}
+{"sql":"SELECT count(*)::int AS total FROM audit_log WHERE 1=1 AND context->>'project_id' = $1","ms":0.5738039999996545,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.8783170000001519,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5833829999996851,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.45780999999988126,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.49143199999980425,"rows":1}
+{"sql":"SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)","ms":0.4074989999999161,"rows":1}
+{"sql":"SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=$1 AND project_id=$2 LIMIT 1","ms":5.999094000000241,"rows":1}
