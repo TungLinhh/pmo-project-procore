@@ -1,0 +1,7 @@
+[
+  {
+    "test": "weekly digest caches fallback within tenant and works model off",
+    "status": "FAIL",
+    "reason": "Executive digest not implemented"
+  }
+]

@@ -1,5 +1,21 @@
 // Tieng Viet — ngon ngu chinh (SRS).
 export default {
+  "exec.kind.compression": "Nén lịch",
+  "exec.attention": "Cần xử lý",
+  "exec.digest": "Tổng hợp tuần",
+  "exec.model_off": "Chỉ dùng kết quả tính toán",
+  "exec.source": "Nguồn trả lời",
+  "exec.cached": "Đã lưu đệm",
+  "exec.fresh": "Vừa tính",
+  "exec.fallback": "AI không khả dụng, đang hiển thị kết quả tính toán",
+  "exec.timeline": "Dòng thời gian kịch bản và bản nháp",
+  "exec.holds": "Trạng thái tạm dừng theo phạm vi",
+  "exec.empty": "Chưa có quyết định hoặc bản nháp",
+  "exec.no_holds": "Không có phạm vi đang tạm dừng",
+  "exec.kind.planner": "Kế hoạch",
+  "exec.kind.suspension": "Tạm dừng",
+  "exec.kind.data_readiness": "Dữ liệu đầu vào",
+
   "readiness.export": "Xuất CSV dữ liệu thiếu",
   "readiness.import": "Nhập bản sửa qua trình tải lên",
   "readiness.quality_hint": "Chọn loại data_quality khi tải lên. Xoá dòng daily_manpower trước khi nhập lại; các dòng NULL nhân công chỉ để đối chiếu. Chỉ nhập giá trị có nguồn chứng thực.",

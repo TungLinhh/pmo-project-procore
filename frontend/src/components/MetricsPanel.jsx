@@ -1,8 +1,9 @@
+import ExecutiveDashboard from './ExecutiveDashboard.jsx';
 import ProjectHistory from './ProjectHistory.jsx';
 import {useEffect,useState} from 'react';
 import {request} from '../api/index.js';
 import {t,useLang} from '../i18n/index.js';
-function RemoteSection({title,path,children,...props}){
+export function RemoteSection({title,path,children,...props}){
  const [open,setOpen]=useState(false),[data,setData]=useState(null),[offset,setOffset]=useState(0),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  useEffect(()=>{let live=true;if(!open)return;setData(null);setError('');request(`${path}${path.includes('?')?'&':'?'}offset=${offset}&limit=25`).then(r=>{if(live)setData(r);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[open,path,offset,retry]);
  return <details {...props} onToggle={e=>{if(e.target===e.currentTarget)setOpen(e.currentTarget.open);}}><summary>{title}</summary>{open&&<>
@@ -35,7 +36,7 @@ export default function MetricsPanel({projectId}){
  const scopes=(data,kind)=>data.rows.map(s=><RemoteSection key={s.scope[`${kind}_id`]} data-testid="metric-scope" title={s.name} path={path(kind)+`&${kind}_id=${s.scope[`${kind}_id`]}`}>{detail=><MetricRows metrics={detail.item.metrics}/>}</RemoteSection>);
  return <section className="section" data-testid="deterministic-metrics">
  <div className="section-title">{t('metrics.title')}</div><p className="meta">{t('metrics.as_of')}: {bundle.as_of} <button onClick={()=>setReload(n=>n+1)}>{t('metrics.refresh')}</button></p>
- <MetricRows metrics={bundle.project.metrics}/>
+ <ExecutiveDashboard key={projectId} projectId={projectId} metrics={bundle.project.metrics}/>
  <RemoteSection key={`project-${bundle.fingerprint}`} title={t('metrics.all_metrics')} path={path('project')}>{data=><MetricRows metrics={data.project.metrics}/>}</RemoteSection>
  <RemoteSection key={`departments-${bundle.fingerprint}`} title={t('metrics.departments')} path={path('departments')}>{data=>data.total===0?<p role="status" data-testid="department-unavailable">{t('metrics.no_department_mappings')}</p>:scopes(data,'department')}</RemoteSection>
  <RemoteSection key={`activities-${bundle.fingerprint}`} data-testid="metric-activities" title={t('metrics.activities')} path={path('activities')}>{data=>scopes(data,'activity')}</RemoteSection>

@@ -1,5 +1,21 @@
 // English — secondary language (SRS: for partners/foreign investors).
 export default {
+  "exec.kind.compression": "Compression",
+  "exec.attention": "Attention queue",
+  "exec.digest": "Weekly digest",
+  "exec.model_off": "Use computed results only",
+  "exec.source": "Answer source",
+  "exec.cached": "Cached",
+  "exec.fresh": "Fresh",
+  "exec.fallback": "AI unavailable, showing computed results",
+  "exec.timeline": "Scenario and draft timeline",
+  "exec.holds": "Suspension status by scope",
+  "exec.empty": "No decisions or drafts yet",
+  "exec.no_holds": "No active suspended scopes",
+  "exec.kind.planner": "Plan",
+  "exec.kind.suspension": "Suspension",
+  "exec.kind.data_readiness": "Data readiness",
+
   "readiness.export": "Export data gaps CSV",
   "readiness.import": "Import corrections through upload wizard",
   "readiness.quality_hint": "Select data_quality in the upload wizard. Remove daily_manpower rows before re-import; NULL attendance rows are reference only. Supply only evidence-backed corrections.",
