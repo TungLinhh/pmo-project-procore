@@ -47,7 +47,7 @@ Credential API trả `Cache-Control: no-store`. Key là write-only; không lưu 
 ## Planner, phê duyệt, suspension/resume
 
 - POST `/api/projects/:id/planner-drafts` body `{request:{delay_event:{activity_id,duration_working_days,reason}} ,reason,option?}` hoặc request có `target_end_date`.
-- GET draft/detail/`activities` trả kết quả CPM, float, shifts, assumptions, unavailable inputs, options và KPI targets. `option` là ACCEPT_DELAY / RESEQUENCE / PHASE_SCOPE / ADD_WORKERS / OVERTIME; chọn option tạo draft mới theo nguồn hiện tại, không sửa lịch chính thức.
+- GET draft/detail/`activities` trả kết quả CPM, float, shifts, assumptions, unavailable inputs, options và KPI targets. `option` là ACCEPT_DELAY / RESEQUENCE / PHASE_SCOPE / ADD_WORKERS / OVERTIME; API đơn vẫn tạo draft; UI mới chọn một draft đã có trong decision set, không tạo thêm và không sửa lịch chính thức.
 - POST `.../:draftId/explain` với `{model_off:true|false,locale}` chỉ viết giải thích/notices đã kiểm tra. PATCH `.../:draftId/notices` sửa thông báo VI/EN trong draft.
 - POST `.../:draftId/approve` hoặc reject với `{reason}`: CEO/Admin, fingerprint recheck, business + audit + baseline/history trong cùng transaction. Self approval ghi author, approver, self_approved và reason. Draft infeasible/thiếu calendar không được approve.
 - Suspension routes nằm dưới `/api/projects/:id/suspensions`; scope project/zone/activity-package. Approval đóng băng membership và snapshot bốn trụ cột. Resume review so sánh nguồn hiện tại rồi tạo draft; không tự release hold hay áp dụng rebaseline trước approval.
@@ -60,3 +60,13 @@ Giữ hai tiền tố: POST `/api/upload[...]` cho ghi multipart; GET `/api/uplo
 Business transaction ghi `audit_log` và append-only project history cùng thay đổi. Event/history snapshot có schema version và source revisions cho construction/shop_drawings/materials/payments; decoder cũ vẫn đọc sau thay đổi schema. SSE `/api/stream` dùng vé một lần từ POST `/api/stream/ticket`; không dùng bearer token trên URL. SSE là tín hiệu tải lại dữ liệu, không thay thế nguồn PostgreSQL.
 
 GET `/api/ai/config` trả `preferred_free_models` theo thứ tự Inkling → Ling → DOTS → Liquid khi bật free-only. Đây là ưu tiên; model vẫn phải có trong catalog miễn phí và có quyền truy cập. Bảng cấu hình route hiển thị các tuyến dự phòng bổ sung. API không trả API key.
+
+## Bộ phương án và demo
+
+- POST `/api/projects/:id/decision-sets` dùng Idempotency-Key, body `{request,reason,model_off?,locale?}`; trả `{id,status,drafts,unavailable,answer_source,ranking_rule}`. Chỉ lưu tối đa bốn phương án FEASIBLE; có thể không có hoặc chỉ một phương án.
+- GET `.../decision-sets/:setId`; POST `.../:setId/approve` với `{draft_id,reason}`. CEO/Admin chọn một bản, kiểm fingerprint toàn bộ set, áp dụng và đánh dấu siblings SUPERSEDED cùng audit/history/baseline trong transaction. Set đã duyệt không thể chọn bản thứ hai.
+- POST `.../suspensions/:holdId/resume-decision-set` với `{resume_date,available_working_days,reason}` tạo các cửa sổ khả dụng nhỏ hơn trong capacity/rate constraints.
+- GET `.../planner-drafts/:draftId/resources?limit=25&offset=0` trả mảng tài nguyên có X-Total-Count, tenant/project scope như draft; activities vẫn phân trang riêng.
+- GET `/api/demo-info` chỉ trả `{is_demo,label}`; không chứa credential. DEMO_MODE chỉ chấp nhận DB pmo_guided_*.
+
+Migration mới `9999bh_planner_decision_sets.sql`: decision sets, approved recovery evidence, draft linkage/SUPERSEDED, unique một approved draft/set, RLS/FORCE và grants backup. Không sửa migration đã áp dụng.

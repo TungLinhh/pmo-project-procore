@@ -4,7 +4,7 @@ import hashlib,json,pathlib,re,subprocess,zipfile,sys
 root=pathlib.Path(__file__).resolve().parents[1]
 out=root/'delivery'/'PMO_HANDOVER_2026-10-09';out.mkdir(parents=True,exist_ok=True)
 raw=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=root).decode().split('\0')
-exclude={'node_modules','.git','uploads','pgdata','dist','reference_sheets','backups'}
+exclude={'.demo','node_modules','.git','uploads','pgdata','dist','reference_sheets','backups'}
 files=[]
 for value in sorted(set(raw)):
  if not value:continue
@@ -23,8 +23,10 @@ with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=
 with zipfile.ZipFile(archive) as z:
  assert z.testzip() is None
  for row in manifest['files']:assert hashlib.sha256(z.read('pmo_project_procore/'+row['path'])).hexdigest()==row['sha256']
+(out/'DEMO_GUIDE.md').write_bytes((root/'docs'/'DEMO_GUIDE.md').read_bytes())
+(out/'ZIP_ENTRIES.json').write_text(json.dumps(manifest,indent=2))
 for name in ['1_API_EVENT_CONTRACT.md','2_ARCHITECTURE_WORKFLOW.md','3_ENVIRONMENT_SETUP.md']:(out/name).write_bytes((root/'docs'/'delivery'/name).read_bytes())
 receipt={'status':'PASS','commit':manifest['commit'],'zip':str(archive),'files':len(files),'bytes':archive.stat().st_size,'sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'contents_verified':True,'private_runtime_data_included':False}
 (out/'PACKAGE_VERIFICATION.json').write_text(json.dumps(receipt,indent=2))
-(out/'README.md').write_text('# PMO bàn giao\n\nGiải nén PMO_PROJECT.zip và làm theo 3_ENVIRONMENT_SETUP.md.\n\nZIP gồm mã nguồn, migrations, demo seed đã có trong repo, tests và tài liệu. Không chứa API key, node_modules, DB, uploads hay dữ liệu/sao lưu riêng tư. Xem docs/READINESS_RISK_REVIEW.md để biết giới hạn dữ liệu, mô hình và nghiệm thu thực tế. Không phải chứng nhận production.\n')
+(out/'README.md').write_text('# PMO bàn giao\n\nGiải nén PMO_PROJECT.zip và làm theo DEMO_GUIDE.md: npm ci, npm run demo:setup, npm run demo:start.\n\nZIP gồm mã nguồn, migrations, demo seed đã có trong repo, tests và tài liệu. Không chứa API key, node_modules, DB, uploads hay dữ liệu/sao lưu riêng tư. Xem docs/READINESS_RISK_REVIEW.md để biết giới hạn dữ liệu, mô hình và nghiệm thu thực tế. Không phải chứng nhận production.\n')
 print(json.dumps(receipt,indent=2))

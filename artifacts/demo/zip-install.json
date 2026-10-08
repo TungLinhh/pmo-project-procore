@@ -1,0 +1,26 @@
+{
+  "started_at": "2026-10-08T19:54:42Z",
+  "extracted_to": "/tmp/pmo-guided-zip-1791489282",
+  "checks": [
+    {
+      "name": "npm ci",
+      "status": "PASS",
+      "seconds": 9.946
+    },
+    {
+      "name": "demo setup",
+      "status": "PASS",
+      "seconds": 10.408
+    },
+    {
+      "name": "demo start /api/ready",
+      "status": "PASS"
+    },
+    {
+      "name": "eight browser steps from extracted source",
+      "status": "PASS",
+      "seconds": 7.087
+    }
+  ],
+  "status": "PASS"
+}

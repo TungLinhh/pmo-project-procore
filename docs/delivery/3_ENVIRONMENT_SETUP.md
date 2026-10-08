@@ -6,12 +6,12 @@ Yêu cầu Node.js 22+, npm, PostgreSQL 16 với pgvector, công cụ `psql/pg_d
 
 ```bash
 cd pmo_project_procore
-npm install
-npm run setup
-npm run dev
+npm ci
+npm run demo:setup
+npm run demo:start
 ```
 
-`setup` bật PostgreSQL local, bootstrap roles, migrate, seed và nạp demo đã có trong repo. Bootstrap cần quyền superuser để tạo pgvector. Không coi demo seed là source client được chứng nhận. App không có demo seed vẫn mở nhưng màn nghiệp vụ trống.
+`demo:setup` tạo DB pmo_guided_demo và frontend build riêng, migrate, nạp demo cũ rồi thêm DEMO-GUIDED. Mở cổng 3455, tài khoản admin@hbg.com/admin123; xem DEMO_GUIDE.md để chạy tám bước và reset. Không chạy setup truyền thống khi chỉ muốn demo tách biệt. Bootstrap cần quyền superuser để tạo pgvector. Không coi demo seed là source client được chứng nhận. App không có demo seed vẫn mở nhưng màn nghiệp vụ trống.
 
 Production build một origin:
 
@@ -41,7 +41,7 @@ Free model order: thinkingmachines/inkling-small:free → inclusionai/ling-3.0-f
 
 ## Migration và vận hành an toàn
 
-Migrations checksum-tracked, thứ tự do `backend/src/db/migrate.js` quy định. Không sửa file đã apply. Migration credential mới `9999bg_tenant_ai_credentials.sql` thêm bảng tenant/RLS/FORCE/grant backup; không chuyển key environment cũ vào DB và không sửa business data.
+Migrations checksum-tracked, thứ tự do `backend/src/db/migrate.js` quy định. Không sửa file đã apply. Migration decision-set mới `9999bh_planner_decision_sets.sql` và credential `9999bg_tenant_ai_credentials.sql` thêm bảng tenant/RLS/FORCE/grant backup; không chuyển key environment cũ vào DB và không sửa business data.
 
 Trước activation: dừng API/watchdog để quiesce writers, giữ DB chạy; chạy `node scripts/backup-restore.mjs`, kiểm chứng restore/content hashes; migrate bản restored copy trước. Sau khi rehearsal đạt mới migrate local và build/start. Không restore đè DB gốc chỉ để test.
 
@@ -63,3 +63,11 @@ Business tests chỉ chạy scratch DB. `npm test` chỉ chạy một nhóm nh�
 ## Kiểm tra cài đặt sạch
 
 `node scripts/verify-clean-install.mjs` dựng PostgreSQL tạm riêng, chạy migrations, demo seed và kiểm tra API rồi xoá cluster thử. Không dùng DB local nghiệp vụ. Bootstrap tạo role `pmo_backup` NOLOGIN nếu thiếu; người vận hành tự cấu hình quyền đăng nhập và secret cho backup, không có mật khẩu được tự tạo. Cài đặt chuẩn dùng owner `pmo_user`.
+
+## Runtime demo tách biệt
+
+`npm run demo:reset` yêu cầu dừng server trước, chỉ drop/reseed DB có tiền tố pmo_guided_*. `PMO_DEMO_NAME`, `PMO_DEMO_PORT` dùng nhất quán ở cả ba lệnh; cổng 3000 bị từ chối. `.demo/` chứa runtime 0600, build và uploads, bị loại khỏi ZIP. Nếu chưa có Postgres local, setup dùng `.demo/pgdata`; cần PostgreSQL 16/pgvector cài sẵn. Existing roles trong shared cluster không bị ALTER.
+
+Mặc định AI_MODEL_OFF=1; để dùng key nhập từ Settings chạy `PMO_DEMO_MODEL_OFF=0 npm run demo:start`. Để truyền key từ environment riêng demo dùng PMO_DEMO_OPENROUTER_API_KEY, không truyền bằng CLI argument và không lưu key trong source.
+
+Kiểm tra bản giải nén: npm ci → demo:setup → demo:start → `DEMO_GUIDED_EXTERNAL=1 BASE_URL=http://127.0.0.1:3455 node tests/e2e/demo-guided.mjs`. Cài Chromium bằng `npx playwright install chromium`. ZIP kèm DEMO_GUIDE.md và ZIP_ENTRIES.json/SHA-256 receipt.

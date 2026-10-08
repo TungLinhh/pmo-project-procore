@@ -66,7 +66,7 @@ stateDiagram-v2
  Rejected --> [*]
 ```
 
-HITL bắt đầu ở review draft. Giao diện so sánh ngày trước/sau, float, phòng ban, nhân lực/chi phí và dữ liệu thiếu. Chọn option chỉ tạo bản nháp; approval có xác nhận, lý do và kiểm tra phiên bản. Nếu chưa có mapping, department shifts trả UNAVAILABLE với lý do cụ thể. Calendar/weights/norms/capacity không được tạo giả để mở nút duyệt.
+HITL bắt đầu ở review draft. Giao diện so sánh ngày trước/sau, float, phòng ban, nhân lực/chi phí và dữ liệu thiếu. Chọn option chọn một bản nháp trong bộ phương án; approval có xác nhận, lý do và kiểm tra phiên bản. Nếu chưa có mapping, department shifts trả UNAVAILABLE với lý do cụ thể. Calendar/weights/norms/capacity không được tạo giả để mở nút duyệt.
 
 ## Suspend và resume
 
@@ -87,4 +87,20 @@ flowchart TD
 
 ## Các giới hạn chưa được client xác nhận
 
-Dữ liệu local là snapshot chưa chứng nhận full-client. Chưa có hai pilots/owners, calendar/weights, norms/capacity và quan sát đủ điều kiện. Normal planner adapter chưa nạp approved overlap/phasing packages và còn đánh dấu norm chưa certified; không suy diễn rằng mọi recovery option đã sẵn sàng trên dữ liệu thực. Resume có đường chứng nhận resources riêng. Material need/reservation/condition, multishift effective-dated calendars và actual-cost ledger còn giới hạn capability/data. Xem readiness report để phân biệt kỹ thuật đã kiểm thử với nghiệm thu thực tế.
+Dữ liệu local là snapshot chưa chứng nhận full-client. Chưa có hai pilots/owners, calendar/weights, norms/capacity và quan sát đủ điều kiện. Normal planner adapter đọc approved overlap/phasing packages và resource/norm evidence; thiếu bằng chứng thì phương án unavailable. Dữ liệu guided demo khai báo synthetic riêng, không chứng nhận dữ liệu thực. Resume có đường chứng nhận resources riêng. Material need/reservation/condition, multishift effective-dated calendars và actual-cost ledger còn giới hạn capability/data. Xem readiness report để phân biệt kỹ thuật đã kiểm thử với nghiệm thu thực tế.
+
+## Luồng demo và chọn một phương án
+
+```mermaid
+flowchart TD
+ Q[Deadline hoặc nguyên nhân trễ] --> E[CPM + approved calendar/weights/resource evidence]
+ E --> O[0–4 draft khả thi; unavailable có lý do]
+ O --> X[Model free giải thích hoặc deterministic fallback]
+ X --> H[HITL: so sánh và chọn draft]
+ H --> C[CEO/Admin + lý do self approval + fingerprint recheck]
+ C --> T[Transaction: lịch + baseline + metric baseline pointer + history + audit]
+ T --> S[Selected APPROVED; siblings SUPERSEDED]
+ C --> F[409 nếu stale/đã quyết định; không đổi official data]
+```
+
+Sidebar theo luồng tổng quan/cần xử lý → bốn trụ cột → kế hoạch/nguồn lực → hiện trường → AI/phê duyệt → dữ liệu → cài đặt. Cần xử lý giữ hàng đợi khác với hồ sơ Sự cố. Settings gom tab chức năng; URL cũ redirect giữ ngữ cảnh project. Dashboard tải chi tiết lớn theo yêu cầu; bảng nhân lực resume phân trang. Demo build/runtime riêng, dữ liệu chỉ nằm trong DB pmo_guided_*; seed idempotent có nhãn SYNTHETIC.
