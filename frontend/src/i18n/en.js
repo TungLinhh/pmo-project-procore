@@ -1,5 +1,11 @@
 // English — secondary language (SRS: for partners/foreign investors).
 export default {
+  "readiness.export": "Export data gaps CSV",
+  "readiness.import": "Import corrections through upload wizard",
+  "readiness.quality_hint": "Select data_quality in the upload wizard. Remove daily_manpower rows before re-import; NULL attendance rows are reference only. Supply only evidence-backed corrections.",
+  "readiness.staged": "Draft staged — awaiting CEO/Admin approval",
+  "readiness.review": "Review corrections",
+
   "readiness.title": "Department mapping",
   "readiness.instructions": "Use existing activity and department codes. Preview creates a draft requiring CEO/Admin approval. Existing weights are preserved.",
   "readiness.template": "Download CSV template",

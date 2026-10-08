@@ -1,0 +1,12 @@
+[
+  {
+    "test": "gap export includes missing inputs and preserves null headcounts",
+    "status": "FAIL",
+    "reason": "Quality export/import not implemented"
+  },
+  {
+    "test": "quality import forbids attendance writes and ambiguous business values",
+    "status": "FAIL",
+    "reason": "Quality export/import not implemented"
+  }
+]

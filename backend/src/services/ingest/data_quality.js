@@ -1,0 +1,7 @@
+import{readFile}from'node:fs/promises';
+import XLSX from 'xlsx';
+import{parseQualityRows}from'../../lib/data-readiness/quality.js';
+import{createQualityDraft}from'../../lib/data-readiness/service.js';
+import{withAudit}from'../../lib/with-audit.js';
+export async function parse(filePath){const bytes=await readFile(filePath);if(bytes.length>1024*1024)throw Object.assign(new Error('Quality file exceeds 1 MB'),{status:422});const workbook=XLSX.read(bytes,{type:'buffer',raw:true});const rows=parseQualityRows(XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]],{defval:'',raw:true}));if(!rows.length)throw Object.assign(new Error('No corrections'),{status:422});return{sheets:[{sheet:workbook.SheetNames[0],rows}],totalRows:rows.length};}
+export async function commit(parsed,opts){if(!opts.request?.user||opts.request.user.tenant_id!==opts.tenantId)throw Object.assign(new Error('Authenticated upload request required'),{status:403});const rows=parseQualityRows(parsed.sheets.flatMap(sheet=>sheet.rows));const draft=await withAudit(opts.request,{action:'CREATE',resourceType:'data_readiness',context:{project_id:opts.projectId,upload_id:opts.uploadId}},client=>createQualityDraft(client,{projectId:opts.projectId,tenantId:opts.tenantId,userId:opts.request.user.id,key:`quality-upload:${opts.uploadId}`,rows}));return{ok:rows.length,errors:0,draft_id:draft.id,status:'DRAFT',approval_required:true};}

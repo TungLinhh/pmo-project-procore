@@ -1,0 +1,10 @@
+[
+  {
+    "test": "gap export includes missing inputs and preserves null headcounts",
+    "status": "PASS"
+  },
+  {
+    "test": "quality import forbids attendance writes and ambiguous business values",
+    "status": "PASS"
+  }
+]

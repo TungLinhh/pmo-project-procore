@@ -165,7 +165,7 @@ export function registerWizardRoutes(app) {
         message: 'Configure OK. POST /api/upload/:id/commit to insert, or POST /api/upload/:id/preview to refresh.',
       });
     } catch (e) {
-      res.status(500).json(errorBody(e));
+      res.status(e.status || 500).json(errorBody(e));
     }
   });
 
@@ -196,7 +196,7 @@ export function registerWizardRoutes(app) {
         sheets: summarizeSheets(parsed.sheets),
       });
     } catch (e) {
-      res.status(500).json(errorBody(e));
+      res.status(e.status || 500).json(errorBody(e));
     }
   });
 
@@ -243,7 +243,7 @@ export function registerWizardRoutes(app) {
       zoneCode = z?.code;
     }
     if (!zoneCode && parsed?.zone?.code) zoneCode = parsed.zone.code;  // fallback to parsed zone
-    const opts = { tenantId: tenantOf(req), projectId: upload.project_id, zoneCode, uploadId };
+    const opts = { tenantId: tenantOf(req), projectId: upload.project_id, zoneCode, uploadId, request: req };
 
     // Aggregate ("tổng thể") workbooks are rollups of the per-zone files. They
     // must never write rows: doing so duplicated 74 construction rows and is
@@ -315,7 +315,7 @@ export function registerWizardRoutes(app) {
       return res.json({ upload_id: uploadId, status, ...result });
     } catch (e) {
       await db.prepare(`UPDATE file_uploads SET status = '${UPLOAD_STATUS.FAILED}', report_json = ? WHERE id = ?`).runAsync(JSON.stringify({ error: e.message }), uploadId);
-      res.status(500).json(errorBody(e));
+      res.status(e.status || 500).json(errorBody(e));
     } finally {
       if (release) await release();
     }

@@ -243,7 +243,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
       if (r.error) throw new Error(r.error);
       setResult(r);
       setStep(3);
-      toast.success(`Insert thành công ${r.ok || r.total?.ok || 0} rows`);
+      toast.success(r.approval_required ? t('readiness.staged') : `Insert thành công ${r.ok || r.total?.ok || 0} rows`);
       // Don't auto-navigate — let user click "Đóng" to stay in control
     } catch (e) {
       toast.error(t('up.err_commit') + e.message);
@@ -439,7 +439,8 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                 <div className={`wizard-result-icon ${result.status === 'SUCCESS' ? 'ok' : 'partial'}`}>
                   {result.status === 'SUCCESS' ? '✓' : '!'}
                 </div>
-                <h3>{result.status === 'SUCCESS' ? t('up.insert_ok') : t('up.done_with_errors')}</h3>
+                <h3>{result.approval_required ? t('readiness.staged') : result.status === 'SUCCESS' ? t('up.insert_ok') : t('up.done_with_errors')}</h3>
+                {result.approval_required && <a href={`/hq/data-readiness?project=${projectId}`}>{t('readiness.review')}</a>}
                 <div className="wizard-result-stats">
                   <div><strong>{result.ok ?? result.total?.ok ?? 0}</strong> rows OK</div>
                   <div><strong>{result.errors ?? result.total?.errors ?? 0}</strong>{t('up.lbl_bad_rows')}</div>

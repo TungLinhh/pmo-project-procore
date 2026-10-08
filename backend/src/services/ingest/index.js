@@ -36,7 +36,9 @@ import { parse as parseProjectLevel, commit as commitProjectLevel } from './proj
 import { parse as parseSpAp, commit as commitSpAp } from './sp_ap.js';
 import { parse as parsePaymentAr, commit as commitPaymentAr } from './payment_ar.js';
 
+import * as qualityImport from './data_quality.js';
 export const INGESTORS = {
+  data_quality: qualityImport,
   daily_report: {
     parse: (fp, opts) => parseDailyReport(fp, opts.projectId),
     commit: (parsed, opts) => commitDailyReport(parsed, opts.projectId),

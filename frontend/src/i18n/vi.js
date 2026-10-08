@@ -1,5 +1,11 @@
 // Tieng Viet — ngon ngu chinh (SRS).
 export default {
+  "readiness.export": "Xuất CSV dữ liệu thiếu",
+  "readiness.import": "Nhập bản sửa qua trình tải lên",
+  "readiness.quality_hint": "Chọn loại data_quality khi tải lên. Xoá dòng daily_manpower trước khi nhập lại; các dòng NULL nhân công chỉ để đối chiếu. Chỉ nhập giá trị có nguồn chứng thực.",
+  "readiness.staged": "Đã tạo bản nháp — chờ CEO/Admin phê duyệt",
+  "readiness.review": "Xem và phê duyệt bản sửa",
+
   "readiness.title": "Ánh xạ phòng ban",
   "readiness.instructions": "Dùng mã hạng mục và mã phòng ban có sẵn. Xem trước chỉ tạo bản nháp; CEO/Admin phải phê duyệt. Trọng số hiện có được giữ nguyên.",
   "readiness.template": "Tải mẫu CSV",
