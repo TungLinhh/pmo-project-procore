@@ -8,6 +8,8 @@
 //            daily, sync, dashboard, master-data, business-process, upload, me)
 
 import 'dotenv/config';
+import {assertDeploymentConfig} from './lib/deployment-checks.js';
+if(process.env.NODE_ENV==='production')assertDeploymentConfig();
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cors from 'cors';

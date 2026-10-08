@@ -247,6 +247,7 @@ async function checkCap(tenantId) {
 }
 
 export async function callChat(tenantId, { system, user, maxTokens = 800, signal, requestId = null, requireFree = false, metricJson = false, budgetMs: requestedBudgetMs = 90000 }) {
+  if(process.env.AI_MODEL_OFF==='1')throw Object.assign(Error('Model off'),{status:503,code:'MODEL_OFF'});
   const startedAt = Date.now();
   await checkCap(tenantId);
   const candidates = await resolveAdapters(tenantId, 'chat');

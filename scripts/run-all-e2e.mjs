@@ -1,3 +1,4 @@
+import {selectTest} from './lib/e2e-selection.mjs';
 #!/usr/bin/env node
 // Chạy TẤT CẢ bài e2e, kể cả những bài `release-gate.mjs` không gọi.
 //
@@ -117,7 +118,9 @@ const SP_ENV = (() => {
 
 
 const args = process.argv.slice(2);
-const filter = (args.find((a) => a.startsWith('--filter=')) || '').slice(9);
+const exact=(args.find(a=>a.startsWith('--exact='))||'').slice(8);
+const filter = exact || (args.find((a) => a.startsWith('--filter=')) || '').slice(9);
+const selected=file=>selectTest(file,{exact,filter});
 const perTestMs = Number((args.find((a) => a.startsWith('--timeout=')) || '').slice(10)) || 180000;
 const onlyExternal = args.includes('--only-external');
 
@@ -145,7 +148,7 @@ function run(file, envOverride = {}) {
     const timer = setTimeout(() => child.kill('SIGKILL'), perTestMs);
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      if (!['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants','phase3-empty-departments','phase3-engine','phase3-recovery','phase3-source','phase3-drafts','phase3-explain','phase3-ui','phase4-schema','phase4-suspend','phase4-review','phase4-resume','phase4-resume-approval','phase4-overlap','phase4-explain','phase4-ui','phase4-kpi','phase5-mapping','phase5-mapping-approval','phase5-mapping-ui','phase5-quality','phase5-quality-upload','phase5-digest','phase5-dashboard','phase5-pillars','phase5-field','phase6-eval-only','phase6-cache','phase6-queue'].includes(filter)) sweepStrayServers();
+      if (!['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants','phase3-empty-departments','phase3-engine','phase3-recovery','phase3-source','phase3-drafts','phase3-explain','phase3-ui','phase4-schema','phase4-suspend','phase4-review','phase4-resume','phase4-resume-approval','phase4-overlap','phase4-explain','phase4-ui','phase4-kpi','phase5-mapping','phase5-mapping-approval','phase5-mapping-ui','phase5-quality','phase5-quality-upload','phase5-digest','phase5-dashboard','phase5-pillars','phase5-field','phase6-eval-only','phase6-cache','phase6-queue','phase6-scale','phase6-metric-profile','phase6-tenant','phase6-model-preference','phase6-operations'].includes(filter)) sweepStrayServers();
       const logDir = process.env.E2E_LOG_DIR || '/tmp/pmo-e2e-details';
       mkdirSync(logDir, { recursive: true });
       writeFileSync(join(logDir, file + '.log'), out);
@@ -163,6 +166,7 @@ function run(file, envOverride = {}) {
 // token TTL 24h và đỏ "expired access → 401" — trông như lỗi sản phẩm nhưng hoàn toàn
 // là hạ tầng của bộ chạy. Giữ `:3000` vì đó là server dùng chung cho bài không tự spawn.
 function sweepStrayServers() {
+  if(process.env.BASE_URL)return; // The externally managed API is never a stray test server.
   // Only this run's descendants can be swept. Other chats and the normal app stay running.
   for (const pid of readdirSync('/proc').filter(p => /^\d+$/.test(p))) {
     if (Number(pid) === process.pid || Number(pid) === sharedPid) continue;
@@ -235,7 +239,7 @@ let pass = 0; let fail = 0; let skip = 0;
 //
 // `BASE_URL` do người chạy đặt thì bộ chạy **không** tự bật server — khi đó người chạy
 // tự chịu trách nhiệm cấu hình, và bộ chạy nhắc lại bẫy `LOGIN_RATE_MAX` cho rõ.
-if (['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants','phase3-empty-departments','phase3-engine','phase3-recovery','phase3-source','phase3-drafts','phase3-explain','phase3-ui','phase4-schema','phase4-suspend','phase4-review','phase4-resume','phase4-resume-approval','phase4-overlap','phase4-explain','phase4-ui','phase4-kpi','phase5-mapping','phase5-mapping-approval','phase5-mapping-ui','phase5-quality','phase5-quality-upload','phase5-digest','phase5-dashboard','phase5-pillars','phase5-field','phase6-eval-only','phase6-cache','phase6-queue'].includes(filter)) {
+if (['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants','phase3-empty-departments','phase3-engine','phase3-recovery','phase3-source','phase3-drafts','phase3-explain','phase3-ui','phase4-schema','phase4-suspend','phase4-review','phase4-resume','phase4-resume-approval','phase4-overlap','phase4-explain','phase4-ui','phase4-kpi','phase5-mapping','phase5-mapping-approval','phase5-mapping-ui','phase5-quality','phase5-quality-upload','phase5-digest','phase5-dashboard','phase5-pillars','phase5-field','phase6-eval-only','phase6-cache','phase6-queue','phase6-scale','phase6-metric-profile','phase6-tenant','phase6-model-preference','phase6-operations'].includes(filter)) {
   console.log('  Phase control suite isolates tests; shared/demo server is untouched.');
 } else if (process.env.BASE_URL) {
   console.log('  ! BASE_URL được đặt — bộ chạy không tự bật server dùng chung.');
@@ -250,7 +254,7 @@ if (['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard'
 }
 
 // Bước 1: các bài đo, chạy một mình, **trước** khi bộ còn lại làm tải hệ thống.
-for (const file of ALL.filter((f) => RUN_ALONE.includes(f) && (!filter || f.includes(filter)))) {
+for (const file of ALL.filter((f) => RUN_ALONE.includes(f) && selected(f))) {
   if (NOT_A_TEST.has(file)) continue;
   process.stdout.write(`  … ${file} (chạy một mình)`);
   const r = await run(file);
@@ -266,7 +270,7 @@ for (const file of ALL.filter((f) => RUN_ALONE.includes(f) && (!filter || f.incl
 for (const file of ALL) {
   if (RUN_ALONE.includes(file) || RUN_LAST.includes(file)) continue;
   if (NOT_A_TEST.has(file)) { skip += 1; report.push({ file, status: 'HELPER' }); continue; }
-  if (filter && !file.includes(filter)) continue;
+  if (!selected(file)) continue;
   if (RUN_AI.includes(file) && !process.env.RUN_AI && !onlyExternal) {
     skip += 1;
     report.push({ file, status: 'SKIP', why: 'gọi AI thật — bật bằng RUN_AI=1' });
@@ -289,7 +293,7 @@ for (const file of ALL) {
 }
 
 // Bước 3: nhóm chạy cuối, với hạn mức đăng nhập mặc định.
-for (const file of ALL.filter((f) => RUN_LAST.includes(f) && (!filter || f.includes(filter)))) {
+for (const file of ALL.filter((f) => RUN_LAST.includes(f) && selected(f))) {
   process.stdout.write(`  … ${file} (chạy cuối, hạn mức mặc định)`);
   const r = await run(file, { LOGIN_RATE_MAX: '' });
   const lines = r.out.split('\n').filter((l) => /^FAIL|Error|error:/.test(l)).slice(0, 3);

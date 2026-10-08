@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "check": "JWT_SECRET present and at least 32 characters",
+      "ok": true
+    },
+    {
+      "check": "AI mock disabled",
+      "ok": true
+    },
+    {
+      "check": "free-only routing enabled",
+      "ok": true
+    },
+    {
+      "check": "OpenRouter key present or AI explicitly off",
+      "ok": true
+    }
+  ]
+}

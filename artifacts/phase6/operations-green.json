@@ -1,0 +1,14 @@
+[
+  {
+    "test": "startup refuses mock paid routing and absent keys without exposing values",
+    "status": "PASS"
+  },
+  {
+    "test": "one-command dump restores identical table contents and cleans verification DB",
+    "status": "PASS"
+  },
+  {
+    "test": "exact failed-check selection excludes overlapping suite names",
+    "status": "PASS"
+  }
+]

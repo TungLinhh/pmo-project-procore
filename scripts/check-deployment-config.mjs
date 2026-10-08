@@ -1,0 +1,2 @@
+import{readFileSync}from'node:fs';import dotenv from'dotenv';import{deploymentChecks}from'../backend/src/lib/deployment-checks.js';
+const file=process.argv.find(x=>x.startsWith('--env='))?.slice(6)||'deploy/single-machine/pmo.env';const results=deploymentChecks({...dotenv.parse(readFileSync(file)),...process.env});console.log(JSON.stringify({status:results.every(r=>r.ok)?'PASS':'FAIL',checks:results},null,2));process.exitCode=results.every(r=>r.ok)?0:1;

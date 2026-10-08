@@ -1,0 +1,7 @@
+[
+  {
+    "test": "operations",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/deployment-checks.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase6-operations.mjs"
+  }
+]
