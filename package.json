@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "PMO (Project Management Office) MVP — construction project tracking, KPI, shop drawings, material submittals, payments",
+  "description": "PMO (Project Management Office) MVP \u2014 construction project tracking, KPI, shop drawings, material submittals, payments",
   "workspaces": [
     "backend",
     "frontend"
@@ -40,7 +40,10 @@
     "lint": "npm run lint --workspaces --if-present",
     "audit:schema": "node tests/tools/schema-audit.mjs",
     "sp-ap:sample": "node scripts/build-sp-ap-sample.mjs",
-    "test:step1": "node scripts/build-sp-ap-sample.mjs && SP_FILE=data/samples/sp-ap-from-demo.xlsx node tests/e2e/step1-05-sp-ap.mjs && SP_FILE=data/samples/sp-ap-from-demo.xlsx node tests/e2e/step1-06-bte-dashboard.mjs"
+    "test:step1": "node scripts/build-sp-ap-sample.mjs && SP_FILE=data/samples/sp-ap-from-demo.xlsx node tests/e2e/step1-05-sp-ap.mjs && SP_FILE=data/samples/sp-ap-from-demo.xlsx node tests/e2e/step1-06-bte-dashboard.mjs",
+    "demo:setup": "node scripts/guided-demo.mjs setup",
+    "demo:start": "node scripts/guided-demo.mjs start",
+    "demo:reset": "node scripts/guided-demo.mjs reset"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

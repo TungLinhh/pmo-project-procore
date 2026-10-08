@@ -1,0 +1,5 @@
+{
+  "checks": [],
+  "status": "FAIL",
+  "error": "AssertionError [ERR_ASSERTION]: Missing demo:setup\n    at file:///home/vutun/pmo_project_procore/tests/e2e/demo-cli.mjs:7:111\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\n    at async node:internal/modules/esm/loader:650:26\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)"
+}

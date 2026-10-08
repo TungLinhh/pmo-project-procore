@@ -87,3 +87,6 @@ deploy/single-machine/logs/
 
 # Generated source-only delivery archive and verification receipt.
 /delivery/
+
+# Private dedicated guided-demo runtime/build.
+/.demo/

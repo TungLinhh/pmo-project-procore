@@ -283,9 +283,9 @@ app.use((err, req, res, next) => {
 });
 
 // ============ Serve frontend (Vite build) ============
-app.use(express.static(path.join(__dirname, '../../frontend/dist')));
+app.use(express.static((process.env.DEMO_MODE==='1'&&process.env.DEMO_FRONTEND_DIST?path.resolve(process.env.DEMO_FRONTEND_DIST):path.join(__dirname, '../../frontend/dist'))));
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, '../../frontend/dist/index.html'));
+  res.sendFile((process.env.DEMO_MODE==='1'&&process.env.DEMO_FRONTEND_DIST?path.resolve(process.env.DEMO_FRONTEND_DIST,'index.html'):path.join(__dirname, '../../frontend/dist/index.html')));
 });
 
 // Final safety: any error escaping past static/fallback still becomes JSON.
