@@ -1,0 +1,32 @@
+[
+  {
+    "test": "draft does not suspend official project",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n404 !== 201\n"
+  },
+  {
+    "test": "self approval requires reason",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(hold)\n"
+  },
+  {
+    "test": "audit failure rolls suspension and snapshot back",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(hold)\n"
+  },
+  {
+    "test": "scope approval freezes four pillars and leaves unrelated work writable",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(hold)\n"
+  },
+  {
+    "test": "overlapping whole project holds remain suspended",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n404 !== 201\n"
+  },
+  {
+    "test": "old snapshot remains readable after later schema change and years gap",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(hold)\n"
+  }
+]

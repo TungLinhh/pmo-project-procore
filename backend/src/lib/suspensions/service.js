@@ -1,0 +1,25 @@
+import{createHash}from'node:crypto';import{plannerFingerprint,lockPlannerSources}from'../schedule-planner/drafts.js';import{captureSnapshot}from'../project-snapshots.js';import{readReferenceRates}from'./rates.js';import{isoDate}from'../schedule-planner/calendar.js';
+const error=(status,m)=>Object.assign(Error(m),{status});const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+export async function suspensionFingerprint(client,pid,tid){const revisions=(await client.query(`SELECT DISTINCT ON(source_table,source_key) source_table,source_key,id,content_hash FROM project_history_events WHERE tenant_id=$1 AND project_id=$2 AND source_table=ANY($3::text[]) ORDER BY source_table,source_key,id DESC`,[tid,pid,['construction_schedule_items','daily_reports','daily_work_items','issues','shop_drawings','materials','material_submittals','contracts','invoices','payments','payment_requests']])).rows;return hash([await plannerFingerprint(client,pid,tid),revisions]);}
+export async function createSuspension(client,{projectId,tenantId,userId,key,body}){
+ if(!['project','zone','package'].includes(body.scope)||typeof body.reason!=='string'||!body.reason.trim()||body.reason.length>2000)throw error(422,'Scope and free-text reason required');try{isoDate(body.start_date);}catch(e){throw error(422,e.message);}if(body.expected_duration_days!=null&&(!Number.isSafeInteger(body.expected_duration_days)||body.expected_duration_days<0))throw error(422,'Expected duration must be nonnegative calendar days');
+ const ids=body.scope_ids||[];if(!Array.isArray(ids)||ids.length>5000||new Set(ids).size!==ids.length||ids.some(id=>!Number.isSafeInteger(id)||id<=0))throw error(422,'Explicit unique scope IDs required');
+ await lockPlannerSources(client,projectId);const requestHash=hash(body),old=(await client.query('SELECT * FROM project_suspensions WHERE tenant_id=$1 AND project_id=$2 AND idempotency_key=$3',[tenantId,projectId,key])).rows[0];if(old){if(old.request_hash!==requestHash)throw error(409,'Idempotency input conflict');return old;}
+ if(body.scope!=='project'&&!ids.length)throw error(422,'Explicit scope membership required');
+ const items=(await client.query('SELECT id,zone_id FROM construction_schedule_items WHERE project_id=$1 ORDER BY id',[projectId])).rows;
+ if(body.scope==='zone'&&ids.some(id=>!items.some(i=>i.zone_id===id)))throw error(422,'Unknown zone in project');
+ if(body.scope==='package'&&ids.some(id=>!items.some(i=>i.id===id)))throw error(422,'Unknown package activity in project');
+ return(await client.query(`INSERT INTO project_suspensions(tenant_id,project_id,scope,scope_ids,reason,start_date,expected_duration_days,created_by,fingerprint,idempotency_key,request_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,[tenantId,projectId,body.scope,JSON.stringify(ids),body.reason.trim(),body.start_date,body.expected_duration_days??null,userId,await suspensionFingerprint(client,projectId,tenantId),key,requestHash])).rows[0];
+}
+export async function approveSuspension(client,{id,projectId,tenantId,userId,reason,reject=false}){
+ await lockPlannerSources(client,projectId);await client.query('LOCK TABLE project_suspensions,suspension_members IN SHARE ROW EXCLUSIVE MODE');
+ const row=(await client.query('SELECT *,start_date::text start_date FROM project_suspensions WHERE id=$1 AND project_id=$2 AND tenant_id=$3 FOR UPDATE',[id,projectId,tenantId])).rows[0];if(!row)throw error(404,'Not found');if(row.status===(reject?'REJECTED':'ACTIVE'))return row;if(row.status!=='DRAFT')throw error(409,'Suspension already decided');
+ let snapshot=null,rates=null;
+ if(!reject){if(row.fingerprint!==await suspensionFingerprint(client,projectId,tenantId))throw error(409,'Suspension is stale; create a new draft');
+  const items=(await client.query('SELECT id,zone_id FROM construction_schedule_items WHERE project_id=$1 ORDER BY id',[projectId])).rows;const selected=items.filter(i=>row.scope==='project'||(row.scope==='zone'?row.scope_ids.includes(i.zone_id):row.scope_ids.includes(i.id)));
+  if(!selected.length)throw error(422,'UNAVAILABLE: no activities in scope');for(const i of selected)await client.query('INSERT INTO suspension_members(tenant_id,project_id,suspension_id,activity_id) VALUES($1,$2,$3,$4)',[tenantId,projectId,id,i.id]);
+  snapshot=await captureSnapshot(client,{tenantId,projectId,reason:`SUSPENSION:${id}`});rates=await readReferenceRates(client,projectId,tenantId,row.start_date);
+ }
+ return(await client.query('UPDATE project_suspensions SET status=$1,approved_by=$2,approved_at=now(),decision_reason=$3,snapshot_id=$4,reference_rates=$5 WHERE id=$6 RETURNING *',[reject?'REJECTED':'ACTIVE',userId,reason||null,snapshot?.id??null,rates,id])).rows[0];
+}
+export function suspensionSummary(row){const {reference_rates,...r}=row;return{...r,reference_rates:reference_rates?{...reference_rates,activities:undefined,departments:undefined,activity_count:reference_rates.activities.length,department_count:reference_rates.departments.length}:null};}

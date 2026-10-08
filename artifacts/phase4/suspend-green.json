@@ -1,0 +1,26 @@
+[
+  {
+    "test": "draft does not suspend official project",
+    "status": "PASS"
+  },
+  {
+    "test": "self approval requires reason",
+    "status": "PASS"
+  },
+  {
+    "test": "audit failure rolls suspension and snapshot back",
+    "status": "PASS"
+  },
+  {
+    "test": "scope approval freezes four pillars and leaves unrelated work writable",
+    "status": "PASS"
+  },
+  {
+    "test": "overlapping whole project holds remain suspended",
+    "status": "PASS"
+  },
+  {
+    "test": "old snapshot remains readable after later schema change and years gap",
+    "status": "PASS"
+  }
+]
