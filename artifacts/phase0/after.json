@@ -1,6 +1,6 @@
 {
   "label": "after",
-  "database": "pmo_phase0_71256_1791441535594",
+  "database": "pmo_phase0_113363_1791465474439",
   "results": [
     {
       "id": "deadline-draft-only",
@@ -100,26 +100,6 @@
     },
     {
       "id": "new-plan-tenant-isolation-and-backup-grants",
-      "status": "PASS"
-    },
-    {
-      "id": "legacy-pillar-authority",
-      "status": "PASS"
-    },
-    {
-      "id": "legacy-manpower-plan",
-      "status": "PASS"
-    },
-    {
-      "id": "legacy-pillar-sim",
-      "status": "PASS"
-    },
-    {
-      "id": "legacy-schedule-compress",
-      "status": "PASS"
-    },
-    {
-      "id": "legacy-deadline-replan",
       "status": "PASS"
     }
   ]

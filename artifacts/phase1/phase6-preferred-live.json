@@ -1,0 +1,1082 @@
+{
+  "label": "phase6-preferred-live",
+  "database": "pmo_phase1_104287_1791464246504",
+  "dataset": "SYNTHETIC_SCRATCH",
+  "mode": "live",
+  "live_routes": [
+    "thinkingmachines/inkling-small:free",
+    "inclusionai/ling-3.0-flash-sante:free",
+    "liquid/lfm-2.5-2.6b:free"
+  ],
+  "telemetry": [
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 527
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1652
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 112
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1360
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 189
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1403
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 200
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1528
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 185
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1933
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 114
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1351
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 195
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 2049
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 106
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1830
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 193
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 4993
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 124
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 2469
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 174
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 2091
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 176
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 2034
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 135
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 2066
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 216
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1733
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 125
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1605
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 183
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1377
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 105
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 4706
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 210
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 3855
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 250
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 3756
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 173
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 4071
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 1488
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 3908
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 678
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 3689
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 204
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "error",
+      "error": "AI_RATE_LIMITED",
+      "latency_ms": 319
+    },
+    {
+      "provider": "openrouter",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "status": "error",
+      "error": "AI_TIMEOUT",
+      "latency_ms": 17727
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 111
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 2354
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 213
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 2805
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 189
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 2980
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 221
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 3759
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 174
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1234
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 185
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1522
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 117
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1376
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 117
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 993
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 231
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1144
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 153
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1500
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 165
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "error",
+      "error": "AI_RATE_LIMITED",
+      "latency_ms": 400
+    },
+    {
+      "provider": "openrouter",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 3931
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 195
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1180
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 206
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1533
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 172
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1173
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 178
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1458
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 108
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1316
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 234
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 2509
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 222
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1707
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 175
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1540
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 208
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 4423
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 189
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1207
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 112
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1335
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 181
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1772
+    },
+    {
+      "provider": "openrouter",
+      "model": "thinkingmachines/inkling-small:free",
+      "status": "error",
+      "error": "AI_PROVIDER_ERROR",
+      "latency_ms": 145
+    },
+    {
+      "provider": "openrouter",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 1142
+    }
+  ],
+  "status": "BLOCKED",
+  "results": [
+    {
+      "id": "qa-eval-01",
+      "status": "PASS",
+      "question": "What is delayed?",
+      "expected_key": "delay_days",
+      "expected": 2,
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 3862
+    },
+    {
+      "id": "qa-eval-02",
+      "status": "PASS",
+      "question": "Hạng mục nào đang trễ?",
+      "expected_key": "delay_days",
+      "expected": 2,
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 1614
+    },
+    {
+      "id": "qa-eval-03",
+      "status": "PASS",
+      "question": "What is the critical path?",
+      "expected_key": "critical_path_items",
+      "expected": [
+        1,
+        2
+      ],
+      "actual": [
+        1,
+        2
+      ],
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 1747
+    },
+    {
+      "id": "qa-eval-04",
+      "status": "PASS",
+      "question": "Đường găng gồm gì?",
+      "expected_key": "critical_path_items",
+      "expected": [
+        1,
+        2
+      ],
+      "actual": [
+        1,
+        2
+      ],
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 3628
+    },
+    {
+      "id": "qa-eval-05",
+      "status": "FAIL",
+      "reason": "Live model output invalid: Unverified figure in prose"
+    },
+    {
+      "id": "qa-eval-06",
+      "status": "FAIL",
+      "reason": "Live model output invalid: Unverified figure in prose"
+    },
+    {
+      "id": "qa-eval-07",
+      "status": "PASS",
+      "question": "Why did rain delay work?",
+      "expected_key": "issues_open",
+      "expected": "2",
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 2281
+    },
+    {
+      "id": "qa-eval-08",
+      "status": "PASS",
+      "question": "Nguyên nhân chậm tiến độ là gì?",
+      "expected_key": "issues_open",
+      "expected": "2",
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 4443
+    },
+    {
+      "id": "qa-eval-09",
+      "status": "FAIL",
+      "reason": "Live model output invalid: $.claims[1].source_ids: array length invalid"
+    },
+    {
+      "id": "qa-eval-10",
+      "status": "FAIL",
+      "reason": "Live model output invalid: Required metric coverage missing"
+    },
+    {
+      "id": "qa-eval-11",
+      "status": "PASS",
+      "question": "Weekly digest",
+      "expected_key": "earned_progress_pct",
+      "expected": 43.75,
+      "actual": 43.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 4095
+    },
+    {
+      "id": "qa-eval-12",
+      "status": "FAIL",
+      "reason": "Live model output invalid: Unverified figure in prose"
+    },
+    {
+      "id": "qa-eval-13",
+      "status": "PASS",
+      "question": "Status of each pillar",
+      "expected_key": "earned_progress_pct",
+      "expected": 43.75,
+      "actual": 43.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 9797
+    },
+    {
+      "id": "qa-eval-14",
+      "status": "BLOCKED",
+      "question": "Tình trạng bốn trụ cột",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "deterministic",
+      "latency_ms": 18269
+    },
+    {
+      "id": "qa-eval-15",
+      "status": "PASS",
+      "question": "Construction progress percent",
+      "expected_key": "earned_progress_pct",
+      "expected": 43.75,
+      "actual": 43.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 2482
+    },
+    {
+      "id": "qa-eval-16",
+      "status": "FAIL",
+      "reason": "Live model output invalid: Unverified figure in prose"
+    },
+    {
+      "id": "qa-eval-17",
+      "status": "PASS",
+      "question": "What is the SPI?",
+      "expected_key": "spi",
+      "expected": 0.6875,
+      "actual": 0.6875,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 3997
+    },
+    {
+      "id": "qa-eval-18",
+      "status": "PASS",
+      "question": "Chỉ số SPI là bao nhiêu?",
+      "expected_key": "spi",
+      "expected": 0.6875,
+      "actual": 0.6875,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 1424
+    },
+    {
+      "id": "qa-eval-19",
+      "status": "PASS",
+      "question": "What is the CPI?",
+      "expected_key": "cpi",
+      "expected": null,
+      "actual": null,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 3233
+    },
+    {
+      "id": "qa-eval-20",
+      "status": "PASS",
+      "question": "Chỉ số CPI hiện tại?",
+      "expected_key": "cpi",
+      "expected": null,
+      "actual": null,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 1265
+    },
+    {
+      "id": "qa-eval-21",
+      "status": "PASS",
+      "question": "Progress per working day",
+      "expected_key": "progress_rate_per_working_day",
+      "expected": 3.749999962747097,
+      "actual": 3.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 3061
+    },
+    {
+      "id": "qa-eval-22",
+      "status": "PASS",
+      "question": "Tốc độ tiến độ mỗi ngày làm việc",
+      "expected_key": "progress_rate_per_working_day",
+      "expected": 3.749999962747097,
+      "actual": 3.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 4515
+    },
+    {
+      "id": "qa-eval-23",
+      "status": "PASS",
+      "question": "Progress per week",
+      "expected_key": "progress_rate_per_week",
+      "expected": 26.24999973922968,
+      "actual": 26.25,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 1392
+    },
+    {
+      "id": "qa-eval-24",
+      "status": "PASS",
+      "question": "Tốc độ tiến độ mỗi tuần",
+      "expected_key": "progress_rate_per_week",
+      "expected": 26.24999973922968,
+      "actual": 26.25,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 1756
+    },
+    {
+      "id": "qa-eval-25",
+      "status": "PASS",
+      "question": "Shop drawing approval backlog",
+      "expected_key": "shop_approval_backlog",
+      "expected": "2",
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 1361
+    },
+    {
+      "id": "qa-eval-26",
+      "status": "PASS",
+      "question": "Bản vẽ shop chờ duyệt",
+      "expected_key": "shop_approval_backlog",
+      "expected": "2",
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 3095
+    },
+    {
+      "id": "qa-eval-27",
+      "status": "PASS",
+      "question": "Material arrival status",
+      "expected_key": "materials_overdue",
+      "expected": "1",
+      "actual": 1,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 2761
+    },
+    {
+      "id": "qa-eval-28",
+      "status": "PASS",
+      "question": "Tình trạng vật tư giao hàng",
+      "expected_key": "materials_overdue",
+      "expected": "1",
+      "actual": 1,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 1949
+    },
+    {
+      "id": "qa-eval-29",
+      "status": "PASS",
+      "question": "Payment status versus progress",
+      "expected_key": "payment_cash_vs_progress_pp",
+      "expected": -33.75,
+      "actual": -33.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 1731
+    },
+    {
+      "id": "qa-eval-30",
+      "status": "PASS",
+      "question": "Thanh toán so với tiến độ",
+      "expected_key": "payment_cash_vs_progress_pp",
+      "expected": -33.75,
+      "actual": -33.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 4648
+    },
+    {
+      "id": "qa-eval-31",
+      "status": "FAIL",
+      "reason": "Live model output invalid: Unverified figure in prose"
+    },
+    {
+      "id": "qa-eval-32",
+      "status": "PASS",
+      "question": "Năng suất và khuyến nghị nhân lực",
+      "expected_key": "headcount_recommendation",
+      "expected": null,
+      "actual": null,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "latency_ms": 3299
+    }
+  ]
+}

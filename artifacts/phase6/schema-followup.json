@@ -1,0 +1,6 @@
+{
+  "status": "PASS",
+  "dataset": "SYNTHETIC_SCRATCH",
+  "negative_control": "Known-table missing column rejected",
+  "green": "Real query audit passed"
+}

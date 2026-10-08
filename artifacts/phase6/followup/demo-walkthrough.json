@@ -1,0 +1,23 @@
+[
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "demo-walkthrough.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 82851,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  }
+]

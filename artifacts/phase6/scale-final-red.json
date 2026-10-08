@@ -1,0 +1,80 @@
+{
+  "dataset": "SYNTHETIC_SCRATCH",
+  "measurements": [
+    {
+      "source_revision_query_ms": 187.338,
+      "source_revision_plan": "Unique"
+    },
+    {
+      "project_id": 2,
+      "activities": 5001,
+      "dashboard_api_ms": 2783.0129560000023,
+      "dashboard_bytes": 9700
+    },
+    {
+      "project_id": 2,
+      "activities": 5001,
+      "dashboard_api_ms": 2783.0129560000023,
+      "dashboard_bytes": 9700,
+      "planner_ms": 2660.131108999998,
+      "planner_status": "FEASIBLE",
+      "qa_ms": 1744.470354000001,
+      "qa_bytes": 1269
+    },
+    {
+      "project_id": 3,
+      "activities": 5001,
+      "dashboard_api_ms": 1600.9903970000014,
+      "dashboard_bytes": 9700
+    },
+    {
+      "project_id": 3,
+      "activities": 5001,
+      "dashboard_api_ms": 1600.9903970000014,
+      "dashboard_bytes": 9700,
+      "planner_ms": 1401.5884210000004,
+      "planner_status": "FEASIBLE",
+      "qa_ms": 1658.908838000003,
+      "qa_bytes": 1269
+    },
+    {
+      "project_id": 4,
+      "activities": 5001,
+      "dashboard_api_ms": 1705.8924079999997,
+      "dashboard_bytes": 9700
+    },
+    {
+      "project_id": 4,
+      "activities": 5001,
+      "dashboard_api_ms": 1705.8924079999997,
+      "dashboard_bytes": 9700,
+      "planner_ms": 1367.979551999997,
+      "planner_status": "FEASIBLE",
+      "qa_ms": 1430.4453920000014,
+      "qa_bytes": 1269
+    },
+    {
+      "dashboard_browser_ms": 3689.421424
+    }
+  ],
+  "results": [
+    {
+      "test": "scale project 2",
+      "status": "FAIL",
+      "reason": "Dashboard API 2783ms exceeds 2s"
+    },
+    {
+      "test": "scale project 3",
+      "status": "PASS"
+    },
+    {
+      "test": "scale project 4",
+      "status": "PASS"
+    },
+    {
+      "test": "large dashboard browser under 2 seconds",
+      "status": "FAIL",
+      "reason": "Dashboard browser 3689ms exceeds 2s"
+    }
+  ]
+}

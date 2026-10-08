@@ -1,0 +1,1026 @@
+{
+  "original_full_sweep": {
+    "PASS": 161,
+    "FAIL": 27,
+    "SKIP": 3,
+    "HELPER": 3
+  },
+  "after_targeted_corrections": {
+    "PASS": 188,
+    "SKIP": 3,
+    "HELPER": 3
+  },
+  "results": [
+    {
+      "file": "perf.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "ai-assistant.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/ai-assistant.json"
+    },
+    {
+      "file": "ai-live-openrouter.mjs",
+      "status": "SKIP",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "ai-operations.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "ai-progress-concurrency.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "ai-progress-proposals.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "ai-srs-evaluation.mjs",
+      "status": "SKIP",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "ai-transport.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "api.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "approval-chains.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "attention.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "audit-scope.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "auth-tenant.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "backup.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "bim-intake.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/bim-intake.json"
+    },
+    {
+      "file": "bim-viewer.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/bim-viewer.json"
+    },
+    {
+      "file": "browser.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "bte-files.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "cleanup-demo.mjs",
+      "status": "HELPER",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "concurrency.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/concurrency.json"
+    },
+    {
+      "file": "cpm.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "cron-tenant-scope.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/cron-tenant-scope.json"
+    },
+    {
+      "file": "cross-tenant-guard.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/cross-tenant-guard.json"
+    },
+    {
+      "file": "crypto.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "daily-wizard-configure.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "dashboard-scope.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "db-role.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/db-role.json"
+    },
+    {
+      "file": "db-sql.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "deadline-replan.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/deadline-replan.json"
+    },
+    {
+      "file": "demo-dates-relative.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/demo-dates-relative.json"
+    },
+    {
+      "file": "demo-real-ai.mjs",
+      "status": "SKIP",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "demo-walkthrough.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/demo-walkthrough.json"
+    },
+    {
+      "file": "deploy-recovery.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "detect-doc-type.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "digest-cron-rls.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/digest-cron-rls.json"
+    },
+    {
+      "file": "directive-notify-default.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "drilldown-lineage.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "entitlements-fail-closed.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "erp-fast-webhook.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "erp-push-scope.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "erp-roundtrip.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/erp-roundtrip.json"
+    },
+    {
+      "file": "field-offline.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "field-site-actions.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "file-access.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "freshdb-init.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "frontend-transport.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "health-thresholds.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "i18n.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "ingest-happy.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "lib-cleanup.mjs",
+      "status": "HELPER",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "lib.mjs",
+      "status": "HELPER",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "manpower-plan.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "master-data-crud.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "mfa.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "monitoring.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "nested-departments.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/nested-departments.json"
+    },
+    {
+      "file": "notify-tenant-scope.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/notify-tenant-scope.json"
+    },
+    {
+      "file": "operations-ui.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p0-01-directives-init.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p0-02-db-url.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p0-03-wizard-auth.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p0-04-session.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p0-05-notify.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p0-06-savefile.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p0-07-shop-contract.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p0-08-docker-context.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-01-otd.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-02-sync.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-03-notify-read.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-04-project-param.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-05-issue-links.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-06-filters.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-07-field-wbs.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-08-picker-ids.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-09-login-routing.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-10-export-sync-scope.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-ceo-roles.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-classifier-parity.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-deadspots.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-generic-rows.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-invoices-endpoint.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-project-close.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p1-real-numbers.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/p1-real-numbers.json"
+    },
+    {
+      "file": "p2-01-docker-build.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p2-02-test-portability.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p2-03-ci-workflows.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p2-04-ingest-failures.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p2-authz-matrix.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p2-jobs-masterdata.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p2-jwt-auth.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p2-password-auth.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p2-tenant-access.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p3-01-reject-flow.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p3-ledger.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/p3-ledger.json"
+    },
+    {
+      "file": "p3-pool.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p3-sequences.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/p3-sequences.json"
+    },
+    {
+      "file": "p3-transitions.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p3-txaudit.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/p3-txaudit.json"
+    },
+    {
+      "file": "p4-docker-verify.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p4-docker.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p4-storage.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p4-sync-apply.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "p5-golden.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/p5-golden.json"
+    },
+    {
+      "file": "p5-money.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/p5-money.json"
+    },
+    {
+      "file": "password-rotation.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/password-rotation.json"
+    },
+    {
+      "file": "payment-ar.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "payment-bulk.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "payment-sla.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "pdpl.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase0-controls.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase1-live-routing.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase1-metrics.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase2-backup-grants.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase2-dashboard.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase2-history.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase2-live-runner.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase2-payload.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase2-upgrade.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase3-drafts.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase3-empty-departments.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase3-engine.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase3-explain.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase3-recovery.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase3-source.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase3-ui.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase4-explain.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase4-kpi.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase4-overlap.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase4-resume-approval.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase4-resume.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase4-review.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase4-schema.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase4-suspend.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase4-ui.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase5-dashboard.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase5-digest.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase5-field.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase5-mapping-approval.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase5-mapping-ui.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase5-mapping.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase5-pillars.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase5-quality-upload.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase5-quality.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase6-cache.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase6-eval-only.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase6-invalid-model-fallback.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase6-metric-profile.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase6-model-preference.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase6-operations.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase6-queue.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "phase6-scale.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "synthetic scale targeted follow-up"
+    },
+    {
+      "file": "phase6-tenant.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "pillar-authority.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "pillar-gates.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "pillar-sim.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "pipeline-guard.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/pipeline-guard.json"
+    },
+    {
+      "file": "production-readiness.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "progress-create-issue.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "project-list-roles.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "project-report.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "qa-inspections.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "realtime.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/realtime.json"
+    },
+    {
+      "file": "reconcile-values.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "refresh-reuse.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "regression-wave5.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "retention.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "s-curves.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "schedule-compress.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/schedule-compress.json"
+    },
+    {
+      "file": "schedule-derived-status.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "schedule-links.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/schedule-links.json"
+    },
+    {
+      "file": "schema.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "secrets-hygiene.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "shop-approval.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "shop-filter.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "sp-ap-unknown-payment.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "sso.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step0-01-upload-status.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step0-02-stage-only.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step0-03-batch-zip.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step0-04-bulk-picker.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step0-05-classifier.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step0-06-classify-review.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step1-01-shop-golden.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step1-02-schedule-golden.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step1-03-crosscheck.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step1-04-msa-golden.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step1-05-sp-ap.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "step1-06-bte-dashboard.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "storage-s3.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "sync-pool.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "ui-darkmode.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "upload-tenant-scope.mjs",
+      "initial_status": "FAIL",
+      "status": "PASS",
+      "basis": "artifacts/phase6/followup/upload-tenant-scope.json"
+    },
+    {
+      "file": "work-items-materials.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    },
+    {
+      "file": "auth-rate-limit.mjs",
+      "status": "PASS",
+      "basis": "original full sweep"
+    }
+  ],
+  "notes": [
+    "The full sweep ran once. Only failed checks were rerun; affected metric/Q&A checks rerun after source changes.",
+    "Legacy fixture-dependent follow-ups used a restored local demo snapshot in scratch, not the full client dataset.",
+    "Two added pure regressions cover late narrative relevance and dashboard cache isolation/lifetime.",
+    "Live model coverage is reported separately as BLOCKED: cumulative 29/32 verified model answers."
+  ],
+  "final_source_commit": "4aa61a05ec15e8397935ff4e8a0a757f6f357a98",
+  "final_source_sha256": "6e8259924ef79899449af6f50ebeceadbd2927bfdfd0e899c60853b4c4600ff4",
+  "affected_contract_followups": {
+    "phase1-metrics": "PASS",
+    "phase2-payload": "PASS",
+    "phase2-dashboard": "PASS",
+    "phase6-cache": "PASS"
+  }
+}

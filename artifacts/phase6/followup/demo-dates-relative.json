@@ -1,0 +1,23 @@
+[
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "demo-dates-relative.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2373,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  }
+]

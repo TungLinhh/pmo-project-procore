@@ -1,0 +1,1619 @@
+{
+  "started_at": "2026-10-08T13:44:54.508Z",
+  "code_version": "6e8259924ef79899449af6f50ebeceadbd2927bfdfd0e899c60853b4c4600ff4",
+  "status": "PASS",
+  "target": "LOCAL_PMO",
+  "scratch": "pmo_phase6_restore_20261008134454506",
+  "backup": {
+    "file": "/home/vutun/pmo_project_procore/data/backups/pmo-before-phase6-20261008134454506.dump",
+    "missing_sequence_grants": [],
+    "bytes": 21587498,
+    "sha256": "840e318724d96ccbd6617b66042396054600bade940bc6d5113c47fafc719bac",
+    "restore_tested": true
+  },
+  "business_fixtures": 0,
+  "protected_records_unchanged": true,
+  "before": {
+    "activity_metric_inputs": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ai_calls": {
+      "count": 249,
+      "sha256": "51e4efed41cbb9e9d24d40c27127ba271b7ae054b34649d2bfe5ce65614c5edb"
+    },
+    "ai_drafts": {
+      "count": 12,
+      "sha256": "c6477c3d10c3b655492c49e678f494014cc0ca7847d7b41458cf6aabcf1b16d4"
+    },
+    "ai_embeddings": {
+      "count": 1821,
+      "sha256": "dd69d9a141c8aa7dcba564c99256362e333cb5c267c069c9b36e93dbf92c66a0"
+    },
+    "ai_index_state": {
+      "count": 3,
+      "sha256": "e19022a90f7bf89bc16fa17be07cc255d5c310204a3e9a034ffd806a0bb9224e"
+    },
+    "ai_provider_configs": {
+      "count": 3,
+      "sha256": "97f3ea2e4cbc54b0e7c4781d0384c707aa146e6300417317846d783f56563ed0"
+    },
+    "ai_request_slots": {
+      "count": 10,
+      "sha256": "214f77de83b7e6ca7df8d25bf5abe12f64e2d4d2e06e87f62a1a69383e2873cb"
+    },
+    "approval_chains": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ar_contracts": {
+      "count": 6,
+      "sha256": "ad933bb67c2e3ac1f9a813ca4ed6d373ac23cab853aca13ded462b9ca2f8f229"
+    },
+    "ar_lines": {
+      "count": 72,
+      "sha256": "6ae206df13ea60c9348c1ed5841f512cf7b106379bb5af2e18fa2e67a8e102f6"
+    },
+    "area_hierarchy": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "attention_digest_runs": {
+      "count": 44,
+      "sha256": "282096a88c2736994a9a2eca307541b4a0b9d4a0e27f44a0bf51ba562da6d161"
+    },
+    "audit_log": {
+      "count": 14479,
+      "sha256": "994da5a0aafadbeb34318c751cf0b77444f1e420f486edb6fdba7ec3c2eaf1f4"
+    },
+    "auth_refresh_tokens": {
+      "count": 995,
+      "sha256": "e274f34811961eec5efc7d2a36fbcb9037e784c284ce34be9b04ef0eaf08b74d"
+    },
+    "auth_revoked_jti": {
+      "count": 17,
+      "sha256": "ce95fecbdec2acdc8d8bc478b3a9547977410075f417e58cf8f40cfdef635994"
+    },
+    "baseline_history_versions": {
+      "count": 12,
+      "sha256": "e7469f3a779d1c884f4c46f8c826a58ab5f43e1712ec429db18f11d5243c76e4"
+    },
+    "business_process_steps": {
+      "count": 8,
+      "sha256": "d67ccbe15a6afa840fcfe5b4b989588947a541f22ed25405e734a2401b69327e"
+    },
+    "business_processes": {
+      "count": 1,
+      "sha256": "03d50b0ef5c873b130dc1a0ce34986a802e6ed7f7b46f770acf4ce594aa14060"
+    },
+    "construction_schedule_items": {
+      "count": 990,
+      "sha256": "c0a1e01391b436f469cfcfb2d838aa5d17cfc278711fa45869312d34c0c4dd83"
+    },
+    "contracts": {
+      "count": 78,
+      "sha256": "341541ba128043263d84a063463809c3f692e7ea8c04be9b46543ac4fa00bb1d"
+    },
+    "cost_codes": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "daily_acceptance": {
+      "count": 22,
+      "sha256": "9a5a0a014a588625743ed72fcdbb4ab5e67ec195568913fb0c3d65fd5658e9e3"
+    },
+    "daily_infos": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "daily_manpower": {
+      "count": 33,
+      "sha256": "aa02afb1fe887effd2953ea50921e9b120b57c645c5ac5de3af001145588e86a"
+    },
+    "daily_materials": {
+      "count": 2,
+      "sha256": "ec0656a5a2bc6681863a86897c27c8f52242ef48ecfc2c9670dc5f3b8c4f24a7"
+    },
+    "daily_photos": {
+      "count": 2,
+      "sha256": "83ba464a917d5ac5e1343a7b589173b8e8c061e550b6a1e7b9e4728aae53ce5c"
+    },
+    "daily_recommendations": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "daily_reports": {
+      "count": 10,
+      "sha256": "0e327954e2dec017b58207859b85411bce9d58df3553e70e5c8daf0587be9ac4"
+    },
+    "daily_safety": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "daily_work_items": {
+      "count": 16,
+      "sha256": "21e19307770c21b66ed8990f6a03ce51c05bfd40ee0dfc853fb40d14463fc9dc"
+    },
+    "data_readiness_drafts": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "demo_date_rebase": {
+      "count": 1,
+      "sha256": "fe9728c854d217bba0e91058b4413e1139c609495a022ad50ce1d979384a1e62"
+    },
+    "departments": {
+      "count": 8,
+      "sha256": "4115854eef2115498c80ce0fa9239bb6831ae124cc4a7b53e399ee02810542be"
+    },
+    "directives": {
+      "count": 2,
+      "sha256": "4b4c627acbb935361223f39998b99db62c7bc7e5f75b3945e412e01126f841ac"
+    },
+    "erp_profiles": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "erp_push_log": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "file_uploads": {
+      "count": 440,
+      "sha256": "6aaafadfa7f1776740bdbee50e2e8f346971c29fc4b69278560e6633ebb5812e"
+    },
+    "generic_sheets": {
+      "count": 353,
+      "sha256": "2b9bdfcc108a4ce85da466d332cca2753279116b97975e2dbb5bcc1893aff7d9"
+    },
+    "health_thresholds": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "invoices": {
+      "count": 249,
+      "sha256": "b9a2a8471b6ab992f7090c8441516aaffad9d10e297b398b970783ae16cb475b"
+    },
+    "issues": {
+      "count": 4,
+      "sha256": "06b7b8ebb264add2595a57b28ed0789dfd87e4664eefe9adf7512c33fa546f23"
+    },
+    "kpi_targets": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "manpower_plans": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "manual_productivity_norms": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "material_submittals": {
+      "count": 7,
+      "sha256": "6011dae9154cf5892b4c0933c3b6f1a0515dc86b98810675f5e4cd5a1ab84a75"
+    },
+    "materials": {
+      "count": 259,
+      "sha256": "096f7641611e75b42270b93ce762655ef7480f20b87504941cceac982dc1e8d1"
+    },
+    "notifications": {
+      "count": 103,
+      "sha256": "fca396ccf14b9a5a118c47c04c54edeed73a6c5cf704e5ea17d98dfa3b18936f"
+    },
+    "offline_sync_queue": {
+      "count": 2,
+      "sha256": "513683fdbd4e2600deac2f19104ee4626104db3aba7a5fba848a77d4b9fcb7e8"
+    },
+    "payment_request_items": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "payment_requests": {
+      "count": 249,
+      "sha256": "cee64bfb4592e449ccf1cad4a3bd587f052167ce3b15a1f9a06d84eb50807c73"
+    },
+    "payments": {
+      "count": 4,
+      "sha256": "adc4edec3c1beaa48259465793f1be64eb084344f05a09d32f773665aedc62bc"
+    },
+    "pdpl_consents": {
+      "count": 2,
+      "sha256": "ac7f59de43a54d75588da6444e064e779395c49aa33894bb5aafa77f90807eb5"
+    },
+    "pdpl_requests": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "pillar_gate_configs": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "pillar_scenarios": {
+      "count": 7,
+      "sha256": "ac79749f1b51e36b18ee326e5fe8484a81c78deb0dde42b1d3c140121003033b"
+    },
+    "planner_department_deadlines": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "planner_drafts": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "planner_kpi_bindings": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "planner_resource_inputs": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "project_history_events": {
+      "count": 15916,
+      "sha256": "b42b2ee463c0101f7fab50c14086566fb8c611b405c47abb65bd7aacd8ece7af"
+    },
+    "project_history_heads": {
+      "count": 4,
+      "sha256": "8f6cd829be50e7d8015947a5beb8008ca809df16a73093edb25461b0d22b29ef"
+    },
+    "project_history_snapshots": {
+      "count": 4,
+      "sha256": "685cab930d12cf905c2f47603f64de6075be163b70b65536be7dece16cf03ec5"
+    },
+    "project_members": {
+      "count": 22,
+      "sha256": "afb66bb12f9962dff7452a07772d64f89c28c04317886f56f33095f35d9ecad5"
+    },
+    "project_metric_policies": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "project_suspensions": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "projects": {
+      "count": 4,
+      "sha256": "1b60164aa87969629a72cef278029b63eec784c70076d5541ca9364f89dfc071"
+    },
+    "qa_answer_evidence": {
+      "count": 4,
+      "sha256": "8aaa6a69f8d3f258eaea6a60eab62f0dfb60d59cd3de2ebf67f15e9c9dc8fe91"
+    },
+    "qa_inspections": {
+      "count": 6,
+      "sha256": "f4469812f53af29792fc65534714589fae98110cc22f3b4db99f14dc33d24b3a"
+    },
+    "resources": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "rfa_log": {
+      "count": 21,
+      "sha256": "bfb84b75991f4e54ec208e223709ec23bb9f21bcc23b7f541518043259e34f1b"
+    },
+    "schedule_baseline_items": {
+      "count": 7334,
+      "sha256": "8b2ecabbd6025ffab93fd1fde47a6df0003fb5459fb0bbb5d44d2ca8b6e8824b"
+    },
+    "schedule_baselines": {
+      "count": 12,
+      "sha256": "e83d6195e6618ffecdd476226aacb98733b7df4c94a008141014f14fe45b9252"
+    },
+    "schedule_links": {
+      "count": 2,
+      "sha256": "390fa8897691213868bc661af1c7db218cc60348e2a1ff1177da4e5fbc5c32f5"
+    },
+    "schedule_scenarios": {
+      "count": 43,
+      "sha256": "4768e1fe7db08aae28453216ae543e00a49daaea28383e77ce227604946c4b03"
+    },
+    "schema_migrations": {
+      "count": 73,
+      "sha256": "1a7513b88e91b3dc998782fa3fffd5527b5cc20760007c9601640c6a76d49e0e"
+    },
+    "shop_drawings": {
+      "count": 248,
+      "sha256": "7c89f483b7e28ac96498024248b030275a1365957793e43928a76bacc7798860"
+    },
+    "site_holidays": {
+      "count": 20,
+      "sha256": "1cdd46242502a4fa1a182fca3bfed0699f4394430f30c57c04d2e18316a8c2fa"
+    },
+    "sso_configs": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "subcontractors": {
+      "count": 75,
+      "sha256": "f257d730240f69f7d40b5663b9d027de094ce671c193bbadf6c3364979234226"
+    },
+    "suppliers": {
+      "count": 30,
+      "sha256": "24fe8c520e45ed927a1848033c5e783bd597224498c3b9c244230a6532e86ec2"
+    },
+    "suspension_members": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "teams": {
+      "count": 4,
+      "sha256": "9d4b920eacc4a0893bb7c6e5c9bc6f0237c4972abf33e15741061a89f143b76f"
+    },
+    "tenants": {
+      "count": 2,
+      "sha256": "1f6f3071e59375f302efb7a566135af75dfaa56d792ba3d11931aecc124134de"
+    },
+    "users": {
+      "count": 10,
+      "sha256": "7af7e59b4864fa42369b4d9dcd4f163d409f79ede000a29163f0df2c19d79162"
+    },
+    "vendors": {
+      "count": 6,
+      "sha256": "f0841da209f03e7d2a36f88312bdf960bd3674546e0dcac864adc53eba091317"
+    },
+    "wbs": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "work_item_productivity": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "work_items": {
+      "count": 990,
+      "sha256": "a4cf125bd27fd6c759556ea356342fe5d283fcfd85b28d31d2493fd8434c338e"
+    },
+    "workers": {
+      "count": 8,
+      "sha256": "88a48d1e1a50839049439a42d4b432daf9c8e197fb7286de7416689681a8bfa8"
+    },
+    "zones": {
+      "count": 39,
+      "sha256": "80472981b84bb46ab15531a51b379ed89f2519dac9b57b21ae18874495c6a262"
+    }
+  },
+  "before_ledger": [
+    {
+      "filename": "0000_naive_nick_fury.sql",
+      "checksum": "2f06f60ea944705c5eb35a0711ed389e2f3d10ceb26f6d431a72582e6970f735",
+      "applied_at": "2026-09-11T23:06:21.068Z"
+    },
+    {
+      "filename": "0001_departments_chains.sql",
+      "checksum": "b20f245e73f293f9a82ef0c2465b230880ba24603ac87f6a68e51dcd8bdae3aa",
+      "applied_at": "2026-09-11T23:13:58.432Z"
+    },
+    {
+      "filename": "0002_sync_notes.sql",
+      "checksum": "c9519943038d85d0f7a0b827032406cfc6a3d0ab806c9f692a78475d5fd67a01",
+      "applied_at": "2026-09-11T23:23:55.816Z"
+    },
+    {
+      "filename": "0003_file_uploads_zone.sql",
+      "checksum": "ec2ef10b3dab6494d468bd088918dfd44504dd42c6c72a99c23294bf8133f782",
+      "applied_at": "2026-09-12T10:54:28.457Z"
+    },
+    {
+      "filename": "0004_heal_schema_drift.sql",
+      "checksum": "2302017e0d017ace8f05e54a22b00d6624f54e250bc813cdc46121174d5d62fb",
+      "applied_at": "2026-09-13T01:37:35.256Z"
+    },
+    {
+      "filename": "0005_tenant_plans.sql",
+      "checksum": "3b49e0c50b2c29cc24ed3d8c9b6b10fc673bbed38132e2a0ac99d2a589acf0e4",
+      "applied_at": "2026-09-15T20:05:24.739Z"
+    },
+    {
+      "filename": "0006_tenant_rls.sql",
+      "checksum": "a2de49448da8652bcdd2cf3729bd7e44bf760c9093aa6086944341a53aeacad2",
+      "applied_at": "2026-09-15T20:05:24.839Z"
+    },
+    {
+      "filename": "0007_fix_rls_hatch.sql",
+      "checksum": "4930863d904b09f744a6aa25be96a55451529f33bf3ee34bb456c0c4f1e54839",
+      "applied_at": "2026-09-15T20:06:17.996Z"
+    },
+    {
+      "filename": "9991_project_members.sql",
+      "checksum": "501529b555ea6ff1169c554af07c838ca28610ae3fd0b3b55dc9f0cabd187a9e",
+      "applied_at": "2026-09-11T23:06:21.071Z"
+    },
+    {
+      "filename": "9992_auth_session.sql",
+      "checksum": "9c4e694dc157c2da9d0214bff3a833c44e684895cc36813f2b14aca9c6ca2dab",
+      "applied_at": "2026-09-11T23:06:21.073Z"
+    },
+    {
+      "filename": "9993_auth_password.sql",
+      "checksum": "f0dc22b300c5bc0d0a4726836ef6513a97f2eb4f54a74f72df0d041c318f8c9e",
+      "applied_at": "2026-09-11T23:06:21.076Z"
+    },
+    {
+      "filename": "9994_payment_ar.sql",
+      "checksum": "201bd8028d677b1775399d0a221dc9e92055dc1bd8f87a223a5e17c520adf514",
+      "applied_at": "2026-09-11T23:06:21.079Z"
+    },
+    {
+      "filename": "9995_schedule_source_status.sql",
+      "checksum": "07dc3f3f57381edf993d72df92ed8cb07eb6481e029d29a15093519c12c2920f",
+      "applied_at": "2026-09-11T23:06:21.082Z"
+    },
+    {
+      "filename": "9996_item_upload_lineage.sql",
+      "checksum": "361642cc2764145123175f224fa40e72cf47e41e40552b1f5eec49c11d100107",
+      "applied_at": "2026-09-11T23:06:21.085Z"
+    },
+    {
+      "filename": "9997_batch_intake.sql",
+      "checksum": "191c22255b4d15fb74caf7a824f32ebde0f2e4c6aaa3fab23d863e9855e54d46",
+      "applied_at": "2026-09-11T23:06:21.088Z"
+    },
+    {
+      "filename": "9998_align_schema_with_routes.sql",
+      "checksum": "58e6a956f9f89983373497bfaa5cdac8e29e5e96a561bdcd0365627c510a8e83",
+      "applied_at": "2026-09-11T23:06:21.092Z"
+    },
+    {
+      "filename": "9999_add_issues_table.sql",
+      "checksum": "61345493ed3100dd096a86fac0104a2f327a73a0b72d735c37f7dfbf7517659f",
+      "applied_at": "2026-09-11T23:06:21.090Z"
+    },
+    {
+      "filename": "9999aa_manpower_equipment.sql",
+      "checksum": "f5fc6f44156a7f0c9ea8233b3bb3b866c6e25663007ce33ffc119b02cc0e03c2",
+      "applied_at": "2026-09-23T18:20:57.987Z"
+    },
+    {
+      "filename": "9999ab_pay_idempotency.sql",
+      "checksum": "e9d77d34826a3163ffe8ecde3dd735e2c9cac91068327382b3b68aa8a7a1f7c8",
+      "applied_at": "2026-09-23T18:20:57.994Z"
+    },
+    {
+      "filename": "9999ac_qa_inspections.sql",
+      "checksum": "38854070813809cac0ec23da34162b275d884cd02918ba2457b036e691be82e3",
+      "applied_at": "2026-09-23T18:20:58.008Z"
+    },
+    {
+      "filename": "9999ad_equipment_actuals.sql",
+      "checksum": "5f950996067f23f50f803fe0d4df7c528f1083cc73fa69223acf93473994dce3",
+      "applied_at": "2026-09-23T18:45:19.188Z"
+    },
+    {
+      "filename": "9999ae_attention_digest.sql",
+      "checksum": "78900ba0bacb11d57feac42a2e4631aab8a8c7af795c20ff3a66d970f83f465c",
+      "applied_at": "2026-09-23T18:45:19.202Z"
+    },
+    {
+      "filename": "9999af_lifecycle_tails.sql",
+      "checksum": "11128189ca66c70fd30fee57af4bd58df448ebcb1531a0c75332d5ebd94ed79d",
+      "applied_at": "2026-09-23T18:51:43.020Z"
+    },
+    {
+      "filename": "9999ag_file_upload_owner.sql",
+      "checksum": "2181c29f443ea9ee2946d3df5050b868ad5f5834aba9c3b5800abb7e719e3410",
+      "applied_at": "2026-09-23T21:00:03.424Z"
+    },
+    {
+      "filename": "9999ah_technical_role.sql",
+      "checksum": "b4287e6d441ef86636d3453c07d5c8af01ea5d9a782207d56750ab39cd1badd1",
+      "applied_at": "2026-09-23T21:02:51.416Z"
+    },
+    {
+      "filename": "9999ai_official_baselines.sql",
+      "checksum": "44d28cc96dc9071817330d5789afae31322cdcabaef4a1aa417077c988367b22",
+      "applied_at": "2026-09-23T21:25:26.315Z"
+    },
+    {
+      "filename": "9999aj_work_items.sql",
+      "checksum": "2d0a72b9b345cacfb2726e26de88fe3cd328727319e4ed4e2a04bd0b6f68c6cd",
+      "applied_at": "2026-09-23T21:27:05.092Z"
+    },
+    {
+      "filename": "9999ak_material_lifecycle.sql",
+      "checksum": "f3ee34cce34abc30eec35e900bf1c17f0a35db4fb523655c0ea6d76074661700",
+      "applied_at": "2026-09-23T21:30:34.450Z"
+    },
+    {
+      "filename": "9999al_baseline_scenario_fk.sql",
+      "checksum": "205bad7768075386427c55979e5ee826fe7a481f1361d43bad800f32978290fa",
+      "applied_at": "2026-09-23T21:31:28.876Z"
+    },
+    {
+      "filename": "9999am_space_bunny_fallback.sql",
+      "checksum": "7f83a43162f94403c38410fb5759453f686ebf93f56e19e8edb34702fa417bf0",
+      "applied_at": "2026-09-23T22:42:41.590Z"
+    },
+    {
+      "filename": "9999an_work_item_productivity.sql",
+      "checksum": "eda4f5fccd9d103289ba7ac2f31622603b7c1be347a99b5bbe3b7b251e7db119",
+      "applied_at": "2026-09-23T23:14:45.069Z"
+    },
+    {
+      "filename": "9999ao_ai_embeddings_tenant_uq.sql",
+      "checksum": "4be65bd45a73c700f20840964d706086ae4bbd89da57e851cb7fc0b4a4ad78e9",
+      "applied_at": "2026-09-25T14:12:43.608Z"
+    },
+    {
+      "filename": "9999ap_upsert_unique_indexes.sql",
+      "checksum": "0ce495672af55c0229febe00216ece09b8d048cd6fa044d48d25b4920d789cb4",
+      "applied_at": "2026-09-25T17:28:12.627Z"
+    },
+    {
+      "filename": "9999aq_refresh_token_family.sql",
+      "checksum": "52453c7c7c1aa0c5fc545232e3be3a5566e554448a96886f245c989e407acef7",
+      "applied_at": "2026-09-25T20:49:27.503Z"
+    },
+    {
+      "filename": "9999ar_refresh_family_index.sql",
+      "checksum": "239b70d1fab61e927633a9faf01b79b36ff69cd8fbefd6457917c43932295f8a",
+      "applied_at": "2026-09-25T20:53:03.919Z"
+    },
+    {
+      "filename": "9999as_rls_hatch_helpers.sql",
+      "checksum": "517c84c96479ca446713282ea020aa0691c589fc54a859f6df314148fe583b42",
+      "applied_at": "2026-09-25T20:57:40.719Z"
+    },
+    {
+      "filename": "9999at_generic_sheets_upload.sql",
+      "checksum": "05c64fa2b4b197f23bae4f43f7ae2a0381cc1993bf19bbe58f4de3900f14070d",
+      "applied_at": "2026-09-25T23:07:10.673Z"
+    },
+    {
+      "filename": "9999au_submittal_revision_uq.sql",
+      "checksum": "ae3f2d2887f439ba1412ebd7b7964769521ba466a636fe0d4d5019a078b96d2d",
+      "applied_at": "2026-09-28T02:24:48.314Z"
+    },
+    {
+      "filename": "9999av_demo_date_rebase.sql",
+      "checksum": "94351ae72eb0c4950f2bd5409a4fa999ff4611e47d2c90f87c2a161859bf4837",
+      "applied_at": "2026-09-30T21:49:45.672Z"
+    },
+    {
+      "filename": "9999aw_ai_operations.sql",
+      "checksum": "47de9254c2627a3701a12bfa97fa2a75a37c3ca856bd456209886faab7878345",
+      "applied_at": "2026-10-07T17:07:08.545Z"
+    },
+    {
+      "filename": "9999ax_phase0_controls.sql",
+      "checksum": "3aa2404d3aed48745b75e96565944ea7dcf394aad5fcee4c49fdfaeca19a21ee",
+      "applied_at": "2026-10-08T00:30:52.021Z"
+    },
+    {
+      "filename": "9999ay_phase1_metrics.sql",
+      "checksum": "cb1230486f187fc44e097718f7adcb70150250ce807e63945b23911ec640242f",
+      "applied_at": "2026-10-08T00:30:52.021Z"
+    },
+    {
+      "filename": "9999az_phase2_history.sql",
+      "checksum": "fcac1f0e5499e33ac01ac32bd1a1d83b95a0e60d6ecf6b4b78ccf83d9243f7d6",
+      "applied_at": "2026-10-08T05:18:40.538Z"
+    },
+    {
+      "filename": "9999b_tenant_rls.sql",
+      "checksum": "a2de49448da8652bcdd2cf3729bd7e44bf760c9093aa6086944341a53aeacad2",
+      "applied_at": "2026-09-15T20:20:15.362Z"
+    },
+    {
+      "filename": "9999ba_backup_sequences.sql",
+      "checksum": "84198897916174e2270491689636b2ec0fb201fe325e48658217c497fa46b90b",
+      "applied_at": "2026-10-08T05:18:40.538Z"
+    },
+    {
+      "filename": "9999bb_planner_drafts.sql",
+      "checksum": "dd526b66abf779e3ea395e3cc671366aa741b68db546f317b096f3b590abf69b",
+      "applied_at": "2026-10-08T06:10:30.929Z"
+    },
+    {
+      "filename": "9999bc_suspensions.sql",
+      "checksum": "f09c8b48e1bf848bea31e5d7cc3f3aa674ab131b07bb764560093b0d385aa3e5",
+      "applied_at": "2026-10-08T06:44:10.136Z"
+    },
+    {
+      "filename": "9999bd_resume_resources.sql",
+      "checksum": "21b6ace1f6182c0e449b024150b4cc2d818a6d30a35816aef9717fbd3c7fc7fe",
+      "applied_at": "2026-10-08T06:44:10.136Z"
+    },
+    {
+      "filename": "9999be_data_readiness.sql",
+      "checksum": "f950ea6ab362803e86aa7ab353c9f3c10d608fe5f796de5d9e1dacc38557d8f3",
+      "applied_at": "2026-10-08T12:24:04.125Z"
+    },
+    {
+      "filename": "9999c_fix_rls_hatch.sql",
+      "checksum": "4930863d904b09f744a6aa25be96a55451529f33bf3ee34bb456c0c4f1e54839",
+      "applied_at": "2026-09-15T20:20:15.380Z"
+    },
+    {
+      "filename": "9999d_schedule_links.sql",
+      "checksum": "bb4007a472990e3dd23120275ffdc3231f03d56ee884a2a86539457f836b3bdc",
+      "applied_at": "2026-09-15T20:50:50.185Z"
+    },
+    {
+      "filename": "9999e_schedule_scenarios.sql",
+      "checksum": "de8949da8ee32b624a171c6a7929731480478c6d780c9c8b3c1ceb9cea636138",
+      "applied_at": "2026-09-15T20:56:51.501Z"
+    },
+    {
+      "filename": "9999f_site_holidays.sql",
+      "checksum": "ec625ea7f8cee449a4cc92535e3174dc3f185285bc7e66ae083e4c750fa2622d",
+      "applied_at": "2026-09-15T21:22:47.561Z"
+    },
+    {
+      "filename": "9999g_ai_foundation.sql",
+      "checksum": "33b1ee7eacaed11395cdd8d6b6e8811f230273b3ab4a6119e719918bbd5bb22d",
+      "applied_at": "2026-09-15T21:46:02.942Z"
+    },
+    {
+      "filename": "9999h_app_role.sql",
+      "checksum": "bd2d6b8a44b9a17a0b1751740a3c9b1e815f73d0699e5258de500f74fc7981ad",
+      "applied_at": "2026-09-15T22:18:59.600Z"
+    },
+    {
+      "filename": "9999i_password_flag.sql",
+      "checksum": "96bd20534cc3e43cb96f5d756d3af349c3e2f46cb94d4782c3c4494de4d9450a",
+      "applied_at": "2026-09-15T22:22:34.056Z"
+    },
+    {
+      "filename": "9999j_erp_push.sql",
+      "checksum": "eef19be0f3ebf96e88d2add6c42fcbfae8b1f18d8a9cd18b69b051d4ec5cc0e8",
+      "applied_at": "2026-09-15T22:46:10.210Z"
+    },
+    {
+      "filename": "9999k_nested_departments.sql",
+      "checksum": "e6d1e411497103fc7a124a53bb07078095df421810f6dc06b26fe98845787879",
+      "applied_at": "2026-09-16T04:52:25.508Z"
+    },
+    {
+      "filename": "9999l_erp_connectors.sql",
+      "checksum": "c2f90cfed2e2924a5dd6f04c120e708777a341b2bc0811559b1818d0e3172727",
+      "applied_at": "2026-09-16T05:03:26.720Z"
+    },
+    {
+      "filename": "9999m_erp_nullable.sql",
+      "checksum": "329fe37e3e5a3965660d4120d88912143131b9f748a41bec9c59a0bec77a6e28",
+      "applied_at": "2026-09-16T05:05:08.154Z"
+    },
+    {
+      "filename": "9999n_openrouter_provider.sql",
+      "checksum": "d869deaa2000d3d06f2f27d616517767a336958b01a49b116d3683bb162ba2cd",
+      "applied_at": "2026-09-17T20:38:19.246Z"
+    },
+    {
+      "filename": "9999o_embed_2048.sql",
+      "checksum": "f61cf88a4ae387108d9264c53b314966db04f6b06955669e048131ca7c146eb0",
+      "applied_at": "2026-09-18T01:18:26.862Z"
+    },
+    {
+      "filename": "9999p_pillar_gates.sql",
+      "checksum": "d58b569bf82b9cc15ed24c94e86b1bfabff8efe173c65b8d11cb5403bd2fa555",
+      "applied_at": "2026-09-23T18:20:57.817Z"
+    },
+    {
+      "filename": "9999q_pillar_scenarios.sql",
+      "checksum": "172afdc3ac0e307c15d2d84bd280bd6a43e0a9cb2925a177c69037dfb16a66bf",
+      "applied_at": "2026-09-23T18:20:57.842Z"
+    },
+    {
+      "filename": "9999r_health_thresholds.sql",
+      "checksum": "dc7233d8579c5ef86dd2e953f70d585c61e0ba8a8165afec4749642ea472db2a",
+      "applied_at": "2026-09-23T18:20:57.856Z"
+    },
+    {
+      "filename": "9999s_ctl01_scenario.sql",
+      "checksum": "285ada52229b5ce5d4cf919d6a2f858970b6254627c5acfc1041e589081bcb8d",
+      "applied_at": "2026-09-23T18:20:57.861Z"
+    },
+    {
+      "filename": "9999t_manpower_plans.sql",
+      "checksum": "52f9e923586b9e94867d846b9a35460718cbf0eca6643efe352559d12ade6b64",
+      "applied_at": "2026-09-23T18:20:57.872Z"
+    },
+    {
+      "filename": "9999u_mfa.sql",
+      "checksum": "5b6e53d3ec51c58fb4d1455b5ff0d498f90227cf547ff38e1f2fe52ecaa825ad",
+      "applied_at": "2026-09-23T18:20:57.875Z"
+    },
+    {
+      "filename": "9999v_perf_indexes.sql",
+      "checksum": "38dd8626bcfd9b3a278474ebc3bf2559b92c16d962cdcf2da90869b8a6db9b45",
+      "applied_at": "2026-09-23T18:20:57.910Z"
+    },
+    {
+      "filename": "9999w_task10_trust.sql",
+      "checksum": "2cad8bfdd6bd3d9e770b28e4946342feb5d9ae85c7ff53f97a3bd22f3c1f3393",
+      "applied_at": "2026-09-23T18:20:57.933Z"
+    },
+    {
+      "filename": "9999x_task10_colwidth.sql",
+      "checksum": "d5cd00ae3eac386841028578272a31c9630e1c5c821d25634f0d304ebf21fc13",
+      "applied_at": "2026-09-23T18:20:57.938Z"
+    },
+    {
+      "filename": "9999y_sched_uq_levels.sql",
+      "checksum": "4c4bffefcd4f261ca375b66a7c4024397c027208c29704496e4cf79f8027ff34",
+      "applied_at": "2026-09-23T18:20:57.979Z"
+    },
+    {
+      "filename": "9999z_ctl02_scenario.sql",
+      "checksum": "d836e7e9203d7be7b296ae704a9fae1ef184feb2a83c72927d4fcce0ead82058",
+      "applied_at": "2026-09-23T18:20:57.982Z"
+    }
+  ],
+  "rehearsal_migration": "Applied 9999bf_ai_answer_jobs.sql\n{\"ran\":1,\"skipped\":71,\"total\":72}",
+  "rehearsal": {
+    "snapshots": [
+      {
+        "project_id": 17,
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null,
+        "valid": true,
+        "pillars": "4"
+      },
+      {
+        "project_id": 1,
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null,
+        "valid": true,
+        "pillars": "4"
+      },
+      {
+        "project_id": 3,
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null,
+        "valid": true,
+        "pillars": "4"
+      },
+      {
+        "project_id": 4,
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null,
+        "valid": true,
+        "pillars": "4"
+      }
+    ],
+    "grants": [
+      {
+        "t": "project_suspensions",
+        "backup_select": true,
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "t": "suspension_members",
+        "backup_select": true,
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "t": "planner_resource_inputs",
+        "backup_select": true,
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "t": "data_readiness_drafts",
+        "backup_select": true,
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "t": "ai_answer_jobs",
+        "backup_select": true,
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      }
+    ],
+    "null_headcount": 28
+  },
+  "rehearsal_api": "PASS",
+  "local_migration": "Applied 9999bf_ai_answer_jobs.sql\n{\"ran\":1,\"skipped\":71,\"total\":72}",
+  "after": {
+    "activity_metric_inputs": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ai_answer_jobs": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ai_calls": {
+      "count": 249,
+      "sha256": "51e4efed41cbb9e9d24d40c27127ba271b7ae054b34649d2bfe5ce65614c5edb"
+    },
+    "ai_drafts": {
+      "count": 12,
+      "sha256": "c6477c3d10c3b655492c49e678f494014cc0ca7847d7b41458cf6aabcf1b16d4"
+    },
+    "ai_embeddings": {
+      "count": 1821,
+      "sha256": "dd69d9a141c8aa7dcba564c99256362e333cb5c267c069c9b36e93dbf92c66a0"
+    },
+    "ai_index_state": {
+      "count": 3,
+      "sha256": "e19022a90f7bf89bc16fa17be07cc255d5c310204a3e9a034ffd806a0bb9224e"
+    },
+    "ai_provider_configs": {
+      "count": 3,
+      "sha256": "97f3ea2e4cbc54b0e7c4781d0384c707aa146e6300417317846d783f56563ed0"
+    },
+    "ai_request_slots": {
+      "count": 10,
+      "sha256": "214f77de83b7e6ca7df8d25bf5abe12f64e2d4d2e06e87f62a1a69383e2873cb"
+    },
+    "approval_chains": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ar_contracts": {
+      "count": 6,
+      "sha256": "ad933bb67c2e3ac1f9a813ca4ed6d373ac23cab853aca13ded462b9ca2f8f229"
+    },
+    "ar_lines": {
+      "count": 72,
+      "sha256": "6ae206df13ea60c9348c1ed5841f512cf7b106379bb5af2e18fa2e67a8e102f6"
+    },
+    "area_hierarchy": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "attention_digest_runs": {
+      "count": 44,
+      "sha256": "282096a88c2736994a9a2eca307541b4a0b9d4a0e27f44a0bf51ba562da6d161"
+    },
+    "audit_log": {
+      "count": 14479,
+      "sha256": "994da5a0aafadbeb34318c751cf0b77444f1e420f486edb6fdba7ec3c2eaf1f4"
+    },
+    "auth_refresh_tokens": {
+      "count": 995,
+      "sha256": "e274f34811961eec5efc7d2a36fbcb9037e784c284ce34be9b04ef0eaf08b74d"
+    },
+    "auth_revoked_jti": {
+      "count": 17,
+      "sha256": "ce95fecbdec2acdc8d8bc478b3a9547977410075f417e58cf8f40cfdef635994"
+    },
+    "baseline_history_versions": {
+      "count": 12,
+      "sha256": "e7469f3a779d1c884f4c46f8c826a58ab5f43e1712ec429db18f11d5243c76e4"
+    },
+    "business_process_steps": {
+      "count": 8,
+      "sha256": "d67ccbe15a6afa840fcfe5b4b989588947a541f22ed25405e734a2401b69327e"
+    },
+    "business_processes": {
+      "count": 1,
+      "sha256": "03d50b0ef5c873b130dc1a0ce34986a802e6ed7f7b46f770acf4ce594aa14060"
+    },
+    "construction_schedule_items": {
+      "count": 990,
+      "sha256": "c0a1e01391b436f469cfcfb2d838aa5d17cfc278711fa45869312d34c0c4dd83"
+    },
+    "contracts": {
+      "count": 78,
+      "sha256": "341541ba128043263d84a063463809c3f692e7ea8c04be9b46543ac4fa00bb1d"
+    },
+    "cost_codes": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "daily_acceptance": {
+      "count": 22,
+      "sha256": "9a5a0a014a588625743ed72fcdbb4ab5e67ec195568913fb0c3d65fd5658e9e3"
+    },
+    "daily_infos": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "daily_manpower": {
+      "count": 33,
+      "sha256": "aa02afb1fe887effd2953ea50921e9b120b57c645c5ac5de3af001145588e86a"
+    },
+    "daily_materials": {
+      "count": 2,
+      "sha256": "ec0656a5a2bc6681863a86897c27c8f52242ef48ecfc2c9670dc5f3b8c4f24a7"
+    },
+    "daily_photos": {
+      "count": 2,
+      "sha256": "83ba464a917d5ac5e1343a7b589173b8e8c061e550b6a1e7b9e4728aae53ce5c"
+    },
+    "daily_recommendations": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "daily_reports": {
+      "count": 10,
+      "sha256": "0e327954e2dec017b58207859b85411bce9d58df3553e70e5c8daf0587be9ac4"
+    },
+    "daily_safety": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "daily_work_items": {
+      "count": 16,
+      "sha256": "21e19307770c21b66ed8990f6a03ce51c05bfd40ee0dfc853fb40d14463fc9dc"
+    },
+    "data_readiness_drafts": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "demo_date_rebase": {
+      "count": 1,
+      "sha256": "fe9728c854d217bba0e91058b4413e1139c609495a022ad50ce1d979384a1e62"
+    },
+    "departments": {
+      "count": 8,
+      "sha256": "4115854eef2115498c80ce0fa9239bb6831ae124cc4a7b53e399ee02810542be"
+    },
+    "directives": {
+      "count": 2,
+      "sha256": "4b4c627acbb935361223f39998b99db62c7bc7e5f75b3945e412e01126f841ac"
+    },
+    "erp_profiles": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "erp_push_log": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "file_uploads": {
+      "count": 440,
+      "sha256": "6aaafadfa7f1776740bdbee50e2e8f346971c29fc4b69278560e6633ebb5812e"
+    },
+    "generic_sheets": {
+      "count": 353,
+      "sha256": "2b9bdfcc108a4ce85da466d332cca2753279116b97975e2dbb5bcc1893aff7d9"
+    },
+    "health_thresholds": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "invoices": {
+      "count": 249,
+      "sha256": "b9a2a8471b6ab992f7090c8441516aaffad9d10e297b398b970783ae16cb475b"
+    },
+    "issues": {
+      "count": 4,
+      "sha256": "06b7b8ebb264add2595a57b28ed0789dfd87e4664eefe9adf7512c33fa546f23"
+    },
+    "kpi_targets": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "manpower_plans": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "manual_productivity_norms": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "material_submittals": {
+      "count": 7,
+      "sha256": "6011dae9154cf5892b4c0933c3b6f1a0515dc86b98810675f5e4cd5a1ab84a75"
+    },
+    "materials": {
+      "count": 259,
+      "sha256": "096f7641611e75b42270b93ce762655ef7480f20b87504941cceac982dc1e8d1"
+    },
+    "notifications": {
+      "count": 103,
+      "sha256": "fca396ccf14b9a5a118c47c04c54edeed73a6c5cf704e5ea17d98dfa3b18936f"
+    },
+    "offline_sync_queue": {
+      "count": 2,
+      "sha256": "513683fdbd4e2600deac2f19104ee4626104db3aba7a5fba848a77d4b9fcb7e8"
+    },
+    "payment_request_items": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "payment_requests": {
+      "count": 249,
+      "sha256": "cee64bfb4592e449ccf1cad4a3bd587f052167ce3b15a1f9a06d84eb50807c73"
+    },
+    "payments": {
+      "count": 4,
+      "sha256": "adc4edec3c1beaa48259465793f1be64eb084344f05a09d32f773665aedc62bc"
+    },
+    "pdpl_consents": {
+      "count": 2,
+      "sha256": "ac7f59de43a54d75588da6444e064e779395c49aa33894bb5aafa77f90807eb5"
+    },
+    "pdpl_requests": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "pillar_gate_configs": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "pillar_scenarios": {
+      "count": 7,
+      "sha256": "ac79749f1b51e36b18ee326e5fe8484a81c78deb0dde42b1d3c140121003033b"
+    },
+    "planner_department_deadlines": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "planner_drafts": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "planner_kpi_bindings": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "planner_resource_inputs": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "project_history_events": {
+      "count": 15916,
+      "sha256": "b42b2ee463c0101f7fab50c14086566fb8c611b405c47abb65bd7aacd8ece7af"
+    },
+    "project_history_heads": {
+      "count": 4,
+      "sha256": "8f6cd829be50e7d8015947a5beb8008ca809df16a73093edb25461b0d22b29ef"
+    },
+    "project_history_snapshots": {
+      "count": 4,
+      "sha256": "685cab930d12cf905c2f47603f64de6075be163b70b65536be7dece16cf03ec5"
+    },
+    "project_members": {
+      "count": 22,
+      "sha256": "afb66bb12f9962dff7452a07772d64f89c28c04317886f56f33095f35d9ecad5"
+    },
+    "project_metric_policies": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "project_suspensions": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "projects": {
+      "count": 4,
+      "sha256": "1b60164aa87969629a72cef278029b63eec784c70076d5541ca9364f89dfc071"
+    },
+    "qa_answer_evidence": {
+      "count": 4,
+      "sha256": "8aaa6a69f8d3f258eaea6a60eab62f0dfb60d59cd3de2ebf67f15e9c9dc8fe91"
+    },
+    "qa_inspections": {
+      "count": 6,
+      "sha256": "f4469812f53af29792fc65534714589fae98110cc22f3b4db99f14dc33d24b3a"
+    },
+    "resources": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "rfa_log": {
+      "count": 21,
+      "sha256": "bfb84b75991f4e54ec208e223709ec23bb9f21bcc23b7f541518043259e34f1b"
+    },
+    "schedule_baseline_items": {
+      "count": 7334,
+      "sha256": "8b2ecabbd6025ffab93fd1fde47a6df0003fb5459fb0bbb5d44d2ca8b6e8824b"
+    },
+    "schedule_baselines": {
+      "count": 12,
+      "sha256": "e83d6195e6618ffecdd476226aacb98733b7df4c94a008141014f14fe45b9252"
+    },
+    "schedule_links": {
+      "count": 2,
+      "sha256": "390fa8897691213868bc661af1c7db218cc60348e2a1ff1177da4e5fbc5c32f5"
+    },
+    "schedule_scenarios": {
+      "count": 43,
+      "sha256": "4768e1fe7db08aae28453216ae543e00a49daaea28383e77ce227604946c4b03"
+    },
+    "schema_migrations": {
+      "count": 74,
+      "sha256": "fd334a323c4b9d3a4340cb773e2dfcca29f9361aaeffaf0c7e29d36b94b1c0e6"
+    },
+    "shop_drawings": {
+      "count": 248,
+      "sha256": "7c89f483b7e28ac96498024248b030275a1365957793e43928a76bacc7798860"
+    },
+    "site_holidays": {
+      "count": 20,
+      "sha256": "1cdd46242502a4fa1a182fca3bfed0699f4394430f30c57c04d2e18316a8c2fa"
+    },
+    "sso_configs": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "subcontractors": {
+      "count": 75,
+      "sha256": "f257d730240f69f7d40b5663b9d027de094ce671c193bbadf6c3364979234226"
+    },
+    "suppliers": {
+      "count": 30,
+      "sha256": "24fe8c520e45ed927a1848033c5e783bd597224498c3b9c244230a6532e86ec2"
+    },
+    "suspension_members": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "teams": {
+      "count": 4,
+      "sha256": "9d4b920eacc4a0893bb7c6e5c9bc6f0237c4972abf33e15741061a89f143b76f"
+    },
+    "tenants": {
+      "count": 2,
+      "sha256": "1f6f3071e59375f302efb7a566135af75dfaa56d792ba3d11931aecc124134de"
+    },
+    "users": {
+      "count": 10,
+      "sha256": "7af7e59b4864fa42369b4d9dcd4f163d409f79ede000a29163f0df2c19d79162"
+    },
+    "vendors": {
+      "count": 6,
+      "sha256": "f0841da209f03e7d2a36f88312bdf960bd3674546e0dcac864adc53eba091317"
+    },
+    "wbs": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "work_item_productivity": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "work_items": {
+      "count": 990,
+      "sha256": "a4cf125bd27fd6c759556ea356342fe5d283fcfd85b28d31d2493fd8434c338e"
+    },
+    "workers": {
+      "count": 8,
+      "sha256": "88a48d1e1a50839049439a42d4b432daf9c8e197fb7286de7416689681a8bfa8"
+    },
+    "zones": {
+      "count": 39,
+      "sha256": "80472981b84bb46ab15531a51b379ed89f2519dac9b57b21ae18874495c6a262"
+    }
+  },
+  "local_validation": {
+    "snapshots": [
+      {
+        "project_id": 17,
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null,
+        "valid": true,
+        "pillars": "4"
+      },
+      {
+        "project_id": 1,
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null,
+        "valid": true,
+        "pillars": "4"
+      },
+      {
+        "project_id": 3,
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null,
+        "valid": true,
+        "pillars": "4"
+      },
+      {
+        "project_id": 4,
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null,
+        "valid": true,
+        "pillars": "4"
+      }
+    ],
+    "grants": [
+      {
+        "t": "project_suspensions",
+        "backup_select": true,
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "t": "suspension_members",
+        "backup_select": true,
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "t": "planner_resource_inputs",
+        "backup_select": true,
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "t": "data_readiness_drafts",
+        "backup_select": true,
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      },
+      {
+        "t": "ai_answer_jobs",
+        "backup_select": true,
+        "relrowsecurity": true,
+        "relforcerowsecurity": true
+      }
+    ],
+    "null_headcount": 28
+  },
+  "after_ledger": [
+    {
+      "filename": "0000_naive_nick_fury.sql",
+      "checksum": "2f06f60ea944705c5eb35a0711ed389e2f3d10ceb26f6d431a72582e6970f735",
+      "applied_at": "2026-09-11T23:06:21.068Z"
+    },
+    {
+      "filename": "0001_departments_chains.sql",
+      "checksum": "b20f245e73f293f9a82ef0c2465b230880ba24603ac87f6a68e51dcd8bdae3aa",
+      "applied_at": "2026-09-11T23:13:58.432Z"
+    },
+    {
+      "filename": "0002_sync_notes.sql",
+      "checksum": "c9519943038d85d0f7a0b827032406cfc6a3d0ab806c9f692a78475d5fd67a01",
+      "applied_at": "2026-09-11T23:23:55.816Z"
+    },
+    {
+      "filename": "0003_file_uploads_zone.sql",
+      "checksum": "ec2ef10b3dab6494d468bd088918dfd44504dd42c6c72a99c23294bf8133f782",
+      "applied_at": "2026-09-12T10:54:28.457Z"
+    },
+    {
+      "filename": "0004_heal_schema_drift.sql",
+      "checksum": "2302017e0d017ace8f05e54a22b00d6624f54e250bc813cdc46121174d5d62fb",
+      "applied_at": "2026-09-13T01:37:35.256Z"
+    },
+    {
+      "filename": "0005_tenant_plans.sql",
+      "checksum": "3b49e0c50b2c29cc24ed3d8c9b6b10fc673bbed38132e2a0ac99d2a589acf0e4",
+      "applied_at": "2026-09-15T20:05:24.739Z"
+    },
+    {
+      "filename": "0006_tenant_rls.sql",
+      "checksum": "a2de49448da8652bcdd2cf3729bd7e44bf760c9093aa6086944341a53aeacad2",
+      "applied_at": "2026-09-15T20:05:24.839Z"
+    },
+    {
+      "filename": "0007_fix_rls_hatch.sql",
+      "checksum": "4930863d904b09f744a6aa25be96a55451529f33bf3ee34bb456c0c4f1e54839",
+      "applied_at": "2026-09-15T20:06:17.996Z"
+    },
+    {
+      "filename": "9991_project_members.sql",
+      "checksum": "501529b555ea6ff1169c554af07c838ca28610ae3fd0b3b55dc9f0cabd187a9e",
+      "applied_at": "2026-09-11T23:06:21.071Z"
+    },
+    {
+      "filename": "9992_auth_session.sql",
+      "checksum": "9c4e694dc157c2da9d0214bff3a833c44e684895cc36813f2b14aca9c6ca2dab",
+      "applied_at": "2026-09-11T23:06:21.073Z"
+    },
+    {
+      "filename": "9993_auth_password.sql",
+      "checksum": "f0dc22b300c5bc0d0a4726836ef6513a97f2eb4f54a74f72df0d041c318f8c9e",
+      "applied_at": "2026-09-11T23:06:21.076Z"
+    },
+    {
+      "filename": "9994_payment_ar.sql",
+      "checksum": "201bd8028d677b1775399d0a221dc9e92055dc1bd8f87a223a5e17c520adf514",
+      "applied_at": "2026-09-11T23:06:21.079Z"
+    },
+    {
+      "filename": "9995_schedule_source_status.sql",
+      "checksum": "07dc3f3f57381edf993d72df92ed8cb07eb6481e029d29a15093519c12c2920f",
+      "applied_at": "2026-09-11T23:06:21.082Z"
+    },
+    {
+      "filename": "9996_item_upload_lineage.sql",
+      "checksum": "361642cc2764145123175f224fa40e72cf47e41e40552b1f5eec49c11d100107",
+      "applied_at": "2026-09-11T23:06:21.085Z"
+    },
+    {
+      "filename": "9997_batch_intake.sql",
+      "checksum": "191c22255b4d15fb74caf7a824f32ebde0f2e4c6aaa3fab23d863e9855e54d46",
+      "applied_at": "2026-09-11T23:06:21.088Z"
+    },
+    {
+      "filename": "9998_align_schema_with_routes.sql",
+      "checksum": "58e6a956f9f89983373497bfaa5cdac8e29e5e96a561bdcd0365627c510a8e83",
+      "applied_at": "2026-09-11T23:06:21.092Z"
+    },
+    {
+      "filename": "9999_add_issues_table.sql",
+      "checksum": "61345493ed3100dd096a86fac0104a2f327a73a0b72d735c37f7dfbf7517659f",
+      "applied_at": "2026-09-11T23:06:21.090Z"
+    },
+    {
+      "filename": "9999aa_manpower_equipment.sql",
+      "checksum": "f5fc6f44156a7f0c9ea8233b3bb3b866c6e25663007ce33ffc119b02cc0e03c2",
+      "applied_at": "2026-09-23T18:20:57.987Z"
+    },
+    {
+      "filename": "9999ab_pay_idempotency.sql",
+      "checksum": "e9d77d34826a3163ffe8ecde3dd735e2c9cac91068327382b3b68aa8a7a1f7c8",
+      "applied_at": "2026-09-23T18:20:57.994Z"
+    },
+    {
+      "filename": "9999ac_qa_inspections.sql",
+      "checksum": "38854070813809cac0ec23da34162b275d884cd02918ba2457b036e691be82e3",
+      "applied_at": "2026-09-23T18:20:58.008Z"
+    },
+    {
+      "filename": "9999ad_equipment_actuals.sql",
+      "checksum": "5f950996067f23f50f803fe0d4df7c528f1083cc73fa69223acf93473994dce3",
+      "applied_at": "2026-09-23T18:45:19.188Z"
+    },
+    {
+      "filename": "9999ae_attention_digest.sql",
+      "checksum": "78900ba0bacb11d57feac42a2e4631aab8a8c7af795c20ff3a66d970f83f465c",
+      "applied_at": "2026-09-23T18:45:19.202Z"
+    },
+    {
+      "filename": "9999af_lifecycle_tails.sql",
+      "checksum": "11128189ca66c70fd30fee57af4bd58df448ebcb1531a0c75332d5ebd94ed79d",
+      "applied_at": "2026-09-23T18:51:43.020Z"
+    },
+    {
+      "filename": "9999ag_file_upload_owner.sql",
+      "checksum": "2181c29f443ea9ee2946d3df5050b868ad5f5834aba9c3b5800abb7e719e3410",
+      "applied_at": "2026-09-23T21:00:03.424Z"
+    },
+    {
+      "filename": "9999ah_technical_role.sql",
+      "checksum": "b4287e6d441ef86636d3453c07d5c8af01ea5d9a782207d56750ab39cd1badd1",
+      "applied_at": "2026-09-23T21:02:51.416Z"
+    },
+    {
+      "filename": "9999ai_official_baselines.sql",
+      "checksum": "44d28cc96dc9071817330d5789afae31322cdcabaef4a1aa417077c988367b22",
+      "applied_at": "2026-09-23T21:25:26.315Z"
+    },
+    {
+      "filename": "9999aj_work_items.sql",
+      "checksum": "2d0a72b9b345cacfb2726e26de88fe3cd328727319e4ed4e2a04bd0b6f68c6cd",
+      "applied_at": "2026-09-23T21:27:05.092Z"
+    },
+    {
+      "filename": "9999ak_material_lifecycle.sql",
+      "checksum": "f3ee34cce34abc30eec35e900bf1c17f0a35db4fb523655c0ea6d76074661700",
+      "applied_at": "2026-09-23T21:30:34.450Z"
+    },
+    {
+      "filename": "9999al_baseline_scenario_fk.sql",
+      "checksum": "205bad7768075386427c55979e5ee826fe7a481f1361d43bad800f32978290fa",
+      "applied_at": "2026-09-23T21:31:28.876Z"
+    },
+    {
+      "filename": "9999am_space_bunny_fallback.sql",
+      "checksum": "7f83a43162f94403c38410fb5759453f686ebf93f56e19e8edb34702fa417bf0",
+      "applied_at": "2026-09-23T22:42:41.590Z"
+    },
+    {
+      "filename": "9999an_work_item_productivity.sql",
+      "checksum": "eda4f5fccd9d103289ba7ac2f31622603b7c1be347a99b5bbe3b7b251e7db119",
+      "applied_at": "2026-09-23T23:14:45.069Z"
+    },
+    {
+      "filename": "9999ao_ai_embeddings_tenant_uq.sql",
+      "checksum": "4be65bd45a73c700f20840964d706086ae4bbd89da57e851cb7fc0b4a4ad78e9",
+      "applied_at": "2026-09-25T14:12:43.608Z"
+    },
+    {
+      "filename": "9999ap_upsert_unique_indexes.sql",
+      "checksum": "0ce495672af55c0229febe00216ece09b8d048cd6fa044d48d25b4920d789cb4",
+      "applied_at": "2026-09-25T17:28:12.627Z"
+    },
+    {
+      "filename": "9999aq_refresh_token_family.sql",
+      "checksum": "52453c7c7c1aa0c5fc545232e3be3a5566e554448a96886f245c989e407acef7",
+      "applied_at": "2026-09-25T20:49:27.503Z"
+    },
+    {
+      "filename": "9999ar_refresh_family_index.sql",
+      "checksum": "239b70d1fab61e927633a9faf01b79b36ff69cd8fbefd6457917c43932295f8a",
+      "applied_at": "2026-09-25T20:53:03.919Z"
+    },
+    {
+      "filename": "9999as_rls_hatch_helpers.sql",
+      "checksum": "517c84c96479ca446713282ea020aa0691c589fc54a859f6df314148fe583b42",
+      "applied_at": "2026-09-25T20:57:40.719Z"
+    },
+    {
+      "filename": "9999at_generic_sheets_upload.sql",
+      "checksum": "05c64fa2b4b197f23bae4f43f7ae2a0381cc1993bf19bbe58f4de3900f14070d",
+      "applied_at": "2026-09-25T23:07:10.673Z"
+    },
+    {
+      "filename": "9999au_submittal_revision_uq.sql",
+      "checksum": "ae3f2d2887f439ba1412ebd7b7964769521ba466a636fe0d4d5019a078b96d2d",
+      "applied_at": "2026-09-28T02:24:48.314Z"
+    },
+    {
+      "filename": "9999av_demo_date_rebase.sql",
+      "checksum": "94351ae72eb0c4950f2bd5409a4fa999ff4611e47d2c90f87c2a161859bf4837",
+      "applied_at": "2026-09-30T21:49:45.672Z"
+    },
+    {
+      "filename": "9999aw_ai_operations.sql",
+      "checksum": "47de9254c2627a3701a12bfa97fa2a75a37c3ca856bd456209886faab7878345",
+      "applied_at": "2026-10-07T17:07:08.545Z"
+    },
+    {
+      "filename": "9999ax_phase0_controls.sql",
+      "checksum": "3aa2404d3aed48745b75e96565944ea7dcf394aad5fcee4c49fdfaeca19a21ee",
+      "applied_at": "2026-10-08T00:30:52.021Z"
+    },
+    {
+      "filename": "9999ay_phase1_metrics.sql",
+      "checksum": "cb1230486f187fc44e097718f7adcb70150250ce807e63945b23911ec640242f",
+      "applied_at": "2026-10-08T00:30:52.021Z"
+    },
+    {
+      "filename": "9999az_phase2_history.sql",
+      "checksum": "fcac1f0e5499e33ac01ac32bd1a1d83b95a0e60d6ecf6b4b78ccf83d9243f7d6",
+      "applied_at": "2026-10-08T05:18:40.538Z"
+    },
+    {
+      "filename": "9999b_tenant_rls.sql",
+      "checksum": "a2de49448da8652bcdd2cf3729bd7e44bf760c9093aa6086944341a53aeacad2",
+      "applied_at": "2026-09-15T20:20:15.362Z"
+    },
+    {
+      "filename": "9999ba_backup_sequences.sql",
+      "checksum": "84198897916174e2270491689636b2ec0fb201fe325e48658217c497fa46b90b",
+      "applied_at": "2026-10-08T05:18:40.538Z"
+    },
+    {
+      "filename": "9999bb_planner_drafts.sql",
+      "checksum": "dd526b66abf779e3ea395e3cc671366aa741b68db546f317b096f3b590abf69b",
+      "applied_at": "2026-10-08T06:10:30.929Z"
+    },
+    {
+      "filename": "9999bc_suspensions.sql",
+      "checksum": "f09c8b48e1bf848bea31e5d7cc3f3aa674ab131b07bb764560093b0d385aa3e5",
+      "applied_at": "2026-10-08T06:44:10.136Z"
+    },
+    {
+      "filename": "9999bd_resume_resources.sql",
+      "checksum": "21b6ace1f6182c0e449b024150b4cc2d818a6d30a35816aef9717fbd3c7fc7fe",
+      "applied_at": "2026-10-08T06:44:10.136Z"
+    },
+    {
+      "filename": "9999be_data_readiness.sql",
+      "checksum": "f950ea6ab362803e86aa7ab353c9f3c10d608fe5f796de5d9e1dacc38557d8f3",
+      "applied_at": "2026-10-08T12:24:04.125Z"
+    },
+    {
+      "filename": "9999bf_ai_answer_jobs.sql",
+      "checksum": "e07c57c751e1cb839a4cfb6e659a47f57246fffd277d68fff069da613bdafde9",
+      "applied_at": "2026-10-08T13:45:16.112Z"
+    },
+    {
+      "filename": "9999c_fix_rls_hatch.sql",
+      "checksum": "4930863d904b09f744a6aa25be96a55451529f33bf3ee34bb456c0c4f1e54839",
+      "applied_at": "2026-09-15T20:20:15.380Z"
+    },
+    {
+      "filename": "9999d_schedule_links.sql",
+      "checksum": "bb4007a472990e3dd23120275ffdc3231f03d56ee884a2a86539457f836b3bdc",
+      "applied_at": "2026-09-15T20:50:50.185Z"
+    },
+    {
+      "filename": "9999e_schedule_scenarios.sql",
+      "checksum": "de8949da8ee32b624a171c6a7929731480478c6d780c9c8b3c1ceb9cea636138",
+      "applied_at": "2026-09-15T20:56:51.501Z"
+    },
+    {
+      "filename": "9999f_site_holidays.sql",
+      "checksum": "ec625ea7f8cee449a4cc92535e3174dc3f185285bc7e66ae083e4c750fa2622d",
+      "applied_at": "2026-09-15T21:22:47.561Z"
+    },
+    {
+      "filename": "9999g_ai_foundation.sql",
+      "checksum": "33b1ee7eacaed11395cdd8d6b6e8811f230273b3ab4a6119e719918bbd5bb22d",
+      "applied_at": "2026-09-15T21:46:02.942Z"
+    },
+    {
+      "filename": "9999h_app_role.sql",
+      "checksum": "bd2d6b8a44b9a17a0b1751740a3c9b1e815f73d0699e5258de500f74fc7981ad",
+      "applied_at": "2026-09-15T22:18:59.600Z"
+    },
+    {
+      "filename": "9999i_password_flag.sql",
+      "checksum": "96bd20534cc3e43cb96f5d756d3af349c3e2f46cb94d4782c3c4494de4d9450a",
+      "applied_at": "2026-09-15T22:22:34.056Z"
+    },
+    {
+      "filename": "9999j_erp_push.sql",
+      "checksum": "eef19be0f3ebf96e88d2add6c42fcbfae8b1f18d8a9cd18b69b051d4ec5cc0e8",
+      "applied_at": "2026-09-15T22:46:10.210Z"
+    },
+    {
+      "filename": "9999k_nested_departments.sql",
+      "checksum": "e6d1e411497103fc7a124a53bb07078095df421810f6dc06b26fe98845787879",
+      "applied_at": "2026-09-16T04:52:25.508Z"
+    },
+    {
+      "filename": "9999l_erp_connectors.sql",
+      "checksum": "c2f90cfed2e2924a5dd6f04c120e708777a341b2bc0811559b1818d0e3172727",
+      "applied_at": "2026-09-16T05:03:26.720Z"
+    },
+    {
+      "filename": "9999m_erp_nullable.sql",
+      "checksum": "329fe37e3e5a3965660d4120d88912143131b9f748a41bec9c59a0bec77a6e28",
+      "applied_at": "2026-09-16T05:05:08.154Z"
+    },
+    {
+      "filename": "9999n_openrouter_provider.sql",
+      "checksum": "d869deaa2000d3d06f2f27d616517767a336958b01a49b116d3683bb162ba2cd",
+      "applied_at": "2026-09-17T20:38:19.246Z"
+    },
+    {
+      "filename": "9999o_embed_2048.sql",
+      "checksum": "f61cf88a4ae387108d9264c53b314966db04f6b06955669e048131ca7c146eb0",
+      "applied_at": "2026-09-18T01:18:26.862Z"
+    },
+    {
+      "filename": "9999p_pillar_gates.sql",
+      "checksum": "d58b569bf82b9cc15ed24c94e86b1bfabff8efe173c65b8d11cb5403bd2fa555",
+      "applied_at": "2026-09-23T18:20:57.817Z"
+    },
+    {
+      "filename": "9999q_pillar_scenarios.sql",
+      "checksum": "172afdc3ac0e307c15d2d84bd280bd6a43e0a9cb2925a177c69037dfb16a66bf",
+      "applied_at": "2026-09-23T18:20:57.842Z"
+    },
+    {
+      "filename": "9999r_health_thresholds.sql",
+      "checksum": "dc7233d8579c5ef86dd2e953f70d585c61e0ba8a8165afec4749642ea472db2a",
+      "applied_at": "2026-09-23T18:20:57.856Z"
+    },
+    {
+      "filename": "9999s_ctl01_scenario.sql",
+      "checksum": "285ada52229b5ce5d4cf919d6a2f858970b6254627c5acfc1041e589081bcb8d",
+      "applied_at": "2026-09-23T18:20:57.861Z"
+    },
+    {
+      "filename": "9999t_manpower_plans.sql",
+      "checksum": "52f9e923586b9e94867d846b9a35460718cbf0eca6643efe352559d12ade6b64",
+      "applied_at": "2026-09-23T18:20:57.872Z"
+    },
+    {
+      "filename": "9999u_mfa.sql",
+      "checksum": "5b6e53d3ec51c58fb4d1455b5ff0d498f90227cf547ff38e1f2fe52ecaa825ad",
+      "applied_at": "2026-09-23T18:20:57.875Z"
+    },
+    {
+      "filename": "9999v_perf_indexes.sql",
+      "checksum": "38dd8626bcfd9b3a278474ebc3bf2559b92c16d962cdcf2da90869b8a6db9b45",
+      "applied_at": "2026-09-23T18:20:57.910Z"
+    },
+    {
+      "filename": "9999w_task10_trust.sql",
+      "checksum": "2cad8bfdd6bd3d9e770b28e4946342feb5d9ae85c7ff53f97a3bd22f3c1f3393",
+      "applied_at": "2026-09-23T18:20:57.933Z"
+    },
+    {
+      "filename": "9999x_task10_colwidth.sql",
+      "checksum": "d5cd00ae3eac386841028578272a31c9630e1c5c821d25634f0d304ebf21fc13",
+      "applied_at": "2026-09-23T18:20:57.938Z"
+    },
+    {
+      "filename": "9999y_sched_uq_levels.sql",
+      "checksum": "4c4bffefcd4f261ca375b66a7c4024397c027208c29704496e4cf79f8027ff34",
+      "applied_at": "2026-09-23T18:20:57.979Z"
+    },
+    {
+      "filename": "9999z_ctl02_scenario.sql",
+      "checksum": "d836e7e9203d7be7b296ae704a9fae1ef184feb2a83c72927d4fcce0ead82058",
+      "applied_at": "2026-09-23T18:20:57.982Z"
+    }
+  ],
+  "api_ready": true,
+  "scratch_dropped": true,
+  "finished_at": "2026-10-08T13:45:20.014Z"
+}

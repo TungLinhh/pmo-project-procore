@@ -1,0 +1,12 @@
+{
+  "dataset": "RESTORED_LOCAL_DEMO_SNAPSHOT_NOT_FULL_CLIENT",
+  "source_backup_sha256": "e84cd2c6f6b79be209789d7b66081996b13f99b2f7eaf337bcc4281c95a95dc3",
+  "results": [
+    {
+      "name": "demo-walkthrough",
+      "status": "PASS",
+      "code": 0,
+      "ms": 83396
+    }
+  ]
+}

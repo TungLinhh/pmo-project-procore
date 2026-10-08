@@ -1,0 +1,23 @@
+[
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "p3-txaudit.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 6826,
+    "fails": 0,
+    "lines": []
+  }
+]

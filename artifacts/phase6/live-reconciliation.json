@@ -1,0 +1,99 @@
+{
+  "date": "2026-10-08",
+  "dataset": "SYNTHETIC_SCRATCH_SQL_ORACLE",
+  "runs": [
+    {
+      "name": "Original Phase 6 baseline",
+      "code_version": "0a6843c802bc7d7fac7f16d98245168ec2d6c87c158d781333fba058ebc029c9",
+      "validated": 29,
+      "total": 32,
+      "fallbacks": 3,
+      "causes": {
+        "AI_TIMEOUT": 3
+      }
+    },
+    {
+      "name": "User-preferred models first pass",
+      "code_version": "23a9064d60c2531e81dcbcc2d8b96c8298a75e494e689090ac29b813897bdcf8",
+      "validated": 24,
+      "total": 32,
+      "fallbacks": 8,
+      "causes": {
+        "Live model output invalid: Unverified figure in prose": 5,
+        "Live model output invalid: $.claims[1].source_ids: array length invalid": 1,
+        "Live model output invalid: Required metric coverage missing": 1,
+        "AI_TIMEOUT": 1
+      }
+    },
+    {
+      "name": "Resume failed questions after invalid-model repair",
+      "code_version": "0d4bfade7bc108ff8b9e5906c2f248954a18f734b07e7515e6995352a021a6dd",
+      "attempted": 8,
+      "validated_new": 5,
+      "cumulative_validated": 29,
+      "total": 32,
+      "remaining_fallbacks": 3,
+      "causes": {
+        "AI_TIMEOUT": 3
+      }
+    }
+  ],
+  "final_validated": 29,
+  "total": 32,
+  "model_latency": {
+    "inclusionai/ling-3.0-flash-sante:free": {
+      "count": 26,
+      "median_ms": 2482,
+      "min_ms": 1265,
+      "max_ms": 9797
+    },
+    "liquid/lfm-2.5-2.6b:free": {
+      "count": 3,
+      "median_ms": 12881,
+      "min_ms": 4515,
+      "max_ms": 13874
+    }
+  },
+  "complete_live_coverage": "BLOCKED",
+  "remaining_questions": [
+    {
+      "id": "qa-eval-12",
+      "status": "BLOCKED",
+      "question": "Tổng hợp tuần này",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "deterministic",
+      "latency_ms": 22826
+    },
+    {
+      "id": "qa-eval-14",
+      "status": "BLOCKED",
+      "question": "Tình trạng bốn trụ cột",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "deterministic",
+      "latency_ms": 18266
+    },
+    {
+      "id": "qa-eval-16",
+      "status": "BLOCKED",
+      "question": "Tiến độ thi công bao nhiêu phần trăm?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "deterministic",
+      "latency_ms": 20749
+    }
+  ],
+  "notes": [
+    "Cumulative 29/32 spans the first pass and failed-question resume; it is not a fresh single-pass 29/32 on the final code.",
+    "Invalid model responses in the first pass were rejected after deterministic figure/citation assertions, then returned computed fallback.",
+    "Direct Inkling probes: HTTP 403 entitlement restriction. Ling minimal 1188ms; realistic 23002ms. Published throughput is not end-to-end accuracy evidence.",
+    "No paid models or mock model answers counted. Three remaining timeouts are BLOCKED, not PASS."
+  ]
+}

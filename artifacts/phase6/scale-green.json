@@ -2,59 +2,59 @@
   "dataset": "SYNTHETIC_SCRATCH",
   "measurements": [
     {
-      "source_revision_query_ms": 88.094,
+      "source_revision_query_ms": 132.535,
       "source_revision_plan": "Unique"
     },
     {
       "project_id": 2,
       "activities": 5001,
-      "dashboard_api_ms": 1262.5255780000007,
+      "dashboard_api_ms": 1590.12514,
       "dashboard_bytes": 9700
     },
     {
       "project_id": 2,
       "activities": 5001,
-      "dashboard_api_ms": 1262.5255780000007,
+      "dashboard_api_ms": 1590.12514,
       "dashboard_bytes": 9700,
-      "planner_ms": 1102.7719910000014,
+      "planner_ms": 1405.8864749999993,
       "planner_status": "FEASIBLE",
-      "qa_ms": 1159.8649679999999,
+      "qa_ms": 1359.9445430000014,
       "qa_bytes": 1269
     },
     {
       "project_id": 3,
       "activities": 5001,
-      "dashboard_api_ms": 917.0734680000005,
+      "dashboard_api_ms": 1631.9905749999998,
       "dashboard_bytes": 9700
     },
     {
       "project_id": 3,
       "activities": 5001,
-      "dashboard_api_ms": 917.0734680000005,
+      "dashboard_api_ms": 1631.9905749999998,
       "dashboard_bytes": 9700,
-      "planner_ms": 808.6524369999988,
+      "planner_ms": 1578.3987080000006,
       "planner_status": "FEASIBLE",
-      "qa_ms": 1116.3186399999995,
+      "qa_ms": 1502.626640999999,
       "qa_bytes": 1269
     },
     {
       "project_id": 4,
       "activities": 5001,
-      "dashboard_api_ms": 799.8613270000005,
+      "dashboard_api_ms": 1238.4676020000006,
       "dashboard_bytes": 9700
     },
     {
       "project_id": 4,
       "activities": 5001,
-      "dashboard_api_ms": 799.8613270000005,
+      "dashboard_api_ms": 1238.4676020000006,
       "dashboard_bytes": 9700,
-      "planner_ms": 707.7341770000003,
+      "planner_ms": 1304.4712349999973,
       "planner_status": "FEASIBLE",
-      "qa_ms": 817.0229839999993,
+      "qa_ms": 1197.5006390000017,
       "qa_bytes": 1269
     },
     {
-      "dashboard_browser_ms": 1558.2210300000006
+      "dashboard_browser_ms": 795.4487690000024
     }
   ],
   "results": [

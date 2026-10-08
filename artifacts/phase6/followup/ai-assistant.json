@@ -1,0 +1,23 @@
+[
+  {
+    "file": "ai-assistant.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 17714,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  }
+]
