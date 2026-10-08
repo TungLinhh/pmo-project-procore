@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { getPool } from '../../db/index.js';
 import { canAccess } from '../permissions.js';
 import { calculateMetrics,assertMetricContract,businessDate } from './calculate.js';
+export const METRIC_SOURCE_TABLES=['projects','construction_schedule_items','work_items','schedule_links','schedule_baselines','schedule_baseline_items','activity_metric_inputs','project_metric_policies','kpi_targets','shop_drawings','materials','material_submittals','payments','payment_requests','payment_request_items','contracts','invoices','daily_reports','daily_work_items','daily_manpower','manpower_plans','manual_productivity_norms','site_holidays','departments'];
 const phase0Reference=JSON.parse(readFileSync(new URL('./phase0-manpower-reference.json',import.meta.url),'utf8'));
 export async function metricModules(user,projectId){
   const role=user.is_ceo?'CEO':String(user.role).toUpperCase();
@@ -34,7 +35,7 @@ export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toIS
     const baseline=policy?.baseline_id?(await read('SELECT b.* FROM schedule_baselines b JOIN projects p ON p.id=b.project_id WHERE b.id=$3 AND p.id=$1 AND p.tenant_id=$2',[projectId,tenantId,policy.baseline_id]))[0]:null;
     const baselineItems=baseline?await read('SELECT bi.* FROM schedule_baseline_items bi JOIN schedule_baselines b ON b.id=bi.baseline_id JOIN projects p ON p.id=b.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND b.id=$3 ORDER BY bi.schedule_item_id',[projectId,tenantId,baseline.id]):[];
     const holidays=await read('SELECT id,holiday_date FROM site_holidays WHERE tenant_id IS NULL OR tenant_id=$1 ORDER BY id',[tenantId]);
-    const observations=visibleModules.includes('daily_report')?await read(`SELECT dw.*,dr.report_date FROM daily_work_items dw JOIN daily_reports dr ON dr.id=dw.daily_report_id JOIN projects p ON p.id=dr.project_id
+    const observations=visibleModules.includes('daily_report')?await read(`SELECT dw.*,dr.report_date::text AS report_date FROM daily_work_items dw JOIN daily_reports dr ON dr.id=dw.daily_report_id JOIN projects p ON p.id=dr.project_id
       WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.status IN ('SUBMITTED','REVIEW','APPROVED') ORDER BY dr.report_date,dw.id`,[projectId,tenantId,date]):[];
     const actuals=visibleModules.includes('daily_report')?await read(`SELECT dm.*,dr.project_id,dr.report_date::text AS report_date FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id JOIN projects p ON p.id=dr.project_id
       WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 ORDER BY dr.report_date,dm.id`,[projectId,tenantId,date]):[];
@@ -59,11 +60,11 @@ export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toIS
     for(const scope of [bundle.project,...bundle.departments,...bundle.activities])scope.metrics.forEach(assertMetricContract);
     bundle.source_revisions=[...sourceRevisions,...changes.map(r=>({source_table:'project_history_events',source_key:String(r.id),revision:r.id,content_hash:r.content_hash,schema_version:1}))];
     bundle.data_quality.phase0_reference=phase0Reference;
-    bundle.narrative_records=[...issues.filter(i=>!['RESOLVED','CLOSED'].includes(i.status)).slice(0,12).map(r=>({source_id:`issue:${r.id}`,resource_type:'issue',resource_id:r.id,project_id:projectId,activity_id:r.source_resource==='schedule_item'?Number(r.source_id):null,text:`${r.title}: ${r.body || ''}`})),
+    bundle.narrative_records=[...issues.filter(i=>!['RESOLVED','CLOSED'].includes(i.status)).slice().reverse().map(r=>({source_id:`issue:${r.id}`,resource_type:'issue',resource_id:r.id,project_id:projectId,activity_id:r.source_resource==='schedule_item'?Number(r.source_id):null,text:`${r.title}: ${r.body || ''}`})),
       ...notes.map(r=>({source_id:`daily_note:${r.id}`,resource_type:'daily_note',resource_id:r.id,project_id:projectId,text:r.notes})),
       ...changes.slice(-12).map(r=>({source_id:`project_event:${r.id}`,resource_type:'project_event',resource_id:r.id,project_id:projectId,activity_id:['schedule_item','construction_schedule_item'].includes(r.resource_type)?r.resource_id:null,text:`${r.action} ${r.resource_type}`}))];
     // Current row content, permissions and declared policy invalidate cached digests.
-    bundle.fingerprint=createHash('sha256').update(JSON.stringify({tenantId,projectId,visibleModules,policy,schedule,workItems,inputs,links,baselineItems,holidays,departments,observations,actuals,plans,issues,shops,materials,contracts,payments,requests,changes,notes,from,date})).digest('hex');
+    bundle.fingerprint=createHash('sha256').update(JSON.stringify({tenantId,projectId,visibleModules,policy,schedule,workItems,inputs,links,baselineItems,holidays,departments,observations,actuals,plans,issues,shops,materials,contracts,payments,requests,changes:changes.map(r=>[r.id,r.content_hash]),notes,from,date})).digest('hex');
     return bundle;
   }catch(e){await client.query('ROLLBACK').catch(()=>{});throw e;}finally{client.release();}
 }

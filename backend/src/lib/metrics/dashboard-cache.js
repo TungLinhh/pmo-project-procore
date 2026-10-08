@@ -5,7 +5,7 @@ export async function dashboardMetrics(key,load,{fresh=false,now=Date.now(),sele
  for(const [entryId,entry] of entries)if(entry.expires<=now)entries.delete(entryId);
  const cached=entries.get(id);
  if(!fresh&&cached&&cached.expires>now)return {bundle:structuredClone(select(await cached.promise)),hit:true};
- const entry={expires:now+5000,promise:Promise.resolve().then(load)};entries.set(id,entry);
+ const entry={expires:now+30000,promise:Promise.resolve().then(load)};entries.set(id,entry);
  if(entries.size>200)entries.delete(entries.keys().next().value);
  try{return {bundle:structuredClone(select(await entry.promise)),hit:false};}catch(e){if(entries.get(id)===entry)entries.delete(id);throw e;}
 }

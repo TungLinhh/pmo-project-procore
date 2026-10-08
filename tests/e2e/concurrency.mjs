@@ -186,8 +186,8 @@ if (scenarioA) {
   // Hai apply cùng lúc cho CÙNG một scenario: khoá `FOR UPDATE` phải khiến đúng
   // một lần thắng. Nếu cả hai cùng 200 thì trạng thái bị ghi đè hai lần.
   const [r1, r2] = await Promise.all([
-    api(`/api/schedule-scenarios/${scenarioA}/apply`, { method: 'POST', headers: H, body: '{}' }),
-    api(`/api/schedule-scenarios/${scenarioA}/apply`, { method: 'POST', headers: H, body: '{}' }),
+    api(`/api/schedule-scenarios/${scenarioA}/apply`, { method: 'POST', headers: H, body: JSON.stringify({reason:'Synthetic concurrency self-approval review'}) }),
+    api(`/api/schedule-scenarios/${scenarioA}/apply`, { method: 'POST', headers: H, body: JSON.stringify({reason:'Synthetic concurrency self-approval review'}) }),
   ]);
   const codes = [r1.status, r2.status].sort();
   ok(codes[0] === 200 && codes[1] === 409,
@@ -210,7 +210,7 @@ if (scenarioA) {
   // đưa lịch về trạng thái gốc để phần 3 bắt đầu từ lịch chưa bị nén. Nếu bỏ,
   // phần 3 chạy trên lịch đã bị nén chặt nên cả hai kịch bản đều `days_saved = 0`
   // và không kiểm được gì (đã vấp đúng chỗ này).
-  const rb = await api(`/api/schedule-scenarios/${scenarioA}/rollback`, { method: 'POST', headers: H, body: '{}' });
+  const rb = await api(`/api/schedule-scenarios/${scenarioA}/rollback`, { method: 'POST', headers: H, body: JSON.stringify({reason:'Synthetic concurrency self-approval review'}) });
   ok(rb.status === 200, `rollback ngay sau apply → HTTP ${rb.status}${rb.data?.error ? `: ${rb.data.error}` : ''}`);
 }
 
@@ -271,12 +271,21 @@ if (scenarioLoose && scenarioTight) {
                               FROM construction_schedule_items WHERE project_id = ${projId}`);
 
   // 1) Apply kịch bản LỎNG trước — lịch ở trạng thái nén ít.
-  const aLoose = await api(`/api/schedule-scenarios/${scenarioLoose}/apply`, { method: 'POST', headers: H, body: '{}' });
+  const aLoose = await api(`/api/schedule-scenarios/${scenarioLoose}/apply`, { method: 'POST', headers: H, body: JSON.stringify({reason:'Synthetic concurrency self-approval review'}) });
   ok(aLoose.status === 200, `apply kịch bản lỏng → HTTP ${aLoose.status}${aLoose.data?.error ? `: ${aLoose.data.error}` : ''}`);
   const lịchSauLoose = lịch();
 
+  // The first approval invalidates earlier fingerprints. Re-preview against
+  // the approved schedule before the second independent approval.
+  const refreshed = await api(`/api/projects/${projId}/schedule-compress/preview`, {
+    method: 'POST', headers: H,
+    body: JSON.stringify({ target_end_date: targetDay, name: `TST-CONC-tight-refreshed-${stamp}` }),
+  });
+  ok(refreshed.status === 201, `refresh stale draft after first approval (HTTP ${refreshed.status})`);
+  if (refreshed.status === 201) { scenarioTight = Number(refreshed.data.scenario_id); madeScenarios.push(scenarioTight); }
+
   // 2) Apply kịch bản CHẶT — lịch bị kéo về ngắn hơn.
-  const aTight = await api(`/api/schedule-scenarios/${scenarioTight}/apply`, { method: 'POST', headers: H, body: '{}' });
+  const aTight = await api(`/api/schedule-scenarios/${scenarioTight}/apply`, { method: 'POST', headers: H, body: JSON.stringify({reason:'Synthetic concurrency self-approval review'}) });
   ok(aTight.status === 200, `apply kịch bản chặt → HTTP ${aTight.status}${aTight.data?.error ? `: ${aTight.data.error}` : ''}`);
   const lịchSauTight = lịch();
   ok(lịchSauLoose !== lịchSauTight,
@@ -286,7 +295,7 @@ if (scenarioLoose && scenarioTight) {
   // 3) Rollback kịch bản CŨ (lỏng). Ảnh chụp `applied_before` của nó là trạng thái
   //    trước khi nén, nên ghi đè lúc này sẽ **xoá mất** thay đổi của kịch bản chặt
   //    vừa apply. Phải bị từ chối, hoặc thành công mà lịch phải không đổi.
-  const rb = await api(`/api/schedule-scenarios/${scenarioLoose}/rollback`, { method: 'POST', headers: H, body: '{}' });
+  const rb = await api(`/api/schedule-scenarios/${scenarioLoose}/rollback`, { method: 'POST', headers: H, body: JSON.stringify({reason:'Synthetic concurrency self-approval review'}) });
   const lịchSauRb = lịch();
 
   if (rb.status === 200) {
@@ -300,7 +309,7 @@ if (scenarioLoose && scenarioTight) {
   }
 
   // 4) Đường hạnh phúc: rollback kịch bản MỚI NHẤT thì phải đi được.
-  const rbTight = await api(`/api/schedule-scenarios/${scenarioTight}/rollback`, { method: 'POST', headers: H, body: '{}' });
+  const rbTight = await api(`/api/schedule-scenarios/${scenarioTight}/rollback`, { method: 'POST', headers: H, body: JSON.stringify({reason:'Synthetic concurrency self-approval review'}) });
   ok(rbTight.status === 200,
     `rollback kịch bản mới nhất thì thành công (HTTP ${rbTight.status}${rbTight.data?.error ? `: ${rbTight.data.error}` : ''})`);
   ok(lịch() === lịchSauLoose,
@@ -396,6 +405,8 @@ if (projId) {
   await db.prepare('DELETE FROM schedule_links WHERE project_id = ?').runAsync(projId);
   await db.prepare('DELETE FROM construction_schedule_items WHERE project_id = ?').runAsync(projId);
   await db.prepare('DELETE FROM zones WHERE project_id = ?').runAsync(projId);
+  await db.prepare('DELETE FROM schedule_baseline_items WHERE baseline_id IN (SELECT id FROM schedule_baselines WHERE project_id = ?)').runAsync(projId);
+  await db.prepare('DELETE FROM schedule_baselines WHERE project_id = ?').runAsync(projId);
   await db.prepare('DELETE FROM projects WHERE id = ?').runAsync(projId);
   await db.prepare("DELETE FROM audit_log WHERE resource_type = 'projects' AND resource_id = ?").runAsync(projId);
 }

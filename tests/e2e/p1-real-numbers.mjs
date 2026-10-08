@@ -36,7 +36,7 @@ try {
   const cc = readFileSync('frontend/src/hq/ControlCenter.jsx', 'utf8');
   ok(!cc.includes('plannedPct = 78') && !cc.includes('Synced 2 phút') && !/value: 89/.test(cc) && !cc.includes('C20 ngày 23.5.2021'), 'ControlCenter free of invented numbers');
   const mp = readFileSync('frontend/src/hq/Manpower.jsx', 'utf8');
-  ok(!mp.includes('Cẩu tháp Potain') && !mp.includes('Thợ điện') && mp.includes('manpower.rollup'), 'Manpower free of demo arrays, uses rollup');
+  ok(!mp.includes('Cẩu tháp Potain') && !mp.includes('Thợ điện') && mp.includes('manpower.plan(') && mp.includes('manpower.loading('), 'Manpower free of demo arrays, uses recorded plan and loading APIs');
 
   await db.prepare('DELETE FROM daily_work_items WHERE daily_report_id IN (SELECT id FROM daily_reports WHERE project_id = ?)').runAsync(proj.id);
   await db.prepare('DELETE FROM daily_manpower WHERE daily_report_id IN (SELECT id FROM daily_reports WHERE project_id = ?)').runAsync(proj.id);

@@ -138,6 +138,7 @@ function run(file, envOverride = {}) {
         ...process.env, LOGIN_RATE_MAX: '1000', ...SHARED_SERVER_ENV,
         ...(!process.env.BASE_URL && !/\bspawn\s*\(/.test(readFileSync(join(E2E, file), 'utf8')) ? { BASE_URL: SHARED_BASE } : {}),
         ...envOverride, ...SP_ENV,
+        ...(/\bspawn\s*\(/.test(readFileSync(join(E2E,file),'utf8')) ? {BASE_URL:undefined} : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

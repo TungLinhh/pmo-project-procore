@@ -38,7 +38,7 @@ const daysFwd = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse
 // `\n` và `psql` không hiểu `\n` ⇒ `syntax error at or near "\"`. Dùng `execFileSync`
 // với mảng thì không có lớp trích dẫn nào để sai.
 const psql = (sql) => execFileSync('psql',
-  ['-h', '127.0.0.1', '-p', '5433', '-U', 'pmo_user', '-d', 'pmo', '-t', '-A', '-F|', '-c', sql],
+  ['-h', process.env.PGHOST||'127.0.0.1', '-p', process.env.PGPORT||'5433', '-U', process.env.PGUSER||'pmo_user', '-d', process.env.PGDATABASE||'pmo', '-t', '-A', '-F|', '-c', sql],
   { encoding: 'utf8', env: { ...process.env, PGPASSWORD: 'pmo_dev_pwd' }, timeout: 60000 }).trim();
 
 // ══ 1. Lịch demo phải nằm quanh hiện tại ═════════════════════════════════════════
@@ -88,7 +88,7 @@ const psql = (sql) => execFileSync('psql',
 {
   const before = psql(`SELECT max(plan_end_date)::text FROM construction_schedule_items`);
   const again = execFileSync('node', ['scripts/rebase-demo-dates.mjs'],
-    { encoding: 'utf8', cwd: ROOT, env: { ...process.env, DATABASE_URL: '' },
+    { encoding: 'utf8', cwd: ROOT, env: { ...process.env },
       timeout: 120000 }).trim();
   const after = psql(`SELECT max(plan_end_date)::text FROM construction_schedule_items`);
   ok(before === after,
@@ -148,11 +148,18 @@ const psql = (sql) => execFileSync('psql',
   ok(/SEARCH_HORIZON_DAYS\)\)\.catch/.test(route.replace(/\s+/g, '')) ||
      /addDays\(anchor, SEARCH_HORIZON_DAYS\)/.test(route),
     'ngày nghỉ được nạp theo chân trời tìm kiếm chứ không theo mục tiêu đầu vào');
-  // 422 phải mang theo gợi ý, và vẫn giữ `error`/`bottleneck` cũ.
-  ok(/earliest_feasible_target: out\.earliest_feasible_target/.test(route),
-    '422 trả kèm earliest_feasible_target');
-  ok(/error: `infeasible on current data/.test(route) && /bottleneck: out\.bottleneck/.test(route),
-    '422 giữ nguyên error và bottleneck cũ (không phá ai đang dựa vào chúng)');
+  // Phase 0 intentionally retains infeasible previews as DRAFTs. Exercise that contract.
+  const base=process.env.BASE_URL||'http://127.0.0.1:3000';
+  const login=await(await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@hbg.com',password:'admin123'})})).json();
+  const headers={Authorization:`Bearer ${login.token}`,'Content-Type':'application/json'};
+  const before=psql('SELECT encode(sha256(convert_to(string_agg(to_jsonb(s)::text,\'\' ORDER BY id),\'UTF8\')),\'hex\') FROM construction_schedule_items s WHERE project_id=1');
+  const response=await fetch(base+'/api/projects/1/schedule-compress/preview',{method:'POST',headers,body:JSON.stringify({target_end_date:TODAY,name:'Synthetic infeasibility regression'})});const draft=await response.json();
+  ok(response.status===201&&draft.feasible===false&&Array.isArray(draft.bottleneck)&&draft.bottleneck.length>0,'infeasible preview remains a DRAFT with bottleneck evidence');
+  ok(Object.hasOwn(draft,'earliest_feasible_target'),'draft retains earliest feasible target, including explicit null');
+  const approval=await fetch(base+`/api/schedule-scenarios/${draft.scenario_id}/apply`,{method:'POST',headers,body:JSON.stringify({reason:'Synthetic self-approval infeasibility check'})});ok(approval.status===422,'infeasible DRAFT cannot be approved');
+  ok(psql('SELECT encode(sha256(convert_to(string_agg(to_jsonb(s)::text,\'\' ORDER BY id),\'UTF8\')),\'hex\') FROM construction_schedule_items s WHERE project_id=1')===before,'infeasible preview and approval preserve official schedule');
+  if(draft.scenario_id)psql(`DELETE FROM schedule_scenarios WHERE id=${Number(draft.scenario_id)}`);
+
 }
 
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');

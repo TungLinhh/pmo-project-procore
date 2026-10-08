@@ -128,7 +128,7 @@ try {
   ok(!!backfillAudit, 'audit-only withAudit persisted');
 
   // 4. Scoped ask: cites HBG issues, never the pilot decoy.
-  const ask = await call(adminT, 'POST', '/api/ai/ask', { question: 'ZXYQVT Alpha van xả thế nào?' });
+  const ask = await call(adminT, 'POST', '/api/ai/ask', { question: 'Why is ZXYQVT Alpha van xả delayed?', project_id: hbg.id });
   ok(ask.s === 200 && typeof ask.j.answer === 'string', `ask 200 (got ${ask.s})`);
   const cited = (ask.j.citations || []).map((c) => c.resource_id);
   ok(cited.includes(created.issues[0]), `cites HBG Alpha issue (cited ${JSON.stringify(cited)})`);

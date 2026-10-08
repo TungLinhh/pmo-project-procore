@@ -53,7 +53,7 @@ try {
   // 2. bulk zip upload through the wizard UI
   await page.goto(BASE + '/upload', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForTimeout(1500);
-  await page.click('text=Nhiều file / cả folder / .zip');
+  await page.getByTestId('upload-bulk-mode').click();
   const zipInput = page.locator('input[type="file"]').first();
   await zipInput.setInputFiles('/tmp/demo-walk.zip');
   // bulk onDone navigates to the review queue — either the summary or the
@@ -154,11 +154,8 @@ try {
   // + progress row opens the extracted-data drill-down (not a fake issue)
   await page.goto(BASE + '/hq/progress?project=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForTimeout(4000);
-  // Bảng **thứ hai** mới là bảng tiến độ (bảng đầu là nhật ký thao tác, dòng của nó
-  // `cursor:auto` và không có `onClick`). `tbody tr` không phân biệt được hai bảng nên
-  // bản cũ bấm nhầm dòng nhật ký ⇒ modal không mở, và bài báo đỏ như thể tính năng
-  // hỏng. Đo 2026-09-28: bấm đúng bảng thứ hai thì modal mở, `box.y = 48`.
-  await page.locator('table').nth(1).locator('tbody tr').first().click();
+  // Select the interactive activity row, independent of auxiliary table order.
+  await page.locator('table tbody tr[style*="cursor: pointer"]').first().click();
   try {
     await page.waitForSelector('.modal-backdrop', { timeout: 8000, state: 'visible' });
     const box = await page.locator('.modal-backdrop .modal').boundingBox();

@@ -32,7 +32,7 @@ const KEYWORDS = new Set([
   'like', 'limit', 'not', 'null', 'offset', 'on', 'only', 'or', 'order', 'outer', 'over', 'partition',
   'primary', 'references', 'returning', 'right', 'rollback', 'select', 'set', 'some', 'table', 'then',
   'to', 'transaction', 'true', 'union', 'unique', 'update', 'using', 'values', 'when', 'where', 'with',
-  'conflict', 'nothing', 'nulls', 'last', 'interval', 'text', 'int', 'workflow_status', 'cols', 'map', 'upload_ids', '__limit__',
+  'conflict', 'nothing', 'nulls', 'last', 'interval', 'text', 'int', 'integer', 'jsonb', 'date', 'skip', 'locked', 'excluded', 'workflow_status', 'cols', 'map', 'upload_ids', '__limit__',
 ]);
 const FUNCTIONS = new Set([
   'avg', 'coalesce', 'count', 'current_date', 'date_trunc', 'greatest', 'jsonb_build_object',
@@ -77,15 +77,20 @@ for (const file of files.filter((name) => name.includes('/routes/') || name.incl
 
       const cteNames = new Set([...sql.matchAll(/\bWITH\s+([a-z_][a-z0-9_]*)\s+AS/gi)].map((match) => match[1].toLowerCase()));
       const declaredAliases = new Set([...sql.matchAll(/\bAS\s+([a-z_][a-z0-9_]*)/gi)].map((match) => match[1].toLowerCase()));
+      // PostgreSQL allows implicit SELECT aliases after an expression. Function
+      // identifiers and cast types are syntax, never source column names.
+      for (const m of sql.matchAll(/(?:\)|::[a-z_][a-z0-9_]*|\b[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)\s+([a-z_][a-z0-9_]*)\s*(?=,|\bFROM\b)/gi)) declaredAliases.add(m[1].toLowerCase());
+      const functionNames = new Set([...sql.matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/gi)].map(m => m[1].toLowerCase()));
+      const unqualifiedSql = sql.replace(/\b[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*\b/gi, ' ');
       const allColumns = new Set();
       for (const table of tablesInQuery) for (const column of schema[table]) allColumns.add(column);
 
       const words = new Set();
       let token;
       IDENTIFIER.lastIndex = 0;
-      while ((token = IDENTIFIER.exec(sql)) !== null) {
+      while ((token = IDENTIFIER.exec(unqualifiedSql)) !== null) {
         const word = token[1].toLowerCase();
-        if (word.length <= 2 || KEYWORDS.has(word) || FUNCTIONS.has(word)) continue;
+        if (word.length <= 2 || KEYWORDS.has(word) || FUNCTIONS.has(word) || functionNames.has(word)) continue;
         if (tablesInQuery.has(word) || cteNames.has(word) || declaredAliases.has(word) || aliases.has(word)) continue;
         // Dynamic template fragments such as bql_l${level}_response are not
         // statically knowable and must not be reported as missing columns.

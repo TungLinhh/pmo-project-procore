@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {dashboardMetrics} from '../../backend/src/lib/metrics/dashboard-cache.js';
+const key={tenantId:901,projectId:901,userId:901,visibleModules:['schedule'],since:'2026-01-01',date:'2026-10-08',generation:'1',detailScope:'project'};
+let reads=0;const load=async()=>({value:++reads});
+await dashboardMetrics(key,load,{now:1000});
+assert.equal((await dashboardMetrics(key,load,{now:7000})).hit,true,'Unchanged revision remains cached during ordinary dashboard navigation');
+assert.equal((await dashboardMetrics({...key,generation:'2'},load,{now:7000})).hit,false,'A changed source revision invalidates immediately');
+assert.equal((await dashboardMetrics({...key,tenantId:902},load,{now:7000})).hit,false,'Tenant isolation');
+assert.equal((await dashboardMetrics({...key,userId:902},load,{now:7000})).hit,false,'User permission isolation');
+assert.equal((await dashboardMetrics(key,load,{now:32000})).hit,false,'Cache has a bounded 30-second lifetime');
+console.log('PASS — dashboard cache lifetime, source revision, tenant and user isolation');

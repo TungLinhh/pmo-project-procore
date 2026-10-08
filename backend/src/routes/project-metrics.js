@@ -6,7 +6,7 @@ import { requireAuth } from '../lib/auth.js';
 import { checkProjectAccess } from '../lib/project-access.js';
 import { evaluateProposalAuthority } from '../lib/proposal-approval.js';
 import { getDb } from '../db/index.js';
-import { getProjectMetrics,metricModules } from '../lib/metrics/service.js';
+import { getProjectMetrics,metricModules,METRIC_SOURCE_TABLES } from '../lib/metrics/service.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
 const router=Router({mergeParams:true});
@@ -26,7 +26,7 @@ export function metricDates(query={}){
  return {asOf:new Date().toISOString(),since};
 }
 router.get(['/metrics','/data-quality'],async(req,res)=>{
- try{const modules=await metricModules(req.user,Number(req.params.id));const dates=metricDates(req.query);const generation=(await getDb().prepare("SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=? AND project_id=?").getAsync(req.user.tenant_id,Number(req.params.id))).revision;const args={tenantId:req.user.tenant_id,projectId:Number(req.params.id),...dates,visibleModules:modules,detailScope:req.query.section==='full'?'full':['activity','department'].includes(req.query.section)?`${req.query.section}:${Number(req.query[`${req.query.section}_id`])}`:req.query.section==='evidence'?String(req.query.metric_id||'').split(':').slice(0,2).join(':'):'project'};const {bundle,hit}=await dashboardMetrics({...args,userId:req.user.id,date:businessDate(dates.asOf),generation},()=>getProjectMetrics(args),{fresh:req.query.fresh==='1',select:b=>req.path==='/data-quality'?{...b.data_quality,as_of:b.as_of,formula_version:b.formula_version}:presentMetrics(b,req.query)});res.set('X-Metrics-Cache',hit?'HIT':'MISS');res.set('Cache-Control','private, no-store');
+ try{const modules=await metricModules(req.user,Number(req.params.id));const dates=metricDates(req.query);const generation=(await getDb().prepare("SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=? AND (project_id=? OR project_id IS NULL) AND source_table=ANY(?::text[])").getAsync(req.user.tenant_id,Number(req.params.id),METRIC_SOURCE_TABLES)).revision;const args={tenantId:req.user.tenant_id,projectId:Number(req.params.id),...dates,visibleModules:modules,detailScope:req.query.section==='full'?'full':['activity','department'].includes(req.query.section)?`${req.query.section}:${Number(req.query[`${req.query.section}_id`])}`:req.query.section==='evidence'?String(req.query.metric_id||'').split(':').slice(0,2).join(':'):'project'};const {bundle,hit}=await dashboardMetrics({...args,userId:req.user.id,date:businessDate(dates.asOf),generation},()=>getProjectMetrics(args),{fresh:req.query.fresh==='1',select:b=>req.path==='/data-quality'?{...b.data_quality,as_of:b.as_of,formula_version:b.formula_version}:presentMetrics(b,req.query)});res.set('X-Metrics-Cache',hit?'HIT':'MISS');res.set('Cache-Control','private, no-store');
  res.json(bundle);
  }catch(e){res.status(e.status||500).json(errorBody(e));}
 });

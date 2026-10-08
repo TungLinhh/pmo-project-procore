@@ -276,7 +276,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
             <div className="wizard-step-content">
               <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
                 <button className={`btn ${!bulkMode ? '' : 'btn-secondary'}`} onClick={() => setBulkMode(false)}>1 file</button>
-                <button className={`btn ${bulkMode ? '' : 'btn-secondary'}`} onClick={() => setBulkMode(true)}>{t('up.multi_label')}</button>
+                <button data-testid="upload-bulk-mode" className={`btn ${bulkMode ? '' : 'btn-secondary'}`} onClick={() => setBulkMode(true)}>{t('up.multi_label')}</button>
               </div>
               {!bulkMode ? (
               <div
