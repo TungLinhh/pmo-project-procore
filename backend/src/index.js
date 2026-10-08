@@ -69,6 +69,7 @@ import holidaysRouter from './routes/holidays.js';
 import aiRouter from './routes/ai.js';
 import aiAssistantRouter from './routes/ai-assistant.js';
 import projectHistoryRouter,{coverageRouter} from './routes/project-history.js';
+import plannerDraftsRouter from './routes/planner-drafts.js';
 import projectMetricsRouter from './routes/project-metrics.js';
 import bimRouter from './routes/bim.js';
 import exportRouter from './routes/export.js';
@@ -208,6 +209,7 @@ app.use('/api', pillarScenariosRouter);                  // pillar what-if CTL-0
 app.use('/api', qaRouter);                                 // QA/QC extension pillar
 app.use('/api', holidaysRouter);                        // site holidays global+tenant (v0.6.1)
 app.use('/api/ai', aiRouter);                               // AI config + usage (v0.7.0)
+app.use('/api/projects/:id/planner-drafts', plannerDraftsRouter);
 app.use('/api/projects/:id', projectMetricsRouter);
 app.use('/api/projects/:id', projectHistoryRouter);
 app.use('/api/project-history', coverageRouter);

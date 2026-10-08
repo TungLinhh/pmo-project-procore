@@ -1,0 +1,38 @@
+[
+  {
+    "test": "draft writes no official dates",
+    "status": "PASS"
+  },
+  {
+    "test": "idempotency replay and conflict",
+    "status": "PASS"
+  },
+  {
+    "test": "self approval requires reason",
+    "status": "PASS"
+  },
+  {
+    "test": "audit failure rolls back all changes",
+    "status": "PASS"
+  },
+  {
+    "test": "atomic approval baseline history and self audit",
+    "status": "PASS"
+  },
+  {
+    "test": "approved replay creates no second baseline",
+    "status": "PASS"
+  },
+  {
+    "test": "stale KPI fingerprint rejected",
+    "status": "PASS"
+  },
+  {
+    "test": "other tenant cannot read draft",
+    "status": "PASS"
+  },
+  {
+    "test": "non CEO Admin authority is denied",
+    "status": "PASS"
+  }
+]

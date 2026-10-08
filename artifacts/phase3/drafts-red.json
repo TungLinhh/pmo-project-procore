@@ -1,0 +1,46 @@
+[
+  {
+    "test": "draft writes no official dates",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n404 !== 201\n"
+  },
+  {
+    "test": "idempotency replay and conflict",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(draft)\n"
+  },
+  {
+    "test": "self approval requires reason",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(draft)\n"
+  },
+  {
+    "test": "audit failure rolls back all changes",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(draft)\n"
+  },
+  {
+    "test": "atomic approval baseline history and self audit",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(draft)\n"
+  },
+  {
+    "test": "approved replay creates no second baseline",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(draft)\n"
+  },
+  {
+    "test": "stale KPI fingerprint rejected",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n404 !== 201\n"
+  },
+  {
+    "test": "other tenant cannot read draft",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(draft)\n"
+  },
+  {
+    "test": "non CEO Admin authority is denied",
+    "status": "PASS"
+  }
+]

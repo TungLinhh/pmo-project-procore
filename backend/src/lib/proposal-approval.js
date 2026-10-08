@@ -5,7 +5,7 @@ export function evaluateProposalAuthority(user) {
 }
 
 export async function approvalContext(client, req, meta) {
-  const tables = { schedule_scenario: 'schedule_scenarios', pillar_scenario: 'pillar_scenarios', ai_progress_proposal: 'ai_drafts', ai_draft: 'ai_drafts' };
+  const tables = { planner_draft: 'planner_drafts', schedule_scenario: 'schedule_scenarios', pillar_scenario: 'pillar_scenarios', ai_progress_proposal: 'ai_drafts', ai_draft: 'ai_drafts' };
   const table = tables[meta.resourceType];
   if (!table || !['APPLY', 'ROLLBACK', 'AI_PROPOSAL_APPLY', 'AI_PROPOSAL_ROLLBACK', 'AI_DRAFT_APPROVE'].includes(meta.action)) return meta.context;
   if (!evaluateProposalAuthority(req.user).allowed) throw Object.assign(new Error('CEO/Admin approval required'), { status: 403 });

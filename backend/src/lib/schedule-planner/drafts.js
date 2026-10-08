@@ -1,0 +1,66 @@
+import {createHash} from 'node:crypto';
+import {getPool} from '../../db/index.js';
+import {proposalFingerprint} from '../schedule-proposal.js';
+import {createBaselineVersion,lockProject} from '../baseline.js';
+import {readPlannerSnapshot} from './source.js';
+import {recoveryOptions} from './recovery.js';
+const error=(status,message)=>Object.assign(Error(message),{status});
+const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const sources=['project_metric_policies','activity_metric_inputs','manual_productivity_norms','kpi_targets','planner_kpi_bindings','planner_department_deadlines'];
+export async function plannerFingerprint(client,projectId,tenantId){
+ const extra=[];for(const table of sources)extra.push((await client.query(`SELECT to_jsonb(t) AS data FROM ${table} t WHERE project_id=$1 ORDER BY to_jsonb(t)::text`,[projectId])).rows);
+ extra.push((await client.query('SELECT to_jsonb(d) AS data FROM departments d WHERE tenant_id=$1 ORDER BY id',[tenantId])).rows);
+ return hash([await proposalFingerprint(client,projectId,tenantId),extra]);
+}
+// SHARE locks also cover legacy writers that do not take the project row lock.
+export async function lockPlannerSources(client,projectId){
+ await client.query(`LOCK TABLE projects,construction_schedule_items,schedule_links,site_holidays,departments,${sources.join(',')} IN SHARE ROW EXCLUSIVE MODE`);
+ await lockProject(client,projectId);
+}
+export async function prepareDraft({projectId,tenantId,request,option='ACCEPT_DELAY'}){
+ const client=await getPool().connect();try{
+  await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  await client.query("SELECT set_config('app.current_tenant',$1,true)",[String(tenantId)]);
+  const snapshot=await readPlannerSnapshot(client,{projectId,tenantId});
+  // An empty project has no calendar anchor; expose the missing input rather than invent one.
+  if(!snapshot.anchor_date)throw error(422,'UNAVAILABLE: no schedule anchor date');
+  let recovery;try{recovery=recoveryOptions(snapshot,request);}catch(e){throw error(422,e.message);}
+  const selected=recovery.options.find(o=>o.type===option);
+  const plan=option==='ACCEPT_DELAY'?recovery.base:selected?.plan;
+  if(!selected)throw error(422,'Unknown recovery option');
+  if(option!=='ACCEPT_DELAY'&&selected.status==='UNAVAILABLE')throw error(422,'UNAVAILABLE: selected recovery option');
+  const kpis=(await client.query('SELECT k.*,b.department_id,b.id AS binding_id FROM kpi_targets k LEFT JOIN planner_kpi_bindings b ON b.project_id=k.project_id AND b.kpi_code=k.kpi_code WHERE k.project_id=$1 AND k.effective_to IS NULL ORDER BY k.id',[projectId])).rows;
+  const targets=kpis.map(k=>{const shift=k.binding_id?(k.department_id==null?plan?.finish_shift?.calendar_days:plan?.department_deadline_shifts?.rows.find(d=>d.department_id===k.department_id)?.shift_calendar_days):null;return {id:k.id,kpi_code:k.kpi_code,status:shift==null||k.period_lock||!k.period_start||!k.period_end?'UNAVAILABLE':'AVAILABLE',reason:!k.binding_id?'no approved KPI-to-schedule mapping':k.period_lock?'KPI period locked':shift==null?'schedule unavailable':null,shift_calendar_days:shift??null,target_value:k.target_value};});
+  const result={schema_version:1,plan,option,options:recovery.options.map(({plan,...o})=>o),kpi_targets:targets,source_quality:snapshot.source_quality};
+  const fingerprint=await plannerFingerprint(client,projectId,tenantId);await client.query('COMMIT');return {result,fingerprint};
+ }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+}
+export async function insertDraft(client,{projectId,tenantId,userId,key,body,prepared}){
+ await lockPlannerSources(client,projectId);
+ const old=(await client.query('SELECT * FROM planner_drafts WHERE tenant_id=$1 AND project_id=$2 AND idempotency_key=$3',[tenantId,projectId,key])).rows[0];
+ const requestHash=hash(body);if(old){if(old.request_hash!==requestHash)throw error(409,'Idempotency key reused with different input');return old;}
+ if(prepared.fingerprint!==await plannerFingerprint(client,projectId,tenantId))throw error(409,'Planner source changed; preview again');
+ return (await client.query(`INSERT INTO planner_drafts(tenant_id,project_id,created_by,idempotency_key,request_hash,fingerprint,request,result,reason) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,[tenantId,projectId,userId,key,requestHash,prepared.fingerprint,body.request,prepared.result,body.reason])).rows[0];
+}
+export async function decideDraft(client,{id,projectId,tenantId,userId,reason,approve}){
+ await lockPlannerSources(client,projectId);
+ const draft=(await client.query('SELECT * FROM planner_drafts WHERE id=$1 AND project_id=$2 AND tenant_id=$3 FOR UPDATE',[id,projectId,tenantId])).rows[0];
+ if(!draft)throw error(404,'Draft not found');
+ const status=approve?'APPROVED':'REJECTED';if(draft.status===status)return draft;if(draft.status!=='DRAFT')throw error(409,'Draft already decided');
+ let baseline=null;
+ if(approve){
+  if(draft.fingerprint!==await plannerFingerprint(client,projectId,tenantId))throw error(409,'Proposal is stale; preview again before approval');
+  const plan=draft.result.plan;if(plan?.status!=='FEASIBLE')throw error(422,'UNAVAILABLE or infeasible plan cannot be applied');
+  if(plan.calendar.provenance==='ASSUMED'||plan.assumptions?.length)throw error(422,'Approved calendar required before applying');
+  for(const a of plan.activities)await client.query('UPDATE construction_schedule_items SET plan_start_date=$1,plan_end_date=$2,plan_duration_days=$3 WHERE id=$4 AND project_id=$5',[a.after.start_date,a.after.end_date,a.after.duration_working_days,a.activity_id,projectId]);
+  await client.query('UPDATE projects SET end_date=$1 WHERE id=$2 AND tenant_id=$3',[plan.after.finish_date,projectId,tenantId]);
+  for(const d of plan.department_deadline_shifts.rows)await client.query(`INSERT INTO planner_department_deadlines(tenant_id,project_id,department_id,deadline,draft_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(project_id,department_id) DO UPDATE SET deadline=EXCLUDED.deadline,draft_id=EXCLUDED.draft_id`,[tenantId,projectId,d.department_id,d.after_deadline,id]);
+  for(const k of draft.result.kpi_targets.filter(k=>k.status==='AVAILABLE')){
+   await client.query('UPDATE kpi_targets SET effective_to=CURRENT_DATE WHERE id=$1',[k.id]);
+   await client.query(`INSERT INTO kpi_targets(project_id,kpi_code,name_vi,target_value,actual_value,unit,period_start,period_end,version,effective_from,approved_by,approved_at,period_lock,notes) SELECT project_id,kpi_code,name_vi,target_value,actual_value,unit,period_start+$2::integer,period_end+$2::integer,version+1,CURRENT_DATE,$3,now(),period_lock,notes FROM kpi_targets WHERE id=$1`,[k.id,k.shift_calendar_days,userId]);
+  }
+  baseline=(await createBaselineVersion(client,{projectId,userId,notes:`Planner draft ${id}`})).baseline.id;
+ }
+ return (await client.query('UPDATE planner_drafts SET status=$1,approved_by=$2,decided_at=now(),decision_reason=$3,baseline_id=$4 WHERE id=$5 RETURNING *',[status,userId,reason||null,baseline,id])).rows[0];
+}
+export function draftSummary(row){const {result,request,...rest}=row;return {...rest,request,result:{...result,plan:result.plan?{...result.plan,activities:undefined}:null}};}
