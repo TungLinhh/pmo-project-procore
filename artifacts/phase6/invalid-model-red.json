@@ -1,0 +1,5 @@
+{
+  "test": "invalid artifact repairs once using a different configured free model",
+  "status": "FAIL",
+  "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'deterministic'\n- 'model'\n"
+}

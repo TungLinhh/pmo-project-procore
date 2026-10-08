@@ -246,11 +246,12 @@ async function checkCap(tenantId) {
   }
 }
 
-export async function callChat(tenantId, { system, user, maxTokens = 800, signal, requestId = null, requireFree = false, metricJson = false, budgetMs: requestedBudgetMs = 90000 }) {
+export async function callChat(tenantId, { system, user, maxTokens = 800, signal, requestId = null, requireFree = false, metricJson = false, excludeModels = [], budgetMs: requestedBudgetMs = 90000 }) {
   if(process.env.AI_MODEL_OFF==='1')throw Object.assign(Error('Model off'),{status:503,code:'MODEL_OFF'});
   const startedAt = Date.now();
   await checkCap(tenantId);
-  const candidates = await resolveAdapters(tenantId, 'chat');
+  const candidates = (await resolveAdapters(tenantId, 'chat')).filter(candidate=>!excludeModels.includes(candidate.model));
+  if(!candidates.length)throw Object.assign(Error('No alternative model route available'),{status:503,code:'AI_MODEL_UNAVAILABLE'});
   const usable = [];
   let routeError;
   for (const [routeIndex, candidate] of candidates.entries()) {
