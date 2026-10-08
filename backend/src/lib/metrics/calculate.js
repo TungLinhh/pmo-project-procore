@@ -153,8 +153,8 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules}) {
     const input=activityInputs.get(r.id), wi=workItems.get(r.work_item_id), missing=[];
     if(!input?.weight)missing.push('weight');
     if(!wi)missing.push('work_item_mapping');
-    if(!finite(input?.quantity ?? wi?.planned_qty))missing.push('quantity');
-    if(!(input?.unit || wi?.unit))missing.push('unit');
+    if(!finite(wi?.planned_qty))missing.push('quantity');
+    if(!wi?.unit)missing.push('unit');
     if(!input?.department_id)missing.push('department');
     return {schedule_item_id:r.id,work_item_id:r.work_item_id || null,name:r.name_vi,missing};
   }).filter(r=>r.missing.length);

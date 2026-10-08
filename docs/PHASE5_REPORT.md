@@ -31,3 +31,7 @@ Executive cards retain metric provenance/confidence. Attention, timeline, digest
 The 28 NULL-headcount rows remain unchanged. No calendars, weights, norms, departments, mappings, owners or pilots were invented. Current dataset coverage remains UNKNOWN across all three authorized projects. The historical Phase 0 reconciliation (5 unambiguous, 0 ambiguous, 28 unconvertible) covers a DEMO_SNAPSHOT, not certified full client data; current plan reconciliation is separately reported. Field issue capture uses the existing API; the offline queue implementation was not changed.
 
 No Phase 6 acceptance or scale claim is made here.
+
+## Follow-up discovered during H1 preparation
+
+The evaluation-only selector's red run exposed two existing data-quality regressions in the post-gate quantity fix. Both failures are retained in `artifacts/phase6/eval-selector.log` and the Phase 1 selector receipt. The fix now preserves the established work-item quality rules and synchronizes explicitly approved quantity/unit corrections into both the activity input and its linked work item in the same approval transaction. Readiness fingerprints and locks now also cover the work items used for classification and import validation. The correction upload regression and exactly the two failed quality regressions passed after that fix. This follow-up is included in final Phase 6 acceptance; no between-gate local deployment was performed.
