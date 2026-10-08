@@ -1,0 +1,229 @@
+{
+  "started_at": "2026-10-08T12:18:53.887Z",
+  "git_head": "4ef3a69ae8bb63d409b7074c2444e72a10fea352",
+  "source_sha256": "8995d01bab6aa1c5d06977a72d53e1c998173749c66aa943aa094c873fbb1838",
+  "suites": [
+    {
+      "name": "phase0-controls",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 23759
+    },
+    {
+      "name": "phase1-metrics",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 18926
+    },
+    {
+      "name": "phase1-live-routing",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 391
+    },
+    {
+      "name": "phase2-history",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 10290
+    },
+    {
+      "name": "phase2-upgrade",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 9484
+    },
+    {
+      "name": "phase2-dashboard",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 15372
+    },
+    {
+      "name": "phase2-live-runner",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 349
+    },
+    {
+      "name": "phase2-payload",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 18351
+    },
+    {
+      "name": "phase2-backup-grants",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 2483
+    },
+    {
+      "name": "phase3-empty-departments",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 17067
+    },
+    {
+      "name": "phase3-engine",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 324
+    },
+    {
+      "name": "phase3-recovery",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 287
+    },
+    {
+      "name": "phase3-source",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 7160
+    },
+    {
+      "name": "phase3-drafts",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 5161
+    },
+    {
+      "name": "phase3-explain",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 361
+    },
+    {
+      "name": "phase3-ui",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 8001
+    },
+    {
+      "name": "phase4-schema",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 2401
+    },
+    {
+      "name": "phase4-suspend",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 5194
+    },
+    {
+      "name": "phase4-review",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 276
+    },
+    {
+      "name": "phase4-resume",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 4853
+    },
+    {
+      "name": "phase4-resume-approval",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 8178
+    },
+    {
+      "name": "phase4-overlap",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 4708
+    },
+    {
+      "name": "phase4-explain",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 303
+    },
+    {
+      "name": "phase4-ui",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 9030
+    },
+    {
+      "name": "phase4-kpi",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 4654
+    },
+    {
+      "name": "phase5-mapping",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 16019
+    },
+    {
+      "name": "phase5-mapping-approval",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 5088
+    },
+    {
+      "name": "phase5-mapping-ui",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 8390
+    },
+    {
+      "name": "phase5-quality",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 5726
+    },
+    {
+      "name": "phase5-quality-upload",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 6814
+    },
+    {
+      "name": "phase5-digest",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 684
+    },
+    {
+      "name": "phase5-dashboard",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 12091
+    },
+    {
+      "name": "phase5-pillars",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 417
+    },
+    {
+      "name": "phase5-field",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 8407
+    },
+    {
+      "name": "backend-lint",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-lint",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    {
+      "name": "build",
+      "status": "PASS",
+      "exit_code": 0
+    }
+  ],
+  "source_unchanged": true,
+  "status": "PASS",
+  "finished_at": "2026-10-08T12:23:04.388Z"
+}

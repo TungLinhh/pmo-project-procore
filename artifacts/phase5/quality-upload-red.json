@@ -2,6 +2,6 @@
   {
     "test": "gap export and upload configure preview commit stage corrections for approval",
     "status": "FAIL",
-    "reason": "Expected values to be strictly equal:\n\n404 !== 200\n"
+    "reason": "Approved input quantity must clear quantity gap"
   }
 ]
