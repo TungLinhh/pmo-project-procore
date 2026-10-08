@@ -1,0 +1,14 @@
+[
+  {
+    "test": "suspension schema tenant RLS and backup privileges",
+    "status": "PASS"
+  },
+  {
+    "test": "project lifecycle default active",
+    "status": "PASS"
+  },
+  {
+    "test": "suspension status constraint",
+    "status": "PASS"
+  }
+]

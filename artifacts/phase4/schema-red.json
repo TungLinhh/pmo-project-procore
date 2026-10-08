@@ -1,0 +1,17 @@
+[
+  {
+    "test": "suspension schema tenant RLS and backup privileges",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n0 !== 2\n"
+  },
+  {
+    "test": "project lifecycle default active",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'ACTIVE'\n"
+  },
+  {
+    "test": "suspension status constraint",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert((await s.db.query(\"SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid=to_regclass('project_suspensions')\")).rows.some(r=>r.d.includes('RELEASED')&&r.d.includes('REJECTED')))\n"
+  }
+]
