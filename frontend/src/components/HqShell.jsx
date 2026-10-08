@@ -20,6 +20,7 @@ const MENU = [
   ]},
   { groupKey: 'nav.group_business', items: [
     { to: '/hq/projects', labelKey: 'nav.projects', icon: ICON.projects },
+    { to: '/hq/plan-change', labelKey: 'planner.title', icon: ICON.calendar },
     { to: '/hq/progress', labelKey: 'nav.progress', icon: ICON.progress },
     { to: '/hq/shop', labelKey: 'nav.shop', icon: ICON.shop },
     { to: '/hq/materials', labelKey: 'nav.materials', icon: ICON.materials },
