@@ -1,0 +1,13 @@
+[
+  {
+    "table": "project_metric_policies",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "test": "tenant isolation",
+    "status": "FAIL",
+    "reason": "activity_metric_inputs leaked 1 rows\n\n1 !== 0\n"
+  }
+]

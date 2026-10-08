@@ -1,0 +1,222 @@
+[
+  {
+    "table": "project_metric_policies",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "activity_metric_inputs",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "manual_productivity_norms",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "project_history_events",
+    "positive_control": 62,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "project_history_snapshots",
+    "positive_control": 3,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "project_history_heads",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "qa_answer_evidence",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "baseline_history_versions",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "planner_drafts",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "planner_department_deadlines",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "planner_kpi_bindings",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "project_suspensions",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "suspension_members",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "planner_resource_inputs",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "data_readiness_drafts",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "table": "ai_answer_jobs",
+    "positive_control": 1,
+    "cross_tenant_rows": 0,
+    "status": "PASS"
+  },
+  {
+    "endpoint": "/metrics",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/metrics?section=activities",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/metrics?section=departments",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/data-quality",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/manual-norms",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/history",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/snapshots",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/snapshots/3",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/planner-drafts",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/planner-drafts/1",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/planner-drafts/1/activities",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/suspensions",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/suspensions/1",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/suspensions/1/rates",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/suspensions/1/review",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/planner-resources",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/data-readiness",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/data-readiness/template",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/data-readiness/gaps",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/data-readiness/1/rows",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/executive/digest?model_off=1",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/executive/timeline",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/executive/holds",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "endpoint": "/ai-answer-jobs/1",
+    "status": "PASS",
+    "http_status": 404
+  },
+  {
+    "test": "bidirectional project guards and foreign resource identifiers",
+    "status": "PASS"
+  }
+]
