@@ -1,5 +1,9 @@
 // Tieng Viet — ngon ngu chinh (SRS).
 export default {
+  "metrics.shop_backlog_max_age_days": "Tuổi tối đa hồ sơ chờ duyệt",
+  "metrics.material_delivery_vs_need_days": "Giao vật tư so với ngày cần",
+  "exec.need_date_missing": "Chưa có ngày cần vật tư được ghi nhận; ngày dự kiến giao không thay thế ngày cần.",
+
   "exec.kind.compression": "Nén lịch",
   "exec.attention": "Cần xử lý",
   "exec.digest": "Tổng hợp tuần",

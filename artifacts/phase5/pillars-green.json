@@ -1,0 +1,10 @@
+[
+  {
+    "test": "shop aging uses actual submission and need-date missing is unavailable",
+    "status": "PASS"
+  },
+  {
+    "test": "empty and missing submission history do not become zero ages",
+    "status": "PASS"
+  }
+]

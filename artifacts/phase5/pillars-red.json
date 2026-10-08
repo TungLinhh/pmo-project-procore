@@ -1,0 +1,12 @@
+[
+  {
+    "test": "shop aging uses actual submission and need-date missing is unavailable",
+    "status": "FAIL",
+    "reason": "Pillar readiness not implemented"
+  },
+  {
+    "test": "empty and missing submission history do not become zero ages",
+    "status": "FAIL",
+    "reason": "Pillar readiness not implemented"
+  }
+]

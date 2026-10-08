@@ -1,6 +1,6 @@
 // HTTP presentation only. Deterministic formulas and AI retain the full service contract.
 import {readPage} from '../pagination.js';
-const primary=new Set(['earned_progress_pct','planned_progress_pct','spi','cpi','progress_rate_per_working_day','progress_rate_per_week','delay_days','issues_open','shop_approval_backlog','materials_overdue','payment_cash_vs_progress_pp']);
+const primary=new Set(['earned_progress_pct','planned_progress_pct','spi','cpi','progress_rate_per_working_day','progress_rate_per_week','delay_days','issues_open','shop_approval_backlog','shop_backlog_max_age_days','material_delivery_vs_need_days','materials_overdue','payment_cash_vs_progress_pp']);
 export function presentMetrics(bundle,query={}){
  const section=query.section||'summary';
  if(query.fingerprint&&query.fingerprint!==bundle.fingerprint)throw Object.assign(Error('Metrics changed; refresh the dashboard before opening evidence'),{status:409});

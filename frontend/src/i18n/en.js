@@ -1,5 +1,9 @@
 // English — secondary language (SRS: for partners/foreign investors).
 export default {
+  "metrics.shop_backlog_max_age_days": "Oldest approval backlog age",
+  "metrics.material_delivery_vs_need_days": "Material delivery vs need date",
+  "exec.need_date_missing": "No explicit material need date recorded; expected delivery does not replace need date.",
+
   "exec.kind.compression": "Compression",
   "exec.attention": "Attention queue",
   "exec.digest": "Weekly digest",

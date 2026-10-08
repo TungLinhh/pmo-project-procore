@@ -1,3 +1,4 @@
+import {pillarReadiness} from './pillar-readiness.js';
 import { computeCpm } from '../cpm.js';
 import { reconciliationReport } from '../manpower-units.js';
 
@@ -120,6 +121,9 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules}) {
     const shops=data.shops.filter(inScope), shopBacklog=shops.filter(r=>['SUBMITTED','REVIEW','REJECTED'].includes(r.status) && !r.approval_date);
     add('shop_approval_backlog',allowed('shop')?shopBacklog.length:null,{pillar:'shop_drawings',sources:[anchor,...shopBacklog.map(r=>ref('shop_drawing',r.id,projectId))]});
     const materials=data.materials.filter(inScope), materialSources=[anchor,...materials.map(r=>ref('material',r.id,projectId))];
+    const readiness=pillarReadiness({shops,materials,asDate});
+    add('shop_backlog_max_age_days',allowed('shop')?readiness.shop_max_age_days:null,{pillar:'shop_drawings',unit:'days',sources:[anchor,...shopBacklog.map(r=>ref('shop_drawing',r.id,projectId))],reason:readiness.shop_reason});
+    add('material_delivery_vs_need_days',null,{pillar:'materials',unit:'days',sources:materialSources,reason:readiness.material_reason});
     const arrived=materials.filter(r=>r.delivered_at && dateText(r.delivered_at)<=asDate);
     const overdue=materials.filter(r=>(!r.delivered_at || dateText(r.delivered_at)>asDate) && r.expected_delivery_at && dateText(r.expected_delivery_at)<asDate);
     add('materials_arrived',allowed('material')?arrived.length:null,{pillar:'materials',sources:materialSources});
