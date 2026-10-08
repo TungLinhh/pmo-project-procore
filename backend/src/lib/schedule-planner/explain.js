@@ -14,10 +14,13 @@ function validate(value,input){
  if(new Set(value.option_ranking).size!==value.option_ranking.length||value.option_ranking.some(t=>!types.has(t)))throw Error('Unknown or repeated option');
 }
 /** Bounded explanation of computed evidence only. No actions, tool calling or notices sent. */
-export async function explainPlanner({result,tenantId,generate,modelOff=false,budgetMs=12000,signal,requestId}){
+export async function explainPlanner({result,tenantId,generate,modelOff=false,budgetMs=12000,signal,requestId,locale='en'}){
  const started=Date.now(),budget=Math.min(15000,Math.max(1,budgetMs));
  const input={plan:result.plan?{status:result.plan.status,reason:result.plan.reason,before:result.plan.before,after:result.plan.after,finish_shift:result.plan.finish_shift,department_deadline_shifts:result.plan.department_deadline_shifts,assumptions:result.plan.assumptions}:null,options:result.options.map(({plan,...o})=>o)};
- const template={rationale:'Computed plan requires human review. Missing inputs remain unavailable.',option_ranking:input.options.filter(o=>o.status==='AVAILABLE').map(o=>o.type),notice_vi:'Dự thảo thay đổi kế hoạch. Cần người có thẩm quyền phê duyệt trước khi áp dụng.',notice_en:'Draft plan change. Authorized approval is required before applying.'};
+ input.locale=locale;
+ input.review=result.review?{...result.review,checklist:result.review.checklist.map(({source_records,...c})=>({...c,source_records:source_records.slice(0,3)}))}:null;
+ input.resume=result.resume?{status:result.resume.status,reason:result.resume.reason,rates:result.resume.rates?{project:result.resume.rates.project,departments:result.resume.rates.departments.slice(0,10),activities:result.resume.rates.activities.slice(0,10)}:null,resources:result.resume.resources?.slice(0,10)}:null;
+ const template={rationale:locale==='vi'?'Kết quả tính từ dữ liệu cần phê duyệt. Dữ liệu còn thiếu không khả dụng.':'Computed plan requires human review. Missing inputs remain unavailable.',option_ranking:input.options.filter(o=>o.status==='AVAILABLE').map(o=>o.type),notice_vi:'Dự thảo thay đổi kế hoạch. Cần người có thẩm quyền phê duyệt trước khi áp dụng.',notice_en:'Draft plan change. Authorized approval is required before applying.'};
  let explanation=template,answer_source='deterministic',fallback=true,fallback_reason=modelOff||process.env.AI_PLANNER_OFF==='1'?'MODEL_OFF':null,attempts=0,provider=null,model=null;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),budget);
  const bounded=signal?AbortSignal.any([signal,controller.signal]):controller.signal;

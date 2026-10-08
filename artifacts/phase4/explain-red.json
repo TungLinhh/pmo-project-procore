@@ -1,0 +1,16 @@
+[
+  {
+    "test": "review and resume evidence reaches explanation validator",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'deterministic'\n- 'mock'\n"
+  },
+  {
+    "test": "invented resume number falls back",
+    "status": "PASS"
+  },
+  {
+    "test": "Vietnamese deterministic explanation",
+    "status": "FAIL",
+    "reason": "The input did not match the regular expression /dữ liệu|phê duyệt/. Input:\n\n'Computed plan requires human review. Missing inputs remain unavailable.'\n"
+  }
+]

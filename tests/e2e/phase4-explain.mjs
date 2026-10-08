@@ -1,0 +1,8 @@
+import assert from'node:assert/strict';import{writeFileSync}from'node:fs';process.env.NODE_ENV='test';const{explainPlanner}=await import('../../backend/src/lib/schedule-planner/explain.js');const results=[];
+const result={plan:null,options:[],review:{checklist:[{key:'open_issues',pillar:'construction',status:'NEEDS_REVIEW',value:3,source_records:[]}]},resume:{status:'UNAVAILABLE',reason:'approved norm missing',rates:null,resources:[]}};
+for(const[test,fn]of[
+ ['review and resume evidence reaches explanation validator',async()=>{const r=await explainPlanner({result,generate:async args=>{const input=JSON.parse(args.user).input;assert.equal(input.review.checklist[0].value,3);assert.equal(input.resume.status,'UNAVAILABLE');return{provider:'mock',text:JSON.stringify({rationale:'Current open issues: 3.',option_ranking:[],notice_vi:'Dự thảo.',notice_en:'Draft.'})};}});assert.equal(r.answer_source,'mock');}],
+ ['invented resume number falls back',async()=>{const r=await explainPlanner({result,generate:async()=>({provider:'mock',text:JSON.stringify({rationale:'Crew 99999.',option_ranking:[],notice_vi:'Dự thảo.',notice_en:'Draft.'})})});assert.equal(r.answer_source,'deterministic');}],
+ ['Vietnamese deterministic explanation',async()=>{const r=await explainPlanner({result,modelOff:true,locale:'vi'});assert.match(r.explanation.rationale,/dữ liệu|phê duyệt/);}],
+]){try{await fn();results.push({test,status:'PASS'});}catch(e){results.push({test,status:'FAIL',reason:e.message});}}
+writeFileSync(`artifacts/phase4/explain-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(results,null,2));results.forEach(r=>console.log(JSON.stringify(r)));process.exitCode=results.some(r=>r.status==='FAIL')?1:0;
