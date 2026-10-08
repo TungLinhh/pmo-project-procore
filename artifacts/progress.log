@@ -1,0 +1,27 @@
+P3 S0-S2 af521ab53840b6e21817d8d62b5b2a01f7cd4add PASS skipped=rerun per user; prior 43 verified checks
+P3 S3 eb8069f4fe45fff92f5d176f7f1e012a8c3afa63 PASS skipped=none; 9 scratch checks red then green
+P3 S4 e1a4d30dfd81888783da8f6fe863e451521a753b PASS skipped=none; 6 regressions and 1 validated free live call
+P3 S5 9e0f933fee57cab6f002588671b50ef83af1cdb2 PASS skipped=none; scratch browser draft approval dashboard history
+P3 S6 90cd9e4b9fedf3a565b23cb4304bd359aa69c5b2 PASS skipped=Phase4 awaiting go; 199 groups, lint/build, restore/rehearsal/deploy/smoke; one failed historical-fixture check fixed and rerun alone
+P4.1 e959dea1f237f35115f13f360650128653ed6b3c PASS skipped=none; schema red then green
+P4.2 6bba25e1bcb470316efc67d4ecd0d819faaa4206 PASS skipped=none; step regression red then green
+P4.3 1ccca765371d4f82ab3719ea51e6d563e4a9f43c PASS skipped=none; step regression red then green
+P4.4 69c9d086b32ddd8a3deb2fe7dc3333a3647af124 PASS skipped=none; step regression red then green
+P4.5 e97e3432943e8e09700d2779826faa423f1d6603 PASS skipped=none; step regression red then green
+P4.6 6167ef5acdfc5eb457ff073596990bb6026b97ea PASS skipped=none; step regression red then green
+P4.GATE 7385d70d393cca233c013a72956c7b8d3ec7452c PASS skipped=none; step regression red then green
+P5.1 a495be9ffce55bfeeaf27641705397bc5dc1e77a PASS skipped=none; step regression red then green
+P5.2 1e0682945163278ef443a7a6707ac174b2096660 PASS skipped=none; step regression red then green
+P5.3 9979775be4b5373cad42550779ff3a27be321b2c PASS skipped=none; step regression red then green
+P5.4 b040c85bdee7a2aeefe9e6363148d24fd5ce00cb PASS skipped=none; step regression red then green
+P5.5 4ef3a69ae8bb63d409b7074c2444e72a10fea352 PASS skipped=none; step regression red then green
+P5.GATE c11eedc7ff08388865e11d4179cbe9b286494040 PASS skipped=none; step regression red then green
+P5.FOLLOWUP 5d61b0553442f8b248064dade9663d0d152d56b7 PASS skipped=none; step regression red then green
+H1 a412ebe15cb19ee81b8a40691f53e1a6eabc58bc BLOCKED live coverage 29/32; runner PASS; 3 AI_TIMEOUT deterministic fallbacks; numeric/citations 32/32; selector red then green
+H2 1b594fbe3194f44e17c2d183f1bd2911f41672db PASS skipped=none; step regression red then green
+H3 0b396518277c00ea911ed4bd064ac3a24bd70ae2 PASS skipped=none; step regression red then green
+H4 d6817a4ea63dad6e0c724a2a34e22af403c7db31 PASS skipped=none; step regression red then green
+H1-model-preference b54e738589a3c074fade32b2d0183bec65503654 PASS skipped=none; step regression red then green
+H5 ac174d346b2e30e2715c1858d9b221c1b8d628ff PASS skipped=none; step regression red then green
+H6 4aa61a05ec15e8397935ff4e8a0a757f6f357a98 PASS full sweep once then targeted 27/27 corrections; 188 original suites PASS, 3 optional live SKIPPED; backup restore rehearsal deploy and 11 smoke PASS; H1 live coverage BLOCKED 29/32
+2026-10-09 STEP 1 PASS: 20 sidebar routes / 40 desktop-phone screenshots inspected; review.csv; isolated seeded scratch, no application edits.

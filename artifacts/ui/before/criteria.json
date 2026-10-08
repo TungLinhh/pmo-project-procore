@@ -1,0 +1,13 @@
+{
+  "criteria": [
+    "Câu hỏi chính trong 5 giây",
+    "Việc khẩn trước chỉ số phụ",
+    "Một nơi chính cho thông tin",
+    "Nhãn nghiệp vụ",
+    "Màu/ngữ pháp chữ nhất quán",
+    "390px không tràn, bảng phân trang, payload nhỏ",
+    "Chung trạng thái rỗng/lỗi/tải",
+    "Tối đa 7 khối chính trên màn đầu"
+  ],
+  "review": "40 screenshots inspected; demo snapshot only; no application changes"
+}

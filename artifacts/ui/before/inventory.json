@@ -1,0 +1,407 @@
+{
+  "status": "PASS",
+  "scope": "ISOLATED_DEMO_SNAPSHOT",
+  "routes": 20,
+  "rows": [
+    {
+      "route": "/hq",
+      "width": 1440,
+      "image": "_hq-1440.png",
+      "title": [
+        "Trung tâm điều khiển dự án"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/attention",
+      "width": 1440,
+      "image": "_hq_attention-1440.png",
+      "title": [
+        "Cần xử lý"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/assistant",
+      "width": 1440,
+      "image": "_hq_assistant-1440.png",
+      "title": [
+        "Trợ lý AI"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/approval",
+      "width": 1440,
+      "image": "_hq_approval-1440.png",
+      "title": [
+        "Phê duyệt"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/progress",
+      "width": 1440,
+      "image": "_hq_progress-1440.png",
+      "title": [
+        "Chi tiết tiến độ"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/shop",
+      "width": 1440,
+      "image": "_hq_shop-1440.png",
+      "title": [
+        "Bản vẽ shop"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/materials",
+      "width": 1440,
+      "image": "_hq_materials-1440.png",
+      "title": [
+        "Vật tư"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/payment",
+      "width": 1440,
+      "image": "_hq_payment-1440.png",
+      "title": [
+        "Thanh toán"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/plan-change",
+      "width": 1440,
+      "image": "_hq_plan-change-1440.png",
+      "title": [
+        "Thay đổi kế hoạch"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/manpower",
+      "width": 1440,
+      "image": "_hq_manpower-1440.png",
+      "title": [
+        "Nhân lực & Thiết bị"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/suspensions",
+      "width": 1440,
+      "image": "_hq_suspensions-1440.png",
+      "title": [
+        "Tạm dừng và tiếp tục"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/issues",
+      "width": 1440,
+      "image": "_hq_issues-1440.png",
+      "title": [
+        "Sự cố"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/qa",
+      "width": 1440,
+      "image": "_hq_qa-1440.png",
+      "title": [
+        "Kiểm tra QA/QC"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/bim",
+      "width": 1440,
+      "image": "_hq_bim-1440.png",
+      "title": [
+        "Thư viện BIM"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/projects",
+      "width": 1440,
+      "image": "_hq_projects-1440.png",
+      "title": [
+        "Dự án"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/uploads",
+      "width": 1440,
+      "image": "_hq_uploads-1440.png",
+      "title": [
+        "Hàng đợi review tải lên"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/data-readiness",
+      "width": 1440,
+      "image": "_hq_data-readiness-1440.png",
+      "title": [
+        "Ánh xạ phòng ban"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/settings",
+      "width": 1440,
+      "image": "_hq_settings-1440.png",
+      "title": [
+        "Cài đặt"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/audit",
+      "width": 1440,
+      "image": "_hq_audit-1440.png",
+      "title": [
+        "Nhật ký thao tác"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/notifications",
+      "width": 1440,
+      "image": "_hq_notifications-1440.png",
+      "title": [
+        "Trung tâm thông báo"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq",
+      "width": 390,
+      "image": "_hq-390.png",
+      "title": [
+        "Trung tâm điều khiển dự án"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/attention",
+      "width": 390,
+      "image": "_hq_attention-390.png",
+      "title": [
+        "Cần xử lý"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/assistant",
+      "width": 390,
+      "image": "_hq_assistant-390.png",
+      "title": [
+        "Trợ lý AI"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/approval",
+      "width": 390,
+      "image": "_hq_approval-390.png",
+      "title": [
+        "Phê duyệt"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/progress",
+      "width": 390,
+      "image": "_hq_progress-390.png",
+      "title": [
+        "Chi tiết tiến độ"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/shop",
+      "width": 390,
+      "image": "_hq_shop-390.png",
+      "title": [
+        "Bản vẽ shop"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/materials",
+      "width": 390,
+      "image": "_hq_materials-390.png",
+      "title": [
+        "Vật tư"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/payment",
+      "width": 390,
+      "image": "_hq_payment-390.png",
+      "title": [
+        "Thanh toán"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/plan-change",
+      "width": 390,
+      "image": "_hq_plan-change-390.png",
+      "title": [
+        "Thay đổi kế hoạch"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/manpower",
+      "width": 390,
+      "image": "_hq_manpower-390.png",
+      "title": [
+        "Nhân lực & Thiết bị"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/suspensions",
+      "width": 390,
+      "image": "_hq_suspensions-390.png",
+      "title": [
+        "Tạm dừng và tiếp tục"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/issues",
+      "width": 390,
+      "image": "_hq_issues-390.png",
+      "title": [
+        "Sự cố"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/qa",
+      "width": 390,
+      "image": "_hq_qa-390.png",
+      "title": [
+        "Kiểm tra QA/QC"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/bim",
+      "width": 390,
+      "image": "_hq_bim-390.png",
+      "title": [
+        "Thư viện BIM"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/projects",
+      "width": 390,
+      "image": "_hq_projects-390.png",
+      "title": [
+        "Dự án"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/uploads",
+      "width": 390,
+      "image": "_hq_uploads-390.png",
+      "title": [
+        "Hàng đợi review tải lên"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/data-readiness",
+      "width": 390,
+      "image": "_hq_data-readiness-390.png",
+      "title": [
+        "Ánh xạ phòng ban"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/settings",
+      "width": 390,
+      "image": "_hq_settings-390.png",
+      "title": [
+        "Cài đặt"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/audit",
+      "width": 390,
+      "image": "_hq_audit-390.png",
+      "title": [
+        "Nhật ký thao tác"
+      ],
+      "overflow": false,
+      "alerts": []
+    },
+    {
+      "route": "/hq/notifications",
+      "width": 390,
+      "image": "_hq_notifications-390.png",
+      "title": [
+        "Trung tâm thông báo"
+      ],
+      "overflow": false,
+      "alerts": []
+    }
+  ]
+}

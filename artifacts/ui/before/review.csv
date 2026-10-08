@@ -1,0 +1,21 @@
+route,purpose,users,primary_task,observed_issue,phone_overflow
+/hq,Tổng quan điều hành,PMO/CEO,Xác định việc cần làm,Nhiều khối và chỉ số trùng; việc khẩn bị đẩy xuống,False
+/hq/attention,Cần lưu ý,PMO/PM,Xử lý quá hạn,"Dòng mobile hẹp, mô tả dài dồn cột",False
+/hq/assistant,Trợ lý,Mọi người,Hỏi và đọc bằng chứng,Ví dụ chưa theo nhóm; thiếu bộ phương án,False
+/hq/approval,Phê duyệt,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/progress,Chi tiết tiến độ,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/shop,Bản vẽ shop,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/materials,Vật tư,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/payment,Thanh toán,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/plan-change,Thay đổi kế hoạch,PMO/CEO,So sánh và chọn phương án,Form thiếu phân cách; chỉ một draft mỗi yêu cầu,False
+/hq/manpower,Nhân lực & Thiết bị,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/suspensions,Tạm dừng/nối lại,PMO/CEO,Rà soát và quyết định,Form dồn một dòng; thiếu wizard rõ,False
+/hq/issues,Vấn đề,PM/hiện trường,Lọc và xử lý vấn đề,"Nhãn issue/open chưa dịch, 5 KPI",False
+/hq/qa,Kiểm tra QA/QC,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/bim,Thư viện BIM,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/projects,Dự án,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/uploads,Hàng đợi review tải lên,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/data-readiness,Ánh xạ phòng ban,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/settings,Cài đặt,Admin/PMO,Cấu hình theo chức năng,Thẻ liên kết thay vì tab nội dung,False
+/hq/audit,Nhật ký thao tác,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
+/hq/notifications,Trung tâm thông báo,Người có quyền,Tra cứu và xử lý hồ sơ,Chưa có khung trạng thái thống nhất; cần kiểm tra phân trang và nhãn,False
