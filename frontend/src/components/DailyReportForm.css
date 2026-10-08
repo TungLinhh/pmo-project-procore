@@ -108,3 +108,9 @@
 /* ====== Dark mode ======
    File này từng hard-code nền trắng + màu chữ xám, nên trong dark mode nền
    vẫn trắng và chữ sáng trên nền sáng → tương phản ~1.2:1. Dùng token. */
+
+@media (max-width: 600px) {
+  .daily-report-form { padding: 12px; min-width: 0; }
+  .daily-report-form input, .daily-report-form textarea, .daily-report-form button { min-height: 44px; font-size: 16px; max-width: 100%; box-sizing: border-box; }
+  .daily-report-form .report-info { overflow-wrap: anywhere; }
+}

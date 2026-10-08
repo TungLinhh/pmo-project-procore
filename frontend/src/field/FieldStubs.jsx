@@ -176,6 +176,8 @@ export function FieldIssue() {
   const [projectId, setProjectId] = useProjectSelection();
   const [items, setItems] = useState([]);
   const [photos, setPhotos] = useState([]);
+  const [issue,setIssue]=useState({title:'',body:'',severity:'NORMAL'});
+  const [saving,setSaving]=useState(false),[saveError,setSaveError]=useState(''),[saved,setSaved]=useState(false);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   useEffect(() => {
@@ -189,6 +191,7 @@ export function FieldIssue() {
     daily.ensureToday(projectId).then(rep => daily.listPhotos(rep.id)).then(p => setPhotos(Array.isArray(p) ? p : [])).catch(() => setPhotos([]));
   }, [projectId]);
 
+  async function saveIssue(event){event.preventDefault();setSaving(true);setSaveError('');setSaved(false);try{const created=await issuesApi.create({project_id:Number(projectId),title:issue.title.trim(),body:issue.body.trim(),severity:issue.severity});setItems(current=>[created,...current].slice(0,5));setIssue({title:'',body:'',severity:'NORMAL'});setSaved(true);}catch(e){setSaveError(e.message);}finally{setSaving(false);}}
   async function onPhoto(e) {
     const files = Array.from(e.target.files || []);
     if (!files.length || !projectId) return;
@@ -207,6 +210,13 @@ export function FieldIssue() {
     <div>
       <div className="field-card">
         <h2>{t('fs.issue_photo')}</h2>
+        <form onSubmit={saveIssue}>
+          <label className="field-label" htmlFor="field-issue-title">{t('mobile.issue_title')}</label><input id="field-issue-title" data-testid="field-issue-title" className="field-input" required maxLength={500} value={issue.title} onChange={e=>{setSaved(false);setIssue({...issue,title:e.target.value});}}/>
+          <label className="field-label" htmlFor="field-issue-body">{t('mobile.issue_body')}</label><textarea id="field-issue-body" data-testid="field-issue-body" className="field-input" rows={4} maxLength={5000} value={issue.body} onChange={e=>setIssue({...issue,body:e.target.value})}/>
+          <label className="field-label" htmlFor="field-issue-severity">{t('mobile.severity')}</label><select id="field-issue-severity" className="field-input" value={issue.severity} onChange={e=>setIssue({...issue,severity:e.target.value})}>{['NORMAL','HIGH','CRITICAL'].map(value=><option key={value} value={value}>{t(`mobile.${value}`)}</option>)}</select>
+          <button className="field-button" data-testid="field-issue-save" disabled={saving||!projectId||!issue.title.trim()}>{t('mobile.save_issue')}</button>
+          {saveError&&<p role="alert">{saveError}</p>}{saved&&<p role="status" data-testid="field-issue-saved">{t('mobile.issue_saved')}</p>}
+        </form>
         <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.photo_hint')}</p>
         <label className="field-label">{t('fld.lbl_project')}</label>
         <select className="field-input" value={projectId || ''} onChange={e => setProjectId(Number(e.target.value))}>

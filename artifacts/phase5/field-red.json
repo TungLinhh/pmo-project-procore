@@ -1,0 +1,7 @@
+[
+  {
+    "test": "phone issue capture and daily report touch layout",
+    "status": "FAIL",
+    "reason": "locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('field-issue-title')\u001b[22m\n"
+  }
+]

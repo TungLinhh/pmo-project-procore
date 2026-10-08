@@ -1,5 +1,14 @@
 // Tieng Viet — ngon ngu chinh (SRS).
 export default {
+  "mobile.issue_title": "Tiêu đề vấn đề",
+  "mobile.issue_body": "Mô tả và bằng chứng",
+  "mobile.severity": "Mức độ",
+  "mobile.NORMAL": "Bình thường",
+  "mobile.HIGH": "Cao",
+  "mobile.CRITICAL": "Nghiêm trọng",
+  "mobile.save_issue": "Lưu vấn đề",
+  "mobile.issue_saved": "Đã lưu vấn đề",
+
   "metrics.shop_backlog_max_age_days": "Tuổi tối đa hồ sơ chờ duyệt",
   "metrics.material_delivery_vs_need_days": "Giao vật tư so với ngày cần",
   "exec.need_date_missing": "Chưa có ngày cần vật tư được ghi nhận; ngày dự kiến giao không thay thế ngày cần.",

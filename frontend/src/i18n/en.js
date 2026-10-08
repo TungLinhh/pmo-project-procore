@@ -1,5 +1,14 @@
 // English — secondary language (SRS: for partners/foreign investors).
 export default {
+  "mobile.issue_title": "Issue title",
+  "mobile.issue_body": "Description and evidence",
+  "mobile.severity": "Severity",
+  "mobile.NORMAL": "Normal",
+  "mobile.HIGH": "High",
+  "mobile.CRITICAL": "Critical",
+  "mobile.save_issue": "Save issue",
+  "mobile.issue_saved": "Issue saved",
+
   "metrics.shop_backlog_max_age_days": "Oldest approval backlog age",
   "metrics.material_delivery_vs_need_days": "Material delivery vs need date",
   "exec.need_date_missing": "No explicit material need date recorded; expected delivery does not replace need date.",

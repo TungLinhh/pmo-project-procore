@@ -147,21 +147,21 @@ export default function DailyReportForm({ onSaved }) {
           <ProjectPicker value={selectedProject} onChange={setSelectedProject} placeholder={t('dr.pick_project_ph')} />
 
           <label>{t('dr.lbl_date')}</label>
-          <input type="date" value={reportDate} onChange={e => setReportDate(e.target.value)} />
+          <input aria-label={t('dr.lbl_date')} type="date" value={reportDate} onChange={e => setReportDate(e.target.value)} />
 
           <label>{t('dr.lbl_weather')}</label>
-          <input value={weather} onChange={e => setWeather(e.target.value)} placeholder={t('dr.weather_ph')} />
+          <input aria-label={t('dr.lbl_weather')} value={weather} onChange={e => setWeather(e.target.value)} placeholder={t('dr.weather_ph')} />
 
           <label>{t('dr.lbl_note')}</label>
-          <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} />
+          <textarea data-testid="daily-note" aria-label={t('dr.lbl_note')} value={note} onChange={e => setNote(e.target.value)} rows={3} />
 
-          <button type="button" onClick={createReport} className="btn-primary">{t('dr.btn_create')}</button>
+          <button data-testid="daily-create" type="button" onClick={createReport} className="btn-primary">{t('dr.btn_create')}</button>
         </div>
       ) : (
         <div className="form-step">
           <div className="report-info">
             <strong>Report #{currentReport.id}</strong> — {formatApiDay(currentReport.report_date)}
-            <button type="button" onClick={() => setCurrentReport(null)} className="btn-link">{t('dr.btn_create_new')}</button>
+            <button data-testid="daily-new-report" type="button" onClick={() => setCurrentReport(null)} className="btn-link">{t('dr.btn_create_new')}</button>
           </div>
 
           <div className="section">
