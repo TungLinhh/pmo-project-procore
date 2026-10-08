@@ -1,0 +1,4 @@
+{
+  "test": "preferred free candidates precede configured fallback and preserve mock",
+  "status": "PASS"
+}

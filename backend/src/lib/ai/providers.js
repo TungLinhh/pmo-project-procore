@@ -1,3 +1,4 @@
+import {preferFreeModels} from './model-preference.js';
 // AI provider abstraction (v0.7.0 §1): switchable chat/embed routing per tenant.
 // Keys live ONLY in env; the DB stores the env var NAME (ai_provider_configs).
 // Zero new npm deps — native fetch against the three REST APIs.
@@ -215,7 +216,7 @@ export async function resolveAdapters(tenantId, purpose) {
       resolved.push({ provider: fallbackProvider, model: process.env.AI_CHAT_FALLBACK_MODEL, key: fallbackKey, adapter: fallbackAdapter });
     }
   }
-  return resolved;
+  return purpose==='chat' ? preferFreeModels(resolved) : resolved;
 }
 
 export async function resolveAdapter(tenantId, purpose) {

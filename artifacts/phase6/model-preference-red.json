@@ -1,0 +1,5 @@
+{
+  "test": "preferred free candidates",
+  "status": "FAIL",
+  "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/ai/model-preference.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase6-model-preference.mjs"
+}
