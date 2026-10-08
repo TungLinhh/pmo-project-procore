@@ -3,7 +3,7 @@ import { MetricRows } from '../components/MetricsPanel.jsx';
 // Enterprise-only ('ai-assistant'): backend 403s below Enterprise; the shell
 // hides the nav link, this screen shows an upgrade note if reached directly.
 import { useEffect, useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { request, getUser } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/Confirm.jsx';
@@ -57,7 +57,8 @@ function AssistantWorkspace({ projectId, setProjectId }) {
   const confirm = useConfirm();
   const [tab, setTab] = useState('ask'); // ask | drafts
   const [allowed, setAllowed] = useState(null); // null=loading, false=plan gate
-  const [question, setQuestion] = useState('');
+  const [params]=useSearchParams();
+  const [question, setQuestion] = useState(()=>params.get('question')||'');
   const askController = useRef(null);
   const proposalRetry = useRef(null);
   const [entitlementError, setEntitlementError] = useState('');
@@ -244,7 +245,7 @@ function AssistantWorkspace({ projectId, setProjectId }) {
               <ICON.search size={12} />{busy ? t('ai.busy_thinking') : t('ai.btn_ask')}
             </button>
           </div>
-          <div data-testid="assistant-examples"><SampleChips samples={['delayed','causes','pillars','weekly','shop','materials','payments','spi'].map(key=>({label:t(`ux.sample.${key}`),text:t(`ux.sample.${key}`)}))} onPick={q=>{setQuestion(q);ask(q);}} /></div>
+          <div data-testid="assistant-examples">{[['status',['pillars','weekly','shop','materials','payments','spi']],['delay',['delayed','causes']],['changes',['changes']]].map(([group,keys])=><section key={group}><h3>{t('demo.examples.'+group)}</h3><SampleChips samples={keys.map(key=>({label:t(key==='changes'?'demo.question.changes':`ux.sample.${key}`),text:t(key==='changes'?'demo.question.changes':`ux.sample.${key}`)}))} onPick={q=>{setQuestion(q);ask(q);}} /></section>)}</div>
           {!projectId&&<p role="status">{t('aiguide.pick_project')}</p>}
           <AiGuide title={t('aiguide.tab_ask')}>
             <GuideTips items={askTips()} />
@@ -265,6 +266,7 @@ function AssistantWorkspace({ projectId, setProjectId }) {
               <div>
                 {(answer.citations || []).map((c, i) => <Citation key={i} c={c} nav={nav} />)}
               </div>
+              {projectId&&/delay|late|deadline|chậm|trễ|hạn/i.test(question)&&<button className="btn btn-secondary" data-testid="assistant-decision-set" onClick={()=>nav(`/hq/plan-change?project=${projectId}`)}>{t('demo.create_set')}</button>}
               {answer.provider && (
                 <div className="meta" style={{ marginTop: 8 }}>{t(`metrics.answer_source.${answer.answer_source}`)} · {answer.provider}/{answer.model} · {answer.route_status || 'primary'}{answer.fallback ? ' (fallback)' : ''}{answer.latency_ms != null ? ` · ${answer.latency_ms}ms` : ''}</div>
               )}

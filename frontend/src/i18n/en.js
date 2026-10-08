@@ -1,5 +1,20 @@
 // English — secondary language (SRS: for partners/foreign investors).
 export default {
+  "demo.no_data": "No data available",
+  "demo.decision_set": "Decision set",
+  "demo.infeasible": "Infeasible or missing inputs. Review the reason for each alternative.",
+  "demo.compare.finish": "Finish date",
+  "demo.compare.workers": "Average daily workforce",
+  "demo.compare.cost": "Cost difference",
+  "demo.supersede_hint": "Select an alternative to review its impact. Approval supersedes and audits all other drafts.",
+  "demo.hold_scope": "Scope and reason",
+  "demo.hold_preview": "Freeze preview",
+  "demo.hold_decide": "Confirm and approve",
+  "demo.examples.status": "Status and metrics",
+  "demo.examples.delay": "Delays and causes",
+  "demo.examples.changes": "Recent changes",
+  "demo.create_set": "Create decision set",
+
   "demo.dashboard_hint": "Review urgent work, check four pillars, then compare plans.",
   "demo.official_finish": "Official finish",
   "demo.forecast": "Forecast finish",

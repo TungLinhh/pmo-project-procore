@@ -292,7 +292,7 @@ export default function HqShell() {
         {accessError && <div className="workspace-access-error" role="alert">{t('opsui.access_failed')} <button className="btn-text" onClick={() => setAccessRetry(n => n + 1)}>{t('opsui.retry')}</button></div>}
         <div className="shell-content" id="workspace-content" tabIndex={-1}>
           {['ai-config','master-data','approval-chains','health-config','ops','security','data-security','backups'].some(path=>location.pathname.startsWith('/hq/'+path)) && <NavLink className="settings-back" to={projectId?`/hq/settings?project=${projectId}`:'/hq/settings'}>{t('ux.back_settings')}</NavLink>}
-          <Outlet key={`${location.pathname}:${projectId || 'all'}`} />
+          <div data-testid="workflow-frame" className="workflow-frame"><Outlet key={`${location.pathname}:${projectId || 'all'}`} /></div>
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import PageState from '../components/PageState.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -62,8 +63,8 @@ export default function Attention() {
       <div className="page-header-right"><button className="btn btn-secondary" onClick={() => setReloadTick((n) => n + 1)}><ICON.sync size={13} />{t('att.btn_refresh')}</button></div>
     </div>
     <div className="filter-bar"><label>{t('att.lbl_project')}</label><ProjectPicker value={projectId} onChange={setProjectId} placeholder={t('att.pick_project_ph')} /></div>
-    {error && <div className="empty gate-error"><strong>{t('att.err_load')}</strong><div>{error}</div></div>}
-    {loading && <div className="empty">{t('att.busy_scanning')}</div>}
+    {error && <PageState kind="error" reason={error} retry={()=>setReloadTick(n=>n+1)}/>}
+    {loading && <PageState kind="loading"/>}
     {!loading && !error && data && <>
       <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         {data.groups.map((group) => <div className={`kpi-card ${group.count ? 'critical' : 'on-track'}`} key={group.key}>

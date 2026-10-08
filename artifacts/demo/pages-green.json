@@ -1,0 +1,46 @@
+[
+  {
+    "route": "progress",
+    "status": "PASS"
+  },
+  {
+    "route": "attention",
+    "status": "PASS"
+  },
+  {
+    "route": "issues",
+    "status": "PASS"
+  },
+  {
+    "route": "shop",
+    "status": "PASS"
+  },
+  {
+    "route": "materials",
+    "status": "PASS"
+  },
+  {
+    "route": "payment",
+    "status": "PASS"
+  },
+  {
+    "route": "assistant",
+    "status": "PASS"
+  },
+  {
+    "route": "plan-change",
+    "status": "PASS"
+  },
+  {
+    "route": "suspensions",
+    "status": "PASS"
+  },
+  {
+    "route": "data-readiness",
+    "status": "PASS"
+  },
+  {
+    "route": "settings",
+    "status": "PASS"
+  }
+]

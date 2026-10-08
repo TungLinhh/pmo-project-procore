@@ -1,0 +1,57 @@
+[
+  {
+    "route": "progress",
+    "status": "FAIL",
+    "error": "Common work frame\n\n0 !== 1\n"
+  },
+  {
+    "route": "attention",
+    "status": "FAIL",
+    "error": "Common work frame\n\n0 !== 1\n"
+  },
+  {
+    "route": "issues",
+    "status": "FAIL",
+    "error": "Common work frame\n\n0 !== 1\n"
+  },
+  {
+    "route": "shop",
+    "status": "FAIL",
+    "error": "Common work frame\n\n0 !== 1\n"
+  },
+  {
+    "route": "materials",
+    "status": "FAIL",
+    "error": "Common work frame\n\n0 !== 1\n"
+  },
+  {
+    "route": "payment",
+    "status": "FAIL",
+    "error": "Common work frame\n\n0 !== 1\n"
+  },
+  {
+    "route": "assistant",
+    "status": "FAIL",
+    "error": "Common work frame\n\n0 !== 1\n"
+  },
+  {
+    "route": "plan-change",
+    "status": "FAIL",
+    "error": "Common work frame\n\n0 !== 1\n"
+  },
+  {
+    "route": "suspensions",
+    "status": "FAIL",
+    "error": "Common work frame\n\n0 !== 1\n"
+  },
+  {
+    "route": "data-readiness",
+    "status": "FAIL",
+    "error": "Common work frame\n\n0 !== 1\n"
+  },
+  {
+    "route": "settings",
+    "status": "FAIL",
+    "error": "Common work frame\n\n0 !== 1\n"
+  }
+]

@@ -1,5 +1,20 @@
 // Tieng Viet — ngon ngu chinh (SRS).
 export default {
+  "demo.no_data": "Chưa có dữ liệu",
+  "demo.decision_set": "Bộ phương án",
+  "demo.infeasible": "Bất khả thi hoặc chưa đủ dữ liệu. Xem lý do của từng phương án.",
+  "demo.compare.finish": "Ngày hoàn thành",
+  "demo.compare.workers": "Nhân công trung bình/ngày",
+  "demo.compare.cost": "Chênh lệch chi phí",
+  "demo.supersede_hint": "Chọn một bản để xem tác động. Khi duyệt, các bản còn lại bị bỏ qua và ghi nhật ký.",
+  "demo.hold_scope": "Phạm vi và lý do",
+  "demo.hold_preview": "Xem trước đóng băng",
+  "demo.hold_decide": "Xác nhận và phê duyệt",
+  "demo.examples.status": "Trạng thái và chỉ số",
+  "demo.examples.delay": "Chậm trễ và nguyên nhân",
+  "demo.examples.changes": "Thay đổi gần đây",
+  "demo.create_set": "Tạo bộ phương án",
+
   "demo.dashboard_hint": "Xem việc khẩn, kiểm tra bốn trụ cột, rồi lập phương án.",
   "demo.official_finish": "Ngày hoàn thành chính thức",
   "demo.forecast": "Dự báo hoàn thành",
