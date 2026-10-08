@@ -1,0 +1,7 @@
+[
+  {
+    "test": "mapping draft isolation, reason, audit, signed weight preservation and RLS",
+    "status": "FAIL",
+    "reason": "{\"error\":\"Not found\"}\n\n404 !== 201\n"
+  }
+]

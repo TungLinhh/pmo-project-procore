@@ -1,5 +1,16 @@
 // Tieng Viet — ngon ngu chinh (SRS).
 export default {
+  "readiness.title": "Ánh xạ phòng ban",
+  "readiness.instructions": "Dùng mã hạng mục và mã phòng ban có sẵn. Xem trước chỉ tạo bản nháp; CEO/Admin phải phê duyệt. Trọng số hiện có được giữ nguyên.",
+  "readiness.template": "Tải mẫu CSV",
+  "readiness.csv": "Nội dung CSV",
+  "readiness.preview": "Xem trước bản nháp",
+  "readiness.errors": "Lỗi xác thực",
+  "readiness.activity": "Mã hạng mục",
+  "readiness.department": "Mã phòng ban",
+  "readiness.recent": "Bản nháp gần đây",
+  "readiness.too_large": "CSV vượt quá 1 MB",
+
   "susp.title": "Tạm dừng và tiếp tục",
   "susp.draft_only": "Tạm dừng là dự thảo cho đến khi CEO/Admin phê duyệt.",
   "susp.scope": "Phạm vi",

@@ -1,5 +1,16 @@
 // English — secondary language (SRS: for partners/foreign investors).
 export default {
+  "readiness.title": "Department mapping",
+  "readiness.instructions": "Use existing activity and department codes. Preview creates a draft requiring CEO/Admin approval. Existing weights are preserved.",
+  "readiness.template": "Download CSV template",
+  "readiness.csv": "CSV contents",
+  "readiness.preview": "Preview draft",
+  "readiness.errors": "Validation errors",
+  "readiness.activity": "Activity code",
+  "readiness.department": "Department code",
+  "readiness.recent": "Recent drafts",
+  "readiness.too_large": "CSV exceeds 1 MB",
+
   "susp.title": "Suspension and resume",
   "susp.draft_only": "Suspension remains a draft until CEO/Admin approval.",
   "susp.scope": "Scope",

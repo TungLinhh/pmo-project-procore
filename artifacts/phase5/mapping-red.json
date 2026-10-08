@@ -1,0 +1,17 @@
+[
+  {
+    "test": "known codes resolve without inventing values",
+    "status": "FAIL",
+    "reason": "Mapping validator not implemented"
+  },
+  {
+    "test": "unknown codes departments and duplicates rejected",
+    "status": "FAIL",
+    "reason": "Mapping validator not implemented"
+  },
+  {
+    "test": "missing activity classification unavailable",
+    "status": "FAIL",
+    "reason": "Mapping validator not implemented"
+  }
+]

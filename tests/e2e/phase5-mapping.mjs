@@ -1,0 +1,7 @@
+import assert from'node:assert/strict';import{writeFileSync}from'node:fs';let validate;try{({validateMappingCsv:validate}=await import('../../backend/src/lib/data-readiness/csv.js'));}catch{}const results=[];
+for(const[test,fn]of[
+ ['known codes resolve without inventing values',()=>{const r=validate('activity_code,department\nA,ENG\n',{activities:[{id:7,activity_code:'A',item_type:'TASK'}],departments:[{id:3,code:'ENG'}]});assert.equal(r[0].activity_id,7);assert.equal(r[0].department_id,3);assert.deepEqual(r[0].errors,[]);}],
+ ['unknown codes departments and duplicates rejected',()=>{const r=validate('activity_code,department\nA,BAD\nA,ENG\nUNKNOWN,ENG\n',{activities:[{id:7,activity_code:'A',item_type:'TASK'}],departments:[{id:3,code:'ENG'}]});assert(r[0].errors.includes('UNKNOWN_DEPARTMENT'));assert(r[1].errors.includes('DUPLICATE_ACTIVITY'));assert(r[2].errors.includes('UNKNOWN_ACTIVITY'));}],
+ ['missing activity classification unavailable',()=>{const r=validate('activity_code,department\nA,ENG\n',{activities:[{id:7,activity_code:'A'}],departments:[{id:3,code:'ENG'}]});assert(r[0].errors.includes('UNKNOWN_LEAF_CLASSIFICATION'));}],
+]){try{assert(validate,'Mapping validator not implemented');fn();results.push({test,status:'PASS'});}catch(e){results.push({test,status:'FAIL',reason:e.message});}}
+writeFileSync(`artifacts/phase5/mapping-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(results,null,2));results.forEach(r=>console.log(JSON.stringify(r)));process.exitCode=results.some(r=>r.status==='FAIL')?1:0;

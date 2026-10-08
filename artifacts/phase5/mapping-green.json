@@ -1,0 +1,14 @@
+[
+  {
+    "test": "known codes resolve without inventing values",
+    "status": "PASS"
+  },
+  {
+    "test": "unknown codes departments and duplicates rejected",
+    "status": "PASS"
+  },
+  {
+    "test": "missing activity classification unavailable",
+    "status": "PASS"
+  }
+]

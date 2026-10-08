@@ -20,6 +20,7 @@ import Manpower from './hq/Manpower.jsx';
 import QaInspections from './hq/QaInspections.jsx';
 import Attention from './hq/Attention.jsx';
 import Payment from './hq/Payment.jsx';
+import DataReadiness from './hq/DataReadiness.jsx';
 import Suspensions from './hq/Suspensions.jsx';
 import PlanChange from './hq/PlanChange.jsx';
 import Assistant from './hq/Assistant.jsx';
@@ -108,6 +109,7 @@ export default function App() {
         {/* HQ shell */}
         <Route path="/hq" element={<Protected><HqShell /></Protected>}>
           <Route index element={<ControlCenter />} />
+          <Route path="data-readiness" element={<DataReadiness />} />
           <Route path="suspensions" element={<Suspensions />} />
           <Route path="plan-change" element={<PlanChange />} />
           <Route path="projects" element={<ProjectsList />} />
