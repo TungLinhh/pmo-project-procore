@@ -32,7 +32,7 @@ export function workingDays(from,to,weekdays,holidays=[]) {
 }
 
 /** Pure formulas over a tenant-scoped, repeatable-read snapshot. @returns {{project:{scope:MetricScope,metrics:Metric[]},departments:object[],activities:object[]}} */
-export function calculateMetrics(data,{projectId,asOf,since,visibleModules}) {
+export function calculateMetrics(data,{projectId,asOf,since,visibleModules,detailScope='full'}) {
   const asDate=businessDate(asOf), sinceDate=dateText(since);
   const policy=data.policy || {};
   const knownCalendar=Array.isArray(policy.working_weekdays) && policy.working_weekdays.length && policy.calendar_source && policy.owner_id;
@@ -42,15 +42,18 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules}) {
   const currentDay=businessDate();
   const leaves=data.schedule.filter(r=>activityInputs.get(r.id)?.is_leaf!==false && workItems.get(r.work_item_id)?.item_type!=='GROUP');
   const baseline=new Map(data.baselineItems.map(r=>[r.schedule_item_id,r]));
+  const observationsByWork=new Map();
+  for(const observation of data.observations){const rows=observationsByWork.get(observation.work_item_id)||[];rows.push(observation);observationsByWork.set(observation.work_item_id,rows);}
+  const departmentByWork=new Map(data.schedule.map(r=>[r.work_item_id,activityInputs.get(r.id)?.department_id]));
   const progressAt=(row,date,current=false)=>{
     if(current && date===currentDay)return finite(row.progress_pct)?Number(row.progress_pct):null;
-    const obs=data.observations.filter(o=>o.work_item_id===row.work_item_id && dateText(o.report_date)<=date && finite(o.progress_pct));
+    const obs=(observationsByWork.get(row.work_item_id)||[]).filter(o=> dateText(o.report_date)<=date && finite(o.progress_pct));
     const last=obs.at(-1);
     if(!last || dateText(last.report_date)!==date)return null;
     const sameDate=obs.filter(o=>dateText(o.report_date)===dateText(last.report_date));
     return new Set(sameDate.map(o=>Number(o.progress_pct))).size===1?Number(last.progress_pct):null;
   };
-  const deptForWork=wi=>activityInputs.get(data.schedule.find(r=>r.work_item_id===wi)?.id)?.department_id;
+  const deptForWork=wi=>departmentByWork.get(wi);
   let cpm=null,cpmReason='Missing activity durations';
   if(leaves.length && leaves.every(r=>finite(r.plan_duration_days) && Number(r.plan_duration_days)>=0)){
     try{const ids=new Set(leaves.map(r=>r.id));cpm=computeCpm(leaves.map(r=>({id:r.id,duration_days:Number(r.plan_duration_days)})),data.links.filter(l=>ids.has(l.predecessor_id)&&ids.has(l.successor_id)));}
@@ -59,6 +62,7 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules}) {
   const reconcile=reconciliationReport(data.plans,data.actuals);
   const normalRef=`/hq/manpower?project=${projectId}&tab=norms`;
   function scopeMetrics(scope,rows){
+    const rowIds=new Set(rows.map(r=>r.id)),workIds=new Set(rows.map(r=>r.work_item_id));
     /** @type {Metric[]} */ const metrics=[];
     const prefix=`${scope.type}:${scope.activity_id || scope.department_id || projectId}`;
     const anchor=ref('project',projectId,projectId);
@@ -91,7 +95,7 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules}) {
       });
       if(fractions.every(v=>v!=null))planned=sum(rows,(r)=>Number(activityInputs.get(r.id).weight)*fractions[rows.indexOf(r)])/totalWeight*100;
     }
-    const planSources=unique([...evidence,...(policy.project_id?[ref('metric_policy',projectId,projectId)]:[]),...data.baselineItems.filter(b=>rows.some(r=>r.id===b.schedule_item_id)).map(()=>ref('schedule_baseline',policy.baseline_id,projectId)),...data.holidays.map(h=>ref('site_holiday',h.id,projectId))]);
+    const planSources=unique([...evidence,...(policy.project_id?[ref('metric_policy',projectId,projectId)]:[]),...data.baselineItems.filter(b=>rowIds.has(b.schedule_item_id)).map(()=>ref('schedule_baseline',policy.baseline_id,projectId)),...data.holidays.map(h=>ref('site_holiday',h.id,projectId))]);
     add('planned_progress_pct',planned,{...weightOpts,sources:planSources,reason:planned==null?'No explicit calendar, approved planned curve or complete official baseline':'Owner-approved linear interpolation over declared working days'});
     add('spi',signed && earned!=null && planned>0?earned/planned:null,{unit:'ratio',sources:planSources,reason:signed && planned>0?'Earned weighted progress / planned weighted progress':'SPI requires signed weights, approved baseline/curve, calendar and nonzero planned progress'});
     add('cpi',null,{unit:'ratio',reason:'Actual-cost ledger unavailable; payment amounts are not actual cost'});
@@ -101,14 +105,14 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules}) {
     const firstWorking=knownCalendar?workingDays(sinceDate,sinceDate,weekdays,data.holidays):null;
     const elapsed=denominator!=null?denominator-firstWorking:null;
     const rate=earned!=null && prior!=null && elapsed>0?(earned-prior)/elapsed:null;
-    const rateSources=unique([...evidence,...data.observations.filter(o=>rows.some(r=>r.work_item_id===o.work_item_id)).map(o=>ref('daily_work_item',o.id,projectId)),...data.holidays.map(h=>ref('site_holiday',h.id,projectId)),...(policy.project_id?[ref('metric_policy',projectId,projectId)]:[])]);
+    const rateSources=unique([...evidence,...data.observations.filter(o=>workIds.has(o.work_item_id)).map(o=>ref('daily_work_item',o.id,projectId)),...data.holidays.map(h=>ref('site_holiday',h.id,projectId)),...(policy.project_id?[ref('metric_policy',projectId,projectId)]:[])]);
     add('progress_rate_per_working_day',rate,{...weightOpts,unit:'pp/working-day',sources:rateSources,reason:rate==null?'Missing calendar, weights or complete endpoint observations':'Weighted progress change / declared working days after the first endpoint'});
     add('progress_rate_per_week',rate==null?null:rate*new Set(weekdays).size,{...weightOpts,unit:'pp/week',sources:rateSources,reason:rate==null?'Daily rate or working calendar unavailable':'Daily rate × declared working weekdays; holiday coverage remains in the observed window'});
     const unfinished=rows.filter(r=>progressAt(r,asDate,true)==null || progressAt(r,asDate,true)<1);
     const delay=allowed('schedule') && rows.length && unfinished.every(r=>r.plan_end_date && progressAt(r,asDate,true)!=null)
       ? Math.max(0,...unfinished.map(r=>daysBetween(dateText(r.plan_end_date),asDate))) : null;
     add('delay_days',delay,{unit:'calendar-days',sources:evidence,reason:delay==null?'Missing dates/progress or schedule permission':'Maximum elapsed calendar days after an incomplete leaf activity deadline'});
-    add('critical_path_items',allowed('schedule') && cpm && rows.length?cpm.critical.filter(id=>rows.some(r=>r.id===id)):null,{unit:'activity-ids',sources:unique([...sourceRows,...data.links.map(l=>ref('schedule_link',l.id,projectId))]),provenance:'ASSUMED',reason:cpm?'CPM over recorded durations and dependencies; graph completeness unsigned':cpmReason});
+    add('critical_path_items',allowed('schedule') && cpm && rows.length?cpm.critical.filter(id=>rowIds.has(id)):null,{unit:'activity-ids',sources:unique([...sourceRows,...data.links.map(l=>ref('schedule_link',l.id,projectId))]),provenance:'ASSUMED',reason:cpm?'CPM over recorded durations and dependencies; graph completeness unsigned':cpmReason});
     if(scope.type==='activity')add('float_days',cpm?cpm.float[scope.activity_id]??null:null,{unit:'schedule-days',sources:evidence,provenance:'ASSUMED',reason:cpm?'CPM late start minus early start; graph completeness unsigned':cpmReason});
     const inScope=record=>scope.type==='project' || rows.some(r=>r.work_item_id && r.work_item_id===record.work_item_id);
     const issues=data.issues.filter(r=>scope.type==='project' || (r.source_resource==='schedule_item' && rows.some(a=>a.id===Number(r.source_id))));
@@ -147,8 +151,9 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules}) {
     return {scope,metrics};
   }
   const project=scopeMetrics({type:'project',project_id:projectId},leaves);
-  const departments=[...new Set(leaves.map(r=>activityInputs.get(r.id)?.department_id).filter(Boolean))].map(id=>({...scopeMetrics({type:'department',project_id:projectId,department_id:id},leaves.filter(r=>activityInputs.get(r.id)?.department_id===id)),name:data.departments.find(d=>d.id===id)?.name_vi || ''}));
-  const activities=leaves.map(r=>({...scopeMetrics({type:'activity',project_id:projectId,activity_id:r.id,department_id:activityInputs.get(r.id)?.department_id || undefined},[r]),name:r.name_vi || r.name_en || ''}));
+  const selectedScope=(scope,rows)=>detailScope==='full'||detailScope===`${scope.type}:${scope.activity_id||scope.department_id}`?scopeMetrics(scope,rows):{scope,metrics:[]};
+  const departments=[...new Set(leaves.map(r=>activityInputs.get(r.id)?.department_id).filter(Boolean))].map(id=>({...selectedScope({type:'department',project_id:projectId,department_id:id},leaves.filter(r=>activityInputs.get(r.id)?.department_id===id)),name:data.departments.find(d=>d.id===id)?.name_vi || ''}));
+  const activities=leaves.map(r=>({...selectedScope({type:'activity',project_id:projectId,activity_id:r.id,department_id:activityInputs.get(r.id)?.department_id || undefined},[r]),name:r.name_vi || r.name_en || ''}));
   const quality=leaves.map(r=>{
     const input=activityInputs.get(r.id), wi=workItems.get(r.work_item_id), missing=[];
     if(!input?.weight)missing.push('weight');

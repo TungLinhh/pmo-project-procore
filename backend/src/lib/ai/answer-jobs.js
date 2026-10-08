@@ -27,7 +27,7 @@ export async function processAnswerJobs(){
  try{
  const user=await db.prepare('SELECT * FROM users WHERE id=? AND tenant_id=?').getAsync(job.user_id,tenantId);if(!user||user.must_change_password||Number(user.token_version||0)!==job.auth_version||!await checkProjectAccess(user,job.project_id)||!await canAccess(user.is_ceo?'CEO':user.role.toUpperCase(),'schedule','read',job.project_id,user.id)||!hasFeature(await getEntitlements(tenantId),'ai-assistant'))throw Object.assign(Error('Authorization changed'),{code:'AUTHORIZATION_CHANGED'});
  const modules=await metricModules(user,job.project_id);if(permissionKey(user,modules)!==job.permission_key)throw Object.assign(Error('Permission changed'),{code:'AUTHORIZATION_CHANGED'});
- const bundle=selectScope(await getProjectMetrics({tenantId,projectId:job.project_id,visibleModules:modules,...(job.request.since?{since:job.request.since}:{})}),job.request);
+ const bundle=selectScope(await getProjectMetrics({tenantId,projectId:job.project_id,visibleModules:modules,detailScope:job.request.activity_id!=null?`activity:${Number(job.request.activity_id)}`:job.request.department_id!=null?`department:${Number(job.request.department_id)}`:'project',...(job.request.since?{since:job.request.since}:{})}),job.request);
  const answer=await answerMetricQuestion({bundle,user,question:job.request.question,locale:job.request.locale,requestId:`answer-job:${job.id}:${job.attempts}`});
  if(isRateLimited(answer.fallback_reason)){
  await db.prepare("UPDATE ai_answer_jobs SET status=?,next_attempt_at=now()+interval '65 seconds',lease_expires_at=NULL,last_error=?,updated_at=now() WHERE tenant_id=? AND id=?").runAsync(job.attempts>=3?'EXHAUSTED':'QUEUED',answer.fallback_reason,tenantId,job.id);return;}

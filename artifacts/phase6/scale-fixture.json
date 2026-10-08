@@ -1,0 +1,21 @@
+{
+  "dataset": "SYNTHETIC_SCRATCH",
+  "file": "/home/vutun/pmo_project_procore/data/backups/phase6-scale-fixture.dump",
+  "projects": [
+    {
+      "project": 2,
+      "activities": 5001,
+      "first": 1
+    },
+    {
+      "project": 3,
+      "activities": 5001,
+      "first": 5002
+    },
+    {
+      "project": 4,
+      "activities": 5001,
+      "first": 10003
+    }
+  ]
+}

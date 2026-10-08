@@ -12,7 +12,7 @@ export async function metricModules(user,projectId){
 }
 
 /** One read transaction for UI and AI. All tenant and project predicates are explicit. */
-export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toISOString(),since,visibleModules,deadlineAt=Date.now()+10000}){
+export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toISOString(),since,visibleModules,detailScope='full',deadlineAt=Date.now()+10000}){
   const date=businessDate(asOf), from=since || new Date(Date.parse(date)-7*86400000).toISOString().slice(0,10);
   const client=await getPool().connect();
   try{
@@ -55,7 +55,7 @@ export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toIS
     const revisionTables=['projects','site_holidays','departments',...(visibleModules.includes('schedule')?['construction_schedule_items','schedule_links','schedule_baselines','project_metric_policies','activity_metric_inputs']:[]),...(visibleModules.includes('daily_report')?['daily_reports','daily_work_items','daily_manpower']:[]),...(visibleModules.includes('issue')?['issues']:[]),...(visibleModules.includes('shop')?['shop_drawings']:[]),...(visibleModules.includes('material')?['materials']:[]),...(visibleModules.includes('payment')?['payments','payment_requests','contracts']:[]),...(visibleModules.includes('audit')?['audit_log']:[])];
     const sourceRevisions=await read('SELECT DISTINCT ON(source_table,source_key) source_table,source_key,id AS revision,content_hash,schema_version FROM project_history_events WHERE project_id=$1 AND tenant_id=$2 AND source_table=ANY($3::text[]) ORDER BY source_table,source_key,id DESC',[projectId,tenantId,revisionTables]);
     await client.query('COMMIT');
-    const bundle=calculateMetrics({policy,schedule,workItems,inputs,links,baseline,baselineItems,holidays,observations,actuals,plans,issues,shops,materials,contracts,payments,requests,departments,changes},{projectId,asOf,since:from,visibleModules});
+    const bundle=calculateMetrics({policy,schedule,workItems,inputs,links,baseline,baselineItems,holidays,observations,actuals,plans,issues,shops,materials,contracts,payments,requests,departments,changes},{projectId,asOf,since:from,visibleModules,detailScope});
     for(const scope of [bundle.project,...bundle.departments,...bundle.activities])scope.metrics.forEach(assertMetricContract);
     bundle.source_revisions=[...sourceRevisions,...changes.map(r=>({source_table:'project_history_events',source_key:String(r.id),revision:r.id,content_hash:r.content_hash,schema_version:1}))];
     bundle.data_quality.phase0_reference=phase0Reference;

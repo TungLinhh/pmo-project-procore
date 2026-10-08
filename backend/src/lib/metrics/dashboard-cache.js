@@ -1,7 +1,8 @@
 // UI reads only. AI and approval fingerprints remain fresh. Cached as_of is visible.
 const entries=new Map();
 export async function dashboardMetrics(key,load,{fresh=false,now=Date.now(),select=value=>value}={}){
- const id=JSON.stringify([key.tenantId,key.projectId,key.userId,[...key.visibleModules].sort(),key.since,key.date,key.generation]);
+ const id=JSON.stringify([key.tenantId,key.projectId,key.userId,[...key.visibleModules].sort(),key.since,key.date,key.generation,key.detailScope]);
+ for(const [entryId,entry] of entries)if(entry.expires<=now)entries.delete(entryId);
  const cached=entries.get(id);
  if(!fresh&&cached&&cached.expires>now)return {bundle:structuredClone(select(await cached.promise)),hit:true};
  const entry={expires:now+5000,promise:Promise.resolve().then(load)};entries.set(id,entry);

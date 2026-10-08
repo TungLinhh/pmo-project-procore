@@ -58,7 +58,7 @@ router.post('/ask', qaLimiter, async (req,res)=>{
  try{
   const fromQuestion=question.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
   const visibleModules=await metricModules(req.user,projectId);
-  const bundle=await getProjectMetrics({tenantId:req.user.tenant_id,projectId,...metricDates({since:req.body.since || fromQuestion}),visibleModules});
+  const bundle=await getProjectMetrics({tenantId:req.user.tenant_id,projectId,detailScope:req.body.activity_id!=null?`activity:${Number(req.body.activity_id)}`:req.body.department_id!=null?`department:${Number(req.body.department_id)}`:'project',...metricDates({since:req.body.since || fromQuestion}),visibleModules});
   if(req.body.department_id!=null || req.body.activity_id!=null){
    const departmentId=Number(req.body.department_id),activityId=Number(req.body.activity_id);
    const selected=req.body.activity_id!=null?bundle.activities.find(s=>s.scope.activity_id===activityId):bundle.departments.find(s=>s.scope.department_id===departmentId);
