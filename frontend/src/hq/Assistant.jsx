@@ -161,6 +161,8 @@ function AssistantWorkspace({ projectId, setProjectId }) {
   }
   useEffect(() => { if (allowed && tab === 'drafts') loadDrafts(); }, [allowed, tab]); // eslint-disable-line
 
+  useEffect(()=>{if(!answer?.queue_url||!['QUEUED','RUNNING'].includes(answer.queue_status))return;let active=true,timer;async function poll(){try{const job=await request(answer.queue_url);if(!active)return;if(job.status==='DONE'){setAnswer({...job.result,queue_status:'DONE'});return;}if(['EXHAUSTED','EXPIRED'].includes(job.status)){setAnswer(current=>({...current,queue_status:job.status}));return;}}catch(e){if(!active)return;if([403,404,410].includes(e.status)){setAnswer(current=>({...current,queue_status:'EXPIRED'}));return;}}if(active)timer=setTimeout(poll,5000);}timer=setTimeout(poll,5000);return()=>{active=false;clearTimeout(timer);};},[answer?.queue_url,answer?.queue_status]);
+
   async function ask() {
     if (!question.trim()) return;
     askController.current?.abort();
@@ -249,6 +251,7 @@ function AssistantWorkspace({ projectId, setProjectId }) {
             <div className="section">
               {answer.index_status === 'stale' && <div className="ai-warning">{t('opsui.index_stale')}</div>}
               {answer.answer_source && <div className="ai-source-label" data-testid="answer-source">{t(`metrics.answer_source.${answer.answer_source}`)}</div>}
+              {answer.queue_status && <p role="status" data-testid="answer-queue">{t(`ai.queue.${answer.queue_status}`)}</p>}
               {answer.fallback && <p role="status" data-testid="answer-fallback">{t('metrics.fallback')}</p>}
               {answer.metrics && <details><summary>{t('metrics.evidence')}</summary><MetricRows metrics={answer.metrics}/></details>}
               {answer.manual_norm_url && <a href={answer.manual_norm_url}>{t('norms.unavailable_hint')}</a>}

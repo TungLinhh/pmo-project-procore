@@ -69,6 +69,8 @@ import holidaysRouter from './routes/holidays.js';
 import aiRouter from './routes/ai.js';
 import aiAssistantRouter from './routes/ai-assistant.js';
 import projectHistoryRouter,{coverageRouter} from './routes/project-history.js';
+import aiAnswerJobsRouter from './routes/ai-answer-jobs.js';
+import {startAnswerJobWorker} from './lib/ai/answer-jobs.js';
 import executiveRouter from './routes/executive.js';
 import dataReadinessRouter from './routes/data-readiness.js';
 import plannerResourcesRouter from './routes/planner-resources.js';
@@ -213,6 +215,7 @@ app.use('/api', pillarScenariosRouter);                  // pillar what-if CTL-0
 app.use('/api', qaRouter);                                 // QA/QC extension pillar
 app.use('/api', holidaysRouter);                        // site holidays global+tenant (v0.6.1)
 app.use('/api/ai', aiRouter);                               // AI config + usage (v0.7.0)
+app.use('/api/projects/:id/ai-answer-jobs', aiAnswerJobsRouter);
 app.use('/api/projects/:id/executive', executiveRouter);
 app.use('/api/projects/:id/data-readiness', dataReadinessRouter);
 app.use('/api/projects/:id/planner-resources', plannerResourcesRouter);
@@ -286,6 +289,7 @@ app.use((err, req, res, next) => {
 });
 
 const server = app.listen(PORT, () => {
+  startAnswerJobWorker();
   console.log(`🚀 PMO Backend running on http://localhost:${PORT}`);
   console.log(`   API: http://localhost:${PORT}/api/health`);
 });

@@ -20,7 +20,9 @@ import {
 import { notify } from '../services/notify.js';
 import { deriveStatus } from '../services/ingest/construction_schedule.js';
 import { checkProjectAccess } from '../lib/project-access.js';
-import { aiLimiter } from '../lib/rate-limit.js';
+import {composeMetricAnswer,routeMetricIntent} from '../lib/ai/metric-qa.js';
+import {enqueueAnswer,isRateLimited} from '../lib/ai/answer-jobs.js';
+import { aiLimiter,qaLimiter } from '../lib/rate-limit.js';
 import { errorBody } from '../lib/error-body.js';
 
 const router = Router({ mergeParams: true });
@@ -44,7 +46,7 @@ function safeOutboundDraft(value) {
 }
 
 // Project-scoped metric Q&A. Narrative retrieval never supplies numeric answers.
-router.post('/ask', aiLimiter, async (req,res)=>{
+router.post('/ask', qaLimiter, async (req,res)=>{
  const {question,project_id,locale}=req.body || {};
  if(typeof question!=='string'||!question.trim()||question.length>2000)return res.status(400).json({error:'question (1..2000 chars) required'});
  const projectId=Number(project_id);
@@ -65,7 +67,8 @@ router.post('/ask', aiLimiter, async (req,res)=>{
    const activityIds=new Set(req.body.activity_id!=null?[activityId]:bundle.activities.filter(a=>a.scope.department_id===departmentId).map(a=>a.scope.activity_id));
    bundle.narrative_records=bundle.narrative_records.filter(n=>activityIds.has(n.activity_id));
   }
-  const answer=await answerMetricQuestion({bundle,user:req.user,question:question.trim(),locale:locale==='en'?'en':'vi',signal,requestId:req.requestId});
+  const answer=req.aiRateLimited&&req.body.model_off!==true?await composeMetricAnswer({bundle,intent:routeMetricIntent(question),question:question.trim(),locale:locale==='en'?'en':'vi',narratives:bundle.narrative_records,generate:async()=>{throw Object.assign(Error('AI request rate limited'),{status:429,code:'AI_REQUEST_RATE_LIMITED'});}}):await answerMetricQuestion({bundle,user:req.user,question:question.trim(),locale:locale==='en'?'en':'vi',signal,requestId:req.requestId,modelOff:req.body.model_off===true});
+  if(isRateLimited(answer.fallback_reason)&&!signal.aborted)Object.assign(answer,await enqueueAnswer({user:req.user,projectId,modules:visibleModules,bundle,request:{question:question.trim(),locale:locale==='en'?'en':'vi',since:bundle.since,...(req.body.activity_id!=null?{activity_id:Number(req.body.activity_id)}:{}),...(req.body.department_id!=null?{department_id:Number(req.body.department_id)}:{})}}));
   const evidenceId=await retainAnswer({user:req.user,requestId:req.requestId,answer,bundle});
   res.json({...answer,evidence_id:evidenceId,request_id:req.requestId});
  }catch(e){if(!res.destroyed)res.status(e.status||500).json(errorBody(e));}

@@ -32,3 +32,6 @@ export const aiLimiter = rateLimit({
   message: { error: 'Quá nhiều yêu cầu AI, vui lòng đợi một phút rồi thử lại' },
   ...BASE_OPTS,
 });
+
+// Q&A still returns computed evidence at the IP limit; model work is queued.
+export const qaLimiter = rateLimit({windowMs:60_000,max:Number(process.env.AI_RATE_MAX)||30,...BASE_OPTS,handler:(req,_res,next)=>{req.aiRateLimited=true;next();}});

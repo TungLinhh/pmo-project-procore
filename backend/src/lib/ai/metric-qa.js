@@ -122,13 +122,13 @@ export async function composeMetricAnswer({bundle,intent,question,locale='vi',na
 }
 
 const digestCache=new Map();
-export async function answerMetricQuestion({bundle,user,question,locale,signal,requestId}){
+export async function answerMetricQuestion({bundle,user,question,locale,signal,requestId,generate,modelOff=false}){
  const intent=routeMetricIntent(question);
- const key=JSON.stringify([user.tenant_id,user.id,user.role,user.is_ceo,bundle.project.scope,bundle.fingerprint,locale,intent,normalized(question)]);
+ const key=JSON.stringify([user.tenant_id,user.id,user.role,user.is_ceo,bundle.project.scope,bundle.fingerprint,locale,intent,normalized(question),modelOff]);
  const cached=digestCache.get(key);
- if(intent==='weekly_digest' && cached && cached.expires>Date.now())return {...cached.answer,cache_hit:true};
- const answer=await composeMetricAnswer({bundle,intent,question,locale,narratives:bundle.narrative_records,tenantId:user.tenant_id,signal,requestId});
- if(intent==='weekly_digest' && answer.provider_status!=='BLOCKED'){
+ if(cached && cached.expires>Date.now())return {...cached.answer,cache_hit:true};
+ const answer=await composeMetricAnswer({bundle,intent,question,locale,narratives:bundle.narrative_records,tenantId:user.tenant_id,signal,requestId,generate:modelOff?async()=>{throw Object.assign(Error('Model off'),{status:503,code:'MODEL_OFF'});}:generate});
+ if(answer.provider_status!=='BLOCKED'||modelOff){
   if(digestCache.size>=100)digestCache.delete(digestCache.keys().next().value);
   digestCache.set(key,{answer,expires:Date.now()+300000});
  }

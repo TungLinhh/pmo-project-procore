@@ -1,5 +1,11 @@
 // Tieng Viet — ngon ngu chinh (SRS).
 export default {
+  "ai.queue.QUEUED": "Đã xếp hàng; đang hiển thị số liệu tính toán.",
+  "ai.queue.RUNNING": "AI đang xử lý bản xếp hàng; số liệu tính toán vẫn có sẵn.",
+  "ai.queue.DONE": "Đã xử lý yêu cầu xếp hàng.",
+  "ai.queue.EXHAUSTED": "AI vẫn không khả dụng; giữ kết quả tính toán.",
+  "ai.queue.EXPIRED": "Yêu cầu xếp hàng đã hết hạn; có thể hỏi lại.",
+
   "mobile.issue_title": "Tiêu đề vấn đề",
   "mobile.issue_body": "Mô tả và bằng chứng",
   "mobile.severity": "Mức độ",

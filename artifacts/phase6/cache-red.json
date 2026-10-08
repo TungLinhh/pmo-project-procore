@@ -1,0 +1,7 @@
+[
+  {
+    "test": "all answers cache by tenant permission scope and source fingerprint",
+    "status": "FAIL",
+    "reason": "Model-off digest must bypass cached model output\n+ actual - expected\n\n+ 'mock'\n- 'deterministic'\n"
+  }
+]

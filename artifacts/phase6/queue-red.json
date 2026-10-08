@@ -1,0 +1,7 @@
+[
+  {
+    "test": "rate limit returns computed results and durable deduplicated job resumes",
+    "status": "FAIL",
+    "reason": "Queue capacity must be bounded"
+  }
+]

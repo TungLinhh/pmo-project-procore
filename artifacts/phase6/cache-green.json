@@ -1,0 +1,6 @@
+[
+  {
+    "test": "all answers cache by tenant permission scope and source fingerprint",
+    "status": "PASS"
+  }
+]

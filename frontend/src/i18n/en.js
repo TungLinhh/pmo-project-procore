@@ -1,5 +1,11 @@
 // English — secondary language (SRS: for partners/foreign investors).
 export default {
+  "ai.queue.QUEUED": "Queued; showing computed results.",
+  "ai.queue.RUNNING": "AI is processing the queued request; computed results remain available.",
+  "ai.queue.DONE": "Queued request completed.",
+  "ai.queue.EXHAUSTED": "AI remains unavailable; keeping computed results.",
+  "ai.queue.EXPIRED": "Queued request expired; you can ask again.",
+
   "mobile.issue_title": "Issue title",
   "mobile.issue_body": "Description and evidence",
   "mobile.severity": "Severity",
