@@ -1,0 +1,182 @@
+{
+  "started_at": "2026-10-08T06:38:54.986Z",
+  "git_head": "6167ef5acdfc5eb457ff073596990bb6026b97ea",
+  "source_sha256": "8729775aa0f6a059e6c1672dde24c5af774adcbf8e3a68943367d90e732107c0",
+  "suites": [
+    {
+      "name": "phase0-controls",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 21841
+    },
+    {
+      "name": "phase1-metrics",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 17674
+    },
+    {
+      "name": "phase1-live-routing",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 287
+    },
+    {
+      "name": "phase2-history",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 9082
+    },
+    {
+      "name": "phase2-upgrade",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 8185
+    },
+    {
+      "name": "phase2-dashboard",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 14243
+    },
+    {
+      "name": "phase2-live-runner",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 304
+    },
+    {
+      "name": "phase2-payload",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 16985
+    },
+    {
+      "name": "phase2-backup-grants",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 2276
+    },
+    {
+      "name": "phase3-empty-departments",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 15155
+    },
+    {
+      "name": "phase3-engine",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 301
+    },
+    {
+      "name": "phase3-recovery",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 355
+    },
+    {
+      "name": "phase3-source",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 6669
+    },
+    {
+      "name": "phase3-drafts",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 5315
+    },
+    {
+      "name": "phase3-explain",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 404
+    },
+    {
+      "name": "phase3-ui",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 7336
+    },
+    {
+      "name": "phase4-schema",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 2229
+    },
+    {
+      "name": "phase4-suspend",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 4761
+    },
+    {
+      "name": "phase4-review",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 264
+    },
+    {
+      "name": "phase4-resume",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 4743
+    },
+    {
+      "name": "phase4-resume-approval",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 5219
+    },
+    {
+      "name": "phase4-overlap",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 8045
+    },
+    {
+      "name": "phase4-explain",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 444
+    },
+    {
+      "name": "phase4-ui",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 8876
+    },
+    {
+      "name": "backend-lint",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-lint",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    {
+      "name": "build",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    {
+      "name": "phase4-kpi",
+      "status": "PASS",
+      "note": "Additional regression red then green after full gate; only this failed check rerun."
+    }
+  ],
+  "source_unchanged": false,
+  "status": "PASS",
+  "finished_at": "2026-10-08T06:41:43.275Z",
+  "source_delta_after_full_pass": [
+    "tests/e2e/phase4-kpi.mjs",
+    "scripts/verify-phase4-final.mjs",
+    "backend/src/lib/suspensions/draft.js",
+    "scripts/run-all-e2e.mjs"
+  ],
+  "initial_source_sha256": "eef6f8ae7c97d650744e5c12dcd86344277d273c82965992751023a58c17eaf5",
+  "operator_fix": "Rehearsal hashes preserve every legacy project field; new lifecycle column verified ACTIVE separately. Failed rehearsal preserved in deployment-initial-failure.json."
+}

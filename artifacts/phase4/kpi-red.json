@@ -1,0 +1,7 @@
+[
+  {
+    "test": "resume shifts explicitly bound KPI period and preserves numeric target",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n1 !== 2\n"
+  }
+]

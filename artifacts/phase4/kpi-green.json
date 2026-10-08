@@ -1,0 +1,6 @@
+[
+  {
+    "test": "resume shifts explicitly bound KPI period and preserves numeric target",
+    "status": "PASS"
+  }
+]

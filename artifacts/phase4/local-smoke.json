@@ -1,0 +1,159 @@
+{
+  "captured_at": "2026-10-08T06:44:34.797Z",
+  "database": "LOCAL_PMO",
+  "code_version": "c5fa2351c5c4e71b16649f018432244b12111ca09cdb0fcfaae73826355c1e3a",
+  "business_fixtures": 0,
+  "screenshots": "data/backups/phase4-smoke",
+  "metrics_requests": [
+    {
+      "path": "/api/projects/1/metrics",
+      "cache": "MISS",
+      "timing": {
+        "startTime": 1791441868010.627,
+        "domainLookupStart": 0.06,
+        "domainLookupEnd": 0.103,
+        "connectStart": 0.103,
+        "secureConnectionStart": -1,
+        "connectEnd": 1.27,
+        "requestStart": 1.874,
+        "responseStart": 558.39,
+        "responseEnd": 560.934
+      },
+      "status": 200,
+      "bytes": 8478
+    },
+    {
+      "path": "/api/projects/1/metrics",
+      "cache": "HIT",
+      "timing": {
+        "startTime": 1791441868856.43,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.766,
+        "responseStart": 194.776,
+        "responseEnd": 196.197
+      },
+      "status": 200,
+      "bytes": 8478
+    },
+    {
+      "path": "/api/projects/1/metrics",
+      "cache": "HIT",
+      "timing": {
+        "startTime": 1791441872588.982,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.775,
+        "responseStart": 188.804,
+        "responseEnd": 190.982
+      },
+      "status": 200,
+      "bytes": 8478
+    }
+  ],
+  "results": [
+    {
+      "id": "ready",
+      "status": "PASS"
+    },
+    {
+      "id": "login",
+      "status": "PASS",
+      "ms": 249.39381400000002,
+      "project_id": 1,
+      "authorized_projects": 3
+    },
+    {
+      "id": "dashboard-cold-and-warm",
+      "status": "PASS",
+      "navigation_ms": [
+        895.1846300000001,
+        385.30499999999984
+      ],
+      "activity_count": 864,
+      "summary_bytes": 8478,
+      "dataset_scope": "UNKNOWN",
+      "manpower_reconciliation": {
+        "unambiguous": 1,
+        "ambiguous": 0,
+        "unconvertible": 0
+      },
+      "phase0_reconciliation_scope": "DEMO_SNAPSHOT"
+    },
+    {
+      "id": "assistant-and-retained-answer",
+      "status": "PASS",
+      "ms": 2591.4150229999996,
+      "answer_source": "model",
+      "fallback": false,
+      "fallback_reason": null,
+      "evidence_id": "3"
+    },
+    {
+      "id": "manual-norm-screen",
+      "status": "PASS",
+      "ms": 371.1460109999998,
+      "norm_versions": 0,
+      "business_writes": 0
+    },
+    {
+      "id": "history-screen-and-four-pillar-snapshot",
+      "status": "PASS",
+      "ms": 1809.367104,
+      "snapshot_version": 1,
+      "completeness": "UNKNOWN",
+      "certification_owner_id": null
+    },
+    {
+      "id": "plan-change-screen",
+      "status": "PASS",
+      "ms": 178.7382660000003,
+      "drafts": 0,
+      "business_writes": 0
+    },
+    {
+      "id": "suspension-screen",
+      "status": "PASS",
+      "holds": 0,
+      "business_writes": 0
+    },
+    {
+      "id": "coverage-all-authorized-projects",
+      "status": "PASS",
+      "projects": [
+        {
+          "project_id": 1,
+          "code": "BTE-WP4-HBC",
+          "dataset_scope": "UNKNOWN",
+          "completeness": "UNKNOWN",
+          "certification_owner_id": null
+        },
+        {
+          "project_id": 3,
+          "code": "HBG-LVK-BCTH",
+          "dataset_scope": "UNKNOWN",
+          "completeness": "UNKNOWN",
+          "certification_owner_id": null
+        },
+        {
+          "project_id": 17,
+          "code": "HBG-MCR",
+          "dataset_scope": "UNKNOWN",
+          "completeness": "UNKNOWN",
+          "certification_owner_id": null
+        }
+      ]
+    },
+    {
+      "id": "logout",
+      "status": "PASS"
+    }
+  ],
+  "status": "PASS"
+}
