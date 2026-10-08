@@ -1,0 +1,40 @@
+[
+  {
+    "name": "phase3-ui",
+    "results": [
+      {
+        "test": "browser draft approve dashboard date history",
+        "status": "PASS"
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "name": "phase4-ui",
+    "results": [
+      {
+        "test": "browser suspend review resume approve history",
+        "status": "PASS"
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "name": "readiness-ux-failed-cases",
+    "results": [
+      {
+        "id": "settings-hub-and-compact-sidebar-bilingual",
+        "status": "PASS"
+      },
+      {
+        "id": "planner-option-selection-stays-draft-and-review-can-cancel",
+        "status": "PASS"
+      },
+      {
+        "id": "planner-workflow-and-phone-layout",
+        "status": "PASS"
+      }
+    ],
+    "status": "PASS"
+  }
+]

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {selectTest} from './lib/e2e-selection.mjs';
+import {selectTest,demoExclusion} from './lib/e2e-selection.mjs';
 // Chạy TẤT CẢ bài e2e, kể cả những bài `release-gate.mjs` không gọi.
 //
 // Vì sao cần: repo có 142 bài `tests/e2e/*.mjs` nhưng gate chỉ gọi 55. 88 bài **chưa
@@ -27,7 +27,7 @@ let sharedPid = null;
 const ALL = readdirSync(E2E).filter((f) => f.endsWith('.mjs'));
 
 // Không phải bài kiểm.
-const NOT_A_TEST = new Set(['lib.mjs', 'lib-cleanup.mjs', 'cleanup-demo.mjs']);
+const NOT_A_TEST = new Set(['lib.mjs', 'lib-cleanup.mjs', 'cleanup-demo.mjs','bte-files.mjs']);
 
 // Bài **đo** thì phải chạy một mình: chúng dùng server dùng chung `:3000` và khẳng
 // định ngưỡng độ trễ. Chạy chung với 130 bài còn lại thì phép đo bị nhiễu và bài đỏ
@@ -273,6 +273,8 @@ for (const file of ALL) {
   if (RUN_ALONE.includes(file) || RUN_LAST.includes(file)) continue;
   if (NOT_A_TEST.has(file)) { skip += 1; report.push({ file, status: 'HELPER' }); continue; }
   if (!selected(file)) continue;
+  const demoReason=demoExclusion(file,{demoOnly:process.env.DEMO_ONLY==='1'});
+  if(demoReason){skip++;report.push({file,status:'SKIP',why:demoReason});continue;}
   if (RUN_AI.includes(file) && !process.env.RUN_AI && !onlyExternal) {
     skip += 1;
     report.push({ file, status: 'SKIP', why: 'gọi AI thật — bật bằng RUN_AI=1' });
@@ -286,11 +288,11 @@ for (const file of ALL) {
   process.stdout.write(`  … ${file}`);
   const r = await run(file);
   const fails = (r.out.match(/^FAIL/gm) || []).length;
-  const status = r.code === 0 ? 'PASS' : 'FAIL';
-  if (status === 'PASS') pass += 1; else fail += 1;
+  const status = r.code === 0 ? (/^SKIP\b/m.test(r.out)&&!/^PASS\b/m.test(r.out)?'SKIP':'PASS') : 'FAIL';
+  if (status === 'PASS') pass += 1; else if(status==='SKIP')skip++;else fail += 1;
   const lines = r.out.split('\n').filter((l) => /^FAIL|Error|error:|AssertionError/.test(l)).slice(0, 4);
-  report.push({ file, status, code: r.code, signal: r.signal, ms: r.ms, fails, lines });
-  console.log(`\r  ${status === 'PASS' ? '✓' : '✗'} ${file.padEnd(34)} ${String(Math.round(r.ms / 1000)).padStart(4)}s${fails ? ` · ${fails} FAIL` : ''}${r.signal ? ` · ${r.signal}` : ''}   `);
+  report.push({ file, status, code: r.code, signal: r.signal, ms: r.ms, fails, lines,...(status==='SKIP'?{why:r.out.split('\n').find(l=>/^SKIP\b/.test(l))}: {}) });
+  console.log(`\r  ${status === 'PASS' ? '✓' : status==='SKIP'?'–':'✗'} ${file.padEnd(34)} ${String(Math.round(r.ms / 1000)).padStart(4)}s${fails ? ` · ${fails} FAIL` : ''}${r.signal ? ` · ${r.signal}` : ''}   `);
   if (status === 'FAIL' && lines.length) for (const l of lines) console.log(`       ${l.slice(0, 150)}`);
 }
 

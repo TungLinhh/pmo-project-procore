@@ -1,0 +1,69 @@
+{
+  "started_at": "2026-10-08T19:55:31.763Z",
+  "scope": "COMMITTED_DEMO_SEED_ON_SCRATCH_ONLY",
+  "checks": [
+    {
+      "name": "demo-navigation",
+      "status": "PASS",
+      "code": 0,
+      "ms": 8095
+    },
+    {
+      "name": "demo-dashboard",
+      "status": "PASS",
+      "code": 0,
+      "ms": 2621
+    },
+    {
+      "name": "demo-pages",
+      "status": "PASS",
+      "code": 0,
+      "ms": 9423
+    },
+    {
+      "name": "demo-decision-sets",
+      "status": "PASS",
+      "code": 0,
+      "ms": 5820
+    },
+    {
+      "name": "demo-resume-sets",
+      "status": "PASS",
+      "code": 0,
+      "ms": 4556
+    },
+    {
+      "name": "demo-seed",
+      "status": "PASS",
+      "code": 0,
+      "ms": 10513
+    },
+    {
+      "name": "demo-guided",
+      "status": "PASS",
+      "code": 0,
+      "ms": 16086
+    },
+    {
+      "name": "phase3-ui",
+      "status": "FAIL",
+      "code": 1,
+      "ms": 36775
+    },
+    {
+      "name": "phase4-ui",
+      "status": "FAIL",
+      "code": 1,
+      "ms": 37586
+    },
+    {
+      "name": "readiness-ux",
+      "status": "FAIL",
+      "code": 1,
+      "ms": 47995
+    }
+  ],
+  "scratch_dropped": true,
+  "finished_at": "2026-10-08T19:58:41.954Z",
+  "status": "FAIL"
+}

@@ -9,7 +9,7 @@ import {t,useLang} from '../i18n/index.js';
 export default function PlanChange(){
  useLang();const confirm=useConfirm();const [params]=useSearchParams();const [projectId]=useProjectSelection(),[mode,setMode]=useState('delay'),[activity,setActivity]=useState(''),[days,setDays]=useState(''),[target,setTarget]=useState(''),[reason,setReason]=useState(''),[decisionSet,setDecisionSet]=useState(null),[draft,setDraft]=useState(null),[rows,setRows]=useState([]),[list,setList]=useState([]),[offset,setOffset]=useState(0),[listOffset,setListOffset]=useState(0),[total,setTotal]=useState(0),[listTotal,setListTotal]=useState(0),[approvalReason,setApprovalReason]=useState(''),[noticeVi,setNoticeVi]=useState(''),[noticeEn,setNoticeEn]=useState(''),[explanation,setExplanation]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[modelOff,setModelOff]=useState(true);
  const user=getUser(),mayApprove=user?.role==='admin'||(user?.role==='pmo'&&user?.is_ceo),base=`/projects/${projectId}/planner-drafts`;
- useEffect(()=>{setDraft(null);setRows([]);setOffset(0);setListOffset(0);},[projectId]);
+ useEffect(()=>{setDraft(null);setDecisionSet(null);setRows([]);setOffset(0);setListOffset(0);},[projectId]);
  useEffect(()=>{let live=true;if(projectId)requestPage(`${base}?limit=25&offset=${listOffset}`).then(p=>{if(live){setList(p.rows);setListTotal(p.total||0);}}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[base,projectId,listOffset,draft?.status]);
  useEffect(()=>{let live=true;if(draft)requestPage(`${base}/${draft.id}/activities?limit=25&offset=${offset}`).then(p=>{if(live){setRows(p.rows);setTotal(p.total||0);}}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[base,draft,offset]);
  useEffect(()=>{const id=Number(params.get('draft'));if(id>0)request(`${base}/${id}`).then(setDraft).catch(e=>setError(e.message));},[base,params]);
@@ -20,7 +20,7 @@ export default function PlanChange(){
  const plan=draft?.result.plan;
  if(!projectId)return <p>{t('planner.select_project')}</p>;
  return <div data-testid="plan-change"><div className="page-header"><h1>{t('planner.title')}</h1></div><p>{t('planner.draft_only')}</p>
- <ol className="workflow-steps" data-testid="planner-workflow">{['input','compare','review','decision'].map((step,index)=><li key={step} aria-current={index===(draft?(draft.status==='DRAFT'?2:3):0)?'step':undefined}><span>{index+1}</span>{t(`ux.step.${step}`)}</li>)}</ol>
+ <ol className="workflow-steps" data-testid="planner-workflow">{['input','compare','review','decision'].map((step,index)=><li key={step} aria-current={index===(draft?(draft.status==='DRAFT'?2:3):decisionSet?1:0)?'step':undefined}><span>{index+1}</span>{t(`ux.step.${step}`)}</li>)}</ol>
  {error&&<PageState kind="error" reason={error}/>}
  <form onSubmit={create} className="pillar-card"><label>{t('planner.mode')} <select value={mode} onChange={e=>setMode(e.target.value)}><option value="delay">{t('planner.delay')}</option><option value="target">{t('planner.target')}</option></select></label>
  {mode==='delay'?<><label>{t('planner.activity')} <input data-testid="planner-activity" type="number" min="1" required value={activity} onChange={e=>setActivity(e.target.value)}/></label><label>{t('planner.days')} <input data-testid="planner-days" type="number" min="0" required value={days} onChange={e=>setDays(e.target.value)}/></label></>:<label>{t('planner.target')} <input type="date" required value={target} onChange={e=>setTarget(e.target.value)}/></label>}
