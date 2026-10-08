@@ -145,7 +145,7 @@ function run(file, envOverride = {}) {
     const timer = setTimeout(() => child.kill('SIGKILL'), perTestMs);
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      if (!['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants','phase3-empty-departments','phase3-engine','phase3-recovery','phase3-source','phase3-drafts','phase3-explain','phase3-ui','phase4-schema','phase4-suspend','phase4-review','phase4-resume','phase4-resume-approval','phase4-overlap','phase4-explain'].includes(filter)) sweepStrayServers();
+      if (!['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants','phase3-empty-departments','phase3-engine','phase3-recovery','phase3-source','phase3-drafts','phase3-explain','phase3-ui','phase4-schema','phase4-suspend','phase4-review','phase4-resume','phase4-resume-approval','phase4-overlap','phase4-explain','phase4-ui'].includes(filter)) sweepStrayServers();
       const logDir = process.env.E2E_LOG_DIR || '/tmp/pmo-e2e-details';
       mkdirSync(logDir, { recursive: true });
       writeFileSync(join(logDir, file + '.log'), out);
@@ -235,7 +235,7 @@ let pass = 0; let fail = 0; let skip = 0;
 //
 // `BASE_URL` do người chạy đặt thì bộ chạy **không** tự bật server — khi đó người chạy
 // tự chịu trách nhiệm cấu hình, và bộ chạy nhắc lại bẫy `LOGIN_RATE_MAX` cho rõ.
-if (['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants','phase3-empty-departments','phase3-engine','phase3-recovery','phase3-source','phase3-drafts','phase3-explain','phase3-ui','phase4-schema','phase4-suspend','phase4-review','phase4-resume','phase4-resume-approval','phase4-overlap','phase4-explain'].includes(filter)) {
+if (['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants','phase3-empty-departments','phase3-engine','phase3-recovery','phase3-source','phase3-drafts','phase3-explain','phase3-ui','phase4-schema','phase4-suspend','phase4-review','phase4-resume','phase4-resume-approval','phase4-overlap','phase4-explain','phase4-ui'].includes(filter)) {
   console.log('  Phase control suite isolates tests; shared/demo server is untouched.');
 } else if (process.env.BASE_URL) {
   console.log('  ! BASE_URL được đặt — bộ chạy không tự bật server dùng chung.');
