@@ -10,7 +10,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`);
 const src = readFileSync('frontend/src/components/ProjectPicker.jsx', 'utf8');
 ok(!src.includes('p.id === value') && !src.includes('value === p.id'), 'no raw string-vs-number comparison');
 ok(src.includes('Number(value)'), 'value normalized with Number()');
-ok(src.includes('filtered.length - 1'), 'highlight clamped to last index');
+ok(/const activeIndex = Math.min\(highlight, Math.max\(0, options.length - 1\)\)/.test(src), 'highlight clamped to rendered options including all-projects');
 
 // live: simulate exactly what a page does — params.get('project') (string) must select the API row
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';

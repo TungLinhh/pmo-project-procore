@@ -9,6 +9,7 @@
 //   OPENROUTER_API_KEY=... DEMO_PORT=3117 \
 //   node tests/e2e/demo-real-ai.mjs
 import { spawn } from 'node:child_process';
+import { waitForServer } from './lib.mjs';
 import { fileURLToPath } from 'node:url';
 
 if (process.env.AI_MOCK === '1') {
@@ -32,7 +33,7 @@ const srv = external ? null : spawn('node', ['src/index.js'], {
   env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT), LOGIN_RATE_MAX: '1000' },
   stdio: 'ignore',
 });
-if (srv) await new Promise((resolve) => setTimeout(resolve, 3500));
+if (srv) await waitForServer(BASE);
 
 const todayPlus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 let scratchPid = null;
@@ -48,10 +49,10 @@ try {
   const H = (t) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${t}` });
   const call = (t, m, p, b) => fetch(BASE + p, { method: m, headers: H(t), body: b ? JSON.stringify(b) : undefined }).then(async r => ({ s: r.status, j: await r.json().catch(() => null) }));
 
-  // 0. Confirm live routing (no mock). Keep Nemotron first and Space Bunny as
+  // 0. Confirm live routing (no mock). Keep Nemotron first and Lightning as
   // the opt-in second route used only after primary retry fails.
   const wantChat = 'nvidia/nemotron-3-ultra-550b-a55b:free';
-  const wantFallback = 'stealth/space-bunny-alpha';
+  const wantFallback = 'nvidia/nemotron-3.5-lightning:free';
   const wantEmbed = 'nvidia/nemotron-3-embed-1b:free';
   let cfg = await call(adminT, 'GET', '/api/ai/config');
   ok(cfg.j.mock === false, 'server NOT in mock mode');
@@ -63,7 +64,7 @@ try {
       { purpose: 'chat', provider: 'openrouter', model: wantFallback, priority: 1 },
       { purpose: 'embed', provider: 'openrouter', model: wantEmbed, priority: 1 },
     ]});
-    ok(put.s === 200, `self-heal routing → Nemotron + Space Bunny (got ${put.s})`);
+    ok(put.s === 200, `self-heal routing → Nemotron + Lightning (got ${put.s})`);
     cfg = await call(adminT, 'GET', '/api/ai/config');
     chatCfg = (cfg.j.configs || []).find((c) => c.purpose === 'chat' && c.priority === 0);
   }

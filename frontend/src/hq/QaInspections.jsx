@@ -1,5 +1,5 @@
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { projects, qa, preferDemoProject } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
@@ -18,8 +18,7 @@ function statusMeta() {
 
 export default function QaInspections() {
   useLang(); // re-render table headers on VI/EN toggle
-  const [params] = useSearchParams();
-  const [projectId, setProjectId] = useState(params.get('project'));
+  const [projectId, setProjectId] = useProjectSelection();
   const [items, setItems] = useState([]);
   const [serverTotal, setServerTotal] = useState(null);
   const [loading, setLoading] = useState(false);

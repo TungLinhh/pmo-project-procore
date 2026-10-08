@@ -1,0 +1,46 @@
+# Phase 2 regression evidence
+
+| Suite | Regression | Old source | Fixed source |
+| --- | --- | --- | --- |
+| dashboard | dashboard-cache-reuses-same-authorized-read | FAIL | PASS |
+| dashboard | unallocated-activity-finance-has-no-project-citations | FAIL | PASS |
+| dashboard | collapsed-activity-metrics-are-lazy | FAIL | PASS |
+| dashboard | dashboard-visible-within-five-seconds | FAIL | PASS |
+| history | snapshot-four-pillars-source-revisions | FAIL | PASS |
+| history | completeness-unknown-without-invented-owner | FAIL | PASS |
+| history | append-only-source-revisions-and-unknown-actor | FAIL | PASS |
+| history | api-actor-and-decision-correlated | FAIL | PASS |
+| history | daily-child-source-parent-resolution | FAIL | PASS |
+| history | no-future-private-field-capture | FAIL | PASS |
+| history | old-snapshot-readable-after-later-schema-change | FAIL | PASS |
+| history | immutable-project_history_events-update-delete-truncate | FAIL | PASS |
+| history | immutable-project_history_snapshots-update-delete-truncate | FAIL | PASS |
+| history | immutable-qa_answer_evidence-update-delete-truncate | FAIL | PASS |
+| history | business-audit-history-snapshot-rollback-together | FAIL | PASS |
+| history | approval-decision-links-four-pillar-snapshot-and-self-reason | FAIL | PASS |
+| history | concurrent-snapshot-versions-and-single-head | FAIL | PASS |
+| history | history-pagination-and-total | FAIL | PASS |
+| history | snapshot-integrity-and-versioned-decoder | FAIL | PASS |
+| history | baseline-restore-appends-version | FAIL | PASS |
+| history | qa-answer-keeps-cited-values-and-source-revisions | FAIL | PASS |
+| history | tenant-rls-and-backup-grants | FAIL | PASS |
+| history | restricted-role-cannot-read-all-pillar-history | FAIL | PASS |
+| history | immutable-baseline-restore-ignores-mutated-live-copy | FAIL | PASS |
+| history | immutable-baseline-archive-cannot-be-rewritten | FAIL | PASS |
+| history | global-calendar-and-department-revisions-in-snapshot | FAIL | PASS |
+| history | source-truncate-cannot-bypass-journal | FAIL | PASS |
+| history | out-of-order-commits-invalidate-dashboard-cache | FAIL | PASS |
+| history | coverage-report-lists-authorized-projects | FAIL | PASS |
+| history | vi-en-history-snapshot-browser | FAIL | PASS |
+| history | daily-photo-metadata-excludes-storage-path | FAIL | PASS |
+| history | null-context-legacy-audit-is-captured | FAIL | PASS |
+| history | copy-import-captures-source-revision | FAIL | PASS |
+| history | activity-change-citations-exclude-unrelated-project-events | FAIL | PASS |
+| history | cache-is-tenant-user-permission-and-revision-scoped | FAIL | PASS |
+| upgrade | bootstrap-existing-data-four-pillars-and-all-projects | FAIL | PASS |
+| upgrade | populated-backup-role-and-restored-hashes | FAIL | PASS |
+| upgrade | coverage-api-per-authorized-project | FAIL | PASS |
+| live-runner | rate-limit-continues-and-resume-skips-validated | FAIL | PASS |
+| live-runner | unverified-results-cannot-pass | FAIL | PASS |
+| live-runner | changed-oracle-cannot-resume | FAIL | PASS |
+| live-runner | dead-runner-lock-is-recoverable | FAIL | PASS |

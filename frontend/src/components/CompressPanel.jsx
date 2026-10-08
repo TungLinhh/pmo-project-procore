@@ -149,6 +149,7 @@ export default function CompressPanel({ projectId, onApplied }) {
   async function applyScenario() {
     if (!preview || !understood) return;
     const okApply = await confirm({
+      requireReason: true,
       title: t('cmp.apply_compress'),
       message: `Ghi đè ngày kế hoạch của ${preview.per_item?.length || 0} items (tiết kiệm ${preview.days_saved} ngày)? Chỉ CEO/Admin được duyệt. Rollback khả dụng sau khi áp dụng.`,
       confirmText: t('cmp.apply'), confirmStyle: 'primary',
@@ -156,7 +157,7 @@ export default function CompressPanel({ projectId, onApplied }) {
     if (!okApply) return;
     setBusy(true);
     try {
-      const r = await request(`/schedule-scenarios/${preview.scenario_id}/apply`, { method: 'POST' });
+      const r = await request(`/schedule-scenarios/${preview.scenario_id}/apply`, { method: 'POST', body: JSON.stringify({ reason: okApply?.reason }) });
       if (r.error) throw new Error(r.error);
       toast.success(`Đã nén −${r.days_saved} ngày (${r.changed} items)`);
       setPreview(null);
@@ -197,6 +198,7 @@ export default function CompressPanel({ projectId, onApplied }) {
 
   async function rollbackScenario(id) {
     const ok = await confirm({
+      requireReason: true,
       title: t('cmp.rollback_compress'),
       message: `Khôi phục ngày kế hoạch gốc cho scenario #${id}?`,
       confirmText: 'Rollback', confirmStyle: 'danger',
@@ -204,7 +206,7 @@ export default function CompressPanel({ projectId, onApplied }) {
     if (!ok) return;
     setBusy(true);
     try {
-      const r = await request(`/schedule-scenarios/${id}/rollback`, { method: 'POST' });
+      const r = await request(`/schedule-scenarios/${id}/rollback`, { method: 'POST', body: JSON.stringify({ reason: ok?.reason }) });
       if (r.error) throw new Error(r.error);
       toast.success(`Đã rollback scenario #${id} (${r.restored} items)`);
       refreshScenarios();

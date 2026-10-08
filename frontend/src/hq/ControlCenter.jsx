@@ -1,9 +1,11 @@
+import MetricsPanel from '../components/MetricsPanel.jsx';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // UI-003: Project Control Center - 4-pillar dashboard với pie chart + hover tooltip
 // Mục 4-6: Construction / Shop / Material / Payment
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { progressFraction, isComplete, isOverdue } from '../utils/progress.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { projects as api, construction, shopApi, materialBreakdown as matBreak, exportApi, getToken, getUser, request, uploads, preferDemoProject, qa } from '../api/index.js';
+import { authorizedFetch, projects as api, construction, shopApi, materialBreakdown as matBreak, exportApi, getToken, getUser, request, uploads, preferDemoProject, qa } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { HEALTH, HEALTH_COLORS } from '../constants.js';
 import PieChart from '../components/PieChart.jsx';
@@ -92,7 +94,7 @@ async function fetchJson(url) {
 export default function ProjectControlCenter() {
   useLang(); // re-render table headers on VI/EN toggle
   const [allProjects, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(null);
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [period, setPeriod] = useState('all');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
@@ -138,7 +140,7 @@ export default function ProjectControlCenter() {
       const wanted = Number(params.get('project'));
       const target = wanted && arr.some((p) => p.id === wanted) ? wanted : null;
       if (target) setSelectedProject(target);
-      else if (arr[0]) setSelectedProject(preferDemoProject(arr));
+      else if (!selectedProject && arr[0]) setSelectedProject(preferDemoProject(arr));
     }).catch(() => {
       setAllProjects([]);
       setLoading(false);
@@ -168,7 +170,6 @@ export default function ProjectControlCenter() {
     }
     setLoading(true);
     setLoadError('');
-    const t0 = performance.now();
     const done = (mode) => {
       if (!live) return;
       const at = new Date();
@@ -196,7 +197,7 @@ export default function ProjectControlCenter() {
       try {
         const sum = await api.controlSummary(selectedProject);
         if (!sum || !Array.isArray(sum.schedule)) throw new Error(t('cc.bad_summary'));
-        applySummary(sum, `1 request gộp (${Math.round(performance.now() - t0)} ms)`);
+        applySummary(sum, t('opsui.summary_loaded'));
       } catch {
         try {
           const [sched, sd, payments, prs, materials, breakdown, gates, curves, health, qaRows] = await Promise.all([
@@ -220,7 +221,7 @@ export default function ProjectControlCenter() {
               failed: qaRows.filter((row) => row.status === 'FAILED').length,
               passed: qaRows.filter((row) => row.status === 'PASSED').length,
             },
-          }, `9 request lẻ (${Math.round(performance.now() - t0)} ms)`);
+          }, t('opsui.summary_loaded'));
         } catch (fallbackError) {
           if (!live) return;
           setLoadError(`Không tải đủ dữ liệu Control Center: ${fallbackError.message || fallbackError}`);
@@ -279,7 +280,7 @@ export default function ProjectControlCenter() {
     }
     try {
       const url = exportApi.projectReport(selectedProject);
-      const r = await fetch(url, { headers: { Authorization: `Bearer ${getToken()}` }});
+      const r = await authorizedFetch(url, { headers: { Authorization: `Bearer ${getToken()}` }});
       if (!r.ok) throw new Error(t('cc.export_fail') + r.status);
       const blob = await r.blob();
       const a = document.createElement('a');
@@ -301,7 +302,7 @@ export default function ProjectControlCenter() {
     // thủ công ở đây, và `t()` lấy theo ngôn ngữ đang chọn.
     if (popup) popup.document.write(`<p style="font:14px sans-serif;padding:24px">${t('cc.preparing_report')}</p>`);
     try {
-      const r = await fetch(exportApi.projectPrintReport(selectedProject, getLang(), true), {
+      const r = await authorizedFetch(exportApi.projectPrintReport(selectedProject, getLang(), true), {
         headers: { Authorization: `Bearer ${getToken()}` },
       });
       if (!r.ok) {
@@ -515,7 +516,7 @@ export default function ProjectControlCenter() {
     if (!l || l.state !== 'WAITING') return null;
     const blocked = (l.blocked_by || []).map((id) => gateById(id)).filter(Boolean);
     if (!blocked.length) return t('cc.await_condition');
-    return `Chờ ${blocked.map((g) => `${g.id} ${Number(g.metric_value)}/${Number(g.threshold_pct)}%`).join(' · ')}`;
+    return `${t('opsui.waiting')} ${blocked.map((g) => `${g.id} ${Number(g.metric_value)}/${Number(g.threshold_pct)}%`).join(' · ')}`;
   };
   const layerReasonFull = (pillar) => {
     const l = layerOf(pillar);
@@ -571,6 +572,8 @@ export default function ProjectControlCenter() {
         </div>
       </div>
 
+      <MetricsPanel projectId={selectedProject} />
+
       {canControl && showControl && (
         <PillarControlPanel projectId={selectedProject} projectCode={allProjects.find((p) => p.id === selectedProject)?.code} onApplied={() => setReloadTick((n) => n + 1)} />
       )}
@@ -596,7 +599,12 @@ export default function ProjectControlCenter() {
         </div>
       )}
 
-      <div className="kpi-strip">
+      {!loading && !loadError && selectedProject && <div className="operations-actions" data-testid="operations-actions">
+        <div><strong>{t('opsui.next_actions')}</strong><p>{t('opsui.next_actions_hint')}</p></div>
+        <button className="btn" onClick={() => nav(`/hq/attention?project=${selectedProject}`)}><ICON.calendar size={14} />{t('nav.attention')}</button>
+        {!['SITE', 'TECHNICAL', 'PROCUREMENT'].includes(viewerRole) && <button className="btn btn-secondary" onClick={() => nav(`/hq/approval?project=${selectedProject}`)}><ICON.check size={14} />{t('nav.approval')}</button>}
+      </div>}
+      {!loadError && <div className="kpi-strip">
         <div className="kpi-card on-track">
           <div className="label">{t('cc.empty_projects_assigned')}</div>
           <div className="value">{totalProjects}</div>
@@ -617,7 +625,7 @@ export default function ProjectControlCenter() {
           <div className="value">{manpower7d != null ? manpower7d : '…'}</div>
           <div className="sub">{t('cc.lbl_visits')}</div>
         </div>
-      </div>
+      </div>}
 
       <div className="section">
         <div className="section-title">{t('cc.pillars_note')}</div>

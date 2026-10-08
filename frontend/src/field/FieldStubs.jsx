@@ -1,3 +1,4 @@
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field stubs cho Material, Manpower, Issue, Review, Sync, WBS
 // Updated: gọi API thật cho material_submittals, area_hierarchy, issues (mục 43.4/43.8)
 import { useEffect, useState } from 'react';
@@ -14,13 +15,13 @@ import { formatApiDay } from '../utils/datetime.js';
 export function FieldMaterial() {
   useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
   const [projectList, setProjectList] = useState([]);
-  const [projectId, setProjectId] = useState(null);
+  const [projectId, setProjectId] = useProjectSelection();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ code: '', name_vi: '', qty: '' });
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    projects.list().then(l => { setProjectList(Array.isArray(l) ? l : []); setProjectId(preferDemoProject(l)); }).catch(() => setLoading(false));
+    projects.list().then(l => { setProjectList(Array.isArray(l) ? l : []); if (!projectId) setProjectId(preferDemoProject(l)); }).catch(() => setLoading(false));
   }, []);
   useEffect(() => {
     if (!projectId) return;
@@ -90,13 +91,13 @@ export function FieldMaterial() {
 export function FieldManpower() {
   useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
   const [projectList, setProjectList] = useState([]);
-  const [projectId, setProjectId] = useState(null);
+  const [projectId, setProjectId] = useProjectSelection();
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ role_name: '', headcount: '', kind: 'labor' });
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    projects.list().then(l => { setProjectList(Array.isArray(l) ? l : []); setProjectId(preferDemoProject(l)); }).catch(() => setLoading(false));
+    projects.list().then(l => { setProjectList(Array.isArray(l) ? l : []); if (!projectId) setProjectId(preferDemoProject(l)); }).catch(() => setLoading(false));
   }, []);
 
   async function reload(pid) {
@@ -172,13 +173,13 @@ export function FieldManpower() {
 export function FieldIssue() {
   useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
   const [projectList, setProjectList] = useState([]);
-  const [projectId, setProjectId] = useState(null);
+  const [projectId, setProjectId] = useProjectSelection();
   const [items, setItems] = useState([]);
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   useEffect(() => {
-    projects.list().then(l => { setProjectList(Array.isArray(l) ? l : []); setProjectId(preferDemoProject(l)); }).catch(() => setLoading(false));
+    projects.list().then(l => { setProjectList(Array.isArray(l) ? l : []); if (!projectId) setProjectId(preferDemoProject(l)); }).catch(() => setLoading(false));
   }, []);
   useEffect(() => {
     if (!projectId) return;

@@ -1,0 +1,152 @@
+[
+  {
+    "id": "snapshot-four-pillars-source-revisions",
+    "status": "FAIL",
+    "error": "{\"error\":\"Not found\"}\n\n404 !== 201\n"
+  },
+  {
+    "id": "completeness-unknown-without-invented-owner",
+    "status": "FAIL",
+    "error": "Expected values to be strictly equal:\n\n404 !== 200\n"
+  },
+  {
+    "id": "append-only-source-revisions-and-unknown-actor",
+    "status": "FAIL",
+    "error": "relation \"project_history_events\" does not exist"
+  },
+  {
+    "id": "api-actor-and-decision-correlated",
+    "status": "FAIL",
+    "error": "relation \"project_history_events\" does not exist"
+  },
+  {
+    "id": "daily-child-source-parent-resolution",
+    "status": "FAIL",
+    "error": "relation \"project_history_events\" does not exist"
+  },
+  {
+    "id": "no-future-private-field-capture",
+    "status": "FAIL",
+    "error": "relation \"project_history_events\" does not exist"
+  },
+  {
+    "id": "old-snapshot-readable-after-later-schema-change",
+    "status": "FAIL",
+    "error": "The expression evaluated to a falsy value:\n\n  assert(saved)\n"
+  },
+  {
+    "id": "immutable-project_history_events-update-delete-truncate",
+    "status": "FAIL",
+    "error": "The input did not match the regular expression /Immutable/. Input:\n\n'error: relation \"project_history_events\" does not exist'\n"
+  },
+  {
+    "id": "immutable-project_history_snapshots-update-delete-truncate",
+    "status": "FAIL",
+    "error": "The input did not match the regular expression /Immutable/. Input:\n\n'error: relation \"project_history_snapshots\" does not exist'\n"
+  },
+  {
+    "id": "immutable-qa_answer_evidence-update-delete-truncate",
+    "status": "FAIL",
+    "error": "The input did not match the regular expression /Immutable/. Input:\n\n'error: relation \"qa_answer_evidence\" does not exist'\n"
+  },
+  {
+    "id": "business-audit-history-snapshot-rollback-together",
+    "status": "FAIL",
+    "error": "relation \"project_history_events\" does not exist"
+  },
+  {
+    "id": "approval-decision-links-four-pillar-snapshot-and-self-reason",
+    "status": "FAIL",
+    "error": "relation \"project_history_snapshots\" does not exist"
+  },
+  {
+    "id": "concurrent-snapshot-versions-and-single-head",
+    "status": "FAIL",
+    "error": "The expression evaluated to a falsy value:\n\n  assert(r.every(x=>x.status===201))\n"
+  },
+  {
+    "id": "history-pagination-and-total",
+    "status": "FAIL",
+    "error": "Expected values to be strictly equal:\n\n404 !== 200\n"
+  },
+  {
+    "id": "snapshot-integrity-and-versioned-decoder",
+    "status": "FAIL",
+    "error": "Cannot find module '/tmp/pmo-phase2-before/backend/src/lib/project-snapshots.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase2-history.mjs"
+  },
+  {
+    "id": "baseline-restore-appends-version",
+    "status": "FAIL",
+    "error": "The expression evaluated to a falsy value:\n\n  assert(restored.baseline.version>second.baseline.version)\n"
+  },
+  {
+    "id": "qa-answer-keeps-cited-values-and-source-revisions",
+    "status": "FAIL",
+    "error": "The expression evaluated to a falsy value:\n\n  assert(r.data.evidence_id)\n"
+  },
+  {
+    "id": "tenant-rls-and-backup-grants",
+    "status": "FAIL",
+    "error": "relation \"project_history_events\" does not exist"
+  },
+  {
+    "id": "restricted-role-cannot-read-all-pillar-history",
+    "status": "FAIL",
+    "error": "Expected values to be strictly equal:\n\n404 !== 200\n"
+  },
+  {
+    "id": "immutable-baseline-restore-ignores-mutated-live-copy",
+    "status": "FAIL",
+    "error": "Expected values to be strictly equal:\n\n999 !== 10\n"
+  },
+  {
+    "id": "immutable-baseline-archive-cannot-be-rewritten",
+    "status": "FAIL",
+    "error": "The input did not match the regular expression /Immutable/. Input:\n\n'error: relation \"baseline_history_versions\" does not exist'\n"
+  },
+  {
+    "id": "global-calendar-and-department-revisions-in-snapshot",
+    "status": "FAIL",
+    "error": "Expected values to be strictly equal:\n\n404 !== 201\n"
+  },
+  {
+    "id": "source-truncate-cannot-bypass-journal",
+    "status": "FAIL",
+    "error": "Missing expected rejection."
+  },
+  {
+    "id": "out-of-order-commits-invalidate-dashboard-cache",
+    "status": "FAIL",
+    "error": "Expected values to be strictly equal:\n\nnull !== 'HIT'\n"
+  },
+  {
+    "id": "coverage-report-lists-authorized-projects",
+    "status": "FAIL",
+    "error": "Expected values to be strictly equal:\n\n404 !== 200\n"
+  },
+  {
+    "id": "vi-en-history-snapshot-browser",
+    "status": "FAIL",
+    "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('project-history').locator(':scope > summary')\u001b[22m\n"
+  },
+  {
+    "id": "daily-photo-metadata-excludes-storage-path",
+    "status": "FAIL",
+    "error": "relation \"project_history_events\" does not exist"
+  },
+  {
+    "id": "null-context-legacy-audit-is-captured",
+    "status": "FAIL",
+    "error": "relation \"project_history_events\" does not exist"
+  },
+  {
+    "id": "copy-import-captures-source-revision",
+    "status": "FAIL",
+    "error": "relation \"project_history_events\" does not exist"
+  },
+  {
+    "id": "cache-is-tenant-user-permission-and-revision-scoped",
+    "status": "FAIL",
+    "error": "Cannot find module '/tmp/pmo-phase2-before/backend/src/lib/metrics/dashboard-cache.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase2-history.mjs"
+  }
+]

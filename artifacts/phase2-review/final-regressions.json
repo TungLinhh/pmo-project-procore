@@ -1,0 +1,93 @@
+{
+  "started_at": "2026-10-08T05:16:40.193Z",
+  "code_version": "c9d6648df33b0a897d5ce375e03758f07268f309907040fc4f41f68c3114c63b",
+  "git_head": "7bd1e1f715b59998ed49230c6f629efe4b32c873",
+  "worktree_dirty": true,
+  "suites": [
+    {
+      "name": "phase0-controls",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 24724,
+      "groups": 30,
+      "source": "artifacts/phase0/after.json",
+      "code_version": "c9d6648df33b0a897d5ce375e03758f07268f309907040fc4f41f68c3114c63b"
+    },
+    {
+      "name": "phase1-metrics",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 21383,
+      "groups": 59,
+      "source": "artifacts/phase1/after.json",
+      "code_version": "c9d6648df33b0a897d5ce375e03758f07268f309907040fc4f41f68c3114c63b"
+    },
+    {
+      "name": "phase1-live-routing",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 393,
+      "groups": 3,
+      "source": "artifacts/phase1-diagnostics/routing-after.json",
+      "code_version": "c9d6648df33b0a897d5ce375e03758f07268f309907040fc4f41f68c3114c63b"
+    },
+    {
+      "name": "phase2-history",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 7082,
+      "groups": 31,
+      "source": "artifacts/phase2/history-after.json",
+      "code_version": "c9d6648df33b0a897d5ce375e03758f07268f309907040fc4f41f68c3114c63b"
+    },
+    {
+      "name": "phase2-upgrade",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 8636,
+      "groups": 3,
+      "source": "artifacts/phase2/upgrade-after.json",
+      "code_version": "c9d6648df33b0a897d5ce375e03758f07268f309907040fc4f41f68c3114c63b"
+    },
+    {
+      "name": "phase2-dashboard",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 18670,
+      "groups": 4,
+      "source": "artifacts/phase2/dashboard-after.json",
+      "code_version": "c9d6648df33b0a897d5ce375e03758f07268f309907040fc4f41f68c3114c63b"
+    },
+    {
+      "name": "phase2-live-runner",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 285,
+      "groups": 4,
+      "source": "artifacts/phase2/live-runner-after.json",
+      "code_version": "c9d6648df33b0a897d5ce375e03758f07268f309907040fc4f41f68c3114c63b"
+    },
+    {
+      "name": "phase2-payload",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 14861,
+      "groups": 5,
+      "source": "artifacts/phase2-review/payload-after.json",
+      "code_version": "c9d6648df33b0a897d5ce375e03758f07268f309907040fc4f41f68c3114c63b"
+    },
+    {
+      "name": "phase2-backup-grants",
+      "status": "PASS",
+      "exit_code": 0,
+      "elapsed_ms": 2698,
+      "groups": 1,
+      "source": "artifacts/phase2-review/backup-grants-after.json",
+      "code_version": "c9d6648df33b0a897d5ce375e03758f07268f309907040fc4f41f68c3114c63b"
+    }
+  ],
+  "source_unchanged": true,
+  "finished_at": "2026-10-08T05:18:19.037Z",
+  "groups": 140,
+  "status": "PASS"
+}

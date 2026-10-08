@@ -112,7 +112,13 @@ case "${1:-status}" in
     echo "Backup saved: $OUT ($(du -h "$OUT" | cut -f1))"
     ;;
   psql)
-    PGPASSWORD=pmo_dev_pwd $PG_BIN/psql -h 127.0.0.1 -p $PG_PORT -U pmo_user -d pmo "${@:2}"
+    if [ -n "${DATABASE_URL:-}" ]; then
+      "$PG_BIN/psql" -d "$DATABASE_URL" "${@:2}"
+    else
+      PGPASSWORD="${PGPASSWORD:-${DB_PASSWORD:-pmo_dev_pwd}}" "$PG_BIN/psql" \
+        -h "${PGHOST:-${DB_HOST:-127.0.0.1}}" -p "${PGPORT:-$PG_PORT}" \
+        -U "${PGUSER:-${DB_USER:-pmo_user}}" -d "${PGDATABASE:-${DB_NAME:-pmo}}" "${@:2}"
+    fi
     ;;
   *)
     echo "Usage: $0 {start|stop|restart|status|logs|backup [file]|psql [args...]}"

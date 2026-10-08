@@ -1,0 +1,128 @@
+{
+  "label": "before-full",
+  "database": "pmo_phase0_124423_1791413210099",
+  "results": [
+    {
+      "id": "deadline-draft-only",
+      "status": "FAIL",
+      "error": "date PATCH changed official dates before approval\n+ actual - expected\n\n  {\n+   end_date: '2026-11-06',\n+   start_date: '2026-10-08'\n-   end_date: '2026-11-16',\n-   start_date: '2026-10-07'\n  }\n"
+    },
+    {
+      "id": "authority-helper-no-delegation",
+      "status": "FAIL",
+      "error": "pm delegated approval still enabled\n\ntrue !== false\n"
+    },
+    {
+      "id": "stale-compression-rejected",
+      "status": "FAIL",
+      "error": "stale preview returned 200\n\n200 !== 409\n"
+    },
+    {
+      "id": "self-approval-reason-required",
+      "status": "FAIL",
+      "error": "self-approval without reason returned 200\n\n200 !== 422\n"
+    },
+    {
+      "id": "self-approval-audit-fields",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\nundefined !== 1\n"
+    },
+    {
+      "id": "manpower-normalized-units",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\nundefined !== 20\n"
+    },
+    {
+      "id": "ambiguous-plan-not-converted",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- null\n"
+    },
+    {
+      "id": "new-plan-explicit-units",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\nundefined !== 50\n"
+    },
+    {
+      "id": "audit-ui-decision-visible",
+      "status": "FAIL",
+      "error": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('approval-decision').filter({ hasText: 'Phase0 visible reason' }) to be visible\u001b[22m\n"
+    },
+    {
+      "id": "deadline-approval-applies-atomically",
+      "status": "FAIL",
+      "error": "draft mutated deadline\n+ actual - expected\n\n+ '2026-11-06'\n- '2026-11-16'\n           ^\n"
+    },
+    {
+      "id": "stale-dependency-rejected",
+      "status": "FAIL",
+      "error": "changed graph returned 200\n\n200 !== 409\n"
+    },
+    {
+      "id": "stale-holiday-rejected",
+      "status": "FAIL",
+      "error": "changed calendar returned 200\n\n200 !== 409\n"
+    },
+    {
+      "id": "audit-failure-rolls-back-business",
+      "status": "PASS"
+    },
+    {
+      "id": "pm-pmo-api-cannot-approve",
+      "status": "PASS"
+    },
+    {
+      "id": "concurrent-approval-writes-once",
+      "status": "PASS"
+    },
+    {
+      "id": "progress-self-approval-reason-required",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\n200 !== 422\n"
+    },
+    {
+      "id": "generic-progress-approval-cannot-bypass-apply",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\n0 !== 0.5\n"
+    },
+    {
+      "id": "pillar-self-approval-reason-required",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\n200 !== 422\n"
+    },
+    {
+      "id": "pillar-approved-plan-still-applies",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- true\n"
+    },
+    {
+      "id": "pillar-calendar-staleness-rejected",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\n200 !== 409\n"
+    },
+    {
+      "id": "different-approver-audit-fields",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\nundefined !== 1\n"
+    },
+    {
+      "id": "date-proposal-with-empty-schedule",
+      "status": "FAIL",
+      "error": "Cannot read properties of undefined (reading 'scenario')"
+    },
+    {
+      "id": "missing-working-calendar-not-converted",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\n200 !== 400\n"
+    },
+    {
+      "id": "duplicate-actuals-are-ambiguous",
+      "status": "FAIL",
+      "error": "Cannot read properties of undefined (reading 'ambiguous')"
+    },
+    {
+      "id": "new-plan-tenant-isolation-and-backup-grants",
+      "status": "FAIL",
+      "error": "column \"tenant_id\" does not exist"
+    }
+  ]
+}

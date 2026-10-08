@@ -12,8 +12,8 @@ export const TENANT_GUC = 'app.current_tenant';
 
 const als = new AsyncLocalStorage();
 
-export function runWithTenant(tenantId, fn) {
-  return als.run({ tenantId: tenantId == null ? null : Number(tenantId) }, fn);
+export function runWithTenant(tenantId, fn, actor = {}) {
+  return als.run({ tenantId: tenantId == null ? null : Number(tenantId), actor }, fn);
 }
 
 export function currentTenantId() {
@@ -22,15 +22,21 @@ export function currentTenantId() {
   return Number.isInteger(id) ? id : null;
 }
 
+export async function applyHistoryContext(client,local=true){
+ const actor=als.getStore()?.actor || {};
+ await client.query("SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)",[actor.userId==null?'':String(actor.userId),actor.requestId || '',local]);
+}
+
 // SET app.current_tenant on a raw pg client (per-checkout, outside tx).
 // Call resetTenantGuc(client) before releasing back to the pool.
 export async function applyTenantGuc(client) {
   const tid = currentTenantId();
   if (tid == null) return false;
   await client.query(`SET ${TENANT_GUC} = '${tid}'`);
+  await applyHistoryContext(client,false);
   return true;
 }
 
 export async function resetTenantGuc(client) {
-  try { await client.query(`RESET ${TENANT_GUC}`); } catch { /* release anyway */ }
+  try { await client.query(`RESET ${TENANT_GUC}; RESET app.history_actor; RESET app.history_request`); } catch { /* release anyway */ }
 }

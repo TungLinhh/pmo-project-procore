@@ -8,6 +8,9 @@ import { getPermissions, FULL_ACCESS_ROLES, canAccess } from './permissions.js';
 // authenticated requests are DENIED (fail-closed, Phase A). Public entries
 // (/api/health, /api/auth/*, /api/me*) are exempted in the middleware below.
 const ROUTE_MODULE_MAP = [
+  { method:'GET', pattern:/^\/api\/projects\/\d+\/(metrics|data-quality|manual-norms)$/, module:'schedule', action:'read' },
+  { method:'POST', pattern:/^\/api\/projects\/\d+\/manual-norms$/, module:'master_data', action:'read' },
+  { method:'PUT', pattern:/^\/api\/projects\/\d+\/metric-(policy|inputs)$/, module:'control', action:'apply' },
   // Project and zone creation live in wizard.js. The route-level role gate is
   // authoritative; the matrix remains a second fail-closed boundary.
   // Kịch bản lịch (nén/rút ngày) thuộc **Control Layer**, không phải nhập liệu
@@ -70,7 +73,7 @@ const ROUTE_MODULE_MAP = [
   { method: 'PATCH|DELETE', pattern: /^\/api\/schedule-scenarios\/\d+/, module: 'schedule', action: 'write' },
   { method: 'GET', pattern: /^\/api\/holidays/, module: 'schedule', action: 'read' },
   { method: 'POST|DELETE', pattern: /^\/api\/holidays/, module: 'schedule', action: 'write' },
-  { method: 'GET|PUT|POST', pattern: /^\/api\/ai\/(config|usage|test)/, module: 'master_data', action: 'read' },
+  { method: 'GET|PUT|POST', pattern: /^\/api\/ai\/(config|usage|test|models|index-status)/, module: 'master_data', action: 'read' },
   { method: 'GET|POST', pattern: /^\/api\/ai\/(ask|drafts|backfill)/, module: 'schedule', action: 'read' },
   { method: 'POST', pattern: /^\/api\/ai\/progress-proposals\/\d+\/(apply|rollback)$/, module: 'control', action: 'apply' },
   { method: 'GET|POST', pattern: /^\/api\/ai\/progress-proposals(?:\/|$)/, module: 'schedule', action: 'read' },

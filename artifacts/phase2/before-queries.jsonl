@@ -1,0 +1,321 @@
+{"sql":"SELECT 1 AS ok LIMIT 1","ms":4.2313369999999395,"rows":1}
+{"sql":"SELECT u.*, t.code AS tenant_code, t.name AS tenant_name\n     FROM users u JOIN tenants t ON t.id = u.tenant_id\n     WHERE u.email = $1 ORDER BY u.tenant_id","ms":11.008115999999973,"rows":1}
+{"sql":"SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = 'id' LIMIT 1","ms":10.807482000000164,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":3.0459149999999227,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.9587149999999838,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":3.710937999999942,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.8060479999999188,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.7639389999999366,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.7521119999998973,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.121938999999884,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.3784790000001976,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.1657399999999143,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.4384769999999207,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.8895699999998214,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.4909210000000712,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.05671899999993,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.4625790000000052,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.032805000000053,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.2414659999999458,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.03463899999997,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.8709949999999935,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.2040479999998297,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.0040579999999864,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.0642609999999877,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.1913629999999102,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.392712999999958,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.1271750000000793,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.9146370000000843,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.637969000000112,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.0926710000001094,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.481010999999853,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.2724949999999353,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.4417819999998756,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.156554000000142,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.5852950000000874,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.3416239999999107,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.3561990000000606,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.8047139999998763,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.5244930000001204,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.4310430000000451,"rows":1}
+{"sql":"SELECT set_config('app.current_tenant',$1,true)","ms":2.2062949999999546,"rows":1}
+{"sql":"SELECT * FROM projects WHERE id=$1 AND tenant_id=$2","ms":1.3621529999998074,"rows":1}
+{"sql":"SELECT * FROM project_metric_policies WHERE project_id=$1 AND tenant_id=$2","ms":1.793668999999909,"rows":0}
+{"sql":"SELECT t.* FROM construction_schedule_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":25.090054999999893,"rows":864}
+{"sql":"SELECT t.* FROM work_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":20.88736000000017,"rows":864}
+{"sql":"SELECT * FROM activity_metric_inputs WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":4.7317420000001675,"rows":0}
+{"sql":"SELECT t.* FROM schedule_links t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":3.162061999999878,"rows":0}
+{"sql":"SELECT id,holiday_date FROM site_holidays WHERE tenant_id IS NULL OR tenant_id=$1 ORDER BY id","ms":2.651292000000012,"rows":20}
+{"sql":"SELECT dw.*,dr.report_date FROM daily_work_items dw JOIN daily_reports dr ON dr.id=dw.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.status IN ('SUBMITTED','REVIEW','APPROVED') ORDER BY dr.report_date,dw.id","ms":6.148380000000088,"rows":0}
+{"sql":"SELECT dm.*,dr.project_id,dr.report_date::text AS report_date FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 ORDER BY dr.report_date,dm.id","ms":5.704398000000083,"rows":0}
+{"sql":"SELECT * FROM manpower_plans WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":2.9259420000000773,"rows":0}
+{"sql":"SELECT * FROM issues WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":2.323746999999912,"rows":0}
+{"sql":"SELECT t.* FROM shop_drawings t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":6.957746000000043,"rows":200}
+{"sql":"SELECT t.* FROM materials t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":7.8404709999999795,"rows":203}
+{"sql":"SELECT t.* FROM contracts t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":5.084018999999898,"rows":77}
+{"sql":"SELECT pay.* FROM payments pay JOIN projects p ON p.id=pay.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND pay.status='PAID' AND pay.paid_at::date<=$3 ORDER BY pay.id","ms":4.490545999999995,"rows":4}
+{"sql":"SELECT pr.* FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id JOIN projects p ON p.id=c.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY pr.id","ms":17.38813200000004,"rows":248}
+{"sql":"SELECT * FROM departments WHERE tenant_id=$1 ORDER BY id","ms":2.3381369999999606,"rows":4}
+{"sql":"SELECT id,action,resource_type,resource_id,created_at FROM audit_log WHERE tenant_id=$2\n      AND (context->>'project_id'=$1::integer::text OR (resource_type='project' AND resource_id=$1::integer)) AND resource_type=ANY($3::text[])\n      AND created_at >= $4::date AND created_at <= $5::timestamptz ORDER BY created_at,id","ms":4.685271999999941,"rows":0}
+{"sql":"SELECT dr.id,dr.notes,dr.report_date FROM daily_reports dr JOIN projects p ON p.id=dr.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.notes IS NOT NULL ORDER BY dr.report_date DESC,dr.id DESC LIMIT 12","ms":1.8478920000000016,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.7031609999994544,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":3.139411000000109,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.2374140000010811,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.5842090000005555,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.0717060000006313,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.8023430000012013,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.9797520000010991,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.9306400000004942,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.3615009999994072,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.531795000000784,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.0876619999999093,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.3536179999991873,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.2927460000009887,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.1285589999988588,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.9263800000007905,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.9059889999989537,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.570489000001544,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.456756999999925,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.8003289999996923,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.6987349999999424,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.2238970000016707,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.6257000000005064,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.4163159999989148,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.8312489999989339,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.6024470000011206,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.096771999998964,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.5944440000002942,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.3512659999996686,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.1430070000005799,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.4550970000000234,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.20247400000153,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.0871040000001813,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.020847000001595,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.2402170000004844,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.1909340000001976,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.8659179999995104,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.0541290000001027,"rows":1}
+{"sql":"SELECT set_config('app.current_tenant',$1,true)","ms":0.8331670000006852,"rows":1}
+{"sql":"SELECT * FROM projects WHERE id=$1 AND tenant_id=$2","ms":1.1358980000004522,"rows":1}
+{"sql":"SELECT * FROM project_metric_policies WHERE project_id=$1 AND tenant_id=$2","ms":1.347669999999198,"rows":0}
+{"sql":"SELECT t.* FROM construction_schedule_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":23.008773999999903,"rows":864}
+{"sql":"SELECT t.* FROM work_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":21.54184300000088,"rows":864}
+{"sql":"SELECT * FROM activity_metric_inputs WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":1.7794180000000779,"rows":0}
+{"sql":"SELECT t.* FROM schedule_links t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":1.7206420000002254,"rows":0}
+{"sql":"SELECT id,holiday_date FROM site_holidays WHERE tenant_id IS NULL OR tenant_id=$1 ORDER BY id","ms":1.458840000001146,"rows":20}
+{"sql":"SELECT dw.*,dr.report_date FROM daily_work_items dw JOIN daily_reports dr ON dr.id=dw.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.status IN ('SUBMITTED','REVIEW','APPROVED') ORDER BY dr.report_date,dw.id","ms":5.1396590000003926,"rows":0}
+{"sql":"SELECT dm.*,dr.project_id,dr.report_date::text AS report_date FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 ORDER BY dr.report_date,dm.id","ms":3.7120209999993676,"rows":0}
+{"sql":"SELECT * FROM manpower_plans WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":1.5907270000006974,"rows":0}
+{"sql":"SELECT * FROM issues WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":1.4531420000002981,"rows":0}
+{"sql":"SELECT t.* FROM shop_drawings t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":6.298369000000093,"rows":200}
+{"sql":"SELECT t.* FROM materials t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":4.121219000000565,"rows":203}
+{"sql":"SELECT t.* FROM contracts t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":5.218188000000737,"rows":77}
+{"sql":"SELECT pay.* FROM payments pay JOIN projects p ON p.id=pay.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND pay.status='PAID' AND pay.paid_at::date<=$3 ORDER BY pay.id","ms":2.0342710000004445,"rows":4}
+{"sql":"SELECT pr.* FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id JOIN projects p ON p.id=c.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY pr.id","ms":16.652114000000438,"rows":248}
+{"sql":"SELECT * FROM departments WHERE tenant_id=$1 ORDER BY id","ms":1.8581500000000233,"rows":4}
+{"sql":"SELECT id,action,resource_type,resource_id,created_at FROM audit_log WHERE tenant_id=$2\n      AND (context->>'project_id'=$1::integer::text OR (resource_type='project' AND resource_id=$1::integer)) AND resource_type=ANY($3::text[])\n      AND created_at >= $4::date AND created_at <= $5::timestamptz ORDER BY created_at,id","ms":2.4163950000001932,"rows":0}
+{"sql":"SELECT dr.id,dr.notes,dr.report_date FROM daily_reports dr JOIN projects p ON p.id=dr.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.notes IS NOT NULL ORDER BY dr.report_date DESC,dr.id DESC LIMIT 12","ms":1.6540529999983846,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.9868459999997867,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7786009999999806,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.8818439999995462,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5825550000008661,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5678250000000844,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5880190000007133,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5779479999982868,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5414049999999406,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.7097219999996014,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5178780000005645,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5770909999992,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5499839999993128,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6309650000002875,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.7024840000012773,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.6770400000004884,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5726500000000669,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.6452740000004269,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5334440000005998,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.6401980000009644,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5129249999990861,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.8077210000010382,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5657570000003034,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.6089530000008381,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.5045219999992696,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.8324700000011944,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.5293209999999817,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.5189549999995506,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.4852369999989605,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.5647630000003119,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.4468509999987873,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.47688799999923503,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.6936430000005203,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.744803999999931,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":0.6521890000003623,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":0.6150150000012218,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":0.8354049999998097,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":0.6120670000000246,"rows":1}
+{"sql":"SELECT set_config('app.current_tenant',$1,true)","ms":0.4536420000004,"rows":1}
+{"sql":"SELECT * FROM projects WHERE id=$1 AND tenant_id=$2","ms":0.6758010000012291,"rows":1}
+{"sql":"SELECT * FROM project_metric_policies WHERE project_id=$1 AND tenant_id=$2","ms":0.559690000000046,"rows":0}
+{"sql":"SELECT t.* FROM construction_schedule_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":10.738922000000457,"rows":864}
+{"sql":"SELECT t.* FROM work_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":9.827045999998518,"rows":864}
+{"sql":"SELECT * FROM activity_metric_inputs WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":2.2414049999988492,"rows":0}
+{"sql":"SELECT t.* FROM schedule_links t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":1.0429039999999077,"rows":0}
+{"sql":"SELECT id,holiday_date FROM site_holidays WHERE tenant_id IS NULL OR tenant_id=$1 ORDER BY id","ms":0.7029729999994743,"rows":20}
+{"sql":"SELECT dw.*,dr.report_date FROM daily_work_items dw JOIN daily_reports dr ON dr.id=dw.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.status IN ('SUBMITTED','REVIEW','APPROVED') ORDER BY dr.report_date,dw.id","ms":1.5448730000007345,"rows":0}
+{"sql":"SELECT dm.*,dr.project_id,dr.report_date::text AS report_date FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 ORDER BY dr.report_date,dm.id","ms":1.4756209999995917,"rows":0}
+{"sql":"SELECT * FROM manpower_plans WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":0.6223689999987982,"rows":0}
+{"sql":"SELECT * FROM issues WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":0.6261460000005172,"rows":0}
+{"sql":"SELECT t.* FROM shop_drawings t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":2.2634539999999106,"rows":200}
+{"sql":"SELECT t.* FROM materials t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":2.1891340000001946,"rows":203}
+{"sql":"SELECT t.* FROM contracts t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":1.116837999999916,"rows":77}
+{"sql":"SELECT pay.* FROM payments pay JOIN projects p ON p.id=pay.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND pay.status='PAID' AND pay.paid_at::date<=$3 ORDER BY pay.id","ms":1.0897989999994024,"rows":4}
+{"sql":"SELECT pr.* FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id JOIN projects p ON p.id=c.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY pr.id","ms":6.595241999999416,"rows":248}
+{"sql":"SELECT * FROM departments WHERE tenant_id=$1 ORDER BY id","ms":0.5573910000002797,"rows":4}
+{"sql":"SELECT id,action,resource_type,resource_id,created_at FROM audit_log WHERE tenant_id=$2\n      AND (context->>'project_id'=$1::integer::text OR (resource_type='project' AND resource_id=$1::integer)) AND resource_type=ANY($3::text[])\n      AND created_at >= $4::date AND created_at <= $5::timestamptz ORDER BY created_at,id","ms":0.5403360000000248,"rows":0}
+{"sql":"SELECT dr.id,dr.notes,dr.report_date FROM daily_reports dr JOIN projects p ON p.id=dr.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.notes IS NOT NULL ORDER BY dr.report_date DESC,dr.id DESC LIMIT 12","ms":0.6321619999998802,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.682239000001573,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.461028999998234,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":3.7842319999981555,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":21.292569000001095,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":6.661642999999458,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":8.537077999997564,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":5.998659000000771,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":16.802064999999857,"rows":1}
+{"sql":"SELECT * FROM projects WHERE tenant_id = $1 AND status != 'CLOSED' ORDER BY id","ms":14.35326200000054,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":16.77443200000198,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":8.056016000002273,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":47.408115000002,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":47.384194999998726,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.2551750000020547,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":8.98820799999885,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":10.941925000002811,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":3.0003709999982675,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":5.135768000000098,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":2.0375459999995655,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":9.589324000000488,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.579752000001463,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":25.678549000000203,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":31.338621999999305,"rows":1}
+{"sql":"SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = 'id' LIMIT 1","ms":28.588089000000764,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.650143000002572,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":5.417928999999276,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.3439799999978277,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":8.4926979999982,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":3.164504999997007,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":17.311663000000408,"rows":0}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":2.2826329999988957,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":2.2670299999990675,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":3.7798640000000887,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":31.038024999998015,"rows":0}
+{"sql":"SELECT zone_id, COUNT(*) as count FROM materials WHERE project_id = $1 GROUP BY zone_id ORDER BY count DESC","ms":22.276881000001595,"rows":14}
+{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 LIMIT 1","ms":50.108529000001,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 LIMIT 1","ms":39.57602400000178,"rows":1}
+{"sql":"SELECT csi.*, z.code AS zone_code, wi.code AS work_item_code FROM construction_schedule_items csi\n         LEFT JOIN zones z ON z.id = csi.zone_id\n         LEFT JOIN work_items wi ON wi.id = csi.work_item_id\n         WHERE csi.project_id = $1 ORDER BY csi.plan_start_date LIMIT $2","ms":82.61586700000043,"rows":864}
+{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 AND status = 'APPROVED' LIMIT 1","ms":84.4176320000006,"rows":1}
+{"sql":"SELECT sd.*, z.code AS zone_code, wi.code AS work_item_code FROM shop_drawings sd\n         LEFT JOIN zones z ON z.id = sd.zone_id\n         LEFT JOIN work_items wi ON wi.id = sd.work_item_id\n         WHERE sd.project_id = $1 ORDER BY sd.id DESC LIMIT $2","ms":86.80108800000016,"rows":200}
+{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 LIMIT 1","ms":44.025376000001415,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 AND status IN ('APPROVED', 'CLOSED') LIMIT 1","ms":72.61152200000288,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 AND procurement_status IN ('DELIVERED', 'ACCEPTED') LIMIT 1","ms":15.496718999998848,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 LIMIT 1","ms":15.664008000003378,"rows":1}
+{"sql":"SELECT m.*, z.code AS zone_code, wi.code AS work_item_code FROM materials m\n         LEFT JOIN zones z ON z.id = m.zone_id\n         LEFT JOIN work_items wi ON wi.id = m.work_item_id\n         WHERE m.project_id = $1 ORDER BY m.id LIMIT $2","ms":72.65593699999954,"rows":203}
+{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 AND (COALESCE(progress_pct, 0) >= 1 OR status = $2) LIMIT 1","ms":14.511175999999978,"rows":1}
+{"sql":"SELECT * FROM payments WHERE project_id = $1 ORDER BY id DESC","ms":29.289802999999665,"rows":4}
+{"sql":"SELECT pr.*, i.contract_id, c.contract_no FROM payment_requests pr\n         JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n         WHERE c.project_id = $1 ORDER BY pr.due_date ASC LIMIT $2","ms":95.29866000000038,"rows":200}
+{"sql":"SELECT * FROM pillar_gate_configs WHERE tenant_id = $1 AND project_id IN (0, $2)","ms":10.688876000000164,"rows":0}
+{"sql":"SELECT COUNT(*) AS c FROM daily_reports WHERE project_id = $1 AND report_date >= CURRENT_DATE - INTERVAL '7 days' LIMIT 1","ms":13.196990000000369,"rows":1}
+{"sql":"SELECT COALESCE(SUM(dm.headcount), 0) AS c FROM daily_manpower dm\n       JOIN daily_reports dr ON dr.id = dm.daily_report_id\n       WHERE dr.project_id = $1 AND dr.report_date >= CURRENT_DATE - INTERVAL '7 days'\n         AND COALESCE(dm.kind, 'labor') = 'labor' LIMIT 1","ms":13.897945000000618,"rows":1}
+{"sql":"SELECT planned_submit_date, actual_submit_date FROM shop_drawings WHERE project_id = $1","ms":4.331932000000961,"rows":200}
+{"sql":"SELECT due_date, paid_at, paid_amount, amount FROM payments WHERE project_id = $1","ms":11.350647999999637,"rows":4}
+{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 AND status = 'APPROVED' LIMIT 1","ms":11.88025899999775,"rows":1}
+{"sql":"SELECT submitted_date, approved_date FROM material_submittals WHERE project_id = $1","ms":15.26682499999879,"rows":0}
+{"sql":"SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = $1 LIMIT 1","ms":12.026982999999746,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 LIMIT 1","ms":16.792202000000543,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 LIMIT 1","ms":6.705990000002203,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 LIMIT 1","ms":6.337545000002137,"rows":1}
+{"sql":"SELECT plan_end_date, actual_end_date, progress_pct, status FROM construction_schedule_items WHERE project_id = $1","ms":32.35792500000025,"rows":864}
+{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 AND (COALESCE(progress_pct, 0) >= 1 OR status = $2) LIMIT 1","ms":20.094584999998915,"rows":1}
+{"sql":"SELECT COALESCE(SUM(dm.headcount), 0) AS c FROM daily_manpower dm\n       JOIN daily_reports dr ON dr.id = dm.daily_report_id\n       WHERE dr.project_id = $1 AND dr.report_date >= CURRENT_DATE - INTERVAL '7 days'\n         AND COALESCE(dm.kind, 'labor') = 'labor' LIMIT 1","ms":16.629649999998946,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM materials WHERE project_id = $1 AND procurement_status IN ('DELIVERED', 'ACCEPTED') LIMIT 1","ms":5.571147999999084,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = $1 LIMIT 1","ms":12.115681000002951,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = $1 AND status IN ('APPROVED', 'CLOSED') LIMIT 1","ms":29.564398999998957,"rows":1}
+{"sql":"SELECT * FROM health_thresholds WHERE tenant_id = $1 AND project_id IN (0, $2)","ms":3.373232999998436,"rows":0}
+{"sql":"SELECT COUNT(*) AS c FROM daily_reports WHERE project_id = $1 AND report_date >= CURRENT_DATE - INTERVAL '7 days' LIMIT 1","ms":25.752730999996857,"rows":1}
+{"sql":"SELECT * FROM manpower_plans WHERE project_id=$1 ORDER BY week_start,id","ms":5.014329000001453,"rows":0}
+{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 LIMIT 1","ms":27.425798000000214,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 AND pr.status = 'PAID' LIMIT 1","ms":69.50385900000038,"rows":1}
+{"sql":"SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2","ms":5.1260480000019015,"rows":0}
+{"sql":"SELECT status, COUNT(*) AS c FROM qa_inspections WHERE project_id = $1 GROUP BY status","ms":6.025102999999945,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":13.84552099999928,"rows":1}
+{"sql":"SELECT plan, feature_flags FROM tenants WHERE id = $1 LIMIT 1","ms":14.843349999999191,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":6.995345999999699,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":8.261873999999807,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 AND pr.status = 'PAID' LIMIT 1","ms":39.186493000001065,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":12.242967999998655,"rows":1}
+{"sql":"SELECT * FROM projects WHERE tenant_id = $1 AND status != 'CLOSED' ORDER BY id","ms":13.229298000002018,"rows":1}
+{"sql":"SELECT dm.*,dr.project_id,dr.report_date::text AS report_date,\n    date_trunc('week',dr.report_date)::date::text AS week_start\n    FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id WHERE dr.project_id=$1 ORDER BY dr.report_date,dm.id","ms":18.15795900000012,"rows":0}
+{"sql":"SELECT COUNT(*) AS c FROM materials\n       WHERE project_id = $1 AND procurement_status NOT IN ('DELIVERED', 'ACCEPTED') AND COALESCE(expected_delivery_at, created_at::date) < CURRENT_DATE - INTERVAL '30 days' LIMIT 1","ms":7.22933600000033,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":14.224750999997923,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":2.394983999998658,"rows":0}
+{"sql":"SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 AND pr.status != 'PAID'\n         AND pr.due_date IS NOT NULL AND pr.due_date < CURRENT_DATE LIMIT 1","ms":22.19079899999997,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":17.465620999999373,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.5283439999984694,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":19.70069499999954,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.2044389999973646,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":7.829216999998607,"rows":1}
+{"sql":"SELECT * FROM projects WHERE tenant_id = $1 AND status != 'CLOSED' ORDER BY id","ms":7.823496000000887,"rows":1}
+{"sql":"SELECT COUNT(*) AS c FROM construction_schedule_items\n     WHERE project_id = $1 AND COALESCE(progress_pct, 0) < 1\n       AND plan_end_date IS NOT NULL AND plan_end_date < CURRENT_DATE LIMIT 1","ms":33.68214599999919,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.6485299999985727,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":3.969636999998329,"rows":1}
+{"sql":"SELECT wi.id AS work_item_id, wi.code, wi.name_vi,\n            COUNT(DISTINCT sd.id) AS shop_total,\n            COUNT(DISTINCT sd.id) FILTER (WHERE sd.status = 'APPROVED') AS shop_approved,\n            COUNT(DISTINCT ms.id) AS msb_total,\n            COUNT(DISTINCT ms.id) FILTER (WHERE ms.status IN ('APPROVED', 'CLOSED')) AS msb_approved,\n            COUNT(DISTINCT m.id) AS material_total,\n            COUNT(DISTINCT m.id) FILTER (WHERE m.procurement_status IN ('DELIVERED', 'ACCEPTED')) AS material_arrived,\n            COUNT(DISTINCT csi.id) AS schedule_total,\n            COUNT(DISTINCT csi.id) FILTER (WHERE COALESCE(csi.progress_pct, 0) >= 1 OR csi.status = 'DONE') AS schedule_done,\n            COUNT(DISTINCT pri.id) AS pr_total,\n            COUNT(DISTINCT pri.id) FILTER (WHERE pr.status = 'PAID') AS pr_paid\n     FROM work_items wi\n     LEFT JOIN construction_schedule_items csi ON csi.work_item_id = wi.id\n     LEFT JOIN shop_drawings sd ON sd.work_item_id = wi.id\n     LEFT JOIN material_submittals ms ON ms.work_item_id = wi.id\n     LEFT JOIN materials m ON m.work_item_id = wi.id\n     LEFT JOIN payment_request_items pri ON pri.work_item_id = wi.id\n     LEFT JOIN payment_requests pr ON pr.id = pri.payment_request_id\n     WHERE wi.project_id = $1 \n     GROUP BY wi.id, wi.code, wi.name_vi\n     ORDER BY wi.code, wi.id\n     LIMIT 500","ms":143.48503500000152,"rows":500}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":124.56611100000009,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":8.795883999999205,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":9.330369999999675,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":2.8698920000024373,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":4.940695000001142,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.2110499999980675,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":15.079459000000497,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":2.2362729999986186,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.5823049999999057,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.07658900000024,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":2.20534200000111,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":3.7420970000021043,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.6842619999988528,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.041336999998748,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.7519479999973555,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":4.272686000000249,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":11.263793000001897,"rows":0}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.7615719999994326,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.8131390000016836,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":2.020324000000983,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":1.2075909999985015,"rows":0}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.9489439999997558,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.9714579999999842,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":5.1167050000003655,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":1.6602050000001327,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":1.6486559999975725,"rows":1}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":14.300770999998349,"rows":1}
+{"sql":"SELECT * FROM audit_log WHERE 1=1 AND context->>'project_id' = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3","ms":10.414687000000413,"rows":0}
+{"sql":"SELECT count(*)::int AS total FROM audit_log WHERE 1=1 AND context->>'project_id' = $1","ms":1.8682709999993676,"rows":1}
+{"sql":"SELECT role, is_ceo FROM users WHERE id = $1 LIMIT 1","ms":13.78691500000059,"rows":1}
+{"sql":"SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1","ms":3.019360999998753,"rows":0}
+{"sql":"SELECT * FROM users WHERE id = $1 LIMIT 1","ms":6.806275000002643,"rows":1}
+{"sql":"SELECT id, tenant_id, pm_user_id FROM projects WHERE id = $1 LIMIT 1","ms":1.717713999998523,"rows":1}
+{"sql":"SELECT set_config('app.current_tenant',$1,true)","ms":6.421654999998282,"rows":1}
+{"sql":"SELECT * FROM projects WHERE id=$1 AND tenant_id=$2","ms":10.698915000000852,"rows":1}
+{"sql":"SELECT * FROM project_metric_policies WHERE project_id=$1 AND tenant_id=$2","ms":3.1361759999999776,"rows":0}
+{"sql":"SELECT t.* FROM construction_schedule_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":33.53634299999976,"rows":864}
+{"sql":"SELECT t.* FROM work_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":32.9319660000001,"rows":864}
+{"sql":"SELECT * FROM activity_metric_inputs WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":3.8870329999990645,"rows":0}
+{"sql":"SELECT t.* FROM schedule_links t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":4.370962000000873,"rows":0}
+{"sql":"SELECT id,holiday_date FROM site_holidays WHERE tenant_id IS NULL OR tenant_id=$1 ORDER BY id","ms":2.5158620000001974,"rows":20}
+{"sql":"SELECT dw.*,dr.report_date FROM daily_work_items dw JOIN daily_reports dr ON dr.id=dw.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.status IN ('SUBMITTED','REVIEW','APPROVED') ORDER BY dr.report_date,dw.id","ms":10.24415399999998,"rows":0}
+{"sql":"SELECT dm.*,dr.project_id,dr.report_date::text AS report_date FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id JOIN projects p ON p.id=dr.project_id\n      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 ORDER BY dr.report_date,dm.id","ms":7.6159220000008645,"rows":0}
+{"sql":"SELECT * FROM manpower_plans WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":2.873342999999295,"rows":0}
+{"sql":"SELECT * FROM issues WHERE project_id=$1 AND tenant_id=$2 ORDER BY id","ms":5.104527999999846,"rows":0}
+{"sql":"SELECT t.* FROM shop_drawings t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":10.227858999998716,"rows":200}
+{"sql":"SELECT t.* FROM materials t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":6.427829000000202,"rows":203}
+{"sql":"SELECT t.* FROM contracts t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id","ms":4.445501999998669,"rows":77}
+{"sql":"SELECT pay.* FROM payments pay JOIN projects p ON p.id=pay.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND pay.status='PAID' AND pay.paid_at::date<=$3 ORDER BY pay.id","ms":6.078843999999663,"rows":4}
+{"sql":"SELECT pr.* FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id JOIN projects p ON p.id=c.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY pr.id","ms":41.26222599999892,"rows":248}
+{"sql":"SELECT * FROM departments WHERE tenant_id=$1 ORDER BY id","ms":4.095410000001721,"rows":4}
+{"sql":"SELECT id,action,resource_type,resource_id,created_at FROM audit_log WHERE tenant_id=$2\n      AND (context->>'project_id'=$1::integer::text OR (resource_type='project' AND resource_id=$1::integer)) AND resource_type=ANY($3::text[])\n      AND created_at >= $4::date AND created_at <= $5::timestamptz ORDER BY created_at,id","ms":6.502219999998488,"rows":0}
+{"sql":"SELECT dr.id,dr.notes,dr.report_date FROM daily_reports dr JOIN projects p ON p.id=dr.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.notes IS NOT NULL ORDER BY dr.report_date DESC,dr.id DESC LIMIT 12","ms":3.9280020000005607,"rows":0}

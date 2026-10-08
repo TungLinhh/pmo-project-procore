@@ -11,13 +11,18 @@
 //
 // Tuần tự là bắt buộc: các bài dùng chung một database demo, chạy song song sẽ
 // đụng dữ liệu của nhau và làm hỏng đúng những bài đang kiểm.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawn, execSync, execFileSync } from 'node:child_process';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { randomUUID } from 'node:crypto';
 
 const E2E = 'tests/e2e';
 const ROOT = process.cwd();
-const SHARED_BASE = 'http://127.0.0.1:3000';
+const SHARED_PORT = Number(process.env.E2E_PORT || 3000);
+const SHARED_BASE = `http://127.0.0.1:${SHARED_PORT}`;
+process.env.E2E_RUN_ID = randomUUID();
+process.env.UPLOADS_DIR ||= join(ROOT, 'backend/uploads');
+let sharedPid = null;
 const ALL = readdirSync(E2E).filter((f) => f.endsWith('.mjs'));
 
 // Không phải bài kiểm.
@@ -83,7 +88,7 @@ const NEEDS_EXTERNAL = {
 // Gọi nhà cung cấp AI **thật**: đúng và chậm (>240s) và tốn phí, nên không chạy mặc định.
 // Chạy: `RUN_AI=1 node scripts/run-all-e2e.mjs`. Cần `OPENROUTER_API_KEY` trong môi
 // trường chạy bộ (nạp từ `backend/.env` nếu cần).
-const RUN_AI = ['demo-real-ai.mjs', 'ai-srs-evaluation.mjs'];
+const RUN_AI = ['demo-real-ai.mjs', 'ai-srs-evaluation.mjs', 'ai-live-openrouter.mjs'];
 
 // ── Sổ S&P mẫu cho `step1-05` / `step1-06` ──────────────────────────────────────
 // Sinh **một lần** rồi tái dùng cho mọi bài. Không có sổ S&P của khách hàng trên máy này
@@ -102,7 +107,7 @@ const SP_ENV = (() => {
   const out = join(ROOT, 'data/samples/sp-ap-from-demo.xlsx');
   try {
     execFileSync('node', [join(ROOT, 'scripts/build-sp-ap-sample.mjs'), out], {
-      cwd: ROOT, stdio: 'ignore', timeout: 120000, env: { ...process.env, DATABASE_URL: '' },
+      cwd: ROOT, stdio: 'ignore', timeout: 120000, env: { ...process.env },
     });
     return { SP_FILE: out };
   } catch {
@@ -127,7 +132,9 @@ function run(file, envOverride = {}) {
     // trong `NEEDS_EXTERNAL` và không bị ảnh hưởng.
     const child = spawn('node', [join(E2E, file)], {
       env: {
-        ...process.env, LOGIN_RATE_MAX: '1000', ...SHARED_SERVER_ENV, ...envOverride, ...SP_ENV,
+        ...process.env, LOGIN_RATE_MAX: '1000', ...SHARED_SERVER_ENV,
+        ...(!process.env.BASE_URL && !/\bspawn\s*\(/.test(readFileSync(join(E2E, file), 'utf8')) ? { BASE_URL: SHARED_BASE } : {}),
+        ...envOverride, ...SP_ENV,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -138,7 +145,10 @@ function run(file, envOverride = {}) {
     const timer = setTimeout(() => child.kill('SIGKILL'), perTestMs);
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      sweepStrayServers();
+      if (!['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants'].includes(filter)) sweepStrayServers();
+      const logDir = process.env.E2E_LOG_DIR || '/tmp/pmo-e2e-details';
+      mkdirSync(logDir, { recursive: true });
+      writeFileSync(join(logDir, file + '.log'), out);
       resolve({ code, signal, out, ms: Date.now() - started });
     });
   });
@@ -153,17 +163,16 @@ function run(file, envOverride = {}) {
 // token TTL 24h và đỏ "expired access → 401" — trông như lỗi sản phẩm nhưng hoàn toàn
 // là hạ tầng của bộ chạy. Giữ `:3000` vì đó là server dùng chung cho bài không tự spawn.
 function sweepStrayServers() {
-  try {
-    const pids = execSync("pgrep -f 'node .*backend/src/index.js' || true", { encoding: 'utf8' })
-      .split('\n').map((x) => x.trim()).filter(Boolean);
-    for (const pid of pids) {
-      if (String(pid) === String(process.pid)) continue;
-      let env = '';
-      try { env = readFileSync(`/proc/${pid}/environ`, 'utf8'); } catch { continue; }
-      const port = (env.match(/(?:\0|\n)PORT=(\d+)/) || [])[1];
-      if (port && port !== '3000') { try { process.kill(Number(pid), 'SIGKILL'); } catch { /* đã chết */ } }
-    }
-  } catch { /* pgrep không có sẵn: bỏ qua, không chặn bộ chạy */ }
+  // Only this run's descendants can be swept. Other chats and the normal app stay running.
+  for (const pid of readdirSync('/proc').filter(p => /^\d+$/.test(p))) {
+    if (Number(pid) === process.pid || Number(pid) === sharedPid) continue;
+    try {
+      const env = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0');
+      if (!env.includes(`E2E_RUN_ID=${process.env.E2E_RUN_ID}`)) continue;
+      const args = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+      if (args.some(arg => /(?:^|\/)src\/index\.js$/.test(arg))) process.kill(Number(pid), 'SIGKILL');
+    } catch { /* process exited between enumeration and read */ }
+  }
 }
 
 // Khởi động **server dùng chung** (`:3000`) do chính bộ chạy quản lý.
@@ -182,8 +191,8 @@ function startSharedServer() {
   const child = spawn('node', ['src/index.js'], {
     cwd: join(ROOT, 'backend'),
     env: (() => {
-      const e = { ...process.env, PORT: '3000', LOGIN_RATE_MAX: '1000', ...SHARED_SERVER_ENV };
-      delete e.DATABASE_URL;
+      const e = { ...process.env, PORT: String(SHARED_PORT), LOGIN_RATE_MAX: '1000', ...SHARED_SERVER_ENV };
+      // Preserve explicit scratch database routing; APP_DB_* selects the request role.
       delete e.AI_MOCK;
       // `ai-srs-evaluation.mjs` gọi `/api/ai/ask` trên **server dùng chung**, nên key
       // phải nằm trong env của server (bài không tự nạp). Nạp từ `backend/.env` khi
@@ -197,8 +206,11 @@ function startSharedServer() {
       }
       return e;
     })(),
-    stdio: ['ignore', 'ignore', 'ignore'],
+    stdio: ['ignore', 'ignore', 'pipe'],
   });
+  child.stderr.on('data', data => process.stderr.write(data));
+  child.on('exit', code => { if (code) console.error(`Shared E2E server exited (${code})`); });
+  sharedPid = child.pid;
   process.on('exit', () => { try { child.kill('SIGKILL'); } catch { /* đã chết */ } });
   return child;
 }
@@ -223,11 +235,13 @@ let pass = 0; let fail = 0; let skip = 0;
 //
 // `BASE_URL` do người chạy đặt thì bộ chạy **không** tự bật server — khi đó người chạy
 // tự chịu trách nhiệm cấu hình, và bộ chạy nhắc lại bẫy `LOGIN_RATE_MAX` cho rõ.
-if (process.env.BASE_URL) {
+if (['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants'].includes(filter)) {
+  console.log('  Phase control suite isolates tests; shared/demo server is untouched.');
+} else if (process.env.BASE_URL) {
   console.log('  ! BASE_URL được đặt — bộ chạy không tự bật server dùng chung.');
   console.log('    Server phải có LOGIN_RATE_MAX=1000, nếu không sẽ dính 429 và bài đỏ toàn 401.');
 } else {
-  try { execSync('fuser -k 3000/tcp 2>/dev/null || true', { stdio: 'ignore' }); } catch { /* không có fuser */ }
+  // Never kill an unknown process to acquire a port. The child reports bind failures.
   startSharedServer();
   if (!(await waitForServer())) {
     console.log('  ✗ server dùng chung :3000 không lên trong 45s — dừng bộ chạy.');
@@ -236,7 +250,7 @@ if (process.env.BASE_URL) {
 }
 
 // Bước 1: các bài đo, chạy một mình, **trước** khi bộ còn lại làm tải hệ thống.
-for (const file of ALL.filter((f) => RUN_ALONE.includes(f))) {
+for (const file of ALL.filter((f) => RUN_ALONE.includes(f) && (!filter || f.includes(filter)))) {
   if (NOT_A_TEST.has(file)) continue;
   process.stdout.write(`  … ${file} (chạy một mình)`);
   const r = await run(file);
@@ -275,7 +289,7 @@ for (const file of ALL) {
 }
 
 // Bước 3: nhóm chạy cuối, với hạn mức đăng nhập mặc định.
-for (const file of ALL.filter((f) => RUN_LAST.includes(f))) {
+for (const file of ALL.filter((f) => RUN_LAST.includes(f) && (!filter || f.includes(filter)))) {
   process.stdout.write(`  … ${file} (chạy cuối, hạn mức mặc định)`);
   const r = await run(file, { LOGIN_RATE_MAX: '' });
   const lines = r.out.split('\n').filter((l) => /^FAIL|Error|error:/.test(l)).slice(0, 3);
@@ -286,7 +300,9 @@ for (const file of ALL.filter((f) => RUN_LAST.includes(f))) {
   if (lines.length) for (const l of lines) console.log(`       ${l.slice(0, 140)}`);
 }
 
-writeFileSync('/tmp/opencode/e2e-all.json', JSON.stringify(report, null, 2));
+const reportPath = process.env.E2E_REPORT || '/tmp/opencode/e2e-all.json';
+mkdirSync(dirname(reportPath), { recursive: true });
+writeFileSync(reportPath, JSON.stringify(report, null, 2));
 console.log(`\n  TỔNG: ${pass} PASS · ${fail} FAIL · ${skip} bỏ qua/helper`);
 if (fail) {
   console.log('\n  BÀI ĐỎ:');

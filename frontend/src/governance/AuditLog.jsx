@@ -2,8 +2,9 @@
 // Filter: project_id, zone_id, action, resource_type, user_id, search, from/to
 // Click vào row → expand before/after JSON
 
+import ProjectHistory from '../components/ProjectHistory.jsx';
 import { useEffect, useState, Fragment } from 'react';
-import { getToken, audit as auditApi } from '../api/index.js';
+import { authorizedFetch, getToken, audit as auditApi } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { formatApiDate, parseApiDate } from '../utils/datetime.js';
 import { t, th, useLang } from '../i18n/index.js';
@@ -28,7 +29,7 @@ async function exportAudit(format, filters) {
     const params = new URLSearchParams();
     params.set('format', format);
     Object.entries(filters).forEach(([k, v]) => { if (v) params.set(k, v); });
-    const res = await fetch(`/api/audit/export?${params}`, { headers: authHeaders() });
+    const res = await authorizedFetch(`/api/audit/export?${params}`, { headers: authHeaders() });
     if (!res.ok) { toast.error(t('aud.export_failed')); return; }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
@@ -92,6 +93,7 @@ export default function AuditLog() {
 
   return (
     <div>
+      <ProjectHistory projectId={Number(filters.project_id)||null}/>
       <div className="page-header">
         <div>
           <h1>{t('aud.h1')}</h1>
@@ -164,6 +166,11 @@ export default function AuditLog() {
                   <td style={{ fontSize: 12 }}>
                     {r.context?.project_id && <span>📁 p={r.context.project_id} </span>}
                     {r.context?.zone_id && <span>· z={r.context.zone_id} </span>}
+                    {r.context?.approver != null && <div data-testid="approval-decision">
+                      <div>{t('approval.author')}: {r.context.author ?? '—'} · {t('approval.approver')}: {r.context.approver}</div>
+                      <div>{t('approval.self_approved')}: {r.context.self_approved ? t('approval.yes') : t('approval.no')}</div>
+                      <div>{t('approval.reason')}: {r.context.reason || '—'}</div>
+                    </div>}
                     {r.context?.issue_id && <span>· issue#{r.context.issue_id}</span>}
                   </td>
                   <td style={{ fontSize: 12 }}>{r.user_name} <span className="actor-role">({r.actor_role})</span></td>

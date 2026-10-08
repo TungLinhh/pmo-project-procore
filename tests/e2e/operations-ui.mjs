@@ -1,0 +1,65 @@
+// Browser acceptance for the operations console. No business writes or inference.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
+const output = process.env.OPERATIONS_SHOTS || '/tmp/pmo-operations-shots';
+mkdirSync(output, { recursive: true });
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await context.newPage();
+const errors = []; page.on('pageerror', e => errors.push(e.message));
+try {
+  const login = await (await context.request.post(`${base}/api/auth/login`, { data: { email: 'admin@hbg.com', password: 'admin123' } })).json();
+  assert.ok(login.token, 'admin login');
+  await context.addInitScript(j => {
+    localStorage.setItem('pmo_token', j.token); localStorage.setItem('pmo_user', JSON.stringify(j.user));
+    if (j.refresh_token) localStorage.setItem('pmo_refresh', j.refresh_token);
+    localStorage.setItem('pmo_lang', 'en');
+  }, login);
+  const projects = await (await context.request.get(`${base}/api/projects`, { headers: { Authorization: `Bearer ${login.token}` } })).json();
+  const project = projects.find(p => p.code === 'BTE-WP4-HBC') || projects[0];
+  assert.ok(project);
+  for (const route of ['hq', 'hq/attention', 'hq/progress', 'hq/shop', 'hq/materials', 'hq/manpower', 'hq/payment', 'hq/assistant', 'hq/ai-config']) {
+    await page.goto(`${base}/${route}?project=${project.id}`);
+    await page.waitForLoadState('networkidle');
+    assert.equal(await page.locator('h1').count(), 1, `${route} renders one title`);
+    assert.ok(await page.locator('.workspace-project [role=combobox]').inputValue(), `${route} keeps project context`);
+    assert.equal(await page.locator('[role=alert]').count(), 0, `${route} loads without errors`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} fits viewport`);
+  }
+  await page.screenshot({ path: `${output}/desktop-ai-config.png`, fullPage: true });
+  await page.goto(`${base}/hq/materials?project=${project.id}`); await page.waitForLoadState('networkidle');
+  await page.locator('.shell-menu a[href*="/hq/payment"]').click(); await page.waitForLoadState('networkidle');
+  assert.equal(new URL(page.url()).searchParams.get('project'), String(project.id), 'navigation keeps project scope');
+  await page.route('**/api/projects/*/materials*', route => route.fulfill({ status: 503, json: { error: 'Acceptance test outage' } }));
+  await page.goto(`${base}/hq/materials?project=${project.id}`); await page.waitForLoadState('networkidle');
+  await page.getByRole('alert').waitFor();
+  assert.equal(await page.locator('.kpi-strip').count(), 0, 'failed loads do not render zero KPIs');
+  await page.unroute('**/api/projects/*/materials*');
+  await page.getByRole('button', { name: 'Retry', exact: true }).click(); await page.waitForLoadState('networkidle');
+  assert.equal(await page.getByRole('alert').count(), 0, 'retry recovers materials');
+  await page.goto(`${base}/hq/assistant?project=${project.id}`); await page.waitForLoadState('networkidle');
+  await page.route('**/api/ai/ask', route => route.fulfill({ status: 503, json: { error: 'Acceptance test provider outage', code: 'AI_PROVIDER_ERROR', citations: [{ resource_type: 'schedule_item', resource_id: 12, project_id: project.id }] } }));
+  await page.getByTestId('ai-question').fill('Which work is delayed?');
+  await page.getByTestId('ai-ask').click();
+  await page.getByText('Acceptance test provider outage', { exact: false }).waitFor();
+  assert.equal(await page.getByRole('button', { name: '#schedule_item:12' }).count(), 1, 'AI error retains retrieved source');
+  await page.screenshot({ path: `${output}/desktop-assistant-error.png`, fullPage: true });
+  await page.unroute('**/api/ai/ask');
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const route of ['hq', 'hq/payment', 'hq/assistant', 'field/home', 'field/daily-progress']) {
+    await page.goto(`${base}/${route}?project=${project.id}`); await page.waitForLoadState('networkidle');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} fits phone`);
+  }
+  await page.screenshot({ path: `${output}/mobile-field.png`, fullPage: true });
+  await page.goto(`${base}/hq?project=${project.id}`); await page.waitForLoadState('networkidle');
+  await page.screenshot({ path: `${output}/mobile-control.png`, fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: `${output}/desktop-control.png`, fullPage: true });
+  await page.getByRole('button', { name: 'VI', exact: true }).click();
+  await page.getByRole('button', { name: 'EN', exact: true }).waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'), 'vi');
+  assert.equal(errors.length, 0, errors.join('\n'));
+  console.log(`PASS — operations routes, project context, recovery, AI sources, language switching, desktop/mobile; screenshots: ${output}`);
+} finally { await browser.close(); }

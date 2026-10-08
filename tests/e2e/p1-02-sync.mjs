@@ -20,7 +20,7 @@ try {
   const H = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
   const targetId = psql(`SELECT id FROM construction_schedule_items WHERE project_id = 1 LIMIT 1;`);
-  const orig = psql(`SELECT progress_pct FROM construction_schedule_items WHERE id = ${targetId};`);
+  const orig = psql(`SELECT COALESCE(progress_pct::text, 'NULL') FROM construction_schedule_items WHERE id = ${targetId};`);
 
   // appliable CLIENT payload, old client_timestamp (server receipt newer)
   const qid = psql(`INSERT INTO offline_sync_queue (user_id, resource_type, server_record_id, resource_json, client_timestamp, status) VALUES (${user.id}, 'construction_schedule_item', ${targetId}, '{"progress_pct": 0.5}', now() - INTERVAL '2 hours', 'PENDING') RETURNING id;`);

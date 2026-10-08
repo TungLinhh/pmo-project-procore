@@ -1,0 +1,17 @@
+{
+  "root": "/home/vutun/pmo_project_procore",
+  "results": [
+    {
+      "id": "metric-routing-reserves-fallback-without-retrying-slow-primary",
+      "status": "PASS"
+    },
+    {
+      "id": "metric-json-disables-only-optional-reasoning-and-uses-supported-json-mode",
+      "status": "PASS"
+    },
+    {
+      "id": "numeric-prompts-exclude-irrelevant-narrative-excerpts",
+      "status": "PASS"
+    }
+  ]
+}

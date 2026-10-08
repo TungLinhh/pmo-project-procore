@@ -1,0 +1,15 @@
+{
+  "dataset": "SYNTHETIC_SCRATCH",
+  "oracle_signature": "a561496afb02f85d34583b4c249275aca1fa5f40a4f5cf4b7db08891983448f7",
+  "source_sha256": {
+    "backend/drizzle/9999az_phase2_history.sql": "fcac1f0e5499e33ac01ac32bd1a1d83b95a0e60d6ecf6b4b78ccf83d9243f7d6",
+    "backend/src/lib/metrics/calculate.js": "9389a6c1c6305bb90a8136131f750893ae8f157ab4c3e737ad3339100c2b0139",
+    "backend/src/lib/metrics/service.js": "6646cab1cfbc3a1a92c48a4dbffc97e02a476789e5f0a9dbd9f83ea9321051bb",
+    "backend/src/lib/ai/metric-qa.js": "6a8efa1f95013da4bf02e5cbb3db0c4ff028f40a4c2f84743c8a621862389b72",
+    "tests/e2e/fixtures/phase1-metric-oracle.sql": "ecfc2736f1a9284452207201dda0fca1b6601c2b296d80c852be8d34207c0465"
+  },
+  "first_pass": "31/32",
+  "after_resume": "32/32",
+  "attempts": 33,
+  "resumed_case": "qa-eval-08"
+}

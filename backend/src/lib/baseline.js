@@ -1,3 +1,4 @@
+import { archiveBaseline,immutableBaselineItems } from './baseline-history.js';
 import { createHash } from 'node:crypto';
 
 const dateValue = (value) => {
@@ -130,12 +131,13 @@ export async function createBaselineVersion(client, {
     [baseline.id, version, projectId],
   );
   const planDurationDays = await refreshProjectDuration(client, projectId);
+  await archiveBaseline(client,baseline.id);
   return { baseline, fingerprint, itemCount: rows.length, planDurationDays };
 }
 
 export async function ensureCurrentBaseline(client, projectId, userId = null) {
   const existing = await getCurrentBaseline(client, projectId);
-  if (existing) return existing;
+  if (existing) {await archiveBaseline(client,existing.id,'FIRST_OBSERVED');return existing;}
   return (await createBaselineVersion(client, {
     projectId,
     userId,
@@ -143,13 +145,6 @@ export async function ensureCurrentBaseline(client, projectId, userId = null) {
   })).baseline;
 }
 
-export async function baselineItems(client, baselineId) {
-  const result = await client.query(
-    `SELECT * FROM schedule_baseline_items WHERE baseline_id = $1 ORDER BY schedule_item_id`,
-    [baselineId],
-  );
-  return result.rows;
-}
 
 export async function restoreBaseline(client, {
   projectId,
@@ -164,7 +159,7 @@ export async function restoreBaseline(client, {
       || scheduleFingerprint(currentRows) !== expectedContentHash) {
     throw httpError(409, 'Schedule changed after this scenario was applied; rollback would overwrite newer data');
   }
-  const snapshots = await baselineItems(client, baseline.id);
+  const snapshots = await immutableBaselineItems(client, baseline.id);
   for (const snapshot of snapshots) {
     await client.query(
       `UPDATE construction_schedule_items
@@ -175,24 +170,10 @@ export async function restoreBaseline(client, {
         snapshot.progress_pct, snapshot.status, baseline.id, baseline.version, snapshot.schedule_item_id, projectId],
     );
   }
-  await client.query(
-    'UPDATE schedule_baselines SET is_current = false WHERE project_id = $1 AND is_current',
-    [projectId],
-  );
-  await client.query(
-    'UPDATE schedule_baselines SET is_current = true, rolled_back_at = NULL WHERE id = $1',
-    [baseline.id],
-  );
-  await client.query(
-    'UPDATE schedule_baselines SET rolled_back_at = now() WHERE id = $1',
-    [current.id],
-  );
-  await client.query(
-    `UPDATE construction_schedule_items
-     SET baseline_id = $1, baseline_version = $2
-     WHERE project_id = $3 AND id IN (SELECT schedule_item_id FROM schedule_baseline_items WHERE baseline_id = $1)`,
-    [baseline.id, baseline.version, projectId],
-  );
-  const planDurationDays = await refreshProjectDuration(client, projectId);
-  return { restored: snapshots.length, baseline, planDurationDays, userId };
+  const replacement = await createBaselineVersion(client, {
+    projectId, userId, notes: `Restore immutable baseline ${baseline.id}; replaces ${current.id}`,
+  });
+  await client.query('UPDATE schedule_baselines SET rolled_back_at=now() WHERE id=$1',[current.id]);
+  return { restored: snapshots.length, baseline: replacement.baseline, restoredFrom: baseline.id,
+    planDurationDays: replacement.planDurationDays, userId };
 }

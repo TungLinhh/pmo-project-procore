@@ -1,0 +1,66 @@
+{
+  "label": "after-expanded",
+  "database": "pmo_phase0_123461_1791413082110",
+  "results": [
+    {
+      "id": "deadline-draft-only",
+      "status": "PASS"
+    },
+    {
+      "id": "authority-helper-no-delegation",
+      "status": "PASS"
+    },
+    {
+      "id": "stale-compression-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "self-approval-reason-required",
+      "status": "PASS"
+    },
+    {
+      "id": "self-approval-audit-fields",
+      "status": "PASS"
+    },
+    {
+      "id": "manpower-normalized-units",
+      "status": "PASS"
+    },
+    {
+      "id": "ambiguous-plan-not-converted",
+      "status": "PASS"
+    },
+    {
+      "id": "new-plan-explicit-units",
+      "status": "PASS"
+    },
+    {
+      "id": "audit-ui-decision-visible",
+      "status": "PASS"
+    },
+    {
+      "id": "deadline-approval-applies-atomically",
+      "status": "PASS"
+    },
+    {
+      "id": "stale-dependency-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "stale-holiday-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "audit-failure-rolls-back-business",
+      "status": "PASS"
+    },
+    {
+      "id": "pm-pmo-api-cannot-approve",
+      "status": "PASS"
+    },
+    {
+      "id": "concurrent-approval-writes-once",
+      "status": "PASS"
+    }
+  ]
+}

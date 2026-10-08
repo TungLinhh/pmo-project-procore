@@ -1,0 +1,323 @@
+{
+  "status": "PASS",
+  "deployment": "NOT_DEPLOYED",
+  "next_phase": "NOT_STARTED",
+  "paired_regressions": 42,
+  "pairs": [
+    {
+      "suite": "dashboard",
+      "id": "dashboard-cache-reuses-same-authorized-read",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "dashboard",
+      "id": "unallocated-activity-finance-has-no-project-citations",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "dashboard",
+      "id": "collapsed-activity-metrics-are-lazy",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "dashboard",
+      "id": "dashboard-visible-within-five-seconds",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "snapshot-four-pillars-source-revisions",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "completeness-unknown-without-invented-owner",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "append-only-source-revisions-and-unknown-actor",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "api-actor-and-decision-correlated",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "daily-child-source-parent-resolution",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "no-future-private-field-capture",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "old-snapshot-readable-after-later-schema-change",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "immutable-project_history_events-update-delete-truncate",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "immutable-project_history_snapshots-update-delete-truncate",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "immutable-qa_answer_evidence-update-delete-truncate",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "business-audit-history-snapshot-rollback-together",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "approval-decision-links-four-pillar-snapshot-and-self-reason",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "concurrent-snapshot-versions-and-single-head",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "history-pagination-and-total",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "snapshot-integrity-and-versioned-decoder",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "baseline-restore-appends-version",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "qa-answer-keeps-cited-values-and-source-revisions",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "tenant-rls-and-backup-grants",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "restricted-role-cannot-read-all-pillar-history",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "immutable-baseline-restore-ignores-mutated-live-copy",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "immutable-baseline-archive-cannot-be-rewritten",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "global-calendar-and-department-revisions-in-snapshot",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "source-truncate-cannot-bypass-journal",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "out-of-order-commits-invalidate-dashboard-cache",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "coverage-report-lists-authorized-projects",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "vi-en-history-snapshot-browser",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "daily-photo-metadata-excludes-storage-path",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "null-context-legacy-audit-is-captured",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "copy-import-captures-source-revision",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "activity-change-citations-exclude-unrelated-project-events",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "history",
+      "id": "cache-is-tenant-user-permission-and-revision-scoped",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "upgrade",
+      "id": "bootstrap-existing-data-four-pillars-and-all-projects",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "upgrade",
+      "id": "populated-backup-role-and-restored-hashes",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "upgrade",
+      "id": "coverage-api-per-authorized-project",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "live-runner",
+      "id": "rate-limit-continues-and-resume-skips-validated",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "live-runner",
+      "id": "unverified-results-cannot-pass",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "live-runner",
+      "id": "changed-oracle-cannot-resume",
+      "before": "FAIL",
+      "after": "PASS"
+    },
+    {
+      "suite": "live-runner",
+      "id": "dead-runner-lock-is-recoverable",
+      "before": "FAIL",
+      "after": "PASS"
+    }
+  ],
+  "previous": {
+    "phase0": {
+      "status": "PASS",
+      "groups": 30,
+      "database": "pmo_phase0_7909_1791432904020"
+    },
+    "phase1": {
+      "status": "PASS",
+      "groups": 59,
+      "database": "pmo_phase1_8276_1791432922222"
+    }
+  },
+  "performance": {
+    "dataset": "DEMO_SNAPSHOT_SCRATCH",
+    "activities": 864,
+    "before_visible_ms": 18586.084779,
+    "after_visible_ms": 1686.3835760000002,
+    "improvement_pct": 90.92663357532186,
+    "before_api_median_ms": 5984.972145,
+    "after_api_median_ms": 681.7007890000023,
+    "before_bytes": 114951078,
+    "after_bytes": 21535552,
+    "before_dom": 348748,
+    "after_dom": 164
+  },
+  "live": {
+    "status": "PASS",
+    "validated": 32,
+    "total": 32,
+    "causes": {},
+    "attempts": 33,
+    "first_pass": {
+      "validated": 31,
+      "total": 32,
+      "causes": {
+        "AI_TIMEOUT": 1
+      }
+    },
+    "resumed_cases": [
+      "qa-eval-08"
+    ],
+    "oracle_version": "Final Phase 2 history-aware SQL fixture; changed fixtures require a new state file"
+  },
+  "coverage": {
+    "dataset": "DEMO_SNAPSHOT_AND_SYNTHETIC_EMPTY_PROJECT_SCRATCH",
+    "full_client_data": false,
+    "projects": [
+      {
+        "project_id": 1,
+        "code": "BTE-WP4-HBC",
+        "dataset_scope": "DEMO_SNAPSHOT",
+        "completeness": "PARTIAL",
+        "certification_owner_id": null
+      },
+      {
+        "project_id": 2,
+        "code": "EMPTY-HISTORY",
+        "dataset_scope": "UNKNOWN",
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null
+      }
+    ]
+  }
+}

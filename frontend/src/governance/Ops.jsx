@@ -4,7 +4,7 @@
 /// 403 hiện toast, không tự ẩn nút để UI đơn giản.
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getToken, getUser, request, dashboard, ops, projects as projectsApi } from '../api/index.js';
+import { authorizedFetch, getToken, getUser, request, dashboard, ops, projects as projectsApi } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { t, th, useLang } from '../i18n/index.js';
 
@@ -17,7 +17,7 @@ const canRunJobs = me.role === 'admin' || !!me.is_ceo;
 
 async function timed(path) {
   const t0 = performance.now();
-  const r = await fetch('/api' + path, {
+  const r = await authorizedFetch('/api' + path, {
     headers: { Authorization: `Bearer ${getToken()}` },
   });
   await r.text();

@@ -2,7 +2,7 @@
 // Lists every file_uploads row with its classification; ambiguous/unknown rows
 // get one-click confirm that delegates to the existing wizard configure flow.
 import { useEffect, useState } from 'react';
-import { uploads, projects as apiProjects, getToken } from '../api/index.js';
+import { authorizedFetch, uploads, projects as apiProjects, getToken } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { t, th } from '../i18n/index.js';
 
@@ -11,7 +11,7 @@ function req(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
   const t = getToken();
   if (t) headers.Authorization = `Bearer ${t}`;
-  return fetch(`${BASE}${path}`, { ...opts, headers }).then(async r => {
+  return authorizedFetch(`${BASE}${path}`, { ...opts, headers }).then(async r => {
     const j = await r.json().catch(() => ({ error: r.statusText }));
     if (!r.ok) throw new Error(j.error || 'Request failed');
     return j;

@@ -47,10 +47,10 @@ Chạy server từ `backend/` để nạp `backend/.env` ở Terminal 1:
 ```bash
 cd backend
 PORT=3151 LOGIN_RATE_MAX=1000 \
-AI_REASONING_TIMEOUT_MS=120000 \
+AI_REASONING_TIMEOUT_MS=45000 \
 AI_RETRY_DELAY_MS=1500 \
 AI_MONTHLY_CAP_USD=20 \
-AI_CHAT_FALLBACK_MODEL=stealth/space-bunny-alpha \
+AI_CHAT_FALLBACK_MODEL=nvidia/nemotron-3.5-lightning:free \
 node src/index.js
 ```
 
@@ -106,6 +106,6 @@ Mock không tự suy ra corpus: phải chạy `AI_MOCK=1` server và backfill mo
 ## Cách xử lý release
 
 - Không coi `BLOCKED` là `PASS`.
-- Không tự đổi model hoặc tăng quota. Fallback `stealth/space-bunny-alpha` chỉ được dùng sau khi route chính lỗi và vẫn phải ghi nhận là provider call thật.
+- Không tự đổi model hoặc tăng quota. Fallback `nvidia/nemotron-3.5-lightning:free` chỉ được dùng sau khi route chính lỗi và vẫn phải ghi nhận là provider call thật.
 - Cấu hình provider có quota/allowance phù hợp, chạy lại cùng lệnh trên và lưu báo cáo mới.
 - Technical đã được cấp membership BTE trong seed demo. Nếu chạy trên tenant/project khác, PM phải cấp membership thật trước khi chạy lại; không bypass RBAC trong test.

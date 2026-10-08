@@ -1,0 +1,18 @@
+[
+  {
+    "id": "rate-limit-continues-and-resume-skips-validated",
+    "status": "PASS"
+  },
+  {
+    "id": "unverified-results-cannot-pass",
+    "status": "PASS"
+  },
+  {
+    "id": "changed-oracle-cannot-resume",
+    "status": "PASS"
+  },
+  {
+    "id": "dead-runner-lock-is-recoverable",
+    "status": "PASS"
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "results": [
+    {
+      "id": "migrate-only-restores-legacy-backup-sequence-grants",
+      "status": "FAIL",
+      "error": "activity_metric_inputs_id_seq\n\nfalse !== true\n"
+    }
+  ]
+}

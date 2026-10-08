@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { IfcAPI, IFCWALL, IFCSLAB, IFCCOLUMN, IFCBEAM, IFCROOF, IFCSTAIR, IFCWINDOW, IFCDOOR, IFCBUILDINGELEMENTPROXY } from 'web-ifc';
 import wasmUrl from 'web-ifc/web-ifc.wasm?url';
-import { getToken } from '../api/index.js';
+import { authorizedFetch, getToken } from '../api/index.js';
 import { t, useLang } from '../i18n/index.js';
 
 function typeList() {
@@ -42,7 +42,7 @@ export default function BimViewer() {
     (async () => {
       try {
         // 1. Model bytes (reuse the authenticated download endpoint).
-        const blob = await fetch(`/api/bim/models/${uploadId}/download`, { headers: { Authorization: `Bearer ${getToken()}` } })
+        const blob = await authorizedFetch(`/api/bim/models/${uploadId}/download`, { headers: { Authorization: `Bearer ${getToken()}` } })
           .then(r => { if (!r.ok) throw new Error(`Tải model thất bại (HTTP ${r.status})`); return r.blob(); });
         const data = new Uint8Array(await blob.arrayBuffer());
         // 2. Parse + tessellate (cap: skip models > practical limit with message).
@@ -125,7 +125,7 @@ export default function BimViewer() {
   }, [uploadId]);
 
   async function downloadOriginal() {
-    const r = await fetch(`/api/bim/models/${uploadId}/download`, { headers: { Authorization: `Bearer ${getToken()}` } });
+    const r = await authorizedFetch(`/api/bim/models/${uploadId}/download`, { headers: { Authorization: `Bearer ${getToken()}` } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const url = URL.createObjectURL(await r.blob());
     const a = document.createElement('a');

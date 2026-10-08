@@ -1,0 +1,14 @@
+[
+  {
+    "id": "bootstrap-existing-data-four-pillars-and-all-projects",
+    "status": "PASS"
+  },
+  {
+    "id": "populated-backup-role-and-restored-hashes",
+    "status": "PASS"
+  },
+  {
+    "id": "coverage-api-per-authorized-project",
+    "status": "PASS"
+  }
+]

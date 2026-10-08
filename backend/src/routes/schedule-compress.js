@@ -12,9 +12,11 @@ import { requireProjectAccess, checkProjectAccess } from '../lib/project-access.
 import { requireFeature } from '../lib/entitlements.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
-import { lockProject, readScheduleRows, scheduleFingerprint } from '../lib/baseline.js';
+import { lockProject, readScheduleRows, scheduleFingerprint, ensureCurrentBaseline, createBaselineVersion } from '../lib/baseline.js';
 import { computeCpm, compressSchedule, mapToCalendar, rowDurationDays, dateDiffDays, normalizeGaps, detectSummaryRows } from '../lib/cpm.js';
 import { errorBody } from '../lib/error-body.js';
+import { proposalFingerprint, requireFreshProposal } from '../lib/schedule-proposal.js';
+import { evaluateProposalAuthority } from '../lib/proposal-approval.js';
 
 // Lỗi mang HTTP status để handler trả đúng mã. `lib/baseline.js` có hàm cùng
 // việc nhưng không export, nên khai báo riêng ở đây thay vì sửa baseline.
@@ -237,9 +239,11 @@ router.post('/projects/:id/schedule-compress/preview', ...CAN_PROPOSE, async (re
     cleanPolicy.exclude_ids = [...new Set(policy.exclude_ids)];
   }
   try {
+    const sourceFingerprint = await proposalFingerprint(db, Number(req.params.id), req.user.tenant_id);
     const { rows, links } = await loadSchedule(req.params.id);
     if (!rows.length) return res.status(422).json({ error: 'project has no schedule items' });
     const out = await runCompression(db, req.user.tenant_id, rows, links, target_end_date, cleanPolicy);
+    out.source_fingerprint = sourceFingerprint;
     const ins = await withAudit(req, {
       // `defer` + `resource_id` trong kết quả callback: id kịch bản chỉ có sau INSERT,
       // mà `withAudit` ghi dòng audit trong **cùng** transaction nên phải chờ.
@@ -251,11 +255,12 @@ router.post('/projects/:id/schedule-compress/preview', ...CAN_PROPOSE, async (re
       context: { project_id: Number(req.params.id) },
       note: `Compression preview → ${target_end_date}: ${out.feasible ? `feasible (−${out.days_saved}d)` : 'infeasible'}`,
     }, async (client) => {
+      if (sourceFingerprint !== await proposalFingerprint(client, Number(req.params.id), req.user.tenant_id)) throw httpError(409, 'Source changed during preview');
       const r = await client.query(
         `INSERT INTO schedule_scenarios (project_id, name, target_end_date, policy, result, status, created_by)
          VALUES ($1, $2, $3, $4, $5, 'DRAFT', $6) RETURNING *`,
         [req.params.id, name || `Nén về ${target_end_date}`, target_end_date, JSON.stringify(cleanPolicy),
-         JSON.stringify({ ...out, cal: undefined, durations: undefined }), req.user.id]
+         JSON.stringify({ ...out, cal: undefined }), req.user.id]
       );
       const row = r.rows[0];
       return {
@@ -271,92 +276,57 @@ router.post('/projects/:id/schedule-compress/preview', ...CAN_PROPOSE, async (re
   }
 });
 
-// POST /api/schedule-scenarios/:id/apply — recompute live, write dates, snapshot before.
-router.post('/schedule-scenarios/:id/apply', ...CAN_APPROVE, async (req, res) => {
+// Approve the stored, fingerprint-checked draft; dates and audit commit together.
+export async function applyScheduleScenario(req, res) {
+  if (!evaluateProposalAuthority(req.user).allowed) return res.status(403).json({ error: 'CEO/Admin approval required' });
   const db = getDb();
   const sc = await db.prepare('SELECT * FROM schedule_scenarios WHERE id = ?').getAsync(req.params.id);
-  if (!sc) return res.status(404).json({ error: 'Not found' });
-  if (!(await checkProjectAccess(req.user, sc.project_id))) return res.status(404).json({ error: 'Not found' });
-  if (sc.status === 'APPLIED') return res.status(409).json({ error: 'already applied — rollback first to re-run' });
+  if (!sc || !(await checkProjectAccess(req.user, sc.project_id))) return res.status(404).json({ error: 'Not found' });
   try {
-    const { rows, links } = await loadSchedule(sc.project_id);
-    const policy = sc.policy || {};
-    const target = asDateStr(sc.target_end_date);
-    const out = await runCompression(db, req.user.tenant_id, rows, links, target, policy);
-    if (!out.feasible) {
-      return res.status(422).json({
-        error: `infeasible on current data (calendar end ${out.calendar_end} > target)`,
-        // `422` vẫn là `422` — đây không phải lỗi server, và `error`/`bottleneck` giữ
-        // nguyên cho ai đang dựa vào chúng. Chỉ thêm ngày đích dùng được để client
-        // không phải tự đoán.
-        earliest_feasible_target: out.earliest_feasible_target,
-        calendar_end: out.calendar_end,
-        bottleneck: out.bottleneck,
-        scenario_id: sc.id,
-      });
-    }
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    const changes = out.per_item.filter((p) => {
-      const cur = byId.get(p.id);
-      return cur && (cur.plan_start_date !== p.new_start || cur.plan_end_date !== p.new_end);
-    }).map((p) => {
-      const cur = byId.get(p.id);
-      return { id: p.id, name: p.name, before: { plan_start_date: cur.plan_start_date, plan_end_date: cur.plan_end_date, plan_duration_days: cur.plan_duration_days }, after: { plan_start_date: p.new_start, plan_end_date: p.new_end, plan_duration_days: out.durations[p.id] } };
-    });
     const result = await withAudit(req, {
-      action: 'APPLY', resourceType: 'schedule_scenario', resourceId: Number(sc.id),
-      context: { project_id: sc.project_id },
-      before: { status: sc.status },
-      after: { status: 'APPLIED', changed_items: changes.length, days_saved: out.days_saved },
-      fieldChanges: [{ field: 'status', from: sc.status, to: 'APPLIED' }],
-      note: `Apply compression: ${changes.length} items, −${out.days_saved}d → ${target}`,
-    }, async (client) => {
-      // Khoá project rồi khoá dòng scenario, đúng như `routes/pillar-scenarios.js`.
-      // Thiếu hai bước này thì hai CEO apply hai scenario khác nhau của cùng dự án
-      // chạy song song: cả hai đọc cùng trạng thái gốc, `applied_before` của
-      // scenario bị ghi đè bởi lần chạy sau, và rollback sau đó khôi phục snapshot
-      // cũ ⇒ **xoá mất thay đổi của scenario còn lại**, không có dấu vết audit.
-      // Test e2e chạy tuần tự nên không bao giờ thấy lỗi này.
+      defer: true, action: 'APPLY', resourceType: 'schedule_scenario', resourceId: Number(sc.id),
+      context: { project_id: sc.project_id }, note: `Approve schedule scenario #${sc.id}`,
+    }, async client => {
       await lockProject(client, sc.project_id);
-      const fresh = (await client.query(
-        'SELECT status FROM schedule_scenarios WHERE id = $1 FOR UPDATE', [sc.id]
-      )).rows[0];
-      if (!fresh) throw httpError(404, 'Not found');
-      if (fresh.status === 'APPLIED') throw httpError(409, 'already applied — rollback first to re-run');
-      for (const c of changes) {
-        await client.query(
-          `UPDATE construction_schedule_items SET plan_start_date = $1, plan_end_date = $2, plan_duration_days = $3 WHERE id = $4 AND project_id = $5`,
-          [c.after.plan_start_date, c.after.plan_end_date, c.after.plan_duration_days, c.id, sc.project_id]
-        );
+      const fresh = (await client.query('SELECT * FROM schedule_scenarios WHERE id=$1 FOR UPDATE', [sc.id])).rows[0];
+      if (!fresh || fresh.status !== 'DRAFT') throw httpError(409, 'Proposal is not DRAFT; preview again');
+      await client.query('SELECT id FROM construction_schedule_items WHERE project_id=$1 ORDER BY id FOR UPDATE', [sc.project_id]);
+      await requireFreshProposal(client, fresh, req.user.tenant_id);
+      const out = fresh.result;
+      if (!out.feasible) throw httpError(422, 'Reviewed proposal is infeasible');
+      const beforeBaseline=await ensureCurrentBaseline(client,sc.project_id,req.user.id);
+      const currentRows = (await client.query('SELECT * FROM construction_schedule_items WHERE project_id=$1 ORDER BY id', [sc.project_id])).rows;
+      const byId = new Map(currentRows.map(r => [r.id, r]));
+      const changes = [];
+      for (const item of out.per_item || []) {
+        const cur = byId.get(item.id);
+        if (!cur) throw httpError(409, 'Reviewed activity is missing');
+        const before = { plan_start_date: cur.plan_start_date && asDateStr(cur.plan_start_date), plan_end_date: cur.plan_end_date && asDateStr(cur.plan_end_date), plan_duration_days: cur.plan_duration_days };
+        const after = { plan_start_date: item.new_start, plan_end_date: item.new_end, plan_duration_days: out.durations[item.id] ?? cur.plan_duration_days };
+        if (JSON.stringify(before) === JSON.stringify(after)) continue;
+        await client.query('UPDATE construction_schedule_items SET plan_start_date=$1,plan_end_date=$2,plan_duration_days=$3 WHERE id=$4 AND project_id=$5', [after.plan_start_date,after.plan_end_date,after.plan_duration_days,item.id,sc.project_id]);
+        changes.push({id:item.id,before,after});
       }
-      // `AND status <> 'APPLIED'` chặn ghi đè trạng thái khi một request song song
-      // đã apply scenario này trước đó.
-      // Vân tay lịch **sau khi ghi**: rollback sẽ so với nó. Không có thứ này thì
-      // apply A, apply B, rồi rollback A sẽ khôi phục ảnh chụp của A đè lên thay
-      // đổi của B — mất lịch mà không có dấu vết. Đo được bằng
-      // `tests/e2e/concurrency.mjs`. Đây là cùng chốt mà `restoreBaseline()` của
-      // `lib/baseline.js` dùng cho kịch bản trụ cột, chỉ đưa sang đây vì
-      // schedule-compress tự phục hồi từ `applied_before` chứ không qua baseline.
-      const afterFingerprint = scheduleFingerprint(await readScheduleRows(client, sc.project_id));
-      const r = await client.query(
-        `UPDATE schedule_scenarios SET status = 'APPLIED', applied_at = now(), result = $1
-         WHERE id = $2 AND status <> 'APPLIED' RETURNING *`,
-        [JSON.stringify({
-          ...out,
-          cal: undefined,
-          applied_before: changes,
-          applied_at: new Date().toISOString(),
-          schedule_fingerprint_after: afterFingerprint,
-        }), sc.id]
-      );
-      if (!r.rows[0]) throw httpError(409, 'already applied — rollback first to re-run');
-      return { scenario: r.rows[0], changed: changes.length, days_saved: out.days_saved, calendar_end: out.calendar_end };
+      const projectBefore = (await client.query('SELECT start_date::text,end_date::text FROM projects WHERE id=$1', [sc.project_id])).rows[0];
+      for (const field of ['start_date','end_date']) {
+        if (Object.hasOwn(out.project_date_changes || {}, field)) await client.query(`UPDATE projects SET ${field}=$1 WHERE id=$2`, [out.project_date_changes[field],sc.project_id]);
+      }
+      const afterBaseline=await createBaselineVersion(client,{projectId:sc.project_id,userId:req.user.id,notes:`Approved schedule scenario ${sc.id}`});
+      const updatedResult = { ...out, baseline_before_id:beforeBaseline.id,baseline_after_id:afterBaseline.baseline.id, applied_before:changes, project_before:projectBefore,
+        schedule_fingerprint_after:scheduleFingerprint(await readScheduleRows(client,sc.project_id)),
+        source_fingerprint_after:await proposalFingerprint(client,sc.project_id,req.user.tenant_id) };
+      const updated = (await client.query("UPDATE schedule_scenarios SET status='APPLIED',applied_at=now(),result=$1 WHERE id=$2 RETURNING *", [JSON.stringify(updatedResult),sc.id])).rows[0];
+      await client.query("UPDATE ai_drafts SET status='approved',decided_at=now() WHERE tenant_id=$1 AND kind='schedule_replan' AND payload->>'scenario_id'=$2 AND status='pending'",[req.user.tenant_id,String(sc.id)]);
+      return { value:{scenario:updated,changed:changes.length,days_saved:out.days_saved,calendar_end:out.calendar_end},resource_id:sc.id,
+        before:{status:'DRAFT',project:projectBefore},after:{status:'APPLIED',changes,project_date_changes:out.project_date_changes || {}} };
     });
+    // Delivery follows the committed decision; a delivery failure cannot undo approval.
+    try {
     const { emitDecision } = await import('../lib/events.js');
     await emitDecision(db, req.user.tenant_id, { kind: 'compression', id: Number(sc.id), label: sc.name, decision: 'APPLIED', projectId: sc.project_id });
     const { emitWebhook } = await import('../lib/erp-webhook.js');
     await emitWebhook(req.user.tenant_id, 'compression.applied', {
-      scenario_id: Number(sc.id), project_id: sc.project_id, changed_items: changes.length,
+      scenario_id: Number(sc.id), project_id: sc.project_id, changed_items: result.changed,
     });
     // Auto-notify the crew that must move faster: proposer + project PM/PMO.
     try {
@@ -368,16 +338,16 @@ router.post('/schedule-scenarios/:id/apply', ...CAN_APPROVE, async (req, res) =>
       const ids = [...new Set([...crew.map((u) => u.id), sc.created_by].filter(Boolean))];
       await notifyMany(ids, {
         tenantId: req.user.tenant_id, projectId: sc.project_id,
-        title: `Đã Apply timeline mới (${sc.name}): −${out.days_saved} ngày, ${changes.length} hạng mục`,
-        body: `CEO/Admin vừa duyệt scenario #${sc.id} → mục tiêu ${target}. Các ban kiểm tra hạng mục được giao và đẩy nhanh tiến độ.`,
+        title: `Đã Apply timeline mới (${sc.name}): −${result.days_saved} ngày, ${result.changed} hạng mục`,
+        body: `CEO/Admin vừa duyệt scenario #${sc.id} → mục tiêu ${asDateStr(sc.target_end_date)}. Các ban kiểm tra hạng mục được giao và đẩy nhanh tiến độ.`,
         severity: 'warning', resourceType: 'schedule_scenario', resourceId: Number(sc.id),
       });
-    } catch {}
+    } catch (e) { console.error("Schedule crew notification failed", e.message); }
+    } catch (e) { console.error("Schedule decision delivery failed", e.message); }
     res.json(result);
-  } catch (e) {
-    res.status(e.status || 500).json(errorBody(e));
-  }
-});
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+}
+router.post('/schedule-scenarios/:id/apply', ...CAN_APPROVE, applyScheduleScenario);
 
 // POST /api/schedule-scenarios/:id/rollback — restore the exact before-values.
 router.post('/schedule-scenarios/:id/rollback', ...CAN_APPROVE, async (req, res) => {
@@ -410,6 +380,7 @@ router.post('/schedule-scenarios/:id/rollback', ...CAN_APPROVE, async (req, res)
       // Lịch đã đổi kể từ lúc apply ⇒ có thay đổi của người khác nằm trong đó.
       // Rollback lúc này sẽ xoá mất thay đổi đó, nên từ chối thay vì âm thầm ghi
       // đè. Người dùng xử lý được: rollback hoặc apply kịch bản mới nhất trước.
+      if (sc.result?.source_fingerprint_after && sc.result.source_fingerprint_after !== await proposalFingerprint(client,sc.project_id,req.user.tenant_id)) throw httpError(409,'Project inputs changed after approval');
       const currentFingerprint = scheduleFingerprint(await readScheduleRows(client, sc.project_id));
       const expected = sc.result?.schedule_fingerprint_after;
       if (expected && currentFingerprint !== expected) {
@@ -424,6 +395,10 @@ router.post('/schedule-scenarios/:id/rollback', ...CAN_APPROVE, async (req, res)
           [c.before.plan_start_date, c.before.plan_end_date, c.before.plan_duration_days, c.id, sc.project_id]
         );
       }
+      if (sc.result?.project_before) {
+        await client.query('UPDATE projects SET start_date=$1,end_date=$2 WHERE id=$3',[sc.result.project_before.start_date,sc.result.project_before.end_date,sc.project_id]);
+      }
+      await createBaselineVersion(client,{projectId:sc.project_id,userId:req.user.id,notes:`Restore schedule before scenario ${sc.id}`});
       const r = await client.query(
         `UPDATE schedule_scenarios SET status = 'ROLLED_BACK' WHERE id = $1 AND status = 'APPLIED' RETURNING id`,
         [sc.id]
@@ -518,8 +493,11 @@ router.patch('/schedule-scenarios/:id', ...CAN_APPROVE, async (req, res) => {
           nextPolicy.exclude_ids = [...new Set(policy.exclude_ids)];
         }
       }
+      const sourceFingerprint = await proposalFingerprint(db, sc.project_id, req.user.tenant_id);
       const { rows, links } = await loadSchedule(sc.project_id);
       out = await runCompression(db, req.user.tenant_id, rows, links, nextTarget, nextPolicy);
+      out.source_fingerprint = sourceFingerprint;
+      out.project_date_changes = sc.result?.project_date_changes ? { ...sc.result.project_date_changes, end_date: nextTarget } : undefined;
     }
     const updated = await withAudit(req, {
       action: 'UPDATE', resourceType: 'schedule_scenario', resourceId: Number(sc.id),
@@ -534,12 +512,16 @@ router.patch('/schedule-scenarios/:id', ...CAN_APPROVE, async (req, res) => {
         ? `Re-plan scenario #${sc.id} → ${nextTarget}: ${out.feasible ? `khả thi (−${out.days_saved}d)` : 'không khả thi'}`
         : `Rename scenario #${sc.id}`,
     }, async (client) => {
+      await lockProject(client, sc.project_id);
+      const locked = (await client.query('SELECT status FROM schedule_scenarios WHERE id=$1 FOR UPDATE',[sc.id])).rows[0];
+      if (!locked || locked.status !== sc.status || (wantsRetarget && locked.status === 'APPLIED')) throw httpError(409, 'Proposal changed');
+      if (out && out.source_fingerprint !== await proposalFingerprint(client,sc.project_id,req.user.tenant_id)) throw httpError(409,'Source changed during preview');
       const r = await client.query(
         `UPDATE schedule_scenarios SET name = $1, target_end_date = $2, policy = $3,
-          result = COALESCE($4, result), status = $5, applied_at = NULL WHERE id = $6 RETURNING *`,
+          result = COALESCE($4, result), status = $5, applied_at = CASE WHEN $7 THEN NULL ELSE applied_at END WHERE id = $6 RETURNING *`,
         [name?.trim() || sc.name, nextTarget, JSON.stringify(nextPolicy),
-         out ? JSON.stringify({ ...out, cal: undefined, durations: undefined }) : null,
-         wantsRetarget ? 'DRAFT' : sc.status, sc.id]
+         out ? JSON.stringify({ ...out, cal: undefined }) : null,
+         wantsRetarget ? 'DRAFT' : sc.status, sc.id, wantsRetarget]
       );
       return r.rows[0];
     });

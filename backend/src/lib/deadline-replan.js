@@ -1,5 +1,5 @@
 // Deadline replan proposal (CEO/PM/PMO feature).
-// When projects.end_date changes, run the CPM compression engine toward the
+// When a project deadline change is proposed, run the CPM compression engine toward the
 // new deadline and store:
 //   1. schedule_scenarios row (DRAFT) — the checkable/approvable timeline diff
 //   2. ai_drafts row (kind='schedule_replan', pending) — LLM explanation + payload
@@ -7,6 +7,7 @@
 // callers surface the fallback in the PATCH response instead of 500ing.
 import { getDb } from '../db/index.js';
 import { withAudit } from './with-audit.js';
+import { proposalFingerprint } from './schedule-proposal.js';
 import { computeCpm, compressSchedule, mapToCalendar, rowDurationDays, dateDiffDays, normalizeGaps, detectSummaryRows } from './cpm.js';
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -138,14 +139,14 @@ Kết thúc bằng câu đề nghị CEO/Admin kiểm tra và Apply/Rollback.`,
   return { text: r.text, provider: r.provider, model: r.model };
 }
 
-// Main entry: called AFTER projects.end_date is updated (or for preview).
+// Main entry: called BEFORE official project dates change. Writes drafts only.
 // Creates schedule_scenarios DRAFT + ai_drafts schedule_replan, returns both.
 // Never throws for empty schedule / AI failure — returns { skipped, reason }.
-export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy = {}, projectCode = '' }) {
+export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy = {}, projectCode = '', projectDateChanges = {} }) {
   const db = getDb();
   const tenantId = req.user.tenant_id;
+  const sourceFingerprint = await proposalFingerprint(db, projectId, tenantId);
   const { rows, links } = await loadScheduleRows(projectId);
-  if (!rows.length) return { skipped: true, reason: 'project has no schedule items' };
   const cleanPolicy = {
     min_days_floor: Number.isFinite(policy.min_days_floor) ? Math.max(0, Math.floor(policy.min_days_floor)) : 1,
     min_pct: Number.isFinite(policy.min_pct) ? Math.min(1, Math.max(0, policy.min_pct)) : 0.5,
@@ -156,7 +157,9 @@ export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy 
     }
     cleanPolicy.exclude_ids = [...new Set(policy.exclude_ids)];
   }
-  let out = await runReplanCompression(db, tenantId, rows, links, targetEnd, cleanPolicy);
+  let out = rows.length && targetEnd ? await runReplanCompression(db, tenantId, rows, links, targetEnd, cleanPolicy) : { feasible: true, dates_only: true, per_item: [], durations: {}, days_saved: 0, before_days: 0, after_days: 0 };
+  out.source_fingerprint = sourceFingerprint;
+  out.project_date_changes = projectDateChanges;
   // Auto-exclude summary rows (BTE case): header/summary lines ("TỔNG...") carry
   // huge locked spans that poison the duration math even when real work fits.
   // If the first run is infeasible and un-excluded summary candidates exist,
@@ -170,6 +173,8 @@ export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy 
       autoExcluded = fresh;
     }
   }
+  out.source_fingerprint = sourceFingerprint;
+  out.project_date_changes = projectDateChanges;
   const scenario = await withAudit(req, {
     // Xem `routes/schedule-compress.js` cùng chỗ: `defer` để `resource_id` lấy id
     // thật thay vì sentinel `0` (mọi dòng PREVIEW từng ghi `resource_id = 0`).
@@ -178,11 +183,12 @@ export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy 
     context: { project_id: Number(projectId), trigger: 'deadline_change' },
     note: `Deadline ${targetEnd}: ${out.feasible ? `khả thi (−${out.days_saved}d)` : 'không khả thi'} — chờ CEO/Admin duyệt`,
   }, async (client) => {
+    if (sourceFingerprint !== await proposalFingerprint(client, projectId, tenantId)) throw Object.assign(new Error('Source changed during preview'), { status: 409 });
     const r = await client.query(
       `INSERT INTO schedule_scenarios (project_id, name, target_end_date, policy, result, status, created_by)
        VALUES ($1, $2, $3, $4, $5, 'DRAFT', $6) RETURNING *`,
       [projectId, `Deadline → ${targetEnd}`, targetEnd, JSON.stringify(cleanPolicy),
-       JSON.stringify({ ...out, cal: undefined, durations: undefined }), req.user.id]
+       JSON.stringify({ ...out, cal: undefined }), req.user.id]
     );
     const row = r.rows[0];
     return {
@@ -222,7 +228,7 @@ export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy 
          per_item: (out.per_item || []).slice(0, 50),
          auto_excluded: autoExcluded.map((c) => ({ id: c.id, name: c.name, reason: c.reason })),
          excluded_ids: out.excluded_ids,
-         provider, model, trigger: 'deadline_change',
+         provider, model, trigger: 'deadline_change', created_by: req.user.id,
        })]
     );
     return r.rows[0];

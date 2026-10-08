@@ -10,7 +10,7 @@
 //   });
 
 import { getPool } from '../db/index.js';
-import { currentTenantId, TENANT_GUC } from './tenant.js';
+import { currentTenantId, TENANT_GUC, applyHistoryContext } from './tenant.js';
 export { getPool };
 
 export async function tx(fn) {
@@ -21,6 +21,7 @@ export async function tx(fn) {
     // so no reset needed and pooled reuse can never leak a tenant.
     const tid = currentTenantId();
     if (tid != null) await client.query(`SET LOCAL ${TENANT_GUC} = '${tid}'`);
+    await applyHistoryContext(client);
     const result = await fn(client);
     await client.query('COMMIT');
     return result;

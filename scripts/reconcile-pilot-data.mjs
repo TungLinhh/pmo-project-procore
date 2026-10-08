@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Inventory, optional idempotent ingest, and reconciliation for the two pilot
 // projects represented by reference_sheets/. Default is dry-run.
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join, relative } from 'node:path';
+import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDb, closeDb } from '../backend/src/db/index.js';
 import * as construction from '../backend/src/services/ingest/construction_schedule.js';
@@ -369,6 +369,7 @@ const comparedFields = report.summary.value_fields_compared || 0;
 report.summary.value_mismatch_pct = comparedFields
   ? Math.round((report.summary.value_rows_mismatched / comparedFields) * 10000) / 100
   : null;
+mkdirSync(dirname(output), { recursive: true });
 writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify(report.summary));
 console.log(`report=${output}`);

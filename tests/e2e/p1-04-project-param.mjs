@@ -15,10 +15,11 @@ ok(!/[?&]project_id=\d/.test(cc), 'ControlCenter không gửi project_id tĩnh t
 for (const link of ['/hq/progress', '/hq/shop', '/hq/materials', '/hq/payment'])
   ok(cc.includes(`${link}\${selectedProject ? \`?project=\${selectedProject}\``) || cc.includes(`\`${link}\``) || cc.includes(link + '${selectedProject'), `${link} link present`);
 
+const shared = readFileSync('frontend/src/hooks/useProjectSelection.js', 'utf8');
 // every receiver reads the same key the senders write
 for (const f of ['ProgressDetail', 'ShopList', 'Materials', 'Payment', 'Manpower', 'Issues']) {
   const src = readFileSync(`frontend/src/hq/${f}.jsx`, 'utf8');
-  ok(src.includes(`get('project')`) || src.includes(`get("project")`), `${f} reads ?project=`);
+  ok(src.includes(`get('project')`) || src.includes(`get("project")`) || (/const \[.*\] = useProjectSelection\(\)/.test(src) && shared.includes("params.get('project')")), `${f} reads ?project=`);
 }
 // navigation links (nav('/hq/...')) must not use the dead key; ?project_id= as a
 // *backend API query param* (e.g. /api/shop-drawings?project_id=) stays valid.

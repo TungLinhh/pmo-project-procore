@@ -1801,3 +1801,43 @@ và Quản trị, CEO (duyệt).
 | Thấy `AI monthly cap exceeded` | đã hết trần chi AI tháng này | quản trị nâng trần ở màn `Cấu hình AI` |
 | Thấy `Ký hiệu: vật tư sử dụng` nhưng không cộng dồn được | số lượng được lưu ở dạng ghi chú | nhập từ file vật tư ở trang web |
 
+
+
+## Kiểm soát đề xuất và đơn vị nhân lực (Phase 0)
+
+- Sửa ngày bắt đầu/kết thúc dự án tạo kịch bản **DRAFT**; ngày chính thức giữ nguyên đến khi CEO/Admin duyệt. Gửi chỉnh sửa thông tin khác trong yêu cầu riêng.
+- PM/PMO được lập đề xuất trong phạm vi dự án, không được duyệt đề xuất AI. CEO/Admin tự duyệt phải nhập lý do. Nhật ký hiển thị người đề xuất, người duyệt, trạng thái tự duyệt và lý do.
+- Khi lịch, quan hệ phụ thuộc hoặc ngày nghỉ đã thay đổi, tạo lại bản xem trước trước khi duyệt. Bản nháp cũ không có dấu vân tay cũng phải tạo lại.
+- Kế hoạch nhân lực nhập số người bình quân mỗi ngày và số ngày làm việc thực tế của tuần. Ngày công = bình quân người/ngày × số ngày làm việc. Thiết bị tính riêng bằng máy bình quân/ngày và ngày máy.
+- Thực tế bình quân dùng các ngày có báo cáo; ngày không có báo cáo chưa được coi là 0. Dữ liệu thiếu đơn vị, lịch làm việc hoặc số lượng hiển thị **Không khả dụng** và cần đối soát. Không tự suy diễn từ Excel.
+
+Báo cáo đối soát và bằng chứng kiểm thử: [PHASE0_CONTROL_REPORT.md](PHASE0_CONTROL_REPORT.md).
+
+
+## Phase 1: chỉ số có nguồn và định mức thủ công
+
+Trên bảng điều khiển, chọn dự án để xem chỉ số theo dự án, phòng ban và hạng mục. Mở “Nguồn” để xem thời điểm, phiên bản công thức, bản ghi nguồn và lý do mức tin cậy. Nhãn ASSUMED cho biết dữ liệu đầu vào chưa được ký; “Không khả dụng” không có nghĩa là bằng không. SPI cần trọng số đã ký, đường kế hoạch được duyệt và lịch làm việc rõ ràng. Thanh toán không phải chi phí thực tế, nên CPI chưa khả dụng.
+
+Trong Trợ lý, chọn dự án rồi hỏi bằng VI hoặc EN về chậm tiến độ, nguyên nhân được ghi nhận, thay đổi từ ngày YYYY-MM-DD, bốn trụ cột hoặc tổng hợp tuần. Nhãn nguồn phân biệt mô hình, tính toán xác định và giả lập kiểm thử. Khi mô hình lỗi hoặc hết thời gian, thông báo ngay trong câu trả lời cho biết hệ thống dùng tóm tắt từ chỉ số đã kiểm chứng. Mô hình không áp dụng thay đổi lịch qua câu hỏi này.
+
+Mở **Nhân lực → Định mức thủ công** (`/hq/manpower?project=<id>&tab=norms`). PMO được phân công hoặc CEO/Admin nhập nghề, đơn vị sản lượng, sản lượng mỗi công-ngày, nguồn, mức tin cậy và người chịu trách nhiệm. Mỗi lần lưu tạo phiên bản mới có nhật ký; bản cũ vẫn hiển thị. Định mức chưa đủ bằng chứng phải ghi ASSUMED và mức tin cậy phù hợp. Lưu định mức không tự lập kế hoạch nhân lực.
+
+Báo cáo chất lượng dữ liệu liệt kê hạng mục thiếu trọng số, ánh xạ công việc, khối lượng, đơn vị hoặc phòng ban. Phần đối soát hiện tại được tính theo dự án đang chọn. Tham chiếu Phase 0 riêng biệt chỉ bao phủ bản chụp demo: 5 bản ghi rõ nghĩa, 0 chưa rõ, 28 không chuyển đổi được vì thiếu số người. Đây không phải toàn bộ dữ liệu khách hàng. Không điền suy đoán vào 28 giá trị NULL; năng suất suy ra và khuyến nghị số người tiếp tục báo không khả dụng. Ngày nghiệp vụ dùng múi giờ Asia/Ho_Chi_Minh theo quyết định đã duyệt.
+
+## Lịch sử và bản chụp dự án (Phase 2, chờ triển khai)
+
+1. Chọn dự án trên dashboard, mở **Lịch sử dự án** bên dưới phần chỉ số. Màn Nhật ký kiểm toán cũng có phần này khi chọn dự án.
+2. Chọn phiên bản bản chụp để xem bốn trụ cột: thi công, bản vẽ shop, vật tư và thanh toán. Mỗi bản ghi có mã nguồn, revision và hash.
+3. Mở từng sự kiện để xem giá trị trước/sau, người thực hiện và mã tương quan. Dùng nút trang trước/sau để đọc thêm lịch sử.
+
+COMPLETE chỉ phản ánh khai báo phạm vi FULL_CLIENT, không thay cho chứng nhận dữ liệu. Dữ liệu demo là PARTIAL; phạm vi chưa khai báo là UNKNOWN. Người chứng nhận để trống cho đến khi được chỉ định. Người dùng thiếu quyền đọc một trong các trụ cột không được đọc bản chụp đầy đủ.
+
+Bản chụp cũ giữ nguyên nội dung khi dữ liệu hoặc schema thay đổi. Khôi phục baseline tạo phiên bản mới. Q&A lưu câu trả lời đã trích dẫn và các số liệu đã dùng; không lưu prompt hay phản hồi thô của mô hình vào lịch sử này. Các giá trị thiếu, gồm 28 dòng headcount NULL, vẫn là không khả dụng; dùng bảng định mức thủ công khi chưa đủ quan sát năng suất.
+
+Xem [báo cáo Phase 2](PHASE2_IMPLEMENTATION_REPORT.md) để biết phạm vi dữ liệu đã kiểm, kết quả live 32/32 sau một lần chạy tiếp (lượt đầu 31/32) và các giới hạn còn lại.
+
+### Tải chi tiết chỉ khi cần (cập nhật Phase 2)
+
+Bảng điều khiển tải tóm tắt chỉ số trước. Mở mục phòng ban, hạng mục, chất lượng dữ liệu hoặc nguồn để tải chi tiết; danh sách có nút trang trước/sau. Mỗi chỉ số vẫn giữ nhãn nguồn, mức tin cậy và tổng số bản ghi nguồn. Nếu dữ liệu đổi trong lúc đang xem nguồn, hệ thống báo xung đột phiên bản: bấm làm mới chỉ số rồi mở lại nguồn. Không ghép số liệu của hai thời điểm thành một kết luận.
+
+Kết quả đánh giá AI trực tiếp 32/32 là kết quả cộng dồn sau khi thử lại một câu bị timeout; lượt đầu của bộ câu hỏi có lịch sử là 31/32. Xem `PHASE2_REVIEW_CLOSURE.md` để phân biệt các lượt chạy, mã nguồn và giới hạn bằng chứng.

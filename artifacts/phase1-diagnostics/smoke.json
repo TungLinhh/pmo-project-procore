@@ -1,0 +1,50 @@
+{
+  "captured_at": "2026-10-08T00:34:24.487Z",
+  "database": "LOCAL_PMO",
+  "fixtures_created": false,
+  "screenshots": "data/backups/phase01-smoke",
+  "status": "PASS",
+  "results": [
+    {
+      "id": "local-ready",
+      "status": "PASS",
+      "http_status": 200
+    },
+    {
+      "id": "local-login-browser",
+      "status": "PASS",
+      "project_id": 1
+    },
+    {
+      "id": "local-dashboard-metrics",
+      "status": "PASS",
+      "latency_ms": 32744,
+      "activities": 864,
+      "dataset_scope": "UNKNOWN",
+      "reconciliation": {
+        "unambiguous": 1,
+        "ambiguous": 0,
+        "unconvertible": 0
+      }
+    },
+    {
+      "id": "local-assistant",
+      "status": "PASS",
+      "answer_source": "model",
+      "provider_status": "AVAILABLE",
+      "fallback": false,
+      "fallback_reason": null,
+      "latency_ms": 3127
+    },
+    {
+      "id": "local-manual-norm-screen",
+      "status": "PASS",
+      "norm_versions": 0,
+      "business_writes": 0
+    },
+    {
+      "id": "local-session-cleanup",
+      "status": "PASS"
+    }
+  ]
+}

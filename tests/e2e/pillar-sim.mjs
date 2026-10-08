@@ -5,13 +5,14 @@ import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
 
 const BASE = apiBase();
 let pass = 0, fail = 0;
-const ok = (name, detail) => { pass++; console.log(`  PASS — ${name}: ${detail}`); };
+const ok = (name, detail) => { if (typeof name === 'boolean' && !name) return ng(detail, 'condition was false'); pass++; console.log(`  PASS — ${name}: ${detail}`); };
 const ng = (name, detail) => { fail++; console.log(`  FAIL — ${name}: ${detail}`); };
 
 
 // Dọn dự án thử nghiệm nếu bài dừng giữa chừng — xem `lib-cleanup.mjs`.
 cleanupProjectsOnExit(['SIM-%'], { label: 'pillar-sim' });
 async function api(token, path, opts = {}) {
+  if (/\/(apply|rollback)$/.test(path) && !opts.body) opts = { ...opts, body: JSON.stringify({ reason: 'Reviewed regression fixture' }) };
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
   if (token) headers.Authorization = 'Bearer ' + token;
   const r = await fetch(BASE + path, { ...opts, headers });
@@ -145,7 +146,7 @@ try {
   exec(`UPDATE construction_schedule_items SET plan_end_date = '2026-11-30' WHERE project_id = ${PID} AND ordinal = 1`);
 
   // Apply CTL-03 → plan_end 2026-11-30 +10 = 2026-12-10, status APPLIED.
-  const c3id = c3?.id;
+  const c3id = (await sim('CTL-03', { delay_days: 10 })).data.id;
   const ap = await api(T, `/api/pillar-scenarios/${c3id}/apply`, { method: 'POST' });
   (ap.status === 200 && ap.data?.scenario?.status === 'APPLIED' ? ok : ng)('apply CTL-03', `status=${ap.status} changed=${ap.data?.changed}`);
   const endAfter = exec(`SELECT plan_end_date FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 1`);
@@ -162,7 +163,7 @@ try {
   (rb2.status === 409 ? ok : ng)('re-rollback → 409', `status=${rb2.status}`);
 
   // Apply CTL-01 (+14) rồi rollback → về mốc gốc (chứng minh đường apply chung).
-  const c1id = c1?.id;
+  const c1id = (await sim('CTL-01', { extend_days: 14 })).data.id;
   const ap1 = await api(T, `/api/pillar-scenarios/${c1id}/apply`, { method: 'POST' });
   (ap1.status === 200 && ap1.data?.scenario?.status === 'APPLIED' ? ok : ng)('apply CTL-01', `status=${ap1.status} shift=${ap1.data?.shift_days}`);
   const endExt = exec(`SELECT plan_end_date FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 1`);
@@ -172,7 +173,7 @@ try {
   (rb1.status === 200 && Number(rb1.data?.restored) === 3 && endBack1 === '2026-11-30' ? ok : ng)('rollback CTL-01', `restored=${rb1.data?.restored} date=${endBack1}`);
 
   // Apply CTL-02 (-7) rồi rollback → về mốc gốc (dịch âm qua đường apply chung).
-  const c2id = c2?.id;
+  const c2id = (await sim('CTL-02', { cut_days: 7, priority_item_ids: [Number(priorityId)], cost_per_head_day: 500000 })).data.id;
   const ap2x = await api(T, `/api/pillar-scenarios/${c2id}/apply`, { method: 'POST' });
   (ap2x.status === 200 && ap2x.data?.shift_days === -7 ? ok : ng)('apply CTL-02', `status=${ap2x.status} shift=${ap2x.data?.shift_days}`);
   const endCut = exec(`SELECT plan_end_date FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 1`);
@@ -184,7 +185,7 @@ try {
   (rb2x.status === 200 && Number(rb2x.data?.restored) === 3 && endBack2 === '2026-11-30' ? ok : ng)('rollback CTL-02', `restored=${rb2x.data?.restored} date=${endBack2}`);
 
   // Apply CTL-04 (không dịch ngày) → APPLIED + advance = outstanding.
-  const c4id = (Array.isArray(list.data) ? list.data : []).find((s) => s.type === 'CTL-04')?.id;
+  const c4id = (await sim('CTL-04', { late_days: 15 })).data.id;
   const ap4 = await api(T, `/api/pillar-scenarios/${c4id}/apply`, { method: 'POST' });
   (ap4.status === 200 && ap4.data?.scenario?.status === 'APPLIED' ? ok : ng)('apply CTL-04', `status=${ap4.status}`);
   const audit2 = await api(T, `/api/audit?resource_type=pillar_scenario&limit=10`);

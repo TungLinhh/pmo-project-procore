@@ -11,6 +11,7 @@ import { requireProjectAccess } from '../lib/project-access.js';
 import { requireFeature } from '../lib/entitlements.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
+import { proposalFingerprint, requireFreshProposal } from '../lib/schedule-proposal.js';
 import { SIM_TYPES, simulate, collectSimBaseline } from '../lib/pillar-sim.js';
 import { errorBody } from '../lib/error-body.js';
 import {
@@ -24,11 +25,8 @@ router.use(permissionMiddleware);
 router.use('/projects/:id', requireProjectAccess());
 
 const CAN_SIMULATE = [requireRole('admin', 'ceo', 'pm', 'pmo'), requireFeature('pillar-sim')];
-// Apply/rollback authority. CEO/Admin always; PM/PMO may act "trong thẩm quyền"
-// (SRS Table 9) — see lib/pillar-authority.js for the measurable caps. The role
-// gate is gone on purpose: it is not the role but the measured impact that
-// decides, so a PM is not blocked from a small change they own.
-const CAN_DECIDE = [requireFeature('pillar-sim')];
+// CEO/Admin is the only decision authority; helper and API use the same policy.
+const CAN_DECIDE = [requireRole('admin', 'ceo'), requireFeature('pillar-sim')];
 
 const asObj = (v) => (typeof v === 'string' ? JSON.parse(v) : (v || {}));
 
@@ -81,8 +79,7 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
   const shiftDays = storedShiftDays(owned.type, params, previewResult);
   if (!Number.isInteger(shiftDays)) return res.status(400).json({ error: 'stored params invalid, cannot apply' });
 
-  // SRS Table 9: PM/PMO apply within their authority. "Authority" is measured
-  // (schedule shift / cost / affected items), not assumed from the role name.
+  // Same CEO/Admin authority as the API matrix and audit transaction.
   const project = await db.prepare('SELECT id, pm_user_id FROM projects WHERE id = ?').getAsync(owned.project_id);
   const authority = evaluateApplyAuthority(req.user, project, { ...owned, params, result: previewResult });
   if (!authority.allowed) {
@@ -115,8 +112,9 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
         throw Object.assign(new Error('Preview đã cũ hơn 24 giờ; hãy mô phỏng lại trước khi apply'), { status: 409 });
       }
 
-      const beforeBaseline = await ensureCurrentBaseline(client, scenario.project_id, req.user.id);
       const currentRows = await readScheduleRows(client, scenario.project_id, true);
+      await requireFreshProposal(client,scenario,req.user.tenant_id);
+      const beforeBaseline = await ensureCurrentBaseline(client, scenario.project_id, req.user.id);
       const currentFingerprint = scheduleFingerprint(currentRows);
       const previewFingerprint = scenario.baseline_fingerprint || previewResult?.baseline?.schedule_fingerprint;
       const previewDependencyFingerprint = previewResult?.baseline?.dependency_fingerprint;
@@ -340,11 +338,12 @@ router.post('/projects/:id/pillar-scenarios/simulate', ...CAN_SIMULATE, async (r
     return res.status(400).json({ error: `type must be ${SIM_TYPES.join('|')}` });
   }
   try {
+    const sourceFingerprint = await proposalFingerprint(getDb(),Number(req.params.id),req.user.tenant_id);
     const baseline = await collectSimBaseline(Number(req.params.id));
     const out = simulate(type, baseline, params || {});
     if (!out.ok) return res.status(400).json({ error: out.error });
     const { items: _items, all_items: _allItems, links: _links, ...baselineMeta } = baseline;
-    const result = { ...out, baseline: baselineMeta, synthetic_baseline: baseline.synthetic };
+    const result = { ...out, baseline: baselineMeta, synthetic_baseline: baseline.synthetic, source_fingerprint:sourceFingerprint };
     if (baseline.synthetic) {
       result.notes_vi = [...(result.notes_vi || []), 'Lưu ý: project chưa có plan_end_date — baseline tạm tính từ deadline/fallback, PM đối chiếu thủ công trước khi quyết định.'];
     }
@@ -355,6 +354,7 @@ router.post('/projects/:id/pillar-scenarios/simulate', ...CAN_SIMULATE, async (r
       after: { type, params: params || {}, risk: result.risk, deltas: result.deltas },
       note: `Mô phỏng ${type} project ${req.params.id} (rủi ro ${result.risk})`,
     }, async (client) => {
+      if (sourceFingerprint !== await proposalFingerprint(client,Number(req.params.id),req.user.tenant_id)) throw Object.assign(new Error('Source changed during simulation'),{status:409});
       const r = await client.query(
         `INSERT INTO pillar_scenarios (project_id, type, name, params, result, status, created_by, baseline_fingerprint)
          VALUES ($1, $2, $3, $4, $5, 'DRAFT', $6, $7) RETURNING *`,

@@ -2,7 +2,7 @@
 // Task 10: song ngu VI/EN + nut SSO (IdP ngoai) + nhan sso_pending tu /sso/callback.
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { auth, sso, setToken, setRefreshToken, setUser } from '../api/index.js';
+import { auth, sso, request, setToken, setRefreshToken, setUser } from '../api/index.js';
 import { t, useLang, setLang, getLang } from '../i18n/index.js';
 import '../styles/login.css';
 
@@ -148,12 +148,10 @@ export default function Login() {
     if (newPw1.length < 10) { setError(t('login.pass_short')); return; }
     setBusy(true);
     try {
-      const r = await fetch('/api/me/password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${forceChange.token}` },
-        body: JSON.stringify({ old_password: password, new_password: newPw1 }),
-      }).then((res) => res.json().then((body) => ({ ok: res.ok, ...body })));
-      if (!r.ok || r.error) throw new Error(r.error || t('login.change_failed'));
+      const r = await request('/me/password', {
+        method: 'POST', authToken: forceChange.token,
+        body: { old_password: password, new_password: newPw1 },
+      });
       // The server bumps token_version and revokes every refresh token as part
       // of the change, then hands back a FRESH pair. Not storing them left the
       // old (now dead) access token in place, so the very next API call 401'd

@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "id": "initial-summary-bounded-and-deferred",
+      "status": "FAIL",
+      "error": "got 21558774 bytes"
+    },
+    {
+      "id": "activities-and-quality-pages-are-bounded",
+      "status": "FAIL",
+      "error": "Cannot read properties of undefined (reading 'length')"
+    },
+    {
+      "id": "evidence-pagination-retains-values-and-rejects-stale-version",
+      "status": "FAIL",
+      "error": "The expression evaluated to a falsy value:\n\n  assert(metric)\n"
+    },
+    {
+      "id": "calendar-revision-invalidates-metric-fingerprint",
+      "status": "FAIL",
+      "error": "Expected \"actual\" to be strictly unequal to:\n\n'7ac9f495eff2ea521a605ac6f1fab672d2a09fde33593095a29ac7649f7b4675'"
+    },
+    {
+      "id": "browser-fetches-section-only-on-open-and-paginates",
+      "status": "FAIL",
+      "error": "locator.click: Timeout 3000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('metric-activities').locator(':scope > summary')\u001b[22m\n"
+    }
+  ],
+  "summary_bytes": 21558774,
+  "summary_ms": 1159.4578000000001
+}

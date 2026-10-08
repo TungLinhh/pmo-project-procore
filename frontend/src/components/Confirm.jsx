@@ -15,13 +15,16 @@ export function useConfirm() {
 
 export function ConfirmProvider({ children }) {
   const [state, setState] = useState(null); // { title, message, confirmText, cancelText, confirmStyle, resolve }
+  const [reason, setReason] = useState('');
   const resolverRef = useRef(null);
   const cancelRef = useRef(null);
 
   const confirm = useCallback((opts) => {
     return new Promise((resolve) => {
       resolverRef.current = resolve;
+      setReason('');
       setState({
+        requireReason: !!opts.requireReason,
         title: opts.title || t('cf.default_title'),
         message: opts.message || t('cf.default_message'),
         confirmText: opts.confirmText || t('cf.default_title'),
@@ -53,6 +56,7 @@ export function ConfirmProvider({ children }) {
         >
           <h3 id="confirm-title" style={{ marginTop: 0 }}>{state.title}</h3>
           <p id="confirm-message" style={{ color: 'var(--c-text-2)', marginBottom: 16, fontSize: 13 }}>{state.message}</p>
+          {state.requireReason && <label>{t('approval.reason')}<textarea data-testid="approval-reason" value={reason} maxLength={2000} onChange={e => setReason(e.target.value)} required /></label>}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button ref={cancelRef} className="btn btn-secondary" onClick={() => close(false)}>
               {state.cancelText}
@@ -60,7 +64,8 @@ export function ConfirmProvider({ children }) {
             <button
               className="btn"
               style={state.confirmStyle === 'danger' ? { background: 'var(--c-critical)', color: 'var(--c-text-inverse)' } : {}}
-              onClick={() => close(true)}
+              disabled={state.requireReason && !reason.trim()}
+              onClick={() => close(state.requireReason ? { reason: reason.trim() } : true)}
             >
               {state.confirmText}
             </button>

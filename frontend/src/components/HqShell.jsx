@@ -6,6 +6,9 @@ import { t, useLang, setLang, getLang } from '../i18n/index.js';
 import { ICON } from '../icons.jsx';
 import BellDropdown from './BellDropdown.jsx';
 import '../styles/hq.css';
+import '../styles/operations.css';
+import ProjectPicker from './ProjectPicker.jsx';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 
 // Task 10 i18n: nhan nav bang key (t() theo ngon ngu hien tai), giu `to` on dinh.
 // Mỗi mục một icon riêng biệt: trùng icon khiến rail mode (chỉ còn icon) rất dễ
@@ -13,7 +16,7 @@ import '../styles/hq.css';
 const MENU = [
   { groupKey: 'nav.group_overview', items: [
     { to: '/hq', labelKey: 'nav.control_center', icon: ICON.dashboard, end: true },
-    { to: '/hq/security', labelKey: 'nav.security', icon: ICON.settings },
+    { to: '/hq/attention', labelKey: 'nav.attention', icon: ICON.calendar },
   ]},
   { groupKey: 'nav.group_business', items: [
     { to: '/hq/projects', labelKey: 'nav.projects', icon: ICON.projects },
@@ -24,10 +27,9 @@ const MENU = [
     { to: '/hq/qa', labelKey: 'nav.qa', icon: ICON.eye },
     { to: '/hq/payment', labelKey: 'nav.payment', icon: ICON.payment },
     { to: '/hq/issues', labelKey: 'nav.issues', icon: ICON.issues },
-    { to: '/hq/attention', labelKey: 'nav.attention', icon: ICON.calendar },
     // Enterprise-only: AI assistant (v0.7.0).
     { to: '/hq/assistant', labelKey: 'nav.assistant', icon: ICON.search, flag: 'ai-assistant' },
-    // Enterprise-only: BIM library store-only v1 (v0.9.0, chưa có viewer).
+    // Enterprise-only: BIM library library with lazy-loaded IFC viewer.
     { to: '/hq/bim', labelKey: 'nav.bim', icon: ICON.building, flag: 'bim-library' },
   ]},
   { groupKey: 'nav.group_ops', items: [
@@ -39,6 +41,7 @@ const MENU = [
     { to: '/hq/health-config', labelKey: 'nav.health_config', icon: ICON.sync },
   ]},
   { groupKey: 'nav.group_admin', items: [
+    { to: '/hq/security', labelKey: 'nav.security', icon: ICON.settings },
     { to: '/hq/uploads', labelKey: 'nav.uploads', icon: ICON.upload },
     { to: '/hq/notifications', labelKey: 'nav.notifications', icon: ICON.bell },
     { to: '/hq/master-data', labelKey: 'nav.master_data', icon: ICON.hash },
@@ -73,6 +76,7 @@ export default function HqShell() {
   const hide = ROLE_HIDE[role] || [];
   const nav = useNavigate();
   const location = useLocation();
+  const [projectId, setProjectId] = useProjectSelection();
   // Task 10 i18n: subscribe ngon ngu de re-render nav khi toggle.
   useLang();
 
@@ -81,11 +85,16 @@ export default function HqShell() {
   // Default: show everything until entitlements load (no flicker-deny).
   const [features, setFeatures] = useState(null);
   const [plan, setPlan] = useState('');
+  const [accessError, setAccessError] = useState('');
+  const [accessRetry, setAccessRetry] = useState(0);
   useEffect(() => {
+    let live = true;
+    setAccessError('');
     request('/me/entitlements')
-      .then((j) => { if (Array.isArray(j?.features)) { setFeatures(j.features); setPlan(j.plan || ''); } })
-      .catch(() => {});
-  }, []);
+      .then((j) => { if (live && Array.isArray(j?.features)) { setFeatures(j.features); setPlan(j.plan || ''); } })
+      .catch(e => { if (live) setAccessError(e.message); });
+    return () => { live = false; };
+  }, [accessRetry]);
 
   // Theme: light/dark (lưu localStorage theo mặc định)
   const [theme, setTheme] = useState(() => {
@@ -171,14 +180,16 @@ export default function HqShell() {
   // không hiển thị gì — không dùng giờ render để giả làm "đã đồng bộ".
   const [dataAt, setDataAt] = useState(null);
   useEffect(() => {
+    setDataAt(null);
     const onData = (e) => { try { setDataAt(new Date(e.detail?.at || Date.now())); } catch {} };
     window.addEventListener('pmo:data-loaded', onData);
     return () => window.removeEventListener('pmo:data-loaded', onData);
-  }, [location.pathname]);
+  }, [location.pathname, projectId]);
   const dataAtStr = dataAt ? dataAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : null;
 
   return (
     <div className={`shell${rail ? ' rail' : ''}`}>
+      <a className="skip-link" href="#workspace-content">{t('opsui.skip_content')}</a>
       {/* Mobile hamburger - chỉ hiện <768px */}
       <button
         className="shell-hamburger"
@@ -222,7 +233,7 @@ export default function HqShell() {
             const firstSeg = (to) => to.split('/').filter(Boolean)[1] || '';
             const items = group.items.filter(i =>
               !hide.some(h => firstSeg(i.to) === h) &&
-              (!i.flag || features === null || features.includes(i.flag))
+              (!i.flag || features?.includes(i.flag))
             );
             if (items.length === 0) return null;
             // Không ép bung nhóm đang chứa route: người dùng phải thu được
@@ -242,7 +253,7 @@ export default function HqShell() {
                 {open && items.map(item => {
                   const Icon = item.icon;
                   return (
-                    <NavLink key={item.to} to={item.to} end={item.end} title={t(item.labelKey)}>
+                    <NavLink key={item.to} to={projectId ? `${item.to}?project=${projectId}` : item.to} end={item.end} title={t(item.labelKey)}>
                       <Icon size={15} />
                       <span>{t(item.labelKey)}</span>
                     </NavLink>
@@ -265,7 +276,10 @@ export default function HqShell() {
       </aside>
       <div className="shell-main">
         <div className="shell-header">
-          <h2>{t('shell.title')}</h2>
+          <div className="workspace-heading"><span className="workspace-eyebrow">{t('shell.title')}</span>
+            <h2>{t(MENU.flatMap(group => group.items).find(item => item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(item.to + '/'))?.labelKey || 'shell.title')}</h2>
+          </div>
+          <div className="workspace-project"><ProjectPicker value={projectId} onChange={setProjectId} allowAll={location.pathname === '/hq/assistant'} placeholder={t('opsui.project_context')} /></div>
           <div className="shell-header-right">
             {dataAtStr && <span className="shell-freshness"><span className="dot" />{t('shell.synced')} {dataAtStr}</span>}
             <button
@@ -287,8 +301,9 @@ export default function HqShell() {
             <BellDropdown />
           </div>
         </div>
-        <div className="shell-content">
-          <Outlet />
+        {accessError && <div className="workspace-access-error" role="alert">{t('opsui.access_failed')} <button className="btn-text" onClick={() => setAccessRetry(n => n + 1)}>{t('opsui.retry')}</button></div>}
+        <div className="shell-content" id="workspace-content" tabIndex={-1}>
+          <Outlet key={`${location.pathname}:${projectId || 'all'}`} />
         </div>
       </div>
     </div>

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "rate-limit-continues-and-resume-skips-validated",
+    "status": "FAIL",
+    "error": "Cannot find module '/tmp/pmo-phase2-before/scripts/lib/resumable-live-eval.mjs' imported from /home/vutun/pmo_project_procore/tests/e2e/phase2-live-runner.mjs"
+  },
+  {
+    "id": "unverified-results-cannot-pass",
+    "status": "FAIL",
+    "error": "Cannot find module '/tmp/pmo-phase2-before/scripts/lib/resumable-live-eval.mjs' imported from /home/vutun/pmo_project_procore/tests/e2e/phase2-live-runner.mjs"
+  },
+  {
+    "id": "changed-oracle-cannot-resume",
+    "status": "FAIL",
+    "error": "Cannot find module '/tmp/pmo-phase2-before/scripts/lib/resumable-live-eval.mjs' imported from /home/vutun/pmo_project_procore/tests/e2e/phase2-live-runner.mjs"
+  },
+  {
+    "id": "dead-runner-lock-is-recoverable",
+    "status": "FAIL",
+    "error": "Cannot find module '/tmp/pmo-phase2-before/scripts/lib/resumable-live-eval.mjs' imported from /home/vutun/pmo_project_procore/tests/e2e/phase2-live-runner.mjs"
+  }
+]

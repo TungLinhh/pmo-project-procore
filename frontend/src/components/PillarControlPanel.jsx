@@ -106,7 +106,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
   // SRS Table 9: PM/PMO decide "trong thẩm quyền" — the server measures the
   // impact caps. The client only hides the button for roles that can never
   // decide; a PM/PMO still sees it and gets the server's reason if it is refused.
-  const canDecide = ['ADMIN', 'CEO', 'PM', 'PMO'].includes(viewerRole);
+  const canDecide = ['ADMIN', 'CEO'].includes(viewerRole);
   const [authorityNote, setAuthorityNote] = useState(null);
 
   useEffect(() => {
@@ -156,6 +156,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
 
   async function applyScenario(id) {
     const ok = await confirm({
+      requireReason: true,
       title: t('pctl.apply_new_baseline'),
       message: `Ghi đè ngày kế hoạch của project ${projectCode || projectId} theo scenario #${id}? Hành động ghi log và có thể rollback.`,
       confirmText: t('pctl.apply'), confirmStyle: 'danger',
@@ -164,7 +165,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
     setBusy(true);
     setAuthorityNote(null);
     try {
-      const r = await request(`/pillar-scenarios/${id}/apply`, { method: 'POST' });
+      const r = await request(`/pillar-scenarios/${id}/apply`, { method: 'POST', body: JSON.stringify({ reason: ok?.reason }) });
       if (r.error) throw new Error(r.error);
       toast.success(`Đã apply scenario #${id} (${r.changed ?? 0} hạng mục)`);
       setPreview(null); setUnderstood(false);
@@ -180,6 +181,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
 
   async function rollbackScenario(id) {
     const ok = await confirm({
+      requireReason: true,
       title: t('pctl.rollback'),
       message: `Khôi phục ngày kế hoạch gốc của project ${projectCode || projectId} cho scenario #${id}?`,
       confirmText: 'Rollback', confirmStyle: 'danger',
@@ -187,7 +189,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
     if (!ok) return;
     setBusy(true);
     try {
-      const r = await request(`/pillar-scenarios/${id}/rollback`, { method: 'POST' });
+      const r = await request(`/pillar-scenarios/${id}/rollback`, { method: 'POST', body: JSON.stringify({ reason: ok?.reason }) });
       if (r.error) throw new Error(r.error);
       toast.success(`Đã rollback scenario #${id} (${r.restored ?? 0} hạng mục)`);
       refresh();

@@ -1,3 +1,4 @@
+import LoadFailure from '../components/LoadFailure.jsx';
 // AI provider config (v0.7.0 §1): switch chat/embed routing anytime, no restart.
 // Admin/CEO only (backend enforces). Keys stay in env — this screen shows only
 // presence booleans and the env var NAME. Includes usage + test-connection.
@@ -16,23 +17,47 @@ export default function AiConfig() {
   const [mock, setMock] = useState(false);
   const [usage, setUsage] = useState({ rows: [], spent_usd: 0, cap_usd: 20 });
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ purpose: 'chat', provider: 'openai', model: '', priority: 0, enabled: true });
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [freeOnly, setFreeOnly] = useState(true);
+  const [models, setModels] = useState([]);
+  const [catalogError, setCatalogError] = useState('');
+  const [indexRows, setIndexRows] = useState([]);
+  const [form, setForm] = useState({ purpose: 'chat', provider: 'openrouter', model: '', priority: 0, enabled: true });
 
   async function load() {
+    setLoading(true); setLoadError('');
     try {
-      const c = await request('/ai/config');
-      setConfigs(c.configs || []);
-      setCap(c.monthly_cap_usd ?? 20);
-      setMock(!!c.mock);
-      const u = await request('/ai/usage');
-      setUsage(u);
-    } catch (e) { toast.error(t('aic.err_load') + e.message); }
+      const [c, u, index] = await Promise.all([request('/ai/config'), request('/ai/usage'), request('/ai/index-status')]);
+      setConfigs(c.configs || []); setCap(c.monthly_cap_usd ?? 20); setMock(!!c.mock);
+      setFreeOnly(c.free_only !== false); setUsage(u); setIndexRows(index.rows || []);
+    } catch (e) { setLoadError(e.message); }
+    finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    setCatalogError(''); setModels([]);
+    request(`/ai/models?purpose=${form.purpose}`, { signal: controller.signal })
+      .then(r => { if (!controller.signal.aborted) setModels(r.models || []); })
+      .catch(e => { if (!controller.signal.aborted) setCatalogError(e.message); });
+    return () => controller.abort();
+  }, [form.purpose]);
+  useEffect(() => {
+    if (!busy) return undefined;
+    const timer = setInterval(() => request('/ai/index-status').then(r => setIndexRows(r.rows || [])).catch(() => {}), 3000);
+    return () => clearInterval(timer);
+  }, [busy]);
+  async function backfill() {
+    setBusy(true);
+    try { await request('/ai/backfill', { method: 'POST' }); await load(); }
+    catch (e) { toast.error(e.message); }
+    finally { setBusy(false); }
+  }
 
   async function save(next) {
     const capValue = Number(cap);
-    if (!Number.isFinite(capValue) || capValue <= 0) { toast.error(t('aic.err_cap_zero')); return; }
+    if (!Number.isFinite(capValue) || capValue < 0) { toast.error(t('aic.err_cap_zero')); return; }
     setBusy(true);
     try {
       await request('/ai/config', { method: 'PUT', body: { configs: next, monthly_cap_usd: capValue } });
@@ -57,20 +82,25 @@ export default function AiConfig() {
     } catch (e) { toast.error(t('aic.err_test') + e.message); } finally { setBusy(false); }
   }
 
+  if (loadError) return <LoadFailure title={t('aic.h1')} error={loadError} retry={load} />;
+  if (loading && !configs.length) return <div><h1>{t('aic.h1')}</h1><div role="status">{t('opsui.loading')}</div></div>;
   return (
     <div>
       <div className="page-header">
         <div>
           <h1>{t('aic.h1')}</h1>
           <div className="meta">{t('aic.key_note')}{mock ? t('aic.suffix_mock') : ''}</div>
+          {freeOnly && <span className="ai-source-label">{t('opsui.free_only')}</span>}
         </div>
       </div>
 
+      {loading && <div className="operation-state" role="status">{t('opsui.loading')}</div>}
+      {loadError && <div className="operation-state" role="alert">{t('opsui.load_failed')}: {loadError} <button className="btn-text" onClick={load}>{t('opsui.retry')}</button></div>}
       <div className="section">
         <div className="section-title"><span>{t('aic.sec_routing')}</span>
           <span>
-            <button className="btn btn-secondary" onClick={() => testConn('chat')} disabled={busy}>{t('aic.test_chat')}</button>{' '}
-            <button className="btn btn-secondary" onClick={() => testConn('embed')} disabled={busy}>{t('aic.test_embed')}</button>
+            <button className="btn btn-secondary" onClick={() => testConn('chat')} disabled={busy || loading || !!loadError}>{t('aic.test_chat')}</button>{' '}
+            <button className="btn btn-secondary" onClick={() => testConn('embed')} disabled={busy || loading || !!loadError}>{t('aic.test_embed')}</button>
           </span>
         </div>
         <div className="data-table"><div className="data-table-body"><table>
@@ -87,7 +117,7 @@ export default function AiConfig() {
                 <td className="num">{c.priority}</td>
                 <td>{c.enabled ? '✓' : '—'}</td>
                 <td><button className="btn btn-secondary" style={{ padding: '2px 8px', fontSize: 11 }}
-                  onClick={() => save(configs.filter((_, j) => j !== i).map(({ id: _id, ...rest }) => rest))} disabled={busy}>{t('aic.btn_delete')}</button></td>
+                  onClick={() => save(configs.filter((_, j) => j !== i).map(({ id: _id, ...rest }) => rest))} disabled={busy || loading || !!loadError}>{t('aic.btn_delete')}</button></td>
               </tr>
             ))}
           </tbody>
@@ -97,24 +127,35 @@ export default function AiConfig() {
       <div className="section">
         <div className="section-title"><span>{t('aic.btn_add_routing')}</span></div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <select value={form.purpose} onChange={e => setForm({ ...form, purpose: e.target.value })}>
+          <select value={form.purpose} onChange={e => setForm({ ...form, purpose: e.target.value, model: '' })}>
             <option value="chat">chat</option>
             <option value="embed">embed</option>
           </select>
           <select value={form.provider} onChange={e => setForm({ ...form, provider: e.target.value })}>
-            {PROVIDERS.map(p => <option key={p} value={p}>{p}</option>)}
+            {(freeOnly ? ['openrouter'] : PROVIDERS).map(p => <option key={p} value={p}>{p}</option>)}
           </select>
-          <input value={form.model} onChange={e => setForm({ ...form, model: e.target.value })}
-            placeholder="model (vd: nvidia/nemotron-3-ultra-550b-a55b:free, stealth/space-bunny-alpha, nvidia/nemotron-3-embed-1b:free)" style={{ flex: 1, minWidth: 220, padding: 6 }} />
+          <select aria-label={t('aic.model_ph')} value={form.model} onChange={e => setForm({ ...form, model: e.target.value })}
+            disabled={!!catalogError || models.length === 0} style={{ flex: 1, minWidth: 220, padding: 6 }}>
+            <option value="">{t('aic.model_ph')}</option>
+            {models.map(m => <option key={m.id} value={m.id}>{m.id}</option>)}
+          </select>
           <label style={{ fontSize: 12 }}>{t('aic.lbl_priority')}<input type="number" value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })} style={{ width: 50, padding: 6 }} /></label>
-          <button className="btn" onClick={addRow} disabled={busy}><ICON.plus size={12} />{t('aic.btn_add_save')}</button>
+          <button className="btn" onClick={addRow} disabled={busy || loading || !!loadError}><ICON.plus size={12} />{t('aic.btn_add_save')}</button>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>
           <label style={{ fontSize: 12 }}>{t('aic.lbl_month_cap')}<input type="number" min="0.01" step="0.01" value={cap} onChange={e => setCap(e.target.value)} style={{ width: 70, padding: 6 }} /></label>
-          <button className="btn btn-secondary" onClick={() => save(configs.map(({ id: _id, ...rest }) => rest))} disabled={busy}>{t('aic.btn_save_cap')}</button>
+          <button className="btn btn-secondary" onClick={() => save(configs.map(({ id: _id, ...rest }) => rest))} disabled={busy || loading || !!loadError}>{t('aic.btn_save_cap')}</button>
         </div>
       </div>
 
+      {catalogError && <div className="operation-state" role="alert">{t('opsui.catalog_failed')}</div>}
+      <div className="section">
+        <div className="section-title"><span>{t('opsui.index')}</span><button className="btn btn-secondary" onClick={backfill} disabled={busy || loading || !!loadError}>{t('opsui.backfill')}</button></div>
+        <div style={{ padding: 14 }}>
+          {!indexRows.length && <p className="meta">{t('opsui.index_stale')}</p>}
+          {indexRows.map(row => <p key={row.embed_model} className="meta"><code>{row.embed_model}</code> · {row.running ? t('opsui.index_running', { done: row.embedded_rows, total: row.total_rows }) : t(row.stale ? 'opsui.index_stale' : 'opsui.index_ready')}</p>)}
+        </div>
+      </div>
       <div className="section">
         <div className="section-title"><span>{t('aic.lbl_spend_month')}</span>
           <span style={{ fontSize: 12 }}>${Number(usage.spent_usd || 0).toFixed(4)} / ${usage.cap_usd}</span></div>

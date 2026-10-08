@@ -1,0 +1,42 @@
+{
+  "label": "after-initial",
+  "database": "pmo_phase0_121011_1791412839649",
+  "results": [
+    {
+      "id": "deadline-draft-only",
+      "status": "PASS"
+    },
+    {
+      "id": "authority-helper-no-delegation",
+      "status": "PASS"
+    },
+    {
+      "id": "stale-compression-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "self-approval-reason-required",
+      "status": "PASS"
+    },
+    {
+      "id": "self-approval-audit-fields",
+      "status": "PASS"
+    },
+    {
+      "id": "manpower-normalized-units",
+      "status": "PASS"
+    },
+    {
+      "id": "ambiguous-plan-not-converted",
+      "status": "PASS"
+    },
+    {
+      "id": "new-plan-explicit-units",
+      "status": "PASS"
+    },
+    {
+      "id": "audit-ui-decision-visible",
+      "status": "PASS"
+    }
+  ]
+}

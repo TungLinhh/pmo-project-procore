@@ -1,0 +1,132 @@
+{
+  "timezone": "Asia/Ho_Chi_Minh",
+  "runs": [
+    {
+      "id": "P1-initial",
+      "date": "2026-10-08 06:34:34",
+      "date_basis": "scratch DB creation timestamp",
+      "code_version": "NOT_RECORDED: Phase 1 at this checkpoint; no full commit/tree hash retained",
+      "validated": 0,
+      "fallbacks": 1,
+      "unattempted": 31,
+      "causes": [
+        "AI_TIMEOUT"
+      ],
+      "source": "artifacts/phase1/live.json",
+      "code_version_id": "NOT_RECORDED"
+    },
+    {
+      "id": "P1-diagnostic-rerun",
+      "date": "2026-10-08 07:26:19",
+      "date_basis": "scratch DB creation timestamp",
+      "code_version": "NOT_RECORDED: Phase 1 at this checkpoint; no full commit/tree hash retained",
+      "validated": 3,
+      "fallbacks": 1,
+      "unattempted": 28,
+      "causes": [
+        "AI_TIMEOUT"
+      ],
+      "source": "artifacts/phase1/live-rerun.json",
+      "code_version_id": "NOT_RECORDED"
+    },
+    {
+      "id": "P1-diagnostic-final",
+      "date": "2026-10-08 07:32:26",
+      "date_basis": "scratch DB creation timestamp",
+      "code_version": "NOT_RECORDED: Phase 1 at this checkpoint; no full commit/tree hash retained",
+      "validated": 4,
+      "fallbacks": 1,
+      "unattempted": 27,
+      "causes": [
+        "AI_RATE_LIMITED"
+      ],
+      "source": "artifacts/phase1/live-final.json",
+      "code_version_id": "NOT_RECORDED"
+    },
+    {
+      "id": "P2-prehistory",
+      "date": "2026-10-08 07:48:00",
+      "date_basis": "first recorded question attempt",
+      "code_version": "NOT_RECORDED: Phase 1 plus dashboard/cache fixes; before journal-based history oracle",
+      "validated": 26,
+      "fallbacks": 6,
+      "unattempted": 0,
+      "causes": {
+        "AI_TIMEOUT": 6
+      },
+      "attempts_this_run": 33,
+      "attempt_causes": [
+        "AI_TIMEOUT",
+        "AI_RATE_LIMITED",
+        "AI_TIMEOUT",
+        "AI_TIMEOUT",
+        "AI_TIMEOUT",
+        "AI_TIMEOUT",
+        "AI_TIMEOUT"
+      ],
+      "cumulative": false,
+      "source": "artifacts/phase2/prehistory-live-pass-rate.json",
+      "code_version_id": "NOT_RECORDED"
+    },
+    {
+      "id": "P2-history-first",
+      "date": "2026-10-08 11:18:41",
+      "date_basis": "first recorded question attempt",
+      "code_version": "Partial source SHA256 manifest: artifacts/phase2/live-current-manifest.json; final history implementation before payload pagination",
+      "validated": 31,
+      "fallbacks": 1,
+      "unattempted": 0,
+      "causes": {
+        "AI_TIMEOUT": 1
+      },
+      "attempts_this_run": 32,
+      "attempt_causes": [
+        "AI_TIMEOUT"
+      ],
+      "cumulative": false,
+      "source": "artifacts/phase2/first-current-live-pass-rate.json",
+      "code_version_id": "partial SHA256 889ec38b73bbe26045552843d360c8b71703eb6eb788f95d14623bd4a247de54"
+    },
+    {
+      "id": "P2-history-resume",
+      "date": "2026-10-08 11:27:16",
+      "date_basis": "first recorded question attempt",
+      "code_version": "Same partial source manifest and SQL oracle as P2-history-first; full tree hash NOT_RECORDED",
+      "validated": 32,
+      "fallbacks": 0,
+      "unattempted": 0,
+      "causes": {},
+      "attempts_this_run": 1,
+      "attempt_causes": [],
+      "cumulative": true,
+      "source": "artifacts/phase2/live-pass-rate.json",
+      "code_version_id": "partial SHA256 889ec38b73bbe26045552843d360c8b71703eb6eb788f95d14623bd4a247de54"
+    }
+  ],
+  "diagnostics": [
+    {
+      "file": "artifacts/phase1-diagnostics/probes.json",
+      "date": "2026-10-08 07:22:38",
+      "calls": 10,
+      "code_version": "NOT_RECORDED",
+      "purpose": "Direct minimal/realistic prompt diagnostics; not the 32-question evaluation",
+      "status_fields": {
+        "ANSWER": 7,
+        "BLOCKED": 3
+      }
+    },
+    {
+      "file": "artifacts/phase1-diagnostics/ablations.json",
+      "date": "2026-10-08 07:23:44",
+      "calls": 4,
+      "code_version": "NOT_RECORDED",
+      "purpose": "Direct minimal/realistic prompt diagnostics; not the 32-question evaluation",
+      "status_fields": {
+        "ANSWER": 2,
+        "BLOCKED": 2
+      }
+    }
+  ],
+  "duplicates": "phase1/live-resumable.json and summary/state aliases duplicate runs above",
+  "limits": "Full source hashes were not recorded historically; the history runs have a partial five-file manifest only. Initial pre-question setup abort has no retained timestamp/hash."
+}

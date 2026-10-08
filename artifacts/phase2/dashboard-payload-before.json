@@ -1,0 +1,248 @@
+{
+  "detail": {
+    "dataset": "DEMO_SNAPSHOT_SCRATCH",
+    "activities": 864,
+    "api": [
+      {
+        "ms": 1096.280667000001,
+        "bytes": 21535552,
+        "cache": "MISS"
+      },
+      {
+        "ms": 723.1446699999997,
+        "bytes": 21535552,
+        "cache": "HIT"
+      },
+      {
+        "ms": 743.1900139999998,
+        "bytes": 21535552,
+        "cache": "HIT"
+      }
+    ],
+    "visible_ms": 1497.4498440000007,
+    "metric_dom_nodes": 164,
+    "requests": [
+      {
+        "path": "/api/stream/ticket",
+        "timing": {
+          "startTime": 1791435529251.122,
+          "domainLookupStart": 0.055,
+          "domainLookupEnd": 0.197,
+          "connectStart": 0.197,
+          "secureConnectionStart": -1,
+          "connectEnd": 2.38,
+          "requestStart": 2.523,
+          "responseStart": 20.717,
+          "responseEnd": 22.133
+        }
+      },
+      {
+        "path": "/api/projects",
+        "timing": {
+          "startTime": 1791435529251.315,
+          "domainLookupStart": -1,
+          "domainLookupEnd": -1,
+          "connectStart": -1,
+          "secureConnectionStart": -1,
+          "connectEnd": -1,
+          "requestStart": 0.333,
+          "responseStart": 27.038,
+          "responseEnd": 29.481
+        }
+      },
+      {
+        "path": "/api/me/entitlements",
+        "timing": {
+          "startTime": 1791435529253.19,
+          "domainLookupStart": 0.161,
+          "domainLookupEnd": 0.201,
+          "connectStart": 0.201,
+          "secureConnectionStart": -1,
+          "connectEnd": 0.739,
+          "requestStart": 0.918,
+          "responseStart": 79.179,
+          "responseEnd": 81.608
+        }
+      },
+      {
+        "path": "/api/projects",
+        "timing": {
+          "startTime": 1791435529251.58,
+          "domainLookupStart": -1,
+          "domainLookupEnd": -1,
+          "connectStart": -1,
+          "secureConnectionStart": -1,
+          "connectEnd": -1,
+          "requestStart": 27.458,
+          "responseStart": 85.826,
+          "responseEnd": 87.706
+        }
+      },
+      {
+        "path": "/api/notifications",
+        "timing": {
+          "startTime": 1791435529250.74,
+          "domainLookupStart": -1,
+          "domainLookupEnd": -1,
+          "connectStart": -1,
+          "secureConnectionStart": -1,
+          "connectEnd": -1,
+          "requestStart": 1.5,
+          "responseStart": 110.356,
+          "responseEnd": 111.621
+        }
+      },
+      {
+        "path": "/api/projects",
+        "timing": {
+          "startTime": 1791435529252.1418,
+          "domainLookupStart": -1,
+          "domainLookupEnd": -1,
+          "connectStart": -1,
+          "secureConnectionStart": -1,
+          "connectEnd": -1,
+          "requestStart": 86.655,
+          "responseStart": 160.127,
+          "responseEnd": 162.002
+        }
+      },
+      {
+        "path": "/api/projects/1/control-summary",
+        "timing": {
+          "startTime": 1791435529252.5232,
+          "domainLookupStart": 0.126,
+          "domainLookupEnd": 0.198,
+          "connectStart": 0.198,
+          "secureConnectionStart": -1,
+          "connectEnd": 0.994,
+          "requestStart": 1.464,
+          "responseStart": 637.036,
+          "responseEnd": 658.586
+        }
+      },
+      {
+        "path": "/api/audit",
+        "timing": {
+          "startTime": 1791435530073.355,
+          "domainLookupStart": -1,
+          "domainLookupEnd": -1,
+          "connectStart": -1,
+          "secureConnectionStart": -1,
+          "connectEnd": -1,
+          "requestStart": 0.231,
+          "responseStart": 12.322,
+          "responseEnd": 13.271
+        }
+      },
+      {
+        "path": "/api/projects/1/metrics",
+        "timing": {
+          "startTime": 1791435529251.7969,
+          "domainLookupStart": 0.099,
+          "domainLookupEnd": 0.165,
+          "connectStart": 0.165,
+          "secureConnectionStart": -1,
+          "connectEnd": 1.714,
+          "requestStart": 2.006,
+          "responseStart": 606.726,
+          "responseEnd": 1044.517
+        }
+      }
+    ],
+    "slow_queries": [
+      {
+        "sql": "SELECT wi.id AS work_item_id, wi.code, wi.name_vi,\n            COUNT(DISTINCT sd.id) AS shop_total,\n            COUNT(DISTINCT sd.id) FILTER (WHERE sd.status = 'APPROVED') AS shop_approved,\n            COUNT(DISTINCT ms.id) AS msb_total,\n            COUNT(DISTINCT ms.id) FILTER (WHERE ms.status IN ('APPROVED', 'CLOSED')) AS msb_approved,\n            COUNT(DISTINCT m.id) AS material_total,\n            COUNT(DISTINCT m.id) FILTER (WHERE m.procurement_status IN ('DELIVERED', 'ACCEPTED')) AS material_arrived,\n            COUNT(DISTINCT csi.id) AS schedule_total,\n            COUNT(DISTINCT csi.id) FILTER (WHERE COALESCE(csi.progress_pct, 0) >= 1 OR csi.status = 'DONE') AS schedule_done,\n            COUNT(DISTINCT pri.id) AS pr_total,\n            COUNT(DISTINCT pri.id) FILTER (WHERE pr.status = 'PAID') AS pr_paid\n     FROM work_items wi\n     LEFT JOIN construction_schedule_items csi ON csi.work_item_id = wi.id\n     LEFT JOIN shop_drawings sd ON sd.work_item_id = wi.id\n     LEFT JOIN material_submittals ms ON ms.work_item_id = wi.id\n     LEFT JOIN materials m ON m.work_item_id = wi.id\n     LEFT JOIN payment_request_items pri ON pri.work_item_id = wi.id\n     LEFT JOIN payment_requests pr ON pr.id = pri.payment_request_id\n     WHERE wi.project_id = $1 \n     GROUP BY wi.id, wi.code, wi.name_vi\n     ORDER BY wi.code, wi.id\n     LIMIT 500",
+        "ms": 457.26022699999976,
+        "rows": 500
+      },
+      {
+        "sql": "SELECT id,operation AS action,source_table,source_key,content_hash,recorded_at AS created_at,\n      CASE WHEN source_table='construction_schedule_items' THEN 'schedule_item' ELSE source_table END AS resource_type,\n      CASE WHEN source_key ~ '^[0-9]+$' THEN source_key::integer ELSE NULL END AS resource_id,true AS history_event\n      FROM project_history_events WHERE project_id=$1 AND tenant_id=$2 AND operation<>'BOOTSTRAP' AND source_table=ANY($3::text[]) AND recorded_at >= $4::date AND recorded_at <= $5::timestamptz ORDER BY recorded_at,id",
+        "ms": 41.41866200000004,
+        "rows": 7333
+      },
+      {
+        "sql": "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = 'id' LIMIT 1",
+        "ms": 39.49333800000022,
+        "rows": 0
+      },
+      {
+        "sql": "SELECT set_config('app.history_actor',$1,$3),set_config('app.history_request',$2,$3)",
+        "ms": 37.994016999999985,
+        "rows": 1
+      },
+      {
+        "sql": "SELECT 1 FROM auth_revoked_jti WHERE jti = $1 LIMIT 1",
+        "ms": 37.717595000000074,
+        "rows": 0
+      },
+      {
+        "sql": "SELECT csi.*, z.code AS zone_code, wi.code AS work_item_code FROM construction_schedule_items csi\n         LEFT JOIN zones z ON z.id = csi.zone_id\n         LEFT JOIN work_items wi ON wi.id = csi.work_item_id\n         WHERE csi.project_id = $1 ORDER BY csi.plan_start_date LIMIT $2",
+        "ms": 22.28499499999998,
+        "rows": 864
+      },
+      {
+        "sql": "SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2",
+        "ms": 21.38169199999993,
+        "rows": 0
+      },
+      {
+        "sql": "SELECT t.* FROM construction_schedule_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id",
+        "ms": 16.88271500000019,
+        "rows": 864
+      },
+      {
+        "sql": "SELECT t.* FROM work_items t JOIN projects p ON p.id=t.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY t.id",
+        "ms": 13.226926999999932,
+        "rows": 864
+      },
+      {
+        "sql": "SELECT pr.*, i.contract_id, c.contract_no FROM payment_requests pr\n         JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n         WHERE c.project_id = $1 ORDER BY pr.due_date ASC LIMIT $2",
+        "ms": 12.500011000000086,
+        "rows": 200
+      },
+      {
+        "sql": "SELECT m.*, z.code AS zone_code, wi.code AS work_item_code FROM materials m\n         LEFT JOIN zones z ON z.id = m.zone_id\n         LEFT JOIN work_items wi ON wi.id = m.work_item_id\n         WHERE m.project_id = $1 ORDER BY m.id LIMIT $2",
+        "ms": 10.917929000000186,
+        "rows": 203
+      },
+      {
+        "sql": "SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 AND pr.status = 'PAID' LIMIT 1",
+        "ms": 9.828797000000122,
+        "rows": 1
+      },
+      {
+        "sql": "SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 LIMIT 1",
+        "ms": 9.316393000000062,
+        "rows": 1
+      },
+      {
+        "sql": "SELECT COUNT(*) AS c FROM payment_requests pr\n       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id\n       WHERE c.project_id = $1 AND pr.status = 'PAID' LIMIT 1",
+        "ms": 9.069266999999854,
+        "rows": 1
+      },
+      {
+        "sql": "SELECT sd.*, z.code AS zone_code, wi.code AS work_item_code FROM shop_drawings sd\n         LEFT JOIN zones z ON z.id = sd.zone_id\n         LEFT JOIN work_items wi ON wi.id = sd.work_item_id\n         WHERE sd.project_id = $1 ORDER BY sd.id DESC LIMIT $2",
+        "ms": 8.845177000000149,
+        "rows": 200
+      }
+    ]
+  },
+  "results": [
+    {
+      "id": "dashboard-cache-reuses-same-authorized-read",
+      "status": "PASS"
+    },
+    {
+      "id": "unallocated-activity-finance-has-no-project-citations",
+      "status": "PASS"
+    },
+    {
+      "id": "collapsed-activity-metrics-are-lazy",
+      "status": "PASS"
+    },
+    {
+      "id": "dashboard-visible-within-five-seconds",
+      "status": "PASS"
+    }
+  ]
+}

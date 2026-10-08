@@ -1,0 +1,66 @@
+{
+  "paired_regressions": 56,
+  "mock": {
+    "status": "PASS",
+    "questions": 32,
+    "passed": 32,
+    "blocked": 0,
+    "numeric_correct": 32,
+    "citation_valid": 32,
+    "fallback_correct": 32,
+    "model_answers": 0,
+    "unobserved": 0
+  },
+  "live": {
+    "status": "BLOCKED",
+    "questions": 32,
+    "passed": 0,
+    "blocked": 32,
+    "numeric_correct": 1,
+    "citation_valid": 1,
+    "fallback_correct": 1,
+    "model_answers": 0,
+    "unobserved": 31
+  },
+  "existing_suites": [
+    {
+      "id": "existing-work-items-materials",
+      "status": "PASS"
+    },
+    {
+      "id": "existing-cpm",
+      "status": "PASS"
+    },
+    {
+      "id": "existing-ai-transport",
+      "status": "PASS"
+    }
+  ],
+  "live_routes": [
+    "nvidia/nemotron-3.5-lightning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free"
+  ],
+  "provider_attempts": [
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "status": "error",
+      "error": "AI_TIMEOUT",
+      "latency_ms": 6613
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "status": "error",
+      "error": "AI_TIMEOUT",
+      "latency_ms": 5852
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "status": "error",
+      "error": "AI_TIMEOUT",
+      "latency_ms": 5839
+    }
+  ]
+}

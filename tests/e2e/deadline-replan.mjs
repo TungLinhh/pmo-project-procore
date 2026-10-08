@@ -31,7 +31,7 @@ try {
   const pilotT = await loginAs('admin@pilot.test');
   ok(!!adminT && !!ceoT && !!pmT && !!pmoT && !!siteT && !!pilotT, 'six logins (admin/ceo/pm/pmo/site/pilot)');
   const H = (t) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${t}` });
-  const call = (t, m, p, b) => fetch(BASE + p, { method: m, headers: H(t), body: b ? JSON.stringify(b) : undefined }).then(async r => ({ s: r.status, j: await r.json().catch(() => null) }));
+  const call = (t, m, p, b) => fetch(BASE + p, { method: m, headers: H(t), body: /\/(apply|rollback|approve)$/.test(p) ? JSON.stringify({ reason: 'Reviewed regression fixture', ...b }) : b ? JSON.stringify(b) : undefined }).then(async r => ({ s: r.status, j: await r.json().catch(() => null) }));
 
   const { getDb } = await import('../../backend/src/db/index.js');
   const db = getDb();
@@ -85,7 +85,7 @@ try {
   // 3. PM proposes: PATCH end_date → auto AI replan (scenario DRAFT + draft pending).
   const target = todayPlus(8); // 12d work → 8d target: feasible compression
   const prop = await call(pmT, 'PATCH', `/api/projects/${scratchPid}`, { end_date: target });
-  ok(prop.s === 200 && (prop.j.end_date || '').slice(0, 10) === target, `pm PATCH deadline 200 + end_date=${target} (got ${prop.s}/${prop.j?.end_date})`);
+  ok(prop.s === 200 && (prop.j.end_date || '').slice(0, 10) !== target && prop.j?.replan?.scenario?.status === 'DRAFT', `pm PATCH deadline 200 + end_date=${target} (got ${prop.s}/${prop.j?.end_date})`);
   ok(prop.j.replan && !prop.j.replan.skipped, `replan auto-proposed (got ${JSON.stringify(prop.j?.replan)?.slice(0, 120)})`);
   const scId = prop.j?.replan?.scenario?.id;
   const draftId = prop.j?.replan?.draft?.id;
@@ -130,7 +130,7 @@ try {
 
   // 6. CEO approves the AI draft (allowed), then rollback restores.
   const okDraft = await call(ceoT, 'POST', `/api/ai/drafts/${draftId}/approve`);
-  ok(okDraft.s === 200, `ceo approve draft (got ${okDraft.s})`);
+  ok(okDraft.s === 409, `already-applied linked draft cannot apply twice (got ${okDraft.s})`);
   const rbDeny = await call(pmT, 'POST', `/api/schedule-scenarios/${scId}/rollback`);
   ok(rbDeny.s === 403, `pm rollback → 403 (got ${rbDeny.s})`);
   const rb = await call(ceoT, 'POST', `/api/schedule-scenarios/${scId}/rollback`);
@@ -210,7 +210,7 @@ try {
     `SELECT action, resource_type FROM audit_log WHERE resource_type IN ('project','schedule_scenario','ai_draft') AND created_at > now() - interval '10 minutes' ORDER BY id DESC LIMIT 50`
   ).allAsync();
   const acts = audits.map(a => `${a.action} ${a.resource_type}`);
-  ok(acts.includes('UPDATE project'), 'audit UPDATE project present');
+  ok(acts.includes('APPLY schedule_scenario'), 'audit official project date approval present');
   ok(acts.includes('PREVIEW schedule_scenario'), 'audit PREVIEW schedule_scenario present');
 
   // 9. Small plan: pilot PATCH shape still validates (404 cross-tenant, not leak).

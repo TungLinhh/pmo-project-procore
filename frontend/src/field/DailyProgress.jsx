@@ -1,3 +1,4 @@
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field Daily Progress entry (mục 11)
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -12,7 +13,7 @@ export default function DailyProgress() {
   useLang(); // đổi [VI|EN] phải thấy ngay khi đang mở
   const nav = useNavigate();
   const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(null);
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [zones, setZones] = useState([]);
   const [zone, setZone] = useState('');
   const [items, setItems] = useState([]);
@@ -20,26 +21,32 @@ export default function DailyProgress() {
   const [progress, setProgress] = useState(0);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     wireAutoFlush(getToken);
     projects.list().then(list => {
       setAllProjects(list);
-      if (list[0]) setSelectedProject(list[0].id);
+      if (!selectedProject && list[0]) setSelectedProject(list[0].id);
     }).catch((e) => toast.error(t('dp.err_projects') + e.message));
   }, []);
 
   useEffect(() => {
     if (!selectedProject) return;
+    let live = true;
+    setItems([]); setZones([]); setZone(''); setLoadError('');
     setSelectedItem(null);
     setProgress(0);
     setNotes('');
     construction.schedule(selectedProject).then(items => {
+      if (!live) return;
       const zs = Array.from(new Set(items.map(i => i.zone_code))).sort();
       setZones(zs);
       setItems(items);
-    }).catch((e) => toast.error(t('dp.err_items') + e.message));
-  }, [selectedProject]);
+    }).catch(e => { if (live) setLoadError(e.message); });
+    return () => { live = false; };
+  }, [selectedProject, retry]);
 
   const itemsForZone = items.filter(i => i.zone_code === zone);
 
@@ -73,6 +80,7 @@ export default function DailyProgress() {
 
   return (
     <div>
+      {loadError && <div className="operation-state" role="alert">{t('opsui.load_failed')}: {loadError} <button className="btn-text" onClick={() => setRetry(n => n + 1)}>{t('opsui.retry')}</button></div>}
       <div className="field-card">
         <h2>{t('dp.btn_new')}</h2>
 

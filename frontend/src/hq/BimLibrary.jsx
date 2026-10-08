@@ -1,9 +1,10 @@
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // BIM model library (Wave 3 C1): upload .ifc, version table
 // with parsed storeys/spaces, zone link + suggestions, project quota display.
 // BIM library + lightweight browser viewer.
 // Enterprise-only ('bim-library'): backend 403s below Enterprise.
 import { useEffect, useState } from 'react';
-import { projects, bim, getToken, request, preferDemoProject } from '../api/index.js';
+import { authorizedFetch, projects, bim, getToken, request, preferDemoProject } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
 import ProjectPicker from '../components/ProjectPicker.jsx';
@@ -18,7 +19,7 @@ export default function BimLibrary() {
   useLang(); // re-render table headers on VI/EN toggle
   const [allowed, setAllowed] = useState(null);
   const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(null);
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
   const [file, setFile] = useState(null);
@@ -73,7 +74,7 @@ export default function BimLibrary() {
   async function downloadModel(m) {
     setDownloading(m.id);
     try {
-      const r = await fetch(`/api/bim/models/${m.id}/download`, { headers: authH() });
+      const r = await authorizedFetch(`/api/bim/models/${m.id}/download`, { headers: authH() });
       if (!r.ok) {
         const body = await r.json().catch(() => ({}));
         throw new Error(body.error || `HTTP ${r.status}`);

@@ -1,8 +1,9 @@
+import LoadFailure from '../components/LoadFailure.jsx';
 // UI-004: Project Overview
 import { useEffect, useState } from 'react';
 import { isComplete, isOverdue } from '../utils/progress.js';
 import { useParams, useNavigate } from 'react-router-dom';
-import { projects, construction, shopApi, exportApi, getToken, getUser, masterData } from '../api/index.js';
+import { authorizedFetch, projects, construction, shopApi, exportApi, getToken, getUser, masterData } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
 import { t, th, useLang } from '../i18n/index.js';
@@ -12,6 +13,9 @@ export default function ProjectOverview() {
   const { id } = useParams();
   const nav = useNavigate();
   const [project, setProject] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [schedule, setSchedule] = useState([]);
   const [shopData, setShopData] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -19,20 +23,18 @@ export default function ProjectOverview() {
   const canEdit = me.role === 'admin' || me.is_ceo;
 
   useEffect(() => {
-    projects.list().then(list => {
-      const p = list.find(x => x.id === Number(id));
-      setProject(p);
-    }).catch((e) => toast.error(t('ov.err_projects') + e.message));
-    if (canEdit) masterData.departments().then(setDepartments).catch(() => {});
-    if (id) {
-      construction.schedule(id)
-        .then(setSchedule)
-        .catch((e) => toast.error(t('ov.err_schedule') + e.message));
-      shopApi.drawings(id)
-        .then(setShopData)
-        .catch((e) => toast.error(t('ov.err_shop') + e.message));
-    }
-  }, [id]);
+    let live = true;
+    setLoading(true); setLoadError(''); setProject(null); setSchedule([]); setShopData([]);
+    Promise.all([projects.list(), construction.schedule(id), shopApi.drawings(id),
+      canEdit ? masterData.departments() : []]).then(([list, rows, drawings, departments]) => {
+      if (!live) return;
+      const current = list.find(x => x.id === Number(id));
+      if (!current) throw new Error('Not found');
+      setProject(current); setSchedule(rows); setShopData(drawings); setDepartments(departments);
+    }).catch(e => { if (live) setLoadError(e.message); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [id, canEdit, retry]);
 
   async function setDept(departmentId) {
     try {
@@ -48,7 +50,7 @@ export default function ProjectOverview() {
   async function doExport() {
     try {
       const url = exportApi.constructionSchedule(id);
-      const r = await fetch(url, { headers: { Authorization: `Bearer ${getToken()}` }});
+      const r = await authorizedFetch(url, { headers: { Authorization: `Bearer ${getToken()}` }});
       if (!r.ok) throw new Error(t('ov.err_export_failed') + r.status);
       const blob = await r.blob();
       const a = document.createElement('a');
@@ -62,6 +64,8 @@ export default function ProjectOverview() {
     }
   }
 
+  if (loadError) return <LoadFailure title={t('nav.projects')} error={loadError} retry={() => setRetry(n => n + 1)} />;
+  if (loading) return <div className="operation-state" role="status">{t('opsui.loading')}</div>;
   if (!project) return <div className="empty">{t('g.loading')}</div>;
 
   const byZone = {};

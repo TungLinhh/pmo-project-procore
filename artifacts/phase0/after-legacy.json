@@ -1,0 +1,127 @@
+{
+  "label": "after-legacy",
+  "database": "pmo_phase0_126074_1791413429990",
+  "results": [
+    {
+      "id": "deadline-draft-only",
+      "status": "PASS"
+    },
+    {
+      "id": "authority-helper-no-delegation",
+      "status": "PASS"
+    },
+    {
+      "id": "stale-compression-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "self-approval-reason-required",
+      "status": "PASS"
+    },
+    {
+      "id": "self-approval-audit-fields",
+      "status": "PASS"
+    },
+    {
+      "id": "manpower-normalized-units",
+      "status": "PASS"
+    },
+    {
+      "id": "ambiguous-plan-not-converted",
+      "status": "PASS"
+    },
+    {
+      "id": "new-plan-explicit-units",
+      "status": "PASS"
+    },
+    {
+      "id": "audit-ui-decision-visible",
+      "status": "PASS"
+    },
+    {
+      "id": "deadline-approval-applies-atomically",
+      "status": "PASS"
+    },
+    {
+      "id": "stale-dependency-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "stale-holiday-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "audit-failure-rolls-back-business",
+      "status": "PASS"
+    },
+    {
+      "id": "pm-pmo-api-cannot-approve",
+      "status": "PASS"
+    },
+    {
+      "id": "concurrent-approval-writes-once",
+      "status": "PASS"
+    },
+    {
+      "id": "progress-self-approval-reason-required",
+      "status": "PASS"
+    },
+    {
+      "id": "generic-progress-approval-cannot-bypass-apply",
+      "status": "PASS"
+    },
+    {
+      "id": "pillar-self-approval-reason-required",
+      "status": "PASS"
+    },
+    {
+      "id": "pillar-approved-plan-still-applies",
+      "status": "PASS"
+    },
+    {
+      "id": "pillar-calendar-staleness-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "different-approver-audit-fields",
+      "status": "PASS"
+    },
+    {
+      "id": "date-proposal-with-empty-schedule",
+      "status": "PASS"
+    },
+    {
+      "id": "missing-working-calendar-not-converted",
+      "status": "PASS"
+    },
+    {
+      "id": "duplicate-actuals-are-ambiguous",
+      "status": "PASS"
+    },
+    {
+      "id": "new-plan-tenant-isolation-and-backup-grants",
+      "status": "PASS"
+    },
+    {
+      "id": "legacy-pillar-authority",
+      "status": "PASS"
+    },
+    {
+      "id": "legacy-manpower-plan",
+      "status": "PASS"
+    },
+    {
+      "id": "legacy-pillar-sim",
+      "status": "FAIL",
+      "error": "  PASS — login: admin@hbg.com\n  PASS — pm login: pm@hbg.com\n  PASS — create project: id=27\n  PASS — true: schedule dependency linked (201)\n  PASS — seed: zone+schedule+manpower+payment+AR cashflow\n  PASS — CTL-01 DRAFT: risk=HIGH slip={\"affected_items\":2,\"extension_days\":14}\n  PASS — CTL-02 DRAFT: risk=LOW slip={\"cut_days\":7,\"affected_items\":1,\"required_extra_pct\":15.2}\n  PASS — CTL-03 DRAFT: risk=HIGH slip={\"affected_items\":2,\"completion_slip_days\":10}\n  PASS — CTL-04 DRAFT: risk=HIGH slip={\"proposed_advance\":700000,\"procurement_slip_days\":15}\n  PASS — CTL-05 DRAFT: risk=LOW slip={\"affected_items\":3,\"headcount_change_pct\":20,\"completion_shift_days\":-9}\n  PASS — CTL-06 DRAFT: risk=HIGH slip={\"rework_days\":10,\"affected_items\":2}\n  PASS — PM simulate but cannot apply: simulate=201 apply=403\n  PASS — CTL-03 propagation: before=2026-11-30 after=2026-12-10\n  PASS — CTL-01 propagation: after=2026-12-14 respread=1.6\n  PASS — extend_days=0 → 400: status=400\n  PASS — CTL-02 compression + priority scope: shrink=7 extra=15.2% affected=1\n  PASS — CTL-02 cost estimate: cost=7000000\n  PASS — CTL-02 CPM dependency result: critical=[25,27]\n  PASS — true: dependency link removed for stale test (200)\n  PASS — true: dependency changed after preview → 409 (409)\n  PASS — true: dependency link restored (201)\n  PASS — cut_days=0 → 400: status=400\n  PASS — cut_days > remaining → 400: status=400\n  PASS — CTL-04 advance from actual AR cashflow: advance=700000 cashIn=1000000\n  PASS — delay_days=0 → 400: status=400\n  PASS — unknown type → 400: status=400\n  PASS — audit SIMULATE: rows=5\n  PASS — true: stale scenario apply → 409 (409)\n  FAIL — apply CTL-03: status=409 changed=undefined\n  FAIL — dates shifted +10: got 2026-11-30\n  PASS — re-apply → 409: status=409\n  FAIL — rollback CTL-03: restored=undefined\n  PASS — dates restored: got 2026-11-30\n  PASS — re-rollback → 409: status=409\n  FAIL — apply CTL-01: status=409 shift=undefined\n  FAIL — dates extended +14: got 2026-11-30\n  FAIL — rollback CTL-01: restored=undefined date=2026-11-30\n  FAIL — apply CTL-02: status=409 shift=undefined\n  FAIL — dates compressed -7: got 2026-11-30\n  PASS — non-priority item unchanged: got 2026-11-20\n  FAIL — rollback CTL-02: restored=undefined date=2026-11-30\n  FAIL — apply CTL-04: status=409\n  FAIL — audit APPLY+ROLLBACK: SIMULATE,APPLY\n  PASS — simulation sends no ERP/webhook: push logs 0→0\n  PASS — cleanup: project 27 removed\n\n11 FAILURE(S)\n\n\n1 !== 0\n"
+    },
+    {
+      "id": "legacy-schedule-compress",
+      "status": "PASS"
+    },
+    {
+      "id": "legacy-deadline-replan",
+      "status": "PASS"
+    }
+  ]
+}

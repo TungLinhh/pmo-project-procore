@@ -8,6 +8,7 @@
 //            daily, sync, dashboard, master-data, business-process, upload, me)
 
 import 'dotenv/config';
+import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
 import path from 'node:path';
@@ -67,6 +68,8 @@ import workItemsRouter from './routes/work-items.js';
 import holidaysRouter from './routes/holidays.js';
 import aiRouter from './routes/ai.js';
 import aiAssistantRouter from './routes/ai-assistant.js';
+import projectHistoryRouter,{coverageRouter} from './routes/project-history.js';
+import projectMetricsRouter from './routes/project-metrics.js';
 import bimRouter from './routes/bim.js';
 import exportRouter from './routes/export.js';
 import erpRouter from './routes/erp.js';
@@ -99,6 +102,12 @@ if (process.env.NODE_ENV === 'production' && corsOrigins.length === 0) {
 } else {
   app.use(cors());
 }
+// Server-generated IDs avoid trusting arbitrary header content in logs.
+app.use((req, res, next) => {
+  req.requestId = randomUUID();
+  res.setHeader('X-Request-ID', req.requestId);
+  next();
+});
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
@@ -199,6 +208,9 @@ app.use('/api', pillarScenariosRouter);                  // pillar what-if CTL-0
 app.use('/api', qaRouter);                                 // QA/QC extension pillar
 app.use('/api', holidaysRouter);                        // site holidays global+tenant (v0.6.1)
 app.use('/api/ai', aiRouter);                               // AI config + usage (v0.7.0)
+app.use('/api/projects/:id', projectMetricsRouter);
+app.use('/api/projects/:id', projectHistoryRouter);
+app.use('/api/project-history', coverageRouter);
 app.use('/api/ai', aiAssistantRouter);                      // AI ask + drafts (v0.7.0)
 app.use('/api', bimRouter);                                 // BIM library (v0.9.0)
 app.use('/api/export', exportRouter);                       // AP ledger export (v0.9.0)
@@ -235,7 +247,7 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 // Client-safe error body — shared with routes that answer 5xx directly
 // (see lib/error-body.js).
 app.use((err, req, res, next) => {
-  console.error('[error]', err);
+  console.error('[error]', { requestId: req.requestId, status: err.status || 500 });
   if (res.headersSent) return next(err);
   // Multer rejects oversized/too-many uploads with its own error codes and no
   // `status`, so an Excel file over the 50MB limit answered 500 "Internal
@@ -258,7 +270,7 @@ app.get('*', (req, res) => {
 
 // Final safety: any error escaping past static/fallback still becomes JSON.
 app.use((err, req, res, next) => {
-  console.error('[error:late]', err);
+  console.error('[error:late]', { requestId: req.requestId, status: err.status || 500 });
   if (res.headersSent) return next(err);
   res.status(err.status || 500).json(errorBody(err));
 });

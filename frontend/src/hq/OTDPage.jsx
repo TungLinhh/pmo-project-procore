@@ -1,8 +1,8 @@
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // OTDPage — hiển thị chỉ số OTD (On-Time Delivery) theo dự án
 // Decision 2026-09-05: OTD threshold = bám sát kế hoạch (actual_end ≤ planned_end + grace_days)
 
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { projects, otd, preferDemoProject } from '../api/index.js';
 import ProjectPicker from '../components/ProjectPicker.jsx';
 import { toast } from '../components/Toast.jsx';
@@ -10,9 +10,8 @@ import { t, th, useLang } from '../i18n/index.js';
 
 export default function OTDPage() {
   useLang(); // re-render table headers on VI/EN toggle
-  const [params] = useSearchParams();
   const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(params.get('project'));
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [data, setData] = useState(null);
   const [graceDays, setGraceDays] = useState(0);
   const [loading, setLoading] = useState(false);

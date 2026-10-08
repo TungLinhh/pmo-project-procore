@@ -154,7 +154,7 @@ curl -s http://127.0.0.1:3000/api/ready
 Sau khi backend chạy, mở **Quản trị → Cấu hình AI**. Bảng phải có:
 
 1. Chat ưu tiên `0`: `nvidia/nemotron-3-ultra-550b-a55b:free`.
-2. Chat ưu tiên `1`: `stealth/space-bunny-alpha`.
+2. Chat ưu tiên `1`: `nvidia/nemotron-3.5-lightning:free`.
 3. Embed: `nvidia/nemotron-3-embed-1b:free`.
 
 Nếu thiếu dòng thứ hai, chạy lại `node src/db/init.js`.
@@ -486,7 +486,7 @@ Server trả `404` khi user không thuộc project. Server trả `403` khi user 
 
 - Quota provider đang bị giới hạn.
 - Route chính là Nemotron.
-- Route dự phòng là `stealth/space-bunny-alpha`.
+- Route dự phòng là `nvidia/nemotron-3.5-lightning:free`.
 - Chờ 30 giây rồi bấm **Hỏi** lại.
 - Kiểm tra **Cấu hình AI → Test chat**.
 - Không chuyển sang mock trong buổi demo thật.

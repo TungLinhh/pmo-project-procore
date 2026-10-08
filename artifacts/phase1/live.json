@@ -1,0 +1,422 @@
+{
+  "label": "live",
+  "database": "pmo_phase1_149402_1791416074288",
+  "dataset": "SYNTHETIC_SCRATCH",
+  "mode": "live",
+  "live_routes": [
+    "nvidia/nemotron-3.5-lightning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free"
+  ],
+  "telemetry": [
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "status": "error",
+      "error": "AI_TIMEOUT",
+      "latency_ms": 6613
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "status": "error",
+      "error": "AI_TIMEOUT",
+      "latency_ms": 5852
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "status": "error",
+      "error": "AI_TIMEOUT",
+      "latency_ms": 5839
+    }
+  ],
+  "status": "BLOCKED",
+  "results": [
+    {
+      "id": "metrics-contract-and-four-pillars",
+      "status": "PASS"
+    },
+    {
+      "id": "earned-progress-project-department-activity",
+      "status": "PASS"
+    },
+    {
+      "id": "working-day-and-week-rates",
+      "status": "PASS"
+    },
+    {
+      "id": "spi-valid-cpi-unavailable",
+      "status": "PASS"
+    },
+    {
+      "id": "issues-backlog-materials-payments",
+      "status": "PASS"
+    },
+    {
+      "id": "delay-and-critical-path",
+      "status": "PASS"
+    },
+    {
+      "id": "unsigned-weights-are-assumed",
+      "status": "PASS"
+    },
+    {
+      "id": "missing-weight-calendar-denominator-unavailable",
+      "status": "PASS"
+    },
+    {
+      "id": "null-headcounts-no-productivity-imputation",
+      "status": "PASS"
+    },
+    {
+      "id": "data-quality-current-and-phase0-demo-coverage",
+      "status": "PASS"
+    },
+    {
+      "id": "norm-versioning-audit-owner-and-source",
+      "status": "PASS"
+    },
+    {
+      "id": "norm-validation-and-tenant-isolation",
+      "status": "PASS"
+    },
+    {
+      "id": "repaired-json-clears-fallback-and-rejects-prose-figures",
+      "status": "PASS"
+    },
+    {
+      "id": "norm-concurrent-versions-and-invalid-owner",
+      "status": "PASS"
+    },
+    {
+      "id": "quality-all-missing-inputs-and-explicit-units",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-department-and-activity-scopes",
+      "status": "SKIPPED",
+      "reason": "Scope isolation is evaluated with mock; live question set remains SQL-scored"
+    },
+    {
+      "id": "schema-extra-property-and-total-time-budget",
+      "status": "PASS"
+    },
+    {
+      "id": "approved-vietnam-business-date-boundary",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-01",
+      "status": "BLOCKED",
+      "question": "What is delayed?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true
+    },
+    {
+      "id": "qa-eval-02",
+      "status": "BLOCKED",
+      "question": "Hạng mục nào đang trễ?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-03",
+      "status": "BLOCKED",
+      "question": "What is the critical path?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-04",
+      "status": "BLOCKED",
+      "question": "Đường găng gồm gì?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-05",
+      "status": "BLOCKED",
+      "question": "Why is the project late?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-06",
+      "status": "BLOCKED",
+      "question": "Vì sao dự án chậm?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-07",
+      "status": "BLOCKED",
+      "question": "Why did rain delay work?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-08",
+      "status": "BLOCKED",
+      "question": "Nguyên nhân chậm tiến độ là gì?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-09",
+      "status": "BLOCKED",
+      "question": "What changed since 2026-10-01?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-10",
+      "status": "BLOCKED",
+      "question": "Có gì thay đổi từ 2026-10-01?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-11",
+      "status": "BLOCKED",
+      "question": "Weekly digest",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-12",
+      "status": "BLOCKED",
+      "question": "Tổng hợp tuần này",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-13",
+      "status": "BLOCKED",
+      "question": "Status of each pillar",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-14",
+      "status": "BLOCKED",
+      "question": "Tình trạng bốn trụ cột",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-15",
+      "status": "BLOCKED",
+      "question": "Construction progress percent",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-16",
+      "status": "BLOCKED",
+      "question": "Tiến độ thi công bao nhiêu phần trăm?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-17",
+      "status": "BLOCKED",
+      "question": "What is the SPI?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-18",
+      "status": "BLOCKED",
+      "question": "Chỉ số SPI là bao nhiêu?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-19",
+      "status": "BLOCKED",
+      "question": "What is the CPI?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-20",
+      "status": "BLOCKED",
+      "question": "Chỉ số CPI hiện tại?",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-21",
+      "status": "BLOCKED",
+      "question": "Progress per working day",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-22",
+      "status": "BLOCKED",
+      "question": "Tốc độ tiến độ mỗi ngày làm việc",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-23",
+      "status": "BLOCKED",
+      "question": "Progress per week",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-24",
+      "status": "BLOCKED",
+      "question": "Tốc độ tiến độ mỗi tuần",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-25",
+      "status": "BLOCKED",
+      "question": "Shop drawing approval backlog",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-26",
+      "status": "BLOCKED",
+      "question": "Bản vẽ shop chờ duyệt",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-27",
+      "status": "BLOCKED",
+      "question": "Material arrival status",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-28",
+      "status": "BLOCKED",
+      "question": "Tình trạng vật tư giao hàng",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-29",
+      "status": "BLOCKED",
+      "question": "Payment status versus progress",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-30",
+      "status": "BLOCKED",
+      "question": "Thanh toán so với tiến độ",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-31",
+      "status": "BLOCKED",
+      "question": "Productivity and headcount recommendations",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "qa-eval-32",
+      "status": "BLOCKED",
+      "question": "Năng suất và khuyến nghị nhân lực",
+      "reason": "AI_TIMEOUT",
+      "numeric_correct": null,
+      "citation_valid": null,
+      "fallback_correct": null
+    },
+    {
+      "id": "invalid-json-retry-once-then-deterministic",
+      "status": "PASS"
+    },
+    {
+      "id": "unsupported-figure-and-citation-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "quota-fallback-labeled-and-bounded",
+      "status": "PASS"
+    },
+    {
+      "id": "digest-cache-and-change-invalidation",
+      "status": "SKIPPED",
+      "reason": "Blocked provider responses must not be cached; mock cache regression is authoritative"
+    },
+    {
+      "id": "metrics-and-qa-permission-scope",
+      "status": "PASS"
+    },
+    {
+      "id": "dashboard-norm-and-assistant-browser",
+      "status": "PASS"
+    }
+  ]
+}

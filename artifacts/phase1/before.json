@@ -1,0 +1,291 @@
+{
+  "label": "before",
+  "database": "pmo_phase1_146473_1791415802792",
+  "dataset": "SYNTHETIC_SCRATCH",
+  "mode": "mock",
+  "live_routes": [],
+  "telemetry": [],
+  "status": "FAIL",
+  "results": [
+    {
+      "id": "metrics-contract-and-four-pillars",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 200\n"
+    },
+    {
+      "id": "earned-progress-project-department-activity",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 200\n"
+    },
+    {
+      "id": "working-day-and-week-rates",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 200\n"
+    },
+    {
+      "id": "spi-valid-cpi-unavailable",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 200\n"
+    },
+    {
+      "id": "issues-backlog-materials-payments",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 200\n"
+    },
+    {
+      "id": "delay-and-critical-path",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 200\n"
+    },
+    {
+      "id": "unsigned-weights-are-assumed",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 200\n"
+    },
+    {
+      "id": "missing-weight-calendar-denominator-unavailable",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 200\n"
+    },
+    {
+      "id": "null-headcounts-no-productivity-imputation",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 200\n"
+    },
+    {
+      "id": "data-quality-current-and-phase0-demo-coverage",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 200\n"
+    },
+    {
+      "id": "norm-versioning-audit-owner-and-source",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 201\n"
+    },
+    {
+      "id": "norm-validation-and-tenant-isolation",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\n404 !== 400\n"
+    },
+    {
+      "id": "repaired-json-clears-fallback-and-rejects-prose-figures",
+      "status": "FAIL",
+      "error": "Cannot find module '/tmp/pmo-phase1-before/backend/src/lib/ai/metric-qa.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase1-metrics.mjs"
+    },
+    {
+      "id": "norm-concurrent-versions-and-invalid-owner",
+      "status": "FAIL",
+      "error": "The expression evaluated to a falsy value:\n\n  assert(rows.every(r=>r.status===201))\n"
+    },
+    {
+      "id": "quality-all-missing-inputs-and-explicit-units",
+      "status": "FAIL",
+      "error": "{\"error\":\"Not found\"}\n\n404 !== 200\n"
+    },
+    {
+      "id": "qa-department-and-activity-scopes",
+      "status": "FAIL",
+      "error": "Cannot read properties of undefined (reading 'find')"
+    },
+    {
+      "id": "schema-extra-property-and-total-time-budget",
+      "status": "FAIL",
+      "error": "Cannot find module '/tmp/pmo-phase1-before/backend/src/lib/ai/metric-qa.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase1-metrics.mjs"
+    },
+    {
+      "id": "approved-vietnam-business-date-boundary",
+      "status": "FAIL",
+      "error": "Cannot find module '/tmp/pmo-phase1-before/backend/src/lib/metrics/calculate.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase1-metrics.mjs"
+    },
+    {
+      "id": "qa-eval-01",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'delayed'\n"
+    },
+    {
+      "id": "qa-eval-02",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'delayed'\n"
+    },
+    {
+      "id": "qa-eval-03",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'delayed'\n"
+    },
+    {
+      "id": "qa-eval-04",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'delayed'\n"
+    },
+    {
+      "id": "qa-eval-05",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'causes'\n"
+    },
+    {
+      "id": "qa-eval-06",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'causes'\n"
+    },
+    {
+      "id": "qa-eval-07",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'causes'\n"
+    },
+    {
+      "id": "qa-eval-08",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'causes'\n"
+    },
+    {
+      "id": "qa-eval-09",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'changes'\n"
+    },
+    {
+      "id": "qa-eval-10",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'changes'\n"
+    },
+    {
+      "id": "qa-eval-11",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'weekly_digest'\n"
+    },
+    {
+      "id": "qa-eval-12",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'weekly_digest'\n"
+    },
+    {
+      "id": "qa-eval-13",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-14",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-15",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-16",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-17",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-18",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-19",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-20",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-21",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-22",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-23",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-24",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-25",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-26",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-27",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-28",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-29",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-30",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-31",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "qa-eval-32",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'pillar_status'\n"
+    },
+    {
+      "id": "invalid-json-retry-once-then-deterministic",
+      "status": "FAIL",
+      "error": "Cannot find module '/tmp/pmo-phase1-before/backend/src/lib/ai/metric-qa.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase1-metrics.mjs"
+    },
+    {
+      "id": "unsupported-figure-and-citation-rejected",
+      "status": "FAIL",
+      "error": "Cannot find module '/tmp/pmo-phase1-before/backend/src/lib/ai/metric-qa.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase1-metrics.mjs"
+    },
+    {
+      "id": "quota-fallback-labeled-and-bounded",
+      "status": "FAIL",
+      "error": "Cannot find module '/tmp/pmo-phase1-before/backend/src/lib/ai/metric-qa.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase1-metrics.mjs"
+    },
+    {
+      "id": "digest-cache-and-change-invalidation",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- true\n"
+    },
+    {
+      "id": "metrics-and-qa-permission-scope",
+      "status": "FAIL",
+      "error": "{\"error\":\"Forbidden: no permission rule for GET /api/projects/2/metrics\"}\n\n403 !== 200\n"
+    },
+    {
+      "id": "dashboard-norm-and-assistant-browser",
+      "status": "FAIL",
+      "error": "locator.waitFor: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('deterministic-metrics') to be visible\u001b[22m\n"
+    }
+  ]
+}

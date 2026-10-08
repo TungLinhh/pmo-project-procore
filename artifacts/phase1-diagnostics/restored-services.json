@@ -1,0 +1,17 @@
+{
+  "captured_at": "2026-10-08T00:40:30.812Z",
+  "units": {
+    "api": "active",
+    "database": "active",
+    "watchdog_timer": "active"
+  },
+  "ready_status": 200,
+  "ready": {
+    "status": "ok",
+    "db": {
+      "ok": true,
+      "latency_ms": 2
+    },
+    "timestamp": "2026-10-08T00:40:30.658Z"
+  }
+}

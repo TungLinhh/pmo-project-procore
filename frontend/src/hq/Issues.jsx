@@ -1,6 +1,7 @@
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // UI-006: Issues list - table view với filter + click → IssueDetail
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { projects, issues as issuesApi, request, preferDemoProject } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { toast } from '../components/Toast.jsx';
@@ -27,10 +28,8 @@ const STATUS_COLORS = {
 
 export default function Issues() {
   useLang(); // re-render table headers on VI/EN toggle
-  const [params] = useSearchParams();
-  const initialProject = params.get('project');
   const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(initialProject);
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [filter, setFilter] = useState({ severity: '', status: '', category: '' });
   const [search, setSearch] = useState('');
   const [items, setItems] = useState([]);

@@ -25,7 +25,7 @@ try {
   const siteT = await loginAs('site@hbg.com');
   ok(!!adminT && !!pilotT && !!siteT, 'three logins');
   const H = (t) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${t}` });
-  const call = (t, m, p, b) => fetch(BASE + p, { method: m, headers: H(t), body: b ? JSON.stringify(b) : undefined }).then(async r => ({ s: r.status, j: await r.json().catch(() => null) }));
+  const call = (t, m, p, b) => fetch(BASE + p, { method: m, headers: H(t), body: /\/(apply|rollback|approve)$/.test(p) ? JSON.stringify({ reason: 'Reviewed regression fixture', ...b }) : b ? JSON.stringify(b) : undefined }).then(async r => ({ s: r.status, j: await r.json().catch(() => null) }));
 
   const { getDb } = await import('../../backend/src/db/index.js');
   const db = getDb();

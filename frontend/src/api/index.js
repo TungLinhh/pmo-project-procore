@@ -19,15 +19,14 @@ export function setToken(t) {
 
 export function getToken() {
   // Luôn đọc từ localStorage để khôi phục khi reload/F5 (in-memory _token có thể bị mất)
-  if (_token) return _token;
   const ls = (typeof localStorage !== 'undefined' && localStorage.getItem('pmo_token')) || null;
-  if (ls) { _token = ls; }
+  _token = ls;
   return _token;
 }
 
 export function getUser() {
   const u = localStorage.getItem('pmo_user');
-  return u ? JSON.parse(u) : null;
+  try { return u ? JSON.parse(u) : null; } catch { return null; }
 }
 
 export function setUser(u) {
@@ -45,7 +44,7 @@ export function setRefreshToken(t) {
   else localStorage.removeItem('pmo_refresh');
 }
 
-async function tryRefresh() {
+async function rotateRefresh() {
   const send = async (rt) => {
     const r = await fetch(`${BASE}/auth/refresh`, {
       method: 'POST',
@@ -85,6 +84,23 @@ async function tryRefresh() {
   } catch { return false; }
 }
 
+// Same-tab single flight plus a cross-tab Web Lock prevents replaying rotating tokens.
+let refreshing = null;
+async function tryRefresh(expectedToken = getToken()) {
+  if (refreshing) return refreshing;
+  const rotate = async () => {
+    if (getToken() && getToken() !== expectedToken) return true;
+    return rotateRefresh();
+  };
+  refreshing = (globalThis.navigator?.locks
+    ? navigator.locks.request('pmo-auth-refresh', rotate) : rotate()).finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+if (typeof window !== 'undefined') window.addEventListener('storage', event => {
+  if (event.key === 'pmo_token' || event.key === null) _token = localStorage.getItem('pmo_token');
+});
+
 // Dựng fetch options từ `opts` (token, body, Content-Type). Tách riêng để
 // `request` và `requestPage` dùng chung — khác biệt giữa hai hàm chỉ là hàm cần
 // đọc header, không phải cách gọi.
@@ -92,53 +108,47 @@ async function buildRequest(path, opts) {
   const originalBody = opts.body;
   const isPlainBody = originalBody != null && !(originalBody instanceof FormData) && typeof originalBody !== 'string';
   const headers = { ...(opts.headers || {}) };
-  if (_token) headers.Authorization = `Bearer ${_token}`;
+  const token = opts.authToken || getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
   if (isPlainBody || typeof originalBody === 'string') headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+  const { authToken, ...fetchOpts } = opts;
   return {
-    ...opts,
+    ...fetchOpts,
     headers,
     ...(originalBody != null ? { body: isPlainBody ? JSON.stringify(originalBody) : originalBody } : {}),
   };
 }
 
-export async function request(path, opts = {}) {
-  const r = await fetch(`${BASE}${path}`, await buildRequest(path, opts));
-  // Transparent single retry after refresh rotation (not for auth endpoints themselves).
-  if (r.status === 401 && !opts._retried && !path.startsWith('/auth/')) {
-    if (await tryRefresh()) return request(path, { ...opts, _retried: true });
+// All authenticated transport, including blobs and multipart, goes through one retry path.
+export async function authorizedFetch(url, opts = {}) {
+  if (!String(url).startsWith('/api/') || String(url).startsWith('//')) throw new Error('API URL required');
+  const path = String(url).slice(BASE.length);
+  const options = await buildRequest(path, opts);
+  const sentToken = options.headers.Authorization?.slice(7) || null;
+  let r = await fetch(url, options);
+  if (r.status === 401 && !opts.authToken && !path.startsWith('/auth/') && await tryRefresh(sentToken)) {
+    r = await fetch(url, await buildRequest(path, opts));
   }
   if (!r.ok) {
     const e = await r.json().catch(() => ({ error: r.statusText }));
-    // Attach status + body: flows like forced password change (403 with token
-    // inside) need the payload, not just the message.
     const err = new Error(e.error || 'Request failed');
     err.status = r.status;
     err.response = e;
+    err.code = e.code;
+    err.requestId = r.headers.get('X-Request-ID') || e.request_id;
+    err.retryAfterMs = e.retry_after_ms || Number(r.headers.get('Retry-After') || 0) * 1000;
     throw err;
   }
+  return r;
+}
+
+export async function request(path, opts = {}) {
+  const r = await authorizedFetch(`${BASE}${path}`, opts);
   return r.status === 204 ? null : r.json();
 }
 
-// Gọi route có phân trang và trả về cả tổng số hàng.
-//
-// Thân response vẫn là mảng như mọi route; tổng nằm trong header `X-Total-Count`
-// mà `request()` bỏ qua. Hàm này là nơi duy nhất biết tới header đó, để các màn
-// khác chỉ cần `{ rows, total }`.
-//
-// `total` là null khi server không gửi header (route cũ chưa phân trang) — màn
-// dùng phải coi như "không biết tổng" chứ không phải "không còn dữ liệu".
 export async function requestPage(path, opts = {}) {
-  const r = await fetch(`${BASE}${path}`, await buildRequest(path, opts));
-  if (r.status === 401 && !opts._retried && !path.startsWith('/auth/')) {
-    if (await tryRefresh()) return requestPage(path, { ...opts, _retried: true });
-  }
-  if (!r.ok) {
-    const e = await r.json().catch(() => ({ error: r.statusText }));
-    const err = new Error(e.error || 'Request failed');
-    err.status = r.status;
-    err.response = e;
-    throw err;
-  }
+  const r = await authorizedFetch(`${BASE}${path}`, opts);
   const rows = r.status === 204 ? [] : await r.json();
   const header = r.headers.get('X-Total-Count');
   const total = header === null ? null : Number(header);
@@ -268,7 +278,7 @@ export const audit = {
 
 // Projects & related data
 export const projects = {
-  list: () => request('/projects'),
+  list: (opts = {}) => request('/projects', opts),
   get: (id) => request(`/projects/${id}`),
   zones: (id) => request(`/projects/${id}/zones`),
   areaHierarchy: (id) => request(`/projects/${id}/area-hierarchy`),
@@ -379,14 +389,14 @@ export const daily = {
   listPhotos: (id) => request(`/daily-reports/${id}/photos`),
   photoUrl: (photoId) => `/api/daily-reports/photos/${photoId}/download`,
   photoBlob: async (photoId) => {
-    const r = await fetch(`/api/daily-reports/photos/${photoId}/download`, { headers: { ...authHeaders() } });
+    const r = await authorizedFetch(`/api/daily-reports/photos/${photoId}/download`, { headers: { ...authHeaders() } });
     if (!r.ok) throw new Error(t('toast.err_load_image'));
     return URL.createObjectURL(await r.blob());
   },
   uploadPhotos: async (id, files) => {
     const fd = new FormData();
     for (const f of files) fd.append('photos', f);
-    const r = await fetch(`/api/daily-reports/${id}/photos`, {
+    const r = await authorizedFetch(`/api/daily-reports/${id}/photos`, {
       method: 'POST',
       headers: { ...authHeaders() },
       body: fd,
@@ -443,7 +453,7 @@ export const uploads = {
     if (projectCode) fd.append('project_code', projectCode);
     const rel = opts.relativePath || file.webkitRelativePath || '';
     if (rel) fd.append('relative_path', rel);
-    const r = await fetch(`${BASE}/upload`, { method: 'POST', body: fd, headers: _token ? { Authorization: `Bearer ${_token}` } : {} });
+    const r = await authorizedFetch(`${BASE}/upload`, { method: 'POST', body: fd, headers: _token ? { Authorization: `Bearer ${_token}` } : {} });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
     return body;
@@ -451,7 +461,7 @@ export const uploads = {
   batchZip: async (file) => {
     const fd = new FormData();
     fd.append('file', file);
-    const r = await fetch(`${BASE}/upload/batch`, { method: 'POST', body: fd, headers: _token ? { Authorization: `Bearer ${_token}` } : {} });
+    const r = await authorizedFetch(`${BASE}/upload/batch`, { method: 'POST', body: fd, headers: _token ? { Authorization: `Bearer ${_token}` } : {} });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
     return body;

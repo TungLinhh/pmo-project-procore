@@ -224,6 +224,7 @@ router.put('/projects/:id/manpower-plan', requireRole('admin', 'ceo', 'pmo'), as
       kind: r.kind === 'equipment' ? 'equipment' : 'labor',
       week: toMonday(r.week_start),
       headcount: Number(r.planned_headcount),
+      unit: r.unit || null, workingDays: r.unit ? Number(r.working_days) : null,
       note: typeof r.note === 'string' ? r.note.slice(0, 500) : null,
     });
   }
@@ -242,13 +243,13 @@ router.put('/projects/:id/manpower-plan', requireRole('admin', 'ceo', 'pmo'), as
       const out = [];
       for (const c of clean) {
         const r = await client.query(
-          `INSERT INTO manpower_plans (project_id, kind, role_name_vi, week_start, planned_headcount, note, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
+          `INSERT INTO manpower_plans (project_id, kind, role_name_vi, week_start, planned_headcount, note, created_by, planned_unit, working_days)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
            ON CONFLICT (project_id, kind, role_name_vi, week_start)
-           DO UPDATE SET planned_headcount = EXCLUDED.planned_headcount, note = EXCLUDED.note,
+           DO UPDATE SET planned_headcount = EXCLUDED.planned_headcount, note = EXCLUDED.note, planned_unit=EXCLUDED.planned_unit, working_days=EXCLUDED.working_days,
                          created_by = EXCLUDED.created_by, updated_at = now()
            RETURNING *`,
-          [Number(req.params.id), c.kind, c.role, c.week, c.headcount, c.note, req.user.id]
+          [Number(req.params.id), c.kind, c.role, c.week, c.headcount, c.note, req.user.id, c.unit, c.workingDays]
         );
         out.push(r.rows[0]);
       }

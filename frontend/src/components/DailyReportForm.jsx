@@ -1,3 +1,4 @@
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // DailyReportForm — Tạo daily report + thêm manpower + upload photos
 // Decision 2026-09-05 (sếp): ảnh đính kèm OK
 // Mount: sử dụng trong FieldHome hoặc DailyProgress
@@ -12,7 +13,7 @@ import { formatApiDay, todayLocal } from '../utils/datetime.js';
 export default function DailyReportForm({ onSaved }) {
   useLang(); // form điền hằng ngày — đổi [VI|EN] phải thấy ngay
   const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(null);
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [reportDate, setReportDate] = useState(todayLocal());
   const [weather, setWeather] = useState('');
   const [note, setNote] = useState('');

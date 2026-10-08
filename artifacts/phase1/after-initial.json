@@ -1,0 +1,208 @@
+{
+  "label": "after-initial",
+  "database": "pmo_phase1_138104_1791414810014",
+  "dataset": "SYNTHETIC_SCRATCH",
+  "results": [
+    {
+      "id": "metrics-contract-and-four-pillars",
+      "status": "PASS"
+    },
+    {
+      "id": "earned-progress-project-department-activity",
+      "status": "PASS"
+    },
+    {
+      "id": "working-day-and-week-rates",
+      "status": "PASS"
+    },
+    {
+      "id": "spi-valid-cpi-unavailable",
+      "status": "PASS"
+    },
+    {
+      "id": "issues-backlog-materials-payments",
+      "status": "PASS"
+    },
+    {
+      "id": "delay-and-critical-path",
+      "status": "PASS"
+    },
+    {
+      "id": "unsigned-weights-are-assumed",
+      "status": "PASS"
+    },
+    {
+      "id": "missing-weight-calendar-denominator-unavailable",
+      "status": "PASS"
+    },
+    {
+      "id": "null-headcounts-no-productivity-imputation",
+      "status": "PASS"
+    },
+    {
+      "id": "data-quality-current-and-phase0-demo-coverage",
+      "status": "PASS"
+    },
+    {
+      "id": "norm-versioning-audit-owner-and-source",
+      "status": "PASS"
+    },
+    {
+      "id": "norm-validation-and-tenant-isolation",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-01",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-02",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-03",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-04",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-05",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-06",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-07",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-08",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-09",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-10",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-11",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-12",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-13",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-14",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-15",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-16",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-17",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-18",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-19",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-20",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-21",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-22",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-23",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-24",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-25",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-26",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-27",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-28",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-29",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-30",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-31",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-32",
+      "status": "PASS"
+    },
+    {
+      "id": "invalid-json-retry-once-then-deterministic",
+      "status": "PASS"
+    },
+    {
+      "id": "unsupported-figure-and-citation-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "quota-fallback-labeled-and-bounded",
+      "status": "PASS"
+    },
+    {
+      "id": "digest-cache-and-change-invalidation",
+      "status": "PASS"
+    },
+    {
+      "id": "metrics-and-qa-permission-scope",
+      "status": "PASS"
+    },
+    {
+      "id": "dashboard-norm-and-assistant-browser",
+      "status": "FAIL",
+      "error": "The input did not match the regular expression /Synthetic trade/. Input:\n\n'Manual productivity norms\\n' +\n  '\\n' +\n  'Derived productivity and headcount advice are unavailable. Use the manual norm table; missing headcounts are never imputed.\\n' +\n  '\\n' +\n  'TRADE\\n' +\n  'OUTPUT UNIT\\n' +\n  'OUTPUT PER WORKER-DAY\\n' +\n  'SOURCE TAG\\n' +\n  'USER ENTERED\\n' +\n  'RECORDED\\n' +\n  'ASSUMED\\n' +\n  'CONFIDENCE\\n' +\n  'Low confidence\\n' +\n  'Medium confidence\\n' +\n  'High confidence\\n' +\n  'OWNER\\n' +\n  'Record new version\\n' +\n  'TRADE\\tOUTPUT UNIT\\tOUTPUT PER WORKER-DAY\\tSOURCE TAG\\tCONFIDENCE\\tOWNER\\tVERSION\\n' +\n  'No norms recorded; productivity and headcount remain unavailable'\n"
+    }
+  ]
+}

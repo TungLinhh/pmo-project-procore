@@ -1,0 +1,7 @@
+// Exact tested worktree version; HEAD alone does not identify uncommitted code.
+import {execFileSync} from 'node:child_process';import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';import {createHash} from 'node:crypto';
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const paths=[...new Set(execFileSync('git',['ls-files','--cached','--others','--exclude-standard','-z'],{encoding:'utf8'}).split('\0').filter(Boolean))].filter(p=>/^(backend\/(src|drizzle|scripts)\/|frontend\/(src|public)\/|scripts\/|tests\/|deploy\/)/.test(p)||/^(package(-lock)?\.json|backend\/package\.json|frontend\/(package\.json|vite\.config\.js|index\.html))$/.test(p)).filter(p=>!/(\.env|\.log$|\.pem$|\.key$)/.test(p)&&!p.includes('/logs/')).sort();
+const files=paths.map(path=>({path,sha256:hash(readFileSync(path))}));
+const report={captured_at:new Date().toISOString(),git_head:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),dirty:!!execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(),source_sha256:hash(files.map(f=>`${f.path}\0${f.sha256}\n`).join('')),files,excludes:'Private config, uploads, DB/backups, build output, artifacts and docs. Build is separately exercised by e2e.'};
+mkdirSync('artifacts/phase2-review',{recursive:true});const path=process.argv[2]||'artifacts/phase2-review/final-code-version.json';writeFileSync(path,JSON.stringify(report,null,2));console.log(JSON.stringify({git_head:report.git_head,dirty:report.dirty,source_sha256:report.source_sha256,files:files.length}));

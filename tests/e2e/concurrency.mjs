@@ -225,7 +225,7 @@ if (scenarioA) {
 let scenarioLoose = null;   // đích xa hơn → nén ít
 let scenarioTight = null;   // đích gần hơn → nén nhiều
 if (projId && scenarioA) {
-  const pv2 = await api(`/api/projects/${projId}/schedule-compress/preview`, {
+  let pv2 = await api(`/api/projects/${projId}/schedule-compress/preview`, {
     method: 'POST', headers: H,
     body: JSON.stringify({
       // Đích phải **xa** đủ để bản nén nhẹ còn khả thi: với sàn 0.9 thì lịch chỉ
@@ -237,6 +237,14 @@ if (projId && scenarioA) {
       policy: { min_pct: 0.9, min_days_floor: 1 },
     }),
   });
+  if (pv2.status === 201 && !pv2.data.feasible && pv2.data.earliest_feasible_target) {
+    madeScenarios.push(Number(pv2.data.scenario_id));
+    pv2 = await api(`/api/projects/${projId}/schedule-compress/preview`, {
+      method: 'POST', headers: H,
+      body: JSON.stringify({ target_end_date: pv2.data.earliest_feasible_target,
+        name: `TST-CONC-loose-feasible-${stamp}`, policy: { min_pct: 0.9, min_days_floor: 1 } }),
+    });
+  }
   if (pv2.status === 201) {
     scenarioLoose = Number(pv2.data.scenario_id);
     madeScenarios.push(scenarioLoose);

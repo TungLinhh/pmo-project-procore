@@ -53,12 +53,12 @@ PMO MVP is a **construction project management system** built for a multi-zone c
 | **Procurement** | Material submittals, contracts, vendor management | Materials, Material Submittal, Master Data |
 | **Accounting** | Payment chain (contract → invoice → request → payment) | Payment, Contracts, Invoices |
 
-### 1.3 Out of scope (v0.5.0)
+### 1.3 Current product boundaries
 
 - Native mobile apps (web-responsive only)
-- S3 storage (interface + hardened local driver; S3 stub fails loud)
-- Nested departments (flat list; `parent_id` deferred)
-- Offline enqueue endpoint (CLIENT apply works on seeded rows; field app posts online)
+- S3-compatible storage is implemented; existing local files require an explicit migration.
+- Nested departments are supported; external organization sync remains deployment-specific.
+- Field text edits use an offline enqueue endpoint; photos require connectivity.
 - Real-time collaboration (CRDTs, presence)
 - Gantt chart auto-scheduling (manual entry only)
 - BIM / 3D model viewer
@@ -841,7 +841,7 @@ Provider-switchable semantic search + SLA watcher, human-in-the-loop throughout.
 ```
 provider routing (ai_provider_configs: purpose × provider/model/key-env/priority)
   → chat/embed adapters (openai|anthropic|google|openrouter, native fetch, AI_MOCK=1 shim)
-  → OpenRouter demo order: Nemotron first, `stealth/space-bunny-alpha` second
+  → Free OpenRouter demo order: Nemotron Ultra first, `nvidia/nemotron-3.5-lightning:free` second
   → pgvector index (ai_embeddings, HNSW, per-model rows, backfill job)
   → permission-first retrieval (tenant + membership BEFORE top-k)
   → ask (cited Vietnamese answers, no-data honesty) | watcher → ai_drafts → approve
@@ -850,7 +850,9 @@ provider routing (ai_provider_configs: purpose × provider/model/key-env/priorit
 - Keys in env only (`OPENAI_API_KEY` etc.); DB stores env var names; missing key → 503 naming it.
 - Chat/embed routed independently (Anthropic has no embeddings → 400 at config).
 - Every call logged (`ai_calls` + monthly cap, default $20, 429 on breach).
-- OpenRouter fallback is opt-in by DB priority; a failed primary is retried, then Space Bunny uses low reasoning effort and a larger completion budget. It never bypasses citations or side-effect guards.
+- OpenRouter routes are verified against the public catalog before inference. Free-only policy is enabled by default. A single controller allows at most three chat attempts across primary and fallback within a 90-second budget; terminal quota errors stop retries. Citation and side-effect guards still apply.
+- Migration `9999aw_ai_operations.sql` adds request/generation/cost telemetry, tenant admission slots, and persisted backfill leases. Configuration changes and index readiness share a transaction lock. Requests default to two concurrent calls and twelve admissions per minute per tenant.
+- The operations console shares persisted project selection, token refresh coordination, downloads/multipart transport, recoverable load failures, and mobile field layouts.
 - Mock adapter is semantic-preserving (hashed bag-of-words), so CI ranking tests mean something.
 - **Progress proposal (AI-EXT-01):** `POST /api/ai/progress-proposals` nhận câu tiếng Việt hoặc fields có kiểm soát; parser deterministic tạo `needs_input` hoặc `proposed` trong `ai_drafts.payload`, không ghi lịch. `GET` xem proposal theo project; `POST /:id/apply|rollback` là đường duyệt của CEO/Admin, có `Idempotency-Key`, fingerprint, stale `409`, transaction và audit. UI: tab **Cập nhật tiến độ** trong `hq/Assistant.jsx`.
 - Non-goals v1: keyword fallback, auto-send, per-ERP agents.
@@ -1506,12 +1508,12 @@ docker compose restart backend
 ### 16.1 Known limitations (v0.8.0)
 
 1. **Shared dev password** — demo users still `admin123` until rotated via the new endpoints
-2. **No real-time updates** — frontend polls (BellDropdown 30s)
+2. **Real-time scope** — notifications use SSE tickets; collaborative document editing is not implemented.
 3. **No mobile native apps** — web responsive only
 4. **RLS bootstrap hatch** — no-GUC sessions bypass RLS by design (migrations/seeds/login); request traffic always sets the GUC (pool layer does)
-5. **No S3 driver** — local FS only (stub fails loud)
+5. **Storage migration** — S3-compatible driver exists; moving existing local files is a separate operational task.
 6. **Audit log retention** — no auto-prune, grows forever
-7. **Flat departments** — no nesting (`parent_id` deferred)
+7. **External organization sync** — nested departments exist; provider synchronization is deployment-specific.
 8. **Photos stay online** — offline outbox covers scalar edits only
 
 ### 16.2 Remainder notes (v0.10.0)
@@ -1543,3 +1545,7 @@ Proprietary — internal use only. © 2026 HBG Construction.
 ## Contact
 
 Engineering: Tùng Linh — tunglinh@hbg.com
+
+## Phase 2 immutable history — review only
+
+The new `9999az_phase2_history.sql` migration captures source changes and approval decisions in their transaction, stores immutable baseline/snapshot versions and cited-answer evidence, and enforces tenant RLS/backup grants. The local business database has not received this migration. See [history contract](PHASE2_HISTORY_CONTRACT.md) for table/function ownership, schema compatibility, permission boundaries and exclusions, and [implementation report](PHASE2_IMPLEMENTATION_REPORT.md) for measured scratch evidence.

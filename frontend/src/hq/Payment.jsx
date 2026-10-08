@@ -1,7 +1,8 @@
+import LoadFailure from '../components/LoadFailure.jsx';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Payment page (Mục 6.4) — contract → invoice → payment_request → payment.
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { projects, getToken, getUser, preferDemoProject, request } from '../api/index.js';
+import { authorizedFetch, projects, getToken, getUser, preferDemoProject, request } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import PieChart from '../components/PieChart.jsx';
 import PieTooltip from '../components/PieTooltip.jsx';
@@ -36,9 +37,8 @@ export default function Payment() {
   const me = getUser() || {};
   const canPay = me.role === 'admin' || me.role === 'accounting';
   const canManageRequest = ['admin', 'accounting', 'pm', 'pmo'].includes(String(me.role || '').toLowerCase());
-  const [params] = useSearchParams();
   const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(params.get('project'));
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [contracts, setContracts] = useState([]);
   const [invoices, setInvoices] = useState({});  // contractId -> [invoices]
   const [paymentRequests, setPaymentRequests] = useState({});  // invoiceId -> [requests]
@@ -47,6 +47,8 @@ export default function Payment() {
   const [arLines, setArLines] = useState([]);
   const [arSheet, setArSheet] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
   const [hovered, setHovered] = useState(null);
   // AR (receivables) is Mid(read)/Enterprise(full) only — Small (AP-only) gets
   // 403 from the API; skip the fetch and hide the section (hide, not delete).
@@ -78,63 +80,39 @@ export default function Payment() {
     projects.list().then(list => {
       setAllProjects(list);
       if (!selectedProject) setSelectedProject(preferDemoProject(list));
-    }).catch((e) => toast.error(t('pay.err_projects') + e.message));
-  }, []);
+    }).catch(e => setLoadError(e.message));
+  }, [reloadTick]);
 
   useEffect(() => {
-    if (!selectedProject) return;
-    setLoading(true);
-    // 3 bulk requests (was N+1 fan-out: 77 contracts → hundreds of sequential
-    // fetches that left the tab stuck on Loading). Group client-side below.
-    Promise.all([
-      request(`/projects/${selectedProject}/contracts`),
-      request(`/projects/${selectedProject}/invoices?limit=1000`),
-      request(`/projects/${selectedProject}/payment-requests?limit=1000`),
-      request(`/projects/${selectedProject}/payments?limit=2000`),
-    ]).then(async ([cs, invList, prList, paymentRows]) => {
+    if (!selectedProject) return undefined;
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    setLoading(true); setLoadError('');
+    (async () => {
       try {
-        setContracts(Array.isArray(cs) ? cs : []);
-        const invs = {};
-        for (const inv of (Array.isArray(invList) ? invList : [])) {
-          (invs[inv.contract_id] = invs[inv.contract_id] || []).push(inv);
-        }
-        const prs = {};
-        for (const req of (Array.isArray(prList) ? prList : [])) {
-          (prs[req.invoice_id] = prs[req.invoice_id] || []).push(req);
-        }
-        setInvoices(invs);
-        setPaymentRequests(prs);
-        setPayments(Array.isArray(paymentRows) ? paymentRows : []);
-        // AR (phải thu từ CĐT) — separate tables, never mixed with AP chain.
-        // Gated by plan: Small has no ar-read/ar-full → API 403s, skip early.
-        const ent = await request('/me/entitlements').catch(() => null);
+        const [cs, invList, prList, paymentRows, ent] = await Promise.all([
+          request(`/projects/${selectedProject}/contracts`, options),
+          request(`/projects/${selectedProject}/invoices?limit=1000`, options),
+          request(`/projects/${selectedProject}/payment-requests?limit=1000`, options),
+          request(`/projects/${selectedProject}/payments?limit=2000`, options),
+          request('/me/entitlements', options),
+        ]);
         const okAR = Array.isArray(ent?.features) && (ent.features.includes('ar-read') || ent.features.includes('ar-full'));
-        setCanAR(okAR);
-        setCanERP(Array.isArray(ent?.features) && ent.features.includes('erp-export'));
-        if (okAR) {
-          const [arcs, lines] = await Promise.all([
-            request(`/projects/${selectedProject}/ar-contracts`),
-            request(`/projects/${selectedProject}/ar-lines`),
-          ]);
-          setArContracts(Array.isArray(arcs) ? arcs : []);
-          setArLines(Array.isArray(lines) ? lines : []);
-        } else {
-          setArContracts([]);
-          setArLines([]);
-        }
-        setArSheet('');
-        setLoading(false);
-      } catch (e) {
-        toast.error(t('pay.err_load') + e.message);
-        setLoading(false);
-      }
-      // P2-10: trailing .catch — anything thrown outside the inner try (e.g.
-      // a synchronous setState path) still clears Loading instead of hanging.
-      }).catch((e) => {
-        toast.error(t('pay.err_load') + (e?.message || e));
-        setLoading(false);
-      });
-  }, [selectedProject]);
+        const [arcs, lines] = okAR ? await Promise.all([
+          request(`/projects/${selectedProject}/ar-contracts`, options), request(`/projects/${selectedProject}/ar-lines`, options),
+        ]) : [[], []];
+        if (controller.signal.aborted) return;
+        setContracts(Array.isArray(cs) ? cs : []);
+        const invs = {}; for (const inv of invList || []) (invs[inv.contract_id] ||= []).push(inv);
+        const prs = {}; for (const row of prList || []) (prs[row.invoice_id] ||= []).push(row);
+        setInvoices(invs); setPaymentRequests(prs); setPayments(Array.isArray(paymentRows) ? paymentRows : []);
+        setCanAR(okAR); setCanERP(ent.features.includes('erp-export'));
+        setArContracts(arcs || []); setArLines(lines || []); setArSheet('');
+      } catch (e) { if (!controller.signal.aborted) setLoadError(e.message); }
+      finally { if (!controller.signal.aborted) setLoading(false); }
+    })();
+    return () => controller.abort();
+  }, [selectedProject, reloadTick]);
 
   // KPI — amounts arrive as NUMERIC strings from PG; coerce (string + would concatenate).
   const num = (v) => Number(v) || 0;
@@ -360,6 +338,8 @@ export default function Payment() {
   const arLinesShown = arSheet ? arLines.filter(l => l.source_sheet === arSheet) : arLines.slice(0, 100);
   const arSum = (k) => arContracts.reduce((s, r) => s + (Number(r[k]) || 0), 0);
   const availableInvoices = Object.entries(invoices).flatMap(([cid, invs]) => invs.filter(inv => String(inv.contract_id) === String(addForm.contract_id)).map(inv => ({ ...inv, contract_id: cid })));
+
+  if (loadError) return <LoadFailure title={t('pay.lbl_payment')} error={loadError} retry={() => setReloadTick(n => n + 1)} project={selectedProject} onProjectChange={setSelectedProject} />;
 
   return (
     <div>
@@ -711,7 +691,7 @@ function ErpPanel({ projectId, profiles, setProfiles, pushProfile, setPushProfil
 
   async function downloadCsv() {
     try {
-      const r = await fetch(`/api/export/ap-ledger.csv?project_id=${projectId}`, { headers: authH() });
+      const r = await authorizedFetch(`/api/export/ap-ledger.csv?project_id=${projectId}`, { headers: authH() });
       if (!r.ok) throw new Error(t('pay.err_export'));
       const blob = await r.blob();
       const a = document.createElement('a');
@@ -729,7 +709,7 @@ function ErpPanel({ projectId, profiles, setProfiles, pushProfile, setPushProfil
     try {
       const fd = new FormData();
       fd.append('file', f);
-      const r = await fetch('/api/erp/vendors/import', { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: fd }).then(r => r.json());
+      const r = await authorizedFetch('/api/erp/vendors/import', { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: fd }).then(r => r.json());
       if (r.error) throw new Error(r.error);
       setVendorSugs(r);
     } catch (err) { toast.error(t('pay.err_import') + err.message); } finally { setErpBusy(false); e.target.value = ''; }

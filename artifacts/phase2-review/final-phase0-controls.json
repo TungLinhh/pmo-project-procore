@@ -1,0 +1,126 @@
+{
+  "label": "after",
+  "database": "pmo_phase0_38231_1791436600792",
+  "results": [
+    {
+      "id": "deadline-draft-only",
+      "status": "PASS"
+    },
+    {
+      "id": "authority-helper-no-delegation",
+      "status": "PASS"
+    },
+    {
+      "id": "stale-compression-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "self-approval-reason-required",
+      "status": "PASS"
+    },
+    {
+      "id": "self-approval-audit-fields",
+      "status": "PASS"
+    },
+    {
+      "id": "manpower-normalized-units",
+      "status": "PASS"
+    },
+    {
+      "id": "ambiguous-plan-not-converted",
+      "status": "PASS"
+    },
+    {
+      "id": "new-plan-explicit-units",
+      "status": "PASS"
+    },
+    {
+      "id": "audit-ui-decision-visible",
+      "status": "PASS"
+    },
+    {
+      "id": "deadline-approval-applies-atomically",
+      "status": "PASS"
+    },
+    {
+      "id": "stale-dependency-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "stale-holiday-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "audit-failure-rolls-back-business",
+      "status": "PASS"
+    },
+    {
+      "id": "pm-pmo-api-cannot-approve",
+      "status": "PASS"
+    },
+    {
+      "id": "concurrent-approval-writes-once",
+      "status": "PASS"
+    },
+    {
+      "id": "progress-self-approval-reason-required",
+      "status": "PASS"
+    },
+    {
+      "id": "generic-progress-approval-cannot-bypass-apply",
+      "status": "PASS"
+    },
+    {
+      "id": "pillar-self-approval-reason-required",
+      "status": "PASS"
+    },
+    {
+      "id": "pillar-approved-plan-still-applies",
+      "status": "PASS"
+    },
+    {
+      "id": "pillar-calendar-staleness-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "different-approver-audit-fields",
+      "status": "PASS"
+    },
+    {
+      "id": "date-proposal-with-empty-schedule",
+      "status": "PASS"
+    },
+    {
+      "id": "missing-working-calendar-not-converted",
+      "status": "PASS"
+    },
+    {
+      "id": "duplicate-actuals-are-ambiguous",
+      "status": "PASS"
+    },
+    {
+      "id": "new-plan-tenant-isolation-and-backup-grants",
+      "status": "PASS"
+    },
+    {
+      "id": "legacy-pillar-authority",
+      "status": "PASS"
+    },
+    {
+      "id": "legacy-manpower-plan",
+      "status": "PASS"
+    },
+    {
+      "id": "legacy-pillar-sim",
+      "status": "PASS"
+    },
+    {
+      "id": "legacy-schedule-compress",
+      "status": "PASS"
+    },
+    {
+      "id": "legacy-deadline-replan",
+      "status": "PASS"
+    }
+  ]
+}

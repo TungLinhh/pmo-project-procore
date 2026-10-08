@@ -1,0 +1,126 @@
+[
+  {
+    "id": "snapshot-four-pillars-source-revisions",
+    "status": "PASS"
+  },
+  {
+    "id": "completeness-unknown-without-invented-owner",
+    "status": "PASS"
+  },
+  {
+    "id": "append-only-source-revisions-and-unknown-actor",
+    "status": "PASS"
+  },
+  {
+    "id": "api-actor-and-decision-correlated",
+    "status": "PASS"
+  },
+  {
+    "id": "daily-child-source-parent-resolution",
+    "status": "PASS"
+  },
+  {
+    "id": "no-future-private-field-capture",
+    "status": "PASS"
+  },
+  {
+    "id": "old-snapshot-readable-after-later-schema-change",
+    "status": "PASS"
+  },
+  {
+    "id": "immutable-project_history_events-update-delete-truncate",
+    "status": "PASS"
+  },
+  {
+    "id": "immutable-project_history_snapshots-update-delete-truncate",
+    "status": "PASS"
+  },
+  {
+    "id": "immutable-qa_answer_evidence-update-delete-truncate",
+    "status": "PASS"
+  },
+  {
+    "id": "business-audit-history-snapshot-rollback-together",
+    "status": "PASS"
+  },
+  {
+    "id": "approval-decision-links-four-pillar-snapshot-and-self-reason",
+    "status": "PASS"
+  },
+  {
+    "id": "concurrent-snapshot-versions-and-single-head",
+    "status": "PASS"
+  },
+  {
+    "id": "history-pagination-and-total",
+    "status": "PASS"
+  },
+  {
+    "id": "snapshot-integrity-and-versioned-decoder",
+    "status": "PASS"
+  },
+  {
+    "id": "baseline-restore-appends-version",
+    "status": "PASS"
+  },
+  {
+    "id": "qa-answer-keeps-cited-values-and-source-revisions",
+    "status": "PASS"
+  },
+  {
+    "id": "tenant-rls-and-backup-grants",
+    "status": "PASS"
+  },
+  {
+    "id": "restricted-role-cannot-read-all-pillar-history",
+    "status": "PASS"
+  },
+  {
+    "id": "immutable-baseline-restore-ignores-mutated-live-copy",
+    "status": "PASS"
+  },
+  {
+    "id": "immutable-baseline-archive-cannot-be-rewritten",
+    "status": "PASS"
+  },
+  {
+    "id": "global-calendar-and-department-revisions-in-snapshot",
+    "status": "PASS"
+  },
+  {
+    "id": "source-truncate-cannot-bypass-journal",
+    "status": "PASS"
+  },
+  {
+    "id": "out-of-order-commits-invalidate-dashboard-cache",
+    "status": "PASS"
+  },
+  {
+    "id": "coverage-report-lists-authorized-projects",
+    "status": "PASS"
+  },
+  {
+    "id": "vi-en-history-snapshot-browser",
+    "status": "PASS"
+  },
+  {
+    "id": "daily-photo-metadata-excludes-storage-path",
+    "status": "PASS"
+  },
+  {
+    "id": "null-context-legacy-audit-is-captured",
+    "status": "PASS"
+  },
+  {
+    "id": "copy-import-captures-source-revision",
+    "status": "PASS"
+  },
+  {
+    "id": "activity-change-citations-exclude-unrelated-project-events",
+    "status": "PASS"
+  },
+  {
+    "id": "cache-is-tenant-user-permission-and-revision-scoped",
+    "status": "PASS"
+  }
+]

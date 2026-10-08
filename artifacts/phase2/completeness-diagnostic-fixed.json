@@ -1,0 +1,20 @@
+{
+  "dataset": "DEMO_SNAPSHOT_AND_SYNTHETIC_EMPTY_PROJECT_SCRATCH",
+  "full_client_data": false,
+  "projects": [
+    {
+      "project_id": 1,
+      "code": "BTE-WP4-HBC",
+      "dataset_scope": "DEMO_SNAPSHOT",
+      "completeness": "PARTIAL",
+      "certification_owner_id": null
+    },
+    {
+      "project_id": 2,
+      "code": "EMPTY-HISTORY",
+      "dataset_scope": "UNKNOWN",
+      "completeness": "UNKNOWN",
+      "certification_owner_id": null
+    }
+  ]
+}

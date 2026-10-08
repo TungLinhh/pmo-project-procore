@@ -10,8 +10,9 @@
 // forgetting) the rule.
 export function errorBody(err) {
   const status = err?.status || 500;
+  const details = /^AI_[A-Z_]+$/.test(err?.code || '') ? { code: err.code, ...(err.retryAfterMs ? { retry_after_ms: err.retryAfterMs } : {}) } : {};
   if (status < 500 || process.env.NODE_ENV !== 'production') {
-    return { error: err?.message || 'Internal error' };
+    return { error: err?.message || 'Internal error', ...details };
   }
-  return { error: 'Internal error' };
+  return { error: 'Internal error', ...details };
 }

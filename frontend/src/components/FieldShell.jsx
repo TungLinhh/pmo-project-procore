@@ -1,3 +1,4 @@
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field Shell (mục 37 - tablet first, no hover, touch ≥ 44px)
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { t, useLang } from '../i18n/index.js';
@@ -6,6 +7,7 @@ import { getUser, setToken, setUser, auth } from '../api/index.js';
 import { loadOutbox } from '../field/outbox.js';
 import { ICON } from '../icons.jsx';
 import '../styles/field.css';
+import '../styles/operations.css';
 
 // Offline queue status bar (resolve: /field/sync — SERVER keeps, CLIENT applies).
 function SyncStatusBar() {
@@ -51,6 +53,7 @@ export default function FieldShell() {
   const user = getUser() || { full_name: 'Field' };
   const nav = useNavigate();
   const loc = useLocation();
+  const [projectId] = useProjectSelection();
   const showBack = loc.pathname !== '/field' && loc.pathname !== '/field/home';
 
   async function logout() {
@@ -81,7 +84,7 @@ export default function FieldShell() {
       </header>
       <SyncStatusBar />
       <div className="field-content">
-        <Outlet />
+        <Outlet key={`${loc.pathname}:${projectId || 'all'}`} />
       </div>
     </div>
   );

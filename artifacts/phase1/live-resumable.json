@@ -1,0 +1,600 @@
+{
+  "label": "live-resumable",
+  "database": "pmo_phase1_11296_1791433631046",
+  "dataset": "SYNTHETIC_SCRATCH",
+  "mode": "live",
+  "live_routes": [
+    "liquid/lfm-2.5-2.6b:free",
+    "nvidia/nemotron-3.5-lightning:free"
+  ],
+  "telemetry": [
+    {
+      "provider": "openrouter",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 5876
+    },
+    {
+      "provider": "openrouter",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 7376
+    },
+    {
+      "provider": "openrouter",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 9638
+    },
+    {
+      "provider": "openrouter",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "status": "ok",
+      "error": null,
+      "latency_ms": 5433
+    }
+  ],
+  "status": "PASS",
+  "results": [
+    {
+      "id": "metrics-contract-and-four-pillars",
+      "status": "PASS"
+    },
+    {
+      "id": "earned-progress-project-department-activity",
+      "status": "PASS"
+    },
+    {
+      "id": "working-day-and-week-rates",
+      "status": "PASS"
+    },
+    {
+      "id": "spi-valid-cpi-unavailable",
+      "status": "PASS"
+    },
+    {
+      "id": "issues-backlog-materials-payments",
+      "status": "PASS"
+    },
+    {
+      "id": "delay-and-critical-path",
+      "status": "PASS"
+    },
+    {
+      "id": "unsigned-weights-are-assumed",
+      "status": "PASS"
+    },
+    {
+      "id": "missing-weight-calendar-denominator-unavailable",
+      "status": "PASS"
+    },
+    {
+      "id": "null-headcounts-no-productivity-imputation",
+      "status": "PASS"
+    },
+    {
+      "id": "data-quality-current-and-phase0-demo-coverage",
+      "status": "PASS"
+    },
+    {
+      "id": "norm-versioning-audit-owner-and-source",
+      "status": "PASS"
+    },
+    {
+      "id": "norm-validation-and-tenant-isolation",
+      "status": "PASS"
+    },
+    {
+      "id": "repaired-json-clears-fallback-and-rejects-prose-figures",
+      "status": "PASS"
+    },
+    {
+      "id": "norm-concurrent-versions-and-invalid-owner",
+      "status": "PASS"
+    },
+    {
+      "id": "quality-all-missing-inputs-and-explicit-units",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-department-and-activity-scopes",
+      "status": "SKIPPED",
+      "reason": "Scope isolation is evaluated with mock; live question set remains SQL-scored"
+    },
+    {
+      "id": "schema-extra-property-and-total-time-budget",
+      "status": "PASS"
+    },
+    {
+      "id": "approved-vietnam-business-date-boundary",
+      "status": "PASS"
+    },
+    {
+      "id": "qa-eval-01",
+      "status": "PASS",
+      "question": "What is delayed?",
+      "expected_key": "delay_days",
+      "expected": 2,
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 1998
+    },
+    {
+      "id": "qa-eval-02",
+      "status": "PASS",
+      "question": "Hạng mục nào đang trễ?",
+      "expected_key": "delay_days",
+      "expected": 2,
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 3839
+    },
+    {
+      "id": "qa-eval-03",
+      "status": "PASS",
+      "question": "What is the critical path?",
+      "expected_key": "critical_path_items",
+      "expected": [
+        1,
+        2
+      ],
+      "actual": [
+        1,
+        2
+      ],
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "latency_ms": 9582
+    },
+    {
+      "id": "qa-eval-04",
+      "status": "PASS",
+      "question": "Đường găng gồm gì?",
+      "expected_key": "critical_path_items",
+      "expected": [
+        1,
+        2
+      ],
+      "actual": [
+        1,
+        2
+      ],
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 4229
+    },
+    {
+      "id": "qa-eval-05",
+      "status": "PASS",
+      "question": "Why is the project late?",
+      "expected_key": "delay_days",
+      "expected": 2,
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 2323
+    },
+    {
+      "id": "qa-eval-06",
+      "status": "PASS",
+      "question": "Vì sao dự án chậm?",
+      "expected_key": "delay_days",
+      "expected": 2,
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 6918
+    },
+    {
+      "id": "qa-eval-07",
+      "status": "PASS",
+      "question": "Why did rain delay work?",
+      "expected_key": "issues_open",
+      "expected": "2",
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 5769
+    },
+    {
+      "id": "qa-eval-08",
+      "status": "PASS",
+      "question": "Nguyên nhân chậm tiến độ là gì?",
+      "expected_key": "issues_open",
+      "expected": "2",
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 6062
+    },
+    {
+      "id": "qa-eval-09",
+      "status": "PASS",
+      "question": "What changed since 2026-10-01?",
+      "expected_key": "changes_since_count",
+      "expected": "86",
+      "actual": 86,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 3052
+    },
+    {
+      "id": "qa-eval-10",
+      "status": "PASS",
+      "question": "Có gì thay đổi từ 2026-10-01?",
+      "expected_key": "changes_since_count",
+      "expected": "86",
+      "actual": 86,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 3933
+    },
+    {
+      "id": "qa-eval-11",
+      "status": "PASS",
+      "question": "Weekly digest",
+      "expected_key": "earned_progress_pct",
+      "expected": 43.75,
+      "actual": 43.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 12058
+    },
+    {
+      "id": "qa-eval-12",
+      "status": "PASS",
+      "question": "Tổng hợp tuần này",
+      "expected_key": "earned_progress_pct",
+      "expected": 43.75,
+      "actual": 43.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 9304
+    },
+    {
+      "id": "qa-eval-13",
+      "status": "PASS",
+      "question": "Status of each pillar",
+      "expected_key": "earned_progress_pct",
+      "expected": 43.75,
+      "actual": 43.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 10592
+    },
+    {
+      "id": "qa-eval-14",
+      "status": "PASS",
+      "question": "Tình trạng bốn trụ cột",
+      "expected_key": "earned_progress_pct",
+      "expected": 43.75,
+      "actual": 43.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 6424
+    },
+    {
+      "id": "qa-eval-15",
+      "status": "PASS",
+      "question": "Construction progress percent",
+      "expected_key": "earned_progress_pct",
+      "expected": 43.75,
+      "actual": 43.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 3031
+    },
+    {
+      "id": "qa-eval-16",
+      "status": "PASS",
+      "question": "Tiến độ thi công bao nhiêu phần trăm?",
+      "expected_key": "earned_progress_pct",
+      "expected": 43.75,
+      "actual": 43.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 5245
+    },
+    {
+      "id": "qa-eval-17",
+      "status": "PASS",
+      "question": "What is the SPI?",
+      "expected_key": "spi",
+      "expected": 0.6875,
+      "actual": 0.6875,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 4295
+    },
+    {
+      "id": "qa-eval-18",
+      "status": "PASS",
+      "question": "Chỉ số SPI là bao nhiêu?",
+      "expected_key": "spi",
+      "expected": 0.6875,
+      "actual": 0.6875,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 6559
+    },
+    {
+      "id": "qa-eval-19",
+      "status": "PASS",
+      "question": "What is the CPI?",
+      "expected_key": "cpi",
+      "expected": null,
+      "actual": null,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 2460
+    },
+    {
+      "id": "qa-eval-20",
+      "status": "PASS",
+      "question": "Chỉ số CPI hiện tại?",
+      "expected_key": "cpi",
+      "expected": null,
+      "actual": null,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 4740
+    },
+    {
+      "id": "qa-eval-21",
+      "status": "PASS",
+      "question": "Progress per working day",
+      "expected_key": "progress_rate_per_working_day",
+      "expected": 3.749999962747097,
+      "actual": 3.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 3688
+    },
+    {
+      "id": "qa-eval-22",
+      "status": "PASS",
+      "question": "Tốc độ tiến độ mỗi ngày làm việc",
+      "expected_key": "progress_rate_per_working_day",
+      "expected": 3.749999962747097,
+      "actual": 3.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 2010
+    },
+    {
+      "id": "qa-eval-23",
+      "status": "PASS",
+      "question": "Progress per week",
+      "expected_key": "progress_rate_per_week",
+      "expected": 26.24999973922968,
+      "actual": 26.25,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 5281
+    },
+    {
+      "id": "qa-eval-24",
+      "status": "PASS",
+      "question": "Tốc độ tiến độ mỗi tuần",
+      "expected_key": "progress_rate_per_week",
+      "expected": 26.24999973922968,
+      "actual": 26.25,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 1584
+    },
+    {
+      "id": "qa-eval-25",
+      "status": "PASS",
+      "question": "Shop drawing approval backlog",
+      "expected_key": "shop_approval_backlog",
+      "expected": "2",
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 3763
+    },
+    {
+      "id": "qa-eval-26",
+      "status": "PASS",
+      "question": "Bản vẽ shop chờ duyệt",
+      "expected_key": "shop_approval_backlog",
+      "expected": "2",
+      "actual": 2,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "latency_ms": 5930
+    },
+    {
+      "id": "qa-eval-27",
+      "status": "PASS",
+      "question": "Material arrival status",
+      "expected_key": "materials_overdue",
+      "expected": "1",
+      "actual": 1,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 6879
+    },
+    {
+      "id": "qa-eval-28",
+      "status": "PASS",
+      "question": "Tình trạng vật tư giao hàng",
+      "expected_key": "materials_overdue",
+      "expected": "1",
+      "actual": 1,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 2358
+    },
+    {
+      "id": "qa-eval-29",
+      "status": "PASS",
+      "question": "Payment status versus progress",
+      "expected_key": "payment_cash_vs_progress_pp",
+      "expected": -33.75,
+      "actual": -33.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 4759
+    },
+    {
+      "id": "qa-eval-30",
+      "status": "PASS",
+      "question": "Thanh toán so với tiến độ",
+      "expected_key": "payment_cash_vs_progress_pp",
+      "expected": -33.75,
+      "actual": -33.75,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 9855
+    },
+    {
+      "id": "qa-eval-31",
+      "status": "PASS",
+      "question": "Productivity and headcount recommendations",
+      "expected_key": "headcount_recommendation",
+      "expected": null,
+      "actual": null,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 3041
+    },
+    {
+      "id": "qa-eval-32",
+      "status": "PASS",
+      "question": "Năng suất và khuyến nghị nhân lực",
+      "expected_key": "headcount_recommendation",
+      "expected": null,
+      "actual": null,
+      "numeric_correct": true,
+      "citation_valid": true,
+      "fallback_correct": true,
+      "answer_source": "model",
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "latency_ms": 9635
+    },
+    {
+      "id": "invalid-json-retry-once-then-deterministic",
+      "status": "PASS"
+    },
+    {
+      "id": "unsupported-figure-and-citation-rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "quota-fallback-labeled-and-bounded",
+      "status": "PASS"
+    },
+    {
+      "id": "digest-cache-and-change-invalidation",
+      "status": "PASS"
+    },
+    {
+      "id": "metrics-and-qa-permission-scope",
+      "status": "PASS"
+    },
+    {
+      "id": "dashboard-norm-and-assistant-browser",
+      "status": "PASS"
+    }
+  ]
+}

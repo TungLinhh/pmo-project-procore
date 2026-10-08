@@ -227,7 +227,7 @@ if (allowDemoAccounts) {
   if (Number(aiCount?.c || 0) === 0) {
     const demoRoutes = [
       ['chat', 'nvidia/nemotron-3-ultra-550b-a55b:free', 0],
-      ['chat', 'stealth/space-bunny-alpha', 1],
+      ['chat', 'nvidia/nemotron-3.5-lightning:free', 1],
       ['embed', 'nvidia/nemotron-3-embed-1b:free', 1],
     ];
     for (const [purpose, model, priority] of demoRoutes) {
@@ -237,7 +237,7 @@ if (allowDemoAccounts) {
          VALUES (?, ?, 'openrouter', ?, 'OPENROUTER_API_KEY', ?, true)`,
       ).runAsync(tenantId, purpose, model, priority);
     }
-    console.log('✓ Seeded OpenRouter demo routes (Nemotron → Space Bunny)');
+    console.log('✓ Seeded OpenRouter demo routes (Nemotron Ultra → Lightning)');
   }
 }
 

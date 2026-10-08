@@ -32,7 +32,7 @@ Kiểm tra AI trước khi bắt đầu:
 2. Mở **Quản trị → Cấu hình AI**.
 3. Kiểm tra có ba dòng:
    - Chat ưu tiên `0`: `nvidia/nemotron-3-ultra-550b-a55b:free`.
-   - Chat ưu tiên `1`: `stealth/space-bunny-alpha`.
+   - Chat ưu tiên `1`: `nvidia/nemotron-3.5-lightning:free`.
    - Embed: `nvidia/nemotron-3-embed-1b:free`.
 4. Bấm **Test chat** và **Test embed**.
 5. Không bật `AI_MOCK=1`.

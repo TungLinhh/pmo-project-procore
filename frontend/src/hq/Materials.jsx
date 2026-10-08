@@ -1,6 +1,7 @@
+import LoadFailure from '../components/LoadFailure.jsx';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Material list page (Mục 6.3) — submittal workflow: DRAFT → SUBMITTED → APPROVED/REJECTED (+SLA).
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { projects, materials, getUser, preferDemoProject } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import PieChart from '../components/PieChart.jsx';
@@ -29,11 +30,12 @@ function lifecycleLabel(status) {
 
 export default function Materials() {
   useLang(); // re-render table headers on VI/EN toggle
-  const [params] = useSearchParams();
   const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(params.get('project'));
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -50,17 +52,19 @@ export default function Materials() {
     projects.list().then(list => {
       setAllProjects(list);
       if (!selectedProject) setSelectedProject(preferDemoProject(list));
-    }).catch((e) => toast.error(t('mat.err_projects') + e.message));
-  }, []);
+    }).catch(e => setLoadError(e.message));
+  }, [reloadTick]);
 
   useEffect(() => {
     if (!selectedProject) return;
-    setLoading(true);
+    let live = true;
+    setLoading(true); setLoadError('');
     materials.list(selectedProject, 500)
-      .then((rows) => setItems(Array.isArray(rows) ? rows : []))
-      .catch((e) => { setItems([]); toast.error(t('mat.err_load') + e.message); })
-      .finally(() => setLoading(false));
-  }, [selectedProject]);
+      .then((rows) => { if (live) setItems(Array.isArray(rows) ? rows : []); })
+      .catch(e => { if (live) setLoadError(e.message); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [selectedProject, reloadTick]);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -131,6 +135,8 @@ export default function Materials() {
   const accepted = items.filter(m => ['ACCEPTED', 'DELIVERED'].includes(String(m.procurement_status || '').toUpperCase())).length;
   const inTransit = items.filter(m => ['IN_TRANSIT', 'PRODUCTION', 'PO_ISSUED'].includes(String(m.procurement_status || '').toUpperCase())).length;
   const acceptedPct = items.length > 0 ? Math.round(accepted / items.length * 100) : null;
+
+  if (loadError) return <LoadFailure title={t('nav.materials')} error={loadError} retry={() => setReloadTick(n => n + 1)} project={selectedProject} onProjectChange={setSelectedProject} />;
 
   return (
     <div>

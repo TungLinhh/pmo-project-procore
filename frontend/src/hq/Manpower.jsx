@@ -1,7 +1,9 @@
+import ManualNorms from '../components/ManualNorms.jsx';
+import LoadFailure from '../components/LoadFailure.jsx';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // UI-008: Manpower & Machinery - tab 2 loại (manpower + machinery)
 // MVP scope: show data from subcontractors + suppliers + (future: workers/machinery tables)
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { projects, getUser, masterData, manpower, workItems, preferDemoProject } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { toast } from '../components/Toast.jsx';
@@ -15,14 +17,14 @@ const mondayOf = (dateStr) => (dateStr ? mondayLocal(new Date(`${dateStr}T00:00:
 
 export default function Manpower() {
   useLang(); // re-render table headers on VI/EN toggle
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState('workers');  // workers | machinery
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab')==='norms'?'norms':'workers');
   const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(params.get('project'));
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [subs, setSubs] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
-  const [mpRows, setMpRows] = useState([]); // daily_manpower rollup rows (real)
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
   // SRS FR-1.3: kế hoạch PMO (manpower_plans) + loading curve KH vs TT.
   const [planRows, setPlanRows] = useState([]);
   const [curve, setCurve] = useState({ weeks: [], total: null, equipment_weeks: [], equipment_total: null });
@@ -39,6 +41,7 @@ export default function Manpower() {
   const [planWeek, setPlanWeek] = useState(() => mondayLocal());
   const [newRole, setNewRole] = useState('');
   const [newQty, setNewQty] = useState('');
+  const [workingDays, setWorkingDays] = useState('');
   const [newKind, setNewKind] = useState('labor'); // labor | equipment (SRS 2.3)
   const [saving, setSaving] = useState(false);
   const me = getUser() || {};
@@ -54,68 +57,42 @@ export default function Manpower() {
     projects.list().then(list => {
       setAllProjects(list);
       if (!selectedProject) setSelectedProject(preferDemoProject(list));
-    }).catch((e) => toast.error(t('mp.err_projects') + e.message));
-  }, []);
+    }).catch(e => setLoadError(e.message));
+  }, [reloadTick]);
 
   useEffect(() => {
-    setLoading(true);
+    let live = true;
+    setLoading(true); setLoadError('');
     Promise.all([
-      masterData.subcontractors().catch(() => []),
-      masterData.suppliers().catch(() => []),
-      manpower.rollup().catch(() => ({ rows: [] })),
-    ]).then(([s, sup, roll]) => {
-      setSubs(s);
-      setSuppliers(sup);
-      setMpRows(Array.isArray(roll?.rows) ? roll.rows : []);
-      setLoading(false);
-    });
-    if (selectedProject) {
-      manpower.plan(selectedProject).then((d) => setPlanRows(Array.isArray(d) ? d : [])).catch(() => setPlanRows([]));
-      manpower.loading(selectedProject, 8).then((d) => setCurve(d?.weeks ? d : { weeks: [], total: null, equipment_weeks: [], equipment_total: null })).catch(() => setCurve({ weeks: [], total: null, equipment_weeks: [], equipment_total: null }));
-      workItems.list(selectedProject).then((rows) => {
-        setItemRows(Array.isArray(rows) ? rows : []);
-        if (rows?.[0]?.id) setProdItemId((current) => current || String(rows[0].id));
-      }).catch(() => setItemRows([]));
-      workItems.productivity(selectedProject).then((rows) => setProductivityRows(Array.isArray(rows) ? rows : [])).catch(() => setProductivityRows([]));
-    } else { setPlanRows([]); setCurve({ weeks: [], total: null, equipment_weeks: [], equipment_total: null }); setItemRows([]); setProductivityRows([]); }
-  }, [selectedProject]);
+      masterData.subcontractors(), masterData.suppliers(),
+      selectedProject ? manpower.plan(selectedProject) : [],
+      selectedProject ? manpower.loading(selectedProject, 8) : { weeks: [], equipment_weeks: [] },
+      selectedProject ? workItems.list(selectedProject) : [],
+      selectedProject ? workItems.productivity(selectedProject) : [],
+    ]).then(([s, sup, plan, curveData, rows, productivity]) => {
+      if (!live) return;
+      setSubs(s); setSuppliers(sup);
+      setPlanRows(plan || []); setCurve(curveData); setItemRows(rows || []);
+      setProdItemId(rows?.[0]?.id ? String(rows[0].id) : '');
+      setProductivityRows(productivity || []);
+    }).catch(e => { if (live) setLoadError(e.message); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [selectedProject, reloadTick]);
 
-  // Kế hoạch tuần đang xem (mặc định tuần hiện tại), key theo role — chỉ labor
-  // (equipment theo dõi riêng, không trộn vào % huy động).
-  const isLabor = (r) => (r.kind || 'labor') === 'labor';
-  const weekPlan = (() => {
-    const m = {};
-    for (const r of planRows) {
-      if (!isLabor(r)) continue;
-      if (String(r.week_start).slice(0, 10) !== planWeek) continue;
-      m[r.role_name_vi] = Number(r.planned_headcount) || 0;
-    }
-    return m;
-  })();
-
-  // Real worker stats from daily_manpower rollup (selected project).
-  // today = latest period sum per role; total = all-period sum per role.
-  const workerStats = (() => {
-    const rows = mpRows.filter(r => (r.kind || 'labor') === 'labor' && (!selectedProject || Number(r.project_id) === Number(selectedProject)));
-    if (!rows.length) return [];
-    const latest = rows.map(r => String(r.period).slice(0, 10)).sort().pop();
-    const byRole = {};
-    for (const r of rows) {
-      const k = r.role_name_vi || r.role_code || '—';
-      if (!byRole[k]) byRole[k] = { role: k, today: 0, total: 0, is_internal: false };
-      byRole[k].total += Number(r.total_workers) || 0;
-      if (String(r.period).slice(0, 10) === latest) byRole[k].today += Number(r.total_workers) || 0;
-    }
-    return Object.values(byRole).sort((a, b) => b.today - a.today);
-  })();
-  const totalWorkers = workerStats.reduce((s, w) => s + w.today, 0);
-  // % huy động tuần hiện tại: today-actual các role có kế hoạch / tổng KH tuần.
   const thisWeek = mondayLocal();
-  const thisWeekPlan = planRows.filter((r) => isLabor(r) && String(r.week_start).slice(0, 10) === thisWeek)
-    .reduce((s, r) => s + (Number(r.planned_headcount) || 0), 0);
-  // Thiết bị tuần đang xem (kind=equipment).
-  const weekEquipment = planRows.filter((r) => !isLabor(r) && String(r.week_start).slice(0, 10) === planWeek);
-  const loadPct = thisWeekPlan > 0 ? Math.round(totalWorkers / thisWeekPlan * 1000) / 10 : (totalWorkers > 0 ? 100 : 0);
+  const currentWeek = curve.weeks.find(r => r.week_start === thisWeek);
+  const selectedWeek = curve.weeks.find(r => r.week_start === planWeek);
+  const weekPlan = Object.fromEntries(Object.entries(selectedWeek?.roles || {}).map(([role,r]) => [role,r.planned]));
+  const workerStats = Object.entries(selectedWeek?.roles || {}).map(([role,r]) => {
+    const periods=curve.weeks.map(w=>w.roles?.[role]).filter(Boolean);
+    const total=periods.length && periods.every(v=>v.worker_days!=null) ? periods.reduce((n,v)=>n+v.worker_days,0) : null;
+    return {role,today:r.actual,total};
+  });
+  const totalWorkers = currentWeek?.average_daily_workforce ?? null;
+  const thisWeekPlan = currentWeek?.planned_average_daily_workforce ?? null;
+  const weekEquipment = planRows.filter(r => r.kind === 'equipment' && String(r.week_start).slice(0,10) === planWeek);
+  const loadPct = currentWeek?.pct ?? null;
 
   async function savePlan() {
     const role = newRole.trim().slice(0, 200);
@@ -124,9 +101,10 @@ export default function Manpower() {
     if (!role) { toast.error(kind === 'equipment' ? t('mp.lbl_equip_name') : t('mp.lbl_role_ph')); return; }
     if (!Number.isInteger(qty) || qty < 0 || qty > 100000) { toast.error(t('mp.err_qty_range')); return; }
     if (!selectedProject) { toast.error(t('mp.pick_project')); return; }
+    if (!(Number(workingDays)>0 && Number(workingDays)<=7)) { toast.error(t('mp.working_days')); return; }
     setSaving(true);
     try {
-      await manpower.savePlan(selectedProject, [{ role_name_vi: role, week_start: planWeek, planned_headcount: qty, kind }]);
+      await manpower.savePlan(selectedProject, [{ role_name_vi: role, week_start: planWeek, planned_headcount: qty, kind, unit: kind === 'labor' ? 'average_daily_workforce' : 'average_daily_equipment', working_days: Number(workingDays) }]);
       toast.success(kind === 'equipment' ? `Đã lưu TB ${role}: ${qty} máy (tuần ${planWeek})` : `Đã lưu KH ${role}: ${qty} người (tuần ${planWeek})`);
       setNewRole(''); setNewQty('');
       const [p, c] = await Promise.all([
@@ -146,8 +124,8 @@ export default function Manpower() {
     try {
       await workItems.saveProductivity(Number(prodItemId), {
         period_start: prodStart, period_end: prodEnd, role_name_vi: prodRole.trim(),
-        planned_output: Number(prodPlanned || 0), actual_output: Number(prodActual || 0),
-        planned_headcount: Number(prodPlannedHeads || 0), actual_headcount: Number(prodActualHeads || 0), unit: 'unit',
+        planned_output: prodPlanned===''?null:Number(prodPlanned), actual_output: prodActual===''?null:Number(prodActual),
+        planned_headcount: prodPlannedHeads===''?null:Number(prodPlannedHeads), actual_headcount: prodActualHeads===''?null:Number(prodActualHeads), unit: itemRows.find(r=>String(r.id)===String(prodItemId))?.unit || null,
       });
       toast.success(t('mp.toast_prod_saved'));
       setProdPlanned(''); setProdActual(''); setProdPlannedHeads(''); setProdActualHeads('');
@@ -157,6 +135,8 @@ export default function Manpower() {
   }
 
   // Machinery giờ theo dõi trong tab Kế hoạch (kind=equipment) — không rail riêng.
+
+  if (loadError) return <LoadFailure title={t('mp.h1')} error={loadError} retry={() => setReloadTick(n => n + 1)} project={selectedProject} onProjectChange={setSelectedProject} />;
 
   return (
     <div>
@@ -172,18 +152,18 @@ export default function Manpower() {
 
       <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <div className="kpi-card on-track">
-          <div className="label">{t('mp.total_workers')}</div>
-          <div className="value">{totalWorkers}</div>
-          <div className="sub">{t('mp.lbl_actual_today')}</div>
+          <div className="label">{t('mp.average_daily')}</div>
+          <div className="value">{totalWorkers ?? t('mp.unavailable')}</div>
+          <div className="sub">{t('mp.observed_days')}</div>
         </div>
         <div className="kpi-card">
           <div className="label">{t('mp.lbl_plan_week')}</div>
-          <div className="value">{thisWeekPlan}</div>
+          <div className="value">{thisWeekPlan ?? t('mp.unavailable')}</div>
           <div className="sub">PMO nhập · tuần {thisWeek.slice(5)}</div>
         </div>
         <div className={`kpi-card ${loadPct >= 90 ? 'on-track' : loadPct >= 50 ? 'watch' : 'critical'}`}>
           <div className="label">{t('mp.lbl_mobilization')}</div>
-          <div className="value">{loadPct}%</div>
+          <div className="value">{loadPct == null ? t('mp.unavailable') : `${loadPct}%`}</div>
           <div className="sub">{t('mp.tab_actual')}</div>
         </div>
         <div className="kpi-card watch">
@@ -196,7 +176,7 @@ export default function Manpower() {
       {/* Workers, partners and the combined plan/loading workspace. */}
       <div className="filter-bar">
         <button className={tab === 'workers' ? 'btn' : 'btn btn-secondary'} onClick={() => setTab('workers')}>
-          <ICON.manpower size={13} />{t('g.workers')} ({totalWorkers})
+          <ICON.manpower size={13} />{t('g.workers')} ({totalWorkers ?? t('mp.unavailable')})
         </button>
         <button className={tab === 'teams' ? 'btn' : 'btn btn-secondary'} onClick={() => setTab('teams')}>
           <ICON.audit size={13} />{t('g.subcontractors')} ({subs.length})
@@ -210,6 +190,8 @@ export default function Manpower() {
           <ICON.progress size={13} />{t('mp.sec_productivity')}</button>
       </div>
 
+      <button className="btn btn-secondary" onClick={()=>setTab('norms')}>{t('norms.title')}</button>
+      {tab==='norms' && <ManualNorms projectId={selectedProject}/>}
       {/* Workers tab */}
       {tab === 'workers' && (
         <div className="data-table">
@@ -218,10 +200,10 @@ export default function Manpower() {
               <thead>
                 <tr>
                   <th>{th("Vai trò")}</th>
-                  <th className="num">{th("Today (TT)")}</th>
+                  <th className="num">{t('mp.average_daily')}</th>
                   <th className="num">{th("Kế hoạch tuần")}</th>
                   <th className="num">{th("% KH")}</th>
-                  <th className="num">{th("Lũy kế TT")}</th>
+                  <th className="num">{t('mp.worker_days')}</th>
                   <th>{th("Trạng thái")}</th>
                 </tr>
               </thead>
@@ -229,23 +211,23 @@ export default function Manpower() {
                  {loading ? <tr><td colSpan={6}>{t('g.loading')}</td></tr> :
                  (workerStats.length === 0 && Object.keys(weekPlan).length === 0) ? <tr><td colSpan={6}>{t('mp.empty_workforce')}</td></tr> :
                 [...new Set([...workerStats.map(w => w.role), ...Object.keys(weekPlan)])].map(role => {
-                  const w = workerStats.find(x => x.role === role) || { today: 0, total: 0 };
-                  const planned = weekPlan[role] || 0;
-                  const pct = planned > 0 ? Math.round(w.today / planned * 1000) / 10 : (w.today > 0 ? 100 : 0);
+                  const w = workerStats.find(x => x.role === role) || { today: null, total: null };
+                  const planned = weekPlan[role] ?? null;
+                  const pct = planned > 0 && w.today != null ? Math.round(w.today / planned * 1000) / 10 : null;
                   return (
                     <tr key={role}>
                       <td>{role}{planned === 0 && <span style={{ color: 'var(--c-text-3)', fontSize: 11 }}>{t('mp.suffix_no_plan')}</span>}</td>
-                      <td className="num">{w.today}</td>
-                      <td className="num">{planned}</td>
+                      <td className="num">{w.today ?? t('mp.unavailable')}</td>
+                      <td className="num">{planned ?? t('mp.unavailable')}</td>
                       <td className="num">
                         <div className="cell-bar">
-                          <div className="bar"><div className="fill" style={{ width: `${Math.min(100, pct)}%` }} /></div>
-                          <span>{pct}%</span>
+                          <div className="bar">{pct != null && <div className="fill" style={{ width: `${Math.min(100, pct)}%` }} />}</div>
+                          <span>{pct == null ? t('mp.unavailable') : `${pct}%`}</span>
                         </div>
                       </td>
-                      <td className="num">{w.total}</td>
+                      <td className="num">{w.total ?? t('mp.unavailable')}</td>
                       <td>
-                        {pct >= 90
+                        {pct == null ? t('mp.unavailable') : pct >= 90
                           ? <span className="badge workflow-APPROVED">{t('mp.st_enough')}</span>
                           : pct >= 50
                             ? <span className="badge workflow-REVIEW">{t('mp.st_short')}</span>
@@ -263,6 +245,8 @@ export default function Manpower() {
       {/* Plan tab — FR-1.3: kế hoạch PMO + loading curve KH vs TT theo tuần */}
       {tab === 'plan' && (
         <div>
+          <p>{t('mp.average_daily')} · {t('mp.observed_days')}</p>
+          {(curve.reconciliation?.ambiguous > 0 || curve.reconciliation?.unconvertible > 0) && <p role="status">{t('mp.needs_reconciliation')}: {curve.reconciliation.ambiguous + curve.reconciliation.unconvertible}</p>}
           <div className="filter-bar">
             <label>{t('mp.lbl_week_monday')}<input type="date" value={planWeek} onChange={(e) => { const m = mondayOf(e.target.value); if (m) setPlanWeek(m); }} style={{ marginLeft: 6 }} />
             </label>
@@ -275,8 +259,9 @@ export default function Manpower() {
               <label>{newKind === 'equipment' ? t('mp.lbl_equipment') : t('mp.lbl_role')}
                 <input value={newRole} onChange={(e) => setNewRole(e.target.value)} placeholder={newKind === 'equipment' ? t('mp.equip_crane') : t('mp.equip_electrician')} style={{ marginLeft: 6, width: 150 }} />
               </label>
-              <label>{t('mp.lbl_qty')}<input type="number" min={0} max={100000} value={newQty} onChange={(e) => setNewQty(e.target.value)} style={{ marginLeft: 6, width: 100 }} />
+              <label>{t('mp.average_daily')}<input type="number" min={0} max={100000} value={newQty} onChange={(e) => setNewQty(e.target.value)} style={{ marginLeft: 6, width: 100 }} />
               </label>
+              <label>{t('mp.working_days')}<input type="number" min={1} max={7} value={workingDays} onChange={e => setWorkingDays(e.target.value)} /></label>
               <button className="btn btn-sm" onClick={savePlan} disabled={saving || !selectedProject}>{t('mp.btn_save_plan')}</button>
             </>) : (
               <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>{t('mp.readonly_note')}</span>
@@ -290,18 +275,18 @@ export default function Manpower() {
                 return (
                   <tr key={w.week_start}>
                     <td><code>{String(w.week_start).slice(5)}</code></td>
-                    <td className="num">{w.planned}</td>
-                    <td className="num">{w.actual}</td>
+                    <td className="num">{w.planned ?? t('mp.unavailable')}</td>
+                    <td className="num">{w.actual ?? t('mp.unavailable')}</td>
                     <td className="num">
                       <div className="cell-bar">
-                        <div className="bar"><div className="fill" style={{ width: `${Math.min(100, w.pct)}%` }} /></div>
-                        <span>{w.pct}%</span>
+                        <div className="bar">{w.pct != null && <div className="fill" style={{ width: `${Math.min(100, w.pct)}%` }} />}</div>
+                        <span>{w.pct == null ? t('mp.unavailable') : `${w.pct}%`}</span>
                       </div>
                     </td>
                     <td>
                       <svg width={120} height={22} style={{ display: 'block' }}>
-                        <rect x={0} y={3} width={(w.planned / max) * 120} height={7} fill="var(--c-text-3)" opacity={0.6} rx={2} />
-                        <rect x={0} y={12} width={(w.actual / max) * 120} height={7} fill="var(--c-accent)" rx={2} />
+                        {w.planned != null && <rect x={0} y={3} width={(w.planned / max) * 120} height={7} fill="var(--c-text-3)" opacity={0.6} rx={2} />}
+                        {w.actual != null && <rect x={0} y={12} width={(w.actual / max) * 120} height={7} fill="var(--c-accent)" rx={2} />}
                       </svg>
                     </td>
                   </tr>
@@ -310,9 +295,10 @@ export default function Manpower() {
               {!curve.weeks.length && <tr><td colSpan={5} style={{ color: 'var(--c-text-3)', fontSize: 12 }}>{t('mp.empty_both')}</td></tr>}
             </tbody>
           </table></div></div>
+          {curve.total && <p>{t('mp.worker_days')}: {curve.total.worker_days ?? t('mp.unavailable')} · {t('mp.equipment_days')}: {curve.equipment_total?.equipment_days ?? t('mp.unavailable')}</p>}
           {curve.total && (
             <p className="empty" style={{ marginTop: 8, fontSize: 12 }}>
-              Tổng {curve.weeks.length} tuần: KH <strong>{curve.total.planned}</strong> · TT <strong>{curve.total.actual}</strong>{t('mp.suffix_mobilized')}<strong>{curve.total.pct}%</strong>
+              Tổng {curve.weeks.length} tuần: KH <strong>{curve.total.planned ?? t('mp.unavailable')}</strong> · TT <strong>{curve.total.actual ?? t('mp.unavailable')}</strong>{t('mp.suffix_mobilized')}<strong>{curve.total.pct == null ? t('mp.unavailable') : `${curve.total.pct}%`}</strong>
             </p>
           )}
           {/* Thiết bị tuần đang xem (kind=equipment — không trộn vào % huy động) */}
@@ -332,9 +318,9 @@ export default function Manpower() {
               {(curve.equipment_weeks || []).map((w) => (
                 <tr key={`equipment-${w.week_start}`}>
                   <td><code>{String(w.week_start).slice(5)}</code></td>
-                  <td className="num">{w.planned}</td>
-                  <td className="num">{w.actual}</td>
-                  <td className="num">{w.pct}%</td>
+                  <td className="num">{w.planned ?? t('mp.unavailable')}</td>
+                  <td className="num">{w.actual ?? t('mp.unavailable')}</td>
+                  <td className="num">{w.pct == null ? t('mp.unavailable') : `${w.pct}%`}</td>
                 </tr>
               ))}
               {!(curve.equipment_weeks || []).length && <tr><td colSpan={4} style={{ color: 'var(--c-text-3)', fontSize: 12 }}>{t('mp.empty_equip')}</td></tr>}
@@ -347,6 +333,7 @@ export default function Manpower() {
       {tab === 'productivity' && (
         <div>
           <div className="filter-bar">
+            <p>{t('norms.unavailable_hint')} <button className="btn-text" onClick={()=>setTab('norms')}>{t('norms.title')}</button></p>
             <label>{t('mp.lbl_work_item')}<select value={prodItemId} onChange={(e) => setProdItemId(e.target.value)} style={{ marginLeft: 6, minWidth: 220 }}>
                 <option value="">{t('mp.pick_work_item')}</option>
                 {itemRows.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name_vi || t('mp.suffix_no_name')}</option>)}

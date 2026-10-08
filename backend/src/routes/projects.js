@@ -68,41 +68,27 @@ router.patch('/:id', requireRole('admin', 'ceo', 'pm', 'pmo'), async (req, res) 
   if (nextStart && nextEnd && nextStart > nextEnd) {
     return res.status(400).json({ error: 'start_date must be ≤ end_date' });
   }
-  params.push(req.params.id);
   try {
-    const oldEnd = norm(old.end_date);
+    const dateChanges = Object.fromEntries(['start_date', 'end_date'].filter(k => k in body).map(k => [k, body[k] || null]));
+    if (Object.keys(dateChanges).length) {
+      // Keep the entire mixed request unchanged until its plan is reviewed.
+      if (Object.keys(body).some(k => allowed.includes(k) && !['start_date', 'end_date'].includes(k))) {
+        return res.status(422).json({ error: 'Submit date proposals separately from project metadata' });
+      }
+      const { proposeDeadlineReplan } = await import('../lib/deadline-replan.js');
+      const replan = await proposeDeadlineReplan(req, {
+        projectId: Number(req.params.id), targetEnd: nextEnd, projectCode: old.code,
+        policy: body.policy || {}, projectDateChanges: dateChanges,
+      });
+      return res.json({ ...old, replan });
+    }
+    params.push(req.params.id);
     const result = await withAudit(req, {
       action: 'UPDATE', resourceType: 'project', resourceId: Number(req.params.id),
-      context: { code: old.code },
-      before: old,
-      after: { ...old, ...body },
-      fieldChanges: Object.keys(body).filter((k) => allowed.includes(k)).map((k) => ({ field: k, from: old[k] ?? null, to: body[k] ?? null })),
-      note: `Cập nhật project ${old.code}`,
-    }, async (client) => {
-      const r = await client.query(`UPDATE projects SET ${updates.join(', ')} WHERE id = $${i} RETURNING *`, params);
-      return r.rows[0];
-    });
-    // Deadline changed → auto-propose AI timeline (best-effort, never 500s PATCH).
-    let replan = null;
-    const newEnd = norm(result.end_date);
-    if (newEnd && newEnd !== oldEnd) {
-      try {
-        const { getEntitlements, hasFeature } = await import('../lib/entitlements.js');
-        const ent = await getEntitlements(req.user.tenant_id);
-        if (hasFeature(ent, 'schedule-compress')) {
-          const { proposeDeadlineReplan } = await import('../lib/deadline-replan.js');
-          const policy = body.policy && typeof body.policy === 'object' ? body.policy : {};
-          replan = await proposeDeadlineReplan(req, {
-            projectId: Number(req.params.id), targetEnd: newEnd, policy, projectCode: old.code,
-          });
-        } else {
-          replan = { skipped: true, reason: `Plan '${ent.plan}' lacks feature 'schedule-compress'` };
-        }
-      } catch (e) {
-        replan = { skipped: true, reason: String(e.message || e).slice(0, 300) };
-      }
-    }
-    res.json(replan ? { ...result, replan } : result);
+      context: { project_id: Number(req.params.id), code: old.code }, before: old,
+      after: { ...old, ...body }, note: `Cập nhật project ${old.code}`,
+    }, async client => (await client.query(`UPDATE projects SET ${updates.join(', ')} WHERE id = $${i} RETURNING *`, params)).rows[0]);
+    res.json(result);
   } catch (e) {
     res.status(e.status || 500).json(errorBody(e));
   }

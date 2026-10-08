@@ -1,123 +1,70 @@
-// ProjectPicker — Combobox thay thế <select>:
-//   - Search realtime theo code / name_vi / name_en
-//   - Sort theo code A-Z (mặc định) hoặc name
-//   - Keyboard navigation: ↑↓ Enter Esc
-//   - Hiển thị: code — name_vi
-//
-// API: projects.list()  →  [{ id, code, name_vi, name_en, ... }]
-// Props: value (id | null), onChange (id), placeholder, allowAll
-//
-// MVP: chưa có favorites/recent (sẽ làm ở v2)
-
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useRef, useState, useMemo, useId } from 'react';
 import { projects as api } from '../api/index.js';
-import { t } from '../i18n/index.js';
+import { t, useLang } from '../i18n/index.js';
 
-export default function ProjectPicker({ value, onChange, placeholder = t('pp.pick_project_ph'), allowAll = false }) {
+export default function ProjectPicker({ value, onChange, placeholder, allowAll = false }) {
+  useLang();
   const [projects, setProjects] = useState([]);
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const ref = useRef(null);
-
-  // Load + sort ABC
+  const listId = useId();
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const list = await api.list();
-        if (!cancelled) {
-          list.sort((a, b) => (a.code || '').localeCompare(b.code || ''));
-          setProjects(list);
-          setLoading(false);
-        }
-      } catch {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
-
-  // Filter
+    const controller = new AbortController();
+    setLoading(true); setError('');
+    api.list({ signal: controller.signal }).then(list => {
+      if (!controller.signal.aborted) setProjects([...list].sort((a, b) => (a.code || '').localeCompare(b.code || '')));
+    }).catch(e => { if (!controller.signal.aborted) setError(e.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [retry]);
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    if (!q) return projects;
-    return projects.filter(p =>
-      (p.code || '').toLowerCase().includes(q) ||
-      (p.name_vi || '').toLowerCase().includes(q) ||
-      (p.name_en || '').toLowerCase().includes(q)
-    );
+    return projects.filter(p => !q || [p.code, p.name_vi, p.name_en].some(s => String(s || '').toLowerCase().includes(q)));
   }, [search, projects]);
-
-  // URL params arrive as strings while API ids are numbers — normalize once.
-  const numValue = value === null || value === undefined || value === '' ? null : Number(value);
-  const selected = projects.find(p => p.id === numValue);
-
-  // Close on outside click
+  const options = allowAll ? [{ id: null, code: '', name_vi: t('pp.lbl_all') }, ...filtered] : filtered;
+  const selected = projects.find(p => p.id === Number(value));
   useEffect(() => {
-    const onClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
+    const outside = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', outside);
+    return () => document.removeEventListener('mousedown', outside);
   }, []);
-
-  const choose = (id) => {
-    onChange(id);
-    setOpen(false);
-    setSearch('');
-  };
-
-  const onKeyDown = (e) => {
-    if (!open) {
-      if (e.key === 'Enter' || e.key === 'ArrowDown') { setOpen(true); e.preventDefault(); }
-      return;
-    }
-    if (e.key === 'ArrowDown') { setHighlight(h => Math.min(h + 1, Math.max(filtered.length - 1, 0))); e.preventDefault(); }
-    else if (e.key === 'ArrowUp') { setHighlight(h => Math.max(h - 1, 0)); e.preventDefault(); }
-    else if (e.key === 'Enter') { if (filtered[highlight]) choose(filtered[highlight].id); e.preventDefault(); }
+  const choose = id => { onChange(id); setOpen(false); setSearch(''); setHighlight(0); };
+  const activeIndex = Math.min(highlight, Math.max(0, options.length - 1));
+  const onKeyDown = e => {
+    if (!open && ['Enter', 'ArrowDown'].includes(e.key)) { setOpen(true); e.preventDefault(); return; }
+    if (!open) return;
+    if (e.key === 'ArrowDown') { setHighlight(Math.min(activeIndex + 1, options.length - 1)); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { setHighlight(Math.max(activeIndex - 1, 0)); e.preventDefault(); }
+    else if (e.key === 'Enter') { if (options[activeIndex]) choose(options[activeIndex].id); e.preventDefault(); }
     else if (e.key === 'Escape') { setOpen(false); e.preventDefault(); }
   };
-
-  return (
-    <div className="project-picker" ref={ref}>
-      <input
-        type="text"
-        className="project-picker-input"
-        value={open ? search : (selected ? `${selected.code} — ${selected.name_vi || selected.name_en}` : '')}
-        placeholder={loading ? t('pp.busy_loading') : placeholder}
-        onChange={e => { setSearch(e.target.value); setOpen(true); setHighlight(0); }}
-        onFocus={() => { setOpen(true); setSearch(''); }}
-        onKeyDown={onKeyDown}
-        disabled={loading}
-      />
-      {open && (
-        <div className="project-picker-dropdown">
-          {allowAll && (
-            <div
-              className={`project-picker-item ${numValue === null ? 'active' : ''}`}
-              onMouseDown={() => choose(null)}
-            >{t('pp.lbl_all')}</div>
-          )}
-          {filtered.length === 0 && (
-            <div className="project-picker-empty">{t('pp.empty')}</div>
-          )}
-          {filtered.map((p, idx) => (
-            <div
-              key={p.id}
-              className={`project-picker-item ${numValue === p.id ? 'active' : ''} ${highlight === idx ? 'highlight' : ''}`}
-              onMouseDown={() => choose(p.id)}
-              onMouseEnter={() => setHighlight(idx)}
-            >
-              <span className="pp-code">{p.code}</span>
-              <span className="pp-name">{p.name_vi || p.name_en || `Project ${p.id}`}</span>
-            </div>
-          ))}
-          <div className="project-picker-footer">
-            {filtered.length} / {projects.length} dự án
-            {search && ` · gõ để lọc`}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  return <div className="project-picker" ref={ref}>
+    <input type="text" className="project-picker-input" role="combobox" aria-label={placeholder || t('pp.pick_project_ph')}
+      aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
+      aria-activedescendant={open && options.length ? `${listId}-${activeIndex}` : undefined}
+      value={open ? search : selected ? `${selected.code} — ${selected.name_vi || selected.name_en || ''}` : ''}
+      placeholder={loading ? t('pp.busy_loading') : placeholder || t('pp.pick_project_ph')}
+      onChange={e => { setSearch(e.target.value); setOpen(true); setHighlight(0); }}
+      onFocus={() => { setOpen(true); setSearch(''); }} onKeyDown={onKeyDown}
+      onBlur={e => { if (!e.currentTarget.parentElement.contains(e.relatedTarget)) setOpen(false); }} disabled={loading} />
+    {error && <div className="picker-error" role="alert">{t('opsui.load_failed')} <button type="button" className="btn-text" onClick={() => setRetry(n => n + 1)}>{t('opsui.retry')}</button></div>}
+    {open && <div className="project-picker-dropdown">
+      <div id={listId} role="listbox" aria-label={t('g.project')}>
+        {!error && !options.length && <div className="project-picker-empty">{t('pp.empty')}</div>}
+        {options.map((p, index) => <div key={p.id ?? 'all'} id={`${listId}-${index}`} role="option"
+          aria-selected={p.id === (value == null ? null : Number(value))}
+          className={`project-picker-item${p.id === Number(value) ? ' active' : ''}${activeIndex === index ? ' highlight' : ''}`}
+          onMouseDown={e => { e.preventDefault(); choose(p.id); }} onMouseEnter={() => setHighlight(index)}>
+          {p.code && <span className="pp-code">{p.code}</span>}
+          <span className="pp-name">{p.name_vi || p.name_en || p.code}</span>
+        </div>)}
+      </div>
+      <div className="project-picker-footer">{t('opsui.project_count', { count: filtered.length, total: projects.length })}</div>
+    </div>}
+  </div>;
 }

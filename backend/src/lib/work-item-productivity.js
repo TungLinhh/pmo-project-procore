@@ -4,7 +4,7 @@
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function nonNegative(value, field, { integer = false } = {}) {
-  if (value == null || value === '') return 0;
+  if (value == null || value === '') return null;
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0 || (integer && !Number.isInteger(n))) {
     throw Object.assign(new Error(`${field} must be a non-negative${integer ? ' integer' : ' number'}`), { status: 400 });
@@ -22,7 +22,8 @@ export function normalizeProductivityInput(body = {}) {
   if (!roleName) throw Object.assign(new Error('role_name_vi is required'), { status: 400 });
   const kind = String(body.kind || 'labor').toLowerCase();
   if (!['labor', 'equipment'].includes(kind)) throw Object.assign(new Error("kind must be 'labor' or 'equipment'"), { status: 400 });
-  const unit = String(body.unit || 'unit').trim() || 'unit';
+  const unit = String(body.unit || '').trim();
+  if (!unit) throw Object.assign(new Error('Explicit productivity unit is required'), { status: 400 });
   return {
     periodStart,
     periodEnd,
@@ -53,12 +54,12 @@ export async function listProductivity(db, projectId, query = {}) {
   ).allAsync(...args);
   return rows.map((row) => ({
     ...row,
-    planned_output: Number(row.planned_output),
-    actual_output: Number(row.actual_output),
-    planned_headcount: Number(row.planned_headcount),
-    actual_headcount: Number(row.actual_headcount),
-    output_variance: Number(row.actual_output) - Number(row.planned_output),
-    headcount_variance: Number(row.actual_headcount) - Number(row.planned_headcount),
+    planned_output: (row.planned_output == null ? null : Number(row.planned_output)),
+    actual_output: (row.actual_output == null ? null : Number(row.actual_output)),
+    planned_headcount: (row.planned_headcount == null ? null : Number(row.planned_headcount)),
+    actual_headcount: (row.actual_headcount == null ? null : Number(row.actual_headcount)),
+    output_variance: row.actual_output==null || row.planned_output==null ? null : Number(row.actual_output) - Number(row.planned_output),
+    headcount_variance: row.actual_headcount==null || row.planned_headcount==null ? null : Number(row.actual_headcount) - Number(row.planned_headcount),
   }));
 }
 

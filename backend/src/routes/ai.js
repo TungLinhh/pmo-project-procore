@@ -2,6 +2,7 @@
 // Keys are NEVER returned — only presence booleans. Switching provider/model
 // is a PUT here (effective immediately, no restart, no redeploy).
 import { Router } from 'express';
+import { validateRoute, freeOnly, modelCatalog, isMock } from '../lib/ai/catalog.js';
 import { requireAuth, requireRole } from '../lib/auth.js';
 import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { requireFeature } from '../lib/entitlements.js';
@@ -46,7 +47,7 @@ router.get('/config', ...ADMIN_ONLY, async (req, res) => {
     'SELECT * FROM ai_provider_configs WHERE tenant_id = ? ORDER BY purpose, priority, id'
   ).allAsync(req.user.tenant_id);
   const cap = await db.prepare('SELECT ai_monthly_cap_usd FROM tenants WHERE id = ?').getAsync(req.user.tenant_id);
-  res.json({ configs: present(rows), monthly_cap_usd: Number(cap?.ai_monthly_cap_usd ?? 20), mock: process.env.AI_MOCK === '1' && process.env.NODE_ENV !== 'production' });
+  res.json({ free_only: freeOnly(), configs: present(rows), monthly_cap_usd: Number(cap?.ai_monthly_cap_usd ?? 20), mock: process.env.AI_MOCK === '1' && process.env.NODE_ENV !== 'production' });
 });
 
 // PUT /api/ai/config { configs: [{purpose, provider, model, api_key_env?, priority?, enabled?}], monthly_cap_usd? }
@@ -66,6 +67,8 @@ router.put('/config', ...ADMIN_ONLY, async (req, res) => {
     if (!validKeyEnv(c.provider, c.api_key_env)) {
       return res.status(400).json({ error: `api_key_env is not allowed for ${c.provider}` });
     }
+    if (c.priority !== undefined && (!Number.isInteger(c.priority) || c.priority < 0)) return res.status(400).json({ error: 'priority must be a nonnegative integer' });
+    if (c.enabled !== undefined && typeof c.enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be boolean' });
     const key = `${c.purpose}:${c.provider}:${c.model}`;
     if (seen.has(key)) return res.status(400).json({ error: `duplicate provider route: ${key}` });
     seen.add(key);
@@ -76,15 +79,18 @@ router.put('/config', ...ADMIN_ONLY, async (req, res) => {
   if (!configs.some((c) => c.purpose === 'embed' && c.enabled !== false)) {
     return res.status(400).json({ error: 'at least one enabled embed route is required' });
   }
-  if (monthly_cap_usd !== undefined && !(Number(monthly_cap_usd) >= 0)) {
+  if (monthly_cap_usd !== undefined && (!Number.isFinite(Number(monthly_cap_usd)) || Number(monthly_cap_usd) < 0)) {
     return res.status(400).json({ error: 'monthly_cap_usd must be >= 0' });
   }
   try {
+    for (const c of configs.filter(c => c.enabled !== false)) await validateRoute(c);
     const out = await withAudit(req, {
       action: 'CONFIG', resourceType: 'ai_config', resourceId: req.user.tenant_id,
       after: { configs, monthly_cap_usd },
       note: `AI routing: ${configs.map((c) => `${c.purpose}→${c.provider}/${c.model}`).join(', ')}`,
     }, async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock(70102, $1)', [req.user.tenant_id]);
+      const oldEmbed = await client.query("SELECT model, provider FROM ai_provider_configs WHERE tenant_id = $1 AND purpose = 'embed' AND enabled ORDER BY priority, id LIMIT 1", [req.user.tenant_id]);
       await client.query('DELETE FROM ai_provider_configs WHERE tenant_id = $1', [req.user.tenant_id]);
       for (let i = 0; i < configs.length; i++) {
         const c = configs[i];
@@ -98,13 +104,13 @@ router.put('/config', ...ADMIN_ONLY, async (req, res) => {
       if (monthly_cap_usd !== undefined) {
         await client.query('UPDATE tenants SET ai_monthly_cap_usd = $1 WHERE id = $2', [monthly_cap_usd, req.user.tenant_id]);
       }
-      // Embed model changed → index for other models goes stale.
-      await client.query(
-        `INSERT INTO ai_index_state (tenant_id, embed_model, stale, updated_at)
-         SELECT $1, model, true, now() FROM (SELECT DISTINCT model FROM ai_provider_configs WHERE tenant_id = $1 AND purpose = 'embed') m
-         ON CONFLICT (tenant_id, embed_model) DO UPDATE SET stale = true, updated_at = now()`,
-        [req.user.tenant_id]
-      );
+      const activeEmbed = configs.map((c, i) => ({ ...c, rank: c.priority ?? i }))
+        .filter(c => c.purpose === 'embed' && c.enabled !== false).sort((a, b) => a.rank - b.rank)[0];
+      if (oldEmbed.rows[0]?.model !== activeEmbed.model || oldEmbed.rows[0]?.provider !== activeEmbed.provider) {
+        await client.query(`INSERT INTO ai_index_state (tenant_id, embed_model, stale, updated_at)
+          VALUES ($1, $2, true, now()) ON CONFLICT (tenant_id, embed_model)
+          DO UPDATE SET stale = true, updated_at = now()`, [req.user.tenant_id, activeEmbed.model]);
+      }
       return { ok: true, count: configs.length };
     });
     res.json(out);
@@ -116,13 +122,14 @@ router.put('/config', ...ADMIN_ONLY, async (req, res) => {
 // POST /api/ai/test {purpose} — 1-token live check (proves key + model work).
 router.post('/test', ...ADMIN_ONLY, async (req, res) => {
   const { purpose = 'chat' } = req.body || {};
+  if (!['chat', 'embed'].includes(purpose)) return res.status(400).json({ error: 'purpose must be chat|embed' });
   try {
     const { callChat, callEmbed } = await import('../lib/ai/providers.js');
     if (purpose === 'embed') {
-      const r = await callEmbed(req.user.tenant_id, ['kiểm tra kết nối']);
+      const r = await callEmbed(req.user.tenant_id, ['kiểm tra kết nối'], { requestId: req.requestId });
       return res.json({ ok: true, provider: r.provider, model: r.model, dims: r.vectors[0]?.length });
     }
-    const r = await callChat(req.user.tenant_id, { system: 'Trả lời đúng một từ: OK', user: 'ping', maxTokens: 64 });
+    const r = await callChat(req.user.tenant_id, { system: 'Trả lời đúng một từ: OK', user: 'ping', maxTokens: 64, requestId: req.requestId });
     res.json({ ok: true, provider: r.provider, model: r.model, text: r.text.slice(0, 100) });
   } catch (e) {
     res.status(e.status || 500).json(errorBody(e));
@@ -142,6 +149,23 @@ router.get('/usage', ...ADMIN_ONLY, async (req, res) => {
   const cap = await db.prepare('SELECT ai_monthly_cap_usd FROM tenants WHERE id = ?').getAsync(req.user.tenant_id);
   const spent = rows.reduce((s, r) => s + Number(r.est_cost_usd), 0);
   res.json({ rows, spent_usd: spent, cap_usd: Number(cap?.ai_monthly_cap_usd ?? 20) });
+});
+
+// Public catalog metadata; secrets and inference never pass through this endpoint.
+router.get('/models', ...ADMIN_ONLY, async (req, res) => {
+  const purpose = req.query.purpose || 'chat';
+  if (!['chat', 'embed'].includes(purpose)) return res.status(400).json({ error: 'purpose must be chat|embed' });
+  const rows = await modelCatalog(purpose);
+  res.json({ free_only: freeOnly(), models: rows.filter(m => !freeOnly() ||
+    (m.id.endsWith(':free') && m.pricing && Object.hasOwn(m.pricing, 'prompt') &&
+    Object.values(m.pricing).every(p => Number.isFinite(Number(p)) && Number(p) === 0)))
+    .map(m => ({ id: m.id, name: m.name, context_length: m.context_length, supported_parameters: m.supported_parameters || [] })) });
+});
+router.get('/index-status', ...ADMIN_ONLY, async (req, res) => {
+  const rows = await getDb().prepare(`SELECT embed_model, stale, last_backfill_at, embedded_rows, total_rows,
+    (backfill_owner IS NOT NULL AND backfill_expires_at > now()) AS running
+    FROM ai_index_state WHERE tenant_id = ?`).allAsync(req.user.tenant_id);
+  res.json({ rows, mock: isMock() });
 });
 
 export default router;

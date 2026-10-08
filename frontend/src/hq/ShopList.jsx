@@ -1,7 +1,9 @@
+import LoadFailure from '../components/LoadFailure.jsx';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Shopdrawing List (mục 6.2)
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { projects, shop as shopApi, exportApi, preferDemoProject } from '../api/index.js';
+import { authorizedFetch, projects, shop as shopApi, exportApi, preferDemoProject } from '../api/index.js';
 import { getToken } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import ProjectPicker from '../components/ProjectPicker.jsx';
@@ -14,43 +16,44 @@ import Modal from '../components/Modal.jsx';
 export default function ShopList() {
   useLang(); // re-render table headers on VI/EN toggle
   const [params] = useSearchParams();
-  const projectId = params.get('project');
   const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(projectId);
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [search, setSearch] = useState('');
   const [zone, setZone] = useState('');
   const [items, setItems] = useState([]);
   const [serverTotal, setServerTotal] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
   const [asBuiltTarget, setAsBuiltTarget] = useState(null);
   const [asBuiltNote, setAsBuiltNote] = useState('');
   const [savingAsBuilt, setSavingAsBuilt] = useState(false);
   // U5: deep-link từ chuông (?drawing=<id|code>) — highlight + cuộn tới dòng.
   const focusRef = params.get('drawing');
   const scrolled = useRef(false);
-  useEffect(() => { scrolled.current = false; }, [selectedProject]);
+  useEffect(() => { scrolled.current = false; }, [selectedProject, reloadTick]);
 
   useEffect(() => {
     projects.list().then(list => {
       setAllProjects(list);
       if (!selectedProject) setSelectedProject(preferDemoProject(list));
-    }).catch((e) => toast.error(t('shop.err_projects') + e.message));
-  }, []);
+    }).catch(e => setLoadError(e.message));
+  }, [reloadTick]);
 
   // One fetch per project; filter in memory (like Materials) — no request-per-keystroke race.
   // Stale-response guard: a slow earlier project must never overwrite the current one.
   useEffect(() => {
     if (!selectedProject) return;
     let live = true;
-    setLoading(true);
+    setLoading(true); setLoadError('');
     setSearch('');
     setZone('');
     shopApi.drawingsPage(selectedProject)
       .then(({ rows, total: t }) => { if (live) { setItems(rows); setServerTotal(t); } })
-      .catch((e) => { if (live) { setItems([]); setServerTotal(null); toast.error(t('shop.err_load') + e.message); } })
+      .catch((e) => { if (live) { setLoadError(e.message); } })
       .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
-  }, [selectedProject]);
+  return () => { live = false; };
+  }, [selectedProject, reloadTick]);
 
   // AND logic: zone + search (code/name/zone/state), like Progress combines its filters.
   const zones = useMemo(() => Array.from(new Set(items.map(i => i.zone_code).filter(Boolean))).sort(), [items]);
@@ -104,6 +107,8 @@ export default function ShopList() {
   const overdue = filtered.filter(i => !i.approval_date && i.planned_submit_date && new Date(i.planned_submit_date) < new Date()).length;
   const approvalPct = total > 0 ? Math.round(approved / total * 100) : 0;
 
+  if (loadError) return <LoadFailure title={t('nav.shop')} error={loadError} retry={() => setReloadTick(n => n + 1)} project={selectedProject} onProjectChange={setSelectedProject} />;
+
   return (
     <div>
       <div className="page-header">
@@ -113,7 +118,7 @@ export default function ShopList() {
         </div>
         <div className="page-header-right">
           {exportApi.ENABLED && <button className="btn btn-secondary" onClick={async () => {
-            const r = await fetch(exportApi.shopDrawings(selectedProject), { headers: { Authorization: `Bearer ${getToken()}` } });
+            const r = await authorizedFetch(exportApi.shopDrawings(selectedProject), { headers: { Authorization: `Bearer ${getToken()}` } });
             const blob = await r.blob();
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);

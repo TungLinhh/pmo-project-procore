@@ -1,5 +1,6 @@
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { projects, attention, preferDemoProject } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { t, useLang } from '../i18n/index.js';
@@ -32,9 +33,8 @@ const groupLabel = (group) => t(`att.group.${group.key}`) === `att.group.${group
 
 export default function Attention() {
   useLang(); // đổi [VI|EN] phải thấy ngay
-  const [params] = useSearchParams();
   const nav = useNavigate();
-  const [projectId, setProjectId] = useState(params.get('project'));
+  const [projectId, setProjectId] = useProjectSelection();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');

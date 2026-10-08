@@ -1,8 +1,9 @@
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // UI-005: Progress Detail (mục 7)
 import { useEffect, useState } from 'react';
 import { progressFraction, isComplete } from '../utils/progress.js';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { projects, construction, exportApi, preferDemoProject, request } from '../api/index.js';
+import { authorizedFetch, projects, construction, exportApi, preferDemoProject, request } from '../api/index.js';
 import { getToken } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
@@ -17,14 +18,13 @@ export default function ProgressDetail() {
   useLang(); // re-render table headers on VI/EN toggle
   const [params] = useSearchParams();
   const nav = useNavigate();
-  const projectId = params.get('project');
   const initialZone = params.get('zone') || '';
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(projectId);
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [zone, setZone] = useState(initialZone);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -112,7 +112,7 @@ export default function ProgressDetail() {
 
   async function downloadOriginal(uploadId, filename) {
     try {
-      const r = await fetch(`/api/uploads/${uploadId}/download`, {
+      const r = await authorizedFetch(`/api/uploads/${uploadId}/download`, {
         headers: { Authorization: `Bearer ${getToken()}` },
       });
       if (!r.ok) throw new Error(t('pd.err_source'));
@@ -132,7 +132,7 @@ export default function ProgressDetail() {
     // (Export buttons are currently hidden via exportApi.ENABLED=false, but the
     // handler must still be safe if re-enabled.)
     try {
-      const r = await fetch(exportApi.constructionSchedule(selectedProject), {
+      const r = await authorizedFetch(exportApi.constructionSchedule(selectedProject), {
         headers: { Authorization: `Bearer ${getToken()}` }
       });
       if (!r.ok) throw new Error(t('pd.err_export'));

@@ -2,7 +2,8 @@
 // top-k over pgvector. One DB row = one chunk (rows are short; no splitter v1).
 // Retrieval filters tenant + project membership BEFORE ranking — cross-tenant
 // rows are unrankable by construction (plus RLS underneath).
-import { getDb } from '../../db/index.js';
+import { getDb, withClientTx } from '../../db/index.js';
+import { randomUUID } from 'node:crypto';
 import { callEmbed } from './providers.js';
 import { canAccess } from '../permissions.js';
 
@@ -151,14 +152,14 @@ export async function collectCorpus(tenantId) {
 // Backfill missing embeddings for the tenant's CURRENT embed model.
 // Deletes rows of retired models (keeps the table lean, never mixed-model compare).
 // Returns { corpus, embedded, model }.
-export async function backfillTenant(tenantId, { batch = 100 } = {}) {
+async function fillIndex(tenantId, { batch = 100, owner } = {}) {
   const db = getDb();
   const configs = await db.prepare(
     `SELECT * FROM ai_provider_configs WHERE tenant_id = ? AND purpose = 'embed' AND enabled ORDER BY priority, id`
   ).allAsync(tenantId);
   const model = currentEmbedModel(configs);
   if (!model) throw Object.assign(new Error('no embed provider configured'), { status: 503 });
-  await db.prepare('DELETE FROM ai_embeddings WHERE tenant_id = ? AND embed_model <> ?').runAsync(tenantId, model);
+
   const corpus = await collectCorpus(tenantId);
   // Self-healing: re-embed rows whose source text changed (so chunk_text
   // khong lac hau khi du lieu goc doi). So sanh tren text da slice(0,2000).
@@ -166,10 +167,27 @@ export async function backfillTenant(tenantId, { batch = 100 } = {}) {
     `SELECT resource_type || ':' || resource_id AS k, chunk_text AS t FROM ai_embeddings WHERE tenant_id = ? AND embed_model = ?`
   ).allAsync(tenantId, model)).map((r) => [r.k, r.t]));
   const missing = corpus.filter((c) => have.get(`${c.resource_type}:${c.resource_id}`) !== c.text.slice(0, 2000));
+  await db.prepare('UPDATE ai_index_state SET total_rows = ?, embedded_rows = 0 WHERE tenant_id = ? AND embed_model = ? AND backfill_owner = ?').runAsync(missing.length, tenantId, model, owner);
   let embedded = 0;
   for (let i = 0; i < missing.length; i += batch) {
+    const heartbeat = await db.prepare(`UPDATE ai_index_state SET backfill_expires_at = now() + interval '120 seconds'
+      WHERE tenant_id = ? AND embed_model = ? AND backfill_owner = ? RETURNING tenant_id`).getAsync(tenantId, model, owner);
+    if (!heartbeat) throw Object.assign(new Error('Backfill lease lost'), { status: 409 });
     const chunk = missing.slice(i, i + batch);
-    const { vectors } = await callEmbed(tenantId, chunk.map((c) => c.text));
+    let result;
+    try { result = await callEmbed(tenantId, chunk.map(c => c.text.slice(0, 2000))); }
+    catch (error) {
+      if (error.code !== 'AI_TENANT_LIMIT') throw error;
+      // Bulk indexing shares the admission budget with interactive queries. Pace
+      // our own limit once, preserving the lease; provider quota errors stay terminal.
+      await new Promise(resolve => setTimeout(resolve, Math.min(60000, error.retryAfterMs || 60000)));
+      const renewed = await db.prepare(`UPDATE ai_index_state SET backfill_expires_at = now() + interval '120 seconds'
+        WHERE tenant_id = ? AND embed_model = ? AND backfill_owner = ? RETURNING tenant_id`).getAsync(tenantId, model, owner);
+      if (!renewed) throw Object.assign(new Error('Backfill lease lost'), { status: 409 });
+      result = await callEmbed(tenantId, chunk.map(c => c.text.slice(0, 2000)));
+    }
+    if (result.provider !== 'mock' && result.model !== model) throw Object.assign(new Error('Embedding route changed during backfill'), { status: 409, code: 'AI_INDEX_CHANGED' });
+    const { vectors } = result;
     for (let j = 0; j < chunk.length; j++) {
       const c = chunk[j];
       const vec = `[${vectors[j].join(',')}]`;
@@ -181,6 +199,7 @@ export async function backfillTenant(tenantId, { batch = 100 } = {}) {
       ).runAsync(tenantId, c.project_id, c.resource_type, c.resource_id, c.text.slice(0, 2000), vec, model);
       embedded++;
     }
+    await db.prepare('UPDATE ai_index_state SET embedded_rows = ? WHERE tenant_id = ? AND embed_model = ? AND backfill_owner = ?').runAsync(embedded, tenantId, model, owner);
   }
   // Remove embeddings whose source row was deleted. Without this, a removed
   // issue/payment remains searchable and produces a citation that opens 404.
@@ -192,19 +211,47 @@ export async function backfillTenant(tenantId, { batch = 100 } = {}) {
          WHERE live.resource_type = e.resource_type AND live.resource_id = e.resource_id
        )`
   ).runAsync(tenantId, model, JSON.stringify(corpus.map(({ resource_type, resource_id }) => ({ resource_type, resource_id }))));
-  await db.prepare(
-    `INSERT INTO ai_index_state (tenant_id, embed_model, stale, last_backfill_at, updated_at)
-     VALUES (?, ?, false, now(), now())
-     ON CONFLICT (tenant_id, embed_model) DO UPDATE SET stale = false, last_backfill_at = now(), updated_at = now()`
-  ).runAsync(tenantId, model);
+  await withClientTx(async tx => {
+    await tx.prepare('SELECT pg_advisory_xact_lock(70102, ?)').getAsync(tenantId);
+    const active = await tx.prepare(`SELECT model FROM ai_provider_configs WHERE tenant_id = ? AND purpose = 'embed'
+      AND enabled ORDER BY priority, id LIMIT 1`).getAsync(tenantId);
+    if (active?.model !== model) throw Object.assign(new Error('Embedding route changed during backfill'), { status: 409 });
+    const ready = await tx.prepare(`UPDATE ai_index_state SET stale = false, last_backfill_at = now(), updated_at = now(),
+      backfill_owner = NULL, backfill_expires_at = NULL WHERE tenant_id = ? AND embed_model = ? AND backfill_owner = ? RETURNING tenant_id`)
+      .getAsync(tenantId, model, owner);
+    if (!ready) throw Object.assign(new Error('Backfill lease lost'), { status: 409 });
+    await tx.prepare('DELETE FROM ai_embeddings WHERE tenant_id = ? AND embed_model <> ?').runAsync(tenantId, model);
+  });
   return { corpus: corpus.length, embedded, model };
+}
+
+// A persisted lease serializes backfills across instances without holding a pool connection.
+export async function backfillTenant(tenantId, { batch = 100 } = {}) {
+  const db = getDb();
+  const route = await db.prepare(`SELECT model FROM ai_provider_configs WHERE tenant_id = ? AND purpose = 'embed'
+    AND enabled ORDER BY priority, id LIMIT 1`).getAsync(tenantId);
+  if (!route) throw Object.assign(new Error('no embed provider configured'), { status: 503 });
+  const owner = randomUUID();
+  const claimed = await db.prepare(`INSERT INTO ai_index_state
+    (tenant_id, embed_model, stale, backfill_owner, backfill_expires_at, updated_at)
+    VALUES (?, ?, true, ?, now() + interval '120 seconds', now())
+    ON CONFLICT (tenant_id, embed_model) DO UPDATE SET stale = true, backfill_owner = EXCLUDED.backfill_owner,
+    backfill_expires_at = EXCLUDED.backfill_expires_at, updated_at = now()
+    WHERE ai_index_state.backfill_owner IS NULL OR ai_index_state.backfill_expires_at <= now()
+    RETURNING tenant_id`).getAsync(tenantId, route.model, owner);
+  if (!claimed) throw Object.assign(new Error('An index backfill is already running'), { status: 409 });
+  try { return await fillIndex(tenantId, { batch: Math.min(100, Math.max(1, Number(batch) || 100)), owner }); }
+  finally {
+    await db.prepare(`UPDATE ai_index_state SET backfill_owner = NULL, backfill_expires_at = NULL
+      WHERE tenant_id = ? AND embed_model = ? AND backfill_owner = ?`).runAsync(tenantId, route.model, owner);
+  }
 }
 
 // Permission-first top-k. Admin/CEO may bypass project membership, but never
 // tenant isolation. The source-type list is resolved through the canonical
 // permission matrix before ranking.
 export async function retrieve(tenantId, {
-  userId, role = null, bypass = false, projectId = null, query, k = 12, maxDist = null,
+  userId, role = null, bypass = false, projectId = null, query, k = 12, maxDist = null, signal, requestId = null,
 }) {
   const db = getDb();
   const configs = await db.prepare(
@@ -214,7 +261,9 @@ export async function retrieve(tenantId, {
   if (!model) throw Object.assign(new Error('no embed provider configured'), { status: 503 });
   const allowedTypes = await visibleSourceTypes({ role, userId, projectId, bypass });
   if (!allowedTypes.length) return [];
-  const { vectors } = await callEmbed(tenantId, [query]);
+  const embeddedQuery = await callEmbed(tenantId, [query], { signal, requestId });
+  if (embeddedQuery.provider !== 'mock' && embeddedQuery.model !== model) throw Object.assign(new Error('Embedding route changed; retry retrieval'), { status: 409, code: 'AI_INDEX_CHANGED' });
+  const { vectors } = embeddedQuery;
   const vec = `[${vectors[0].join(',')}]`;
   const params = [vec, tenantId, model];
   let scope = `e.tenant_id = $2 AND e.embed_model = $3`;

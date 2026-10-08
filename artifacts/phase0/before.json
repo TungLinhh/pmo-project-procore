@@ -1,0 +1,51 @@
+{
+  "label": "before",
+  "database": "pmo_phase0_120241_1791412614207",
+  "results": [
+    {
+      "id": "deadline-draft-only",
+      "status": "FAIL",
+      "error": "date PATCH changed official dates before approval\n+ actual - expected\n\n  {\n+   end_date: '2026-11-06',\n+   start_date: '2026-10-08'\n-   end_date: '2026-11-16',\n-   start_date: '2026-10-07'\n  }\n"
+    },
+    {
+      "id": "authority-helper-no-delegation",
+      "status": "FAIL",
+      "error": "pm delegated approval still enabled\n\ntrue !== false\n"
+    },
+    {
+      "id": "stale-compression-rejected",
+      "status": "FAIL",
+      "error": "stale preview returned 200\n\n200 !== 409\n"
+    },
+    {
+      "id": "self-approval-reason-required",
+      "status": "FAIL",
+      "error": "self-approval without reason returned 200\n\n200 !== 422\n"
+    },
+    {
+      "id": "self-approval-audit-fields",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\nundefined !== 1\n"
+    },
+    {
+      "id": "manpower-normalized-units",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\nundefined !== 20\n"
+    },
+    {
+      "id": "ambiguous-plan-not-converted",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- null\n"
+    },
+    {
+      "id": "new-plan-explicit-units",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\nundefined !== 50\n"
+    },
+    {
+      "id": "audit-ui-decision-visible",
+      "status": "FAIL",
+      "error": "audit UI lacks explicit decision disclosure"
+    }
+  ]
+}

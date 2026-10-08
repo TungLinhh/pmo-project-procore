@@ -43,8 +43,8 @@ try {
   const wed = new Date(new Date(monday + 'T00:00:00Z').getTime() + 2 * 86400000).toISOString().slice(0, 10);
   const put = await api(T, `/api/projects/${PID}/manpower-plan`, {
     method: 'PUT', body: JSON.stringify({ rows: [
-      { role_name_vi: 'Thợ điện', week_start: monday, planned_headcount: 10 },
-      { role_name_vi: 'Thợ nước', week_start: wed, planned_headcount: 6 },
+      { role_name_vi: 'Thợ điện', week_start: monday, planned_headcount: 10, unit: 'average_daily_workforce', working_days: 5 },
+      { role_name_vi: 'Thợ nước', week_start: wed, planned_headcount: 6, unit: 'average_daily_workforce', working_days: 5 },
     ] }),
   });
   (put.status === 200 && put.data?.length === 2 ? ok : ng)('PUT plan', `status=${put.status} rows=${put.data?.length}`);
@@ -55,7 +55,7 @@ try {
   // 1b. Equipment (kind=equipment): lưu riêng, không trộn vào loading labor.
   const putEq = await api(T, `/api/projects/${PID}/manpower-plan`, {
     method: 'PUT', body: JSON.stringify({ rows: [
-      { role_name_vi: 'Cẩu tháp', week_start: monday, planned_headcount: 2, kind: 'equipment' },
+      { role_name_vi: 'Cẩu tháp', week_start: monday, planned_headcount: 2, kind: 'equipment', unit: 'average_daily_equipment', working_days: 5 },
     ] }),
   });
   (putEq.status === 200 && putEq.data?.[0]?.kind === 'equipment' ? ok : ng)('PUT equipment', `status=${putEq.status} kind=${putEq.data?.[0]?.kind}`);

@@ -1,0 +1,478 @@
+{
+  "captured_at": "2026-10-08T00:22:38.613Z",
+  "dataset": "SYNTHETIC_SCRATCH_PROMPTS",
+  "admission": "Direct serialized diagnostic; application admission deliberately excluded; paced <=10/min",
+  "results": [
+    {
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "kind": "minimal",
+      "context_length": 1000000,
+      "prompt_characters": 48,
+      "prompt_tokens_estimate": 12,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "a292cfa871796c59fea5976f44519fab245767c875fa4b4db849db23a48b6091",
+      "max_tokens": 128,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "time_to_headers_ms": 902,
+      "http_status": 200,
+      "latency_ms": 6133,
+      "usage": {
+        "prompt_tokens": 28,
+        "completion_tokens": 128,
+        "total_tokens": 156,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 126,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791418828-li0NUGaNY6qvD5xJ9As5",
+      "finish_reason": "length",
+      "content_characters": 488,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": false,
+      "answer_excerpt": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User says: \"Return exactly {\"ok\":true}.\"\n   - This is a direct instruction to output a specific JSON object.\n\n2.  **Identify Core Requirement:**\n   - Output must be exactly `{\"ok\":true}`\n   - No extra text, no formatting artifacts, no additional characters.\n\n3.  **Check Constraints:**\n   - \"Return exactly {\"ok\":true}.\"\n   - Must output only that JSON.\n   - JSON is valid: `{\"ok\":true}` - note that `true` is lowercase in JSON"
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "kind": "realistic",
+      "context_length": 1000000,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "time_to_headers_ms": 560,
+      "http_status": 200,
+      "latency_ms": 47736,
+      "status": "BLOCKED",
+      "error": {
+        "code": "TimeoutError",
+        "message": "The operation was aborted due to timeout"
+      }
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "kind": "minimal",
+      "context_length": 1000000,
+      "prompt_characters": 48,
+      "prompt_tokens_estimate": 12,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "a292cfa871796c59fea5976f44519fab245767c875fa4b4db849db23a48b6091",
+      "max_tokens": 128,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "time_to_headers_ms": 511,
+      "http_status": 200,
+      "latency_ms": 5340,
+      "usage": {
+        "prompt_tokens": 28,
+        "completion_tokens": 51,
+        "total_tokens": 79,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 51,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791418880-I70RBiLZsVs2XLIkNimA",
+      "finish_reason": "stop",
+      "content_characters": 11,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": true,
+      "minimal_value_valid": true,
+      "answer": {
+        "ok": true
+      }
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "kind": "realistic",
+      "context_length": 1000000,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "time_to_headers_ms": 491,
+      "http_status": 200,
+      "latency_ms": 32041,
+      "usage": {
+        "prompt_tokens": 1593,
+        "completion_tokens": 984,
+        "total_tokens": 2577,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 614,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791418887-UPt9jnRnyKmFoEJQHwYX",
+      "finish_reason": "stop",
+      "content_characters": 1549,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": true,
+      "minimal_value_valid": null,
+      "answer": {
+        "summary": "Results from recorded project data. Limitations: CPI unavailable due to missing actual-cost ledger; payment amounts are not actual cost. Source completeness not certified for shop approval backlog and materials overdue.",
+        "claims": [
+          {
+            "metric_id": "project:2:earned_progress_pct",
+            "value": 43.75,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:planned_progress_pct",
+            "value": 63.63636363636363,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:spi",
+            "value": 0.6875,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:cpi",
+            "value": null,
+            "source_ids": [
+              "project:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:issues_open",
+            "value": 2,
+            "source_ids": [
+              "project:2",
+              "issue:1",
+              "issue:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:shop_approval_backlog",
+            "value": 2,
+            "source_ids": [
+              "project:2",
+              "shop_drawing:1",
+              "shop_drawing:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:materials_overdue",
+            "value": 1,
+            "source_ids": [
+              "project:2",
+              "material:1",
+              "material:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:payment_cash_vs_progress_pp",
+            "value": -33.75,
+            "source_ids": [
+              "project:2",
+              "payment:1",
+              "payment_request:1"
+            ]
+          }
+        ],
+        "narratives": [
+          {
+            "source_id": "issue:1",
+            "text": "Synthetic rain disrupted the workfront."
+          }
+        ]
+      }
+    },
+    {
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "kind": "minimal",
+      "context_length": 65536,
+      "prompt_characters": 48,
+      "prompt_tokens_estimate": 12,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "a292cfa871796c59fea5976f44519fab245767c875fa4b4db849db23a48b6091",
+      "max_tokens": 128,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "time_to_headers_ms": 1597,
+      "http_status": 200,
+      "latency_ms": 2722,
+      "usage": {
+        "prompt_tokens": 27,
+        "completion_tokens": 86,
+        "total_tokens": 113,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 79,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791418919-cCriLQWHrlEXG7vbAplc",
+      "finish_reason": "stop",
+      "content_characters": 11,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": true,
+      "minimal_value_valid": true,
+      "answer": {
+        "ok": true
+      }
+    },
+    {
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "kind": "realistic",
+      "context_length": 65536,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "time_to_headers_ms": 492,
+      "http_status": 200,
+      "latency_ms": 11461,
+      "usage": {
+        "prompt_tokens": 1430,
+        "completion_tokens": 1594,
+        "total_tokens": 3024,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1099,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791418925-m90ymtlVAxOz2GxKhGNQ",
+      "finish_reason": "stop",
+      "content_characters": 1617,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": false,
+      "answer_excerpt": "```json\n{\n  \"summary\": \"Results from recorded project data.\",\n  \"claims\": [\n    {\n      \"metric_id\": \"project:2:earned_progress_pct\",\n      \"value\": 43.75,\n      \"source_ids\": [\n        \"project:2\",\n        \"schedule_item:1\",\n        \"schedule_item:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:planned_progress_pct\",\n      \"value\": 63.63636363636363,\n      \"source_ids\": [\n        \"project:2\",\n        \"schedule_item:1\",\n        \"schedule_item:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:spi\",\n      \"value\": 0.6875,\n      \"source_ids\": [\n        \"project:2\",\n        \"schedule_item:1\",\n        \"schedule_item:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:cpi\",\n      \"value\": null,\n      \"source_ids\": [\n        \"project:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:issues_open\",\n      \"value\": 2,\n      \"source_ids\": [\n        \"project:2\",\n        \"issue:1\",\n        \"issue:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:shop_approval_backlog\",\n      \"val"
+    },
+    {
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "kind": "minimal",
+      "context_length": 262144,
+      "prompt_characters": 48,
+      "prompt_tokens_estimate": 12,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "a292cfa871796c59fea5976f44519fab245767c875fa4b4db849db23a48b6091",
+      "max_tokens": 128,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "time_to_headers_ms": 814,
+      "http_status": 200,
+      "latency_ms": 893,
+      "usage": {
+        "prompt_tokens": 33,
+        "completion_tokens": 23,
+        "total_tokens": 56,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791418934-7B9UscJ5OOCoUGt0ZaAx",
+      "finish_reason": "stop",
+      "content_characters": 11,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": true,
+      "minimal_value_valid": true,
+      "answer": {
+        "ok": true
+      }
+    },
+    {
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "kind": "realistic",
+      "context_length": 262144,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "time_to_headers_ms": 810,
+      "http_status": 200,
+      "latency_ms": 11257,
+      "usage": {
+        "prompt_tokens": 1541,
+        "completion_tokens": 1996,
+        "total_tokens": 3537,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1269,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791418941-pQdJViOSoemAZE7ciHs7",
+      "finish_reason": "stop",
+      "content_characters": 1779,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": false,
+      "answer_excerpt": "```json\n{\n  \"summary\": \"Results from recorded project data. Limitations: CPI unavailable due to missing actual-cost ledger; payment-vs-progress is a descriptive comparison, not CPI. Sources not certified for completeness.\",\n  \"claims\": [\n    {\n      \"metric_id\": \"project:2:earned_progress_pct\",\n      \"value\": 43.75,\n      \"source_ids\": [\n        \"project:2\",\n        \"schedule_item:1\",\n        \"schedule_item:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:planned_progress_pct\",\n      \"value\": 63.63636363636363,\n      \"source_ids\": [\n        \"project:2\",\n        \"schedule_item:1\",\n        \"schedule_item:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:spi\",\n      \"value\": 0.6875,\n      \"source_ids\": [\n        \"project:2\",\n        \"schedule_item:1\",\n        \"schedule_item:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:cpi\",\n      \"value\": null,\n      \"source_ids\": [\n        \"project:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:issues_open\",\n      \"value\": 2,\n   "
+    },
+    {
+      "model": "google/gemma-4-26b-a4b-it:free",
+      "kind": "minimal",
+      "context_length": 262144,
+      "prompt_characters": 48,
+      "prompt_tokens_estimate": 12,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "a292cfa871796c59fea5976f44519fab245767c875fa4b4db849db23a48b6091",
+      "max_tokens": 128,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "time_to_headers_ms": 325,
+      "http_status": 429,
+      "latency_ms": 326,
+      "usage": null,
+      "generation_id": null,
+      "content_characters": 0,
+      "status": "BLOCKED",
+      "error": {
+        "code": 429,
+        "message": "Provider returned error"
+      }
+    },
+    {
+      "model": "google/gemma-4-26b-a4b-it:free",
+      "kind": "realistic",
+      "context_length": 262144,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "time_to_headers_ms": 447,
+      "http_status": 429,
+      "latency_ms": 448,
+      "usage": null,
+      "generation_id": null,
+      "content_characters": 0,
+      "status": "BLOCKED",
+      "error": {
+        "code": 429,
+        "message": "Provider returned error"
+      }
+    }
+  ]
+}

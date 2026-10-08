@@ -1,0 +1,17 @@
+[
+  {
+    "id": "bootstrap-existing-data-four-pillars-and-all-projects",
+    "status": "FAIL",
+    "error": "relation \"project_history_snapshots\" does not exist"
+  },
+  {
+    "id": "populated-backup-role-and-restored-hashes",
+    "status": "FAIL",
+    "error": "relation \"project_history_events\" does not exist"
+  },
+  {
+    "id": "coverage-api-per-authorized-project",
+    "status": "FAIL",
+    "error": "Expected values to be strictly equal:\n\n404 !== 200\n"
+  }
+]

@@ -1,0 +1,309 @@
+{
+  "captured_at": "2026-10-08T00:23:44.523Z",
+  "dataset": "SYNTHETIC_SCRATCH_PROMPTS",
+  "admission": "Direct serialized diagnostic; application admission deliberately excluded; paced <=10/min",
+  "results": [
+    {
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "kind": "realistic",
+      "context_length": 1000000,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "disabled",
+      "json_mode": false,
+      "time_to_headers_ms": 516,
+      "http_status": 200,
+      "latency_ms": 13212,
+      "usage": {
+        "prompt_tokens": 1593,
+        "completion_tokens": 455,
+        "total_tokens": 2048,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791418999-MJWZewYK8unr7bV7yooi",
+      "finish_reason": "stop",
+      "content_characters": 1365,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": true,
+      "minimal_value_valid": null,
+      "answer": {
+        "summary": "Results from recorded project data.",
+        "claims": [
+          {
+            "metric_id": "project:2:earned_progress_pct",
+            "value": 43.75,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:planned_progress_pct",
+            "value": 63.63636363636363,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:spi",
+            "value": 0.6875,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:cpi",
+            "value": null,
+            "source_ids": [
+              "project:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:issues_open",
+            "value": 2,
+            "source_ids": [
+              "project:2",
+              "issue:1",
+              "issue:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:shop_approval_backlog",
+            "value": 2,
+            "source_ids": [
+              "project:2",
+              "shop_drawing:1",
+              "shop_drawing:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:materials_overdue",
+            "value": 1,
+            "source_ids": [
+              "project:2",
+              "material:1",
+              "material:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:payment_cash_vs_progress_pp",
+            "value": -33.75,
+            "source_ids": [
+              "project:2",
+              "payment:1",
+              "payment_request:1"
+            ]
+          }
+        ],
+        "narratives": [
+          {
+            "source_id": "issue:1",
+            "text": "Synthetic rain disrupted the workfront."
+          }
+        ]
+      }
+    },
+    {
+      "model": "inclusionai/ling-3.0-flash-sante:free",
+      "kind": "realistic",
+      "context_length": 262144,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "disabled",
+      "json_mode": false,
+      "time_to_headers_ms": 373,
+      "http_status": 429,
+      "latency_ms": 374,
+      "usage": null,
+      "generation_id": null,
+      "content_characters": 0,
+      "status": "BLOCKED",
+      "error": {
+        "code": 429,
+        "message": "Provider returned error"
+      }
+    },
+    {
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "kind": "realistic",
+      "context_length": 65536,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "json_mode": true,
+      "time_to_headers_ms": 567,
+      "http_status": 200,
+      "latency_ms": 8203,
+      "usage": {
+        "prompt_tokens": 1430,
+        "completion_tokens": 1438,
+        "total_tokens": 2868,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1424,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 947,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791419017-q723LsnlGZMKC0Mufjqp",
+      "finish_reason": "stop",
+      "content_characters": 1605,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": true,
+      "minimal_value_valid": null,
+      "answer": {
+        "summary": "Results from recorded project data.",
+        "claims": [
+          {
+            "metric_id": "project:2:earned_progress_pct",
+            "value": 43.75,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:planned_progress_pct",
+            "value": 63.63636363636363,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:spi",
+            "value": 0.6875,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:cpi",
+            "value": null,
+            "source_ids": [
+              "project:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:issues_open",
+            "value": 2,
+            "source_ids": [
+              "project:2",
+              "issue:1",
+              "issue:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:shop_approval_backlog",
+            "value": 2,
+            "source_ids": [
+              "project:2",
+              "shop_drawing:1",
+              "shop_drawing:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:materials_overdue",
+            "value": 1,
+            "source_ids": [
+              "project:2",
+              "material:1",
+              "material:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:payment_cash_vs_progress_pp",
+            "value": -33.75,
+            "source_ids": [
+              "project:2",
+              "payment:1",
+              "payment_request:1"
+            ]
+          }
+        ],
+        "narratives": [
+          {
+            "source_id": "issue:1",
+            "text": "Synthetic rain disrupted the workfront."
+          }
+        ]
+      }
+    },
+    {
+      "model": "thinkingmachines/inkling-small:free",
+      "kind": "realistic",
+      "context_length": 1048576,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "disabled",
+      "json_mode": false,
+      "time_to_headers_ms": 110,
+      "http_status": 403,
+      "latency_ms": 111,
+      "usage": null,
+      "generation_id": null,
+      "content_characters": 0,
+      "status": "BLOCKED",
+      "error": {
+        "code": 403,
+        "message": "thinkingmachines/inkling-small:free is only available on agentic harnesses. Try plugging it into a coding agent or productivity app listed on https://openrouter.ai/apps"
+      }
+    }
+  ]
+}

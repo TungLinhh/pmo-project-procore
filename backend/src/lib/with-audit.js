@@ -7,6 +7,7 @@
 // Nếu không truyền businessFn → chỉ ghi audit (cho read-only events)
 
 import { tx } from './tx.js';
+import { approvalContext } from './proposal-approval.js';
 import { currentUser } from './auth.js';
 import { getDb } from '../db/index.js';
 
@@ -38,6 +39,7 @@ export async function withAudit(req, auditMeta, businessFn) {  // Nếu business
   }
 
   return await tx(async (client) => {
+    const decisionContext = await approvalContext(client, req, auditMeta);
     // Business action với client
     const raw = await businessFn(client);
     // Deferred audit (e.g. sync CLIENT apply): business returns
@@ -63,7 +65,7 @@ export async function withAudit(req, auditMeta, businessFn) {  // Nếu business
         auditMeta.action || 'UNKNOWN',
         auditMeta.resourceType || null,
         resourceId,
-        auditMeta.context ? JSON.stringify(auditMeta.context) : null,
+        decisionContext ? JSON.stringify(decisionContext) : null,
         before ? JSON.stringify(before) : null,
         after ? JSON.stringify(after) : null,
         auditMeta.fieldChanges ? JSON.stringify(auditMeta.fieldChanges) : null,

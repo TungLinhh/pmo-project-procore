@@ -1,0 +1,305 @@
+{
+  "captured_at": "2026-10-07T22:42:02.029Z",
+  "tenant_id": 1,
+  "source": "read-only legacy database snapshot",
+  "plans": [],
+  "actuals": [
+    {
+      "id": 1,
+      "project_id": 1,
+      "report_date": "2026-09-06",
+      "kind": "labor",
+      "role_name_vi": null,
+      "role_code": "P0-07",
+      "headcount": 5
+    },
+    {
+      "id": 2,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "KS cấp thoát nước (Water supply & drainage engineer)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 3,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "KS điều hòa (HVAC engineer)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 4,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Kỹ sư QS",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 5,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Ks khác",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 6,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Thư ký dự án (nếu có)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 7,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Giám sát ATLĐ (Safety Officer)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 8,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Đốc công (Foreman)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 9,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Thợ nước (Plumber)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 10,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Thợ hàn (Welder)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 11,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Thợ điện (Electrician)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 12,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Thợ phụ (Help)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 13,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Công nhân trực tiếp khác (Other)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 14,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Thủ kho và lái xe",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 15,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Công nhật:",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 16,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Nhân công của các đội thuê khoán:",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 17,
+      "project_id": 3,
+      "report_date": "2028-03-31",
+      "kind": "labor",
+      "role_name_vi": "Tổng cộng/Total　      (%)",
+      "role_code": null,
+      "headcount": 4
+    },
+    {
+      "id": 18,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "KS cấp thoát nước (Water supply & drainage engineer)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 19,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "KS điều hòa (HVAC engineer)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 20,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Kỹ sư QS",
+      "role_code": null,
+      "headcount": 1
+    },
+    {
+      "id": 21,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Ks khác",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 22,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Thư ký dự án (nếu có)",
+      "role_code": null,
+      "headcount": 1
+    },
+    {
+      "id": 23,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Giám sát ATLĐ (Safety Officer)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 24,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Đốc công (Foreman)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 25,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Thợ nước (Plumber)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 26,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Thợ hàn (Welder)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 27,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Thợ điện (Electrician)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 28,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Thợ phụ (Help)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 29,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Công nhân trực tiếp khác (Other)",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 30,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Thủ kho và lái xe",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 31,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Công nhật:",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 32,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Nhân công của các đội thuê khoán:",
+      "role_code": null,
+      "headcount": null
+    },
+    {
+      "id": 33,
+      "project_id": 3,
+      "report_date": "2028-03-30",
+      "kind": "labor",
+      "role_name_vi": "Tổng cộng/Total　      (%)",
+      "role_code": null,
+      "headcount": 6
+    }
+  ]
+}

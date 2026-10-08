@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "id": "initial-summary-bounded-and-deferred",
+      "status": "PASS"
+    },
+    {
+      "id": "activities-and-quality-pages-are-bounded",
+      "status": "PASS"
+    },
+    {
+      "id": "evidence-pagination-retains-values-and-rejects-stale-version",
+      "status": "PASS"
+    },
+    {
+      "id": "calendar-revision-invalidates-metric-fingerprint",
+      "status": "PASS"
+    },
+    {
+      "id": "browser-fetches-section-only-on-open-and-paginates",
+      "status": "PASS"
+    }
+  ],
+  "summary_bytes": 8478,
+  "summary_ms": 476.50510399999985
+}

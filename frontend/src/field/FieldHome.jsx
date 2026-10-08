@@ -1,3 +1,4 @@
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field Home (mục 9)
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -10,9 +11,11 @@ import { formatApiDay } from '../utils/datetime.js';
 export default function FieldHome() {
   useLang(); // trang chủ field — đổi [VI|EN] phải thấy ngay
   const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(null);
+  const [selectedProject, setSelectedProject] = useProjectSelection();
   const [recentReports, setRecentReports] = useState([]);
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
   const nav = useNavigate();
 
   // Both calls were left without .catch, so a network error or an expired
@@ -20,15 +23,19 @@ export default function FieldHome() {
   useEffect(() => {
     projects.list().then(list => {
       setAllProjects(list);
-      if (list[0]) setSelectedProject(list[0].id);
+      if (!selectedProject && list[0]) setSelectedProject(list[0].id);
     }).catch(e => { setError(e.message); setAllProjects([]); });
-  }, []);
+  }, [retry]);
 
   useEffect(() => {
-    if (!selectedProject) return;
-    daily.reports(selectedProject).then(setRecentReports)
-      .catch(e => { setError(e.message); setRecentReports([]); });
-  }, [selectedProject]);
+    if (!selectedProject) return undefined;
+    let live = true;
+    setLoading(true); setError(null); setRecentReports([]);
+    daily.reports(selectedProject).then(rows => { if (live) setRecentReports(rows); })
+      .catch(e => { if (live) setError(e.message); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [selectedProject, retry]);
 
   return (
     <div>
@@ -54,9 +61,9 @@ export default function FieldHome() {
 
       <div className="field-card">
         <h2>{t('fh.recent_reports', { n: recentReports.length })}</h2>
-        {recentReports.length === 0 ? (
+        {loading ? <p role="status">{t('opsui.loading')}</p> : error ? <div role="alert"><p>{t('opsui.load_failed')}: {error}</p><button className="field-button secondary" onClick={() => setRetry(n => n + 1)}>{t('opsui.retry')}</button></div> : recentReports.length === 0 ? (
           <p style={{ color: 'var(--c-text-2)', fontSize: 12, padding: 8 }}>
-            {error ? `Không tải được: ${error}` : t('fh.empty_reports')}
+            {t('fh.empty_reports')}
           </p>
         ) : (
           <ul className="field-list">

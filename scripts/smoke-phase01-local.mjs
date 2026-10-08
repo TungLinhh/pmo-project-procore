@@ -1,0 +1,23 @@
+// Authorized local deployment smoke: real login, read-only business screens, Q&A.
+// No fixtures, norm writes, weights, calendars or schedule approvals are created here.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {mkdirSync,writeFileSync} from 'node:fs';
+const base='http://127.0.0.1:3000';const folder='artifacts/phase1-diagnostics';
+const screenshots='data/backups/phase01-smoke';mkdirSync(screenshots,{recursive:true});
+const results=[];let token;let page;let browser;
+async function test(id,fn){try{const detail=await fn();results.push({id,status:'PASS',...detail});}catch(e){results.push({id,status:'FAIL',error:e.message});}console.log(JSON.stringify(results.at(-1)));}
+async function request(path){const r=await fetch(`${base}/api${path}`,{headers:{Authorization:`Bearer ${token}`}});assert.equal(r.status,200,`${path}: HTTP ${r.status}`);return r.json();}
+let project;
+try{
+ browser=await chromium.launch();const context=await browser.newContext();await context.addInitScript(()=>localStorage.setItem('pmo_lang','en'));page=await context.newPage();
+ await test('local-ready',async()=>{const r=await fetch(`${base}/api/ready`);assert.equal(r.status,200);return {http_status:r.status};});
+ await test('local-login-browser',async()=>{await page.goto(`${base}/login`);await page.locator('input[type=email]').fill(process.env.PMO_SMOKE_EMAIL||'admin@hbg.com');await page.locator('input[type=password]').fill(process.env.PMO_SMOKE_PASSWORD||'admin123');await page.locator('button[type=submit]').click();await page.waitForURL('**/hq',{timeout:20000});token=await page.evaluate(()=>localStorage.getItem('pmo_token'));assert(token);const projects=await request('/projects');assert(projects.length);project=projects[0].id;return {project_id:project};});
+ if(token){
+ await test('local-dashboard-metrics',async()=>{const started=Date.now();await page.goto(`${base}/hq?project=${project}`);await page.getByTestId('deterministic-metrics').waitFor({timeout:45000});const metrics=await request(`/projects/${project}/metrics`);assert.equal(metrics.formula_version,'pmo.metrics.v1');assert.equal(metrics.project.metrics.find(m=>m.key==='headcount_recommendation').value,null);const quality=await request(`/projects/${project}/data-quality`);assert.equal(quality.phase0_reference.full_client_data,false);await page.screenshot({path:`${screenshots}/dashboard.png`});return {latency_ms:Date.now()-started,activities:metrics.activities.length,dataset_scope:quality.dataset_scope,reconciliation:quality.manpower_reconciliation.counts};});
+ await test('local-assistant',async()=>{await page.goto(`${base}/hq/assistant?project=${project}`);await page.getByTestId('ai-question').fill('What is the CPI?');const responsePromise=page.waitForResponse(r=>r.url().endsWith('/api/ai/ask')&&r.request().method()==='POST',{timeout:40000});await page.getByTestId('ai-ask').click();const response=await responsePromise;assert.equal(response.status(),200);const answer=await response.json();assert(['model','deterministic'].includes(answer.answer_source));assert.equal(answer.structured_answer.claims.find(c=>c.metric_id.endsWith(':cpi')).value,null);assert(answer.citations.length);await page.getByTestId('answer-source').waitFor();if(answer.fallback)await page.getByTestId('answer-fallback').waitFor();await page.screenshot({path:`${screenshots}/assistant.png`});return {answer_source:answer.answer_source,provider_status:answer.provider_status,fallback:answer.fallback,fallback_reason:answer.fallback_reason,latency_ms:answer.latency_ms};});
+ await test('local-manual-norm-screen',async()=>{await page.goto(`${base}/hq/manpower?project=${project}&tab=norms`);await page.getByTestId('manual-norm-table').waitFor({timeout:15000});const rows=await request(`/projects/${project}/manual-norms`);assert.equal(await page.getByTestId('manual-norm-table').locator('select').last().locator('option:checked').innerText(),'Admin HBG');await page.getByRole('button',{name:'VI',exact:true}).click();assert.match(await page.getByTestId('manual-norm-table').innerText(),/Định mức|định mức/);await page.screenshot({path:`${screenshots}/norms-vi.png`});return {norm_versions:rows.length,business_writes:0};});
+ await test('local-session-cleanup',async()=>{const r=await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:'{}'});assert.equal(r.status,200);});
+ }
+}finally{if(browser)await browser.close();writeFileSync(`${folder}/smoke.json`,JSON.stringify({captured_at:new Date().toISOString(),database:'LOCAL_PMO',fixtures_created:false,screenshots,status:results.some(r=>r.status==='FAIL')?'FAIL':'PASS',results},null,2));}
+process.exitCode=results.some(r=>r.status==='FAIL')?1:0;

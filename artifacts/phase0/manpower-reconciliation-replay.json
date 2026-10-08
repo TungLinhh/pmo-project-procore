@@ -1,0 +1,316 @@
+{
+  "captured_at": "2026-10-07T22:42:02.029Z",
+  "tenant_id": 1,
+  "source": "read-only legacy database snapshot",
+  "counts": {
+    "unambiguous": 5,
+    "ambiguous": 0,
+    "unconvertible": 28
+  },
+  "total": 33,
+  "records": [
+    {
+      "source_table": "daily_manpower",
+      "source_id": 1,
+      "project_id": 1,
+      "kind": "labor",
+      "original_quantity": 5,
+      "status": "unambiguous",
+      "reason": "Daily report attendance; one observed day",
+      "days": 5
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 2,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 3,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 4,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 5,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 6,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 7,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 8,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 9,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 10,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 11,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 12,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 13,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 14,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 15,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 16,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 17,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": 4,
+      "status": "unambiguous",
+      "reason": "Daily report attendance; one observed day",
+      "days": 4
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 18,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 19,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 20,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": 1,
+      "status": "unambiguous",
+      "reason": "Daily report attendance; one observed day",
+      "days": 1
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 21,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 22,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": 1,
+      "status": "unambiguous",
+      "reason": "Daily report attendance; one observed day",
+      "days": 1
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 23,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 24,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 25,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 26,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 27,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 28,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 29,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 30,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 31,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 32,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": null,
+      "status": "unconvertible",
+      "reason": "Missing report date or invalid quantity/kind"
+    },
+    {
+      "source_table": "daily_manpower",
+      "source_id": 33,
+      "project_id": 3,
+      "kind": "labor",
+      "original_quantity": 6,
+      "status": "unambiguous",
+      "reason": "Daily report attendance; one observed day",
+      "days": 6
+    }
+  ],
+  "policy": "No positive legacy plan without explicit unit/calendar is converted. Actual daily attendance is convertible only when date, quantity, kind and trade are valid and project/date/trade/kind is unique. Average uses observed report days, not an assumed working calendar."
+}

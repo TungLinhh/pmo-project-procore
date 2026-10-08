@@ -1,0 +1,12 @@
+{
+  "status": "BLOCKED",
+  "questions": 32,
+  "validated_model_answers": 4,
+  "blocked": 28,
+  "unattempted": 27,
+  "counts": {
+    "PASS": 26,
+    "SKIPPED": 2,
+    "BLOCKED": 28
+  }
+}

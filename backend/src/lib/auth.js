@@ -224,7 +224,7 @@ export async function requireAuth(req, res, next) {
     // query downstream SETs app.current_tenant (RLS) from here. The lookup above
     // runs WITHOUT tenant on purpose (login-time user reload must not filter).
     const { runWithTenant } = await import('./tenant.js');
-    runWithTenant(user.tenant_id, () => next());
+    runWithTenant(user.tenant_id, () => next(), {userId:user.id,requestId:req.requestId});
   } catch (e) {
     return res.status(401).json({ error: 'Unauthorized.' });
   }

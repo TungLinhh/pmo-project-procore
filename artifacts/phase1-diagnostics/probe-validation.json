@@ -1,0 +1,86 @@
+[
+  {
+    "file": "probes",
+    "model": "nvidia/nemotron-3.5-lightning:free",
+    "reasoning": "low",
+    "latency_ms": 47736,
+    "status": "BLOCKED",
+    "error": "The operation was aborted due to timeout"
+  },
+  {
+    "file": "probes",
+    "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "reasoning": "low",
+    "latency_ms": 32041,
+    "prompt_tokens": 1593,
+    "reasoning_tokens": 614,
+    "status": "VALIDATED_MODEL_ANSWER",
+    "error": null
+  },
+  {
+    "file": "probes",
+    "model": "liquid/lfm-2.5-2.6b:free",
+    "reasoning": "low",
+    "latency_ms": 11461,
+    "prompt_tokens": 1430,
+    "reasoning_tokens": 1099,
+    "status": "INVALID_OUTPUT"
+  },
+  {
+    "file": "probes",
+    "model": "inclusionai/ling-3.0-flash-sante:free",
+    "reasoning": "low",
+    "latency_ms": 11257,
+    "prompt_tokens": 1541,
+    "reasoning_tokens": 1269,
+    "status": "INVALID_OUTPUT"
+  },
+  {
+    "file": "probes",
+    "model": "google/gemma-4-26b-a4b-it:free",
+    "reasoning": "low",
+    "latency_ms": 448,
+    "status": "BLOCKED",
+    "error": "Provider returned error"
+  },
+  {
+    "file": "ablations",
+    "model": "nvidia/nemotron-3.5-lightning:free",
+    "reasoning": "disabled",
+    "json_mode": false,
+    "latency_ms": 13212,
+    "prompt_tokens": 1593,
+    "reasoning_tokens": 0,
+    "status": "VALIDATED_MODEL_ANSWER",
+    "error": null
+  },
+  {
+    "file": "ablations",
+    "model": "inclusionai/ling-3.0-flash-sante:free",
+    "reasoning": "disabled",
+    "json_mode": false,
+    "latency_ms": 374,
+    "status": "BLOCKED",
+    "error": "Provider returned error"
+  },
+  {
+    "file": "ablations",
+    "model": "liquid/lfm-2.5-2.6b:free",
+    "reasoning": "low",
+    "json_mode": true,
+    "latency_ms": 8203,
+    "prompt_tokens": 1430,
+    "reasoning_tokens": 947,
+    "status": "VALIDATED_MODEL_ANSWER",
+    "error": null
+  },
+  {
+    "file": "ablations",
+    "model": "thinkingmachines/inkling-small:free",
+    "reasoning": "disabled",
+    "json_mode": false,
+    "latency_ms": 111,
+    "status": "BLOCKED",
+    "error": "thinkingmachines/inkling-small:free is only available on agentic harnesses. Try plugging it into a coding agent or productivity app listed on https://openrouter.ai/apps"
+  }
+]

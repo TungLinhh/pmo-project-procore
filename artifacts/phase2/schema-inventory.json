@@ -1,0 +1,4732 @@
+[
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "schedule_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "department_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "is_leaf",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "weight",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "weight_status",
+    "data_type": "text"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "weight_signed_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "quantity",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "unit",
+    "data_type": "text"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "trade",
+    "data_type": "text"
+  },
+  {
+    "table_name": "activity_metric_inputs",
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "purpose",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "provider",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "model",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "tokens_in",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "tokens_out",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "est_cost_usd",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "latency_ms",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "error",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "generation_id",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "actual_cost_usd",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "request_id",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_calls",
+    "column_name": "attempt",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_drafts",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_drafts",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_drafts",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_drafts",
+    "column_name": "kind",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "ai_drafts",
+    "column_name": "title",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_drafts",
+    "column_name": "body",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_drafts",
+    "column_name": "payload",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "ai_drafts",
+    "column_name": "status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "ai_drafts",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "ai_drafts",
+    "column_name": "decided_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "ai_embeddings",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_embeddings",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_embeddings",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_embeddings",
+    "column_name": "resource_type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "ai_embeddings",
+    "column_name": "resource_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_embeddings",
+    "column_name": "chunk_text",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_embeddings",
+    "column_name": "embedding",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "ai_embeddings",
+    "column_name": "embed_model",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_embeddings",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "ai_index_state",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_index_state",
+    "column_name": "embed_model",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_index_state",
+    "column_name": "stale",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "ai_index_state",
+    "column_name": "last_backfill_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "ai_index_state",
+    "column_name": "updated_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "ai_index_state",
+    "column_name": "backfill_owner",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_index_state",
+    "column_name": "backfill_expires_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "ai_index_state",
+    "column_name": "embedded_rows",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_index_state",
+    "column_name": "total_rows",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_provider_configs",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_provider_configs",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_provider_configs",
+    "column_name": "purpose",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "ai_provider_configs",
+    "column_name": "provider",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "ai_provider_configs",
+    "column_name": "model",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_provider_configs",
+    "column_name": "api_key_env",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_provider_configs",
+    "column_name": "priority",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_provider_configs",
+    "column_name": "enabled",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "ai_provider_configs",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "ai_request_slots",
+    "column_name": "id",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ai_request_slots",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ai_request_slots",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "ai_request_slots",
+    "column_name": "expires_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "ai_request_slots",
+    "column_name": "released_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "approval_chains",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "approval_chains",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "approval_chains",
+    "column_name": "department_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "approval_chains",
+    "column_name": "resource_type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "approval_chains",
+    "column_name": "levels",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "approval_chains",
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "source_sheet",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "upload_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "ordinal",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "project_name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "client_name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "contract_value",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "settled_value",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "paid_value",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "remaining_value",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "invoiced_value",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "due_now_value",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "forecast_1",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "forecast_2",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "invoice_debt",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ar_contracts",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "source_sheet",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "upload_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "kind",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "ordinal",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "label",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "ref_no",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "ref_date",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "amount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "ar_lines",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "area_hierarchy",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "area_hierarchy",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "area_hierarchy",
+    "column_name": "parent_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "area_hierarchy",
+    "column_name": "level",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "area_hierarchy",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "area_hierarchy",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "area_hierarchy",
+    "column_name": "name_en",
+    "data_type": "text"
+  },
+  {
+    "table_name": "area_hierarchy",
+    "column_name": "sort_order",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "area_hierarchy",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "attention_digest_runs",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "attention_digest_runs",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "attention_digest_runs",
+    "column_name": "digest_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "attention_digest_runs",
+    "column_name": "user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "attention_digest_runs",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "attention_digest_runs",
+    "column_name": "item_count",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "attention_digest_runs",
+    "column_name": "in_app_status",
+    "data_type": "text"
+  },
+  {
+    "table_name": "attention_digest_runs",
+    "column_name": "email_status",
+    "data_type": "text"
+  },
+  {
+    "table_name": "attention_digest_runs",
+    "column_name": "error",
+    "data_type": "text"
+  },
+  {
+    "table_name": "attention_digest_runs",
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "attention_digest_runs",
+    "column_name": "completed_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "action",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "resource_type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "resource_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "before",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "after",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "user_name",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "field_name",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "old_value",
+    "data_type": "text"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "new_value",
+    "data_type": "text"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "context",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "field_changes",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "audit_log",
+    "column_name": "actor_role",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "auth_refresh_tokens",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "auth_refresh_tokens",
+    "column_name": "user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "auth_refresh_tokens",
+    "column_name": "token_hash",
+    "data_type": "text"
+  },
+  {
+    "table_name": "auth_refresh_tokens",
+    "column_name": "expires_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "auth_refresh_tokens",
+    "column_name": "revoked_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "auth_refresh_tokens",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "auth_refresh_tokens",
+    "column_name": "family_id",
+    "data_type": "uuid"
+  },
+  {
+    "table_name": "auth_revoked_jti",
+    "column_name": "jti",
+    "data_type": "text"
+  },
+  {
+    "table_name": "auth_revoked_jti",
+    "column_name": "expires_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "business_process_steps",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "business_process_steps",
+    "column_name": "process_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "business_process_steps",
+    "column_name": "ordinal",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "business_process_steps",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "business_process_steps",
+    "column_name": "content_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "business_process_steps",
+    "column_name": "responsibility_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "business_process_steps",
+    "column_name": "verification_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "business_processes",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "business_processes",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "business_processes",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "business_processes",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "business_processes",
+    "column_name": "name_en",
+    "data_type": "text"
+  },
+  {
+    "table_name": "business_processes",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "zone_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "source_sheet",
+    "data_type": "text"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "level_roman",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "level_arabic",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "sublevel",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "ordinal",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "name_en",
+    "data_type": "text"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "progress_pct",
+    "data_type": "real"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "plan_start_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "actual_start_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "plan_end_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "actual_end_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "plan_duration_days",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "baseline_version",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "baseline_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "source_status",
+    "data_type": "text"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "upload_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "construction_schedule_items",
+    "column_name": "work_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "contracts",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "contracts",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "contracts",
+    "column_name": "vendor_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "contracts",
+    "column_name": "contract_no",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "contracts",
+    "column_name": "contract_name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "contracts",
+    "column_name": "signed_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "contracts",
+    "column_name": "total_value",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "contracts",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "contracts",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "cost_codes",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "cost_codes",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "cost_codes",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "cost_codes",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "cost_codes",
+    "column_name": "category",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "cost_codes",
+    "column_name": "unit",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "cost_codes",
+    "column_name": "unit_price",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "cost_codes",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "cost_codes",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "daily_acceptance",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_acceptance",
+    "column_name": "daily_report_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_acceptance",
+    "column_name": "ordinal",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_acceptance",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_acceptance",
+    "column_name": "quantity",
+    "data_type": "real"
+  },
+  {
+    "table_name": "daily_acceptance",
+    "column_name": "unit",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "daily_acceptance",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_acceptance",
+    "column_name": "work_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_infos",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_infos",
+    "column_name": "daily_report_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_infos",
+    "column_name": "category",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "daily_infos",
+    "column_name": "description",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_manpower",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_manpower",
+    "column_name": "daily_report_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_manpower",
+    "column_name": "role_code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "daily_manpower",
+    "column_name": "role_name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_manpower",
+    "column_name": "headcount",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_manpower",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_manpower",
+    "column_name": "kind",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "daily_manpower",
+    "column_name": "work_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_materials",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_materials",
+    "column_name": "daily_report_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_materials",
+    "column_name": "material_code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "daily_materials",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_materials",
+    "column_name": "unit",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "daily_materials",
+    "column_name": "quantity",
+    "data_type": "real"
+  },
+  {
+    "table_name": "daily_materials",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_photos",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_photos",
+    "column_name": "daily_report_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_photos",
+    "column_name": "file_path",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_photos",
+    "column_name": "file_name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_photos",
+    "column_name": "mime_type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "daily_photos",
+    "column_name": "file_size",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_photos",
+    "column_name": "caption",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_photos",
+    "column_name": "uploaded_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_photos",
+    "column_name": "uploaded_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "daily_recommendations",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_recommendations",
+    "column_name": "daily_report_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_recommendations",
+    "column_name": "ordinal",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_recommendations",
+    "column_name": "text",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "report_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "source_sheet_name",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "prepared_by",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "weather_am",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "weather_pm",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "work_items_count",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "manpower_count",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "materials_count",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "acceptance_count",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "submitted_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "daily_reports",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_safety",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_safety",
+    "column_name": "daily_report_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_safety",
+    "column_name": "category",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "daily_safety",
+    "column_name": "description",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "daily_report_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "parent_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "ordinal",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "system_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "progress_pct",
+    "data_type": "real"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "plan_start_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "plan_end_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "actual_start_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "actual_end_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "lag_days",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "daily_work_items",
+    "column_name": "work_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "demo_date_rebase",
+    "column_name": "id",
+    "data_type": "smallint"
+  },
+  {
+    "table_name": "demo_date_rebase",
+    "column_name": "offset_days",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "demo_date_rebase",
+    "column_name": "anchor_max_plan_end",
+    "data_type": "date"
+  },
+  {
+    "table_name": "demo_date_rebase",
+    "column_name": "new_max_plan_end",
+    "data_type": "date"
+  },
+  {
+    "table_name": "demo_date_rebase",
+    "column_name": "applied_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "demo_date_rebase",
+    "column_name": "note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "departments",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "departments",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "departments",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "departments",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "departments",
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "departments",
+    "column_name": "parent_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "issue_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "body",
+    "data_type": "text"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "issued_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "due_date",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "completed_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "from_user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "from_user_name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "directives",
+    "column_name": "notify_to_user_ids",
+    "data_type": "text"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "sftp_host",
+    "data_type": "text"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "sftp_port",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "sftp_user",
+    "data_type": "text"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "secret_env",
+    "data_type": "text"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "remote_path",
+    "data_type": "text"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "enabled",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "connector",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "erp_profiles",
+    "column_name": "config",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "erp_push_log",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "erp_push_log",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "erp_push_log",
+    "column_name": "profile_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "erp_push_log",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "erp_push_log",
+    "column_name": "remote_file",
+    "data_type": "text"
+  },
+  {
+    "table_name": "erp_push_log",
+    "column_name": "bytes",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "erp_push_log",
+    "column_name": "status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "erp_push_log",
+    "column_name": "error",
+    "data_type": "text"
+  },
+  {
+    "table_name": "erp_push_log",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "original_filename",
+    "data_type": "text"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "storage_key",
+    "data_type": "text"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "file_size",
+    "data_type": "bigint"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "file_hash",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "mime_type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "expected_doc_type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "total_rows",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "ok_rows",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "error_rows",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "report_json",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "error_message",
+    "data_type": "text"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "zone_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "relative_path",
+    "data_type": "text"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "skip_reason",
+    "data_type": "text"
+  },
+  {
+    "table_name": "file_uploads",
+    "column_name": "created_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "doc_type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "source_sheet",
+    "data_type": "text"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "zone_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "ordinal",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "col_1",
+    "data_type": "text"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "col_2",
+    "data_type": "text"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "col_3",
+    "data_type": "text"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "col_4",
+    "data_type": "text"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "col_5",
+    "data_type": "text"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "col_6",
+    "data_type": "text"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "col_7",
+    "data_type": "text"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "col_8",
+    "data_type": "text"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "col_9",
+    "data_type": "text"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "col_10",
+    "data_type": "text"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "generic_sheets",
+    "column_name": "upload_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "health_thresholds",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "health_thresholds",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "health_thresholds",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "health_thresholds",
+    "column_name": "metric",
+    "data_type": "text"
+  },
+  {
+    "table_name": "health_thresholds",
+    "column_name": "direction",
+    "data_type": "text"
+  },
+  {
+    "table_name": "health_thresholds",
+    "column_name": "yellow_at",
+    "data_type": "real"
+  },
+  {
+    "table_name": "health_thresholds",
+    "column_name": "red_at",
+    "data_type": "real"
+  },
+  {
+    "table_name": "health_thresholds",
+    "column_name": "updated_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "health_thresholds",
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "invoices",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "invoices",
+    "column_name": "contract_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "invoices",
+    "column_name": "invoice_no",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "invoices",
+    "column_name": "invoice_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "invoices",
+    "column_name": "amount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "invoices",
+    "column_name": "vat_amount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "invoices",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "invoices",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "zone_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "source_resource",
+    "data_type": "text"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "source_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "title",
+    "data_type": "text"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "body",
+    "data_type": "text"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "category",
+    "data_type": "text"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "severity",
+    "data_type": "text"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "status",
+    "data_type": "text"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "owner_user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "due_date",
+    "data_type": "text"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "updated_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "issues",
+    "column_name": "resolved_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "kpi_code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "target_value",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "actual_value",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "unit",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "period_start",
+    "data_type": "date"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "period_end",
+    "data_type": "date"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "version",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "effective_from",
+    "data_type": "date"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "effective_to",
+    "data_type": "date"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "approved_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "approved_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "period_lock",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "kpi_targets",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "role_name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "week_start",
+    "data_type": "date"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "planned_headcount",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "created_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "kind",
+    "data_type": "text"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "planned_unit",
+    "data_type": "text"
+  },
+  {
+    "table_name": "manpower_plans",
+    "column_name": "working_days",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "trade",
+    "data_type": "text"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "unit",
+    "data_type": "text"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "output_per_worker_day",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "source_tag",
+    "data_type": "text"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "confidence",
+    "data_type": "text"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "owner_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "source_note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "version",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "created_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "manual_productivity_norms",
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "material_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "submittal_code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "sla_days",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "sla_deadline",
+    "data_type": "date"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "revision_number",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "parent_submittal_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "rejection_reason",
+    "data_type": "text"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "submitted_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "approved_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "submitted_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "approved_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "rejected_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "supervisor_approval_days",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "supervisor_deadline",
+    "data_type": "date"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "escalated_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "physical_sample_status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "physical_sample_received_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "physical_sample_updated_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "physical_sample_note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "material_submittals",
+    "column_name": "work_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "zone_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "source_sheet",
+    "data_type": "text"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "material_code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "name_en",
+    "data_type": "text"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "progress_pct",
+    "data_type": "real"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "request_date_1",
+    "data_type": "date"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "delivery_date_1",
+    "data_type": "date"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "request_date_2",
+    "data_type": "date"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "delivery_date_2",
+    "data_type": "date"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "request_date_3",
+    "data_type": "date"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "delivery_date_3",
+    "data_type": "date"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "request_date_4",
+    "data_type": "date"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "delivery_date_4",
+    "data_type": "date"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "upload_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "work_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "procurement_status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "po_number",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "po_issued_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "expected_delivery_at",
+    "data_type": "date"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "delivered_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "accepted_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "accepted_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "acceptance_result",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "lifecycle_note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "materials",
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "issue_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "channel",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "delivery_status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "sent_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "delivered_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "severity",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "title",
+    "data_type": "text"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "body",
+    "data_type": "text"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "resource_type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "resource_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "read_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "notifications",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "device_id",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "client_id",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "resource_type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "resource_json",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "client_timestamp",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "client_created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "conflict_resolution",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "server_record_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "superseded_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "error_message",
+    "data_type": "text"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "synced_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "offline_sync_queue",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "payment_request_items",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "payment_request_items",
+    "column_name": "payment_request_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "payment_request_items",
+    "column_name": "work_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "payment_request_items",
+    "column_name": "quantity",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payment_request_items",
+    "column_name": "accepted_value",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payment_request_items",
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "invoice_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "request_no",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "request_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "amount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "retention_amount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "due_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "approved_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "approved_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "retention_status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "retention_due_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "retention_released_amount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "retention_released_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "payment_requests",
+    "column_name": "retention_released_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "payment_request_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "vendor_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "contract_no",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "invoice_no",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "amount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "paid_amount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "retention_amount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "retention_held",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "vat_amount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "vat_paid",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "due_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "paid_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "paid_method",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "idempotency_key",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "retention_released_amount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "payments",
+    "column_name": "retention_released_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "pdpl_consents",
+    "column_name": "user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pdpl_consents",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pdpl_consents",
+    "column_name": "purpose",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pdpl_consents",
+    "column_name": "granted",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "pdpl_consents",
+    "column_name": "policy_version",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pdpl_consents",
+    "column_name": "decided_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "pdpl_requests",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pdpl_requests",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pdpl_requests",
+    "column_name": "user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pdpl_requests",
+    "column_name": "type",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pdpl_requests",
+    "column_name": "status",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pdpl_requests",
+    "column_name": "detail",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pdpl_requests",
+    "column_name": "resolved_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pdpl_requests",
+    "column_name": "resolved_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "pdpl_requests",
+    "column_name": "resolve_note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pdpl_requests",
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "pillar_gate_configs",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pillar_gate_configs",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pillar_gate_configs",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pillar_gate_configs",
+    "column_name": "from_pillar",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pillar_gate_configs",
+    "column_name": "to_pillar",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pillar_gate_configs",
+    "column_name": "enabled",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "pillar_gate_configs",
+    "column_name": "threshold_pct",
+    "data_type": "real"
+  },
+  {
+    "table_name": "pillar_gate_configs",
+    "column_name": "note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pillar_gate_configs",
+    "column_name": "updated_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pillar_gate_configs",
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "type",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "params",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "result",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "created_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "applied_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "baseline_fingerprint",
+    "data_type": "text"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "baseline_before_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "baseline_after_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "pillar_scenarios",
+    "column_name": "rolled_back_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "id",
+    "data_type": "bigint"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "source_table",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "source_key",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "operation",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "schema_version",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "before_value",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "after_value",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "content_hash",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "previous_revision",
+    "data_type": "bigint"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "actor_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "actor_kind",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "correlation_id",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "transaction_id",
+    "data_type": "bigint"
+  },
+  {
+    "table_name": "project_history_events",
+    "column_name": "recorded_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "project_history_heads",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_history_heads",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_history_heads",
+    "column_name": "snapshot_id",
+    "data_type": "bigint"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "id",
+    "data_type": "bigint"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "version",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "schema_version",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "reason",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "decision_event_id",
+    "data_type": "bigint"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "previous_snapshot_id",
+    "data_type": "bigint"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "completeness",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "certification_owner_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "payload",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "content_hash",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_history_snapshots",
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "project_members",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_members",
+    "column_name": "user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_members",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "project_metric_policies",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_metric_policies",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_metric_policies",
+    "column_name": "working_weekdays",
+    "data_type": "ARRAY"
+  },
+  {
+    "table_name": "project_metric_policies",
+    "column_name": "calendar_source",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_metric_policies",
+    "column_name": "owner_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_metric_policies",
+    "column_name": "baseline_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "project_metric_policies",
+    "column_name": "planned_curve_approved",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "project_metric_policies",
+    "column_name": "dataset_scope",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_metric_policies",
+    "column_name": "dataset_note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "project_metric_policies",
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "name_en",
+    "data_type": "text"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "package",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "rev_prefix",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "start_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "end_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "department_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "closed_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "closed_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "close_reason",
+    "data_type": "text"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "closed_revoked_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "closed_revoked_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "pm_user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "projects",
+    "column_name": "plan_duration_days",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "id",
+    "data_type": "bigint"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "user_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "request_id",
+    "data_type": "text"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "schema_version",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "answer",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "metrics",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "citations",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "source_revisions",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "answer_source",
+    "data_type": "text"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "formula_version",
+    "data_type": "text"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "as_of",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "qa_answer_evidence",
+    "column_name": "recorded_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "zone_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "title_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "status",
+    "data_type": "text"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "inspected_at",
+    "data_type": "date"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "inspector",
+    "data_type": "text"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "note",
+    "data_type": "text"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "created_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "qa_inspections",
+    "column_name": "work_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "resources",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "resources",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "resources",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "resources",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "resources",
+    "column_name": "type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "resources",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "resources",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "source_sheet",
+    "data_type": "text"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "ordinal",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "rfa_code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "description_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "date_ma",
+    "data_type": "date"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "date_sp",
+    "data_type": "date"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "date_pm",
+    "data_type": "date"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "date_tp",
+    "data_type": "date"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "date_sh",
+    "data_type": "date"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "approval_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "rfa_log",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "schedule_baseline_items",
+    "column_name": "baseline_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_baseline_items",
+    "column_name": "schedule_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_baseline_items",
+    "column_name": "plan_start_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "schedule_baseline_items",
+    "column_name": "plan_end_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "schedule_baseline_items",
+    "column_name": "plan_duration_days",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_baseline_items",
+    "column_name": "progress_pct",
+    "data_type": "real"
+  },
+  {
+    "table_name": "schedule_baseline_items",
+    "column_name": "status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "version",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "effective_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "created_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "source_scenario_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "content_hash",
+    "data_type": "text"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "is_current",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "applied_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "schedule_baselines",
+    "column_name": "rolled_back_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "schedule_links",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_links",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_links",
+    "column_name": "predecessor_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_links",
+    "column_name": "successor_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_links",
+    "column_name": "link_type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "schedule_links",
+    "column_name": "lag_days",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_links",
+    "column_name": "created_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_links",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "schedule_scenarios",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_scenarios",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_scenarios",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "schedule_scenarios",
+    "column_name": "target_end_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "schedule_scenarios",
+    "column_name": "policy",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "schedule_scenarios",
+    "column_name": "result",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "schedule_scenarios",
+    "column_name": "status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "schedule_scenarios",
+    "column_name": "created_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "schedule_scenarios",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "schedule_scenarios",
+    "column_name": "applied_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "schema_migrations",
+    "column_name": "filename",
+    "data_type": "text"
+  },
+  {
+    "table_name": "schema_migrations",
+    "column_name": "checksum",
+    "data_type": "text"
+  },
+  {
+    "table_name": "schema_migrations",
+    "column_name": "applied_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "zone_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "source_sheet",
+    "data_type": "text"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "drawing_code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "name_en",
+    "data_type": "text"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "progress_pct",
+    "data_type": "real"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "planned_submit_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "actual_submit_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l1_response",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l1_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l1_comment",
+    "data_type": "text"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l2_response",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l2_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l2_comment",
+    "data_type": "text"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l3_response",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l3_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l3_comment",
+    "data_type": "text"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l4_response",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l4_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l4_comment",
+    "data_type": "text"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l5_response",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l5_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "bql_l5_comment",
+    "data_type": "text"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "rs1_planned_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "rs1_actual_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "rs2_planned_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "rs2_actual_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "approval_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "rejected_reason",
+    "data_type": "text"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "rejected_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "rejected_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "reverted_to_draft_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "reverted_to_draft_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "upload_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "as_built_status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "as_built_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "as_built_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "as_built_notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "shop_drawings",
+    "column_name": "work_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "site_holidays",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "site_holidays",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "site_holidays",
+    "column_name": "holiday_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "site_holidays",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "site_holidays",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "sso_configs",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "sso_configs",
+    "column_name": "issuer",
+    "data_type": "text"
+  },
+  {
+    "table_name": "sso_configs",
+    "column_name": "client_id",
+    "data_type": "text"
+  },
+  {
+    "table_name": "sso_configs",
+    "column_name": "secret_env",
+    "data_type": "text"
+  },
+  {
+    "table_name": "sso_configs",
+    "column_name": "enabled",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "sso_configs",
+    "column_name": "auto_provision",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "sso_configs",
+    "column_name": "default_role",
+    "data_type": "text"
+  },
+  {
+    "table_name": "sso_configs",
+    "column_name": "updated_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "sso_configs",
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "subcontractors",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "subcontractors",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "subcontractors",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "subcontractors",
+    "column_name": "capability_summary",
+    "data_type": "text"
+  },
+  {
+    "table_name": "subcontractors",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "subcontractors",
+    "column_name": "is_internal_team",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "subcontractors",
+    "column_name": "source_sheet",
+    "data_type": "text"
+  },
+  {
+    "table_name": "subcontractors",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "system",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "category",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "contact",
+    "data_type": "text"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "source_sheet",
+    "data_type": "text"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "past_projects",
+    "data_type": "text"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "location",
+    "data_type": "text"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "price_rating",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "quality_rating",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "suppliers",
+    "column_name": "warranty_rating",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "teams",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "teams",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "teams",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "teams",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "teams",
+    "column_name": "lead_worker_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "teams",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "teams",
+    "column_name": "legacy_code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "teams",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "tenants",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "tenants",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "tenants",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "tenants",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "tenants",
+    "column_name": "plan",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "tenants",
+    "column_name": "feature_flags",
+    "data_type": "jsonb"
+  },
+  {
+    "table_name": "tenants",
+    "column_name": "status",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "tenants",
+    "column_name": "ai_monthly_cap_usd",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "users",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "users",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "users",
+    "column_name": "email",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "users",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "users",
+    "column_name": "is_ceo",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "users",
+    "column_name": "role",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "users",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "users",
+    "column_name": "department_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "users",
+    "column_name": "token_version",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "users",
+    "column_name": "password_hash",
+    "data_type": "text"
+  },
+  {
+    "table_name": "users",
+    "column_name": "notify_email",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "users",
+    "column_name": "notify_zalo",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "users",
+    "column_name": "zalo_user_id",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "users",
+    "column_name": "must_change_password",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "users",
+    "column_name": "mfa_secret",
+    "data_type": "text"
+  },
+  {
+    "table_name": "users",
+    "column_name": "mfa_enabled",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "users",
+    "column_name": "locale",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "users",
+    "column_name": "sso_subject",
+    "data_type": "text"
+  },
+  {
+    "table_name": "users",
+    "column_name": "sso_issuer",
+    "data_type": "text"
+  },
+  {
+    "table_name": "vendors",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "vendors",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "vendors",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "vendors",
+    "column_name": "name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "vendors",
+    "column_name": "tax_id",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "vendors",
+    "column_name": "contact",
+    "data_type": "text"
+  },
+  {
+    "table_name": "vendors",
+    "column_name": "category",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "vendors",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "vendors",
+    "column_name": "legacy_code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "vendors",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "wbs",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "wbs",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "wbs",
+    "column_name": "parent_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "wbs",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "wbs",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "wbs",
+    "column_name": "name_en",
+    "data_type": "text"
+  },
+  {
+    "table_name": "wbs",
+    "column_name": "level",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "wbs",
+    "column_name": "sort_order",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "work_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "period_start",
+    "data_type": "date"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "period_end",
+    "data_type": "date"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "role_name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "kind",
+    "data_type": "text"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "planned_output",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "actual_output",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "planned_headcount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "actual_headcount",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "unit",
+    "data_type": "text"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "notes",
+    "data_type": "text"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "source_upload_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "created_by",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "work_item_productivity",
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "wbs_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "name_en",
+    "data_type": "text"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "unit",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "planned_qty",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "actual_qty",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "unit_price",
+    "data_type": "numeric"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "baseline_version",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "zone_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "item_type",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "planned_start_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "planned_end_date",
+    "data_type": "date"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "plan_duration_days",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "progress_pct",
+    "data_type": "real"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "source_schedule_item_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "work_items",
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "workers",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "workers",
+    "column_name": "tenant_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "workers",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "workers",
+    "column_name": "full_name",
+    "data_type": "text"
+  },
+  {
+    "table_name": "workers",
+    "column_name": "team_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "workers",
+    "column_name": "phone",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "workers",
+    "column_name": "role",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "workers",
+    "column_name": "status",
+    "data_type": "USER-DEFINED"
+  },
+  {
+    "table_name": "workers",
+    "column_name": "legacy_code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "workers",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  },
+  {
+    "table_name": "zones",
+    "column_name": "id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "zones",
+    "column_name": "project_id",
+    "data_type": "integer"
+  },
+  {
+    "table_name": "zones",
+    "column_name": "code",
+    "data_type": "character varying"
+  },
+  {
+    "table_name": "zones",
+    "column_name": "name_vi",
+    "data_type": "text"
+  },
+  {
+    "table_name": "zones",
+    "column_name": "name_en",
+    "data_type": "text"
+  },
+  {
+    "table_name": "zones",
+    "column_name": "created_at",
+    "data_type": "timestamp without time zone"
+  }
+]

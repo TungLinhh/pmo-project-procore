@@ -1,13 +1,15 @@
+import { MetricRows } from '../components/MetricsPanel.jsx';
 // AI Assistant (v0.7.0 §3): semantic Q&A with citations + drafts inbox.
 // Enterprise-only ('ai-assistant'): backend 403s below Enterprise; the shell
 // hides the nav link, this screen shows an upgrade note if reached directly.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { request, getUser } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/Confirm.jsx';
 import { ICON } from '../icons.jsx';
-import { t } from '../i18n/index.js';
+import { t, useLang, getLang } from '../i18n/index.js';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import ProjectPicker from '../components/ProjectPicker.jsx';
 import { AiGuide, SampleChips, GuideTips, GuideRules, ParsePreview } from '../components/AiGuide.jsx';
 import {
@@ -45,12 +47,22 @@ function Citation({ c, nav }) {
 }
 
 export default function Assistant() {
+  useLang();
+  const [projectId, setProjectId] = useProjectSelection();
+  return <AssistantWorkspace key={projectId || 'all'} projectId={projectId} setProjectId={setProjectId} />;
+}
+
+function AssistantWorkspace({ projectId, setProjectId }) {
   const nav = useNavigate();
   const confirm = useConfirm();
   const [tab, setTab] = useState('ask'); // ask | drafts
   const [allowed, setAllowed] = useState(null); // null=loading, false=plan gate
   const [question, setQuestion] = useState('');
-  const [projectId, setProjectId] = useState(null);
+  const askController = useRef(null);
+  const proposalRetry = useRef(null);
+  const [entitlementError, setEntitlementError] = useState('');
+  const [entitlementRetry, setEntitlementRetry] = useState(0);
+  useEffect(() => () => askController.current?.abort(), []);
   const [answer, setAnswer] = useState(null);
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState([]);
@@ -65,8 +77,8 @@ export default function Assistant() {
   useEffect(() => {
     request('/me/entitlements')
       .then((j) => setAllowed(Array.isArray(j?.features) && j.features.includes('ai-assistant')))
-      .catch(() => setAllowed(false));
-  }, []);
+      .catch(e => setEntitlementError(e.message));
+  }, [entitlementRetry]);
 
   const viewer = getUser() || {};
   const canApplyProgress = viewer.is_ceo || ['ceo', 'admin'].includes(String(viewer.role || '').toLowerCase());
@@ -87,13 +99,16 @@ export default function Assistant() {
     if (!projectId || !progressText.trim()) return;
     setProgressBusy(true);
     try {
-      const idempotencyKey = globalThis.crypto?.randomUUID?.() || `ui-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      const text = progressText.trim();
+      if (!proposalRetry.current || proposalRetry.current.text !== text) proposalRetry.current = { text, key: crypto.randomUUID() };
+      const idempotencyKey = proposalRetry.current.key;
       const result = await request('/ai/progress-proposals', {
         method: 'POST', body: { project_id: Number(projectId), text: progressText.trim(), idempotency_key: idempotencyKey },
       });
       if (result.error) throw new Error(result.error);
       setProgressProposal(result.proposal);
       setProgressText('');
+      proposalRetry.current = null;
       await loadProgressProposals();
       toast.success(result.replayed ? t('ai.progress_replayed') : t('ai.progress_created'));
     } catch (e) { toast.error(t('ai.progress_err_create') + e.message); }
@@ -102,6 +117,7 @@ export default function Assistant() {
 
   async function applyProgressProposal(id) {
     const approved = await confirm({
+      requireReason: true,
       title: t('ai.c_apply_title'),
       message: t('ai.c_apply_msg'),
       confirmText: t('ai.c_apply_btn'), confirmStyle: 'danger',
@@ -109,7 +125,7 @@ export default function Assistant() {
     if (!approved) return;
     setProgressBusy(true);
     try {
-      const result = await request(`/ai/progress-proposals/${id}/apply`, { method: 'POST' });
+      const result = await request(`/ai/progress-proposals/${id}/apply`, { method: 'POST', body: JSON.stringify({ reason: approved?.reason }) });
       if (result.error) throw new Error(result.error);
       setProgressProposal(result.proposal || null);
       await loadProgressProposals();
@@ -120,6 +136,7 @@ export default function Assistant() {
 
   async function rollbackProgressProposal(id) {
     const approved = await confirm({
+      requireReason: true,
       title: t('ai.c_rollback_title'),
       message: t('ai.c_rollback_msg'),
       confirmText: 'Rollback', confirmStyle: 'danger',
@@ -127,7 +144,7 @@ export default function Assistant() {
     if (!approved) return;
     setProgressBusy(true);
     try {
-      const result = await request(`/ai/progress-proposals/${id}/rollback`, { method: 'POST' });
+      const result = await request(`/ai/progress-proposals/${id}/rollback`, { method: 'POST', body: JSON.stringify({ reason: approved?.reason }) });
       if (result.error) throw new Error(result.error);
       setProgressProposal(result.proposal || null);
       await loadProgressProposals();
@@ -146,11 +163,14 @@ export default function Assistant() {
 
   async function ask() {
     if (!question.trim()) return;
+    askController.current?.abort();
+    const controller = new AbortController();
+    askController.current = controller;
     setBusy(true);
     setAnswer(null);
     try {
       const r = await request('/ai/ask', {
-        method: 'POST', body: { question: question.trim(), project_id: projectId || undefined },
+        method: 'POST', body: { question: question.trim(), project_id: projectId || undefined, locale:getLang() }, signal: controller.signal,
       });
       if (r.error) {
         // Model nghen nhung da tim thay nguon: hien citations + loi de bam Hoi lai.
@@ -158,12 +178,16 @@ export default function Assistant() {
         throw new Error(r.error);
       }
       setAnswer(r);
-    } catch (e) { toast.error(t('ai.err_ask') + e.message); } finally { setBusy(false); }
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      setAnswer({ answer: '', error: e.message, code: e.code, request_id: e.requestId, citations: e.response?.citations || [], answer_source: 'retrieved_sources', index_status: e.response?.index_status });
+    } finally { if (!controller.signal.aborted) setBusy(false); }
   }
 
   async function decide(id, how) {
     // U6: approve gửi thông báo ra ngoài — bắt xác nhận, chống click nhầm.
     const ok = await confirm({
+      requireReason: how === 'approve',
       title: how === 'approve' ? t('ai.c_approve_title') : t('ai.c_dismiss_title'),
       message: how === 'approve'
         ? t('ai.c_approve_msg')
@@ -174,7 +198,7 @@ export default function Assistant() {
     if (!ok) return;
     setDeciding(id);
     try {
-      const r = await request(`/ai/drafts/${id}/${how}`, { method: 'POST' });
+      const r = await request(`/ai/drafts/${id}/${how}`, { method: 'POST', body: JSON.stringify({ reason: ok?.reason }) });
       if (r.error) throw new Error(r.error);
       toast.success(how === 'approve' ? t('ai.approved_toast') : t('ai.dismissed_toast'));
       loadDrafts();
@@ -182,6 +206,8 @@ export default function Assistant() {
     finally { setDeciding(null); }
   }
 
+  if (entitlementError) return <div className="operation-state" role="alert"><p>{t('opsui.load_failed')}: {entitlementError}</p><button className="btn btn-secondary" onClick={() => { setEntitlementError(''); setEntitlementRetry(n => n + 1); }}>{t('opsui.retry')}</button></div>;
+  if (allowed === null) return <div className="empty loading-state" role="status">{t('opsui.loading')}</div>;
   if (allowed === false) {
     return <div><div className="page-header"><h1>{t('ai.h1')}</h1></div>
       <div className="empty">{t('ai.enterprise_only')}</div></div>;
@@ -208,10 +234,10 @@ export default function Assistant() {
         <div>
           <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
             <ProjectPicker value={projectId} onChange={setProjectId} placeholder={t('ai.scope_all_ph')} allowAll />
-            <input value={question} onChange={e => setQuestion(e.target.value)} placeholder={t('ai.ph_submittal')}
+            <input data-testid="ai-question" aria-label={t('ai.ph_submittal')} value={question} onChange={e => setQuestion(e.target.value)} placeholder={t('ai.ph_submittal')}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } }}
               style={{ flex: 1, minWidth: 240, padding: 8 }} />
-            <button className="btn" onClick={ask} disabled={busy || !question.trim()}>
+            <button data-testid="ai-ask" className="btn" onClick={ask} disabled={busy || !question.trim() || !projectId}>
               <ICON.search size={12} />{busy ? t('ai.busy_thinking') : t('ai.btn_ask')}
             </button>
           </div>
@@ -221,13 +247,20 @@ export default function Assistant() {
           </AiGuide>
           {answer && (
             <div className="section">
-              {answer.error && <div className="login-error" style={{ marginBottom: 8 }}>{answer.error} <button className="btn-text" onClick={ask} disabled={busy}>{t('ai.ask_again')}</button></div>}
+              {answer.index_status === 'stale' && <div className="ai-warning">{t('opsui.index_stale')}</div>}
+              {answer.answer_source && <div className="ai-source-label" data-testid="answer-source">{t(`metrics.answer_source.${answer.answer_source}`)}</div>}
+              {answer.fallback && <p role="status" data-testid="answer-fallback">{t('metrics.fallback')}</p>}
+              {answer.metrics && <details><summary>{t('metrics.evidence')}</summary><MetricRows metrics={answer.metrics}/></details>}
+              {answer.manual_norm_url && <a href={answer.manual_norm_url}>{t('norms.unavailable_hint')}</a>}
+
+              {answer.warning && <p className="meta">{answer.warning}</p>}
+              {answer.error && <div className="login-error" style={{ marginBottom: 8 }}>{answer.error}{answer.code ? ` · ${answer.code}` : ''} <button className="btn-text" onClick={ask} disabled={busy}>{t('ai.ask_again')}</button></div>}
               <div style={{ fontSize: 13, whiteSpace: 'pre-wrap', marginBottom: 8 }}>{answer.answer}</div>
               <div>
                 {(answer.citations || []).map((c, i) => <Citation key={i} c={c} nav={nav} />)}
               </div>
               {answer.provider && (
-                <div className="meta" style={{ marginTop: 8 }}>{answer.provider}/{answer.model} · {answer.route_status || 'primary'}{answer.fallback ? ' (fallback)' : ''}{answer.latency_ms != null ? ` · ${answer.latency_ms}ms` : ''}</div>
+                <div className="meta" style={{ marginTop: 8 }}>{t(`metrics.answer_source.${answer.answer_source}`)} · {answer.provider}/{answer.model} · {answer.route_status || 'primary'}{answer.fallback ? ' (fallback)' : ''}{answer.latency_ms != null ? ` · ${answer.latency_ms}ms` : ''}</div>
               )}
             </div>
           )}
@@ -250,7 +283,7 @@ export default function Assistant() {
               style={{ width: '100%', boxSizing: 'border-box', padding: 8 }}
             />
             <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-              <button className="btn" onClick={createProgressProposal} disabled={progressBusy || !projectId || !progressText.trim()}>
+              <button data-testid="ai-progress-create" className="btn" onClick={createProgressProposal} disabled={progressBusy || !projectId || !progressText.trim()}>
                 <ICON.edit size={12} />{progressBusy ? t('ai.busy_creating') : t('ai.progress_create')}
               </button>
               {!projectId && <span className="meta">{t('ai.pick_project')}</span>}
