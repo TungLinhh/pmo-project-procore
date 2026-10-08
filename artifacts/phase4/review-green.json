@@ -1,0 +1,14 @@
+[
+  {
+    "test": "all four pillars reviewed from current sources",
+    "status": "PASS"
+  },
+  {
+    "test": "later evidence replaces frozen facts",
+    "status": "PASS"
+  },
+  {
+    "test": "missing source never becomes ready",
+    "status": "PASS"
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "test": "all four pillars reviewed from current sources",
+    "status": "FAIL",
+    "reason": "Review not implemented"
+  },
+  {
+    "test": "later evidence replaces frozen facts",
+    "status": "FAIL",
+    "reason": "Review not implemented"
+  },
+  {
+    "test": "missing source never becomes ready",
+    "status": "FAIL",
+    "reason": "Review not implemented"
+  }
+]
