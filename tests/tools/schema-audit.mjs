@@ -99,7 +99,7 @@ for (const file of files.filter((name) => name.includes('/routes/') || name.incl
         const qualifier = match[1].toLowerCase();
         const column = match[2].toLowerCase();
         const table = aliases.get(qualifier) || (tablesInQuery.has(qualifier) ? qualifier : null);
-        if (table && !schema[table].has(column)) {
+        if (table && schema[table] && !schema[table].has(column)) {
           addIssue(file, line, sql, `${table}.${column}`, [...schema[table]]);
         }
       }

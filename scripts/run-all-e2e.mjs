@@ -1,5 +1,5 @@
-import {selectTest} from './lib/e2e-selection.mjs';
 #!/usr/bin/env node
+import {selectTest} from './lib/e2e-selection.mjs';
 // Chạy TẤT CẢ bài e2e, kể cả những bài `release-gate.mjs` không gọi.
 //
 // Vì sao cần: repo có 142 bài `tests/e2e/*.mjs` nhưng gate chỉ gọi 55. 88 bài **chưa
