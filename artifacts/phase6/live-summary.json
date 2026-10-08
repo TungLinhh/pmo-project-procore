@@ -1,0 +1,35 @@
+{
+  "date": "2026-10-08",
+  "code_version": "0a6843c802bc7d7fac7f16d98245168ec2d6c87c158d781333fba058ebc029c9",
+  "git_head": "5d61b0553442f8b248064dade9663d0d152d56b7",
+  "dataset": "SYNTHETIC_SCRATCH_SQL_ORACLE",
+  "validated": 29,
+  "total": 32,
+  "deterministic_fallbacks": 3,
+  "causes": {
+    "AI_TIMEOUT": 3
+  },
+  "numeric_correct": 32,
+  "citation_valid": 32,
+  "model_latency": {
+    "liquid/lfm-2.5-2.6b:free": {
+      "count": 28,
+      "median_ms": 5656.5,
+      "min_ms": 1966,
+      "max_ms": 11293
+    },
+    "nvidia/nemotron-3.5-lightning:free": {
+      "count": 1,
+      "median_ms": 12210,
+      "min_ms": 12210,
+      "max_ms": 12210
+    }
+  },
+  "runner": "PASS",
+  "complete_live_coverage": "BLOCKED",
+  "free_only": true,
+  "mock": false,
+  "spacing_ms": 15000,
+  "rate_backoff_ms": 65000,
+  "runs": 1
+}

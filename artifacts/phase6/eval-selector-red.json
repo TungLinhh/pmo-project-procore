@@ -1,0 +1,7 @@
+[
+  {
+    "test": "eval-only isolates exactly 32 SQL-scored questions on scratch",
+    "status": "FAIL",
+    "reason": "[db] NODE_ENV=production without DATABASE_URL/DB_* — refusing to guess a database connection\n\n\n1 !== 0\n"
+  }
+]

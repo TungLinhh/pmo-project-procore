@@ -1,0 +1,6 @@
+[
+  {
+    "test": "eval-only isolates exactly 32 SQL-scored questions on scratch",
+    "status": "PASS"
+  }
+]

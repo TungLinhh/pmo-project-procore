@@ -1,0 +1,19 @@
+{
+  "label": "phase6-quality-followup",
+  "database": "pmo_phase1_98100_1791462419533",
+  "dataset": "SYNTHETIC_SCRATCH",
+  "mode": "mock",
+  "live_routes": [],
+  "telemetry": [],
+  "status": "PASS",
+  "results": [
+    {
+      "id": "data-quality-current-and-phase0-demo-coverage",
+      "status": "PASS"
+    },
+    {
+      "id": "quality-all-missing-inputs-and-explicit-units",
+      "status": "PASS"
+    }
+  ]
+}

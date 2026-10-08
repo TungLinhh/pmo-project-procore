@@ -26,7 +26,9 @@ if(process.argv.includes('--live')){
  env.AI_FREE_ONLY='1';env.AI_CHAT_FALLBACK_MODEL='';
 }
 
-const test = async (id, fn) => { try { const details=await fn(); results.push({ id, status: 'PASS', ...details }); } catch (e) { results.push({ id, status: 'FAIL', error: e.message }); } console.log(JSON.stringify(results.at(-1))); };
+const evalOnly=process.argv.includes('--eval-only');
+const onlyRegressions=process.argv.find(arg=>arg.startsWith('--only-regression='))?.slice(18).split(',');
+const test = async (id, fn) => { if((evalOnly&&!id.startsWith('qa-eval-')) || (onlyRegressions&&!onlyRegressions.includes(id)))return;try { const details=await fn(); results.push({ id, status: 'PASS', ...details }); } catch (e) { results.push({ id, status: 'FAIL', error: e.message }); } console.log(JSON.stringify(results.at(-1))); };
 const q = async (sql, args = []) => (await db.query(sql, args)).rows;
 const day = n => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+n*86400000));
 let token;
@@ -146,7 +148,7 @@ try {
  const cases=examples.map((example,i)=>({id:`qa-eval-${String(i+1).padStart(2,'0')}`,i,example,expected:expected[0][example[2]]}));
  const report=await runLiveEvaluation(cases,{statePath:process.env.PHASE1_EVAL_STATE||'artifacts/phase2/live-current-state.json',attempt:async c=>{const r=await evaluateQuestion(c.i,c.example);return {status:'PASS',...r};},onProgress:r=>console.log(JSON.stringify(r))});
  for(const c of cases)results.push({id:c.id,...report.results[c.id]});
- writeFileSync('artifacts/phase2/live-pass-rate.json',JSON.stringify(report,null,2));console.log(`Validated model answers: ${report.validated} of ${report.total}`);
+ writeFileSync(process.env.PHASE1_EVAL_REPORT||'artifacts/phase2/live-pass-rate.json',JSON.stringify(report,null,2));console.log(`Validated model answers: ${report.validated} of ${report.total}`);
  }else for(const [i,example] of examples.entries())await test(`qa-eval-${String(i+1).padStart(2,'0')}`,()=>evaluateQuestion(i,example));
 
  await test('invalid-json-retry-once-then-deterministic',async()=>{const {composeMetricAnswer}=await loadQa();const bundle=await metrics();let calls=0;const r=await composeMetricAnswer({bundle,intent:'pillar_status',question:'SPI',locale:'en',narratives:[],generate:async()=>{calls++;return{text:'not json',provider:'test',model:'test'};}});assert.equal(calls,2);assert.equal(r.answer_source,'deterministic');assert.equal(r.fallback,true);});
