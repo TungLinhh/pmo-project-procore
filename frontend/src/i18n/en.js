@@ -1,5 +1,6 @@
 // English — secondary language (SRS: for partners/foreign investors).
 export default {
+  "demo.data_badge": "Demo data",
   "demo.no_data": "No data available",
   "demo.decision_set": "Decision set",
   "demo.infeasible": "Infeasible or missing inputs. Review the reason for each alternative.",

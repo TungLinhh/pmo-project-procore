@@ -68,6 +68,8 @@ export default function HqShell() {
   // Plan entitlements (Small/Mid/Enterprise): hide enterprise-only nav items for
   // lower plans. Backend requireFeature() still enforces — this is UX only.
   // Default: show everything until entitlements load (no flicker-deny).
+  const [isDemo,setIsDemo]=useState(false);
+  useEffect(()=>{request('/demo-info').then(r=>setIsDemo(r.is_demo===true)).catch(()=>{});},[]);
   const [counts,setCounts]=useState({});
   useEffect(()=>{let live=true;setCounts({});if(!projectId)return;const load=async()=>{try{const [attention,issues,shop,materials,pay]=await Promise.all([request(`/jobs/attention?project_id=${projectId}`),requestPage(`/projects/${projectId}/issues?status=OPEN&limit=1`),requestPage(`/shop-drawings?project_id=${projectId}&status=SUBMITTED&limit=1`),requestPage(`/material-submittals?project_id=${projectId}&status=SUBMITTED&limit=1`),requestPage(`/projects/${projectId}/payment-requests?status=PENDING&limit=1`)]);if(live)setCounts({'/hq/attention':attention.groups.reduce((n,g)=>n+g.count,0),'/hq/issues':issues.total,'/hq/approval':shop.total+materials.total+pay.total});}catch{ /* A denied or failed count stays unavailable, never zero. */ }};load();const timer=setInterval(load,30000);return()=>{live=false;clearInterval(timer);};},[projectId]);
   const [features, setFeatures] = useState(null);
@@ -268,7 +270,7 @@ export default function HqShell() {
             <h2>{t(MENU.flatMap(group => group.items).find(item => item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(item.to + '/'))?.labelKey || (settingsPath?'ux.settings':'shell.title'))}</h2>
           </div>
           <div className="workspace-project"><ProjectPicker value={projectId} onChange={setProjectId} allowAll={location.pathname === '/hq/assistant'} placeholder={t('opsui.project_context')} /></div>
-          <div className="shell-header-right">
+          <div className="shell-header-right">{isDemo&&<span data-testid="demo-badge" className="badge" title="DEMO/SYNTHETIC">{t('demo.data_badge')}</span>}
             {dataAtStr && <span className="shell-freshness"><span className="dot" />{t('shell.synced')} {dataAtStr}</span>}
             <button
               className="field-icon-btn"

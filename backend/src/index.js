@@ -147,6 +147,9 @@ app.use((req, res, next) => {
 //   /api/ready   readiness — the DB answers and the pool is not exhausted.
 // The old single endpoint returned a hardcoded `ok`, so a dead database still
 // looked healthy and nothing restarted or paged anyone.
+const demoMode=process.env.DEMO_MODE==='1';
+if(demoMode&&!/^pmo_guided(?:_|$)/.test(process.env.DATABASE_URL?new URL(process.env.DATABASE_URL).pathname.slice(1):process.env.DB_NAME||''))throw Error('DEMO_MODE requires a dedicated pmo_guided_* database');
+app.get('/api/demo-info',(_req,res)=>res.json({is_demo:demoMode,label:demoMode?'DEMO/SYNTHETIC':null}));
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',

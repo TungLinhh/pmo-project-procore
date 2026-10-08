@@ -1,5 +1,6 @@
 // Tieng Viet — ngon ngu chinh (SRS).
 export default {
+  "demo.data_badge": "Dữ liệu demo",
   "demo.no_data": "Chưa có dữ liệu",
   "demo.decision_set": "Bộ phương án",
   "demo.infeasible": "Bất khả thi hoặc chưa đủ dữ liệu. Xem lý do của từng phương án.",

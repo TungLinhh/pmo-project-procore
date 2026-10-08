@@ -1,0 +1,12 @@
+{
+  "step": 6,
+  "status": "PASS",
+  "counts": {
+    "activities": 4,
+    "mapped": 4,
+    "norms": 1
+  },
+  "alternatives": 4,
+  "protected_null_rows": 0,
+  "protected_scope": "Existing committed demo seed only; no operational DB connection"
+}
