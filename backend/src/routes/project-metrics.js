@@ -7,6 +7,8 @@ import { checkProjectAccess } from '../lib/project-access.js';
 import { evaluateProposalAuthority } from '../lib/proposal-approval.js';
 import { getDb } from '../db/index.js';
 import { getProjectMetrics,metricModules,METRIC_SOURCE_TABLES } from '../lib/metrics/service.js';
+import {tx} from '../lib/tx.js';
+import {lockPlannerSources,plannerFingerprint} from '../lib/schedule-planner/drafts.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
 const router=Router({mergeParams:true});
@@ -49,6 +51,17 @@ router.post('/manual-norms',async(req,res)=>{
   return {value:result,resource_id:result.id,before:null,after:result};
  });invalidateDashboardMetrics(req.user.tenant_id,Number(req.params.id));res.status(201).json(row);}catch(e){res.status(e.status||500).json(errorBody(e));}
 });
+// Preflight for a human policy/weight signature. No business change is made here.
+router.get('/metric-policy',async(req,res)=>{
+ try{const projectId=Number(req.params.id),tenantId=req.user.tenant_id;const result=await tx(async client=>{await lockPlannerSources(client,projectId);return{policy:(await client.query('SELECT * FROM project_metric_policies WHERE project_id=$1 AND tenant_id=$2',[projectId,tenantId])).rows[0]||null,fingerprint:await plannerFingerprint(client,projectId,tenantId)};});res.set('Cache-Control','private, no-store').json(result);}catch(e){res.status(e.status||500).json(errorBody(e));}
+});
+function signatureContext(req){
+ if(typeof req.body?.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(req.body.fingerprint))throw Object.assign(Error('Source fingerprint required; refresh metric-policy before signing'),{status:422});
+ const reason=typeof req.body.reason==='string'?req.body.reason.trim():'';
+ if(!reason||reason.length>2000)throw Object.assign(Error('Self-approval requires a reason of at most 2000 characters'),{status:422});
+ return{project_id:Number(req.params.id),author:req.user.id,approver:req.user.id,self_approved:true,reason};
+}
+async function recheckSignature(client,req){await lockPlannerSources(client,Number(req.params.id));if(req.body.fingerprint!==await plannerFingerprint(client,Number(req.params.id),req.user.tenant_id))throw Object.assign(Error('Sources changed; review policy and weights again'),{status:409});}
 router.put('/metric-policy',async(req,res)=>{
  if(!evaluateProposalAuthority(req.user).allowed)return res.status(403).json({error:'CEO/Admin policy signature required'});
  const b=req.body || {}, days=b.working_weekdays;
@@ -56,7 +69,8 @@ router.put('/metric-policy',async(req,res)=>{
  if(b.planned_curve_approved===true && (!b.baseline_id || !days))return res.status(400).json({error:'Signed planned curve requires a baseline and calendar'});
  if(days!=null && (!Array.isArray(days)||!days.length||days.some(d=>!Number.isInteger(d)||d<1||d>7)||new Set(days).size!==days.length||typeof b.calendar_source!=='string'||!b.calendar_source.trim()))return res.status(400).json({error:'Explicit working weekdays and calendar source required'});
  if(b.dataset_scope && !['UNKNOWN','DEMO_SNAPSHOT','PARTIAL_CLIENT','FULL_CLIENT'].includes(b.dataset_scope))return res.status(400).json({error:'Invalid dataset scope'});
- try{const row=await withAudit(req,{action:'UPDATE',resourceType:'metric_policy',resourceId:Number(req.params.id),context:{project_id:Number(req.params.id)},after:b,note:'CEO/Admin signs metric policy'},async client=>{
+ try{const row=await withAudit(req,{action:'UPDATE',resourceType:'metric_policy',resourceId:Number(req.params.id),context:signatureContext(req),after:b,note:'CEO/Admin signs metric policy'},async client=>{
+  await recheckSignature(client,req);
   if(b.baseline_id && !(await client.query('SELECT id FROM schedule_baselines WHERE id=$1 AND project_id=$2 AND is_current AND applied_at IS NOT NULL',[b.baseline_id,req.params.id])).rowCount)throw Object.assign(Error('Official baseline not found'),{status:404});
   return (await client.query(`INSERT INTO project_metric_policies(project_id,tenant_id,working_weekdays,calendar_source,owner_id,baseline_id,planned_curve_approved,dataset_scope,dataset_note)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(project_id) DO UPDATE SET working_weekdays=EXCLUDED.working_weekdays,calendar_source=EXCLUDED.calendar_source,owner_id=EXCLUDED.owner_id,baseline_id=EXCLUDED.baseline_id,planned_curve_approved=EXCLUDED.planned_curve_approved,dataset_scope=EXCLUDED.dataset_scope,dataset_note=EXCLUDED.dataset_note,updated_at=now() RETURNING *`,[req.params.id,req.user.tenant_id,days || null,b.calendar_source || null,req.user.id,b.baseline_id || null,b.planned_curve_approved===true,b.dataset_scope || 'UNKNOWN',String(b.dataset_note || '').slice(0,2000)])).rows[0];
@@ -66,7 +80,8 @@ router.put('/metric-inputs',async(req,res)=>{
  if(!evaluateProposalAuthority(req.user).allowed)return res.status(403).json({error:'CEO/Admin weight signature required'});
  const rows=req.body?.rows;
  if(!Array.isArray(rows)||!rows.length||rows.length>1000||rows.some(r=>!Number.isSafeInteger(r.schedule_item_id)||typeof r.is_leaf!=='boolean'||(r.department_id!=null&&(!Number.isSafeInteger(r.department_id)||r.department_id<=0))||(r.weight!=null&&(!Number.isFinite(Number(r.weight))||Number(r.weight)<=0))||!['APPROVED','ASSUMED'].includes(r.weight_status)))return res.status(400).json({error:'Rows need activity id, leaf flag, valid weight and explicit weight status'});
- try{const result=await withAudit(req,{action:'UPDATE',resourceType:'activity_metric_input',resourceId:Number(req.params.id),context:{project_id:Number(req.params.id)},after:{rows},note:'CEO/Admin records activity metrics inputs'},async client=>{
+ try{const result=await withAudit(req,{action:'UPDATE',resourceType:'activity_metric_input',resourceId:Number(req.params.id),context:signatureContext(req),after:{rows},note:'CEO/Admin records activity metrics inputs'},async client=>{
+  await recheckSignature(client,req);
   const out=[];
   for(const r of rows){
    if(!(await client.query('SELECT id FROM construction_schedule_items WHERE id=$1 AND project_id=$2',[r.schedule_item_id,req.params.id])).rowCount)throw Object.assign(Error('Activity not found'),{status:404});

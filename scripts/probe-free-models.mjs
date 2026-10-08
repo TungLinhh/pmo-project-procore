@@ -2,7 +2,7 @@
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import dotenv from 'dotenv';
-const ablate=process.argv.includes('--ablate');const dir='artifacts/phase6/models';mkdirSync(dir,{recursive:true});
+const ablate=process.argv.includes('--ablate');const dir=process.env.PMO_PROBE_OUTPUT_DIR||'artifacts/phase6/models';mkdirSync(dir,{recursive:true});
 let key=process.env.OPENROUTER_API_KEY;
 for(const file of ['.env','backend/.env','deploy/single-machine/pmo.env'])if(!key&&existsSync(file))key=dotenv.parse(readFileSync(file)).OPENROUTER_API_KEY;
 if(!key)throw Error('BLOCKED: configured OpenRouter key unavailable');

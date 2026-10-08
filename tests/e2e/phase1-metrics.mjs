@@ -89,8 +89,8 @@ try {
   try{
    const response=await fetch('https://openrouter.ai/api/v1/models',{signal:AbortSignal.timeout(10000)});const catalog=await response.json();
    const free=(catalog.data || []).filter(m=>m.id.endsWith(':free') && m.pricing && Object.values(m.pricing).every(v=>Number(v)===0));
-   const preferred=String(process.env.PHASE1_LIVE_MODELS || 'thinkingmachines/inkling-small:free,inclusionai/ling-3.0-flash-sante:free,liquid/lfm-2.5-2.6b:free').split(',');
-   const routes=[...preferred.map(id=>free.find(m=>m.id===id)).filter(Boolean),...free.filter(m=>!preferred.includes(m.id))].slice(0,3);liveRoutes=routes.map(m=>m.id);
+   const preferred=String(process.env.PHASE1_LIVE_MODELS || 'thinkingmachines/inkling-small:free,inclusionai/ling-3.0-flash-sante:free,dots-studio/dots-3-note-preview:free,liquid/lfm-2.5-2.6b:free').split(',');
+   const routes=[...preferred.map(id=>free.find(m=>m.id===id)).filter(Boolean),...free.filter(m=>!preferred.includes(m.id))].slice(0,4);liveRoutes=routes.map(m=>m.id);
    if(routes.length){await q("DELETE FROM ai_provider_configs WHERE tenant_id=1 AND purpose='chat'");for(const [i,m] of routes.entries())await q("INSERT INTO ai_provider_configs(tenant_id,purpose,provider,model,api_key_env,priority) VALUES(1,'chat','openrouter',$1,'OPENROUTER_API_KEY',$2)",[m.id,i]);}
   }catch{liveBlocked='OpenRouter catalog unavailable';}
  }
@@ -162,7 +162,7 @@ try {
  if(process.env.PHASE1_LEGACY==='1')for(const suite of ['work-items-materials','cpm','ai-transport'])await test(`existing-${suite}`,async()=>{const child=spawn(process.execPath,[`tests/e2e/${suite}.mjs`],{cwd:root,env:{...env,BASE_URL:'http://127.0.0.1:3364',PGHOST:host,PGPORT:String(pgPort),PGUSER:owner,PGPASSWORD:password,PGDATABASE:name},stdio:['ignore','pipe','pipe']});let output='';child.stdout.on('data',d=>output+=d);child.stderr.on('data',d=>output+=d);const timeout=setTimeout(()=>child.kill('SIGTERM'),120000);const [code]=await once(child,'exit');clearTimeout(timeout);writeFileSync(`artifacts/phase1/existing-${suite}.log`,output);assert.equal(code,0,output);});
 } finally {
  if(srv && srv.exitCode===null){srv.kill('SIGTERM');await once(srv,'exit');}
- if(db){if(process.argv.includes('--live'))telemetry=await q("SELECT provider,model,status,error,latency_ms FROM ai_calls WHERE purpose='chat' ORDER BY id").catch(()=>[]);await db.end();}await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);await admin.end();
+ if(db){if(process.argv.includes('--live'))telemetry=await q("SELECT provider,model,status,error,latency_ms,tokens_in,tokens_out,actual_cost_usd,request_id FROM ai_calls WHERE purpose='chat' ORDER BY id").catch(()=>[]);await db.end();}await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);await admin.end();
  mkdirSync('artifacts/phase1',{recursive:true});writeFileSync(`artifacts/phase1/${label}.json`,JSON.stringify({label,database:name,dataset:'SYNTHETIC_SCRATCH',mode:process.argv.includes('--live')?'live':'mock',live_routes:liveRoutes,telemetry,status:results.some(r=>r.status==='BLOCKED')?'BLOCKED':results.some(r=>r.status==='FAIL')?'FAIL':'PASS',results},null,2));
 }
 console.log(`${results.filter(x=>x.status==='PASS').length}/${results.length} PASS`);process.exitCode=results.some(x=>x.status==='FAIL')?1:results.some(x=>x.status==='BLOCKED')?2:0;

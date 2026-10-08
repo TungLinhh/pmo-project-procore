@@ -286,6 +286,7 @@ export async function callChat(tenantId, { system, user, maxTokens = 800, signal
 }
 
 export async function callEmbed(tenantId, texts, { signal, requestId = null } = {}) {
+  if(process.env.AI_MODEL_OFF==='1')throw Object.assign(Error('Model off'),{status:503,code:'MODEL_OFF'});
   await checkCap(tenantId);
   const { provider, model, key, adapter } = await resolveAdapter(tenantId, 'embed');
   await validateRoute({ provider, model, purpose: 'embed' });
