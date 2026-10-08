@@ -25,3 +25,4 @@ H1-model-preference b54e738589a3c074fade32b2d0183bec65503654 PASS skipped=none; 
 H5 ac174d346b2e30e2715c1858d9b221c1b8d628ff PASS skipped=none; step regression red then green
 H6 4aa61a05ec15e8397935ff4e8a0a757f6f357a98 PASS full sweep once then targeted 27/27 corrections; 188 original suites PASS, 3 optional live SKIPPED; backup restore rehearsal deploy and 11 smoke PASS; H1 live coverage BLOCKED 29/32
 2026-10-09 STEP 1 PASS: 20 sidebar routes / 40 desktop-phone screenshots inspected; review.csv; isolated seeded scratch, no application edits.
+2026-10-09 STEP 2 PASS: navigation red 0 tabs -> green; four settings tabs, legacy redirects, ordered sidebar, three scoped count badges, VI/EN/mobile.

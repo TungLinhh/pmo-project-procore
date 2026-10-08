@@ -1,0 +1,6 @@
+{
+  "step": 2,
+  "checks": [],
+  "status": "FAIL",
+  "error": "Settings has functional tabs\n\n0 !== 1\n"
+}

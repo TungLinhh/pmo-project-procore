@@ -1,5 +1,5 @@
 // Router root - 2 shells (HQ + Field) + Login
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import Login from './components/Login.jsx';
 import SsoCallback from './components/SsoCallback.jsx';
@@ -35,21 +35,15 @@ import DailyProgress from './field/DailyProgress.jsx';
 import DailyReportForm from './components/DailyReportForm.jsx';
 import DailyReportForm_css from './components/DailyReportForm.css?inline';
 import { FieldMaterial, FieldManpower, FieldIssue, FieldReview, FieldSync } from './field/FieldStubs.jsx';
-import MasterDataList from './governance/MasterDataList.jsx';
 import MasterDataEdit from './governance/MasterDataEdit.jsx';
 import Settings from './governance/Settings.jsx';
-import AiConfig from './governance/AiConfig.jsx';
 import Approval from './governance/Approval.jsx';
-import ChainConfig from './governance/ChainConfig.jsx';
-import HealthConfig from './governance/HealthConfig.jsx';
 import { t } from './i18n/index.js';
-import Ops from './governance/Ops.jsx';
-import Security from './governance/Security.jsx';
-import DataSecurity from './governance/DataSecurity.jsx';
-import Backup from './governance/Backup.jsx';
 import AuditLog from './governance/AuditLog.jsx';
 import { getToken, projects as api } from './api/index.js';
 import UploadWizard from './components/UploadWizard.jsx';
+
+function LegacySettings({section}) {const location=useLocation();const params=new URLSearchParams(location.search);params.set('section',section);return <Navigate replace to={'/hq/settings?'+params.toString()}/>;}
 
 function Protected({ children }) {
   const t = getToken();
@@ -126,20 +120,20 @@ export default function App() {
           <Route path="issues/item" element={<IssueDetail />} />
           <Route path="uploads" element={<ReviewQueue />} />
           <Route path="notifications" element={<NotificationCenter />} />
-          <Route path="master-data" element={<MasterDataList />} />
+          <Route path="master-data" element={<LegacySettings section="master-data" />} />
           <Route path="master-data/edit" element={<MasterDataEdit />} />
           <Route path="approval" element={<Approval />} />
-          <Route path="approval-chains" element={<ChainConfig />} />
-          <Route path="health-config" element={<HealthConfig />} />
-          <Route path="ops" element={<Ops />} />
-          <Route path="security" element={<Security />} />
-          <Route path="data-security" element={<DataSecurity />} />
-          <Route path="backups" element={<Backup />} />
+          <Route path="approval-chains" element={<LegacySettings section="approval-chains" />} />
+          <Route path="health-config" element={<LegacySettings section="health-config" />} />
+          <Route path="ops" element={<LegacySettings section="ops" />} />
+          <Route path="security" element={<LegacySettings section="security" />} />
+          <Route path="data-security" element={<LegacySettings section="data-security" />} />
+          <Route path="backups" element={<LegacySettings section="backups" />} />
           <Route path="assistant" element={<Assistant />} />
           <Route path="bim" element={<BimLibrary />} />
           <Route path="bim/:uploadId" element={<Suspense fallback={<div className="empty">{t('app.loading_3d')}</div>}><BimViewer /></Suspense>} />
           <Route path="settings" element={<Settings />} />
-          <Route path="ai-config" element={<AiConfig />} />
+          <Route path="ai-config" element={<LegacySettings section="ai-config" />} />
           <Route path="audit" element={<AuditLog />} />
           <Route path="otd" element={<OTDPage />} />
         </Route>

@@ -1,7 +1,7 @@
 // App Shell (UI-002) - role-based sidebar, icon đơn sắc
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useState, useRef } from 'react';
-import { getUser, setToken, setUser, request, auth } from '../api/index.js';
+import { getUser, setToken, setUser, request, requestPage, auth } from '../api/index.js';
 import { t, useLang, setLang, getLang } from '../i18n/index.js';
 import { ICON } from '../icons.jsx';
 import BellDropdown from './BellDropdown.jsx';
@@ -19,11 +19,6 @@ const MENU = [
   {to:'/hq',labelKey:'nav.control_center',icon:ICON.dashboard,end:true},
   {to:'/hq/attention',labelKey:'nav.attention',icon:ICON.calendar},
  ]},
- {groupKey:'ux.decisions',items:[
-  {to:'/hq/assistant',labelKey:'nav.assistant',icon:ICON.search,flag:'ai-assistant'},
-  {to:'/hq/approval',labelKey:'nav.approval',icon:ICON.check},
- ]},
-
  {groupKey:'ux.pillars',items:[
   {to:'/hq/progress',labelKey:'nav.progress',icon:ICON.progress},
   {to:'/hq/shop',labelKey:'nav.shop',icon:ICON.shop},
@@ -40,6 +35,11 @@ const MENU = [
   {to:'/hq/qa',labelKey:'nav.qa',icon:ICON.eye},
   {to:'/hq/bim',labelKey:'nav.bim',icon:ICON.building,flag:'bim-library'},
  ]},
+ {groupKey:'ux.decisions',items:[
+  {to:'/hq/assistant',labelKey:'nav.assistant',icon:ICON.search,flag:'ai-assistant'},
+  {to:'/hq/approval',labelKey:'nav.approval',icon:ICON.check},
+ ]},
+
  {groupKey:'ux.data',items:[
   {to:'/hq/projects',labelKey:'nav.projects',icon:ICON.projects},
   {to:'/hq/uploads',labelKey:'nav.uploads',icon:ICON.upload},
@@ -68,6 +68,8 @@ export default function HqShell() {
   // Plan entitlements (Small/Mid/Enterprise): hide enterprise-only nav items for
   // lower plans. Backend requireFeature() still enforces — this is UX only.
   // Default: show everything until entitlements load (no flicker-deny).
+  const [counts,setCounts]=useState({});
+  useEffect(()=>{let live=true;setCounts({});if(!projectId)return;const load=async()=>{try{const [attention,issues,shop,materials,pay]=await Promise.all([request(`/jobs/attention?project_id=${projectId}`),requestPage(`/projects/${projectId}/issues?status=OPEN&limit=1`),requestPage(`/shop-drawings?project_id=${projectId}&status=SUBMITTED&limit=1`),requestPage(`/material-submittals?project_id=${projectId}&status=SUBMITTED&limit=1`),requestPage(`/projects/${projectId}/payment-requests?status=PENDING&limit=1`)]);if(live)setCounts({'/hq/attention':attention.groups.reduce((n,g)=>n+g.count,0),'/hq/issues':issues.total,'/hq/approval':shop.total+materials.total+pay.total});}catch{ /* A denied or failed count stays unavailable, never zero. */ }};load();const timer=setInterval(load,30000);return()=>{live=false;clearInterval(timer);};},[projectId]);
   const [features, setFeatures] = useState(null);
   const [plan, setPlan] = useState('');
   const [accessError, setAccessError] = useState('');
@@ -241,7 +243,7 @@ export default function HqShell() {
                   return (
                     <NavLink key={item.to} to={projectId ? `${item.to}?project=${projectId}` : item.to} end={item.end} title={t(item.labelKey)}>
                       <Icon size={15} />
-                      <span>{t(item.labelKey)}</span>
+                      <span>{t(item.labelKey)}</span>{['/hq/attention','/hq/issues','/hq/approval'].includes(item.to)&&<small className="badge" data-testid="nav-count">{counts[item.to]??'—'}</small>}
                     </NavLink>
                   );
                 })}
