@@ -1,0 +1,14 @@
+[
+  {
+    "test": "empty-department-message-en",
+    "status": "PASS"
+  },
+  {
+    "test": "empty-department-message-vi",
+    "status": "PASS"
+  },
+  {
+    "test": "mapped-department-still-visible",
+    "status": "PASS"
+  }
+]

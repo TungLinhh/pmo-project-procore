@@ -1,5 +1,6 @@
 // English — secondary language (SRS: for partners/foreign investors).
 export default {
+  "metrics.no_department_mappings": "No activities are mapped to departments",
   "metrics.records": "Records",
   "metrics.refresh": "Refresh metrics",
 

@@ -1,0 +1,27 @@
+{
+  "captured_at": "2026-10-08T05:29:49.447Z",
+  "target": "DEPLOYED_LOCAL",
+  "business_writes": 0,
+  "status": "PASS",
+  "results": [
+    {
+      "check": "local-readiness",
+      "status": "PASS"
+    },
+    {
+      "check": "login",
+      "status": "PASS"
+    },
+    {
+      "check": "activity-section",
+      "status": "PASS",
+      "activity_rows": 25,
+      "total": 864,
+      "expanded_metrics": 30
+    },
+    {
+      "check": "logout",
+      "status": "PASS"
+    }
+  ]
+}

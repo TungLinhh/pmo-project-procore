@@ -1,5 +1,6 @@
 // Tieng Viet — ngon ngu chinh (SRS).
 export default {
+  "metrics.no_department_mappings": "Chưa có hạng mục nào được ánh xạ tới bộ phận",
   "metrics.records": "Bản ghi",
   "metrics.refresh": "Tải lại chỉ số",
 

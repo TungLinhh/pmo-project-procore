@@ -1,0 +1,102 @@
+[
+  {
+    "test": "accept-delay-retains-deterministic-shift",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "accept-delay-unavailable-when-source-cannot-compute",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "resequence-uses-explicit-existing-link-overlap-permission",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "resequence-unavailable-without-permitted-overlap",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "existing-ss-does-not-authorize-arbitrary-new-links",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "phase-scope-explicit-package-preserves-full-project-finish",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "phase-scope-unavailable-for-undefined-or-unapproved-zones",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "add-workers-approved-norm-and-resource-arithmetic",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "headcount-empty-manual-norm-table-unavailable",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "unapproved-or-wrong-unit-norm-never-used",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "null-headcount-is-never-imputed",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "crew-capacity-limit-is-not-relaxed",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "overtime-approved-productivity-and-cost-arithmetic",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "overtime-needs-approved-multiplier-not-inferred-from-hours",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "missing-costs-remain-unavailable-with-valid-date-option",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "zero-available-options-is-valid-with-exact-missing-inputs",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "fewer-than-two-options-is-valid",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "recovery-never-erases-the-delay-pause",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "target-options-report-constraint-compliance",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  },
+  {
+    "test": "inputs-and-official-dates-never-mutated",
+    "status": "FAIL",
+    "reason": "Cannot find module '/home/vutun/pmo_project_procore/backend/src/lib/schedule-planner/recovery.js' imported from /home/vutun/pmo_project_procore/tests/e2e/phase3-recovery.mjs\n+ actual - expected\n\n+ 'undefined'\n- 'function'\n"
+  }
+]

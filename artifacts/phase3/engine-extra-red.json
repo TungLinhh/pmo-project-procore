@@ -1,0 +1,76 @@
+[
+  {
+    "test": "six-activity-hand-calculation",
+    "status": "PASS"
+  },
+  {
+    "test": "noncritical-delay-consumes-float-without-finish-shift",
+    "status": "PASS"
+  },
+  {
+    "test": "critical-delay-and-mapped-department-shifts",
+    "status": "PASS"
+  },
+  {
+    "test": "critical-path-switch-after-float-exhausted",
+    "status": "PASS"
+  },
+  {
+    "test": "earlier-target-is-infeasible-without-relaxing",
+    "status": "PASS"
+  },
+  {
+    "test": "missing-calendar-is-explicitly-assumed",
+    "status": "PASS"
+  },
+  {
+    "test": "no-mapping-is-unavailable-with-exact-reason",
+    "status": "PASS"
+  },
+  {
+    "test": "partial-mapping-never-imputes-department",
+    "status": "PASS"
+  },
+  {
+    "test": "approved-weekdays-and-holiday-used",
+    "status": "PASS"
+  },
+  {
+    "test": "missing-duration-unavailable-never-one-day-default",
+    "status": "PASS"
+  },
+  {
+    "test": "cycles-return-explicit-unavailable",
+    "status": "PASS"
+  },
+  {
+    "test": "actual-dates-preserved-and-completed-delay-rejected",
+    "status": "PASS"
+  },
+  {
+    "test": "caller-owned-inputs-remain-unchanged",
+    "status": "PASS"
+  },
+  {
+    "test": "strict-request-and-date-boundary",
+    "status": "PASS"
+  },
+  {
+    "test": "fs-ss-ff-reuse-existing-cpm",
+    "status": "PASS"
+  },
+  {
+    "test": "engine-imports-no-ai-or-db-and-has-no-writes",
+    "status": "PASS"
+  },
+  {
+    "test": "uncomputable-dates-never-claim-available-department-shifts",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'AVAILABLE'\n- 'UNAVAILABLE'\n"
+  },
+  {
+    "test": "recorded-actual-end-freezes-activity-even-with-stale-status",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'FEASIBLE'\n- 'UNAVAILABLE'\n"
+  }
+]

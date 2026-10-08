@@ -1,0 +1,33 @@
+{
+  "captured_at": "2026-10-08T05:24:59.971Z",
+  "target": "DEPLOYED_LOCAL",
+  "business_writes": 0,
+  "status": "FAIL",
+  "results": [
+    {
+      "check": "local-readiness",
+      "status": "PASS"
+    },
+    {
+      "check": "login",
+      "status": "PASS"
+    },
+    {
+      "check": "project-section",
+      "status": "PASS",
+      "project_id": 1,
+      "metrics": 29,
+      "recorded_or_derived_values": 16,
+      "unavailable": 13
+    },
+    {
+      "check": "department-section",
+      "status": "FAIL",
+      "error": "No department rows returned"
+    },
+    {
+      "check": "logout",
+      "status": "PASS"
+    }
+  ]
+}

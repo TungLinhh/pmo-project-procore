@@ -1,0 +1,16 @@
+[
+  {
+    "test": "empty-department-message-en",
+    "status": "FAIL",
+    "reason": "locator.waitFor: Timeout 3000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('No activities are mapped to departments', { exact: true }) to be visible\u001b[22m\n"
+  },
+  {
+    "test": "empty-department-message-vi",
+    "status": "FAIL",
+    "reason": "locator.waitFor: Timeout 3000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Chưa có hạng mục nào được ánh xạ tới bộ phận', { exact: true }) to be visible\u001b[22m\n"
+  },
+  {
+    "test": "mapped-department-still-visible",
+    "status": "PASS"
+  }
+]

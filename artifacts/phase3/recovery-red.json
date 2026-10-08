@@ -1,0 +1,87 @@
+[
+  {
+    "test": "accept-delay-retains-deterministic-shift",
+    "status": "PASS"
+  },
+  {
+    "test": "accept-delay-unavailable-when-source-cannot-compute",
+    "status": "PASS"
+  },
+  {
+    "test": "resequence-uses-explicit-existing-link-overlap-permission",
+    "status": "PASS"
+  },
+  {
+    "test": "resequence-unavailable-without-permitted-overlap",
+    "status": "PASS"
+  },
+  {
+    "test": "existing-ss-does-not-authorize-arbitrary-new-links",
+    "status": "PASS"
+  },
+  {
+    "test": "phase-scope-explicit-package-preserves-full-project-finish",
+    "status": "PASS"
+  },
+  {
+    "test": "phase-scope-unavailable-for-undefined-or-unapproved-zones",
+    "status": "PASS"
+  },
+  {
+    "test": "add-workers-approved-norm-and-resource-arithmetic",
+    "status": "PASS"
+  },
+  {
+    "test": "headcount-empty-manual-norm-table-unavailable",
+    "status": "PASS"
+  },
+  {
+    "test": "unapproved-or-wrong-unit-norm-never-used",
+    "status": "PASS"
+  },
+  {
+    "test": "null-headcount-is-never-imputed",
+    "status": "PASS"
+  },
+  {
+    "test": "crew-capacity-limit-is-not-relaxed",
+    "status": "PASS"
+  },
+  {
+    "test": "overtime-approved-productivity-and-cost-arithmetic",
+    "status": "PASS"
+  },
+  {
+    "test": "overtime-needs-approved-multiplier-not-inferred-from-hours",
+    "status": "PASS"
+  },
+  {
+    "test": "missing-costs-remain-unavailable-with-valid-date-option",
+    "status": "PASS"
+  },
+  {
+    "test": "zero-available-options-is-valid-with-exact-missing-inputs",
+    "status": "PASS"
+  },
+  {
+    "test": "fewer-than-two-options-is-valid",
+    "status": "PASS"
+  },
+  {
+    "test": "recovery-never-erases-the-delay-pause",
+    "status": "PASS"
+  },
+  {
+    "test": "target-options-report-constraint-compliance",
+    "status": "PASS"
+  },
+  {
+    "test": "inputs-and-official-dates-never-mutated",
+    "status": "PASS"
+  },
+  {
+    "test": "recovery-plan-compares-against-original-baseline",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n8 !== 10\n"
+  }
+]

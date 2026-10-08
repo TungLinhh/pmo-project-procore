@@ -1,0 +1,7 @@
+[
+  {
+    "test": "reuse-ceo-admin-calendar-signature-without-certifying-norm-owner",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'APPROVED'\n"
+  }
+]

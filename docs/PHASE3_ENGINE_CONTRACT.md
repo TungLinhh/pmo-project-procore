@@ -1,0 +1,42 @@
+# Phase 3 deterministic planner, Checkpoint A
+
+## Read-only input and ownership
+
+`planScheduleChange(snapshot, request)` is pure JavaScript. The caller supplies an authorized, revision-bound project snapshot plus exactly one delay event or target end date. The delay duration is an explicit nonnegative integer working-day count with an activity ID and reason. Snapshot items carry recorded working-day durations, optional recorded actual start/end, not-before dates and explicit department mappings. Links use existing FS/SS/FF and nonnegative working-day lags. No AI, persistence, approvals or notices are part of this engine.
+
+Reuse `lib/cpm.js:computeCpm` for forward/backward passes, cycles, float and critical activities. Date stepping reuses `addWorkingDays`. Approved calendars require weekdays, an explicit holidays array, source ID and recorded/user-entered provenance. Missing/unapproved calendars use an explicitly ASSUMED every-calendar-day representation, not a guessed business workweek. No one-day default replaces a missing duration. Release dates are encoded as virtual predecessor constraints passed to the existing CPM; virtual nodes are excluded from returned critical activities. No second CPM implementation was added.
+
+Dates use ISO business dates and exclusive end boundaries, matching the existing CPM's ES/EF convention. A ten-day activity starting day zero ends at boundary ten. Recorded actual starts are fixed; actual ends freeze an activity even when its status is stale. Inconsistent actuals/dependencies return UNAVAILABLE. Completed activities with missing actual dates return UNAVAILABLE. A target earlier than the unchanged dependency-constrained finish is INFEASIBLE; Step 1 never shortens activities to satisfy it.
+
+The output includes schema/formula versions, request, calendar/source assumptions, before/after critical activity IDs and finish, per-activity dates/float/consumed float, finish shifts in working/calendar days, and per-department deadline shifts with source activity IDs. Partial mappings return PARTIAL plus unmapped IDs. No mappings return UNAVAILABLE with exactly `no activity-to-department mapping`. If the schedule itself cannot be computed, mapped department shifts also return UNAVAILABLE rather than an empty AVAILABLE result.
+
+`readPlannerSnapshot(client, scope)` requires a read-only transaction and explicit tenant/project predicates. It does not create a connection or own a transaction. The local check uses the app role and the existing CEO/Admin user's tenant scope, reads the largest authorized project, and labels its request SYNTHETIC_READ_ONLY. No source rows, official dates or policy values change. Calendar policies reuse the existing CEO/Admin-only signed and audited metric-policy write. The source adapter recognizes its owner/source/weekdays and includes recorded holidays. Norm recording also permits PMO and has no separate approval state, so a norm owner alone does not certify a norm. The adapter returns these norm rows as UNAVAILABLE until explicit norm approval evidence exists. Phase 3 approval storage must define that evidence before resource options can use local norms as approved.
+
+## Synthetic fixture and real-data limits
+
+The six-activity fixture is synthetic and explicitly contains departments and a declared synthetic calendar. A2-B4-D3-F1 is 10 working days; A2-C1-E2-F1 is 6. C/E have four float days. C+3 consumes three float days and shifts department 20's finish by three without changing project finish. B+3 extends project finish and departments 10/30 by three. C+6 changes the critical branch and extends project finish by two.
+
+On actual local BTE-WP4-HBC, 864 rows are read, 161 durations are missing, zero activity-to-department input records exist, zero calendar policies exist and zero manual norm rows exist. The engine correctly returns UNAVAILABLE. The ~1 ms rejection path is not a successful 864-activity CPM benchmark or evidence of the final under-three-second target. No duration is inferred from date subtraction because the legacy inclusive/exclusive and working/calendar-day semantics are not certified. No summary/activity rows are guessed away by names.
+
+The empty-department UI message is implemented in VI/EN and tested using scratch data and a temporary frontend build. It has not been deployed. The independent deployed activity section check reads 25 of 864 metadata rows and expands a 30-metric activity successfully. The department catalog has eight local rows across two tenants; catalog presence does not supply activity mappings.
+
+The mapping import remains a post-Phase-3 backlog item in `POST_PHASE3_BACKLOG.md`.
+
+
+## Recovery options
+
+`recoveryOptions(snapshot, request)` calls the same engine and returns five typed available/unavailable option records plus the available subset and missing inputs. Zero or one available option is valid. It never updates the snapshot. Candidate plans compare their before/after dates, float and department shifts against the original baseline, not a baseline recalculated from shortened durations. Every option includes provenance, rule-based risk notes and the manual norm URL; missing impacts are UNAVAILABLE with named inputs.
+
+- ACCEPT_DELAY keeps the computed finish shift. If it misses the requested target, `target_met` is false and the rule note requires explicit acceptance. Unknown workforce/cost effects remain unavailable.
+- RESEQUENCE requires an explicit approved overlap permission on an existing dependency link, including source ID, permitted SS/FF relationship and lag. It lists before/after links. An SS link alone does not authorize further changes. No links are removed or invented. A change with no verified finish recovery is unavailable.
+- PHASE_SCOPE requires an approved package or zone definition with explicit activity membership and a defined handover. It gives that handover and external predecessor IDs. Full-project completion and `days_recovered` remain unchanged. No remaining scope is silently removed to claim a faster project finish.
+- ADD_WORKERS requires an approved compatible trade/unit norm, positive remaining quantity, current average daily workforce, approved crew capacity and productive-day window, and recorded mobilization days. Required crew is ceil(quantity / norm / available days). Productive worker-days and scheduled crew-days are separate. Mobilization consumes recorded days; the delay pause stays in the calculation. Equipment is separate and unavailable without its own evidence.
+- OVERTIME requires the same approved norm/quantity/current crew plus separately approved productivity multiplier and extra hours. Hours do not imply a multiplier. Only supported work durations change, keeping the delay pause. Started activities additionally need recorded elapsed days; percentages do not stand in for elapsed days or headcount.
+
+A resource's quantity/norm/crew-derived original duration must agree with the recorded duration. Unsupported capacity, units, zero/missing inputs or conflicts return unavailable. Synthetic approval/source IDs in fixtures are evidence for tests only, not approvals in the client database. Approval/source/capacity records must be loaded through governed, tenant-scoped storage in Step 3 before any live recommendation.
+
+Cost math uses only explicitly approved currency/rates. ADD_WORKERS compares scheduled labor days and recorded mobilization cost for added crew; OVERTIME applies the recorded premium per worker-day. Missing rates leave cost unavailable even when dates are computable. These are selected-activity labor/mobilization estimates; total-project equipment, standby, downstream and contractual effects remain unavailable.
+
+Synthetic resource arithmetic: 40 m3 / 5 m3 per worker-day = 8 productive worker-days. Two workers take four days; four take two, within explicit capacity four. Eight scheduled worker-days are unchanged, while two added workers at synthetic mobilization rate 50 give cost delta 100. The approved synthetic overtime multiplier two gives two workers x two days = four worker-days; at rate 100 plus premium 20, cost is 480 versus 800, delta -320. These arbitrary labeled fixture values are not business recommendations.
+
+All changes remain read-only calculations at Checkpoint A. Draft persistence, approval transactions, migration 9999bb, model explanations/notices and planner UI are not implemented yet. The empty-department message is a separately authorized Step 0 correction, tested only in scratch.
