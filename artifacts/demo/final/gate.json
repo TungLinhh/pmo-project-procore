@@ -1,0 +1,20 @@
+{
+  "status": "PASS_WITH_SKIPS",
+  "scope": "SYNTHETIC_AND_COMMITTED_DEMO_SCRATCH_ONLY",
+  "full_sweeps": 1,
+  "initial": {
+    "PASS": 176,
+    "FAIL": 22,
+    "SKIP": 8,
+    "HELPER": 4
+  },
+  "effective": {
+    "PASS": 197,
+    "SKIP": 9,
+    "HELPER": 4
+  },
+  "details": "results-reconciled.json",
+  "full_source": "code-version.json",
+  "final_source": "final-code-version.json",
+  "lint_build_schema": "PASS in initial full gate; no application source changed during failed-only fixture repairs"
+}

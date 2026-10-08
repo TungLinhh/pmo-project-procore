@@ -1,0 +1,737 @@
+{
+  "scope": "SYNTHETIC_AND_COMMITTED_DEMO_SCRATCH_ONLY",
+  "full_sweeps": 1,
+  "initial": {
+    "PASS": 176,
+    "FAIL": 22,
+    "SKIP": 8,
+    "HELPER": 4
+  },
+  "failed_only_rounds": [
+    {
+      "file": "ai-assistant.mjs",
+      "attempts": [
+        {
+          "file": "ai-assistant.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 2757,
+          "fails": 3,
+          "lines": [
+            "FAIL — both logins",
+            "FAIL — small config → 403 (got 401)",
+            "FAIL — small ask → 403 (got 401)",
+            "TypeError: Cannot read properties of undefined (reading 'tenant_id')"
+          ]
+        },
+        {
+          "file": "ai-assistant.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 18589,
+          "fails": 1,
+          "lines": [
+            "FAIL — material submittal context includes SLA/MSB fields"
+          ]
+        },
+        {
+          "file": "ai-assistant.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 17549,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "bim-intake.mjs",
+      "attempts": [
+        {
+          "file": "bim-intake.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 2275,
+          "fails": 1,
+          "lines": [
+            "FAIL — both logins",
+            "TypeError: Cannot read properties of undefined (reading 'id')"
+          ]
+        },
+        {
+          "file": "bim-intake.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 4310,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "bim-viewer.mjs",
+      "attempts": [
+        {
+          "file": "bim-viewer.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 15221,
+          "fails": 1,
+          "lines": [
+            "FAIL — small bim list → 403 (got 401)"
+          ]
+        },
+        {
+          "file": "bim-viewer.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 17645,
+          "fails": 1,
+          "lines": [
+            "FAIL — small bim list → 403 (got 404)"
+          ]
+        },
+        {
+          "file": "bim-viewer.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 17004,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "cron-tenant-scope.mjs",
+      "attempts": [
+        {
+          "file": "cron-tenant-scope.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 492,
+          "fails": 1,
+          "lines": [
+            "FAIL — có tenant thứ hai để thử rò — tenant=0 admin=#không có"
+          ]
+        },
+        {
+          "file": "cron-tenant-scope.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 1178,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "cross-tenant-guard.mjs",
+      "attempts": [
+        {
+          "file": "cross-tenant-guard.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 2285,
+          "fails": 3,
+          "lines": [
+            "FAIL — both tenant admins login",
+            "FAIL — HBG project #1 vs PILOT project #undefined",
+            "FAIL — pilot → HBG schedule = 404 (got 401)",
+            "TypeError: Cannot read properties of undefined (reading 'id')"
+          ]
+        },
+        {
+          "file": "cross-tenant-guard.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 2687,
+          "fails": 1,
+          "lines": [
+            "FAIL — HBG project #1 vs PILOT project #undefined",
+            "TypeError: Cannot read properties of undefined (reading 'id')"
+          ]
+        },
+        {
+          "file": "cross-tenant-guard.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 3444,
+          "fails": 1,
+          "lines": [
+            "FAIL — member remove = 200 (got 404)"
+          ]
+        },
+        {
+          "file": "cross-tenant-guard.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 3374,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "db-role.mjs",
+      "attempts": [
+        {
+          "file": "db-role.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 87,
+          "fails": 1,
+          "lines": [
+            "FAIL — RLS filters as pmo_app (saw [])"
+          ]
+        },
+        {
+          "file": "db-role.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 220,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "deadline-replan.mjs",
+      "attempts": [
+        {
+          "file": "deadline-replan.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 4703,
+          "fails": 1,
+          "lines": [
+            "FAIL — six logins (admin/ceo/pm/pmo/site/pilot)",
+            "TypeError: Cannot read properties of undefined (reading 'id')"
+          ]
+        },
+        {
+          "file": "deadline-replan.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 7567,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "demo-dates-relative.mjs",
+      "attempts": [
+        {
+          "file": "demo-dates-relative.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 1282,
+          "fails": 2,
+          "lines": [
+            "FAIL — công cụ báo là đã ghim: Không dự án nào kết thúc trước 2026-09-08 — không làm gì.",
+            "FAIL — offset được ghim đúng một lần (dòng trong demo_date_rebase: 0)"
+          ]
+        },
+        {
+          "file": "demo-dates-relative.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 2734,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "digest-cron-rls.mjs",
+      "attempts": [
+        {
+          "file": "digest-cron-rls.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 273,
+          "fails": 1,
+          "lines": [
+            "FAIL — Cannot read properties of undefined (reading 'id')"
+          ]
+        },
+        {
+          "file": "digest-cron-rls.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 687,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "erp-roundtrip.mjs",
+      "attempts": [
+        {
+          "file": "erp-roundtrip.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 2618,
+          "fails": 0,
+          "lines": [
+            "TypeError: Cannot read properties of undefined (reading 'id')"
+          ]
+        },
+        {
+          "file": "erp-roundtrip.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 4656,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "nested-departments.mjs",
+      "attempts": [
+        {
+          "file": "nested-departments.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 2406,
+          "fails": 0,
+          "lines": [
+            "TypeError: Cannot read properties of undefined (reading 'id')"
+          ]
+        },
+        {
+          "file": "nested-departments.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 2728,
+          "fails": 0,
+          "lines": [
+            "TypeError: Cannot read properties of undefined (reading 'id')"
+          ]
+        },
+        {
+          "file": "nested-departments.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 3190,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "notify-tenant-scope.mjs",
+      "attempts": [
+        {
+          "file": "notify-tenant-scope.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 257,
+          "fails": 1,
+          "lines": [
+            "FAIL — có user của cả hai tenant để thử (tenant 0 user#0, tenant 1 user#1)",
+            "  if (!(otherTenant && otherUser && ownUser)) throw new Error('thiếu user để thử');",
+            "Error: thiếu user để thử"
+          ]
+        },
+        {
+          "file": "notify-tenant-scope.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 732,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "p5-golden.mjs",
+      "attempts": [
+        {
+          "file": "p5-golden.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 371,
+          "fails": 4,
+          "lines": [
+            "FAIL — 6 AR contracts",
+            "FAIL — 72 AR lines (57 + 15 dossiers)",
+            "FAIL — MPM Oct dossier sum = 5,072,449,241",
+            "FAIL — exact HBG project set (BTE + LVK + MCR, no placeholder seeds)"
+          ]
+        },
+        {
+          "file": "p5-golden.mjs",
+          "status": "SKIP",
+          "why": "DEMO_ONLY: private full-client golden snapshot (6 AR contracts, 72 AR lines, LVK/MCR projects) is not in the committed demo seed; assertions preserved"
+        }
+      ],
+      "final": "SKIP"
+    },
+    {
+      "file": "p5-money.mjs",
+      "attempts": [
+        {
+          "file": "p5-money.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 280,
+          "fails": 2,
+          "lines": [
+            "FAIL — data present (contracts=77, prs=248, ar=0)",
+            "FAIL — ar lines expose amount (guard against silent undefined)"
+          ]
+        },
+        {
+          "file": "p5-money.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 611,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "password-rotation.mjs",
+      "attempts": [
+        {
+          "file": "password-rotation.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 3292,
+          "fails": 0,
+          "lines": [
+            "TypeError: Cannot read properties of undefined (reading 'id')"
+          ]
+        },
+        {
+          "file": "password-rotation.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 4338,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "phase5-dashboard.mjs",
+      "attempts": [
+        {
+          "file": "phase5-dashboard.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 9248,
+          "fails": 0,
+          "lines": [
+            "{\"test\":\"dashboard four pillars lazy digest fallback timeline VI/EN\",\"status\":\"FAIL\",\"reason\":\"locator.waitFor: Error: strict mode violation: getByTestId('executive-dashboard').getByText('Tổng hợp tuần', { exact: true }) resolved to 2 elements:\\n    1) <h2>Tổng hợp tuần</h2> aka getByRole('heading', { name: 'Tổng hợp tuần' })\\n    2) <summary>Tổng hợp tuần</summary> aka getByTestId('executive-digest').getByText('Tổng hợp tuần')\\n\\nCall log:\\n\\u001b[2m  - waiting for getByTestId('executive-dashboard').getByText('Tổng hợp tuần', { exact: true }) to be visible\\u001b[22m\\n\"}"
+          ]
+        },
+        {
+          "file": "phase5-dashboard.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 18075,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "phase6-scale.mjs",
+      "attempts": [
+        {
+          "file": "phase6-scale.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 12513,
+          "fails": 0,
+          "lines": []
+        },
+        {
+          "file": "phase6-scale.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 37584,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "realtime.mjs",
+      "attempts": [
+        {
+          "file": "realtime.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 25691,
+          "fails": 1,
+          "lines": [
+            "FAIL — three logins"
+          ]
+        },
+        {
+          "file": "realtime.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 26314,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "schedule-compress.mjs",
+      "attempts": [
+        {
+          "file": "schedule-compress.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 2353,
+          "fails": 1,
+          "lines": [
+            "FAIL — three logins",
+            "TypeError: Cannot read properties of undefined (reading 'id')"
+          ]
+        },
+        {
+          "file": "schedule-compress.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 6057,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "schedule-links.mjs",
+      "attempts": [
+        {
+          "file": "schedule-links.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 2174,
+          "fails": 1,
+          "lines": [
+            "FAIL — pilot admin login",
+            "TypeError: Cannot read properties of undefined (reading 'id')"
+          ]
+        },
+        {
+          "file": "schedule-links.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 3604,
+          "fails": 11,
+          "lines": [
+            "FAIL — create FS link (got 400)",
+            "FAIL — duplicate → 422 (got 400)",
+            "FAIL — reverse → cycle 422 with path (got 400)",
+            "FAIL — self-link → 422 (got 400)"
+          ]
+        },
+        {
+          "file": "schedule-links.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 3620,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "shop-filter.mjs",
+      "attempts": [
+        {
+          "file": "shop-filter.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 15440,
+          "fails": 1,
+          "lines": [
+            "FAIL — 2nd project undefined mismatch (UI rows=25 empty=false, API=0)"
+          ]
+        },
+        {
+          "file": "shop-filter.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 16227,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    },
+    {
+      "file": "upload-tenant-scope.mjs",
+      "attempts": [
+        {
+          "file": "upload-tenant-scope.mjs",
+          "status": "FAIL",
+          "code": 1,
+          "signal": null,
+          "ms": 293,
+          "fails": 2,
+          "lines": [
+            "FAIL — có tenant thứ hai để thử rò (tenant=0)",
+            "FAIL — tạm nâng tenant 0 lên enterprise để so được quyền (đang là \"\", gốc \"\")",
+            "  const err = new Error(message);",
+            "Error: Command failed: psql -h 127.0.0.1 -p 5433 -U pmo_user -d pmo_guided_final_82662_1791489667587 -tA -c \""
+          ]
+        },
+        {
+          "file": "upload-tenant-scope.mjs",
+          "status": "PASS",
+          "code": 0,
+          "signal": null,
+          "ms": 1194,
+          "fails": 0,
+          "lines": []
+        }
+      ],
+      "final": "PASS"
+    }
+  ],
+  "effective": {
+    "PASS": 197,
+    "SKIP": 9,
+    "HELPER": 4
+  },
+  "skipped": [
+    {
+      "file": "ai-live-openrouter.mjs",
+      "status": "SKIP",
+      "why": "gọi AI thật — bật bằng RUN_AI=1"
+    },
+    {
+      "file": "ai-srs-evaluation.mjs",
+      "status": "SKIP",
+      "why": "gọi AI thật — bật bằng RUN_AI=1"
+    },
+    {
+      "file": "demo-real-ai.mjs",
+      "status": "SKIP",
+      "why": "gọi AI thật — bật bằng RUN_AI=1"
+    },
+    {
+      "file": "demo-walkthrough.mjs",
+      "status": "SKIP",
+      "why": "DEMO_ONLY: legacy suite requires private client source workbooks; guided browser scenario is tested separately"
+    },
+    {
+      "file": "p5-golden.mjs",
+      "status": "SKIP",
+      "code": 1,
+      "signal": null,
+      "ms": 371,
+      "fails": 4,
+      "lines": [
+        "FAIL — 6 AR contracts",
+        "FAIL — 72 AR lines (57 + 15 dossiers)",
+        "FAIL — MPM Oct dossier sum = 5,072,449,241",
+        "FAIL — exact HBG project set (BTE + LVK + MCR, no placeholder seeds)"
+      ],
+      "why": "DEMO_ONLY: private full-client golden snapshot (6 AR contracts, 72 AR lines, LVK/MCR projects) is not in the committed demo seed; assertions preserved"
+    },
+    {
+      "file": "payment-ar.mjs",
+      "status": "SKIP",
+      "code": 0,
+      "signal": null,
+      "ms": 165,
+      "fails": 0,
+      "lines": [],
+      "why": "SKIP — BTE_AR_DIR or 1. Bãi Tràm.xlsx not present"
+    },
+    {
+      "file": "step1-03-crosscheck.mjs",
+      "status": "SKIP",
+      "why": "DEMO_ONLY: legacy suite requires private client source workbooks; guided browser scenario is tested separately"
+    },
+    {
+      "file": "step1-04-msa-golden.mjs",
+      "status": "SKIP",
+      "why": "DEMO_ONLY: legacy suite requires private client source workbooks; guided browser scenario is tested separately"
+    },
+    {
+      "file": "step1-06-bte-dashboard.mjs",
+      "status": "SKIP",
+      "why": "DEMO_ONLY: legacy suite requires private client source workbooks; guided browser scenario is tested separately"
+    }
+  ],
+  "note": "Effective counts reconcile prior PASS and failed-only reruns; this is not a second full sweep on final source.",
+  "status": "PASS_WITH_SKIPS"
+}

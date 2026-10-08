@@ -1,0 +1,12 @@
+{
+  "started_at": "2026-10-08T22:44:06.112Z",
+  "scope": "COMMITTED_DEMO_SEED_ON_SCRATCH_ONLY",
+  "checks": [
+    {
+      "name": "rerun3-cross-tenant-guard",
+      "status": "PASS",
+      "code": 0,
+      "ms": 3780
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "label": "phase6-eval-selector",
-  "database": "pmo_phase1_42634_1791481987996",
+  "database": "pmo_phase1_92928_1791490139835",
   "dataset": "SYNTHETIC_SCRATCH",
   "mode": "mock",
   "live_routes": [],
@@ -33,7 +33,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 15
+      "latency_ms": 10
     },
     {
       "id": "qa-eval-03",
@@ -53,7 +53,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 10
+      "latency_ms": 9
     },
     {
       "id": "qa-eval-04",
@@ -101,7 +101,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 8
+      "latency_ms": 9
     },
     {
       "id": "qa-eval-07",
@@ -115,7 +115,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 8
+      "latency_ms": 10
     },
     {
       "id": "qa-eval-08",
@@ -143,7 +143,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 7
+      "latency_ms": 8
     },
     {
       "id": "qa-eval-10",
@@ -157,7 +157,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 9
+      "latency_ms": 8
     },
     {
       "id": "qa-eval-11",
@@ -171,7 +171,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 8
+      "latency_ms": 9
     },
     {
       "id": "qa-eval-12",
@@ -199,7 +199,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 7
+      "latency_ms": 8
     },
     {
       "id": "qa-eval-14",
@@ -213,7 +213,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 8
+      "latency_ms": 7
     },
     {
       "id": "qa-eval-15",
@@ -241,7 +241,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 7
+      "latency_ms": 8
     },
     {
       "id": "qa-eval-17",
@@ -255,7 +255,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 12
+      "latency_ms": 8
     },
     {
       "id": "qa-eval-18",
@@ -269,7 +269,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 8
+      "latency_ms": 7
     },
     {
       "id": "qa-eval-19",
@@ -283,7 +283,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 8
+      "latency_ms": 7
     },
     {
       "id": "qa-eval-20",
@@ -311,7 +311,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 8
+      "latency_ms": 7
     },
     {
       "id": "qa-eval-22",
@@ -353,7 +353,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 7
+      "latency_ms": 8
     },
     {
       "id": "qa-eval-25",
@@ -367,7 +367,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 8
+      "latency_ms": 7
     },
     {
       "id": "qa-eval-26",
@@ -381,7 +381,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 8
+      "latency_ms": 9
     },
     {
       "id": "qa-eval-27",
@@ -409,7 +409,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 7
+      "latency_ms": 10
     },
     {
       "id": "qa-eval-29",
@@ -451,7 +451,7 @@
       "fallback_correct": true,
       "answer_source": "mock",
       "model": "mock-1",
-      "latency_ms": 8
+      "latency_ms": 7
     },
     {
       "id": "qa-eval-32",

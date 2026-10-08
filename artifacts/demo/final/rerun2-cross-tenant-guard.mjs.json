@@ -1,0 +1,29 @@
+[
+  {
+    "file": "bte-files.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "cross-tenant-guard.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 3444,
+    "fails": 1,
+    "lines": [
+      "FAIL — member remove = 200 (got 404)"
+    ]
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  }
+]

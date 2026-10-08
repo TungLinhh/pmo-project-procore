@@ -1,0 +1,29 @@
+[
+  {
+    "file": "bim-viewer.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 17645,
+    "fails": 1,
+    "lines": [
+      "FAIL — small bim list → 403 (got 404)"
+    ]
+  },
+  {
+    "file": "bte-files.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  }
+]

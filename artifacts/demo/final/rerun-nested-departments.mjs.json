@@ -1,0 +1,29 @@
+[
+  {
+    "file": "bte-files.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "nested-departments.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 2728,
+    "fails": 0,
+    "lines": [
+      "TypeError: Cannot read properties of undefined (reading 'id')"
+    ]
+  }
+]

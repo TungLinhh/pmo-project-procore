@@ -1,16 +1,16 @@
 {
-  "started_at": "2026-10-08T19:54:42Z",
-  "extracted_to": "/tmp/pmo-guided-zip-1791489282",
+  "started_at": "2026-10-08T22:45:33Z",
+  "extracted_to": "/tmp/pmo-guided-zip-1791499533",
   "checks": [
     {
       "name": "npm ci",
       "status": "PASS",
-      "seconds": 9.946
+      "seconds": 16.772
     },
     {
       "name": "demo setup",
       "status": "PASS",
-      "seconds": 10.408
+      "seconds": 17.001
     },
     {
       "name": "demo start /api/ready",
@@ -19,8 +19,9 @@
     {
       "name": "eight browser steps from extracted source",
       "status": "PASS",
-      "seconds": 7.087
+      "seconds": 10.12
     }
   ],
+  "archive_sha256": "747cde5c9556f6cfbe1d264ff5ebede51aea3b04a1fc43063723b42d2d4999e9",
   "status": "PASS"
 }

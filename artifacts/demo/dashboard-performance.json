@@ -1,0 +1,538 @@
+{
+  "dataset": "COMMITTED_DEMO_SNAPSHOT",
+  "definition": "cold = new server + new browser context; warm = reload same context. Page time stops at networkidle; includes its 500ms quiet window. API bytes are decoded JSON body sizes, not gzip transfer bytes.",
+  "runs": [
+    {
+      "label": "before",
+      "cache": "cold",
+      "activities": 864,
+      "ms": 1601,
+      "api_bytes": 2391073,
+      "requests": 15,
+      "rows": [
+        {
+          "path": "/api/stream/ticket",
+          "status": 200,
+          "bytes": 276,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/notifications",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/shop-drawings",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/issues",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/me/entitlements",
+          "status": 200,
+          "bytes": 373,
+          "cache": null
+        },
+        {
+          "path": "/api/material-submittals",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/auth/me",
+          "status": 200,
+          "bytes": 172,
+          "cache": null
+        },
+        {
+          "path": "/api/jobs/attention",
+          "status": 200,
+          "bytes": 3636,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/payment-requests",
+          "status": 200,
+          "bytes": 528,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/metrics",
+          "status": 200,
+          "bytes": 10011,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/control-summary",
+          "status": 200,
+          "bytes": 2374714,
+          "cache": null
+        },
+        {
+          "path": "/api/audit",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        }
+      ]
+    },
+    {
+      "label": "before",
+      "cache": "warm",
+      "activities": 864,
+      "ms": 1288,
+      "api_bytes": 2391073,
+      "requests": 15,
+      "rows": [
+        {
+          "path": "/api/stream/ticket",
+          "status": 200,
+          "bytes": 276,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/notifications",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/issues",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/shop-drawings",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/me/entitlements",
+          "status": 200,
+          "bytes": 373,
+          "cache": null
+        },
+        {
+          "path": "/api/auth/me",
+          "status": 200,
+          "bytes": 172,
+          "cache": null
+        },
+        {
+          "path": "/api/material-submittals",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/jobs/attention",
+          "status": 200,
+          "bytes": 3636,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/payment-requests",
+          "status": 200,
+          "bytes": 528,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/metrics",
+          "status": 200,
+          "bytes": 10011,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/control-summary",
+          "status": 200,
+          "bytes": 2374714,
+          "cache": null
+        },
+        {
+          "path": "/api/audit",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        }
+      ]
+    },
+    {
+      "label": "after",
+      "cache": "cold",
+      "activities": 864,
+      "ms": 1639,
+      "api_bytes": 38713,
+      "requests": 26,
+      "rows": [
+        {
+          "path": "/api/demo-info",
+          "status": 200,
+          "bytes": 41,
+          "cache": null
+        },
+        {
+          "path": "/api/stream/ticket",
+          "status": 200,
+          "bytes": 276,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/notifications",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/shop-drawings",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/issues",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/auth/me",
+          "status": 200,
+          "bytes": 172,
+          "cache": null
+        },
+        {
+          "path": "/api/stream/ticket",
+          "status": 200,
+          "bytes": 276,
+          "cache": null
+        },
+        {
+          "path": "/api/demo-info",
+          "status": 200,
+          "bytes": 41,
+          "cache": null
+        },
+        {
+          "path": "/api/material-submittals",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/me/entitlements",
+          "status": 200,
+          "bytes": 373,
+          "cache": null
+        },
+        {
+          "path": "/api/jobs/attention",
+          "status": 200,
+          "bytes": 3636,
+          "cache": null
+        },
+        {
+          "path": "/api/auth/me",
+          "status": 200,
+          "bytes": 172,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/issues",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/shop-drawings",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/payment-requests",
+          "status": 200,
+          "bytes": 528,
+          "cache": null
+        },
+        {
+          "path": "/api/me/entitlements",
+          "status": 200,
+          "bytes": 373,
+          "cache": null
+        },
+        {
+          "path": "/api/material-submittals",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/jobs/attention",
+          "status": 200,
+          "bytes": 3636,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/payment-requests",
+          "status": 200,
+          "bytes": 528,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/metrics",
+          "status": 200,
+          "bytes": 10011,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/metrics",
+          "status": 200,
+          "bytes": 10011,
+          "cache": null
+        },
+        {
+          "path": "/api/jobs/attention",
+          "status": 200,
+          "bytes": 3636,
+          "cache": null
+        },
+        {
+          "path": "/api/jobs/attention",
+          "status": 200,
+          "bytes": 3636,
+          "cache": null
+        }
+      ]
+    },
+    {
+      "label": "after",
+      "cache": "warm",
+      "activities": 864,
+      "ms": 1351,
+      "api_bytes": 38713,
+      "requests": 26,
+      "rows": [
+        {
+          "path": "/api/stream/ticket",
+          "status": 200,
+          "bytes": 276,
+          "cache": null
+        },
+        {
+          "path": "/api/demo-info",
+          "status": 200,
+          "bytes": 41,
+          "cache": null
+        },
+        {
+          "path": "/api/stream/ticket",
+          "status": 200,
+          "bytes": 276,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/notifications",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/shop-drawings",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/issues",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/auth/me",
+          "status": 200,
+          "bytes": 172,
+          "cache": null
+        },
+        {
+          "path": "/api/demo-info",
+          "status": 200,
+          "bytes": 41,
+          "cache": null
+        },
+        {
+          "path": "/api/material-submittals",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/me/entitlements",
+          "status": 200,
+          "bytes": 373,
+          "cache": null
+        },
+        {
+          "path": "/api/jobs/attention",
+          "status": 200,
+          "bytes": 3636,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/auth/me",
+          "status": 200,
+          "bytes": 172,
+          "cache": null
+        },
+        {
+          "path": "/api/shop-drawings",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/issues",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/payment-requests",
+          "status": 200,
+          "bytes": 528,
+          "cache": null
+        },
+        {
+          "path": "/api/me/entitlements",
+          "status": 200,
+          "bytes": 373,
+          "cache": null
+        },
+        {
+          "path": "/api/material-submittals",
+          "status": 200,
+          "bytes": 2,
+          "cache": null
+        },
+        {
+          "path": "/api/projects",
+          "status": 200,
+          "bytes": 451,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/metrics",
+          "status": 200,
+          "bytes": 10011,
+          "cache": null
+        },
+        {
+          "path": "/api/jobs/attention",
+          "status": 200,
+          "bytes": 3636,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/payment-requests",
+          "status": 200,
+          "bytes": 528,
+          "cache": null
+        },
+        {
+          "path": "/api/projects/1/metrics",
+          "status": 200,
+          "bytes": 10011,
+          "cache": null
+        },
+        {
+          "path": "/api/jobs/attention",
+          "status": 200,
+          "bytes": 3636,
+          "cache": null
+        },
+        {
+          "path": "/api/jobs/attention",
+          "status": 200,
+          "bytes": 3636,
+          "cache": null
+        }
+      ]
+    }
+  ]
+}

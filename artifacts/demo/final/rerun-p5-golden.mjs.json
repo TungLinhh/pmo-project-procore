@@ -1,0 +1,23 @@
+[
+  {
+    "file": "bte-files.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "p5-golden.mjs",
+    "status": "SKIP",
+    "why": "DEMO_ONLY: private full-client golden snapshot (6 AR contracts, 72 AR lines, LVK/MCR projects) is not in the committed demo seed; assertions preserved"
+  }
+]

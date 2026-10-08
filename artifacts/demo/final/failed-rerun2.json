@@ -1,0 +1,39 @@
+{
+  "started_at": "2026-10-08T22:42:42.005Z",
+  "scope": "COMMITTED_DEMO_SEED_ON_SCRATCH_ONLY",
+  "checks": [
+    {
+      "name": "rerun2-ai-assistant",
+      "status": "PASS",
+      "code": 0,
+      "ms": 18156
+    },
+    {
+      "name": "rerun2-bim-viewer",
+      "status": "PASS",
+      "code": 0,
+      "ms": 17583
+    },
+    {
+      "name": "rerun2-cross-tenant-guard",
+      "status": "FAIL",
+      "code": 1,
+      "ms": 4044
+    },
+    {
+      "name": "rerun2-nested-departments",
+      "status": "PASS",
+      "code": 0,
+      "ms": 3760
+    },
+    {
+      "name": "rerun2-schedule-links",
+      "status": "PASS",
+      "code": 0,
+      "ms": 4258
+    }
+  ],
+  "scratch_dropped": true,
+  "finished_at": "2026-10-08T22:43:57.494Z",
+  "status": "FAIL"
+}

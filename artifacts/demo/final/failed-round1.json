@@ -1,0 +1,210 @@
+[
+  {
+    "file": "realtime.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 26314,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "deadline-replan.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 7567,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "cron-tenant-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 1178,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "demo-dates-relative.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2734,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "schedule-links.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 3604,
+    "fails": 11,
+    "lines": [
+      "FAIL \u2014 create FS link (got 400)",
+      "FAIL \u2014 duplicate \u2192 422 (got 400)",
+      "FAIL \u2014 reverse \u2192 cycle 422 with path (got 400)",
+      "FAIL \u2014 self-link \u2192 422 (got 400)"
+    ]
+  },
+  {
+    "file": "phase6-scale.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 37584,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "bim-viewer.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 17645,
+    "fails": 1,
+    "lines": [
+      "FAIL \u2014 small bim list \u2192 403 (got 404)"
+    ]
+  },
+  {
+    "file": "p5-money.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 611,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "notify-tenant-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 732,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "shop-filter.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 16227,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "cross-tenant-guard.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 2687,
+    "fails": 1,
+    "lines": [
+      "FAIL \u2014 HBG project #1 vs PILOT project #undefined",
+      "TypeError: Cannot read properties of undefined (reading 'id')"
+    ]
+  },
+  {
+    "file": "nested-departments.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 2728,
+    "fails": 0,
+    "lines": [
+      "TypeError: Cannot read properties of undefined (reading 'id')"
+    ]
+  },
+  {
+    "file": "db-role.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 220,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "ai-assistant.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 18589,
+    "fails": 1,
+    "lines": [
+      "FAIL \u2014 material submittal context includes SLA/MSB fields"
+    ]
+  },
+  {
+    "file": "schedule-compress.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 6057,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "password-rotation.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 4338,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "digest-cron-rls.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 687,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "upload-tenant-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 1194,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-dashboard.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 18075,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "bim-intake.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 4310,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p5-golden.mjs",
+    "status": "SKIP",
+    "why": "DEMO_ONLY: private full-client golden snapshot (6 AR contracts, 72 AR lines, LVK/MCR projects) is not in the committed demo seed; assertions preserved"
+  },
+  {
+    "file": "erp-roundtrip.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 4656,
+    "fails": 0,
+    "lines": []
+  }
+]

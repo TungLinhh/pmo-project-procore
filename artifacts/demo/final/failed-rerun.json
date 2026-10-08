@@ -1,0 +1,141 @@
+{
+  "started_at": "2026-10-08T22:38:58.464Z",
+  "scope": "COMMITTED_DEMO_SEED_ON_SCRATCH_ONLY",
+  "checks": [
+    {
+      "name": "rerun-ai-assistant",
+      "status": "FAIL",
+      "code": 1,
+      "ms": 19293
+    },
+    {
+      "name": "rerun-bim-intake",
+      "status": "PASS",
+      "code": 0,
+      "ms": 4872
+    },
+    {
+      "name": "rerun-bim-viewer",
+      "status": "FAIL",
+      "code": 1,
+      "ms": 18253
+    },
+    {
+      "name": "rerun-cron-tenant-scope",
+      "status": "PASS",
+      "code": 0,
+      "ms": 1743
+    },
+    {
+      "name": "rerun-cross-tenant-guard",
+      "status": "FAIL",
+      "code": 1,
+      "ms": 3406
+    },
+    {
+      "name": "rerun-db-role",
+      "status": "PASS",
+      "code": 0,
+      "ms": 841
+    },
+    {
+      "name": "rerun-deadline-replan",
+      "status": "PASS",
+      "code": 0,
+      "ms": 8208
+    },
+    {
+      "name": "rerun-demo-dates-relative",
+      "status": "PASS",
+      "code": 0,
+      "ms": 3287
+    },
+    {
+      "name": "rerun-digest-cron-rls",
+      "status": "PASS",
+      "code": 0,
+      "ms": 1310
+    },
+    {
+      "name": "rerun-erp-roundtrip",
+      "status": "PASS",
+      "code": 0,
+      "ms": 5229
+    },
+    {
+      "name": "rerun-nested-departments",
+      "status": "FAIL",
+      "code": 1,
+      "ms": 3417
+    },
+    {
+      "name": "rerun-notify-tenant-scope",
+      "status": "PASS",
+      "code": 0,
+      "ms": 1329
+    },
+    {
+      "name": "rerun-p5-golden",
+      "status": "PASS",
+      "code": 0,
+      "ms": 641
+    },
+    {
+      "name": "rerun-p5-money",
+      "status": "PASS",
+      "code": 0,
+      "ms": 1226
+    },
+    {
+      "name": "rerun-password-rotation",
+      "status": "PASS",
+      "code": 0,
+      "ms": 4941
+    },
+    {
+      "name": "rerun-phase5-dashboard",
+      "status": "PASS",
+      "code": 0,
+      "ms": 18740
+    },
+    {
+      "name": "rerun-phase6-scale",
+      "status": "PASS",
+      "code": 0,
+      "ms": 38766
+    },
+    {
+      "name": "rerun-realtime",
+      "status": "PASS",
+      "code": 0,
+      "ms": 26981
+    },
+    {
+      "name": "rerun-schedule-compress",
+      "status": "PASS",
+      "code": 0,
+      "ms": 6632
+    },
+    {
+      "name": "rerun-schedule-links",
+      "status": "FAIL",
+      "code": 1,
+      "ms": 4173
+    },
+    {
+      "name": "rerun-shop-filter",
+      "status": "PASS",
+      "code": 0,
+      "ms": 16823
+    },
+    {
+      "name": "rerun-upload-tenant-scope",
+      "status": "PASS",
+      "code": 0,
+      "ms": 1804
+    }
+  ],
+  "scratch_dropped": true,
+  "finished_at": "2026-10-08T22:42:37.907Z",
+  "status": "FAIL"
+}

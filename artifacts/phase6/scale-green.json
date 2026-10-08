@@ -2,59 +2,59 @@
   "dataset": "SYNTHETIC_SCRATCH",
   "measurements": [
     {
-      "source_revision_query_ms": 209.344,
+      "source_revision_query_ms": 416.718,
       "source_revision_plan": "Unique"
     },
     {
       "project_id": 2,
       "activities": 5001,
-      "dashboard_api_ms": 938.7081999999991,
+      "dashboard_api_ms": 1668.456349,
       "dashboard_bytes": 9796
     },
     {
       "project_id": 2,
       "activities": 5001,
-      "dashboard_api_ms": 938.7081999999991,
+      "dashboard_api_ms": 1668.456349,
       "dashboard_bytes": 9796,
-      "planner_ms": 822.8974499999986,
+      "planner_ms": 1466.2116230000029,
       "planner_status": "FEASIBLE",
-      "qa_ms": 728.6857739999996,
+      "qa_ms": 2104.0416589999986,
       "qa_bytes": 1269
     },
     {
       "project_id": 3,
       "activities": 5001,
-      "dashboard_api_ms": 864.6709749999991,
+      "dashboard_api_ms": 1587.1987279999994,
       "dashboard_bytes": 9796
     },
     {
       "project_id": 3,
       "activities": 5001,
-      "dashboard_api_ms": 864.6709749999991,
+      "dashboard_api_ms": 1587.1987279999994,
       "dashboard_bytes": 9796,
-      "planner_ms": 766.3470129999987,
+      "planner_ms": 1695.5359199999984,
       "planner_status": "FEASIBLE",
-      "qa_ms": 744.8818519999986,
+      "qa_ms": 1968.1016390000004,
       "qa_bytes": 1269
     },
     {
       "project_id": 4,
       "activities": 5001,
-      "dashboard_api_ms": 803.7536050000017,
+      "dashboard_api_ms": 1627.291362,
       "dashboard_bytes": 9796
     },
     {
       "project_id": 4,
       "activities": 5001,
-      "dashboard_api_ms": 803.7536050000017,
+      "dashboard_api_ms": 1627.291362,
       "dashboard_bytes": 9796,
-      "planner_ms": 838.7499530000023,
+      "planner_ms": 1446.3542269999962,
       "planner_status": "FEASIBLE",
-      "qa_ms": 749.6270130000012,
+      "qa_ms": 1709.7477530000033,
       "qa_bytes": 1269
     },
     {
-      "dashboard_browser_ms": 1035.4232439999978
+      "dashboard_browser_ms": 1333.721771000004
     }
   ],
   "results": [

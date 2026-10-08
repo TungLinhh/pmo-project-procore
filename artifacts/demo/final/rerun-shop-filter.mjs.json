@@ -1,0 +1,27 @@
+[
+  {
+    "file": "bte-files.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "shop-filter.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 16227,
+    "fails": 0,
+    "lines": []
+  }
+]

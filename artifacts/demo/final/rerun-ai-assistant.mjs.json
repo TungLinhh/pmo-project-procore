@@ -1,0 +1,29 @@
+[
+  {
+    "file": "ai-assistant.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 18589,
+    "fails": 1,
+    "lines": [
+      "FAIL — material submittal context includes SLA/MSB fields"
+    ]
+  },
+  {
+    "file": "bte-files.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  }
+]
