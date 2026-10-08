@@ -1,0 +1,17 @@
+[
+  {
+    "test": "resume draft preserves suspended official data",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n404 !== 201\n"
+  },
+  {
+    "test": "resume audit failure rolls back lifecycle dates and release",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(draft)\n"
+  },
+  {
+    "test": "approved resume rebaseline releases hold atomically",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert(draft)\n"
+  }
+]

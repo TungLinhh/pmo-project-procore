@@ -6,9 +6,9 @@ import {readPlannerSnapshot} from './source.js';
 import {recoveryOptions} from './recovery.js';
 const error=(status,message)=>Object.assign(Error(message),{status});
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
-const sources=['project_metric_policies','activity_metric_inputs','manual_productivity_norms','kpi_targets','planner_kpi_bindings','planner_department_deadlines'];
+const sources=['project_metric_policies','activity_metric_inputs','manual_productivity_norms','kpi_targets','planner_kpi_bindings','planner_department_deadlines','project_suspensions','suspension_members','planner_resource_inputs'];
 export async function plannerFingerprint(client,projectId,tenantId){
- const extra=[];for(const table of sources)extra.push((await client.query(`SELECT to_jsonb(t) AS data FROM ${table} t WHERE project_id=$1 ORDER BY to_jsonb(t)::text`,[projectId])).rows);
+ const extra=[];for(const table of sources)extra.push((await client.query(`SELECT ${table==='project_suspensions'?"to_jsonb(t)-'resume_draft_id'":'to_jsonb(t)'} AS data FROM ${table} t WHERE project_id=$1 ${table==='project_suspensions'?"AND status<>'DRAFT'":''} ORDER BY to_jsonb(t)::text`,[projectId])).rows);
  extra.push((await client.query('SELECT to_jsonb(d) AS data FROM departments d WHERE tenant_id=$1 ORDER BY id',[tenantId])).rows);
  return hash([await proposalFingerprint(client,projectId,tenantId),extra]);
 }
@@ -50,17 +50,25 @@ export async function decideDraft(client,{id,projectId,tenantId,userId,reason,ap
  let baseline=null;
  if(approve){
   if(draft.fingerprint!==await plannerFingerprint(client,projectId,tenantId))throw error(409,'Proposal is stale; preview again before approval');
+  if(draft.request.resume_suspension_id){
+   const {suspensionFingerprint}=await import('../suspensions/service.js');
+   if(draft.result.resume_evidence_fingerprint!==await suspensionFingerprint(client,projectId,tenantId))throw error(409,'Resume evidence is stale; review again');
+   if(draft.result.resume?.status!=='FEASIBLE')throw error(422,'Resume is unavailable or infeasible');
+   const hold=(await client.query("SELECT * FROM project_suspensions WHERE id=$1 AND status='ACTIVE' AND project_id=$2 FOR UPDATE",[draft.request.resume_suspension_id,projectId])).rows[0];if(!hold)throw error(409,'Active suspension required');
+   await client.query("SELECT set_config('app.resume_suspension',$1,true)",[String(hold.id)]);
+  }
   const plan=draft.result.plan;if(plan?.status!=='FEASIBLE')throw error(422,'UNAVAILABLE or infeasible plan cannot be applied');
   if(plan.calendar.provenance==='ASSUMED'||plan.assumptions?.length)throw error(422,'Approved calendar required before applying');
   for(const a of plan.activities)await client.query('UPDATE construction_schedule_items SET plan_start_date=$1,plan_end_date=$2,plan_duration_days=$3 WHERE id=$4 AND project_id=$5',[a.after.start_date,a.after.end_date,a.after.duration_working_days,a.activity_id,projectId]);
-  await client.query('UPDATE projects SET end_date=$1 WHERE id=$2 AND tenant_id=$3',[plan.after.finish_date,projectId,tenantId]);
+  await client.query('UPDATE projects SET end_date=$1 WHERE id=$2 AND tenant_id=$3',[plan.project_finish_date||plan.after.finish_date,projectId,tenantId]);
   for(const d of plan.department_deadline_shifts.rows)await client.query(`INSERT INTO planner_department_deadlines(tenant_id,project_id,department_id,deadline,draft_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(project_id,department_id) DO UPDATE SET deadline=EXCLUDED.deadline,draft_id=EXCLUDED.draft_id`,[tenantId,projectId,d.department_id,d.after_deadline,id]);
   for(const k of draft.result.kpi_targets.filter(k=>k.status==='AVAILABLE')){
    await client.query('UPDATE kpi_targets SET effective_to=CURRENT_DATE WHERE id=$1',[k.id]);
    await client.query(`INSERT INTO kpi_targets(project_id,kpi_code,name_vi,target_value,actual_value,unit,period_start,period_end,version,effective_from,approved_by,approved_at,period_lock,notes) SELECT project_id,kpi_code,name_vi,target_value,actual_value,unit,period_start+$2::integer,period_end+$2::integer,version+1,CURRENT_DATE,$3,now(),period_lock,notes FROM kpi_targets WHERE id=$1`,[k.id,k.shift_calendar_days,userId]);
   }
+  if(draft.request.resume_suspension_id)await client.query("UPDATE project_suspensions SET status='RELEASED',released_at=now() WHERE id=$1",[draft.request.resume_suspension_id]);
   baseline=(await createBaselineVersion(client,{projectId,userId,notes:`Planner draft ${id}`})).baseline.id;
  }
  return (await client.query('UPDATE planner_drafts SET status=$1,approved_by=$2,decided_at=now(),decision_reason=$3,baseline_id=$4 WHERE id=$5 RETURNING *',[status,userId,reason||null,baseline,id])).rows[0];
 }
-export function draftSummary(row){const {result,request,...rest}=row;return {...rest,request,result:{...result,plan:result.plan?{...result.plan,activities:undefined}:null}};}
+export function draftSummary(row){const {result,request,...rest}=row;return {...rest,request,result:{...result,plan:result.plan?{...result.plan,activities:undefined}:null,resume:result.resume?{...result.resume,plan:undefined,resources:undefined,rates:result.resume.rates?{...result.resume.rates,activities:undefined,departments:undefined}:null}:undefined}};}

@@ -1,0 +1,6 @@
+[
+  {
+    "test": "overlap release retains remaining hold and blocks unsafe last release",
+    "status": "PASS"
+  }
+]

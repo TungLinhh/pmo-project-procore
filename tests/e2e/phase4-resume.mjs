@@ -1,0 +1,17 @@
+import assert from'node:assert/strict';import{writeFileSync}from'node:fs';let plan;try{({planResume:plan}=await import('../../backend/src/lib/suspensions/resume.js'));}catch{}const results=[];
+// 28 calendar days Jan 5-Feb 2 contain 20 weekdays. Each activity earned 20 pp:
+// reference = 20/20 = 1 pp/day, 5 pp/week. Remaining A=60pp and B=40pp;
+// weights 1 and 3 => project remaining=(60+3*40)/4=45pp.
+// quantities A=60,B=40; norm=2 units/worker-day; one worker yields 30 and 20 days.
+// With 20 available days: A needs ceil(60/(2*20))=2 workers, B needs 1.
+// A finishes in 15 days, B in 20; project rate=45/20=2.25 >=1.
+const fixture=()=>({projectId:1,resumeDate:'2030-01-07',availableDays:20,calendar:{status:'APPROVED',working_weekdays:[1,2,3,4,5],holidays:[],source_id:'SYNTHETIC',source_tag:'USER_ENTERED'},items:[{id:1,department_id:10,weight:1,weight_status:'APPROVED',weight_signed_by:1,remaining_pct:60,remaining_quantity:60,norm:2,resource:{status:'APPROVED',approved_by:1,current_daily_workers:1,max_daily_workers:4,remobilization_days:0,ramp_up_days:0,ramp_up_factor:1}},{id:2,department_id:20,weight:3,weight_status:'APPROVED',weight_signed_by:1,remaining_pct:40,remaining_quantity:40,norm:2,resource:{status:'APPROVED',approved_by:1,current_daily_workers:1,max_daily_workers:4,remobilization_days:0,ramp_up_days:0,ramp_up_factor:1}}],links:[],reference:{project:{status:'AVAILABLE',per_working_day:1},departments:[{scope:{id:10},status:'AVAILABLE',per_working_day:1},{scope:{id:20},status:'AVAILABLE',per_working_day:1}],activities:[{scope:{id:1},status:'AVAILABLE',per_working_day:1},{scope:{id:2},status:'AVAILABLE',per_working_day:1}]}});
+for(const[test,fn]of[
+ ['three level rate compliance and headcount arithmetic',()=>{const r=plan(fixture());assert.equal(r.status,'FEASIBLE');assert.equal(r.resources[0].required_daily_workers,2);assert.equal(r.resources[0].extra_workers,1);assert.equal(r.rates.project.required_per_working_day,2.25);assert(r.rates.activities.every(x=>x.compliant));assert(r.rates.departments.every(x=>x.compliant));assert.equal(r.rates.project.compliant,true);}],
+ ['capacity infeasible never relaxed',()=>{const f=fixture();f.items[0].resource.max_daily_workers=1;assert.equal(plan(f).status,'INFEASIBLE');}],
+ ['missing approved norm unavailable',()=>{const f=fixture();f.items[0].norm=null;assert.equal(plan(f).status,'UNAVAILABLE');}],
+ ['missing reference unavailable',()=>{const f=fixture();f.reference.project.status='UNAVAILABLE';assert.equal(plan(f).status,'UNAVAILABLE');}],
+ ['remobilization and ramp separate',()=>{const f=fixture();f.items[0].resource.remobilization_days=2;f.items[0].resource.ramp_up_days=2;f.items[0].resource.ramp_up_factor=.5;const r=plan(f);assert.equal(r.resources[0].remobilization_days,2);assert.equal(r.resources[0].ramp_up_days,2);assert.equal(r.resources[0].effective_available_days,17);}],
+ ['multi year resume dates computed with signed calendar',()=>{const r=plan(fixture());assert(r.plan.activities.every(a=>a.after.start_date>='2030-01-07'));assert.equal(r.plan.calendar.status,'APPROVED');}],
+]){try{assert(plan,'Resume engine not implemented');fn();results.push({test,status:'PASS'});}catch(e){results.push({test,status:'FAIL',reason:e.message});}}
+writeFileSync(`artifacts/phase4/resume-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(results,null,2));results.forEach(r=>console.log(JSON.stringify(r)));process.exitCode=results.some(r=>r.status==='FAIL')?1:0;

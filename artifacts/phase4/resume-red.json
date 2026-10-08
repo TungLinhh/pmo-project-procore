@@ -1,0 +1,32 @@
+[
+  {
+    "test": "three level rate compliance and headcount arithmetic",
+    "status": "FAIL",
+    "reason": "Resume engine not implemented"
+  },
+  {
+    "test": "capacity infeasible never relaxed",
+    "status": "FAIL",
+    "reason": "Resume engine not implemented"
+  },
+  {
+    "test": "missing approved norm unavailable",
+    "status": "FAIL",
+    "reason": "Resume engine not implemented"
+  },
+  {
+    "test": "missing reference unavailable",
+    "status": "FAIL",
+    "reason": "Resume engine not implemented"
+  },
+  {
+    "test": "remobilization and ramp separate",
+    "status": "FAIL",
+    "reason": "Resume engine not implemented"
+  },
+  {
+    "test": "multi year resume dates computed with signed calendar",
+    "status": "FAIL",
+    "reason": "Resume engine not implemented"
+  }
+]

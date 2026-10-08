@@ -1,0 +1,26 @@
+[
+  {
+    "test": "three level rate compliance and headcount arithmetic",
+    "status": "PASS"
+  },
+  {
+    "test": "capacity infeasible never relaxed",
+    "status": "PASS"
+  },
+  {
+    "test": "missing approved norm unavailable",
+    "status": "PASS"
+  },
+  {
+    "test": "missing reference unavailable",
+    "status": "PASS"
+  },
+  {
+    "test": "remobilization and ramp separate",
+    "status": "PASS"
+  },
+  {
+    "test": "multi year resume dates computed with signed calendar",
+    "status": "PASS"
+  }
+]
