@@ -1,5 +1,10 @@
 // English — secondary language (SRS: for partners/foreign investors).
 export default {
+  "ux.preferred_models": "Preferred free-model order",
+  "ux.preferred_note": "Catalog eligibility and access are checked at each call. Unavailable candidates are skipped; configured routes below provide additional fallbacks.",
+  "ux.additional_routes": "Additional fallback routes",
+  "ux.choose_free_model": "Choose an available free model",
+
   "ux.workers": "workers/day",
   "ux.worker_days": "worker-days",
   "ux.settings": "Settings",

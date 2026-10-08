@@ -20,6 +20,7 @@ export default function AiConfig() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [freeOnly, setFreeOnly] = useState(true);
+  const [preferred,setPreferred]=useState([]);
   const [models, setModels] = useState([]);
   const [catalogError, setCatalogError] = useState('');
   const [indexRows, setIndexRows] = useState([]);
@@ -31,7 +32,7 @@ export default function AiConfig() {
       const [c, u, index, secret] = await Promise.all([request('/ai/config'), request('/ai/usage'), request('/ai/index-status'),request('/ai/credential')]);
       setCredential(secret);
       setConfigs(c.configs || []); setCap(c.monthly_cap_usd ?? 20); setMock(!!c.mock);
-      setFreeOnly(c.free_only !== false); setUsage(u); setIndexRows(index.rows || []);
+      setFreeOnly(c.free_only !== false);setPreferred(c.preferred_free_models||[]); setUsage(u); setIndexRows(index.rows || []);
     } catch (e) { setLoadError(e.message); }
     finally { setLoading(false); }
   }
@@ -102,6 +103,7 @@ export default function AiConfig() {
         </div>
       </div>
 
+      {freeOnly&&preferred.length>0&&<section className="section" data-testid="preferred-model-order"><h2>{t('ux.preferred_models')}</h2><p style={{overflowWrap:'anywhere'}}>{preferred.join(' → ')}</p><p className="meta">{t('ux.preferred_note')}</p></section>}
       <section className="section" data-testid="ai-credential-form">
         <h2>{t('ux.key_title')}</h2><p className="meta">{t('ux.key_private')}</p>
         <p data-testid="credential-status">{t('ux.key_status')}: {credential?.configured?t(`ux.key_source.${credential.source}`):t('aic.missing')}</p>
@@ -118,7 +120,7 @@ export default function AiConfig() {
       {loading && <div className="operation-state" role="status">{t('opsui.loading')}</div>}
       {loadError && <div className="operation-state" role="alert">{t('opsui.load_failed')}: {loadError} <button className="btn-text" onClick={load}>{t('opsui.retry')}</button></div>}
       <div className="section">
-        <div className="section-title"><span>{t('aic.sec_routing')}</span>
+        <div className="section-title"><span>{t(freeOnly?'ux.additional_routes':'aic.sec_routing')}</span>
           <span>
             <button className="btn btn-secondary" onClick={() => testConn('chat')} disabled={busy || loading || !!loadError}>{t('aic.test_chat')}</button>{' '}
             <button className="btn btn-secondary" onClick={() => testConn('embed')} disabled={busy || loading || !!loadError}>{t('aic.test_embed')}</button>
@@ -157,7 +159,7 @@ export default function AiConfig() {
           </select>
           <select aria-label={t('aic.model_ph')} value={form.model} onChange={e => setForm({ ...form, model: e.target.value })}
             disabled={!!catalogError || models.length === 0} style={{ flex: 1, minWidth: 220, padding: 6 }}>
-            <option value="">{t('aic.model_ph')}</option>
+            <option value="">{t(freeOnly?'ux.choose_free_model':'aic.model_ph')}</option>
             {models.map(m => <option key={m.id} value={m.id}>{m.id}</option>)}
           </select>
           <label style={{ fontSize: 12 }}>{t('aic.lbl_priority')}<input type="number" value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })} style={{ width: 50, padding: 6 }} /></label>

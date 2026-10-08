@@ -9,6 +9,7 @@ import { requireFeature } from '../lib/entitlements.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { CHAT_PROVIDERS } from '../lib/ai/providers.js';
+import { PREFERRED_FREE_MODELS } from '../lib/ai/model-preference.js';
 import { credentialStatus } from '../lib/ai/credentials.js';
 import { enc,encConfigured } from '../lib/crypto.js';
 import { errorBody } from '../lib/error-body.js';
@@ -69,7 +70,7 @@ router.get('/config', ...ADMIN_ONLY, async (req, res) => {
     'SELECT * FROM ai_provider_configs WHERE tenant_id = ? ORDER BY purpose, priority, id'
   ).allAsync(req.user.tenant_id);
   const cap = await db.prepare('SELECT ai_monthly_cap_usd FROM tenants WHERE id = ?').getAsync(req.user.tenant_id);
-  res.json({ free_only: freeOnly(), configs: await present(rows,req.user.tenant_id), monthly_cap_usd: Number(cap?.ai_monthly_cap_usd ?? 20), mock: process.env.AI_MOCK === '1' && process.env.NODE_ENV !== 'production' });
+  res.json({ free_only: freeOnly(), preferred_free_models: freeOnly() ? PREFERRED_FREE_MODELS : [], configs: await present(rows,req.user.tenant_id), monthly_cap_usd: Number(cap?.ai_monthly_cap_usd ?? 20), mock: process.env.AI_MOCK === '1' && process.env.NODE_ENV !== 'production' });
 });
 
 // PUT /api/ai/config { configs: [{purpose, provider, model, api_key_env?, priority?, enabled?}], monthly_cap_usd? }

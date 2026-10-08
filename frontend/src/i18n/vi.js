@@ -1,5 +1,10 @@
 // Tieng Viet — ngon ngu chinh (SRS).
 export default {
+  "ux.preferred_models": "Thứ tự ưu tiên mô hình miễn phí",
+  "ux.preferred_note": "Kiểm tra catalog và quyền sử dụng ở mỗi lần gọi. Mô hình không khả dụng sẽ được bỏ qua; các tuyến cấu hình bên dưới dùng làm dự phòng tiếp theo.",
+  "ux.additional_routes": "Các tuyến dự phòng bổ sung",
+  "ux.choose_free_model": "Chọn mô hình miễn phí đang có",
+
   "ux.workers": "người/ngày",
   "ux.worker_days": "công lao động",
   "ux.settings": "Cài đặt",

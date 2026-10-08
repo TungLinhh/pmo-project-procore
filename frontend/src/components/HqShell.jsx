@@ -19,6 +19,11 @@ const MENU = [
   {to:'/hq',labelKey:'nav.control_center',icon:ICON.dashboard,end:true},
   {to:'/hq/attention',labelKey:'nav.attention',icon:ICON.calendar},
  ]},
+ {groupKey:'ux.decisions',items:[
+  {to:'/hq/assistant',labelKey:'nav.assistant',icon:ICON.search,flag:'ai-assistant'},
+  {to:'/hq/approval',labelKey:'nav.approval',icon:ICON.check},
+ ]},
+
  {groupKey:'ux.pillars',items:[
   {to:'/hq/progress',labelKey:'nav.progress',icon:ICON.progress},
   {to:'/hq/shop',labelKey:'nav.shop',icon:ICON.shop},
@@ -34,10 +39,6 @@ const MENU = [
   {to:'/hq/issues',labelKey:'nav.issues',icon:ICON.issues},
   {to:'/hq/qa',labelKey:'nav.qa',icon:ICON.eye},
   {to:'/hq/bim',labelKey:'nav.bim',icon:ICON.building,flag:'bim-library'},
- ]},
- {groupKey:'ux.decisions',items:[
-  {to:'/hq/assistant',labelKey:'nav.assistant',icon:ICON.search,flag:'ai-assistant'},
-  {to:'/hq/approval',labelKey:'nav.approval',icon:ICON.check},
  ]},
  {groupKey:'ux.data',items:[
   {to:'/hq/projects',labelKey:'nav.projects',icon:ICON.projects},
@@ -171,6 +172,7 @@ export default function HqShell() {
   }, [location.pathname, projectId]);
   const dataAtStr = dataAt ? dataAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : null;
 
+  const settingsPath=['ai-config','master-data','approval-chains','health-config','ops','security','data-security','backups'].some(path=>location.pathname.startsWith('/hq/'+path));
   return (
     <div className={`shell${rail ? ' rail' : ''}`}>
       <a className="skip-link" href="#workspace-content">{t('opsui.skip_content')}</a>
@@ -261,7 +263,7 @@ export default function HqShell() {
       <div className="shell-main">
         <div className="shell-header">
           <div className="workspace-heading"><span className="workspace-eyebrow">{t('shell.title')}</span>
-            <h2>{t(MENU.flatMap(group => group.items).find(item => item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(item.to + '/'))?.labelKey || 'shell.title')}</h2>
+            <h2>{t(MENU.flatMap(group => group.items).find(item => item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(item.to + '/'))?.labelKey || (settingsPath?'ux.settings':'shell.title'))}</h2>
           </div>
           <div className="workspace-project"><ProjectPicker value={projectId} onChange={setProjectId} allowAll={location.pathname === '/hq/assistant'} placeholder={t('opsui.project_context')} /></div>
           <div className="shell-header-right">
