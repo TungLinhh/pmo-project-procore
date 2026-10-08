@@ -1,0 +1,326 @@
+{
+  "captured_at": "2026-10-08T17:19:03.615Z",
+  "dataset": "SYNTHETIC_SCRATCH_PROMPTS",
+  "admission": "Direct serialized diagnostic; application admission deliberately excluded; paced <=10/min",
+  "results": [
+    {
+      "model": "thinkingmachines/inkling-small:free",
+      "kind": "minimal",
+      "context_length": 1048576,
+      "prompt_characters": 48,
+      "prompt_tokens_estimate": 12,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "a292cfa871796c59fea5976f44519fab245767c875fa4b4db849db23a48b6091",
+      "max_tokens": 128,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "json_mode": false,
+      "time_to_headers_ms": 558,
+      "http_status": 403,
+      "latency_ms": 559,
+      "usage": null,
+      "generation_id": null,
+      "content_characters": 0,
+      "status": "BLOCKED",
+      "error": {
+        "code": 403,
+        "message": "thinkingmachines/inkling-small:free is only available on agentic harnesses. Try plugging it into a coding agent or productivity app listed on https://openrouter.ai/apps"
+      }
+    },
+    {
+      "model": "thinkingmachines/inkling-small:free",
+      "kind": "realistic",
+      "context_length": 1048576,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "json_mode": false,
+      "time_to_headers_ms": 232,
+      "http_status": 403,
+      "latency_ms": 233,
+      "usage": null,
+      "generation_id": null,
+      "content_characters": 0,
+      "status": "BLOCKED",
+      "error": {
+        "code": 403,
+        "message": "thinkingmachines/inkling-small:free is only available on agentic harnesses. Try plugging it into a coding agent or productivity app listed on https://openrouter.ai/apps"
+      }
+    },
+    {
+      "model": "dots-studio/dots-3-note-preview:free",
+      "kind": "minimal",
+      "context_length": 512000,
+      "prompt_characters": 48,
+      "prompt_tokens_estimate": 12,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "a292cfa871796c59fea5976f44519fab245767c875fa4b4db849db23a48b6091",
+      "max_tokens": 128,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "json_mode": false,
+      "time_to_headers_ms": 3328,
+      "http_status": 200,
+      "latency_ms": 8333,
+      "usage": {
+        "prompt_tokens": 19,
+        "completion_tokens": 30,
+        "total_tokens": 49,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 24,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791479876-y44rfTdbceAWlIIqb4pe",
+      "finish_reason": "stop",
+      "content_characters": 13,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": true,
+      "minimal_value_valid": true,
+      "answer": {
+        "ok": true
+      }
+    },
+    {
+      "model": "dots-studio/dots-3-note-preview:free",
+      "kind": "realistic",
+      "context_length": 512000,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "json_mode": false,
+      "time_to_headers_ms": 3284,
+      "http_status": 200,
+      "latency_ms": 29421,
+      "usage": {
+        "prompt_tokens": 1460,
+        "completion_tokens": 2069,
+        "total_tokens": 3529,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1564,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791479885-4fGVSs6dbuW3anhihml4",
+      "finish_reason": "stop",
+      "content_characters": 1403,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": true,
+      "minimal_value_valid": null,
+      "answer": {
+        "summary": "The weekly digest summarizes key project metrics, including schedule and cost indicators, open issues, and material statuses. Some metrics, such as the cost performance index, could not be calculated due to the unavailability of actual cost data, and others rely on recorded scope completeness which is not certified. Schedule performance is behind planned progress, influenced by recorded disruptions.",
+        "claims": [
+          {
+            "metric_id": "project:2:earned_progress_pct",
+            "value": 43.75,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:planned_progress_pct",
+            "value": 63.63636363636363,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:spi",
+            "value": 0.6875,
+            "source_ids": [
+              "project:2",
+              "schedule_item:1",
+              "schedule_item:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:cpi",
+            "value": null,
+            "source_ids": [
+              "project:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:issues_open",
+            "value": 2,
+            "source_ids": [
+              "project:2",
+              "issue:1",
+              "issue:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:shop_approval_backlog",
+            "value": 2,
+            "source_ids": [
+              "project:2",
+              "shop_drawing:1",
+              "shop_drawing:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:materials_overdue",
+            "value": 1,
+            "source_ids": [
+              "project:2",
+              "material:1",
+              "material:2"
+            ]
+          },
+          {
+            "metric_id": "project:2:payment_cash_vs_progress_pp",
+            "value": -33.75,
+            "source_ids": [
+              "project:2",
+              "payment:1",
+              "payment_request:1"
+            ]
+          }
+        ],
+        "narratives": [
+          {
+            "source_id": "issue:1",
+            "text": "Synthetic rain disrupted the workfront."
+          }
+        ]
+      }
+    },
+    {
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "kind": "minimal",
+      "context_length": 65536,
+      "prompt_characters": 48,
+      "prompt_tokens_estimate": 12,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "a292cfa871796c59fea5976f44519fab245767c875fa4b4db849db23a48b6091",
+      "max_tokens": 128,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "json_mode": false,
+      "time_to_headers_ms": 771,
+      "http_status": 200,
+      "latency_ms": 1459,
+      "usage": {
+        "prompt_tokens": 27,
+        "completion_tokens": 47,
+        "total_tokens": 74,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 40,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791479914-UKW6f3s3fVgNs197JDJx",
+      "finish_reason": "stop",
+      "content_characters": 11,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": true,
+      "minimal_value_valid": true,
+      "answer": {
+        "ok": true
+      }
+    },
+    {
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "kind": "realistic",
+      "context_length": 65536,
+      "prompt_characters": 5038,
+      "prompt_tokens_estimate": 1260,
+      "token_estimate_method": "characters / 4; provider usage is authoritative",
+      "prompt_sha256": "ca8285db4f8661315d5448fb6db25771233e7b26d870dae6d88e4bdde260b38e",
+      "max_tokens": 4096,
+      "timeout_ms": 45000,
+      "reasoning": "low",
+      "json_mode": false,
+      "time_to_headers_ms": 844,
+      "http_status": 200,
+      "latency_ms": 23487,
+      "usage": {
+        "prompt_tokens": 1430,
+        "completion_tokens": 1794,
+        "total_tokens": 3224,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1299,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "generation_id": "gen-1791479920-6PTq2jN066YERCn1MPp7",
+      "finish_reason": "stop",
+      "content_characters": 1617,
+      "status": "ANSWER",
+      "error": null,
+      "json_valid": false,
+      "answer_excerpt": "```json\n{\n  \"summary\": \"Results from recorded project data.\",\n  \"claims\": [\n    {\n      \"metric_id\": \"project:2:earned_progress_pct\",\n      \"value\": 43.75,\n      \"source_ids\": [\n        \"project:2\",\n        \"schedule_item:1\",\n        \"schedule_item:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:planned_progress_pct\",\n      \"value\": 63.63636363636363,\n      \"source_ids\": [\n        \"project:2\",\n        \"schedule_item:1\",\n        \"schedule_item:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:spi\",\n      \"value\": 0.6875,\n      \"source_ids\": [\n        \"project:2\",\n        \"schedule_item:1\",\n        \"schedule_item:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:cpi\",\n      \"value\": null,\n      \"source_ids\": [\n        \"project:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:issues_open\",\n      \"value\": 2,\n      \"source_ids\": [\n        \"project:2\",\n        \"issue:1\",\n        \"issue:2\"\n      ]\n    },\n    {\n      \"metric_id\": \"project:2:shop_approval_backlog\",\n      \"val"
+    }
+  ]
+}

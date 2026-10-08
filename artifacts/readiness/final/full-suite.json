@@ -1,0 +1,1773 @@
+[
+  {
+    "file": "perf.mjs",
+    "status": "PASS",
+    "code": 0,
+    "ms": 3557,
+    "lines": []
+  },
+  {
+    "file": "ai-assistant.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 13895,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "ai-live-openrouter.mjs",
+    "status": "SKIP",
+    "why": "gọi AI thật — bật bằng RUN_AI=1"
+  },
+  {
+    "file": "ai-operations.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 279,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "ai-progress-concurrency.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 1369,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "ai-progress-proposals.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2350,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "ai-srs-evaluation.mjs",
+    "status": "SKIP",
+    "why": "gọi AI thật — bật bằng RUN_AI=1"
+  },
+  {
+    "file": "ai-transport.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 80,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "api.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5771,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "approval-chains.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 943,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "attention.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 702,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "audit-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 882,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "auth-tenant.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 270,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "backup.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3349,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "bim-intake.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3060,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "bim-viewer.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 15309,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "browser.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 7816,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "bte-files.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 35,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "concurrency.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2296,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "cpm.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 44,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "cron-tenant-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 566,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "cross-tenant-guard.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2977,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "crypto.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 669,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "daily-wizard-configure.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2875,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "dashboard-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5544,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "db-role.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 97,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "db-sql.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 67,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "deadline-replan.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5098,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "demo-dates-relative.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 1406,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "demo-real-ai.mjs",
+    "status": "SKIP",
+    "why": "gọi AI thật — bật bằng RUN_AI=1"
+  },
+  {
+    "file": "demo-walkthrough.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 74168,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "deploy-recovery.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 117,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "detect-doc-type.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 148,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "digest-cron-rls.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 326,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "directive-notify-default.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3931,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "drilldown-lineage.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3102,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "entitlements-fail-closed.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 92,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "erp-fast-webhook.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5612,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "erp-push-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 551,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "erp-roundtrip.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3315,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "field-offline.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2726,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "field-site-actions.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2694,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "file-access.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 742,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "freshdb-init.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 7648,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "frontend-transport.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 100,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "health-thresholds.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 497,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "i18n.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 636,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "ingest-happy.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 391,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "manpower-plan.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 694,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "master-data-crud.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 631,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "mfa.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 654,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "monitoring.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 289,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "nested-departments.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2619,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "notify-tenant-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 309,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "operations-ui.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 7016,
+    "fails": 0,
+    "lines": [
+      "AssertionError [ERR_ASSERTION]: hq/ai-config loads without errors"
+    ]
+  },
+  {
+    "file": "p0-01-directives-init.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 1015,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p0-02-db-url.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5318,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p0-03-wizard-auth.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2770,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p0-04-session.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 7262,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p0-05-notify.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5084,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p0-06-savefile.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2744,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p0-07-shop-contract.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2743,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p0-08-docker-context.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3933,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-01-otd.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2495,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-02-sync.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2510,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-03-notify-read.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2403,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-04-project-param.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 1995,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-05-issue-links.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2435,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-06-filters.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2886,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-07-field-wbs.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 4099,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-08-picker-ids.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3917,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-09-login-routing.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 4074,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-10-export-sync-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 4084,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-ceo-roles.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2879,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-classifier-parity.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2583,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-deadspots.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2580,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-generic-rows.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3077,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-invoices-endpoint.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2509,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-project-close.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2655,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p1-real-numbers.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2475,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p2-01-docker-build.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 44,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p2-02-test-portability.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 96,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p2-03-ci-workflows.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 37,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p2-04-ingest-failures.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 347,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p2-authz-matrix.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2989,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p2-jobs-masterdata.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2516,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p2-jwt-auth.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5249,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p2-password-auth.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2476,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p2-tenant-access.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2860,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p3-01-reject-flow.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 440,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p3-ledger.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5202,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p3-pool.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5643,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p3-sequences.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 4693,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p3-transitions.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 733,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p3-txaudit.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 4283,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p4-docker-verify.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 713,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p4-docker.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 314,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p4-storage.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 191,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p4-sync-apply.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 651,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p5-golden.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 371,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "p5-money.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 289,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "password-rotation.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3292,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "payment-ar.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 168,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "payment-bulk.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 292,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "payment-sla.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 1580,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "pdpl.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 707,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase0-controls.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 9476,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase1-live-routing.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 79,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase1-metrics.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 14548,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase2-backup-grants.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3915,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase2-dashboard.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 17349,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase2-history.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 8999,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase2-live-runner.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 51,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase2-payload.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 17145,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase2-upgrade.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 14948,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase3-drafts.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 6383,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase3-empty-departments.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 16983,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase3-engine.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 61,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase3-explain.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 125,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase3-recovery.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 62,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase3-source.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5876,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase3-ui.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 9446,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-explain.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 69,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-kpi.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 6123,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-overlap.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 6186,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-resume-approval.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 6236,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-resume.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 46,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-review.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 42,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-schema.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3891,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-suspend.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 6639,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-ui.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 9411,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-dashboard.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 9637,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-digest.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 70,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-field.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 9383,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-mapping-approval.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5970,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-mapping-ui.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 8734,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-mapping.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 75,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-pillars.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 40,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-quality-upload.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 6192,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-quality.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 39,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-cache.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 64,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-dashboard-cache.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 36,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-eval-only.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 8782,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-invalid-model-fallback.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 70,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-metric-profile.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 56,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-model-preference.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 37,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-narrative-relevance.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 68,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-operations.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 10822,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-queue.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 8333,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-scale.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 22251,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-tenant.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 7227,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "pillar-authority.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 38,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "pillar-gates.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 899,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "pillar-sim.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3611,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "pipeline-guard.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 7967,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "production-readiness.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 63,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "progress-create-issue.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2394,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "project-list-roles.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5639,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "project-report.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 869,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "qa-inspections.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5199,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "readiness-gap-export.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 34,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "readiness-model-off.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3889,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "readiness-policy-controls.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 6546,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "readiness-ux.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 19942,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "realtime.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 25779,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "reconcile-values.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5806,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "refresh-reuse.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 589,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "regression-wave5.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2042,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "retention.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 280,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "s-curves.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 686,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "schedule-compress.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3826,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "schedule-derived-status.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 406,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "schedule-links.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2725,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "schema.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 410,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "secrets-hygiene.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 159,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "shop-approval.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 570,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "shop-filter.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 15533,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "sp-ap-unknown-payment.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 331,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "sso.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 988,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step0-01-upload-status.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 36,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step0-02-stage-only.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2533,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step0-03-batch-zip.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2601,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step0-04-bulk-picker.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2461,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step0-05-classifier.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 40,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step0-06-classify-review.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2823,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step1-01-shop-golden.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 355,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step1-02-schedule-golden.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 455,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step1-03-crosscheck.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5836,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step1-04-msa-golden.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 446,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step1-05-sp-ap.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2794,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "step1-06-bte-dashboard.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 24570,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "storage-s3.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 47,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "sync-pool.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 804,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "ui-darkmode.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 36,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "upload-tenant-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 696,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "work-items-materials.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 5789,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "auth-rate-limit.mjs",
+    "status": "PASS",
+    "code": 0,
+    "ms": 2937,
+    "lines": []
+  }
+]

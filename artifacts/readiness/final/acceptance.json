@@ -1,0 +1,43 @@
+{
+  "status": "PASS_AFTER_AFFECTED_RERUN",
+  "full_suite": {
+    "PASS": 193,
+    "SKIP": 3,
+    "HELPER": 3,
+    "FAIL": 1
+  },
+  "effective_runnable_pass": 194,
+  "skipped": [
+    "ai-live-openrouter.mjs",
+    "ai-srs-evaluation.mjs",
+    "demo-real-ai.mjs"
+  ],
+  "affected_rerun": {
+    "operations-ui.mjs": "PASS with synthetic DATA_ENC_KEY configured; original no-encryption warning receipt retained"
+  },
+  "raw_gate_status": "FAIL_PRESERVED",
+  "tested_commit": "1dc81c6ec3c8493bb027737078fec3f6058bde2c",
+  "tested_source_sha256": "4d4376588b12687d795bb5a9d6d51f263a38d4d697bfc1c14e7f6c3bd566417f",
+  "delivery_commit": "5e99b7be12cd5642e2b8ad4dd1a4d9fe6f4a071e",
+  "delivery_source_sha256": "b7f8e8bb574229c72229382d79b83a385872064dbed2a3b395ed1ca1f02e2228",
+  "post_gate_source_changes": [
+    ".gitignore",
+    "backend/scripts/db-bootstrap.sh",
+    "backend/src/routes/ai.js",
+    "frontend/src/components/HqShell.jsx",
+    "frontend/src/governance/AiConfig.jsx",
+    "frontend/src/i18n/en.js",
+    "frontend/src/i18n/vi.js",
+    "scripts/package-handover.py",
+    "scripts/verify-clean-install.mjs",
+    "tests/e2e/readiness-ux.mjs"
+  ],
+  "post_gate_targeted_checks": [
+    "isolated clean-cluster install red then green, 73 migrations",
+    "readiness-ux 8/8 after visible model-priority red then green",
+    "operations-ui PASS on configured scratch",
+    "backend/frontend lint and build PASS"
+  ],
+  "notes": "Full sweep and fresh32 refer to 1dc81c6. Later setup, packaging and UI/config-metadata changes covered by targeted checks; no repeated full sweep or inference-engine claim.",
+  "core_calculation_qa_approval_unchanged": true
+}

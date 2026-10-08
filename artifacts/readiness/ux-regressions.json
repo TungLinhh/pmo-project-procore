@@ -1,0 +1,38 @@
+{
+  "dataset": "SYNTHETIC_SCRATCH",
+  "results": [
+    {
+      "id": "credential-encrypted-write-only-and-audited",
+      "status": "PASS"
+    },
+    {
+      "id": "credential-tenant-isolation-and-role-denial",
+      "status": "PASS"
+    },
+    {
+      "id": "credential-resolution-encryption-failure-and-audit-rollback",
+      "status": "PASS"
+    },
+    {
+      "id": "settings-hub-and-compact-sidebar-bilingual",
+      "status": "PASS"
+    },
+    {
+      "id": "credential-screen-never-refills-secret",
+      "status": "PASS"
+    },
+    {
+      "id": "assistant-clickable-examples-verified-table-and-fallback",
+      "status": "PASS"
+    },
+    {
+      "id": "planner-option-selection-stays-draft-and-review-can-cancel",
+      "status": "PASS"
+    },
+    {
+      "id": "planner-workflow-and-phone-layout",
+      "status": "PASS"
+    }
+  ],
+  "status": "PASS"
+}

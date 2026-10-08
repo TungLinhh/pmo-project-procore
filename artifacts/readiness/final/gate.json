@@ -1,0 +1,48 @@
+{
+  "started_at": "2026-10-08T17:43:50.893Z",
+  "checks": [
+    {
+      "name": "restore-tested-backup",
+      "status": "PASS",
+      "code": 0,
+      "ms": 15981
+    },
+    {
+      "name": "full-suite",
+      "status": "FAIL",
+      "code": 1,
+      "ms": 761853
+    },
+    {
+      "name": "schema-audit",
+      "status": "PASS",
+      "code": 0,
+      "ms": 1720
+    },
+    {
+      "name": "backend-lint",
+      "status": "PASS",
+      "code": 0,
+      "ms": 4908
+    },
+    {
+      "name": "frontend-lint",
+      "status": "PASS",
+      "code": 0,
+      "ms": 515
+    },
+    {
+      "name": "build",
+      "status": "PASS",
+      "code": 0,
+      "ms": 1793
+    }
+  ],
+  "dataset": "RESTORED_LOCAL_SNAPSHOT_NOT_CERTIFIED_FULL_CLIENT",
+  "migration_rehearsal": "  Applied 9999bg_tenant_ai_credentials.sql\n{\"ran\":1,\"skipped\":72,\"total\":73}\n",
+  "restored_copy_ready": true,
+  "scratch_dropped": true,
+  "finished_at": "2026-10-08T17:57:06.949Z",
+  "status": "FAIL",
+  "local_activation": "NOT_YET_ACTIVATED"
+}

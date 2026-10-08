@@ -1,0 +1,48 @@
+{
+  "started_at": "2026-10-08T17:22:50.300Z",
+  "checks": [
+    {
+      "name": "restore-tested-backup",
+      "status": "PASS",
+      "code": 0,
+      "ms": 11860
+    },
+    {
+      "name": "full-suite",
+      "status": "FAIL",
+      "code": 1,
+      "ms": 725889
+    },
+    {
+      "name": "schema-audit",
+      "status": "PASS",
+      "code": 0,
+      "ms": 1705
+    },
+    {
+      "name": "backend-lint",
+      "status": "PASS",
+      "code": 0,
+      "ms": 5050
+    },
+    {
+      "name": "frontend-lint",
+      "status": "PASS",
+      "code": 0,
+      "ms": 450
+    },
+    {
+      "name": "build",
+      "status": "PASS",
+      "code": 0,
+      "ms": 1865
+    }
+  ],
+  "dataset": "RESTORED_LOCAL_SNAPSHOT_NOT_CERTIFIED_FULL_CLIENT",
+  "migration_rehearsal": "{\"ran\":0,\"skipped\":72,\"total\":72}\n",
+  "restored_copy_ready": true,
+  "scratch_dropped": true,
+  "finished_at": "2026-10-08T17:35:24.642Z",
+  "status": "FAIL",
+  "local_activation": "NOT_YET_ACTIVATED"
+}

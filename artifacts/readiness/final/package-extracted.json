@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "scope": "Extracted source ZIP, fresh npm ci and npm run build",
+  "source_sha256": "b7f8e8bb574229c72229382d79b83a385872064dbed2a3b395ed1ca1f02e2228",
+  "business_database_access": false,
+  "note": "Final archive regenerated after documentation/evidence updates; application source unchanged. Vite warns about large chunks."
+}

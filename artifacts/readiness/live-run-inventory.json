@@ -1,0 +1,210 @@
+{
+  "runs": [
+    {
+      "label": "readiness-fresh-live",
+      "started_at": "2026-10-08T17:21:43.739Z",
+      "code_commit": "675b4b8112957a3c3e324306049e62f2a3a4efa5",
+      "source_sha256": "9a66f2eaedc8384b6ceb0ee1060eda94c5343589c8617a94bc862d75808355ed",
+      "dataset": "SYNTHETIC_SCRATCH",
+      "fresh_state": "artifacts/readiness/fresh-live-state.json",
+      "validated": 10,
+      "total": 32,
+      "fallbacks": 22,
+      "final_causes": {
+        "AI_TIMEOUT": 14,
+        "Live model output invalid: Unverified figure in prose": 7,
+        "Live model output invalid: $: missing required property": 1
+      },
+      "attempts": 37,
+      "rate_limited_attempts": 5,
+      "background_telemetry_calls": 26,
+      "worker_disabled": false,
+      "actual_network_attempts": 156,
+      "max_network_attempts_rolling_60_seconds": 21,
+      "prompt_character_range": [
+        1898,
+        6909
+      ],
+      "prompt_estimated_token_range": [
+        475,
+        1728
+      ],
+      "recorded_cost_usd": 0.0,
+      "models": {
+        "apodex/apodex-1.1-mini:free": {
+          "telemetry_records": 12,
+          "transport_ok": 10,
+          "validated_questions": 1,
+          "transport_ok_median_ms": 2055.5,
+          "validated_answer_median_ms": 10857,
+          "reported_input_token_range": [
+            512,
+            1448
+          ],
+          "errors": {
+            "AI_TIMEOUT": 2
+          }
+        },
+        "dots-studio/dots-3-note-preview:free": {
+          "telemetry_records": 42,
+          "transport_ok": 22,
+          "validated_questions": 2,
+          "transport_ok_median_ms": 4899.5,
+          "validated_answer_median_ms": 3441.0,
+          "reported_input_token_range": [
+            483,
+            1433
+          ],
+          "errors": {
+            "AI_TIMEOUT": 20
+          }
+        },
+        "inclusionai/ling-3.0-flash-sante:free": {
+          "telemetry_records": 62,
+          "transport_ok": 0,
+          "validated_questions": 0,
+          "transport_ok_median_ms": null,
+          "validated_answer_median_ms": null,
+          "reported_input_token_range": null,
+          "errors": {
+            "AI_MODEL_UNAVAILABLE": 62
+          }
+        },
+        "liquid/lfm-2.5-2.6b:free": {
+          "telemetry_records": 40,
+          "transport_ok": 8,
+          "validated_questions": 7,
+          "transport_ok_median_ms": 7589.0,
+          "validated_answer_median_ms": 11420,
+          "reported_input_token_range": [
+            500,
+            1401
+          ],
+          "errors": {
+            "AI_TIMEOUT": 24,
+            "AI_RATE_LIMITED": 8
+          }
+        },
+        "thinkingmachines/inkling-small:free": {
+          "telemetry_records": 62,
+          "transport_ok": 0,
+          "validated_questions": 0,
+          "transport_ok_median_ms": null,
+          "validated_answer_median_ms": null,
+          "reported_input_token_range": null,
+          "errors": {
+            "AI_PROVIDER_ERROR": 62
+          }
+        }
+      },
+      "coverage_status": "BLOCKED_INCOMPLETE_MODEL_COVERAGE",
+      "historical_results_merged": false
+    },
+    {
+      "label": "readiness-final-live",
+      "started_at": "2026-10-08T17:43:39.893Z",
+      "code_commit": "1dc81c6ec3c8493bb027737078fec3f6058bde2c",
+      "source_sha256": "4d4376588b12687d795bb5a9d6d51f263a38d4d697bfc1c14e7f6c3bd566417f",
+      "dataset": "SYNTHETIC_SCRATCH",
+      "fresh_state": "artifacts/readiness/final/fresh-live-state.json",
+      "validated": 17,
+      "total": 32,
+      "fallbacks": 15,
+      "final_causes": {
+        "Live model output invalid: $: missing required property": 2,
+        "Live model output invalid: Unverified figure in prose": 9,
+        "AI_TIMEOUT": 4
+      },
+      "attempts": 33,
+      "rate_limited_attempts": 1,
+      "background_telemetry_calls": 0,
+      "worker_disabled": true,
+      "actual_network_attempts": 132,
+      "max_network_attempts_rolling_60_seconds": 19,
+      "prompt_character_range": [
+        1898,
+        7005
+      ],
+      "prompt_estimated_token_range": [
+        475,
+        1752
+      ],
+      "recorded_cost_usd": 0.0,
+      "models": {
+        "apodex/apodex-1.1-mini:free": {
+          "telemetry_records": 15,
+          "transport_ok": 12,
+          "validated_questions": 1,
+          "transport_ok_median_ms": 1767.5,
+          "validated_answer_median_ms": 18392,
+          "reported_input_token_range": [
+            507,
+            1442
+          ],
+          "errors": {
+            "AI_TIMEOUT": 3
+          }
+        },
+        "dots-studio/dots-3-note-preview:free": {
+          "telemetry_records": 33,
+          "transport_ok": 32,
+          "validated_questions": 7,
+          "transport_ok_median_ms": 6887.0,
+          "validated_answer_median_ms": 5899,
+          "reported_input_token_range": [
+            483,
+            1930
+          ],
+          "errors": {
+            "AI_TIMEOUT": 1
+          }
+        },
+        "inclusionai/ling-3.0-flash-sante:free": {
+          "telemetry_records": 58,
+          "transport_ok": 0,
+          "validated_questions": 0,
+          "transport_ok_median_ms": null,
+          "validated_answer_median_ms": null,
+          "reported_input_token_range": null,
+          "errors": {
+            "AI_MODEL_UNAVAILABLE": 58
+          }
+        },
+        "liquid/lfm-2.5-2.6b:free": {
+          "telemetry_records": 26,
+          "transport_ok": 9,
+          "validated_questions": 9,
+          "transport_ok_median_ms": 5944,
+          "validated_answer_median_ms": 12547,
+          "reported_input_token_range": [
+            500,
+            1250
+          ],
+          "errors": {
+            "AI_PROVIDER_ERROR": 2,
+            "AI_RATE_LIMITED": 4,
+            "AI_TIMEOUT": 11
+          }
+        },
+        "thinkingmachines/inkling-small:free": {
+          "telemetry_records": 58,
+          "transport_ok": 0,
+          "validated_questions": 0,
+          "transport_ok_median_ms": null,
+          "validated_answer_median_ms": null,
+          "reported_input_token_range": null,
+          "errors": {
+            "AI_PROVIDER_ERROR": 58
+          }
+        }
+      },
+      "coverage_status": "BLOCKED_INCOMPLETE_MODEL_COVERAGE",
+      "historical_results_merged": false
+    }
+  ],
+  "historical_inventory_links": [
+    "artifacts/phase2-review/live-run-inventory.json",
+    "artifacts/phase6/live-reconciliation.json"
+  ],
+  "interpretation": "Separate fresh states; no cumulative merge. Transport success differs from artifact validation; baseline includes background queue calls, final isolates interactive responses."
+}

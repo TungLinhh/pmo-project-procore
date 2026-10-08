@@ -1,0 +1,12 @@
+{
+  "source_database": "pmo",
+  "verification_database": "pmo_restore_verify_34313_1791481430988",
+  "backup_file": "/home/vutun/pmo_project_procore/data/backups/pmo-1791481430988.dump",
+  "status": "PASS",
+  "bytes": 21596001,
+  "sha256": "e25974d9fae2bff768e8f69ff061247afc74c191a72c68f1b8d477f9e67308bf",
+  "tables": 91,
+  "restore_verified": true,
+  "scratch_dropped": true,
+  "finished_at": "2026-10-08T17:44:06.905Z"
+}

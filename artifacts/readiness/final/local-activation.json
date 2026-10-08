@@ -1,0 +1,9 @@
+{
+  "started_at": "2026-10-08T17:59:31.496Z",
+  "backup": "artifacts/readiness/final/backup.json",
+  "rehearsal": "artifacts/readiness/final/gate.json",
+  "business_writes": 0,
+  "migration": "  Applied 9999bg_tenant_ai_credentials.sql\n{\"ran\":1,\"skipped\":72,\"total\":73}\n",
+  "ready_status": 200,
+  "status": "PASS"
+}

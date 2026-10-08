@@ -1,6 +1,10 @@
 # PMO AI platform handover
 
-Status: H6 completed and deployed locally on 2026-10-08. Functional acceptance PASS. Complete live-model coverage remains BLOCKED: 29/32 cumulatively validated model answers; three timeouts return verified computed results.
+Latest readiness/delivery review: 2026-10-09 (Vietnam business date). See [READINESS_RISK_REVIEW.md](READINESS_RISK_REVIEW.md) for current evidence and limitations. Effective scratch gate: 194 runnable PASS after the affected browser rerun, with three optional live tests SKIPPED. Latest independent fresh live evaluation: **17/32 validated model answers; 15 deterministic fallbacks**, complete model coverage BLOCKED. Historical 29/32 was cumulative and is not the fresh result.
+
+Delivered source: `5e99b7be12cd5642e2b8ad4dd1a4d9fe6f4a071e`; full sweep/fresh32 tested `1dc81c6`, later setup/UI/config metadata changes received targeted tests. Local migration and restore verification passed; local smoke is recorded in `artifacts/readiness/final/local-smoke.json`. Client-data UAT, named owners, key revocation and off-machine recovery remain unconfirmed. Source ZIP and three Vietnamese documents are under `delivery/PMO_HANDOVER_2026-10-09/`; runtime secrets and private data are excluded.
+
+Earlier H6 results below are historical evidence, not a replacement for this review.
 
 ## Operations runbook
 

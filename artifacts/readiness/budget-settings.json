@@ -1,0 +1,31 @@
+{
+  "captured_at": "2026-10-08T17:25:13.778Z",
+  "local_configuration": {
+    "AI_QA_BUDGET_MS": {
+      "configured": null,
+      "effective": 20000
+    },
+    "AI_TOTAL_BUDGET_MS": {
+      "configured": null,
+      "effective": 90000
+    },
+    "AI_PROVIDER_TIMEOUT_MS": {
+      "configured": null,
+      "effective": 15000
+    },
+    "AI_REASONING_TIMEOUT_MS": {
+      "configured": null,
+      "effective": 45000
+    },
+    "AI_TENANT_REQUESTS_PER_MINUTE": {
+      "configured": null,
+      "effective": 12
+    },
+    "AI_TENANT_CONCURRENCY": {
+      "configured": null,
+      "effective": 2
+    }
+  },
+  "fresh_evaluation": "phase1 scratch environment uses inherited settings/defaults, not the local private configuration except the API key",
+  "prompt_profile": "live-prompts.jsonl contains lengths only, never prompt content or keys"
+}

@@ -2,59 +2,59 @@
   "dataset": "SYNTHETIC_SCRATCH",
   "measurements": [
     {
-      "source_revision_query_ms": 132.535,
+      "source_revision_query_ms": 209.344,
       "source_revision_plan": "Unique"
     },
     {
       "project_id": 2,
       "activities": 5001,
-      "dashboard_api_ms": 1590.12514,
-      "dashboard_bytes": 9700
+      "dashboard_api_ms": 938.7081999999991,
+      "dashboard_bytes": 9796
     },
     {
       "project_id": 2,
       "activities": 5001,
-      "dashboard_api_ms": 1590.12514,
-      "dashboard_bytes": 9700,
-      "planner_ms": 1405.8864749999993,
+      "dashboard_api_ms": 938.7081999999991,
+      "dashboard_bytes": 9796,
+      "planner_ms": 822.8974499999986,
       "planner_status": "FEASIBLE",
-      "qa_ms": 1359.9445430000014,
+      "qa_ms": 728.6857739999996,
       "qa_bytes": 1269
     },
     {
       "project_id": 3,
       "activities": 5001,
-      "dashboard_api_ms": 1631.9905749999998,
-      "dashboard_bytes": 9700
+      "dashboard_api_ms": 864.6709749999991,
+      "dashboard_bytes": 9796
     },
     {
       "project_id": 3,
       "activities": 5001,
-      "dashboard_api_ms": 1631.9905749999998,
-      "dashboard_bytes": 9700,
-      "planner_ms": 1578.3987080000006,
+      "dashboard_api_ms": 864.6709749999991,
+      "dashboard_bytes": 9796,
+      "planner_ms": 766.3470129999987,
       "planner_status": "FEASIBLE",
-      "qa_ms": 1502.626640999999,
+      "qa_ms": 744.8818519999986,
       "qa_bytes": 1269
     },
     {
       "project_id": 4,
       "activities": 5001,
-      "dashboard_api_ms": 1238.4676020000006,
-      "dashboard_bytes": 9700
+      "dashboard_api_ms": 803.7536050000017,
+      "dashboard_bytes": 9796
     },
     {
       "project_id": 4,
       "activities": 5001,
-      "dashboard_api_ms": 1238.4676020000006,
-      "dashboard_bytes": 9700,
-      "planner_ms": 1304.4712349999973,
+      "dashboard_api_ms": 803.7536050000017,
+      "dashboard_bytes": 9796,
+      "planner_ms": 838.7499530000023,
       "planner_status": "FEASIBLE",
-      "qa_ms": 1197.5006390000017,
+      "qa_ms": 749.6270130000012,
       "qa_bytes": 1269
     },
     {
-      "dashboard_browser_ms": 795.4487690000024
+      "dashboard_browser_ms": 1035.4232439999978
     }
   ],
   "results": [

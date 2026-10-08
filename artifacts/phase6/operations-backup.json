@@ -1,12 +1,12 @@
 {
-  "source_database": "pmo_p6_ops_116409_1791465805590",
-  "verification_database": "pmo_restore_verify_116437_1791465812547",
-  "backup_file": "/home/vutun/pmo_project_procore/data/backups/pmo_p6_ops_116409_1791465805590-1791465812547.dump",
+  "source_database": "pmo_p6_ops_42705_1791481996688",
+  "verification_database": "pmo_restore_verify_42725_1791482000436",
+  "backup_file": "/home/vutun/pmo_project_procore/data/backups/pmo_p6_ops_42705_1791481996688-1791482000436.dump",
   "status": "PASS",
-  "bytes": 635042,
-  "sha256": "fa6713248e5c78edab974c1c55b2d33a3d9c3ea1c1a37a5e792d01fdc53dd900",
-  "tables": 91,
+  "bytes": 639639,
+  "sha256": "c894c1af725b6713bd987a2ae706f1288b5307585b1520d8d7bd2ffb06c2b795",
+  "tables": 92,
   "restore_verified": true,
   "scratch_dropped": true,
-  "finished_at": "2026-10-08T13:23:37.803Z"
+  "finished_at": "2026-10-08T17:53:27.352Z"
 }

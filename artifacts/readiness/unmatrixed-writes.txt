@@ -1,0 +1,137 @@
+  133 route ghi không dùng ma trận quyền.
+  Theo role được mở: —=97  admin=36  ceo=28  pm=17  site=4  pmo=14  procurement=4  accounting=8  technical=4
+
+  Danh sách (file:dòng  VERB path  →  roles):
+    admin.js:24  PATCH  /users/:id                                     (không có)
+    admin.js:58  POST   /users/:id/reset-password                      (không có)
+    admin.js:99  POST   /backups/run                                   (không có)
+    admin.js:134  PUT    /sso                                           (không có)
+    admin.js:172  DELETE /sso                                           (không có)
+    admin.js:189  POST   /sso/test                                      (không có)
+    admin.js:228  POST   /dsr/:id/resolve                               (không có)
+    ai-assistant.js:48  POST   /ask                                           (không có)
+    ai-assistant.js:78  POST   /progress-proposals                            (không có)
+    ai-assistant.js:297  POST   /backfill                                      'admin', 'ceo'
+    ai-assistant.js:328  POST   /drafts/:id/approve                            (không có)
+    ai-assistant.js:381  POST   /drafts/:id/dismiss                            (không có)
+    ai.js:50  PUT    /credential                                    (không có)
+    ai.js:60  DELETE /credential                                    (không có)
+    ai.js:76  PUT    /config                                        (không có)
+    ai.js:144  POST   /test                                          (không có)
+    approval-chains.js:30  POST   /                                              'admin', 'ceo'
+    approval-chains.js:74  DELETE /:id                                           'admin', 'ceo'
+    auth.js:77  POST   /login                                         (không có)
+    auth.js:110  POST   /mfa/verify                                    (không có)
+    auth.js:139  POST   /refresh                                       (không có)
+    auth.js:146  POST   /logout                                        (không có)
+    auth.js:156  POST   /logout-all                                    (không có)
+    batch.js:58  POST   /batch                                         (không có)
+    bim.js:39  POST   /projects/:id/bim/models                       'admin', 'ceo', 'pm', 'site'
+    bim.js:155  POST   /bim/models/:id/link-zone                      'admin', 'ceo', 'pm'
+    classify.js:20  POST   /classify                                      (không có)
+    classify.js:131  POST   /:id/crosscheck                                (không có)
+    daily.js:58  POST   /projects/:id/daily-reports                    (không có)
+    daily.js:95  POST   /daily-reports/:id/manpower                    (không có)
+    daily.js:123  POST   /daily-reports/:id/photos                      (không có)
+    daily.js:210  PUT    /projects/:id/manpower-plan                    'admin', 'ceo', 'pmo'
+    data-readiness.js:8  POST   /                                              (không có)
+    data-readiness.js:9  POST   /:draftId/:decision                            (không có)
+    directives.js:39  POST   /                                              'ceo', 'admin', 'pmo'
+    erp.js:30  POST   /profiles                                      (không có)
+    erp.js:71  POST   /webhooks/test                                 (không có)
+    erp.js:85  DELETE /profiles/:id                                  (không có)
+    erp.js:178  POST   /vendors/import                                'admin', 'ceo', 'procurement', 'accounting'
+    erp.js:198  POST   /vendors/confirm                               'admin', 'ceo', 'procurement', 'accounting'
+    holidays.js:24  POST   /holidays                                      'admin', 'ceo', 'pm'
+    holidays.js:51  DELETE /holidays/:id                                  'admin', 'ceo', 'pm'
+    issues.js:85  POST   /                                              (không có)
+    jobs.js:163  POST   /escalate-tvgs                                 'admin', 'ceo'
+    jobs.js:191  POST   /overdue-digest                                'admin', 'ceo'
+    jobs.js:250  POST   /retention/run                                 'admin', 'ceo'
+    jobs.js:257  POST   /ai-sla-watch                                  'admin', 'ceo'
+    jobs.js:269  POST   /erp-push                                      'admin', 'ceo', 'accounting'
+    kpi-targets.js:19  PUT    /:id                                           (không có)
+    kpi.js:25  POST   /                                              (không có)
+    master-data.js:130  POST   /:resource                                     (không có)
+    master-data.js:182  PATCH  /departments/:id                               (không có)
+    master-data.js:246  PATCH  /:resource/:id                                 (không có)
+    master-data.js:317  DELETE /:resource/:id                                 (không có)
+    master-data.js:363  POST   /:resource/:id/restore                         (không có)
+    material-submittals.js:24  POST   /                                              (không có)
+    material-submittals.js:114  PATCH  /:id/physical-sample                           (không có)
+    material-submittals.js:150  POST   /:id/submit                                    (không có)
+    material-submittals.js:188  POST   /:id/reopen                                    (không có)
+    material-submittals.js:217  POST   /:id/reject                                    (không có)
+    material-submittals.js:253  POST   /:id/approve                                   (không có)
+    materials.js:28  POST   /:id/lifecycle                                 'admin', 'pm', 'procurement', 'site', 'accounting'
+    materials.js:82  POST   /                                              (không có)
+    me.js:61  PUT    /notification-prefs                            (không có)
+    me.js:70  PUT    /locale                                        (không có)
+    me.js:81  POST   /password                                      (không có)
+    me.js:136  POST   /mfa/setup                                     (không có)
+    me.js:146  POST   /mfa/enable                                    (không có)
+    me.js:166  POST   /mfa/disable                                   (không có)
+    notifications.js:27  POST   /:id/read                                      (không có)
+    notifications.js:33  POST   /mark-all-read                                 (không có)
+    notifications.js:39  POST   /                                              'admin', 'ceo'
+    payment.js:28  POST   /projects/:id/contracts                        (không có)
+    payment.js:68  POST   /contracts/:id/invoices                        (không có)
+    payment.js:114  POST   /invoices/:id/payment-requests                 (không có)
+    payment.js:260  PUT    /payment-requests/:id                          'admin', 'accounting', 'pm', 'pmo'
+    payment.js:328  POST   /payment-requests/:id/payments                 'admin', 'accounting'
+    payment.js:441  POST   /payment-requests/:id/retention/release        'admin', 'accounting'
+    pillar-scenarios.js:65  POST   /pillar-scenarios/:id/apply                    (không có)
+    pillar-scenarios.js:262  POST   /pillar-scenarios/:id/rollback                 (không có)
+    pillar-scenarios.js:334  POST   /projects/:id/pillar-scenarios/simulate        (không có)
+    planner-drafts.js:17  POST   /                                              (không có)
+    planner-drafts.js:24  PATCH  /:draftId/notices                              (không có)
+    planner-drafts.js:25  POST   /:draftId/explain                              (không có)
+    planner-resources.js:3  POST   /                                              (không có)
+    planner-resources.js:4  POST   /:resourceId/approve                           (không có)
+    privacy.js:47  POST   /privacy/consents                              (không có)
+    privacy.js:103  POST   /privacy/requests                              (không có)
+    privacy.js:127  PATCH  /privacy/profile                               (không có)
+    privacy.js:157  DELETE /sso                                           (không có)
+    project-history.js:6  POST   /snapshots                                     (không có)
+    project-metrics.js:39  POST   /manual-norms                                  (không có)
+    project-metrics.js:64  PUT    /metric-policy                                 (không có)
+    project-metrics.js:78  PUT    /metric-inputs                                 (không có)
+    projects.js:40  PATCH  /:id                                           'admin', 'ceo', 'pm', 'pmo'
+    projects.js:108  POST   /:id/members                                   'admin', 'ceo', 'pm'
+    projects.js:139  DELETE /:id/members/:userId                           'admin', 'ceo', 'pm'
+    projects.js:160  POST   /:id/close                                     'ceo', 'admin'
+    projects.js:190  POST   /:id/revoke-close                              'ceo', 'admin'
+    projects.js:324  POST   /:id/issues                                    (không có)
+    projects.js:353  PATCH  /:id/construction-schedule/:itemId             (không có)
+    projects.js:492  PUT    /:id/pillar-gates                              'admin', 'ceo', 'pmo'
+    projects.js:546  POST   /:id/schedule-baselines                        'admin', 'ceo', 'pm', 'pmo'
+    projects.js:611  PUT    /:id/health-thresholds                         'admin', 'ceo', 'pmo'
+    qa.js:35  POST   /projects/:id/qa-inspections                   (không có)
+    qa.js:70  PATCH  /qa-inspections/:id                            (không có)
+    schedule-compress.js:213  POST   /projects/:id/schedule-compress/preview        (không có)
+    schedule-compress.js:349  POST   /schedule-scenarios/:id/apply                  (không có)
+    schedule-compress.js:352  POST   /schedule-scenarios/:id/rollback               (không có)
+    schedule-compress.js:454  PATCH  /schedule-scenarios/:id                        (không có)
+    schedule-compress.js:535  DELETE /schedule-scenarios/:id                        (không có)
+    schedule-links.js:59  POST   /projects/:id/schedule-links                   'admin', 'ceo', 'pm', 'pmo'
+    schedule-links.js:113  DELETE /schedule-links/:id                            'admin', 'ceo', 'pm', 'pmo'
+    schedule-links.js:141  POST   /projects/:id/schedule-links/auto-chain        'admin', 'ceo', 'pm', 'pmo'
+    shop.js:33  POST   /                                              (không có)
+    shop.js:112  PATCH  /:id                                           (không có)
+    shop.js:179  POST   /:id/transition                                (không có)
+    shop.js:231  POST   /:id/as-built                                  (không có)
+    shop.js:268  POST   /:id/approve-level                             (không có)
+    sso.js:37  POST   /start                                         (không có)
+    sso.js:73  POST   /callback                                      (không có)
+    sso.js:114  POST   /mfa/verify-sso                                (không có)
+    stream.js:18  POST   /ticket                                        (không có)
+    suspensions.js:10  POST   /:suspensionId/release-covered                 (không có)
+    suspensions.js:11  POST   /:suspensionId/resume-plan                     (không có)
+    suspensions.js:12  POST   /                                              (không có)
+    sync.js:41  POST   /enqueue                                       (không có)
+    sync.js:89  POST   /resolve                                       (không có)
+    upload.js:24  POST   /                                              (không có)
+    work-items.js:66  POST   /work-items/:id/productivity                   'admin', 'pm', 'pmo', 'technical', 'site'
+    work-items.js:93  POST   /projects/:id/work-items                       'admin', 'pm', 'pmo', 'technical'
+    work-items.js:135  PATCH  /work-items/:id                                'admin', 'pm', 'pmo', 'technical'
+    work-items.js:176  POST   /work-items/:id/links                          'admin', 'pm', 'pmo', 'technical', 'procurement', 'accounting', 'site'

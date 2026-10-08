@@ -1,0 +1,548 @@
+{
+  "captured_at": "2026-10-08T17:15:19.403Z",
+  "dataset": "LOCAL_SNAPSHOT_NOT_CERTIFIED_FULL_CLIENT",
+  "business_writes": 0,
+  "projects": [
+    {
+      "project_id": 1,
+      "code": "BTE-WP4-HBC",
+      "coverage": {
+        "project_id": 1,
+        "code": "BTE-WP4-HBC",
+        "dataset_scope": "UNKNOWN",
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null
+      },
+      "counts": {
+        "activities": 864,
+        "null_duration": 161,
+        "nonpositive_duration": 0,
+        "missing_duration": 161,
+        "task_missing_duration": 161,
+        "group_missing_duration": 0,
+        "missing_work_item_mapping": 0,
+        "unknown_leaf_classification": 0,
+        "missing_weight": 864,
+        "signed_weight": 0,
+        "missing_department": 864,
+        "missing_quantity": 864,
+        "missing_unit": 864,
+        "missing_trade": 864
+      },
+      "policy": null,
+      "manual_norm_versions": 0,
+      "approved_reports": {
+        "n": 0,
+        "first": null,
+        "last": null
+      },
+      "pillar_counts": {
+        "shops": 202,
+        "materials": 203,
+        "contracts": 77,
+        "payments": 4
+      },
+      "correction_file": "data/backups/readiness/project-1-gaps.csv",
+      "correction_sha256": "747acbed449ee0c535faa732820e9c6d43289004f00f9489277d62895083e219",
+      "correction_bytes": 81278
+    },
+    {
+      "project_id": 3,
+      "code": "HBG-LVK-BCTH",
+      "coverage": {
+        "project_id": 3,
+        "code": "HBG-LVK-BCTH",
+        "dataset_scope": "UNKNOWN",
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null
+      },
+      "counts": {
+        "activities": 120,
+        "null_duration": 107,
+        "nonpositive_duration": 0,
+        "missing_duration": 107,
+        "task_missing_duration": 107,
+        "group_missing_duration": 0,
+        "missing_work_item_mapping": 0,
+        "unknown_leaf_classification": 0,
+        "missing_weight": 120,
+        "signed_weight": 0,
+        "missing_department": 120,
+        "missing_quantity": 120,
+        "missing_unit": 120,
+        "missing_trade": 120
+      },
+      "policy": null,
+      "manual_norm_versions": 0,
+      "approved_reports": {
+        "n": 0,
+        "first": null,
+        "last": null
+      },
+      "pillar_counts": {
+        "shops": 45,
+        "materials": 29,
+        "contracts": 0,
+        "payments": 0
+      },
+      "correction_file": "data/backups/readiness/project-3-gaps.csv",
+      "correction_sha256": "24953a31d7022f310e5674b8e983612b3810aa5fdfbb4178dc95f93c704615ab",
+      "correction_bytes": 14684
+    },
+    {
+      "project_id": 17,
+      "code": "HBG-MCR",
+      "coverage": {
+        "project_id": 17,
+        "code": "HBG-MCR",
+        "dataset_scope": "UNKNOWN",
+        "completeness": "UNKNOWN",
+        "certification_owner_id": null
+      },
+      "counts": {
+        "activities": 0,
+        "null_duration": 0,
+        "nonpositive_duration": 0,
+        "missing_duration": 0,
+        "task_missing_duration": 0,
+        "group_missing_duration": 0,
+        "missing_work_item_mapping": 0,
+        "unknown_leaf_classification": 0,
+        "missing_weight": 0,
+        "signed_weight": 0,
+        "missing_department": 0,
+        "missing_quantity": 0,
+        "missing_unit": 0,
+        "missing_trade": 0
+      },
+      "policy": null,
+      "manual_norm_versions": 0,
+      "approved_reports": {
+        "n": 0,
+        "first": null,
+        "last": null
+      },
+      "pillar_counts": {
+        "shops": 0,
+        "materials": 26,
+        "contracts": 0,
+        "payments": 0
+      },
+      "correction_file": "data/backups/readiness/project-17-gaps.csv",
+      "correction_sha256": "64d95c7d28b169fb515ba6d88fa549f7a92a0c0c2aed802a8e30a43b02fab7ef",
+      "correction_bytes": 108
+    }
+  ],
+  "largest_project": 1,
+  "duration_definition": "All construction_schedule_items with plan_duration_days IS NULL OR <=0; TASK/GROUP subsets reported separately. No invented leaf classification.",
+  "invariants": {
+    "departments": 8,
+    "mappings": 0,
+    "null_headcounts": {
+      "n": 28,
+      "hash": "30b374c83427f769dc440639c4aad90144bef270c55bfbee262555e9b212ee91"
+    }
+  },
+  "migrations": [
+    {
+      "filename": "0000_naive_nick_fury.sql",
+      "checksum": "2f06f60ea944705c5eb35a0711ed389e2f3d10ceb26f6d431a72582e6970f735"
+    },
+    {
+      "filename": "0001_departments_chains.sql",
+      "checksum": "b20f245e73f293f9a82ef0c2465b230880ba24603ac87f6a68e51dcd8bdae3aa"
+    },
+    {
+      "filename": "0002_sync_notes.sql",
+      "checksum": "c9519943038d85d0f7a0b827032406cfc6a3d0ab806c9f692a78475d5fd67a01"
+    },
+    {
+      "filename": "0003_file_uploads_zone.sql",
+      "checksum": "ec2ef10b3dab6494d468bd088918dfd44504dd42c6c72a99c23294bf8133f782"
+    },
+    {
+      "filename": "0004_heal_schema_drift.sql",
+      "checksum": "2302017e0d017ace8f05e54a22b00d6624f54e250bc813cdc46121174d5d62fb"
+    },
+    {
+      "filename": "0005_tenant_plans.sql",
+      "checksum": "3b49e0c50b2c29cc24ed3d8c9b6b10fc673bbed38132e2a0ac99d2a589acf0e4"
+    },
+    {
+      "filename": "0006_tenant_rls.sql",
+      "checksum": "a2de49448da8652bcdd2cf3729bd7e44bf760c9093aa6086944341a53aeacad2"
+    },
+    {
+      "filename": "0007_fix_rls_hatch.sql",
+      "checksum": "4930863d904b09f744a6aa25be96a55451529f33bf3ee34bb456c0c4f1e54839"
+    },
+    {
+      "filename": "9991_project_members.sql",
+      "checksum": "501529b555ea6ff1169c554af07c838ca28610ae3fd0b3b55dc9f0cabd187a9e"
+    },
+    {
+      "filename": "9992_auth_session.sql",
+      "checksum": "9c4e694dc157c2da9d0214bff3a833c44e684895cc36813f2b14aca9c6ca2dab"
+    },
+    {
+      "filename": "9993_auth_password.sql",
+      "checksum": "f0dc22b300c5bc0d0a4726836ef6513a97f2eb4f54a74f72df0d041c318f8c9e"
+    },
+    {
+      "filename": "9994_payment_ar.sql",
+      "checksum": "201bd8028d677b1775399d0a221dc9e92055dc1bd8f87a223a5e17c520adf514"
+    },
+    {
+      "filename": "9995_schedule_source_status.sql",
+      "checksum": "07dc3f3f57381edf993d72df92ed8cb07eb6481e029d29a15093519c12c2920f"
+    },
+    {
+      "filename": "9996_item_upload_lineage.sql",
+      "checksum": "361642cc2764145123175f224fa40e72cf47e41e40552b1f5eec49c11d100107"
+    },
+    {
+      "filename": "9997_batch_intake.sql",
+      "checksum": "191c22255b4d15fb74caf7a824f32ebde0f2e4c6aaa3fab23d863e9855e54d46"
+    },
+    {
+      "filename": "9998_align_schema_with_routes.sql",
+      "checksum": "58e6a956f9f89983373497bfaa5cdac8e29e5e96a561bdcd0365627c510a8e83"
+    },
+    {
+      "filename": "9999_add_issues_table.sql",
+      "checksum": "61345493ed3100dd096a86fac0104a2f327a73a0b72d735c37f7dfbf7517659f"
+    },
+    {
+      "filename": "9999aa_manpower_equipment.sql",
+      "checksum": "f5fc6f44156a7f0c9ea8233b3bb3b866c6e25663007ce33ffc119b02cc0e03c2"
+    },
+    {
+      "filename": "9999ab_pay_idempotency.sql",
+      "checksum": "e9d77d34826a3163ffe8ecde3dd735e2c9cac91068327382b3b68aa8a7a1f7c8"
+    },
+    {
+      "filename": "9999ac_qa_inspections.sql",
+      "checksum": "38854070813809cac0ec23da34162b275d884cd02918ba2457b036e691be82e3"
+    },
+    {
+      "filename": "9999ad_equipment_actuals.sql",
+      "checksum": "5f950996067f23f50f803fe0d4df7c528f1083cc73fa69223acf93473994dce3"
+    },
+    {
+      "filename": "9999ae_attention_digest.sql",
+      "checksum": "78900ba0bacb11d57feac42a2e4631aab8a8c7af795c20ff3a66d970f83f465c"
+    },
+    {
+      "filename": "9999af_lifecycle_tails.sql",
+      "checksum": "11128189ca66c70fd30fee57af4bd58df448ebcb1531a0c75332d5ebd94ed79d"
+    },
+    {
+      "filename": "9999ag_file_upload_owner.sql",
+      "checksum": "2181c29f443ea9ee2946d3df5050b868ad5f5834aba9c3b5800abb7e719e3410"
+    },
+    {
+      "filename": "9999ah_technical_role.sql",
+      "checksum": "b4287e6d441ef86636d3453c07d5c8af01ea5d9a782207d56750ab39cd1badd1"
+    },
+    {
+      "filename": "9999ai_official_baselines.sql",
+      "checksum": "44d28cc96dc9071817330d5789afae31322cdcabaef4a1aa417077c988367b22"
+    },
+    {
+      "filename": "9999aj_work_items.sql",
+      "checksum": "2d0a72b9b345cacfb2726e26de88fe3cd328727319e4ed4e2a04bd0b6f68c6cd"
+    },
+    {
+      "filename": "9999ak_material_lifecycle.sql",
+      "checksum": "f3ee34cce34abc30eec35e900bf1c17f0a35db4fb523655c0ea6d76074661700"
+    },
+    {
+      "filename": "9999al_baseline_scenario_fk.sql",
+      "checksum": "205bad7768075386427c55979e5ee826fe7a481f1361d43bad800f32978290fa"
+    },
+    {
+      "filename": "9999am_space_bunny_fallback.sql",
+      "checksum": "7f83a43162f94403c38410fb5759453f686ebf93f56e19e8edb34702fa417bf0"
+    },
+    {
+      "filename": "9999an_work_item_productivity.sql",
+      "checksum": "eda4f5fccd9d103289ba7ac2f31622603b7c1be347a99b5bbe3b7b251e7db119"
+    },
+    {
+      "filename": "9999ao_ai_embeddings_tenant_uq.sql",
+      "checksum": "4be65bd45a73c700f20840964d706086ae4bbd89da57e851cb7fc0b4a4ad78e9"
+    },
+    {
+      "filename": "9999ap_upsert_unique_indexes.sql",
+      "checksum": "0ce495672af55c0229febe00216ece09b8d048cd6fa044d48d25b4920d789cb4"
+    },
+    {
+      "filename": "9999aq_refresh_token_family.sql",
+      "checksum": "52453c7c7c1aa0c5fc545232e3be3a5566e554448a96886f245c989e407acef7"
+    },
+    {
+      "filename": "9999ar_refresh_family_index.sql",
+      "checksum": "239b70d1fab61e927633a9faf01b79b36ff69cd8fbefd6457917c43932295f8a"
+    },
+    {
+      "filename": "9999as_rls_hatch_helpers.sql",
+      "checksum": "517c84c96479ca446713282ea020aa0691c589fc54a859f6df314148fe583b42"
+    },
+    {
+      "filename": "9999at_generic_sheets_upload.sql",
+      "checksum": "05c64fa2b4b197f23bae4f43f7ae2a0381cc1993bf19bbe58f4de3900f14070d"
+    },
+    {
+      "filename": "9999au_submittal_revision_uq.sql",
+      "checksum": "ae3f2d2887f439ba1412ebd7b7964769521ba466a636fe0d4d5019a078b96d2d"
+    },
+    {
+      "filename": "9999av_demo_date_rebase.sql",
+      "checksum": "94351ae72eb0c4950f2bd5409a4fa999ff4611e47d2c90f87c2a161859bf4837"
+    },
+    {
+      "filename": "9999aw_ai_operations.sql",
+      "checksum": "47de9254c2627a3701a12bfa97fa2a75a37c3ca856bd456209886faab7878345"
+    },
+    {
+      "filename": "9999ax_phase0_controls.sql",
+      "checksum": "3aa2404d3aed48745b75e96565944ea7dcf394aad5fcee4c49fdfaeca19a21ee"
+    },
+    {
+      "filename": "9999ay_phase1_metrics.sql",
+      "checksum": "cb1230486f187fc44e097718f7adcb70150250ce807e63945b23911ec640242f"
+    },
+    {
+      "filename": "9999az_phase2_history.sql",
+      "checksum": "fcac1f0e5499e33ac01ac32bd1a1d83b95a0e60d6ecf6b4b78ccf83d9243f7d6"
+    },
+    {
+      "filename": "9999b_tenant_rls.sql",
+      "checksum": "a2de49448da8652bcdd2cf3729bd7e44bf760c9093aa6086944341a53aeacad2"
+    },
+    {
+      "filename": "9999ba_backup_sequences.sql",
+      "checksum": "84198897916174e2270491689636b2ec0fb201fe325e48658217c497fa46b90b"
+    },
+    {
+      "filename": "9999bb_planner_drafts.sql",
+      "checksum": "dd526b66abf779e3ea395e3cc671366aa741b68db546f317b096f3b590abf69b"
+    },
+    {
+      "filename": "9999bc_suspensions.sql",
+      "checksum": "f09c8b48e1bf848bea31e5d7cc3f3aa674ab131b07bb764560093b0d385aa3e5"
+    },
+    {
+      "filename": "9999bd_resume_resources.sql",
+      "checksum": "21b6ace1f6182c0e449b024150b4cc2d818a6d30a35816aef9717fbd3c7fc7fe"
+    },
+    {
+      "filename": "9999be_data_readiness.sql",
+      "checksum": "f950ea6ab362803e86aa7ab353c9f3c10d608fe5f796de5d9e1dacc38557d8f3"
+    },
+    {
+      "filename": "9999bf_ai_answer_jobs.sql",
+      "checksum": "e07c57c751e1cb839a4cfb6e659a47f57246fffd277d68fff069da613bdafde9"
+    },
+    {
+      "filename": "9999c_fix_rls_hatch.sql",
+      "checksum": "4930863d904b09f744a6aa25be96a55451529f33bf3ee34bb456c0c4f1e54839"
+    },
+    {
+      "filename": "9999d_schedule_links.sql",
+      "checksum": "bb4007a472990e3dd23120275ffdc3231f03d56ee884a2a86539457f836b3bdc"
+    },
+    {
+      "filename": "9999e_schedule_scenarios.sql",
+      "checksum": "de8949da8ee32b624a171c6a7929731480478c6d780c9c8b3c1ceb9cea636138"
+    },
+    {
+      "filename": "9999f_site_holidays.sql",
+      "checksum": "ec625ea7f8cee449a4cc92535e3174dc3f185285bc7e66ae083e4c750fa2622d"
+    },
+    {
+      "filename": "9999g_ai_foundation.sql",
+      "checksum": "33b1ee7eacaed11395cdd8d6b6e8811f230273b3ab4a6119e719918bbd5bb22d"
+    },
+    {
+      "filename": "9999h_app_role.sql",
+      "checksum": "bd2d6b8a44b9a17a0b1751740a3c9b1e815f73d0699e5258de500f74fc7981ad"
+    },
+    {
+      "filename": "9999i_password_flag.sql",
+      "checksum": "96bd20534cc3e43cb96f5d756d3af349c3e2f46cb94d4782c3c4494de4d9450a"
+    },
+    {
+      "filename": "9999j_erp_push.sql",
+      "checksum": "eef19be0f3ebf96e88d2add6c42fcbfae8b1f18d8a9cd18b69b051d4ec5cc0e8"
+    },
+    {
+      "filename": "9999k_nested_departments.sql",
+      "checksum": "e6d1e411497103fc7a124a53bb07078095df421810f6dc06b26fe98845787879"
+    },
+    {
+      "filename": "9999l_erp_connectors.sql",
+      "checksum": "c2f90cfed2e2924a5dd6f04c120e708777a341b2bc0811559b1818d0e3172727"
+    },
+    {
+      "filename": "9999m_erp_nullable.sql",
+      "checksum": "329fe37e3e5a3965660d4120d88912143131b9f748a41bec9c59a0bec77a6e28"
+    },
+    {
+      "filename": "9999n_openrouter_provider.sql",
+      "checksum": "d869deaa2000d3d06f2f27d616517767a336958b01a49b116d3683bb162ba2cd"
+    },
+    {
+      "filename": "9999o_embed_2048.sql",
+      "checksum": "f61cf88a4ae387108d9264c53b314966db04f6b06955669e048131ca7c146eb0"
+    },
+    {
+      "filename": "9999p_pillar_gates.sql",
+      "checksum": "d58b569bf82b9cc15ed24c94e86b1bfabff8efe173c65b8d11cb5403bd2fa555"
+    },
+    {
+      "filename": "9999q_pillar_scenarios.sql",
+      "checksum": "172afdc3ac0e307c15d2d84bd280bd6a43e0a9cb2925a177c69037dfb16a66bf"
+    },
+    {
+      "filename": "9999r_health_thresholds.sql",
+      "checksum": "dc7233d8579c5ef86dd2e953f70d585c61e0ba8a8165afec4749642ea472db2a"
+    },
+    {
+      "filename": "9999s_ctl01_scenario.sql",
+      "checksum": "285ada52229b5ce5d4cf919d6a2f858970b6254627c5acfc1041e589081bcb8d"
+    },
+    {
+      "filename": "9999t_manpower_plans.sql",
+      "checksum": "52f9e923586b9e94867d846b9a35460718cbf0eca6643efe352559d12ade6b64"
+    },
+    {
+      "filename": "9999u_mfa.sql",
+      "checksum": "5b6e53d3ec51c58fb4d1455b5ff0d498f90227cf547ff38e1f2fe52ecaa825ad"
+    },
+    {
+      "filename": "9999v_perf_indexes.sql",
+      "checksum": "38dd8626bcfd9b3a278474ebc3bf2559b92c16d962cdcf2da90869b8a6db9b45"
+    },
+    {
+      "filename": "9999w_task10_trust.sql",
+      "checksum": "2cad8bfdd6bd3d9e770b28e4946342feb5d9ae85c7ff53f97a3bd22f3c1f3393"
+    },
+    {
+      "filename": "9999x_task10_colwidth.sql",
+      "checksum": "d5cd00ae3eac386841028578272a31c9630e1c5c821d25634f0d304ebf21fc13"
+    },
+    {
+      "filename": "9999y_sched_uq_levels.sql",
+      "checksum": "4c4bffefcd4f261ca375b66a7c4024397c027208c29704496e4cf79f8027ff34"
+    },
+    {
+      "filename": "9999z_ctl02_scenario.sql",
+      "checksum": "d836e7e9203d7be7b296ae704a9fae1ef184feb2a83c72927d4fcce0ead82058"
+    }
+  ],
+  "new_table_security": [
+    {
+      "relname": "activity_metric_inputs",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "ai_answer_jobs",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "baseline_history_versions",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "data_readiness_drafts",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "manual_productivity_norms",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "planner_department_deadlines",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "planner_drafts",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "planner_kpi_bindings",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "planner_resource_inputs",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "project_history_events",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "project_history_heads",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "project_history_snapshots",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "project_metric_policies",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "project_suspensions",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "qa_answer_evidence",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    },
+    {
+      "relname": "suspension_members",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "backup_select": true
+    }
+  ],
+  "app_role": {
+    "rolsuper": false,
+    "rolbypassrls": false
+  },
+  "api_ready": 200,
+  "status": "PASS"
+}

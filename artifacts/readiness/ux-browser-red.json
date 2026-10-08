@@ -1,0 +1,21 @@
+{
+  "dataset": "SYNTHETIC_SCRATCH",
+  "results": [
+    {
+      "id": "settings-hub-and-compact-sidebar-bilingual",
+      "status": "FAIL",
+      "error": "Settings hub is available\n\n0 !== 1\n"
+    },
+    {
+      "id": "assistant-clickable-examples-verified-table-and-fallback",
+      "status": "FAIL",
+      "error": "Question examples are visible\n\n0 !== 1\n"
+    },
+    {
+      "id": "planner-workflow-and-phone-layout",
+      "status": "FAIL",
+      "error": "Planner guides the decision workflow\n\n0 !== 1\n"
+    }
+  ],
+  "status": "FAIL"
+}

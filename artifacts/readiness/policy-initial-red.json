@@ -1,0 +1,22 @@
+[
+  {
+    "name": "unsigned request cannot change policy",
+    "status": "FAIL",
+    "reason": "Expected required source fingerprint\n\n200 !== 422\n"
+  },
+  {
+    "name": "weight signatures require the same source and reason controls",
+    "status": "FAIL",
+    "reason": "null value in column \"zone_id\" of relation \"construction_schedule_items\" violates not-null constraint"
+  },
+  {
+    "name": "self-signature requires reason and records complete audit context",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n404 !== 200\n"
+  },
+  {
+    "name": "audit failure rolls back official policy",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n404 !== 200\n"
+  }
+]

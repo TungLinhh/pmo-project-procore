@@ -1,0 +1,44 @@
+{
+  "checked_at": "2026-10-08T17:14:17.640Z",
+  "authenticated": false,
+  "models": [
+    {
+      "id": "thinkingmachines/inkling-small:free",
+      "present": true,
+      "created": 1785443117,
+      "pricing": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "verified_zero": true,
+      "context_length": 1048576
+    },
+    {
+      "id": "inclusionai/ling-3.0-flash-sante:free",
+      "present": false,
+      "verified_zero": false
+    },
+    {
+      "id": "dots-studio/dots-3-note-preview:free",
+      "present": true,
+      "created": 1786680361,
+      "pricing": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "verified_zero": true,
+      "context_length": 512000
+    },
+    {
+      "id": "liquid/lfm-2.5-2.6b:free",
+      "present": true,
+      "created": 1786470519,
+      "pricing": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "verified_zero": true,
+      "context_length": 65536
+    }
+  ]
+}

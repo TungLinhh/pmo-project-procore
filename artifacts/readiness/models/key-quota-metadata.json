@@ -1,0 +1,13 @@
+{
+  "captured_at": "2026-10-08T18:03:55.232Z",
+  "endpoint": "/api/v1/key",
+  "key_values_recorded": false,
+  "http_status": 200,
+  "rate_limit": {
+    "requests": -1,
+    "interval": "10s",
+    "note": "This field is deprecated and safe to ignore."
+  },
+  "is_free_tier": false,
+  "daily_free_quota_status": "Not exposed by this metadata response"
+}

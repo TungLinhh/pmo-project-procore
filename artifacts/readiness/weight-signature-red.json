@@ -1,0 +1,7 @@
+[
+  {
+    "name": "weight signatures require the same source and reason controls",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n200 !== 422\n"
+  }
+]
