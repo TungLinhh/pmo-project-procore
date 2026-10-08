@@ -148,6 +148,7 @@ function run(file, envOverride = {}) {
     const timer = setTimeout(() => child.kill('SIGKILL'), perTestMs);
     child.on('close', (code, signal) => {
       clearTimeout(timer);
+      if(process.env.E2E_LOG_DIR){mkdirSync(process.env.E2E_LOG_DIR,{recursive:true});writeFileSync(join(process.env.E2E_LOG_DIR,file+'.log'),out);}
       if (!['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants','phase3-empty-departments','phase3-engine','phase3-recovery','phase3-source','phase3-drafts','phase3-explain','phase3-ui','phase4-schema','phase4-suspend','phase4-review','phase4-resume','phase4-resume-approval','phase4-overlap','phase4-explain','phase4-ui','phase4-kpi','phase5-mapping','phase5-mapping-approval','phase5-mapping-ui','phase5-quality','phase5-quality-upload','phase5-digest','phase5-dashboard','phase5-pillars','phase5-field','phase6-eval-only','phase6-cache','phase6-queue','phase6-scale','phase6-metric-profile','phase6-tenant','phase6-model-preference','phase6-operations'].includes(filter)) sweepStrayServers();
       const logDir = process.env.E2E_LOG_DIR || '/tmp/pmo-e2e-details';
       mkdirSync(logDir, { recursive: true });
