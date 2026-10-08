@@ -6,7 +6,7 @@ import {readPlannerSnapshot} from './source.js';
 import {recoveryOptions} from './recovery.js';
 const error=(status,message)=>Object.assign(Error(message),{status});
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
-const sources=['project_metric_policies','activity_metric_inputs','manual_productivity_norms','kpi_targets','planner_kpi_bindings','planner_department_deadlines','project_suspensions','suspension_members','planner_resource_inputs'];
+const sources=['project_metric_policies','activity_metric_inputs','manual_productivity_norms','kpi_targets','planner_kpi_bindings','planner_department_deadlines','project_suspensions','suspension_members','planner_resource_inputs','planner_recovery_certifications'];
 export async function plannerFingerprint(client,projectId,tenantId){
  const extra=[];for(const table of sources)extra.push((await client.query(`SELECT ${table==='project_suspensions'?"to_jsonb(t)-'resume_draft_id'":'to_jsonb(t)'} AS data FROM ${table} t WHERE project_id=$1 ${table==='project_suspensions'?"AND status<>'DRAFT'":''} ORDER BY to_jsonb(t)::text`,[projectId])).rows);
  extra.push((await client.query('SELECT to_jsonb(d) AS data FROM departments d WHERE tenant_id=$1 ORDER BY id',[tenantId])).rows);
@@ -46,6 +46,8 @@ export async function decideDraft(client,{id,projectId,tenantId,userId,reason,ap
  await lockPlannerSources(client,projectId);
  const draft=(await client.query('SELECT * FROM planner_drafts WHERE id=$1 AND project_id=$2 AND tenant_id=$3 FOR UPDATE',[id,projectId,tenantId])).rows[0];
  if(!draft)throw error(404,'Draft not found');
+ let set=null;
+ if(approve&&draft.decision_set_id){set=(await client.query('SELECT * FROM planner_decision_sets WHERE id=$1 AND tenant_id=$2 AND project_id=$3 FOR UPDATE',[draft.decision_set_id,tenantId,projectId])).rows[0];if(!set||set.status!=='DRAFT')throw error(409,'Decision set already decided');if(set.fingerprint!==await plannerFingerprint(client,projectId,tenantId))throw error(409,'Decision set is stale; recreate all alternatives');}
  const status=approve?'APPROVED':'REJECTED';if(draft.status===status)return draft;if(draft.status!=='DRAFT')throw error(409,'Draft already decided');
  let baseline=null;
  if(approve){
@@ -59,6 +61,7 @@ export async function decideDraft(client,{id,projectId,tenantId,userId,reason,ap
   }
   const plan=draft.result.plan;if(plan?.status!=='FEASIBLE')throw error(422,'UNAVAILABLE or infeasible plan cannot be applied');
   if(plan.calendar.provenance==='ASSUMED'||plan.assumptions?.length)throw error(422,'Approved calendar required before applying');
+  for(const change of draft.result.options?.find(o=>o.type===draft.result.option)?.link_changes||[])await client.query('UPDATE schedule_links SET link_type=$1,lag_days=$2 WHERE id=$3 AND project_id=$4',[change.after.link_type,change.after.lag_days,change.link_id,projectId]);
   for(const a of plan.activities)await client.query('UPDATE construction_schedule_items SET plan_start_date=$1,plan_end_date=$2,plan_duration_days=$3 WHERE id=$4 AND project_id=$5',[a.after.start_date,a.after.end_date,a.after.duration_working_days,a.activity_id,projectId]);
   await client.query('UPDATE projects SET end_date=$1 WHERE id=$2 AND tenant_id=$3',[plan.project_finish_date||plan.after.finish_date,projectId,tenantId]);
   for(const d of plan.department_deadline_shifts.rows)await client.query(`INSERT INTO planner_department_deadlines(tenant_id,project_id,department_id,deadline,draft_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(project_id,department_id) DO UPDATE SET deadline=EXCLUDED.deadline,draft_id=EXCLUDED.draft_id`,[tenantId,projectId,d.department_id,d.after_deadline,id]);
@@ -68,6 +71,11 @@ export async function decideDraft(client,{id,projectId,tenantId,userId,reason,ap
   }
   if(draft.request.resume_suspension_id)await client.query("UPDATE project_suspensions SET status='RELEASED',released_at=now() WHERE id=$1",[draft.request.resume_suspension_id]);
   baseline=(await createBaselineVersion(client,{projectId,userId,notes:`Planner draft ${id}`})).baseline.id;
+ }
+ if(set){
+  const skipped=(await client.query("UPDATE planner_drafts SET status='SUPERSEDED',decided_at=now(),approved_by=$1,decision_reason=$2 WHERE decision_set_id=$3 AND id<>$4 AND status='DRAFT' RETURNING id",[userId,reason,set.id,id])).rows.map(r=>r.id);
+  await client.query("UPDATE planner_decision_sets SET status='APPROVED',selected_draft_id=$1 WHERE id=$2",[id,set.id]);
+  await client.query("INSERT INTO audit_log(tenant_id,user_id,action,resource_type,resource_id,context) VALUES($1,$2,'SUPERSEDE','planner_decision_set',$3,$4)",[tenantId,userId,set.id,{selected_draft_id:id,skipped_draft_ids:skipped,reason}]);
  }
  return (await client.query('UPDATE planner_drafts SET status=$1,approved_by=$2,decided_at=now(),decision_reason=$3,baseline_id=$4 WHERE id=$5 RETURNING *',[status,userId,reason||null,baseline,id])).rows[0];
 }

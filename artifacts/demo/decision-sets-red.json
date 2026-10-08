@@ -1,0 +1,37 @@
+[
+  {
+    "name": "available alternatives only; model off ranking and notices; no official writes",
+    "status": "FAIL",
+    "error": "{\"error\":\"Not found\"}\n\n404 !== 201\n"
+  },
+  {
+    "name": "idempotency and conflict",
+    "status": "FAIL",
+    "error": "The expression evaluated to a falsy value:\n\n  assert(set)\n"
+  },
+  {
+    "name": "required self approval reason",
+    "status": "FAIL",
+    "error": "The expression evaluated to a falsy value:\n\n  assert(set)\n"
+  },
+  {
+    "name": "audit failure rolls back selected and skipped drafts",
+    "status": "FAIL",
+    "error": "The expression evaluated to a falsy value:\n\n  assert(set)\n"
+  },
+  {
+    "name": "one selected, siblings superseded and audited; second decision rejected",
+    "status": "FAIL",
+    "error": "The expression evaluated to a falsy value:\n\n  assert(set)\n"
+  },
+  {
+    "name": "stale set cannot approve any alternative",
+    "status": "FAIL",
+    "error": "Expected values to be strictly equal:\n\n404 !== 201\n"
+  },
+  {
+    "name": "RLS and backup grants",
+    "status": "FAIL",
+    "error": "relation \"planner_decision_sets\" does not exist"
+  }
+]

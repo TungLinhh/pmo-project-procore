@@ -1,0 +1,30 @@
+[
+  {
+    "name": "available alternatives only; model off ranking and notices; no official writes",
+    "status": "PASS"
+  },
+  {
+    "name": "idempotency and conflict",
+    "status": "PASS"
+  },
+  {
+    "name": "required self approval reason",
+    "status": "PASS"
+  },
+  {
+    "name": "audit failure rolls back selected and skipped drafts",
+    "status": "PASS"
+  },
+  {
+    "name": "one selected, siblings superseded and audited; second decision rejected",
+    "status": "PASS"
+  },
+  {
+    "name": "stale set cannot approve any alternative",
+    "status": "PASS"
+  },
+  {
+    "name": "RLS and backup grants",
+    "status": "PASS"
+  }
+]

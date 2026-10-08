@@ -16,5 +16,6 @@ export async function approvalContext(client, req, meta) {
   const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
   if (selfApproved && !reason) throw Object.assign(new Error('Self-approval requires a reason'), { status: 422 });
   if (reason.length > 2000) throw Object.assign(new Error('Approval reason must be at most 2000 characters'), { status: 422 });
-  return { ...meta.context, author, approver, self_approved: selfApproved, reason: reason || null };
+  const skipped = table==='planner_drafts'&&row?.decision_set_id ? (await client.query("SELECT id FROM planner_drafts WHERE decision_set_id=$1 AND id<>$2 AND status='DRAFT' ORDER BY id",[row.decision_set_id,row.id])).rows.map(r=>r.id):undefined;
+  return { ...meta.context, author, approver, self_approved: selfApproved, reason: reason || null, ...(skipped?{skipped_draft_ids:skipped,decision_set_id:row.decision_set_id}:{}) };
 }
