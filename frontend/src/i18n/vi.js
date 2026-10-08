@@ -74,7 +74,7 @@ export default {
   "ux.step.compare": "So sánh phương án",
   "ux.step.review": "Rà soát bản nháp",
   "ux.step.decision": "Quyết định & lịch sử",
-  "ux.option_choose": "Tạo bản nháp theo phương án",
+  "ux.option_choose": "Chọn phương án",
   "ux.option_selected": "Phương án đang chọn",
   "ux.cost": "Ảnh hưởng chi phí",
   "ux.workforce": "Ảnh hưởng nhân lực",
@@ -2142,4 +2142,9 @@ export default {
   "history.pillar.shop_drawings": "Bản vẽ shop",
   "history.pillar.materials": "Vật tư",
   "history.pillar.payments": "Thanh toán",
+'demo.compare.window': 'Ngày làm việc khả dụng',
+'demo.resume_resources':'Nhân lực nối lại',
+'demo.workers':'Lao động/ngày',
+'demo.remob':'Ngày huy động lại',
+'demo.ramp':'Ngày tăng công suất',
 };

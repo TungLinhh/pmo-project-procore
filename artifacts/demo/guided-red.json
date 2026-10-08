@@ -1,0 +1,23 @@
+{
+  "status": "FAIL",
+  "scope": "DEMO/SYNTHETIC ONLY",
+  "results": [
+    {
+      "name": "1 dashboard status, demo badge, action queue and SQL progress",
+      "status": "PASS"
+    },
+    {
+      "name": "2 three clickable assistant examples retain citations",
+      "status": "PASS"
+    },
+    {
+      "name": "3 rain delay creates at least three computed draft alternatives",
+      "status": "PASS"
+    },
+    {
+      "name": "scenario halted",
+      "status": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n616 !== 617\n\n    at file:///home/vutun/pmo_project_procore/tests/e2e/demo-guided.mjs:10:1595\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async test (file:///home/vutun/pmo_project_procore/tests/e2e/demo-guided.mjs:5:29)\n    at async file:///home/vutun/pmo_project_procore/tests/e2e/demo-guided.mjs:10:1"
+    }
+  ]
+}

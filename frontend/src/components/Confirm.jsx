@@ -62,6 +62,7 @@ export function ConfirmProvider({ children }) {
               {state.cancelText}
             </button>
             <button
+              data-testid="confirm-accept"
               className="btn"
               style={state.confirmStyle === 'danger' ? { background: 'var(--c-critical)', color: 'var(--c-text-inverse)' } : {}}
               disabled={state.requireReason && !reason.trim()}

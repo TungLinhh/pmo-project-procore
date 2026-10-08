@@ -74,7 +74,7 @@ export default {
   "ux.step.compare": "Compare options",
   "ux.step.review": "Review draft",
   "ux.step.decision": "Decision & history",
-  "ux.option_choose": "Draft this option",
+  "ux.option_choose": "Select alternative",
   "ux.option_selected": "Selected option",
   "ux.cost": "Cost impact",
   "ux.workforce": "Workforce impact",
@@ -2141,4 +2141,9 @@ export default {
   "history.pillar.shop_drawings": "Shop drawings",
   "history.pillar.materials": "Materials",
   "history.pillar.payments": "Payments",
+'demo.compare.window': 'Available working days',
+'demo.resume_resources':'Resume resources',
+'demo.workers':'Workers/day',
+'demo.remob':'Remobilization days',
+'demo.ramp':'Ramp-up days',
 };

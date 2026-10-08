@@ -71,6 +71,7 @@ export async function decideDraft(client,{id,projectId,tenantId,userId,reason,ap
   }
   if(draft.request.resume_suspension_id)await client.query("UPDATE project_suspensions SET status='RELEASED',released_at=now() WHERE id=$1",[draft.request.resume_suspension_id]);
   baseline=(await createBaselineVersion(client,{projectId,userId,notes:`Planner draft ${id}`})).baseline.id;
+  await client.query('UPDATE project_metric_policies SET baseline_id=$1 WHERE project_id=$2 AND tenant_id=$3 AND planned_curve_approved=true AND baseline_id IS NOT NULL',[baseline,projectId,tenantId]);
  }
  if(set){
   const skipped=(await client.query("UPDATE planner_drafts SET status='SUPERSEDED',decided_at=now(),approved_by=$1,decision_reason=$2 WHERE decision_set_id=$3 AND id<>$4 AND status='DRAFT' RETURNING id",[userId,reason,set.id,id])).rows.map(r=>r.id);
