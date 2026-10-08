@@ -1,5 +1,17 @@
 // Tieng Viet — ngon ngu chinh (SRS).
 export default {
+  "demo.dashboard_hint": "Xem việc khẩn, kiểm tra bốn trụ cột, rồi lập phương án.",
+  "demo.official_finish": "Ngày hoàn thành chính thức",
+  "demo.forecast": "Dự báo hoàn thành",
+  "demo.forecast_reason": "Chưa có mô hình dự báo được xác nhận",
+  "demo.legacy_reports": "Báo cáo chi tiết và công cụ xuất",
+  "demo.open_action": "Xử lý",
+  "demo.details": "Xem chi tiết",
+  "demo.question.weekly": "Tổng hợp tuần này",
+  "demo.question.delayed": "Hạng mục nào đang chậm?",
+  "demo.question.changes": "Điều gì thay đổi từ tuần trước?",
+  "demo.curve_basis": "Số hồ sơ/hạng mục tích lũy theo ngày ghi nhận; không thay thế tiến độ có trọng số.",
+
   "ux.preferred_models": "Thứ tự ưu tiên mô hình miễn phí",
   "ux.preferred_note": "Kiểm tra catalog và quyền sử dụng ở mỗi lần gọi. Mô hình không khả dụng sẽ được bỏ qua; các tuyến cấu hình bên dưới dùng làm dự phòng tiếp theo.",
   "ux.additional_routes": "Các tuyến dự phòng bổ sung",

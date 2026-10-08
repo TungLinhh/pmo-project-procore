@@ -27,3 +27,4 @@ H6 4aa61a05ec15e8397935ff4e8a0a757f6f357a98 PASS full sweep once then targeted 2
 2026-10-09 STEP 1 PASS: 20 sidebar routes / 40 desktop-phone screenshots inspected; review.csv; isolated seeded scratch, no application edits.
 2026-10-09 STEP 2 PASS: navigation red 0 tabs -> green; four settings tabs, legacy redirects, ordered sidebar, three scoped count badges, VI/EN/mobile.
 2026-10-09 STEP 3 PASS: decision-set seven regressions green after 404 red; resume set old-route 404 red -> three feasible rate-compliant alternatives green; atomic one-choice supersession/audit/RLS/idempotency.
+2026-10-09 STEP 4 PASS: visible-priority red -> dashboard VI/EN desktop/mobile green; visual review then four-column cards; lazy details/S-curve/timeline, legacy reports on demand.

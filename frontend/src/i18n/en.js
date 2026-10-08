@@ -1,5 +1,17 @@
 // English — secondary language (SRS: for partners/foreign investors).
 export default {
+  "demo.dashboard_hint": "Review urgent work, check four pillars, then compare plans.",
+  "demo.official_finish": "Official finish",
+  "demo.forecast": "Forecast finish",
+  "demo.forecast_reason": "A certified forecasting model is not available",
+  "demo.legacy_reports": "Detailed reports and export tools",
+  "demo.open_action": "Take action",
+  "demo.details": "View details",
+  "demo.question.weekly": "Weekly digest",
+  "demo.question.delayed": "What is delayed?",
+  "demo.question.changes": "What changed since last week?",
+  "demo.curve_basis": "Cumulative record/activity counts from recorded dates; not weighted earned progress.",
+
   "ux.preferred_models": "Preferred free-model order",
   "ux.preferred_note": "Catalog eligibility and access are checked at each call. Unavailable candidates are skipped; configured routes below provide additional fallbacks.",
   "ux.additional_routes": "Additional fallback routes",

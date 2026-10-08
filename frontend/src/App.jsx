@@ -7,7 +7,7 @@ import HqShell from './components/HqShell.jsx';
 import ToastContainer from './components/Toast.jsx';
 import { ConfirmProvider } from './components/Confirm.jsx';
 import FieldShell from './components/FieldShell.jsx';
-import ControlCenter from './hq/ControlCenter.jsx';
+import ControlCenter from './hq/GuidedDashboard.jsx';
 import ProjectOverview from './hq/ProjectOverview.jsx';
 import ProgressDetail from './hq/ProgressDetail.jsx';
 import Issues from './hq/Issues.jsx';
