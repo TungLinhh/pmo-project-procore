@@ -1,3 +1,4 @@
+import {explainPlanner} from '../lib/schedule-planner/explain.js';
 import {Router} from 'express';
 import {requireAuth} from '../lib/auth.js';
 import {checkProjectAccess} from '../lib/project-access.js';
@@ -21,6 +22,7 @@ router.post('/',async(req,res)=>{try{
  const row=await withAudit(req,{action:'CREATE',resourceType:'planner_draft',context:{project_id:projectId}},client=>insertDraft(client,{projectId,tenantId,userId:req.user.id,key,body,prepared}));
  res.status(201).json(draftSummary(row));
 }catch(e){res.status(e.status||500).json(errorBody(e));}});
+router.post('/:draftId/explain',async(req,res)=>{try{const row=await lookup(req);if(!row)return res.status(404).json({error:'Not found'});const answer=await explainPlanner({result:row.result,tenantId:req.user.tenant_id,modelOff:req.body?.model_off===true,requestId:req.id});res.json(answer);}catch(e){res.status(e.status||500).json(errorBody(e));}});
 for(const decision of ['approve','reject'])router.post(`/:draftId/${decision}`,async(req,res)=>{
  if(!evaluateProposalAuthority(req.user).allowed)return res.status(403).json({error:'CEO/Admin approval required'});
  try{const projectId=Number(req.params.id),id=Number(req.params.draftId);if(!await lookup(req))return res.status(404).json({error:'Not found'});

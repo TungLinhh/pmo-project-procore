@@ -1,0 +1,46 @@
+{
+  "at": "2026-10-08T06:04:21.269Z",
+  "dataset": "SYNTHETIC",
+  "calls": 1,
+  "status": "PASS",
+  "model": "nvidia/nemotron-3.5-lightning:free",
+  "http_status": 200,
+  "usage": {
+    "prompt_tokens": 237,
+    "completion_tokens": 141,
+    "total_tokens": 378,
+    "cost": 0,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0,
+      "upstream_inference_prompt_cost": 0,
+      "upstream_inference_completions_cost": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  },
+  "explanation": {
+    "rationale": "The plan status is FEASIBLE and the after finish date is 2026-01-10 with a 3-day working shift. The only available option is ACCEPT_DELAY.",
+    "option_ranking": [
+      "ACCEPT_DELAY"
+    ],
+    "notice_vi": "Lộ trình dự án khả thi. Ngày hoàn thành dự kiến là 2026-01-10 và ca làm việc 3 ngày liên tục.",
+    "notice_en": "Project plan is feasible. The expected completion date is 2026-01-10 with a 3-day continuous shift."
+  },
+  "answer_source": "model",
+  "fallback": false,
+  "fallback_reason": null,
+  "attempts": 1,
+  "provider": "openrouter",
+  "latency_ms": 11572,
+  "notices_sent": false
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "test": "valid",
+    "status": "FAIL",
+    "reason": "Explain module not implemented"
+  },
+  {
+    "test": "invented number rejected",
+    "status": "FAIL",
+    "reason": "Explain module not implemented"
+  },
+  {
+    "test": "bad JSON retry then fallback",
+    "status": "FAIL",
+    "reason": "Explain module not implemented"
+  },
+  {
+    "test": "timeout bounded fallback",
+    "status": "FAIL",
+    "reason": "Explain module not implemented"
+  },
+  {
+    "test": "model off no invocation",
+    "status": "FAIL",
+    "reason": "Explain module not implemented"
+  },
+  {
+    "test": "invented date rejected",
+    "status": "FAIL",
+    "reason": "Explain module not implemented"
+  }
+]

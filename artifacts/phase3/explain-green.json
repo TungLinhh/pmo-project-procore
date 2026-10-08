@@ -1,0 +1,26 @@
+[
+  {
+    "test": "valid",
+    "status": "PASS"
+  },
+  {
+    "test": "invented number rejected",
+    "status": "PASS"
+  },
+  {
+    "test": "bad JSON retry then fallback",
+    "status": "PASS"
+  },
+  {
+    "test": "timeout bounded fallback",
+    "status": "PASS"
+  },
+  {
+    "test": "model off no invocation",
+    "status": "PASS"
+  },
+  {
+    "test": "invented date rejected",
+    "status": "PASS"
+  }
+]
