@@ -6,6 +6,7 @@ import {preferFreeModels} from './model-preference.js';
 import { getDb } from '../../db/index.js';
 import { postJson, runChat, orderedEmbeddings, validateEmbeddings } from './transport.js';
 import { validateRoute } from './catalog.js';
+import { providerCredential } from './credentials.js';
 import { acquireAiSlot } from './limits.js';
 
 export const CHAT_PROVIDERS = ['openai', 'anthropic', 'google', 'openrouter'];
@@ -194,7 +195,7 @@ export async function resolveAdapters(tenantId, purpose) {
   const allowedKeys = new Set(['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GOOGLE_API_KEY', 'OPENROUTER_API_KEY', ...String(process.env.AI_ALLOWED_KEY_ENVS || '').split(',').map(s => s.trim()).filter(Boolean)]);
   for (const row of rows) {
     if (!allowedKeys.has(row.api_key_env)) continue;
-    const key = process.env[row.api_key_env];
+    const key = await providerCredential(tenantId,row.provider,row.api_key_env);
     const adapter = adapters[row.provider];
     if (!key || !adapter || (purpose === 'embed' && row.provider === 'anthropic')) continue;
     resolved.push({ provider: row.provider, model: row.model, key, adapter });

@@ -1,7 +1,6 @@
 import LoadFailure from '../components/LoadFailure.jsx';
 // AI provider config (v0.7.0 §1): switch chat/embed routing anytime, no restart.
-// Admin/CEO only (backend enforces). Keys stay in env — this screen shows only
-// presence booleans and the env var NAME. Includes usage + test-connection.
+// Admin/CEO only. Tenant keys are encrypted and write-only; environment fallback remains supported.
 import { useEffect, useState } from 'react';
 import { request } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
@@ -13,6 +12,7 @@ const DEFAULT_ENVS = { openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY',
 export default function AiConfig() {
   useLang(); // re-render table headers on VI/EN toggle
   const [configs, setConfigs] = useState([]);
+  const [credential,setCredential]=useState(null),[apiKey,setApiKey]=useState(''),[keyReason,setKeyReason]=useState(''),[keyBusy,setKeyBusy]=useState(false),[keyError,setKeyError]=useState('');
   const [cap, setCap] = useState(20);
   const [mock, setMock] = useState(false);
   const [usage, setUsage] = useState({ rows: [], spent_usd: 0, cap_usd: 20 });
@@ -28,7 +28,8 @@ export default function AiConfig() {
   async function load() {
     setLoading(true); setLoadError('');
     try {
-      const [c, u, index] = await Promise.all([request('/ai/config'), request('/ai/usage'), request('/ai/index-status')]);
+      const [c, u, index, secret] = await Promise.all([request('/ai/config'), request('/ai/usage'), request('/ai/index-status'),request('/ai/credential')]);
+      setCredential(secret);
       setConfigs(c.configs || []); setCap(c.monthly_cap_usd ?? 20); setMock(!!c.mock);
       setFreeOnly(c.free_only !== false); setUsage(u); setIndexRows(index.rows || []);
     } catch (e) { setLoadError(e.message); }
@@ -82,6 +83,13 @@ export default function AiConfig() {
     } catch (e) { toast.error(t('aic.err_test') + e.message); } finally { setBusy(false); }
   }
 
+  async function saveKey(remove=false){
+    setKeyBusy(true);setKeyError('');
+    try{const result=await request('/ai/credential',{method:remove?'DELETE':'PUT',body:remove?{reason:keyReason}:{api_key:apiKey,reason:keyReason}});setCredential(result);setApiKey('');setKeyReason('');toast.success(t('ux.key_saved'));await load();}
+    catch(e){setKeyError(e.code==='AI_KEY_ENCRYPTION_UNAVAILABLE'?t('ux.encryption_required'):t('ux.key_failed'));}
+    finally{setKeyBusy(false);}
+  }
+
   if (loadError) return <LoadFailure title={t('aic.h1')} error={loadError} retry={load} />;
   if (loading && !configs.length) return <div><h1>{t('aic.h1')}</h1><div role="status">{t('opsui.loading')}</div></div>;
   return (
@@ -89,10 +97,23 @@ export default function AiConfig() {
       <div className="page-header">
         <div>
           <h1>{t('aic.h1')}</h1>
-          <div className="meta">{t('aic.key_note')}{mock ? t('aic.suffix_mock') : ''}</div>
+          <div className="meta">{t('ux.key_note')}{mock ? t('aic.suffix_mock') : ''}</div>
           {freeOnly && <span className="ai-source-label">{t('opsui.free_only')}</span>}
         </div>
       </div>
+
+      <section className="section" data-testid="ai-credential-form">
+        <h2>{t('ux.key_title')}</h2><p className="meta">{t('ux.key_private')}</p>
+        <p data-testid="credential-status">{t('ux.key_status')}: {credential?.configured?t(`ux.key_source.${credential.source}`):t('aic.missing')}</p>
+        {!credential?.encryption_ready&&<p role="alert">{t('ux.encryption_required')}</p>}
+        {keyError&&<p role="alert">{keyError}</p>}
+        <form onSubmit={e=>{e.preventDefault();saveKey();}} className="credential-fields">
+          <label>{t('ux.api_key')}<input data-testid="ai-api-key" type="password" autoComplete="new-password" spellCheck={false} value={apiKey} maxLength={250} onChange={e=>setApiKey(e.target.value)} /></label>
+          <label>{t('ux.change_reason')}<input data-testid="ai-key-reason" value={keyReason} maxLength={1000} onChange={e=>setKeyReason(e.target.value)} /></label>
+          <button className="btn" data-testid="ai-key-save" disabled={keyBusy||!credential?.encryption_ready||!apiKey.trim()||!keyReason.trim()}>{t('ux.key_save')}</button>
+          {credential?.source==='tenant'&&<button type="button" className="btn btn-secondary" disabled={keyBusy||!keyReason.trim()} onClick={()=>saveKey(true)}>{t('ux.key_remove')}</button>}
+        </form>
+      </section>
 
       {loading && <div className="operation-state" role="status">{t('opsui.loading')}</div>}
       {loadError && <div className="operation-state" role="alert">{t('opsui.load_failed')}: {loadError} <button className="btn-text" onClick={load}>{t('opsui.retry')}</button></div>}

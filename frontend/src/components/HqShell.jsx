@@ -7,6 +7,7 @@ import { ICON } from '../icons.jsx';
 import BellDropdown from './BellDropdown.jsx';
 import '../styles/hq.css';
 import '../styles/operations.css';
+import { ROLE_HIDE } from './navigation-access.js';
 import ProjectPicker from './ProjectPicker.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 
@@ -14,64 +15,44 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Mỗi mục một icon riêng biệt: trùng icon khiến rail mode (chỉ còn icon) rất dễ
 // nhầm — ví dụ 4 mục dùng chung `settings` và 3 mục dùng chung `check`.
 const MENU = [
-  { groupKey: 'nav.group_overview', items: [
-    { to: '/hq', labelKey: 'nav.control_center', icon: ICON.dashboard, end: true },
-    { to: '/hq/attention', labelKey: 'nav.attention', icon: ICON.calendar },
-  ]},
-  { groupKey: 'nav.group_business', items: [
-    { to: '/hq/projects', labelKey: 'nav.projects', icon: ICON.projects },
-    { to: '/hq/data-readiness', labelKey: 'readiness.title', icon: ICON.calendar },
-    { to: '/hq/suspensions', labelKey: 'susp.title', icon: ICON.calendar },
-    { to: '/hq/plan-change', labelKey: 'planner.title', icon: ICON.calendar },
-    { to: '/hq/progress', labelKey: 'nav.progress', icon: ICON.progress },
-    { to: '/hq/shop', labelKey: 'nav.shop', icon: ICON.shop },
-    { to: '/hq/materials', labelKey: 'nav.materials', icon: ICON.materials },
-    { to: '/hq/manpower', labelKey: 'nav.manpower', icon: ICON.manpower },
-    { to: '/hq/qa', labelKey: 'nav.qa', icon: ICON.eye },
-    { to: '/hq/payment', labelKey: 'nav.payment', icon: ICON.payment },
-    { to: '/hq/issues', labelKey: 'nav.issues', icon: ICON.issues },
-    // Enterprise-only: AI assistant (v0.7.0).
-    { to: '/hq/assistant', labelKey: 'nav.assistant', icon: ICON.search, flag: 'ai-assistant' },
-    // Enterprise-only: BIM library library with lazy-loaded IFC viewer.
-    { to: '/hq/bim', labelKey: 'nav.bim', icon: ICON.building, flag: 'bim-library' },
-  ]},
-  { groupKey: 'nav.group_ops', items: [
-    // NFR task 9: đo hiệu năng + roll-up đa dự án + tác vụ nền theo nhóm.
-    { to: '/hq/ops', labelKey: 'nav.ops', icon: ICON.cloud_off },
-    // Admin/CEO: sao lưu hàng ngày (server giữ chuẩn role).
-    { to: '/hq/backups', labelKey: 'nav.backups', icon: ICON.database },
-    // PMO-owned: đèn xanh/vàng/đỏ theo ngưỡng (SRS FR-1.6; backend gates role).
-    { to: '/hq/health-config', labelKey: 'nav.health_config', icon: ICON.sync },
-  ]},
-  { groupKey: 'nav.group_admin', items: [
-    { to: '/hq/security', labelKey: 'nav.security', icon: ICON.settings },
-    { to: '/hq/uploads', labelKey: 'nav.uploads', icon: ICON.upload },
-    { to: '/hq/notifications', labelKey: 'nav.notifications', icon: ICON.bell },
-    { to: '/hq/master-data', labelKey: 'nav.master_data', icon: ICON.hash },
-    { to: '/hq/approval', labelKey: 'nav.approval', icon: ICON.check },
-    // Enterprise-only: custom L1-L5 chains (lower plans use single-step).
-    { to: '/hq/approval-chains', labelKey: 'nav.approval_chains', icon: ICON.bp, flag: 'chains' },
-    // Enterprise-only: audit CSV/JSON export. In-app timeline stays everywhere.
-    { to: '/hq/audit', labelKey: 'nav.audit', icon: ICON.audit, flag: 'audit-export' },
-    // Enterprise-only: AI provider routing (admin/CEO; backend enforces role too).
-    { to: '/hq/ai-config', labelKey: 'nav.ai_config', icon: ICON.filter, flag: 'ai-assistant' },
-    // Task 10: SSO IdP + ma hoa + DSR (admin/ceo; backend requireRole).
-    { to: '/hq/data-security', labelKey: 'nav.data_security', icon: ICON.folder },
-  ]},
+ {groupKey:'nav.group_overview',items:[
+  {to:'/hq',labelKey:'nav.control_center',icon:ICON.dashboard,end:true},
+  {to:'/hq/attention',labelKey:'nav.attention',icon:ICON.calendar},
+ ]},
+ {groupKey:'ux.pillars',items:[
+  {to:'/hq/progress',labelKey:'nav.progress',icon:ICON.progress},
+  {to:'/hq/shop',labelKey:'nav.shop',icon:ICON.shop},
+  {to:'/hq/materials',labelKey:'nav.materials',icon:ICON.materials},
+  {to:'/hq/payment',labelKey:'nav.payment',icon:ICON.payment},
+ ]},
+ {groupKey:'ux.planning',items:[
+  {to:'/hq/plan-change',labelKey:'planner.title',icon:ICON.calendar},
+  {to:'/hq/manpower',labelKey:'nav.manpower',icon:ICON.manpower},
+  {to:'/hq/suspensions',labelKey:'susp.title',icon:ICON.calendar},
+ ]},
+ {groupKey:'ux.coordination',items:[
+  {to:'/hq/issues',labelKey:'nav.issues',icon:ICON.issues},
+  {to:'/hq/qa',labelKey:'nav.qa',icon:ICON.eye},
+  {to:'/hq/bim',labelKey:'nav.bim',icon:ICON.building,flag:'bim-library'},
+ ]},
+ {groupKey:'ux.decisions',items:[
+  {to:'/hq/assistant',labelKey:'nav.assistant',icon:ICON.search,flag:'ai-assistant'},
+  {to:'/hq/approval',labelKey:'nav.approval',icon:ICON.check},
+ ]},
+ {groupKey:'ux.data',items:[
+  {to:'/hq/projects',labelKey:'nav.projects',icon:ICON.projects},
+  {to:'/hq/uploads',labelKey:'nav.uploads',icon:ICON.upload},
+  {to:'/hq/data-readiness',labelKey:'readiness.title',icon:ICON.hash},
+ ]},
+ {groupKey:'ux.system',items:[
+  {to:'/hq/settings',labelKey:'ux.settings',icon:ICON.settings},
+  {to:'/hq/audit',labelKey:'nav.audit',icon:ICON.audit,flag:'audit-export'},
+  {to:'/hq/notifications',labelKey:'nav.notifications',icon:ICON.bell},
+ ]},
 ];
 
 // Sidebar visibility per role (server still enforces everything).
-const ROLE_HIDE = {
-  // CEO can inspect and decide, but does not enter master data or upload files.
-  CEO: ['uploads', 'master-data'],
-  PM: ['master-data', 'audit', 'backups', 'data-security', 'health-config', 'ai-config', 'approval-chains'],
-  SITE: ['ops', 'payment', 'master-data', 'approval', 'audit', 'backups', 'data-security', 'health-config', 'ai-config', 'approval-chains'],
-  TECHNICAL: ['ops', 'master-data', 'approval', 'audit', 'backups', 'data-security', 'health-config', 'ai-config', 'approval-chains'],
-  PROCUREMENT: ['ops', 'approval', 'audit', 'backups', 'data-security', 'health-config', 'ai-config', 'approval-chains'],
-  ACCOUNTING: ['ops', 'audit', 'backups', 'data-security', 'health-config', 'ai-config', 'approval-chains'],
-  PMO: ['approval-chains', 'backups', 'data-security', 'ai-config'],
-  DATA_ADMIN: ['progress', 'shop', 'manpower', 'issues', 'notifications', 'backups', 'data-security', 'health-config', 'ai-config', 'approval-chains'],
-};
+
 
 export default function HqShell() {
   const user = getUser() || { full_name: 'Guest', role: 'PMO' };
@@ -306,6 +287,7 @@ export default function HqShell() {
         </div>
         {accessError && <div className="workspace-access-error" role="alert">{t('opsui.access_failed')} <button className="btn-text" onClick={() => setAccessRetry(n => n + 1)}>{t('opsui.retry')}</button></div>}
         <div className="shell-content" id="workspace-content" tabIndex={-1}>
+          {['ai-config','master-data','approval-chains','health-config','ops','security','data-security','backups'].some(path=>location.pathname.startsWith('/hq/'+path)) && <NavLink className="settings-back" to={projectId?`/hq/settings?project=${projectId}`:'/hq/settings'}>{t('ux.back_settings')}</NavLink>}
           <Outlet key={`${location.pathname}:${projectId || 'all'}`} />
         </div>
       </div>

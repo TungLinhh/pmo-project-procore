@@ -37,6 +37,7 @@ import DailyReportForm_css from './components/DailyReportForm.css?inline';
 import { FieldMaterial, FieldManpower, FieldIssue, FieldReview, FieldSync } from './field/FieldStubs.jsx';
 import MasterDataList from './governance/MasterDataList.jsx';
 import MasterDataEdit from './governance/MasterDataEdit.jsx';
+import Settings from './governance/Settings.jsx';
 import AiConfig from './governance/AiConfig.jsx';
 import Approval from './governance/Approval.jsx';
 import ChainConfig from './governance/ChainConfig.jsx';
@@ -137,6 +138,7 @@ export default function App() {
           <Route path="assistant" element={<Assistant />} />
           <Route path="bim" element={<BimLibrary />} />
           <Route path="bim/:uploadId" element={<Suspense fallback={<div className="empty">{t('app.loading_3d')}</div>}><BimViewer /></Suspense>} />
+          <Route path="settings" element={<Settings />} />
           <Route path="ai-config" element={<AiConfig />} />
           <Route path="audit" element={<AuditLog />} />
           <Route path="otd" element={<OTDPage />} />

@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Build a source-only delivery and verify every ZIP entry; never include private runtime data."""
+import hashlib,json,pathlib,re,subprocess,zipfile,sys
+root=pathlib.Path(__file__).resolve().parents[1]
+out=root/'delivery'/'PMO_HANDOVER_2026-10-09';out.mkdir(parents=True,exist_ok=True)
+raw=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=root).decode().split('\0')
+exclude={'node_modules','.git','uploads','pgdata','dist','reference_sheets','delivery','backups'}
+files=[]
+for value in sorted(set(raw)):
+ if not value:continue
+ p=pathlib.PurePosixPath(value)
+ if any(part in exclude for part in p.parts) or p.name in {'.env','pmo.env'} or p.suffix in {'.log','.pem','.key','.dump','.zip'} or p.name.startswith('.env.') and p.name not in {'.env.example','.env.sample'}:continue
+ path=root/value
+ if not path.is_file() or path.is_symlink():continue
+ data=path.read_bytes()
+ if re.search(rb'(?:sk-or-v1-|sk-proj-)[A-Za-z0-9_-]{32,}',data):raise RuntimeError('Secret-like material in '+value)
+ files.append((value,data))
+manifest={'commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root).decode().strip(),'scope':'SOURCE_AND_PUBLIC_EVIDENCE_NO_PRIVATE_RUNTIME_DATA','files':[{'path':p,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest()} for p,b in files]}
+archive=out/'PMO_PROJECT.zip'
+with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+ for p,b in files:z.writestr('pmo_project_procore/'+p,b)
+ z.writestr('pmo_project_procore/DELIVERY_MANIFEST.json',json.dumps(manifest,indent=2))
+with zipfile.ZipFile(archive) as z:
+ assert z.testzip() is None
+ for row in manifest['files']:assert hashlib.sha256(z.read('pmo_project_procore/'+row['path'])).hexdigest()==row['sha256']
+for name in ['1_API_EVENT_CONTRACT.md','2_ARCHITECTURE_WORKFLOW.md','3_ENVIRONMENT_SETUP.md']:(out/name).write_bytes((root/'docs'/'delivery'/name).read_bytes())
+receipt={'status':'PASS','commit':manifest['commit'],'zip':str(archive),'files':len(files),'bytes':archive.stat().st_size,'sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'contents_verified':True,'private_runtime_data_included':False}
+(out/'PACKAGE_VERIFICATION.json').write_text(json.dumps(receipt,indent=2))
+(out/'README.md').write_text('# PMO bàn giao\n\nGiải nén PMO_PROJECT.zip và làm theo 3_ENVIRONMENT_SETUP.md.\n\nZIP gồm mã nguồn, migrations, demo seed đã có trong repo, tests và tài liệu. Không chứa API key, node_modules, DB, uploads hay dữ liệu/sao lưu riêng tư. Xem docs/READINESS_RISK_REVIEW.md để biết giới hạn dữ liệu, mô hình và nghiệm thu thực tế. Không phải chứng nhận production.\n')
+print(json.dumps(receipt,indent=2))

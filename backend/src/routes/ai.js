@@ -9,6 +9,8 @@ import { requireFeature } from '../lib/entitlements.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { CHAT_PROVIDERS } from '../lib/ai/providers.js';
+import { credentialStatus } from '../lib/ai/credentials.js';
+import { enc,encConfigured } from '../lib/crypto.js';
 import { errorBody } from '../lib/error-body.js';
 
 const router = Router({ mergeParams: true });
@@ -32,14 +34,34 @@ const validKeyEnv = (provider, value) => {
   return ALLOWED_KEY_ENVS.has(envName);
 };
 
-function present(rows) {
+async function present(rows,tenantId) {
+  const credential=await credentialStatus(tenantId);
   return rows.map((r) => ({
     id: r.id, purpose: r.purpose, provider: r.provider, model: r.model,
     api_key_env: r.api_key_env, key_env_valid: ALLOWED_KEY_ENVS.has(r.api_key_env),
-    key_present: ALLOWED_KEY_ENVS.has(r.api_key_env) && !!process.env[r.api_key_env],
+    key_present: r.provider==='openrouter' ? credential.configured : ALLOWED_KEY_ENVS.has(r.api_key_env) && !!process.env[r.api_key_env],
     priority: r.priority, enabled: !!r.enabled,
   }));
 }
+
+// Write-only credential boundary. Audit metadata deliberately excludes request bodies.
+router.get('/credential', ...ADMIN_ONLY, async(req,res)=>{
+ try{res.set('Cache-Control','no-store').json(await credentialStatus(req.user.tenant_id));}catch(e){res.status(e.status||500).json(errorBody(e));}
+});
+router.put('/credential', ...ADMIN_ONLY, async(req,res)=>{
+ const key=req.body?.api_key,reason=req.body?.reason;
+ if(typeof key!=='string'||!/^sk-or-v1-[A-Za-z0-9_-]{20,240}$/.test(key)||typeof reason!=='string'||!reason.trim()||reason.length>1000||reason.includes('sk-or-v1-'))return res.status(422).json({error:'OpenRouter key and change reason required'});
+ if(!encConfigured())return res.status(503).json({error:'Configure DATA_ENC_KEY before storing credentials',code:'AI_KEY_ENCRYPTION_UNAVAILABLE'});
+ try{
+  const encrypted=enc(key);
+  await withAudit(req,{action:'CONFIG',resourceType:'ai_credential',resourceId:req.user.tenant_id,after:{provider:'openrouter',configured:true},note:reason.trim()},client=>client.query(`INSERT INTO ai_provider_credentials(tenant_id,provider,encrypted_key,updated_by) VALUES($1,'openrouter',$2,$3) ON CONFLICT(tenant_id,provider) DO UPDATE SET encrypted_key=EXCLUDED.encrypted_key,updated_by=EXCLUDED.updated_by,updated_at=now()`,[req.user.tenant_id,encrypted,req.user.id]));
+  res.set('Cache-Control','no-store').json(await credentialStatus(req.user.tenant_id));
+ }catch(e){res.status(e.status||500).json(errorBody(e));}
+});
+router.delete('/credential', ...ADMIN_ONLY, async(req,res)=>{
+ const reason=req.body?.reason;if(typeof reason!=='string'||!reason.trim()||reason.length>1000||reason.includes('sk-or-v1-'))return res.status(422).json({error:'Change reason required'});
+ try{await withAudit(req,{action:'CONFIG',resourceType:'ai_credential',resourceId:req.user.tenant_id,after:{provider:'openrouter',tenant_key_removed:true},note:reason.trim()},client=>client.query("DELETE FROM ai_provider_credentials WHERE tenant_id=$1 AND provider='openrouter'",[req.user.tenant_id]));res.set('Cache-Control','no-store').json(await credentialStatus(req.user.tenant_id));}catch(e){res.status(e.status||500).json(errorBody(e));}
+});
 
 router.get('/config', ...ADMIN_ONLY, async (req, res) => {
   const db = getDb();
@@ -47,7 +69,7 @@ router.get('/config', ...ADMIN_ONLY, async (req, res) => {
     'SELECT * FROM ai_provider_configs WHERE tenant_id = ? ORDER BY purpose, priority, id'
   ).allAsync(req.user.tenant_id);
   const cap = await db.prepare('SELECT ai_monthly_cap_usd FROM tenants WHERE id = ?').getAsync(req.user.tenant_id);
-  res.json({ free_only: freeOnly(), configs: present(rows), monthly_cap_usd: Number(cap?.ai_monthly_cap_usd ?? 20), mock: process.env.AI_MOCK === '1' && process.env.NODE_ENV !== 'production' });
+  res.json({ free_only: freeOnly(), configs: await present(rows,req.user.tenant_id), monthly_cap_usd: Number(cap?.ai_monthly_cap_usd ?? 20), mock: process.env.AI_MOCK === '1' && process.env.NODE_ENV !== 'production' });
 });
 
 // PUT /api/ai/config { configs: [{purpose, provider, model, api_key_env?, priority?, enabled?}], monthly_cap_usd? }

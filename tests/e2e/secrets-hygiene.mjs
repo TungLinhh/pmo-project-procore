@@ -78,12 +78,12 @@ try {
   ok(/NODE_ENV === 'production' && !hasDatabaseEnv/.test(dbIndex),
     'db/index.js refuses to guess a database connection in production');
 
-  // 5. Provider secrets are referenced by env NAME only, never by value.
+  // 5. Provider routes may validate a key prefix; no actual secret value belongs in source.
   const aiRoutes = read('/backend/src/routes/ai.js');
   const aiProviders = read('/backend/src/lib/ai/providers.js');
   const aiSurface = aiRoutes + aiProviders;
-  ok(/secret_env|API_KEY/.test(aiSurface) && !SECRET_PREFIXES.some((p) => aiSurface.includes(p)),
-    'AI provider config references an env name, not a secret value');
+  ok(/secret_env|API_KEY/.test(aiSurface) && !SECRET_PREFIXES.some((p) => looksLikeCredential(aiSurface,p)),
+    'AI config source contains environment names and validation patterns, never credential material');
 
   // 6. Readiness output exposes no secret values.
   const readiness = read('/backend/src/lib/production-readiness.js');

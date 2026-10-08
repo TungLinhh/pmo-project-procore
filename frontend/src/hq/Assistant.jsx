@@ -13,7 +13,7 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import ProjectPicker from '../components/ProjectPicker.jsx';
 import { AiGuide, SampleChips, GuideTips, GuideRules, ParsePreview } from '../components/AiGuide.jsx';
 import {
-  parseProgressPreview, askSamples, askTips,
+  parseProgressPreview, askTips,
   progressSamples, progressRules, progressTips, draftTips,
 } from './ai-guidance.js';
 
@@ -163,8 +163,9 @@ function AssistantWorkspace({ projectId, setProjectId }) {
 
   useEffect(()=>{if(!answer?.queue_url||!['QUEUED','RUNNING'].includes(answer.queue_status))return;let active=true,timer;async function poll(){try{const job=await request(answer.queue_url);if(!active)return;if(job.status==='DONE'){setAnswer({...job.result,queue_status:'DONE'});return;}if(['EXHAUSTED','EXPIRED'].includes(job.status)){setAnswer(current=>({...current,queue_status:job.status}));return;}}catch(e){if(!active)return;if([403,404,410].includes(e.status)){setAnswer(current=>({...current,queue_status:'EXPIRED'}));return;}}if(active)timer=setTimeout(poll,5000);}timer=setTimeout(poll,5000);return()=>{active=false;clearTimeout(timer);};},[answer?.queue_url,answer?.queue_status]);
 
-  async function ask() {
-    if (!question.trim()) return;
+  async function ask(sample) {
+    const prompt=typeof sample==='string'?sample:question;
+    if (!prompt.trim()||!projectId||busy) return;
     askController.current?.abort();
     const controller = new AbortController();
     askController.current = controller;
@@ -172,7 +173,7 @@ function AssistantWorkspace({ projectId, setProjectId }) {
     setAnswer(null);
     try {
       const r = await request('/ai/ask', {
-        method: 'POST', body: { question: question.trim(), project_id: projectId || undefined, locale:getLang() }, signal: controller.signal,
+        method: 'POST', body: { question: prompt.trim(), project_id: projectId || undefined, locale:getLang() }, signal: controller.signal,
       });
       if (r.error) {
         // Model nghen nhung da tim thay nguon: hien citations + loi de bam Hoi lai.
@@ -243,8 +244,9 @@ function AssistantWorkspace({ projectId, setProjectId }) {
               <ICON.search size={12} />{busy ? t('ai.busy_thinking') : t('ai.btn_ask')}
             </button>
           </div>
+          <div data-testid="assistant-examples"><SampleChips samples={['delayed','causes','pillars','weekly','shop','materials','payments','spi'].map(key=>({label:t(`ux.sample.${key}`),text:t(`ux.sample.${key}`)}))} onPick={q=>{setQuestion(q);ask(q);}} /></div>
+          {!projectId&&<p role="status">{t('aiguide.pick_project')}</p>}
           <AiGuide title={t('aiguide.tab_ask')}>
-            <SampleChips samples={askSamples()} onPick={setQuestion} />
             <GuideTips items={askTips()} />
           </AiGuide>
           {answer && (
@@ -253,12 +255,13 @@ function AssistantWorkspace({ projectId, setProjectId }) {
               {answer.answer_source && <div className="ai-source-label" data-testid="answer-source">{t(`metrics.answer_source.${answer.answer_source}`)}</div>}
               {answer.queue_status && <p role="status" data-testid="answer-queue">{t(`ai.queue.${answer.queue_status}`)}</p>}
               {answer.fallback && <p role="status" data-testid="answer-fallback">{t('metrics.fallback')}</p>}
-              {answer.metrics && <details><summary>{t('metrics.evidence')}</summary><MetricRows metrics={answer.metrics}/></details>}
+              {answer.metrics && <div data-testid="assistant-metric-results"><MetricRows metrics={answer.metrics}/></div>}
               {answer.manual_norm_url && <a href={answer.manual_norm_url}>{t('norms.unavailable_hint')}</a>}
 
               {answer.warning && <p className="meta">{answer.warning}</p>}
               {answer.error && <div className="login-error" style={{ marginBottom: 8 }}>{answer.error}{answer.code ? ` · ${answer.code}` : ''} <button className="btn-text" onClick={ask} disabled={busy}>{t('ai.ask_again')}</button></div>}
-              <div style={{ fontSize: 13, whiteSpace: 'pre-wrap', marginBottom: 8 }}>{answer.answer}</div>
+              <div style={{ fontSize: 13, whiteSpace: 'pre-wrap', marginBottom: 8 }}>{answer.structured_answer?.summary||answer.answer}</div>
+              {answer.structured_answer?.narratives?.map(n=><blockquote key={n.source_id}>{n.text}<small>{n.source_id}</small></blockquote>)}
               <div>
                 {(answer.citations || []).map((c, i) => <Citation key={i} c={c} nav={nav} />)}
               </div>

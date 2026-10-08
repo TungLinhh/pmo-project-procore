@@ -37,7 +37,8 @@ try {
   await page.getByRole('alert').waitFor();
   assert.equal(await page.locator('.kpi-strip').count(), 0, 'failed loads do not render zero KPIs');
   await page.unroute('**/api/projects/*/materials*');
-  await page.getByRole('button', { name: 'Retry', exact: true }).click(); await page.waitForLoadState('networkidle');
+  const recovered=page.waitForResponse(r=>new URL(r.url()).pathname===`/api/projects/${project.id}/materials`&&r.status()===200);
+  await page.getByRole('button', { name: 'Retry', exact: true }).click(); await recovered;await page.getByRole('alert').waitFor({state:'hidden'});
   assert.equal(await page.getByRole('alert').count(), 0, 'retry recovers materials');
   await page.goto(`${base}/hq/assistant?project=${project.id}`); await page.waitForLoadState('networkidle');
   await page.route('**/api/ai/ask', route => route.fulfill({ status: 503, json: { error: 'Acceptance test provider outage', code: 'AI_PROVIDER_ERROR', citations: [{ resource_type: 'schedule_item', resource_id: 12, project_id: project.id }] } }));
