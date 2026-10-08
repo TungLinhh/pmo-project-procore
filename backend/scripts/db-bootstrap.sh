@@ -74,6 +74,17 @@ psql_super -t -A -c "SELECT 1 FROM pg_roles WHERE rolname = '$DB_USER'" | grep -
 psql_super -c "ALTER ROLE \"$DB_USER\" LOGIN SUPERUSER CREATEDB PASSWORD '$DB_PASS'" >/dev/null
 echo "  ✓ $DB_USER: LOGIN SUPERUSER CREATEDB"
 
+# Checksum migrations grant backup access even before backup login is configured.
+# A new cluster needs the role first. Do not reset an existing role or invent a password.
+psql_super <<'SQL' >/dev/null
+DO $$ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='pmo_backup') THEN
+  CREATE ROLE pmo_backup NOLOGIN BYPASSRLS;
+ END IF;
+END $$;
+SQL
+echo "  ✓ pmo_backup: role exists; configure backup login separately if needed"
+
 echo "→ Tạo database '$DB_NAME' (nếu chưa có)"
 exists=$(psql_super -t -A -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'")
 if [ "$exists" != "1" ]; then

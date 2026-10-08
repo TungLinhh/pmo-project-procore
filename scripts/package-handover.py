@@ -4,12 +4,12 @@ import hashlib,json,pathlib,re,subprocess,zipfile,sys
 root=pathlib.Path(__file__).resolve().parents[1]
 out=root/'delivery'/'PMO_HANDOVER_2026-10-09';out.mkdir(parents=True,exist_ok=True)
 raw=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=root).decode().split('\0')
-exclude={'node_modules','.git','uploads','pgdata','dist','reference_sheets','delivery','backups'}
+exclude={'node_modules','.git','uploads','pgdata','dist','reference_sheets','backups'}
 files=[]
 for value in sorted(set(raw)):
  if not value:continue
  p=pathlib.PurePosixPath(value)
- if any(part in exclude for part in p.parts) or p.name in {'.env','pmo.env'} or p.suffix in {'.log','.pem','.key','.dump','.zip'} or p.name.startswith('.env.') and p.name not in {'.env.example','.env.sample'}:continue
+ if p.parts[0]=='delivery' or any(part in exclude for part in p.parts) or p.name in {'.env','pmo.env'} or p.suffix in {'.log','.pem','.key','.dump','.zip'} or p.name.startswith('.env.') and p.name not in {'.env.example','.env.sample'}:continue
  path=root/value
  if not path.is_file() or path.is_symlink():continue
  data=path.read_bytes()
