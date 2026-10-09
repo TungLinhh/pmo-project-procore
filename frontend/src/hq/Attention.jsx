@@ -1,89 +1,150 @@
-import PageState from '../components/PageState.jsx';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { projects, attention, preferDemoProject } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { t, useLang } from '../i18n/index.js';
-import ProjectPicker from '../components/ProjectPicker.jsx';
+import PageShell from '../components/PageShell.jsx';
+import DataState from '../components/PageState.jsx';
+import TablePagination from '../components/TablePagination.jsx';
+import StatusBadge from '../components/StatusBadge.jsx';
+import EntitySafeText from '../components/EntitySafeText.jsx';
+import { formatApiDate, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
 
-// Hàm chứ không phải hằng ở cấp module: `t()` ở cấp module được tính MỌT LẦN
-// lúc nạp nên bấm [VI|EN] sau đó nhãn vẫn giữ ngôn ngữ cũ. `HIGH` còn tệ hơn — nó
-// viết thẳng chuỗi tiếng Việt nên không bao giờ được dịch. Đã mắc đúng lỗi này ở
-// `LIFECYCLE_LABELS` (Materials) và `PRIORITY` (chính file này).
-const PRIORITY_CLS = { HIGH: 'health-CRITICAL', MED: 'health-WATCH', LOW: 'health-ON_TRACK' };
+const GROUP_KEYS = ['schedule', 'shop', 'material', 'payment'];
+const PAGE_SIZE = 25;
+const PRIORITY_CLASS = { HIGH: 'health-CRITICAL', MED: 'health-WARNING', LOW: 'health-ON_TRACK' };
 const PRIORITY_KEY = { HIGH: 'att.sev_high', MED: 'att.sev_medium', LOW: 'att.sev_low' };
-const priority = (level) => ({
-  cls: PRIORITY_CLS[level] || PRIORITY_CLS.LOW,
-  label: t(PRIORITY_KEY[level] || PRIORITY_KEY.LOW),
-});
-
-// `label` của nhóm payment do máy chủ ghép sẵn bằng tiếng Việt (bản tin email
-// dùng chuỗi đó). Khi có `amount`/`due` thì ghép lại ở đây theo ngôn ngữ đang xem.
-const itemLabel = (item) => (item.amount != null
-  ? t('att.payment_item', { amount: Number(item.amount).toLocaleString('en-US'), due: item.due })
-  : item.label);
-
-// Tiêu đề nhóm do máy chủ gửi kèm (`title` tiếng Việt), nhưng API **đã gửi sẵn
-// `key`** — nên dịch theo `key` thay vì hiện tiếng Việt trong chế độ EN. `title` làm
-// dự phòng cho nhóm mới mà `key` chưa có khoá dịch: hiện tiếng Việt còn hơn mất
-// nhãn.
-const groupLabel = (group) => t(`att.group.${group.key}`) === `att.group.${group.key}`
-  ? group.title
-  : t(`att.group.${group.key}`);
 
 export default function Attention() {
-  useLang(); // đổi [VI|EN] phải thấy ngay
-  const nav = useNavigate();
+  useLang();
   const [projectId, setProjectId] = useProjectSelection();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedGroup = searchParams.get('group');
+  const groupKey = GROUP_KEYS.includes(requestedGroup) ? requestedGroup : 'schedule';
+  const offset = Math.max(Number.parseInt(searchParams.get('offset'), 10) || 0, 0);
+  const page = Math.floor(offset / PAGE_SIZE) + 1;
+  const [filters, setFilters] = useState({
+    search: searchParams.get('search') || '',
+    priority: searchParams.get('priority') || '',
+    minLateDays: searchParams.get('min_late_days') || '',
+  });
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     projects.list().then((list) => setProjectId((current) => current || preferDemoProject(list)))
-      .catch((e) => setError(e.message));
+      .catch((e) => setError(e));
   }, []);
+
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId) return undefined;
     let live = true;
     setLoading(true);
-    setError('');
-    attention.get(projectId)
-      .then((body) => { if (live) setData(body); })
-      .catch((e) => { if (live) { setData(null); setError(e.message); } })
+    setError(null);
+    attention.get(projectId, {
+      group: groupKey,
+      limit: PAGE_SIZE,
+      offset,
+      search: filters.search || undefined,
+      priority: filters.priority || undefined,
+      min_late_days: filters.minLateDays || undefined,
+    }).then((body) => { if (live) setData(body); })
+      .catch((e) => { if (live) { setData(null); setError(e); } })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [projectId, reloadTick]);
+  }, [projectId, groupKey, offset, filters, reloadTick]);
 
-  return <div>
-    <div className="page-header">
-      <div><h1>{t('att.h1')}</h1><div className="meta">{t('att.subtitle')}</div></div>
-      <div className="page-header-right"><button className="btn btn-secondary" onClick={() => setReloadTick((n) => n + 1)}><ICON.sync size={13} />{t('att.btn_refresh')}</button></div>
+  const updateRoute = (changes) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value == null || value === '') next.delete(key);
+      else next.set(key, String(value));
+    }
+    setSearchParams(next);
+  };
+  const updateFilter = (key, value) => {
+    setFilters((previous) => ({ ...previous, [key]: value }));
+    updateRoute({ [key === 'minLateDays' ? 'min_late_days' : key]: value, offset: '' });
+  };
+  const groups = data?.groups || [];
+  const selected = useMemo(() => groups.find((group) => group.key === groupKey), [groups, groupKey]);
+  const pageInfo = data?.page;
+  const totalCount = groups.reduce((sum, group) => sum + Number(group.count || 0), 0);
+  const tabs = GROUP_KEYS.map((key) => ({
+    key,
+    label: t(`att.group.${key}`),
+    count: groups.find((group) => group.key === key)?.count ?? null,
+  }));
+
+  return <PageShell
+    className="attention-page"
+    title={t('att.h1')}
+    description={t('att.subtitle')}
+    actions={<button type="button" className="btn btn-secondary" onClick={() => setReloadTick((n) => n + 1)}><ICON.sync size={13} />{t('att.btn_refresh')}</button>}
+    kpis={[<div className="kpi-card" key="total"><div className="label">{t('att.total')}</div><div className="value">{formatApiNumber(totalCount)}</div></div>]}
+  >
+    <nav className="attention-group-tabs" role="tablist" aria-label={t('att.groups')} data-testid="attention-group-tabs">
+      {tabs.map((tab) => <button
+        key={tab.key}
+        type="button"
+        role="tab"
+        aria-selected={groupKey === tab.key}
+        data-testid="attention-group-tab"
+        data-group={tab.key}
+        onClick={() => updateRoute({ group: tab.key, offset: '' })}
+      >
+        <span>{tab.label}</span><span className={`badge ${tab.count ? 'health-WARNING' : 'health-UNKNOWN'}`}>{formatApiNumber(tab.count)}</span>
+      </button>)}
+    </nav>
+
+    <div className="filter-bar attention-filter-bar" aria-label={t('att.filters')}>
+      <label htmlFor="attention-search">{t('data.search')}</label>
+      <input id="attention-search" data-testid="attention-search" value={filters.search} onChange={(event) => updateFilter('search', event.target.value)} placeholder={t('g.ph_search')} />
+      <label htmlFor="attention-priority">{t('g.severity')}</label>
+      <select id="attention-priority" data-testid="attention-severity" value={filters.priority} onChange={(event) => updateFilter('priority', event.target.value)}>
+        <option value="">{t('g.all')}</option>
+        <option value="HIGH">{t('att.sev_high')}</option>
+        <option value="MED">{t('att.sev_medium')}</option>
+        <option value="LOW">{t('att.sev_low')}</option>
+      </select>
+      <label htmlFor="attention-age">{t('att.minimum_late')}</label>
+      <select id="attention-age" data-testid="attention-age-filter" value={filters.minLateDays} onChange={(event) => updateFilter('minLateDays', event.target.value)}>
+        <option value="">{t('g.all')}</option>
+        {[3, 7, 14, 30].map((days) => <option key={days} value={days}>{t('att.at_least_days', { days: formatApiNumber(days) })}</option>)}
+      </select>
     </div>
-    <div className="filter-bar"><label>{t('att.lbl_project')}</label><ProjectPicker value={projectId} onChange={setProjectId} placeholder={t('att.pick_project_ph')} /></div>
-    {error && <PageState kind="error" reason={error} retry={()=>setReloadTick(n=>n+1)}/>}
-    {loading && <PageState kind="loading"/>}
-    {!loading && !error && data && <>
-      <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-        {data.groups.map((group) => <div className={`kpi-card ${group.count ? 'critical' : 'on-track'}`} key={group.key}>
-          <div className="label">{groupLabel(group)}</div><div className="value">{group.count}</div>
-        </div>)}
-      </div>
-      <div className="pillar-grid">
-        {data.groups.map((group) => <section className="pillar-card" key={group.key} style={{ cursor: 'default' }}>
-          <div className="head"><h3>{groupLabel(group)}</h3><span className={`badge ${group.count ? 'health-CRITICAL' : 'workflow-APPROVED'}`}>{group.count}</span></div>
-          {group.items.length ? <div className="breakdown">{group.items.map((item) => {
-            const p = priority(item.priority);
-            return <button className="row" key={`${group.key}-${item.id}`} onClick={() => nav(item.href)} style={{ border: 0, background: 'transparent', textAlign: 'left', cursor: 'pointer', width: '100%' }}>
-              <span className="k"><span className={`badge ${p.cls}`}>{p.label}</span> {item.code}</span>
-              <span className="v">{itemLabel(item)} · {t('att.days_late', { n: item.days_late })} <ICON.arrow size={11} /></span>
-            </button>;
-          })}</div> : <div className="meta">{t('att.empty')}</div>}
-          {group.count > group.items.length && <button className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={() => nav(group.href)}>{t('att.view_all')}{group.count}</button>}
-        </section>)}
-      </div>
+
+    {error && <DataState kind="error" reason={error.message || t('att.err_load')} requestId={error.requestId} retry={() => setReloadTick((n) => n + 1)} />}
+    {!error && loading && <DataState kind="loading" />}
+    {!error && !loading && data && selected && <>
+      {selected.items.length === 0 ? <DataState kind="empty" reason={t('att.empty_filtered')} /> : <div className="data-table attention-table" data-testid="attention-table">
+        <div className="data-table-body">
+          <table>
+            <thead><tr>
+              <th>{t('data.code')}</th><th>{t('att.item')}</th><th>{t('att.due_date')}</th><th className="num">{t('att.late_by')}</th><th>{t('g.severity')}</th><th>{t('att.action')}</th>
+            </tr></thead>
+            <tbody>{selected.items.map((item) => <tr key={`${selected.key}-${item.id}`} data-testid="attention-row">
+              <td><code>{item.code}</code></td>
+              <td className="attention-title" title={item.label}><EntitySafeText>{item.label}</EntitySafeText></td>
+              <td>{formatApiDate(item.due_date)}</td>
+              <td className="num">{formatApiDuration(item.days_late, 'days')}</td>
+              <td><StatusBadge label={t(PRIORITY_KEY[item.priority] || PRIORITY_KEY.LOW)} status={item.priority === 'HIGH' ? 'CRITICAL' : item.priority === 'MED' ? 'WARNING' : 'ON_TRACK'} /></td>
+              <td><Link className="btn btn-secondary btn-sm" to={item.href}>{t('att.open_item')} →</Link></td>
+            </tr>)}</tbody>
+          </table>
+          <TablePagination
+            page={pageInfo?.page || page}
+            pageCount={pageInfo?.page_count || 1}
+            total={pageInfo?.total || 0}
+            pageSize={PAGE_SIZE}
+            onPageChange={(nextPage) => updateRoute({ offset: (nextPage - 1) * PAGE_SIZE })}
+            unitKey="unit.item"
+          />
+        </div>
+      </div>}
     </>}
-  </div>;
+  </PageShell>;
 }

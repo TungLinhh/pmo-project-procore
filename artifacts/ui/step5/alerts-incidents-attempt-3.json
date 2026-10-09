@@ -1,0 +1,42 @@
+{
+  "status": "FAIL",
+  "apiFailures": [],
+  "pageErrors": [],
+  "writesOnLoad": [],
+  "screenshots": [
+    "artifacts/ui/v2-after/alerts/attention-vi-1440x900.png",
+    "artifacts/ui/v2-after/alerts/attention-vi-390x844.png",
+    "artifacts/ui/v2-after/alerts/attention-en-1440x900.png",
+    "artifacts/ui/v2-after/alerts/attention-en-390x844.png",
+    "artifacts/ui/v2-after/alerts/incidents-vi-1440x900.png",
+    "artifacts/ui/v2-after/alerts/incidents-vi-390x844.png",
+    "artifacts/ui/v2-after/alerts/incidents-en-1440x900.png",
+    "artifacts/ui/v2-after/alerts/incidents-en-390x844.png"
+  ],
+  "observations": {
+    "attention-vi-mobile-overflow": false,
+    "attention-en-mobile-overflow": false,
+    "incidents-vi-mobile-overflow": false,
+    "incidents-en-mobile-overflow": false,
+    "attentionPage": {
+      "status": 200,
+      "metadata": {
+        "group": "schedule",
+        "limit": 25,
+        "offset": 25,
+        "total": 472,
+        "page": 2,
+        "page_count": 19
+      },
+      "rows": 25
+    },
+    "issuePage": {
+      "status": 200,
+      "total": "31",
+      "rows": 25
+    },
+    "searchRows": 1,
+    "attentionProjectSelectors": 1
+  },
+  "failure": "attention page does not repeat the top-bar project selector\n\n1 !== 0\n"
+}

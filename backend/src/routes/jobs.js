@@ -17,6 +17,7 @@ import { requireAuth, requireRole } from '../lib/auth.js';
 import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
 import { errorBody } from '../lib/error-body.js';
+import { readPage } from '../lib/pagination.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -185,7 +186,21 @@ router.get('/attention', async (req, res) => {
   const { checkProjectAccess } = await import('../lib/project-access.js');
   if (!(await checkProjectAccess(req.user, pid))) return res.status(404).json({ error: 'Project not found' });
   const { collectAttention } = await import('../lib/attention.js');
-  res.json(await collectAttention(pid));
+  const group = req.query.group ? String(req.query.group) : '';
+  if (group && !['schedule', 'shop', 'material', 'payment'].includes(group)) {
+    return res.status(400).json({ error: 'Unknown attention group' });
+  }
+  if (!group) return res.json(await collectAttention(pid));
+  const { limit, offset } = readPage(req.query, { defaultLimit: 25, maxLimit: 100 });
+  const priority = ['HIGH', 'MED', 'LOW'].includes(String(req.query.priority || '').toUpperCase())
+    ? String(req.query.priority).toUpperCase() : '';
+  const rawMinLateDays = Number.parseInt(req.query.min_late_days, 10);
+  res.json(await collectAttention(pid, 5, {
+    group, limit, offset,
+    search: typeof req.query.search === 'string' ? req.query.search : '',
+    priority,
+    minLateDays: Number.isFinite(rawMinLateDays) ? rawMinLateDays : 0,
+  }));
 });
 
 // POST /api/jobs/overdue-digest — idempotent daily digest for admins/CEO.

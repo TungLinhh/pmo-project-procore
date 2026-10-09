@@ -242,6 +242,8 @@ export const trustAdmin = {
 export const issues = {
   list: (projectId, params) => request(`/projects/${projectId}/issues${qs(params)}`),
   listPage: (projectId, params) => requestPage(`/projects/${projectId}/issues${qs(params)}`),
+  summary: (projectId) => request(`/projects/${projectId}/issues/summary`),
+  owners: (projectId) => request(`/projects/${projectId}/issues/owners`),
   get: (id) => request(`/issues/${id}`),
   create: (data) => request('/issues', { method: 'POST', body: data }),
 };
@@ -339,7 +341,7 @@ export const materials = {
 
 // Material breakdown (pie tooltip)
 export const attention = {
-  get: (projectId) => request(`/jobs/attention?project_id=${projectId}`),
+  get: (projectId, params) => request(`/jobs/attention${qs({ project_id: projectId, ...params })}`),
 };
 
 export const bim = {

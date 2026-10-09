@@ -1,6 +1,6 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // UI-005: Progress Detail (mục 7)
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { progressFraction, isComplete } from '../utils/progress.js';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { authorizedFetch, projects, construction, exportApi, preferDemoProject, request } from '../api/index.js';
@@ -19,6 +19,8 @@ export default function ProgressDetail() {
   const [params] = useSearchParams();
   const nav = useNavigate();
   const initialZone = params.get('zone') || '';
+  const focusId = params.get('focus') || '';
+  const openedFocus = useRef('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -58,6 +60,15 @@ export default function ProgressDetail() {
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [selectedProject, zone, search, statusFilter, reloadTick]);
+
+  useEffect(() => {
+    if (!focusId || !items.length || openedFocus.current === focusId) return;
+    const index = items.findIndex((item) => String(item.id) === focusId);
+    if (index < 0) return;
+    openedFocus.current = focusId;
+    setPage(Math.floor(index / pageSize) + 1);
+    openDrill(items[index]);
+  }, [focusId, items, pageSize]);
 
   function healthOf(item) {
     const pct = progressFraction(item.progress_pct);

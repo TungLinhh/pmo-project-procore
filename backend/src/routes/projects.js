@@ -300,23 +300,57 @@ router.get('/:id/manpower', async (req, res) => {
   ).allAsync(req.params.id, lim));
 });
 
+router.get('/:id/issues/summary', async (req, res) => {
+  const db = getDb();
+  const summary = await db.prepare(`
+    SELECT count(*)::int AS total,
+      count(*) FILTER (WHERE status = 'OPEN')::int AS open,
+      count(*) FILTER (WHERE status = 'IN_PROGRESS')::int AS in_progress,
+      count(*) FILTER (WHERE severity = 'CRITICAL' AND status NOT IN ('CLOSED', 'RESOLVED'))::int AS critical
+    FROM issues WHERE project_id = ?
+  `).getAsync(req.params.id);
+  res.json(summary);
+});
+
+router.get('/:id/issues/owners', async (req, res) => {
+  const db = getDb();
+  res.json(await db.prepare(`
+    SELECT DISTINCT u.id, COALESCE(u.name, u.email) AS name
+    FROM issues i JOIN users u ON u.id = i.owner_user_id AND u.tenant_id = ?
+    WHERE i.project_id = ? AND i.owner_user_id IS NOT NULL
+    ORDER BY name, u.id
+  `).allAsync(req.user.tenant_id, req.params.id));
+});
+
 router.get('/:id/issues', async (req, res) => {
   const db = getDb();
-  const { status, severity, category } = req.query;
-  const where = ['project_id = $1'];
-  const params = [req.params.id];
-  let i = 2;
-  if (status) { where.push(`status = $${i++}`); params.push(status); }
-  if (severity) { where.push(`severity = $${i++}`); params.push(severity); }
-  if (category) { where.push(`category = $${i++}`); params.push(category); }
+  const { status, severity, category, owner_user_id: ownerUserId, q } = req.query;
+  const where = ['i.project_id = $2'];
+  const params = [req.user.tenant_id, req.params.id];
+  let i = 3;
+  if (status) { where.push(`i.status = $${i++}`); params.push(status); }
+  if (severity) { where.push(`i.severity = $${i++}`); params.push(severity); }
+  if (category) { where.push(`i.category = $${i++}`); params.push(category); }
+  if (ownerUserId) { where.push(`i.owner_user_id = $${i++}`); params.push(ownerUserId); }
+  const rawMinAge = Number.parseInt(req.query.min_age_days, 10);
+  const minAgeDays = Number.isFinite(rawMinAge) ? Math.min(Math.max(rawMinAge, 0), 3650) : 0;
+  if (minAgeDays) { where.push(`i.created_at <= now() - ($${i++} * interval '1 day')`); params.push(minAgeDays); }
+  const search = typeof q === 'string' ? q.trim().slice(0, 120) : '';
+  if (search) {
+    where.push(`concat_ws(' ', i.id::text, i.title, i.body, i.category, i.severity, i.status, i.source_resource, i.source_id::text, u.name, u.email) ILIKE $${i++}`);
+    params.push(`%${search}%`);
+  }
   const { limit, offset } = readPage(req.query, { maxLimit: 500 });
   const clause = where.join(' AND ');
   params.push(limit, offset);
   const rows = await db.prepare(
-    `SELECT * FROM issues WHERE ${clause} ORDER BY created_at DESC LIMIT $${i++} OFFSET $${i}`
+    `SELECT i.*, COALESCE(u.name, u.email) AS owner_name FROM issues i
+     LEFT JOIN users u ON u.id = i.owner_user_id AND u.tenant_id = $1
+     WHERE ${clause} ORDER BY i.created_at DESC, i.id DESC LIMIT $${i++} OFFSET $${i}`
   ).allAsync(...params);
   const [{ total }] = await db.prepare(
-    `SELECT count(*)::int AS total FROM issues WHERE ${clause}`
+    `SELECT count(*)::int AS total FROM issues i
+     LEFT JOIN users u ON u.id = i.owner_user_id AND u.tenant_id = $1 WHERE ${clause}`
   ).allAsync(...params.slice(0, -2));
   withTotal(res, total);
   res.json(rows);

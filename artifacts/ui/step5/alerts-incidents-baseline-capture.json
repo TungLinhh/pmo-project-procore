@@ -1,0 +1,17 @@
+{
+  "status": "CAPTURE_ONLY",
+  "apiFailures": [],
+  "pageErrors": [],
+  "writesOnLoad": [],
+  "screenshots": [
+    "artifacts/ui/v2-before/alerts/attention-vi-1440x900.png",
+    "artifacts/ui/v2-before/alerts/attention-vi-390x844.png",
+    "artifacts/ui/v2-before/alerts/attention-en-1440x900.png",
+    "artifacts/ui/v2-before/alerts/attention-en-390x844.png",
+    "artifacts/ui/v2-before/alerts/incidents-vi-1440x900.png",
+    "artifacts/ui/v2-before/alerts/incidents-vi-390x844.png",
+    "artifacts/ui/v2-before/alerts/incidents-en-1440x900.png",
+    "artifacts/ui/v2-before/alerts/incidents-en-390x844.png"
+  ],
+  "observations": {}
+}

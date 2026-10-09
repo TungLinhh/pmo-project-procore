@@ -1,0 +1,31 @@
+{
+  "status": "FAIL",
+  "apiFailures": [],
+  "pageErrors": [],
+  "writesOnLoad": [],
+  "screenshots": [
+    "artifacts/ui/v2-before/alerts/attention-vi-1440x900.png",
+    "artifacts/ui/v2-before/alerts/attention-vi-390x844.png",
+    "artifacts/ui/v2-before/alerts/attention-en-1440x900.png",
+    "artifacts/ui/v2-before/alerts/attention-en-390x844.png",
+    "artifacts/ui/v2-before/alerts/incidents-vi-1440x900.png",
+    "artifacts/ui/v2-before/alerts/incidents-vi-390x844.png",
+    "artifacts/ui/v2-before/alerts/incidents-en-1440x900.png",
+    "artifacts/ui/v2-before/alerts/incidents-en-390x844.png"
+  ],
+  "observations": {
+    "attentionPage": {
+      "status": 200,
+      "metadata": null,
+      "rows": 5
+    },
+    "issuePage": {
+      "status": 200,
+      "total": "31",
+      "rows": 25
+    },
+    "searchRows": 25,
+    "attentionProjectSelectors": 1
+  },
+  "failure": "overdue groups are directly browsable tabs\n\n0 !== 1\n"
+}
