@@ -78,27 +78,84 @@ router.post('/', async (req, res) => {
 });
 
 // ===== List shop drawings =====
+// T32: server search/filter/sort/page (whitelist, không nội suy) + zone_code.
+// Không giới hạn client — tổng khớp đúng bộ lọc qua X-Total-Count.
+const SHOP_SORTABLE = new Set(['id', 'drawing_code', 'planned_submit_date', 'actual_submit_date', 'status']);
+function shopScope(query) {
+  const { project_id, status, search, zone, sort } = query;
+  const where = ['sd.project_id = $1'];
+  const params = [project_id];
+  let i = 2;
+  if (status) { where.push(`sd.status = $${i++}`); params.push(status); }
+  if (search) {
+    where.push(`(sd.drawing_code ILIKE $${i} OR sd.name_vi ILIKE $${i} OR sd.name_en ILIKE $${i})`);
+    params.push(`%${search}%`); i++;
+  }
+  if (zone) { where.push(`(z.code = $${i} OR CAST(sd.zone_id AS TEXT) = $${i})`); params.push(zone); i++; }
+  let order = 'sd.id DESC';
+  if (sort) {
+    const [field, dir] = String(sort).split(':');
+    if (SHOP_SORTABLE.has(field)) order = `sd.${field} ${dir === 'asc' ? 'ASC' : 'DESC'}`;
+  }
+  return { where: where.join(' AND '), params, order };
+}
 router.get('/', async (req, res) => {
   const db = getDb();
-  const { project_id, status } = req.query;
+  const { project_id } = req.query;
   const { limit, offset } = readPage(req.query);
   if (!project_id) return res.status(400).json({ error: 'project_id required' });
   if (!(await checkProjectAccess(req.user, Number(project_id)))) return res.status(404).json({ error: 'Project not found' });
-  const where = ['1=1'];
-  const params = [];
-  let i = 1;
-  if (project_id) { where.push(`project_id = $${i++}`); params.push(project_id); }
-  if (status) { where.push(`status = $${i++}`); params.push(status); }
-  const clause = where.join(' AND ');
+  const { where, params, order } = shopScope(req.query);
+  const clause = where;
   // LIMIT/OFFSET là tham số, không nội suy: `?limit` là do người dùng gửi.
   const rows = await db.prepare(
-    `SELECT * FROM shop_drawings WHERE ${clause} ORDER BY id DESC LIMIT $${i++} OFFSET $${i}`
+    `SELECT sd.*, z.code AS zone_code FROM shop_drawings sd
+     LEFT JOIN zones z ON z.id = sd.zone_id
+     WHERE ${clause} ORDER BY ${order} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`
   ).allAsync(...params, limit, offset);
   const [{ total }] = await db.prepare(
-    `SELECT count(*)::int AS total FROM shop_drawings WHERE ${clause}`
+    `SELECT count(*)::int AS total FROM shop_drawings sd
+     LEFT JOIN zones z ON z.id = sd.zone_id WHERE ${clause}`
   ).allAsync(...params);
   withTotal(res, total);
   res.json(rows);
+});
+
+// T32: summary toàn phạm vi cho 4 KPI + donut (cùng scope JOIN/bộ lọc với
+// queue, không page.length). Official giữ nguyên; legacy chỉ derived/conflict.
+router.get('/summary', async (req, res) => {
+  try {
+    const db = getDb();
+    const { project_id } = req.query;
+    if (!project_id) return res.status(400).json({ error: 'project_id required' });
+    if (!(await checkProjectAccess(req.user, Number(project_id)))) return res.status(404).json({ error: 'Project not found' });
+    const { where, params } = shopScope(req.query);
+    const one = async (extra) => ((await db.prepare(
+      `SELECT count(*)::int AS n FROM shop_drawings sd
+       LEFT JOIN zones z ON z.id = sd.zone_id WHERE ${where} AND (${extra})`
+    ).allAsync(...params))[0]?.n || 0);
+    const total = ((await db.prepare(
+      `SELECT count(*)::int AS n FROM shop_drawings sd
+       LEFT JOIN zones z ON z.id = sd.zone_id WHERE ${where}`
+    ).allAsync(...params))[0]?.n || 0);
+    const byStatus = await db.prepare(
+      `SELECT sd.status, count(*)::int AS n FROM shop_drawings sd
+       LEFT JOIN zones z ON z.id = sd.zone_id WHERE ${where} GROUP BY sd.status`
+    ).allAsync(...params);
+    res.json({
+      project_id: Number(project_id),
+      filters: { status: req.query.status || null, search: req.query.search || null, zone: req.query.zone || null },
+      total,
+      approved: await one("sd.status = 'APPROVED'"),
+      review_pending: await one("sd.status IN ('SUBMITTED','REVIEW')"),
+      submission_late: await one("sd.planned_submit_date < CURRENT_DATE AND sd.actual_submit_date IS NULL AND sd.planned_submit_date IS NOT NULL AND sd.status NOT IN ('APPROVED','REJECTED')"),
+      revision: await one("sd.rs1_actual_date IS NOT NULL"),
+      conflict: await one("sd.approval_date IS NOT NULL AND sd.status <> 'APPROVED'"),
+      statuses: byStatus,
+    });
+  } catch (e) {
+    res.status(e.status || 500).json(errorBody(e));
+  }
 });
 
 // ===== Get single shop drawing =====

@@ -1,16 +1,32 @@
 import LoadFailure from '../components/LoadFailure.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
-// Shopdrawing List (mục 6.2)
+// Shopdrawing List (mục 6.2) — T32: server search/filter/sort/page + summary.
+import { Link, useSearchParams } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { authorizedFetch, projects, shop as shopApi, exportApi, preferDemoProject } from '../api/index.js';
+import { authorizedFetch, projects, request, requestPage, shop as shopApi, exportApi, preferDemoProject } from '../api/index.js';
 import { getToken } from '../api/index.js';
 import { ICON } from '../icons.jsx';
-import { usePagination } from '../hooks/usePagination.js';
+import PieChart from '../components/PieChart.jsx';
 import TablePagination from '../components/TablePagination.jsx';
 import { toast } from '../components/Toast.jsx';
 import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
+
+const PAGE_SIZE = 20;
+
+// T32/T11: official giữ nguyên; approval_date legacy chỉ là tín hiệu derived +
+// conflict (không backfill APPROVED). BQL fail nghĩa là vòng sửa (revision).
+function classifyRow(item) {
+  const official = String(item.status || 'DRAFT').toUpperCase();
+  const conflict = item.approval_date != null && official !== 'APPROVED';
+  let code = official;
+  if (official === 'REJECTED') code = 'REJECTED';
+  else if (official === 'APPROVED') code = 'APPROVED';
+  else if (item.bql_l1_response === 'F' || item.bql_l2_response === 'F') code = 'REVISION';
+  else if (official === 'SUBMITTED' || official === 'REVIEW' || item.bql_l1_response) code = 'REVIEW';
+  else code = 'PENDING';
+  return { code, official, conflict };
+}
 
 export default function ShopList() {
   useLang(); // re-render table headers on VI/EN toggle
@@ -19,68 +35,55 @@ export default function ShopList() {
   const [selectedProject, setSelectedProject] = useProjectSelection();
   const [search, setSearch] = useState('');
   const [zone, setZone] = useState('');
+  const [stateFilter, setStateFilter] = useState('');
+  const [zoneOptions, setZoneOptions] = useState([]);
   const [items, setItems] = useState([]);
-  const [serverTotal, setServerTotal] = useState(null);
+  const [total, setTotal] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
   const [asBuiltTarget, setAsBuiltTarget] = useState(null);
   const [asBuiltNote, setAsBuiltNote] = useState('');
   const [savingAsBuilt, setSavingAsBuilt] = useState(false);
-  // U5: deep-link từ chuông (?drawing=<id|code>) — highlight + cuộn tới dòng.
+  // U5: deep-link từ chuông (?drawing=<id|code>) — highlight + cuộn tới dòng (một lần).
   const focusRef = params.get('drawing');
   const scrolled = useRef(false);
-  useEffect(() => { scrolled.current = false; }, [selectedProject, reloadTick]);
-
+  useEffect(() => { scrolled.current = false; }, [selectedProject, reloadTick, search, zone, stateFilter, page, pageSize]);
+  // Stale-response guard: a slow earlier project must never overwrite the current one.
   useEffect(() => {
     projects.list().then(list => {
       setAllProjects(list);
       if (!selectedProject) setSelectedProject(preferDemoProject(list));
     }).catch(e => setLoadError(e.message));
   }, [reloadTick]);
+  useEffect(() => { setPage(1); }, [selectedProject, search, zone, stateFilter]);
 
-  // One fetch per project; filter in memory (like Materials) — no request-per-keystroke race.
-  // Stale-response guard: a slow earlier project must never overwrite the current one.
   useEffect(() => {
     if (!selectedProject) return;
     let live = true;
     setLoading(true); setLoadError('');
-    setSearch('');
-    setZone('');
-    shopApi.drawingsPage(selectedProject)
-      .then(({ rows, total: t }) => { if (live) { setItems(rows); setServerTotal(t); } })
-      .catch((e) => { if (live) { setLoadError(e.message); } })
+    // T32: list mở rộng ở /shop-drawings (search/zone/status/sort/page server).
+    const listQuery = new URLSearchParams({ project_id: String(selectedProject), limit: String(pageSize), offset: String((page - 1) * pageSize) });
+    if (search.trim()) listQuery.set('search', search.trim());
+    if (zone) listQuery.set('zone', zone);
+    if (stateFilter) listQuery.set('status', stateFilter);
+    Promise.all([
+      requestPage(`/shop-drawings?${listQuery}`),
+      projects.zones(selectedProject).catch(() => []),
+      request(`/shop-drawings/summary?project_id=${selectedProject}`).catch(() => null),
+    ]).then(([{ rows, total: t }, zones, sum]) => {
+      if (!live) return;
+      setItems(Array.isArray(rows) ? rows : []);
+      setTotal(t);
+      setZoneOptions(Array.isArray(zones) ? zones : []);
+      setSummary(sum && !sum.error ? sum : null);
+    }).catch((e) => { if (live) { setLoadError(e.message); } })
       .finally(() => { if (live) setLoading(false); });
-  return () => { live = false; };
-  }, [selectedProject, reloadTick]);
-
-  // AND logic: zone + search (code/name/zone/state), like Progress combines its filters.
-  const zones = useMemo(() => Array.from(new Set(items.map(i => i.zone_code).filter(Boolean))).sort(), [items]);
-  const filtered = useMemo(() => {
-    const q = search.toLowerCase().trim();
-    return items.filter(i =>
-      (!zone || i.zone_code === zone) &&
-      (!q || [i.drawing_code, i.name_vi, i.name_en, i.zone_code, stateOf(i).label]
-        .some(v => (v || '').toLowerCase().includes(q))));
-  }, [items, search, zone]);
-
-  // Phân trang ở trình duyệt: ô tìm kiếm lọc cả trạng thái dẫn xuất
-  // (`stateOf`) — thứ SQL không dễ tính, nên đưa lên server sẽ phải nhân bản luật
-  // nghiệp vụ vào hai nơi.
-  const page = usePagination(filtered);
-  const truncated = serverTotal != null && serverTotal > items.length;
-
-  // Display state derived from the canonical status + level responses.
-  function stateOf(item) {
-    if (item.status === 'REJECTED') return { code: 'REJECTED', label: 'REJECTED' };
-    if (item.approval_date || item.status === 'APPROVED') return { code: 'APPROVED', label: 'APPROVED' };
-    // 'R' is unreachable: the server only accepts P/F/C, so a drawing that was
-    // sent back showed "REVIEW" (i.e. still under review) when it was in fact
-    // rejected. Judge on the response value, not a code nobody can write.
-    if (item.bql_l1_response === 'F' || item.bql_l2_response === 'F') return { code: 'REVISION', label: 'REVISION' };
-    if (item.bql_l1_response) return { code: 'REVIEW', label: 'REVIEW' };
-    return { code: 'PENDING', label: 'PENDING' };
-  }
+    return () => { live = false; };
+  }, [selectedProject, reloadTick, search, zone, stateFilter, page, pageSize]);
 
   async function saveAsBuilt() {
     if (!asBuiltTarget || savingAsBuilt) return;
@@ -97,14 +100,12 @@ export default function ShopList() {
     finally { setSavingAsBuilt(false); }
   }
 
-  // Stats follow the filtered rows (per user decision).
-  const total = filtered.length;
-  const approved = filtered.filter(i => stateOf(i).code === 'APPROVED').length;
-  const inReview = filtered.filter(i => stateOf(i).code === 'REVIEW').length;
-  const inRevision = filtered.filter(i => ['REVISION', 'REJECTED'].includes(stateOf(i).code)).length;
-  const pending = total - approved - inReview - inRevision;
-  const overdue = filtered.filter(i => !i.approval_date && i.planned_submit_date && new Date(i.planned_submit_date) < new Date()).length;
-  const approvalPct = total > 0 ? Math.round(approved / total * 100) : 0;
+  // 4 KPI từ summary server (toàn phạm vi, không page.length). Null = đang tải.
+  const kpi = (name) => summary?.[name];
+  const donut = useMemo(() => {    const rows = summary?.statuses || [];
+    const palette = { APPROVED: '#15803d', SUBMITTED: '#2563eb', REVIEW: '#7c3aed', DRAFT: '#6b7280', REJECTED: '#b91c1c', PENDING: '#9ca3af' };
+    return rows.map((r) => ({ label: r.status, value: r.n, color: palette[r.status] || '#6b7280' }));
+  }, [summary]);
 
   if (loadError) return <LoadFailure title={t('nav.shop')} error={loadError} retry={() => setReloadTick(n => n + 1)} />;
 
@@ -116,7 +117,8 @@ export default function ShopList() {
           <div className="meta">Pipeline: Draft → Submit → BQL Review → Approval</div>
         </div>
         <div className="page-header-right">
-          {exportApi.ENABLED && <button className="btn btn-secondary" onClick={async () => {
+          <Link className="btn btn-secondary" to={`/hq/data/tables/shop-drawings?project=${selectedProject}`}>{t('dashboard.table_open')}</Link>
+          {exportApi.ENABLED && <button className="btn" onClick={async () => {
             const r = await authorizedFetch(exportApi.shopDrawings(selectedProject), { headers: { Authorization: `Bearer ${getToken()}` } });
             const blob = await r.blob();
             const a = document.createElement('a');
@@ -131,19 +133,30 @@ export default function ShopList() {
         <label>{t('g.zone')}</label>
         <select value={zone} onChange={e => setZone(e.target.value)}>
           <option value="">{t('g.all')}</option>
-          {zones.map(z => <option key={z} value={z}>{z}</option>)}
+          {zoneOptions.map(z => <option key={z.id || z.code} value={z.code}>{z.code}</option>)}
+        </select>
+        <label>{t('g.status')}</label>
+        <select value={stateFilter} onChange={e => setStateFilter(e.target.value)}>
+          <option value="">{t('g.all')}</option>
+          {['DRAFT', 'SUBMITTED', 'REVIEW', 'APPROVED', 'REJECTED'].map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <input data-testid="shop-search" placeholder={t('sl.ph_search_code_name')} value={search} onChange={e => setSearch(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
       </div>
 
-      <div className="stat-strip">
-        <div className="stat"><div className="label">{t('g.total')}</div><div className="value">{total}</div></div>
-        <div className="stat"><div className="label">{t('g.approved')}</div><div className="value" style={{ color: 'var(--c-on-track)' }}>{approved}</div></div>
-        <div className="stat"><div className="label">{t('sl.in_review')}</div><div className="value" style={{ color: 'var(--c-review)' }}>{inReview}</div></div>
-        <div className="stat"><div className="label">{t('g.revision')}</div><div className="value" style={{ color: 'var(--c-behind)' }}>{inRevision}</div></div>
-        <div className="stat"><div className="label">{t('g.pending')}</div><div className="value">{pending}</div></div>
-        <div className="stat"><div className="label">{t('g.overdue')}</div><div className="value" style={{ color: 'var(--c-behind)' }}>{overdue}</div></div>
-        <div className="stat"><div className="label">Approval %</div><div className="value">{approvalPct}%</div></div>
+      <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }} data-testid="shop-kpis">
+        <div className="kpi-card on-track"><div className="label">{t('g.approved')}</div><div className="value" data-testid="shop-kpi-approved">{kpi('approved') ?? '…'}</div></div>
+        <div className="kpi-card watch"><div className="label">{t('sl.in_review')}</div><div className="value" data-testid="shop-kpi-review">{kpi('review_pending') ?? '…'}</div></div>
+        <div className="kpi-card critical"><div className="label">{t('sl.overdue')}</div><div className="value" data-testid="shop-kpi-late">{kpi('submission_late') ?? '…'}</div></div>
+        <div className="kpi-card"><div className="label">{t('g.revision')}</div><div className="value" data-testid="shop-kpi-revision">{kpi('revision') ?? '…'}</div></div>
+      </div>
+
+      <div className="section" data-testid="shop-status-donut">
+        <div className="section-title">{th('Trạng thái')}</div>
+        {donut.length === 0 ? <div className="empty">{t('shop.empty')}</div> : <>
+          <PieChart data={donut} size={72} thickness={13} centerText={String(summary?.total ?? '')} centerSub={t('dashboard.chart_unit.drawings')} />
+          <div className="dashboard-chart-legend">{donut.filter((row) => row.value > 0).map((row) => <div key={row.label}><i style={{ background: row.color }} /><span>{row.label}</span><strong>{row.value}</strong></div>)}</div>
+          {(summary?.conflict || 0) > 0 && <p className="meta" data-testid="shop-conflict-note">⚠ {summary.conflict} · {t('g.warning')}</p>}
+        </>}
       </div>
 
       <div className="data-table">
@@ -165,11 +178,9 @@ export default function ShopList() {
             </thead>
             <tbody>
               {loading ? <tr><td colSpan="10" className="empty">{t('g.loading')}</td></tr> :
-               filtered.length === 0 ? <tr><td colSpan="10" className="empty">{t('shop.empty')}</td></tr> :
-               page.visible.map(item => {
-                  const s = stateOf(item);
-                  // Rows stay neutral (like Progress at a glance): status lives in the badge only.
-                  const isOverdue = !item.approval_date && item.planned_submit_date && new Date(item.planned_submit_date) < new Date();
+               items.length === 0 ? <tr><td colSpan="10" className="empty">{t('shop.empty')}</td></tr> :
+                items.map(item => {
+                  const s = classifyRow(item);
                   const isFocus = !!focusRef && (String(item.id) === focusRef || item.drawing_code === focusRef);
                   return (
                     <tr key={item.id}
@@ -177,38 +188,32 @@ export default function ShopList() {
                       ref={(el) => { if (el && isFocus && !scrolled.current) { scrolled.current = true; try { el.scrollIntoView({ block: 'center' }); } catch {} } }}
                     >
                       <td><code>{item.zone_code || '—'}</code></td>
-                     <td><code>{item.drawing_code}</code></td>
-                     <td style={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name_vi || '—'}</td>
-                     <td><span className={`badge workflow-${s.code}`}>{s.label}</span></td>
-                    <td style={{ fontSize: 12 }}>{(item.planned_submit_date || '').slice(0, 10) || '—'}</td>
-                    <td style={{ fontSize: 12 }}>{(item.actual_submit_date || '').slice(0, 10) || '—'}</td>
-                     <td>{isOverdue ? <span className="badge health-OVERDUE">{t('sl.overdue')}</span> : (item.approval_date || '—')}</td>
-                     <td>{item.bql_l1_response || '—'}</td>
-                     <td>{item.bql_l2_response || '—'}</td>
-                     <td>{item.as_built_status === 'RECORDED'
-                       ? <span className="badge workflow-APPROVED">{String(item.as_built_at || '').slice(0, 10)}</span>
-                       : item.status === 'APPROVED'
-                         ? <button className="btn btn-secondary btn-sm" onClick={() => setAsBuiltTarget(item)}>{t('shop.btn_record')}</button>
-                         : '—'}</td>
-                   </tr>
-                 );
-               })}
+                      <td><code>{item.drawing_code}</code></td>
+                      <td style={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name_vi || '—'}</td>
+                      <td><span className={`badge workflow-${s.code}`} title={s.conflict ? String(item.approval_date || '').slice(0, 10) : undefined}>{s.code}{s.conflict ? ' ⚠' : ''}</span></td>
+                      <td style={{ fontSize: 12 }}>{(item.planned_submit_date || '').slice(0, 10) || '—'}</td>
+                      <td style={{ fontSize: 12 }}>{(item.actual_submit_date || '').slice(0, 10) || '—'}</td>
+                      <td>{item.approval_date ? String(item.approval_date).slice(0, 10) : '—'}</td>
+                      <td>{item.bql_l1_response || '—'}</td>
+                      <td>{item.bql_l2_response || '—'}</td>
+                      <td>{item.as_built_status === 'RECORDED'
+                        ? <span className="badge workflow-APPROVED">{String(item.as_built_at || '').slice(0, 10)}</span>
+                        : item.status === 'APPROVED'
+                          ? <button className="btn btn-secondary btn-sm" onClick={() => setAsBuiltTarget(item)}>{t('shop.btn_record')}</button>
+                          : '—'}</td>
+                    </tr>
+                  );
+                })}
             </tbody>
           </table>
-          {truncated && (
-            <div className="meta" style={{ marginTop: 8, color: 'var(--c-pending)' }}>
-              Đang hiện {items.length} / {serverTotal} bản vẽ. Dùng bộ lọc zone hoặc ô tìm
-              kiếm để thu hẹp, hoặc chọn 100 dòng mỗi trang.
-            </div>
-          )}
           {!loading && (
             <TablePagination
-              page={page.page}
-              pageCount={page.pageCount}
-              total={page.total}
-              pageSize={page.pageSize}
-              onPageChange={page.setPage}
-              onPageSizeChange={page.changePageSize}
+              page={page}
+              pageCount={Math.max(1, Math.ceil((total || 0) / pageSize))}
+              total={total || 0}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
               unitKey="unit.drawing"
             />
           )}
