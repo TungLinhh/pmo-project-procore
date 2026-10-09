@@ -1,5 +1,6 @@
 import { classifyShopDrawing } from '../shop-presentation.js';
 import {pillarReadiness} from './pillar-readiness.js';
+import { scheduleCompletion } from '../progress-presentation.js';
 import { computeCpm } from '../cpm.js';
 import { reconciliationReport } from '../manpower-units.js';
 
@@ -110,6 +111,11 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules,detai
     add('progress_rate_per_working_day',rate,{...weightOpts,unit:'pp/working-day',sources:rateSources,reason:rate==null?'Missing calendar, weights or complete endpoint observations':'Weighted progress change / declared working days after the first endpoint'});
     add('progress_rate_per_week',rate==null?null:rate*new Set(weekdays).size,{...weightOpts,unit:'pp/week',sources:rateSources,reason:rate==null?'Daily rate or working calendar unavailable':'Daily rate × declared working weekdays; holiday coverage remains in the observed window'});
     const unfinished=rows.filter(r=>progressAt(r,asDate,true)==null || progressAt(r,asDate,true)<1);
+    // T12: đếm hoàn thành (recorded, chuẩn hoá chung) TÁCH KHỎI % gia quyền
+    // (earned, observation-based bên trên). Null không đoán; scale-100 chuẩn hoá.
+    const completion=scheduleCompletion(rows.map(r=>({progress_pct:r.progress_pct,plan_end_date:r.plan_end_date,status:r.status})),asDate);
+    add('schedule_completed_count',allowed('schedule')?completion.completed:null,{sources:evidence,reason:`Completed ${completion.completed} of ${completion.total} recorded items (denominator ${completion.total}); ${completion.missing.length} unknown-progress row(s), never imputed`});
+    add('schedule_total_count',allowed('schedule')?completion.total:null,{sources:evidence,reason:`Denominator for completion counts: ${completion.total} recorded scope items`});
     const delay=allowed('schedule') && rows.length && unfinished.every(r=>r.plan_end_date && progressAt(r,asDate,true)!=null)
       ? Math.max(0,...unfinished.map(r=>daysBetween(dateText(r.plan_end_date),asDate))) : null;
     add('delay_days',delay,{unit:'calendar-days',sources:evidence,reason:delay==null?'Missing dates/progress or schedule permission':'Maximum elapsed calendar days after an incomplete leaf activity deadline'});

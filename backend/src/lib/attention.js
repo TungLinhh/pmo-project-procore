@@ -18,7 +18,9 @@ const GROUPS = {
   schedule: {
     title: 'Tiến độ quá hạn', href: (pid) => `/hq/progress?project=${pid}`, highAfter: 14,
     from: 'construction_schedule_items s', due: 's.plan_end_date',
-    where: "s.project_id = ? AND s.plan_end_date < CURRENT_DATE AND COALESCE(s.progress_pct, 0) < 1 AND COALESCE(s.status, '') != 'DONE'",
+    // T12: date-only + chuẩn hoá scale như progress-presentation.isOverdueSchedule
+    // (SQL mirror: chuỗi YYYY-MM-DD so sánh tương đương; >1 nghĩa là 0..100).
+    where: "s.project_id = ? AND s.plan_end_date < CURRENT_DATE AND CASE WHEN s.progress_pct > 1 THEN s.progress_pct/100 ELSE COALESCE(s.progress_pct, 0) END < 1 AND COALESCE(s.status, '') != 'DONE'",
     search: "CAST(s.id AS TEXT) || ' ' || COALESCE(s.name_vi, '') || ' ' || COALESCE(s.name_en, '')",
     select: 's.id, s.id::text AS code, COALESCE(s.name_vi, s.name_en, s.id::text) AS label, s.plan_end_date AS due_date',
     order: 's.plan_end_date, s.id',
