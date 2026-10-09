@@ -20,7 +20,11 @@ export async function explainPlanner({result,tenantId,generate,modelOff=false,bu
  input.locale=locale;
  input.review=result.review?{...result.review,checklist:result.review.checklist.map(({source_records,...c})=>({...c,source_records:source_records.slice(0,3)}))}:null;
  input.resume=result.resume?{status:result.resume.status,reason:result.resume.reason,rates:result.resume.rates?{project:result.resume.rates.project,departments:result.resume.rates.departments.slice(0,10),activities:result.resume.rates.activities.slice(0,10)}:null,resources:result.resume.resources?.slice(0,10)}:null;
- const template={rationale:locale==='vi'?'Kết quả tính từ dữ liệu cần phê duyệt. Dữ liệu còn thiếu không khả dụng.':'Computed plan requires human review. Missing inputs remain unavailable.',option_ranking:input.options.filter(o=>o.status==='AVAILABLE').map(o=>o.type),notice_vi:'Dự thảo thay đổi kế hoạch. Cần người có thẩm quyền phê duyệt trước khi áp dụng.',notice_en:'Draft plan change. Authorized approval is required before applying.'};
+ const template={rationale:locale==='vi'?'Kết quả tính từ dữ liệu cần phê duyệt. Dữ liệu còn thiếu không khả dụng.':'Computed plan requires human review. Missing inputs remain unavailable.',
+ // T17: deterministic luôn có cả hai template theo locale — UI chọn theo ngôn ngữ
+ // hiện tại, không gọi model để dịch (dịch tự do làm sai chứng cứ).
+ rationale_vi:'Kết quả tính từ dữ liệu cần phê duyệt. Dữ liệu còn thiếu không khả dụng.',
+ rationale_en:'Computed plan requires human review. Missing inputs remain unavailable.',option_ranking:input.options.filter(o=>o.status==='AVAILABLE').map(o=>o.type),notice_vi:'Dự thảo thay đổi kế hoạch. Cần người có thẩm quyền phê duyệt trước khi áp dụng.',notice_en:'Draft plan change. Authorized approval is required before applying.'};
  let explanation=template,answer_source='deterministic',fallback=true,fallback_reason=modelOff||process.env.AI_PLANNER_OFF==='1'?'MODEL_OFF':null,attempts=0,provider=null,model=null;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),budget);
  const bounded=signal?AbortSignal.any([signal,controller.signal]):controller.signal;

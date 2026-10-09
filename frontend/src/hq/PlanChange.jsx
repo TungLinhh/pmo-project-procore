@@ -8,8 +8,17 @@ import EntitySafeText from '../components/EntitySafeText.jsx';
 import { useConfirm } from '../components/Confirm.jsx';
 import { request, requestPage, getUser } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
-import { t, useLang } from '../i18n/index.js';
+import { t, useLang, getLang } from '../i18n/index.js';
 import { formatApiDay, formatApiDuration } from '../utils/datetime.js';
+
+// T17: deterministic rationale hiển thị theo locale hiện tại (rationale_vi/en
+// từ backend, không dịch bằng model). Text nguồn model giữ nguyên + nhãn MODEL.
+function rationaleText(explanation) {
+  const inner = explanation?.explanation;
+  if (!inner) return '';
+  if (explanation.answer_source === 'model') return inner.rationale || '';
+  return (getLang() === 'vi' ? inner.rationale_vi : inner.rationale_en) ?? inner.rationale ?? '';
+}
 
 const FLOW = ['input', 'compare', 'review', 'decision'];
 
@@ -187,7 +196,7 @@ export default function PlanChange() {
         {stage === 'compare' && <div data-testid="planner-compare-step">
           <div className="planner-step-actions"><button className="btn btn-secondary" onClick={() => setStage('input')}>{t('history.previous')}</button></div>
           <DecisionSetPanel set={decisionSet} busy={busy} onSelect={selectDraft} />
-          {explanation && <p className="meta" data-testid="planner-explanation"><SourceBadge source={explanation.answer_source === 'model' ? 'MODEL' : 'DETERMINISTIC'} /> {explanation.explanation?.rationale}</p>}
+          {explanation && <p className="meta" data-testid="planner-explanation"><SourceBadge source={explanation.answer_source === 'model' ? 'MODEL' : 'DETERMINISTIC'} /> {rationaleText(explanation)}</p>}
         </div>}
 
         {stage === 'review' && draft && <section data-testid="planner-review-step">
@@ -207,7 +216,7 @@ export default function PlanChange() {
           {total > 0 && <div className="table-wrap"><table><thead><tr><th>{t('planner.activity')}</th><th>{t('planner.before')}</th><th>{t('planner.after')}</th><th>{t('planner.float')}</th></tr></thead><tbody>{rows.map((row) => <tr key={row.activity_id}>
             <td>{row.activity_id}</td><td>{formatApiDay(row.before.start_date)} — {formatApiDay(row.before.end_date)}</td><td>{formatApiDay(row.after.start_date)} — {formatApiDay(row.after.end_date)}</td><td>{row.float_consumed_working_days == null ? t('g.no_data') : formatApiDuration(row.float_consumed_working_days, 'days')}</td>
           </tr>)}</tbody></table><div className="table-page-actions"><button disabled={!offset} onClick={() => setOffset((value) => value - 25)}>{t('history.previous')}</button><span>{offset + 1}–{Math.min(offset + rows.length, total)} / {total}</span><button disabled={offset + rows.length >= total} onClick={() => setOffset((value) => value + 25)}>{t('history.next')}</button></div></div>}
-          {explanation && <p className="meta"><SourceBadge source={explanation.answer_source === 'model' ? 'MODEL' : 'DETERMINISTIC'} /> {explanation.explanation?.rationale}</p>}
+          {explanation && <p className="meta"><SourceBadge source={explanation.answer_source === 'model' ? 'MODEL' : 'DETERMINISTIC'} /> {rationaleText(explanation)}</p>}
           <section className="planner-notices"><h3>{t('planner.notices_draft')}</h3><label>VI <textarea maxLength={2000} value={noticeVi} onChange={(event) => setNoticeVi(event.target.value)} /></label><label>EN <textarea maxLength={2000} value={noticeEn} onChange={(event) => setNoticeEn(event.target.value)} /></label>
             {draft.status === 'DRAFT' && <button className="btn btn-secondary" disabled={busy} onClick={() => act(async () => setDraft(await request(`${base}/${draft.id}/notices`, { method: 'PATCH', body: { vi: noticeVi, en: noticeEn } })))}>{t('planner.save_notices')}</button>}
           </section>
