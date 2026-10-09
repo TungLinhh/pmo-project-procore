@@ -1,8 +1,9 @@
 import LoadFailure from '../components/LoadFailure.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Payment page (Mục 6.4) — contract → invoice → payment_request → payment.
-import { useEffect, useMemo, useState } from 'react';
-import { authorizedFetch, projects, getToken, getUser, preferDemoProject, request } from '../api/index.js';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { authorizedFetch, projects, getToken, getUser, preferDemoProject, request, requestPage } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import PieChart from '../components/PieChart.jsx';
 import PieTooltip from '../components/PieTooltip.jsx';
@@ -12,13 +13,6 @@ import TablePagination from '../components/TablePagination.jsx';
 import { formatApiDate, formatApiNumber, isLegacyDateText, todayLocal } from '../utils/datetime.js';
 import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
-
-const STATUS_COLORS = {
-  PENDING: 'var(--c-draft)',
-  APPROVED: 'var(--c-submitted)',
-  REJECTED: 'var(--c-behind)',
-  PAID: 'var(--c-on-track)',
-};
 
 function statusLabels() {
   return {
@@ -41,7 +35,6 @@ export default function Payment() {
   const [contracts, setContracts] = useState([]);
   const [summary, setSummary] = useState(null); // T13: KPI từ summary server, không page.length
   const [invoices, setInvoices] = useState({});  // contractId -> [invoices]
-  const [paymentRequests, setPaymentRequests] = useState({});  // invoiceId -> [requests]
   const [payments, setPayments] = useState([]);
   const [arContracts, setArContracts] = useState([]);  // phải thu từ CĐT
   const [arLines, setArLines] = useState([]);
@@ -69,10 +62,17 @@ export default function Payment() {
   const [releasing, setReleasing] = useState(null);
   const [lastPayment, setLastPayment] = useState(null);
   const [payForm, setPayForm] = useState(null);
-  const [requestSearch, setRequestSearch] = useState('');
   const [requestStatus, setRequestStatus] = useState('');
-  const [requestPage, setRequestPage] = useState(1);
-  const [requestPageSize, setRequestPageSize] = useState(25);
+  // T34: ONE flat queue — server paging, page 20 dòng. Không cắt client.
+  const [queueItems, setQueueItems] = useState([]);
+  const [queueTotal, setQueueTotal] = useState(null);
+  const [queuePage, setQueuePage] = useState(1);
+  const [queueLoading, setQueueLoading] = useState(false);
+  const QUEUE_SIZE = 20;
+  // Hợp đồng đang mở chi tiết (gộp, một lúc một cái).
+  const [openContract, setOpenContract] = useState(null);
+  const [contractDetail, setContractDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [ledgerPage, setLedgerPage] = useState(1);
   const [ledgerPageSize, setLedgerPageSize] = useState(25);
 
@@ -90,10 +90,9 @@ export default function Payment() {
     setLoading(true); setLoadError('');
     (async () => {
       try {
-        const [cs, invList, prList, paymentRows, ent, prSummary] = await Promise.all([
+        const [cs, invList, paymentRows, ent, prSummary] = await Promise.all([
           request(`/projects/${selectedProject}/contracts`, options),
           request(`/projects/${selectedProject}/invoices?limit=1000`, options),
-          request(`/projects/${selectedProject}/payment-requests?limit=1000`, options),
           request(`/projects/${selectedProject}/payments?limit=2000`, options),
           request('/me/entitlements', options),
           request(`/projects/${selectedProject}/payment-requests/summary`, options),
@@ -106,8 +105,7 @@ export default function Payment() {
         setContracts(Array.isArray(cs) ? cs : []);
         setSummary(prSummary && !prSummary.error ? prSummary : null);
         const invs = {}; for (const inv of invList || []) (invs[inv.contract_id] ||= []).push(inv);
-        const prs = {}; for (const row of prList || []) (prs[row.invoice_id] ||= []).push(row);
-        setInvoices(invs); setPaymentRequests(prs); setPayments(Array.isArray(paymentRows) ? paymentRows : []);
+        setInvoices(invs); setPayments(Array.isArray(paymentRows) ? paymentRows : []);
         setCanAR(okAR); setCanERP(ent.features.includes('erp-export'));
         setArContracts(arcs || []); setArLines(lines || []); setArSheet('');
       } catch (e) { if (!controller.signal.aborted) setLoadError(e.message); }
@@ -116,84 +114,101 @@ export default function Payment() {
     return () => controller.abort();
   }, [selectedProject, reloadTick]);
 
+  // T34: hàng đợi phẳng — filter status + phân trang ở server, tổng từ header.
+  useEffect(() => {
+    if (!selectedProject) return undefined;
+    const controller = new AbortController();
+    setQueueLoading(true);
+    (async () => {
+      try {
+        const params = new URLSearchParams({ limit: String(QUEUE_SIZE), offset: String((queuePage - 1) * QUEUE_SIZE) });
+        if (requestStatus) params.set('status', requestStatus);
+        const { rows, total } = await requestPage(`/projects/${selectedProject}/payment-requests?${params}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        setQueueItems(Array.isArray(rows) ? rows : []);
+        setQueueTotal(total);
+      } catch { if (!controller.signal.aborted) { setQueueItems([]); setQueueTotal(null); } }
+      finally { if (!controller.signal.aborted) setQueueLoading(false); }
+    })();
+    return () => controller.abort();
+  }, [selectedProject, reloadTick, requestStatus, queuePage]);
+
   // KPI — amounts arrive as NUMERIC strings from PG; coerce (string + would concatenate).
   const num = (v) => Number(v) || 0;
-  const allRequests = Object.values(paymentRequests).flat();
-  const totalAmount = allRequests.reduce((s, r) => s + num(r.amount), 0);
   const paidValue = payments.reduce((sum, payment) => sum + num(payment.paid_amount), 0);
-  const paid = allRequests.filter(r => r.status === 'PAID').length;
-  const approved = allRequests.filter(r => r.status === 'APPROVED').length;
-  const overdue = allRequests.filter(r => r.due_date && new Date(r.due_date) < new Date() && r.status !== 'PAID').length;
-  const paidValuePct = totalAmount > 0 ? Math.round((paidValue / totalAmount) * 1000) / 10 : null;
-  // T13: đếm/tổng hiển thị lấy từ summary server (toàn dự án, cùng scope queue),
+  // T13/T34: đếm/tổng hiển thị lấy từ summary server (toàn dự án, cùng scope),
   // không dùng page.length hay danh sách bị cắt. amount null → '—' + reason.
   const sumB = (name) => summary?.buckets?.[name] || null;
-  const kpiApproved = sumB('approved') ? sumB('approved').count : approved;
-  const kpiOverdue = sumB('overdue') ? sumB('overdue').count : overdue;
+  const kpiPaid = sumB('paid') ? sumB('paid').count : null;
+  const disp = (v) => (v == null ? '…' : v);
+  const kpiApproved = sumB('approved') ? sumB('approved').count : null;
+  const kpiOverdue = sumB('overdue') ? sumB('overdue').count : null;
+  const totalValue = ['requested', 'approved', 'paid', 'rejected'].reduce((s, k) => s + (sumB(k)?.amount ?? 0), 0);
+  const paidValuePct = totalValue > 0 ? Math.round((paidValue / totalValue) * 1000) / 10 : null;
   const kpiTotalText = (() => {
     const b = sumB('requested');
     const fmt = (n) => `${formatApiNumber(Number(n) / 1e9, { maximumFractionDigits: 2 })} ${t('pay.unit_billion_vnd')}`;
-    if (!b) return fmt(totalAmount);
+    if (!b) return fmt(totalValue);
     if (b.amount == null) return '—';
     return fmt(b.amount);
   })();
   const kpiTotalTitle = sumB('requested')?.reason || '';
+  // T34: chi tiết hợp đồng đang mở (gộp, một lúc một cái) — nạp tươi theo hợp
+  // đồng nên đúng cả khi vượt cap, không dùng danh sách cắt.
+  const openContractDetail = () => {
+    const c = contracts.find((x) => String(x.id) === String(openContract));
+    if (!c || !contractDetail) return null;
+    return { contract: c, ...contractDetail };
+  };
+  async function selectContract(id) {
+    if (String(openContract) === String(id)) { setOpenContract(null); setContractDetail(null); return; }
+    setOpenContract(id);
+    setContractDetail(null);
+    if (!id) return;
+    setDetailLoading(true);
+    try {
+      const invs = await request(`/contracts/${id}/invoices`);
+      const list = Array.isArray(invs) ? invs : [];
+      const withReqs = await Promise.all(list.map(async (inv) => {
+        const reqs = await request(`/invoices/${inv.id}/payment-requests`).catch(() => []);
+        return { ...inv, requests: Array.isArray(reqs) ? reqs : [] };
+      }));
+      setContractDetail({ invoices: withReqs });
+    } catch { setContractDetail({ invoices: [] }); }
+    finally { setDetailLoading(false); }
+  }
 
-  const invoiceEntries = useMemo(() => {
-    const entries = [];
-    for (const contract of contracts) {
-      for (const invoice of invoices[contract.id] || []) {
-        const requests = paymentRequests[invoice.id] || [];
-        if (requests.length) {
-          for (const request of requests) entries.push({ contract, invoice, request });
-        } else {
-          entries.push({ contract, invoice, request: null });
-        }
-      }
-    }
-    return entries;
-  }, [contracts, invoices, paymentRequests]);
-  const filteredEntries = useMemo(() => {
-    const query = requestSearch.trim().toLowerCase();
-    return invoiceEntries.filter(({ contract, invoice, request }) => {
-      const status = request?.status || '';
-      if (requestStatus && status !== requestStatus) return false;
-      if (!query) return true;
-      return [contract.contract_no, contract.contract_name, invoice.invoice_no, request?.request_no, status]
-        .filter(Boolean).join(' ').toLowerCase().includes(query);
-    });
-  }, [invoiceEntries, requestSearch, requestStatus]);
-  const requestPageCount = Math.max(1, Math.ceil(filteredEntries.length / requestPageSize));
-  const safeRequestPage = Math.min(requestPage, requestPageCount);
-  const pagedEntries = filteredEntries.slice((safeRequestPage - 1) * requestPageSize, safeRequestPage * requestPageSize);
-  const visibleInvoiceIds = new Set(pagedEntries.map(({ invoice }) => invoice.id));
-  const pagedRequestIds = new Set(pagedEntries.filter(({ request }) => request).map(({ request }) => request.id));
-  const visibleContracts = contracts
-    .map((contract) => ({
-      ...contract,
-      visibleInvoices: (invoices[contract.id] || []).filter((invoice) => visibleInvoiceIds.has(invoice.id)),
-    }))
-    .filter((contract) => contract.visibleInvoices.length > 0);
   const ledgerPageCount = Math.max(1, Math.ceil(payments.length / ledgerPageSize));
   const safeLedgerPage = Math.min(ledgerPage, ledgerPageCount);
   const visiblePayments = payments.slice((safeLedgerPage - 1) * ledgerPageSize, safeLedgerPage * ledgerPageSize);
 
   useEffect(() => {
-    setRequestPage(1);
+    setQueuePage(1);
     setLedgerPage(1);
-  }, [selectedProject, requestSearch, requestStatus]);
+    setOpenContract(null);
+    setContractDetail(null);
+  }, [selectedProject, requestStatus]);
 
   useEffect(() => {
-    if (requestPage > requestPageCount) setRequestPage(requestPageCount);
     if (ledgerPage > ledgerPageCount) setLedgerPage(ledgerPageCount);
-  }, [requestPage, requestPageCount, ledgerPage, ledgerPageCount]);
+  }, [ledgerPage, ledgerPageCount]);
 
-  const byStatus = {};
-  allRequests.forEach(r => { byStatus[r.status || 'PENDING'] = (byStatus[r.status || 'PENDING'] || 0) + 1; });
-  const pieData = Object.entries(byStatus).map(([label, value]) => ({
-    label, value, color: STATUS_COLORS[label] || 'var(--c-draft)',
-    breakdown: [{ k: 'Count', v: value }, { k: t('pay.lbl_ratio'), v: allRequests.length > 0 ? `${Math.round(value / allRequests.length * 100)}%` : '0%' }],
-  }));
+  // T34: donut theo buckets summary server (mẫu số thật = tổng các bucket),
+  // không theo danh sách cắt.
+  const pieBuckets = [
+    ['requested', t('pay.st_waiting'), 'var(--c-draft)'],
+    ['approved', t('pay.st_approved'), 'var(--c-submitted)'],
+    ['paid', t('pay.st_paid'), 'var(--c-on-track)'],
+    ['rejected', t('pay.act_reject'), 'var(--c-behind)'],
+  ];
+  const pieTotal = pieBuckets.reduce((s, [k]) => s + (sumB(k)?.count || 0), 0);
+  const pieData = pieBuckets
+    .map(([key, label, color]) => ({ label, value: sumB(key)?.count || 0, color }))
+    .filter((row) => row.value > 0)
+    .map((row) => ({
+      ...row,
+      breakdown: [{ k: 'Count', v: row.value }, { k: t('pay.lbl_ratio'), v: pieTotal > 0 ? `${Math.round(row.value / pieTotal * 100)}%` : '0%' }],
+    }));
 
   async function doAdd() {
     if (!addForm.contract_id || !addForm.invoice_id || !addForm.request_no || !addForm.amount) {
@@ -214,11 +229,9 @@ export default function Payment() {
       });
       if (r.error) throw new Error(r.error);
       toast.success(t('pay.msg_request_created') + addForm.request_no);
-      const invoiceId = addForm.invoice_id;
       setShowAddModal(false);
       setAddForm({ contract_id: '', invoice_id: '', request_no: '', amount: '', retention_amount: 0, due_date: '' });
-      const list = await request(`/invoices/${invoiceId}/payment-requests`);
-      setPaymentRequests((prev) => ({ ...prev, [invoiceId]: Array.isArray(list) ? list : [] }));
+      setReloadTick((n) => n + 1);
     } catch (e) {
       toast.error(t('pay.err_generic') + e.message);
     } finally { setAddBusy(false); }
@@ -238,10 +251,7 @@ export default function Payment() {
     try {
       const updated = await request(`/payment-requests/${req.id}`, { method: 'PUT', body: { status } });
       if (updated?.error) throw new Error(updated.error);
-      setPaymentRequests((prev) => ({
-        ...prev,
-        [req.invoice_id]: (prev[req.invoice_id] || []).map((item) => item.id === req.id ? { ...item, status } : item),
-      }));
+      setReloadTick((n) => n + 1);
       toast.success(`${req.request_no}: ${approved ? t('pay.toast_approved') : t('pay.toast_rejected')}`);
     } catch (error) {
       toast.error(t('pay.err_update') + error.message);
@@ -301,10 +311,7 @@ export default function Payment() {
         },
       });
       setPayments((prev) => [body, ...prev.filter((p) => p.id !== body.id)]);
-      setPaymentRequests((prev) => ({
-        ...prev,
-        [reqRow.invoice_id]: (prev[reqRow.invoice_id] || []).map((item) => item.id === reqRow.id ? { ...item, status: 'PAID' } : item),
-      }));
+      setReloadTick((n) => n + 1);
       setLastPayment(body);
       setPayForm(null);
       toast.success(`Đã ghi payment #${body.id}`);
@@ -333,15 +340,12 @@ export default function Payment() {
       const updated = await request(`/payment-requests/${reqRow.id}/retention/release`, {
         method: 'POST', body: { released_amount: remaining },
       });
-      setPaymentRequests((prev) => ({
-        ...prev,
-        [reqRow.invoice_id]: (prev[reqRow.invoice_id] || []).map((item) => item.id === reqRow.id ? updated : item),
-      }));
       setPayments((prev) => prev.map((item) => item.id === payment.id ? {
         ...item,
         retention_released_amount: updated.retention_released_amount,
         retention_released_at: updated.retention_released_at,
       } : item));
+      setReloadTick((n) => n + 1);
       toast.success(t('pay.msg_retention_released'));
     } catch (e) { toast.error(t('pay.err_release') + e.message); }
     finally { setReleasing(null); }
@@ -363,18 +367,17 @@ export default function Payment() {
       <div className="page-header">
         <div>
           <h1>{t('pay.lbl_payment')}</h1>
-          <div className="meta">{contracts.length} {t('pay.unit_contract')} · {allRequests.length} {t('pay.unit_request')} · {totalFmt(totalAmount)} {t('pay.unit_billion_vnd')}</div>
+          <div className="meta">{contracts.length} {t('pay.unit_contract')} · {queueTotal ?? '…'} {t('pay.unit_request')} · {kpiTotalText}</div>
         </div>
         <div className="page-header-right">
+          <Link className="btn btn-secondary" to={`/hq/data/tables/payments?project=${selectedProject}`}>{t('dashboard.table_open')}</Link>
           {canManageRequest && <button className="btn" onClick={() => setShowAddModal(true)}><ICON.plus size={13} />{t('pay.sec_add_request')}</button>}
         </div>
       </div>
 
       <div className="filter-bar">
-        <label>{t('pay.btn_find')}</label>
-        <input value={requestSearch} onChange={(event) => setRequestSearch(event.target.value)} placeholder={t('pay.search_ph')} style={{ minWidth: 180 }} />
         <label>{t('pay.lbl_status')}</label>
-        <select value={requestStatus} onChange={(event) => setRequestStatus(event.target.value)}>
+        <select value={requestStatus} onChange={(event) => { setRequestStatus(event.target.value); setQueuePage(1); }}>
           <option value="">{t('pay.lbl_all')}</option>
           {Object.entries(statusLabels()).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
@@ -388,12 +391,12 @@ export default function Payment() {
         </div>
         <div className="kpi-card on-track">
           <div className="label">{t('pay.st_approved')}</div>
-          <div className="value" data-testid="pay-kpi-approved">{kpiApproved}</div>
+          <div className="value" data-testid="pay-kpi-approved">{disp(kpiApproved)}</div>
           <div className="sub">{t('pay.sec_ready')}</div>
         </div>
         <div className="kpi-card critical">
           <div className="label">{t('pay.lbl_overdue')}</div>
-          <div className="value" data-testid="pay-kpi-overdue">{kpiOverdue}</div>
+          <div className="value" data-testid="pay-kpi-overdue">{disp(kpiOverdue)}</div>
           <div className="sub">{t('pay.note_overdue')}</div>
         </div>
         <div className="kpi-card watch" onMouseEnter={() => setHovered('status')} onMouseLeave={() => setHovered(null)} style={{ position: 'relative' }}>
@@ -401,7 +404,7 @@ export default function Payment() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             {pieData.length > 0 ? (
               <div className="pie-wrap">
-                <PieChart data={pieData} size={64} thickness={14} centerText={`${paid}`} centerSub={t('pay.suffix_paid')} />
+                <PieChart data={pieData} size={64} thickness={14} centerText={`${kpiPaid ?? '…'}`} centerSub={t('pay.suffix_paid')} />
                 {hovered === 'status' && <PieTooltip data={pieData} />}
               </div>
             ) : <div style={{ color: 'var(--c-text-3)' }}>—</div>}
@@ -490,95 +493,66 @@ export default function Payment() {
         </div>
       )}
 
-      {/* Contracts + Invoices + Payment Requests */}
-      {loading ? <div className="empty">{t('pay.busy_loading')}</div> :
-       contracts.length === 0 ? <div className="empty">{t('pay.empty_contracts')}</div> :
-       filteredEntries.length === 0 ? <div className="empty">{t('pay.empty_filtered')}</div> :
-       visibleContracts.map(c => (
-        <div key={c.id} className="section">
-          <div className="section-title">
-            <span>📄 <span title={referenceTitle(c.contract_no)}>{referenceText(c.contract_no)}</span> — {c.contract_name || t('g.no_data')}</span>
-            <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>{totalFmt(c.total_value)} {t('pay.unit_billion_vnd')} · {formatApiDate(c.signed_date)}</span>
-          </div>
-          <div className="data-table">
-            <div className="data-table-body">
-              <table>
-                <thead>
-                  <tr>
-                    <th>{th("Hóa đơn")}</th>
-                    <th>{th("Ngày")}</th>
-                    <th className="num">{th("Giá trị (VND)")}</th>
-                    <th className="num">{th("VAT")}</th>
-                    <th>{th("Yêu cầu thanh toán")}</th>
-                    <th className="num">{th("Giá trị")}</th>
-                    <th className="num">{t('g.retention')}</th>
-                    <th>{th("Hạn thanh toán")}</th>
-                    <th>{th("Trạng thái")}</th>
-                    <th>{th("Thao tác")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(c.visibleInvoices || []).map(inv => {
-                    const reqs = (paymentRequests[inv.id] || []).filter((request) => pagedRequestIds.has(request.id));
-                    return reqs.length > 0 ? reqs.map((req, i) => (
-                      // `key` phải có tiền tố: `invoices.id` và `payment_requests.id`
-                      // là hai chuỗi **độc lập**, mà cả hai nhánh đều đổ vào cùng một
-                      // `<tbody>`. Đo được chúng trùng nhau trong dữ liệu demo, và
-                      // React khi thấy `key` trùng thì giữ element thứ nhất trong map
-                      // và **dùng lại nó cho element thứ hai** ⇒ dòng yêu cầu thanh
-                      // toán hiện số hoá đơn và số tiền của hoá đơn khác, ngay cạnh
-                      // nút Duyệt/Từ chối. Xem `scripts/check-table-headers.mjs` bên
-                      // cạnh cho quy ước key.
-                      <tr key={`req-${req.id}`}>
-                        {i === 0 && (
-                          <>
-                            <td rowSpan={reqs.length}><code>{inv.invoice_no}</code></td>
-                            <td rowSpan={reqs.length}>{formatApiDate(inv.invoice_date)}</td>
-                            <td rowSpan={reqs.length} className="num">{vnd(inv.amount)}</td>
-                            <td rowSpan={reqs.length} className="num">{vnd(inv.vat_amount)}</td>
-                          </>
-                        )}
-                        <td><code>{req.request_no}</code></td>
-                        <td className="num">{vnd(req.amount)}</td>
-                        <td className="num" style={{ color: 'var(--c-behind)' }}>{vnd(req.retention_amount)}</td>
-                        <td>{formatApiDate(req.due_date)}</td>
-                        <td><span className={`badge workflow-${req.status || 'PENDING'}`}>{statusLabels()[req.status] || req.status || statusLabels().PENDING}</span></td>
-                        <td>
-                        {['PENDING', 'SUBMITTED'].includes(req.status) && canManageRequest && (
-                          <div className="row-actions">
-                            <button className="btn btn-sm" onClick={() => decideRequest(req, 'APPROVED')} disabled={deciding === req.id}>{t('pay.act_approve')}</button>
-                            <button className="btn btn-secondary btn-sm" onClick={() => decideRequest(req, 'REJECTED')} disabled={deciding === req.id}>{t('pay.act_reject')}</button>
-                          </div>
-                        )}
-                        {req.status === 'APPROVED' && canPay && (
-                          <button className="btn btn-sm" onClick={() => openPay(req)} disabled={paying === req.id}>
-                            {paying === req.id ? t('pay.busy_working') : t('pay.act_pay')}
-                          </button>
-                        )}
-                        {req.status === 'PAID' && req.retention_status === 'PENDING' && (
-                          <div><span className="badge workflow-PENDING">{t('g.retention')}</span>{canPay && <button className="btn btn-secondary btn-sm" style={{ marginLeft: 6 }} onClick={() => releaseRetention(req)} disabled={releasing === req.id}>{releasing === req.id ? t('pay.busy_releasing') : t('g.release')}</button>}</div>
-                        )}
-                        {req.retention_status === 'RELEASED' && <span className="badge workflow-APPROVED">{t('pay.sec_retention')}</span>}
-                        </td>
-                      </tr>
-                    )) : (
-                      <tr key={`inv-${inv.id}`}>
-                        <td><code>{inv.invoice_no}</code></td>
-                        <td>{formatApiDate(inv.invoice_date)}</td>
-                        <td className="num">{vnd(inv.amount)}</td>
-                        <td className="num">{vnd(inv.vat_amount)}</td>
-                        <td colSpan={5} style={{ color: 'var(--c-text-2)', fontSize: 11 }}>{t('pay.empty_requests')}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-       ))
+      {/* T34: ONE flat queue — code/hợp đồng/tiền/hạn/trạng thái/thao tác,
+          phân trang ở server (20 dòng/trang). Chi tiết hợp đồng gộp bên dưới. */}
+      {loading || queueLoading ? <div className="empty">{t('pay.busy_loading')}</div> :
+       queueItems.length === 0 ? <div className="empty">{t('pay.empty_filtered')}</div> :
+       <div className="data-table" data-testid="pay-queue"><div className="data-table-body"><table>
+         <thead><tr>
+           <th>{th("Hồ sơ")}</th><th>{th("Hợp đồng")}</th><th className="num">{th("Giá trị (VND)")}</th>
+           <th>{th("Hạn thanh toán")}</th><th>{th("Trạng thái")}</th><th>{th("Thao tác")}</th>
+         </tr></thead>
+         <tbody>
+           {queueItems.map((req) => (
+             <tr key={`req-${req.id}`} data-testid="pay-queue-row">
+               <td><code>{req.request_no}</code></td>
+               <td><button className="btn-text" data-testid="pay-contract-open" title={referenceTitle(req.contract_no)} onClick={() => selectContract(req.contract_id)}><code>{referenceText(req.contract_no)}</code></button></td>
+               <td className="num">{vnd(req.amount)}</td>
+               <td>{formatApiDate(req.due_date)}</td>
+               <td><span className={`badge workflow-${req.status || 'PENDING'}`}>{statusLabels()[req.status] || req.status || statusLabels().PENDING}</span></td>
+               <td>
+                 {['PENDING', 'SUBMITTED'].includes(req.status) && canManageRequest && (
+                   <div className="row-actions">
+                     <button className="btn btn-sm" onClick={() => decideRequest(req, 'APPROVED')} disabled={deciding === req.id}>{t('pay.act_approve')}</button>
+                     <button className="btn btn-secondary btn-sm" onClick={() => decideRequest(req, 'REJECTED')} disabled={deciding === req.id}>{t('pay.act_reject')}</button>
+                   </div>
+                 )}
+                 {req.status === 'APPROVED' && canPay && (
+                   <button className="btn btn-sm" onClick={() => openPay(req)} disabled={paying === req.id}>
+                     {paying === req.id ? t('pay.busy_working') : t('pay.act_pay')}
+                   </button>
+                 )}
+                 {req.status === 'PAID' && req.retention_status === 'PENDING' && (
+                   <div><span className="badge workflow-PENDING">{t('g.retention')}</span>{canPay && <button className="btn btn-secondary btn-sm" style={{ marginLeft: 6 }} onClick={() => releaseRetention(req)} disabled={releasing === req.id}>{releasing === req.id ? t('pay.busy_releasing') : t('g.release')}</button>}</div>
+                 )}
+                 {req.retention_status === 'RELEASED' && <span className="badge workflow-APPROVED">{t('pay.sec_retention')}</span>}
+               </td>
+             </tr>
+           ))}
+         </tbody>
+       </table></div></div>
       }
-      {!loading && filteredEntries.length > 0 && <TablePagination page={safeRequestPage} pageCount={requestPageCount} total={filteredEntries.length} pageSize={requestPageSize} onPageChange={setRequestPage} onPageSizeChange={(size) => { setRequestPageSize(size); setRequestPage(1); }} unitKey="unit.row" />}
+      {!loading && !queueLoading && queueTotal != null && <TablePagination page={queuePage} pageCount={Math.max(1, Math.ceil(queueTotal / QUEUE_SIZE))} total={queueTotal} pageSize={QUEUE_SIZE} onPageChange={setQueuePage} unitKey="unit.row" />}
+
+      {openContractDetail() && (
+        <div className="section" data-testid="pay-contract-detail">
+          <div className="section-title">
+            <span>📄 <span title={referenceTitle(openContractDetail().contract.contract_no)}>{referenceText(openContractDetail().contract.contract_no)}</span> — {openContractDetail().contract.contract_name || t('g.no_data')}</span>
+            <button className="btn btn-secondary btn-sm" onClick={() => { setOpenContract(null); setContractDetail(null); }}>{t('pay.btn_cancel')}</button>
+          </div>
+          {detailLoading ? <div className="empty">{t('pay.busy_loading')}</div> :
+           (openContractDetail().invoices || []).map((inv) => (
+             <div key={inv.id} style={{ marginBottom: 8 }}>
+               <div className="meta"><code>{inv.invoice_no}</code> · {formatApiDate(inv.invoice_date)} · <span className="num">{vnd(inv.amount)} VND</span></div>
+               {(inv.requests || []).map((req) => (
+                 <div key={req.id} style={{ fontSize: 12, paddingLeft: 12 }}>
+                   <code>{req.request_no}</code> · <span className="num">{vnd(req.amount)} VND</span> · {formatApiDate(req.due_date)} · {statusLabels()[req.status] || req.status}
+                 </div>
+               ))}
+             </div>
+           ))}
+        </div>
+      )}
 
       <div className="section">
         <div className="section-title">{t('pay.sec_ledger')}</div>
