@@ -70,7 +70,19 @@ router.get('/config', ...ADMIN_ONLY, async (req, res) => {
     'SELECT * FROM ai_provider_configs WHERE tenant_id = ? ORDER BY purpose, priority, id'
   ).allAsync(req.user.tenant_id);
   const cap = await db.prepare('SELECT ai_monthly_cap_usd FROM tenants WHERE id = ?').getAsync(req.user.tenant_id);
-  res.json({ free_only: freeOnly(), preferred_free_models: freeOnly() ? PREFERRED_FREE_MODELS : [], configs: await present(rows,req.user.tenant_id), monthly_cap_usd: Number(cap?.ai_monthly_cap_usd ?? 20), mock: process.env.AI_MOCK === '1' && process.env.NODE_ENV !== 'production' });
+  const presented = await present(rows,req.user.tenant_id);
+  // T42: thứ tự hiệu lực + tuyến cũ riêng. Seed demo cũ còn nvidia enabled —
+  // chúng KHÔNG còn trong thứ tự miễn phí hiệu lực nên liệt kê riêng làm lịch
+  // sử (giữ hàng để tra cứu, không xóa model retrieval còn dùng).
+  const effectiveOrder = freeOnly() ? [...PREFERRED_FREE_MODELS] : rows
+    .filter((r) => r.purpose === 'chat' && r.enabled !== false)
+    .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.id - b.id)
+    .map((r) => r.model);
+  const legacyRoutes = freeOnly()
+    ? presented.filter((r) => r.enabled && !PREFERRED_FREE_MODELS.includes(r.model))
+      .map((r) => ({ ...r, legacy_reason: 'superseded by effective free order' }))
+    : [];
+  res.json({ free_only: freeOnly(), preferred_free_models: freeOnly() ? PREFERRED_FREE_MODELS : [], effective_order: effectiveOrder, legacy_routes: legacyRoutes, configs: presented, monthly_cap_usd: Number(cap?.ai_monthly_cap_usd ?? 20), mock: process.env.AI_MOCK === '1' && process.env.NODE_ENV !== 'production' });
 });
 
 // PUT /api/ai/config { configs: [{purpose, provider, model, api_key_env?, priority?, enabled?}], monthly_cap_usd? }

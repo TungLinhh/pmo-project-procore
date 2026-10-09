@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { request } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
-import { t, th, useLang } from '../i18n/index.js';
+import { t, th, useLang, getLang } from '../i18n/index.js';
 const PROVIDERS = ['openai', 'anthropic', 'google', 'openrouter'];
 const DEFAULT_ENVS = { openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', google: 'GOOGLE_API_KEY', openrouter: 'OPENROUTER_API_KEY' };
 
@@ -21,6 +21,8 @@ export default function AiConfig() {
   const [loadError, setLoadError] = useState('');
   const [freeOnly, setFreeOnly] = useState(true);
   const [preferred,setPreferred]=useState([]);
+  const [effectiveOrder, setEffectiveOrder] = useState([]);
+  const [legacyRoutes, setLegacyRoutes] = useState([]);
   const [models, setModels] = useState([]);
   const [catalogError, setCatalogError] = useState('');
   const [indexRows, setIndexRows] = useState([]);
@@ -33,6 +35,9 @@ export default function AiConfig() {
       setCredential(secret);
       setConfigs(c.configs || []); setCap(c.monthly_cap_usd ?? 20); setMock(!!c.mock);
       setFreeOnly(c.free_only !== false);setPreferred(c.preferred_free_models||[]); setUsage(u); setIndexRows(index.rows || []);
+      // T42: thứ tự hiệu lực từ backend; tuyến cũ (nvidia seed) nằm riêng.
+      setEffectiveOrder(c.effective_order || c.preferred_free_models || []);
+      setLegacyRoutes(c.legacy_routes || []);
     } catch (e) { setLoadError(e.message); }
     finally { setLoading(false); }
   }
@@ -101,9 +106,15 @@ export default function AiConfig() {
       <section className="section" data-testid="preferred-model-order">
         <h2>{t('settings.ai_fallback_title')}</h2>
         <p className="meta">{t('settings.ai_fallback_desc')}</p>
-        {freeOnly && preferred.length > 0 && <ol className="settings-free-model-order">
-          {preferred.map((model, index) => <li key={model}><span>{t('settings.free_model_rank', { n: index + 1 })}</span><details><summary>{t('settings.technical_details')}</summary><code>{model}</code></details></li>)}
+        {/* T42: thứ tự HIỆU LỰC (backend) — tuyến cũ/disabled nằm riêng bên dưới. */}
+        {freeOnly && effectiveOrder.length > 0 && <ol className="settings-free-model-order" data-testid="effective-order">
+          {effectiveOrder.map((model, index) => <li key={model}><span>{t('settings.free_model_rank', { n: index + 1 })}</span><details><summary>{t('settings.technical_details')}</summary><code>{model}</code></details></li>)}
         </ol>}
+        {legacyRoutes.length > 0 && <details className="section" data-testid="legacy-routes">
+          <summary className="section-title">{getLang() === 'vi' ? 'Tuyến cũ đã tắt (lịch sử)' : 'Disabled legacy routes (history)'}</summary>
+          <p className="meta">{getLang() === 'vi' ? 'Giữ để tra cứu, không dùng dự phòng.' : 'Kept for reference, not used for fallback.'}</p>
+          <ul>{legacyRoutes.map((r) => <li key={r.id}><code>{r.model}</code> · {r.purpose} · {getLang() === 'vi' ? 'đã thay bằng thứ tự hiệu lực' : 'superseded by effective order'}</li>)}</ul>
+        </details>}
         <div className="settings-ai-actions">
           <button className="btn btn-secondary" onClick={() => testConn('chat')} disabled={busy || loading || !!loadError}>{t('settings.ai_test_assistant')}</button>
           <button className="btn btn-secondary" onClick={() => testConn('embed')} disabled={busy || loading || !!loadError}>{t('settings.ai_test_search')}</button>
@@ -136,7 +147,7 @@ export default function AiConfig() {
               <tr key={c.id ?? i}>
                 <td><code>{c.purpose}</code></td>
                 <td>{c.provider}</td>
-                <td style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.model}</td>
+                <td style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.model}{legacyRoutes.some((l) => l.id === c.id) && <span className="badge" style={{ marginLeft: 6 }} title={getLang() === 'vi' ? 'Tuyến cũ, không dùng dự phòng' : 'Legacy, not used for fallback'}>{getLang() === 'vi' ? 'cũ' : 'legacy'}</span>}</td>
                 <td><code style={{ fontSize: 11 }}>{c.api_key_env}</code></td>
                 <td>{c.key_present ? '✓' : <span style={{ color: 'var(--c-critical)' }}>{t('aic.missing')}</span>}</td>
                 <td className="num">{c.priority}</td>
