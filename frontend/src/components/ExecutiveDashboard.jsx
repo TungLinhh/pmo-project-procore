@@ -392,13 +392,16 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
       <RemoteSection key={`digest-${getLang()}-${modelOff}`} title={t('dashboard.digest_expand')} path={`${base}/digest?locale=${getLang()}&model_off=${modelOff ? '1' : '0'}`} data-testid="executive-digest">{(data) => <DigestBody data={data} />}</RemoteSection>
     </section>
 
-    <div className="dashboard-history-grid">
+    {/* T25: khối 4 duy nhất dưới 4 thẻ — quyết định gần đây + holds khi active.
+        Không khối cũ ẩn chứa hàng nghìn nút DOM. */}
+    <section className="section dashboard-decisions" data-testid="dashboard-decisions">
+      <header className="dashboard-section-heading"><div><h2>{t('exec.timeline')}</h2></div></header>
       <section aria-label={t('exec.timeline')}>
         <RecentDecisions projectId={projectId} base={base} />
       </section>
       <RemoteSection title={t('exec.holds')} path={`${base}/holds`} data-testid="executive-holds">{(data) => (data.total
         ? <div><p>{t('susp.project')}: {translatedStatus(data.lifecycle_state)}</p>{data.rows.map((row) => <p key={row.id}><Link to={`/hq/suspensions?project=${projectId}`}>{t(`susp.${row.scope}`)} {formatApiNumber(row.id)} · {translatedStatus(row.status)} · {formatApiDay(row.start_date)} · {row.scope_ids.map(formatApiNumber).join(', ')}</Link></p>)}</div>
         : null)}</RemoteSection>
-    </div>
+    </section>
   </div>;
 }

@@ -5,13 +5,13 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { progressFraction, isComplete, isOverdue } from '../utils/progress.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { authorizedFetch, projects as api, construction, shopApi, materialBreakdown as matBreak, exportApi, getToken, getUser, request, uploads, preferDemoProject, qa } from '../api/index.js';
+import { authorizedFetch, projects as api, construction, shopApi, materialBreakdown as matBreak, getToken, getUser, request, uploads, preferDemoProject, qa } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { HEALTH, HEALTH_COLORS } from '../constants.js';
 import PieChart from '../components/PieChart.jsx';
 import PillarControlPanel from '../components/PillarControlPanel.jsx';
 import { toast } from '../components/Toast.jsx';
-import { getLang, t, th, useLang } from '../i18n/index.js';
+import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
 
 // Helper: get date range from period value
@@ -322,59 +322,8 @@ export default function ProjectControlCenter() {
   // Use filteredSchedule for all KPIs
   const scheduleForKpi = filteredSchedule;
 
-  async function doExport() {
-    if (!selectedProject) {
-      toast.error(t('cc.pick_project_export'));
-      return;
-    }
-    try {
-      const url = exportApi.projectReport(selectedProject);
-      const r = await authorizedFetch(url, { headers: { Authorization: `Bearer ${getToken()}` }});
-      if (!r.ok) throw new Error(t('cc.export_fail') + r.status);
-      const blob = await r.blob();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      const safeCode = String(selProject?.code || selectedProject).replace(/[^A-Za-z0-9-_]/g, '_');
-      a.download = `bao-cao-${safeCode}.xlsx`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-      toast.success(t('cc.report_loaded'));
-    } catch (e) {
-      toast.error(t('cc.err_export') + e.message);
-    }
-  }
-
-  async function doPrintReport() {
-    if (!selectedProject) { toast.error(t('cc.pick_project_first')); return; }
-    const popup = window.open('about:blank', '_blank');
-    // Nội dung cửa sổ in ghi bằng `document.write` nên không đi qua React — dịch
-    // thủ công ở đây, và `t()` lấy theo ngôn ngữ đang chọn.
-    if (popup) popup.document.write(`<p style="font:14px sans-serif;padding:24px">${t('cc.preparing_report')}</p>`);
-    try {
-      const r = await authorizedFetch(exportApi.projectPrintReport(selectedProject, getLang(), true), {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
-      if (!r.ok) {
-        const body = await r.json().catch(() => ({}));
-        throw new Error(body.error || `HTTP ${r.status}`);
-      }
-      const url = URL.createObjectURL(await r.blob());
-      if (popup) {
-        popup.location.href = url;
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      } else {
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `bao-cao-${selectedProject}.html`;
-        a.click();
-        URL.revokeObjectURL(url);
-        toast.error(t('cc.print_fallback'));
-      }
-    } catch (e) {
-      if (popup) popup.close();
-      toast.error(t('cc.print_blocked') + e.message);
-    }
-  }
+  // T25: báo cáo/export đã chuyển sang panel "Báo cáo dự án" ở ProjectOverview
+  // (cùng API/output/quyền) — ControlCenter giữ điều khiển + nhập liệu.
 
   async function doUpload() {
     if (!uploadFile) { toast.error(t('cc.pick_file_first')); return; }
@@ -588,8 +537,6 @@ export default function ProjectControlCenter() {
         <div className="page-header-right">
           {canControl && <button className="btn btn-secondary" onClick={() => setShowControl((v) => !v)}>{t('cc.btn_control_layer')}</button>}
           {canBulkUpload && <button className="btn btn-secondary" onClick={() => setShowUploadModal(true)}><ICON.upload size={13} />{t('cc.btn_excel')}</button>}
-          <button className="btn btn-secondary" onClick={doPrintReport}>In / PDF</button>
-          <button className="btn" onClick={doExport}><ICON.download size={13} />{t('cc.btn_export')}</button>
         </div>
       </div>
 

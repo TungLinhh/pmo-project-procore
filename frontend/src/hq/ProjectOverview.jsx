@@ -6,7 +6,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { authorizedFetch, projects, construction, shopApi, exportApi, getToken, getUser, masterData } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
-import { t, th, useLang } from '../i18n/index.js';
+import { t, th, useLang, getLang } from '../i18n/index.js';
 
 export default function ProjectOverview() {
   useLang(); // re-render table headers on VI/EN toggle
@@ -46,6 +46,56 @@ export default function ProjectOverview() {
 
   function openSchedule() {
     nav(`/hq/progress?project=${id}`);
+  }
+  // T25: mọi báo cáo/export của dự án gom ở panel gộp (transfer từ ControlCenter
+  // trước khi bỏ bên kia). Cùng API/output/quyền, chỉ đổi chỗ hiển thị.
+  async function downloadBlob(url, filename, okMsg) {
+    const r = await authorizedFetch(url, { headers: { Authorization: `Bearer ${getToken()}` }});
+    if (!r.ok) throw new Error(String(r.status));
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    toast.success(okMsg);
+  }
+  async function doProjectReport() {
+    try {
+      await downloadBlob(exportApi.projectReport(id), `bao-cao-${project?.code || id}.xlsx`, t('cc.report_loaded'));
+    } catch (e) {
+      toast.error(t('cc.err_export') + e.message);
+    }
+  }
+  async function doPrintReport() {
+    const popup = window.open('about:blank', '_blank');
+    // Nội dung cửa sổ in ghi bằng `document.write` nên không đi qua React — dịch
+    // thủ công ở đây, và `t()` lấy theo ngôn ngữ đang chọn.
+    if (popup) popup.document.write(`<p style="font:14px sans-serif;padding:24px">${t('cc.preparing_report')}</p>`);
+    try {
+      const r = await authorizedFetch(exportApi.projectPrintReport(id, getLang(), true), {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error || `HTTP ${r.status}`);
+      }
+      const url = URL.createObjectURL(await r.blob());
+      if (popup) {
+        popup.location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } else {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `bao-cao-${id}.html`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.error(t('cc.print_fallback'));
+      }
+    } catch (e) {
+      try { if (popup) popup.close(); } catch {}
+      toast.error(t('cc.print_blocked') + e.message);
+    }
   }
   async function doExport() {
     try {
@@ -102,7 +152,6 @@ export default function ProjectOverview() {
         </div>
         <div className="page-header-right">
           <button className="btn btn-secondary" onClick={openSchedule}><ICON.calendar size={13} />{t('g.schedule')}</button>
-          {exportApi.ENABLED && <button className="btn" onClick={doExport}><ICON.download size={13} />{t('g.export')}</button>}
         </div>
       </div>
 
@@ -163,6 +212,17 @@ export default function ProjectOverview() {
           </div>
         </div>
       </div>
+
+      {/* T25: Báo cáo dự án — panel gộp (transfer từ ControlCenter). Cùng API,
+          output, quyền; schedule export giữ nguyên cờ ENABLED. */}
+      <details className="section" data-testid="project-reports">
+        <summary>{t('demo.legacy_reports')}</summary>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+          <button className="btn" data-testid="project-report-xlsx" onClick={doProjectReport}><ICON.download size={13} />{t('cc.btn_export')}</button>
+          <button className="btn btn-secondary" data-testid="project-report-print" onClick={doPrintReport}>In / PDF</button>
+          {exportApi.ENABLED && <button className="btn btn-secondary" data-testid="project-schedule-xlsx" onClick={doExport}><ICON.download size={13} />{t('g.export')}</button>}
+        </div>
+      </details>
     </div>
   );
 }
