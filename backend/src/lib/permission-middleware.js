@@ -9,6 +9,14 @@ import { getPermissions, FULL_ACCESS_ROLES, canAccess } from './permissions.js';
 // (/api/health, /api/auth/*, /api/me*) are exempted in the middleware below.
 const ROUTE_MODULE_MAP = [
   { method:'GET', pattern:/^\/api\/projects\/\d+\/(metrics|data-quality|manual-norms)$/, module:'schedule', action:'read' },
+  // Draft workflows are control-layer reads and writes. They create drafts
+  // without changing official project state; only their decision endpoints
+  // require the stronger `apply` permission.
+  { method:'GET', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)(?:\/|$)/, module:'control', action:'read' },
+  { method:'POST', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)\/\d+\/(approve|reject|release-covered)(?:\/|$)/, module:'control', action:'apply' },
+  { method:'POST|PUT|PATCH|DELETE', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)(?:\/|$)/, module:'control', action:'write' },
+  { method:'GET', pattern:/^\/api\/ai\/credential$/, module:'master_data', action:'read' },
+  { method:'PUT|DELETE', pattern:/^\/api\/ai\/credential$/, module:'master_data', action:'write' },
   { method:'POST', pattern:/^\/api\/projects\/\d+\/manual-norms$/, module:'master_data', action:'read' },
   { method:'PUT', pattern:/^\/api\/projects\/\d+\/metric-(policy|inputs)$/, module:'control', action:'apply' },
   // Project and zone creation live in wizard.js. The route-level role gate is

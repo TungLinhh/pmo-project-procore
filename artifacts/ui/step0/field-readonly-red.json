@@ -1,0 +1,12 @@
+{
+  "status": "FAIL",
+  "writeAttempts": 1,
+  "apiFailures": 0,
+  "writes": [
+    {
+      "method": "POST",
+      "path": "/api/projects/1/daily-reports"
+    }
+  ],
+  "reason": "Opening /field/daily-report attempted to create today's report"
+}

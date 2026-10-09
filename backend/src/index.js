@@ -164,9 +164,23 @@ app.get('/api/ready', async (req, res) => {
   const started = Date.now();
   try {
     const { getDb } = await import('./db/index.js');
+    const { inspectMigrationStatus } = await import('./db/migration-status.js');
     const db = getDb();
     await db.prepare('SELECT 1 AS ok').getAsync();
     const latencyMs = Date.now() - started;
+    const migrations = await inspectMigrationStatus(db);
+    if (migrations.drift.length || migrations.pending.length) {
+      const drifted = migrations.drift.length > 0;
+      return res.status(503).json({
+        status: drifted ? 'migration_drift' : 'migration_pending',
+        code: drifted ? 'DATABASE_MIGRATION_DRIFT' : 'DATABASE_MIGRATIONS_PENDING',
+        db: { ok: true, latency_ms: latencyMs },
+        migrations,
+        guidance: 'Run the approved database migration procedure, then check readiness again.',
+        request_id: req.requestId,
+        timestamp: new Date().toISOString(),
+      });
+    }
     // Degraded, not failed, once the DB answers but slowly: alerting on a slow
     // database is more useful than restarting a process that is working.
     res.json({

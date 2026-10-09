@@ -3,6 +3,8 @@ import ProjectHistory from './ProjectHistory.jsx';
 import {useEffect,useState} from 'react';
 import {request} from '../api/index.js';
 import {t,useLang} from '../i18n/index.js';
+import SourceBadge from './SourceBadge.jsx';
+import { formatApiDate, formatApiNumber, formatApiCurrency } from '../utils/datetime.js';
 export function RemoteSection({title,path,children,...props}){
  const [open,setOpen]=useState(false),[data,setData]=useState(null),[offset,setOffset]=useState(0),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  useEffect(()=>{let live=true;if(!open)return;setData(null);setError('');request(`${path}${path.includes('?')?'&':'?'}offset=${offset}&limit=25`).then(r=>{if(live)setData(r);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[open,path,offset,retry]);
@@ -13,11 +15,13 @@ export function RemoteSection({title,path,children,...props}){
 }
 export function MetricValue({metric}){
  if(!metric)return null;
- const value=metric.value==null?t('metrics.unavailable'):Array.isArray(metric.value)?metric.value.join(', '):Number(metric.value.toFixed(4));
- return <span data-testid="metric-value" title={metric.confidence.reasons.join(' · ')}><strong>{value}</strong>{metric.value!=null&&` ${metric.unit}`} <span className="badge">{t(`metrics.provenance.${metric.provenance}`)}</span> <span className="badge">{t(`metrics.confidence.${metric.confidence.level}`)}</span></span>;
+ const value=metric.value==null?t('g.no_data'):Array.isArray(metric.value)?metric.value.join(', '):metric.unit==='VND'?formatApiCurrency(metric.value):formatApiNumber(metric.value,{maximumFractionDigits:2});
+ const unit=metric.unit==='count'?t('metrics.unit.items'):metric.unit==='VND'?'':metric.unit;
+ const detail=[metric.unavailable_reason,...(metric.confidence?.reasons||[])].filter(Boolean).join(' · ');
+ return <span data-testid="metric-value"><strong>{value}</strong>{metric.value!=null&&unit&&` ${unit}`} {metric.provenance&&<SourceBadge source={metric.provenance} detail={detail}/>} {metric.value==null&&metric.unavailable_reason&&<small>{metric.unavailable_reason}</small>}</span>;
 }
 function Evidence({metric}){
- const render=records=><><div>{metric.as_of} · {metric.formula_version}</div><div>{metric.confidence.reasons.join(' · ')}</div><div>{records.map(r=>`${r.resource_type}:${r.resource_id}`).join(', ')}</div></>;
+ const render=records=><><div>{formatApiDate(metric.as_of)} · {metric.formula_version}</div><div>{metric.confidence?.reasons?.join(' · ')}</div><div>{records.map(r=>`${r.resource_type}:${r.resource_id}`).join(', ')}</div></>;
  return metric.evidence_url?<RemoteSection title={t('metrics.sources')} path={metric.evidence_url}>{data=>render(data.rows)}</RemoteSection>:<details><summary>{t('metrics.sources')}</summary>{render(metric.source_records)}</details>;
 }
 export function MetricRows({metrics}){
@@ -35,7 +39,7 @@ export default function MetricsPanel({projectId}){
  const path=section=>`/projects/${projectId}/metrics?section=${section}&fingerprint=${bundle.fingerprint}&since=${bundle.since}`;
  const scopes=(data,kind)=>data.rows.map(s=><RemoteSection key={s.scope[`${kind}_id`]} data-testid="metric-scope" title={s.name} path={path(kind)+`&${kind}_id=${s.scope[`${kind}_id`]}`}>{detail=><MetricRows metrics={detail.item.metrics}/>}</RemoteSection>);
  return <section className="section" data-testid="deterministic-metrics">
- <div className="section-title">{t('metrics.title')}</div><p className="meta">{t('metrics.as_of')}: {bundle.as_of} <button onClick={()=>setReload(n=>n+1)}>{t('metrics.refresh')}</button></p>
+ <div className="section-title">{t('metrics.title')}</div><p className="meta">{t('metrics.as_of')}: {formatApiDate(bundle.as_of)} <button onClick={()=>setReload(n=>n+1)}>{t('metrics.refresh')}</button></p>
  <ExecutiveDashboard key={projectId} projectId={projectId} metrics={bundle.project.metrics}/>
  <RemoteSection key={`project-${bundle.fingerprint}`} title={t('metrics.all_metrics')} path={path('project')}>{data=><MetricRows metrics={data.project.metrics}/>}</RemoteSection>
  <RemoteSection key={`departments-${bundle.fingerprint}`} title={t('metrics.departments')} path={path('departments')}>{data=>data.total===0?<p role="status" data-testid="department-unavailable">{t('metrics.no_department_mappings')}</p>:scopes(data,'department')}</RemoteSection>

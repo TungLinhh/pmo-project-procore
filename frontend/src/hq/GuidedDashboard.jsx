@@ -1,3 +1,52 @@
-import{useEffect,useState,lazy,Suspense}from'react';import{Link}from'react-router-dom';import{request}from'../api/index.js';import{useProjectSelection}from'../hooks/useProjectSelection.js';import{t,useLang}from'../i18n/index.js';import MetricsPanel from'../components/MetricsPanel.jsx';
-const Legacy=lazy(()=>import('./ControlCenter.jsx'));
-export default function GuidedDashboard(){useLang();const[projectId]=useProjectSelection(),[project,setProject]=useState(null),[error,setError]=useState(''),[legacy,setLegacy]=useState(false);useEffect(()=>{let live=true;setProject(null);setError('');request('/projects').then(ps=>{if(live)setProject(ps.find(p=>p.id===Number(projectId))||null);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[projectId]);return <div className="guided-dashboard"><div className="page-header"><div><h1>{t('nav.control_center')}</h1><p className="meta">{t('demo.dashboard_hint')}</p></div><Link className="btn btn-secondary" to={`/hq/plan-change?project=${projectId}`}>{t('planner.title')}</Link></div>{error&&<p role="alert">{error}</p>}<section className="section" data-testid="project-lifecycle"><strong>{project?.code||t('metrics.unavailable')}</strong> <span className="badge">{project?.lifecycle_state||t('metrics.unavailable')}</span><p className="meta">{t('demo.official_finish')}: {project?.end_date?.slice(0,10)||t('metrics.unavailable')} · {t('demo.forecast')}: {t('metrics.unavailable')} · {t('demo.forecast_reason')}</p></section><MetricsPanel projectId={projectId}/><details onToggle={e=>{if(e.target===e.currentTarget)setLegacy(e.currentTarget.open);}}><summary>{t('demo.legacy_reports')}</summary>{legacy&&<Suspense fallback={<p role="status">{t('g.loading')}</p>}><Legacy/></Suspense>}</details></div>;}
+import { useEffect, useState, lazy, Suspense } from 'react';
+import { Link } from 'react-router-dom';
+import { request } from '../api/index.js';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import { t, useLang } from '../i18n/index.js';
+import MetricsPanel from '../components/MetricsPanel.jsx';
+import PageShell from '../components/PageShell.jsx';
+import DataState from '../components/DataState.jsx';
+import { formatApiDay } from '../utils/datetime.js';
+
+const Legacy = lazy(() => import('./ControlCenter.jsx'));
+
+export default function GuidedDashboard() {
+  useLang();
+  const [projectId] = useProjectSelection();
+  const [project, setProject] = useState(null);
+  const [error, setError] = useState('');
+  const [legacy, setLegacy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setProject(null);
+    setError('');
+    request('/projects')
+      .then((projects) => {
+        if (live) setProject(projects.find((item) => item.id === Number(projectId)) || null);
+      })
+      .catch((failure) => { if (live) setError(failure.message); });
+    return () => { live = false; };
+  }, [projectId]);
+
+  return (
+    <PageShell
+      className="guided-dashboard"
+      title={t('nav.control_center')}
+      description={t('demo.dashboard_hint')}
+      actions={<Link className="btn btn-secondary" to={`/hq/plan-change?project=${projectId}`}>{t('planner.title')}</Link>}
+    >
+      {error && <DataState kind="error" reason={error} />}
+      {project && <section className="section" data-testid="project-lifecycle">
+        <strong>{project.code}</strong> <span className="badge">{project.lifecycle_state || t('g.no_data')}</span>
+        <p className="meta">{t('demo.official_finish')}: {project.end_date ? formatApiDay(project.end_date) : t('g.no_data')} · {t('demo.forecast')}: {t('g.no_data')} · {t('demo.forecast_reason')}</p>
+      </section>}
+      {!projectId && <DataState kind="empty" reason={t('planner.select_project')} />}
+      <MetricsPanel projectId={projectId} />
+      <details onToggle={(event) => { if (event.target === event.currentTarget) setLegacy(event.currentTarget.open); }}>
+        <summary>{t('demo.legacy_reports')}</summary>
+        {legacy && <Suspense fallback={<DataState kind="loading" />}><Legacy /></Suspense>}
+      </details>
+    </PageShell>
+  );
+}

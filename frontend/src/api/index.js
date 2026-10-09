@@ -377,11 +377,15 @@ export const daily = {
   reports: (projectId) => request(`/projects/${projectId}/daily-reports`),
   get: (id) => request(`/daily-reports/${id}/full`),
   create: (projectId, data) => request(`/projects/${projectId}/daily-reports`, { method: 'POST', body: data }),
+  today: async (projectId) => {
+    const today = todayLocal();
+    const list = await daily.reports(projectId);
+    return (Array.isArray(list) ? list : []).find((report) => (report.report_date || '').slice(0, 10) === today) || null;
+  },
   // Field helper: today's report, created on demand so site can log photos/manpower.
   ensureToday: async (projectId) => {
     const today = todayLocal();
-    const list = await daily.reports(projectId);
-    const found = (Array.isArray(list) ? list : []).find(r => (r.report_date || '').slice(0, 10) === today);
+    const found = await daily.today(projectId);
     if (found) return found;
     return daily.create(projectId, { report_date: today });
   },

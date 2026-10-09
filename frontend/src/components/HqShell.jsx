@@ -10,6 +10,8 @@ import '../styles/operations.css';
 import { ROLE_HIDE } from './navigation-access.js';
 import ProjectPicker from './ProjectPicker.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import DatabaseReadinessNotice from './DatabaseReadinessNotice.jsx';
+import { formatApiTime } from '../utils/datetime.js';
 
 // Task 10 i18n: nhan nav bang key (t() theo ngon ngu hien tai), giu `to` on dinh.
 // Mỗi mục một icon riêng biệt: trùng icon khiến rail mode (chỉ còn icon) rất dễ
@@ -174,7 +176,7 @@ export default function HqShell() {
     window.addEventListener('pmo:data-loaded', onData);
     return () => window.removeEventListener('pmo:data-loaded', onData);
   }, [location.pathname, projectId]);
-  const dataAtStr = dataAt ? dataAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : null;
+  const dataAtStr = dataAt ? formatApiTime(dataAt) : null;
 
   const settingsPath=['ai-config','master-data','approval-chains','health-config','ops','security','data-security','backups'].some(path=>location.pathname.startsWith('/hq/'+path));
   return (
@@ -291,6 +293,7 @@ export default function HqShell() {
             <BellDropdown />
           </div>
         </div>
+        <DatabaseReadinessNotice />
         {accessError && <div className="workspace-access-error" role="alert">{t('opsui.access_failed')} <button className="btn-text" onClick={() => setAccessRetry(n => n + 1)}>{t('opsui.retry')}</button></div>}
         <div className="shell-content" id="workspace-content" tabIndex={-1}>
           {['ai-config','master-data','approval-chains','health-config','ops','security','data-security','backups'].some(path=>location.pathname.startsWith('/hq/'+path)) && <NavLink className="settings-back" to={projectId?`/hq/settings?project=${projectId}`:'/hq/settings'}>{t('ux.back_settings')}</NavLink>}

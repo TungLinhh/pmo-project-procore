@@ -103,7 +103,8 @@ export function FieldManpower() {
   async function reload(pid) {
     setLoading(true);
     try {
-      const rep = await daily.ensureToday(pid);
+      const rep = await daily.today(pid);
+      if (!rep) { setTeams([]); return; }
       const full = await daily.get(rep.id);
       setTeams(Array.isArray(full.manpower) ? full.manpower : []);
     } catch { setTeams([]); } finally { setLoading(false); }
@@ -188,7 +189,7 @@ export function FieldIssue() {
     setLoading(true);
     issuesApi.list(projectId).then(d => { setItems(Array.isArray(d) ? d.slice(0, 5) : []); setLoading(false); })
       .catch(() => setLoading(false));
-    daily.ensureToday(projectId).then(rep => daily.listPhotos(rep.id)).then(p => setPhotos(Array.isArray(p) ? p : [])).catch(() => setPhotos([]));
+    daily.today(projectId).then(rep => rep ? daily.listPhotos(rep.id) : []).then(p => setPhotos(Array.isArray(p) ? p : [])).catch(() => setPhotos([]));
   }, [projectId]);
 
   async function saveIssue(event){event.preventDefault();setSaving(true);setSaveError('');setSaved(false);try{const created=await issuesApi.create({project_id:Number(projectId),title:issue.title.trim(),body:issue.body.trim(),severity:issue.severity});setItems(current=>[created,...current].slice(0,5));setIssue({title:'',body:'',severity:'NORMAL'});setSaved(true);}catch(e){setSaveError(e.message);}finally{setSaving(false);}}

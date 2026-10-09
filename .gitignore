@@ -88,5 +88,10 @@ deploy/single-machine/logs/
 # Generated source-only delivery archive and verification receipt.
 /delivery/
 
+# Local operational screenshots and row-hash receipts can contain tenant-derived data.
+/artifacts/ui/v2-before/
+/artifacts/ui/v2-after/
+/artifacts/ui/step0/migration-gate.json
+
 # Private dedicated guided-demo runtime/build.
 /.demo/

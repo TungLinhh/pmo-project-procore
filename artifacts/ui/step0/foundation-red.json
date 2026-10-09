@@ -1,0 +1,4 @@
+{
+  "status": "FAIL",
+  "reason": "GET /api/projects/1/planner-drafts returned 403 because the fail-closed permission map had no rule"
+}

@@ -1,22 +1,30 @@
 // Parse timestamps returned by PostgreSQL in one place. `timestamp without
-import { t } from '../i18n/index.js';
+import { getLang, t } from '../i18n/index.js';
 // time zone` values are UTC in this app; date-only values stay calendar dates.
 export function parseApiDate(value) {
   if (value instanceof Date) return value;
   if (value == null || value === '') return null;
   const raw = String(value).trim();
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(raw);
+  if (dateOnly) {
+    const [, year, month, day] = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const localDate = new Date(Number(year), Number(month) - 1, Number(day));
+    return Number.isNaN(localDate.getTime()) ? null : localDate;
+  }
   const hasZone = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw);
-  const normalized = dateOnly
-    ? `${raw}T00:00:00Z`
-    : (hasZone ? raw : `${raw.replace(' ', 'T')}Z`);
+  const normalized = hasZone ? raw : `${raw.replace(' ', 'T')}Z`;
   const date = new Date(normalized);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function formatApiDate(value, locale = 'vi-VN') {
+const activeLocale = () => getLang() === 'vi' ? 'vi-VN' : 'en-GB';
+
+export function formatApiDate(value, locale = activeLocale()) {
   const date = parseApiDate(value);
-  return date ? date.toLocaleString(locale) : '—';
+  if (!date) return t('g.no_data');
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(value || '').trim())
+    ? date.toLocaleDateString(locale)
+    : date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 // Calendar date only, no clock time.
@@ -27,21 +35,44 @@ export function formatApiDate(value, locale = 'vi-VN') {
 //
 // Dùng hàm này thay vì `String(x).slice(0, 10)`: cắt chuỗi là cách làm thô, bỏ qua
 // múi giờ người xem và bỏ qua ngôn ngữ.
-export function formatApiDay(value, locale = 'vi-VN') {
+export function formatApiDay(value, locale = activeLocale()) {
   const date = parseApiDate(value);
-  return date ? date.toLocaleDateString(locale) : '—';
+  return date ? date.toLocaleDateString(locale) : t('g.no_data');
 }
 
-export function relativeTimeVi(value) {
+export function formatApiTime(value, locale = activeLocale()) {
   const date = parseApiDate(value);
-  if (!date) return '—';
+  return date ? date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : t('g.no_data');
+}
+
+export function formatApiNumber(value, options = {}, locale = activeLocale()) {
+  if (value == null || value === '' || !Number.isFinite(Number(value))) return t('g.no_data');
+  return new Intl.NumberFormat(locale, options).format(Number(value));
+}
+
+export function formatApiCurrency(value, currency = 'VND', locale = activeLocale()) {
+  if (value == null || value === '' || !Number.isFinite(Number(value))) return t('g.no_data');
+  return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 }).format(Number(value));
+}
+
+export function formatApiDuration(value, unit = 'days', locale = activeLocale()) {
+  if (value == null || value === '' || !Number.isFinite(Number(value))) return t('g.no_data');
+  const units = { days: t('datetime.days'), weeks: t('datetime.weeks'), hours: t('datetime.hours') };
+  return `${formatApiNumber(value, {}, locale)} ${units[unit] || unit}`;
+}
+
+export function relativeTime(value) {
+  const date = parseApiDate(value);
+  if (!date) return t('g.no_data');
   const seconds = (Date.now() - date.getTime()) / 1000;
   if (seconds < 60) return t('time.just_now');
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} phút trước`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} giờ trước`;
-  if (seconds < 604800) return `${Math.floor(seconds / 86400)} ngày trước`;
-  return date.toLocaleDateString('vi-VN');
+  if (seconds < 3600) return `${formatApiNumber(Math.floor(seconds / 60))} ${t('datetime.minutes_ago')}`;
+  if (seconds < 86400) return `${formatApiNumber(Math.floor(seconds / 3600))} ${t('datetime.hours_ago')}`;
+  if (seconds < 604800) return `${formatApiNumber(Math.floor(seconds / 86400))} ${t('datetime.days_ago')}`;
+  return formatApiDay(date);
 }
+
+export const relativeTimeVi = relativeTime;
 
 // Calendar date in the viewer's own timezone, as YYYY-MM-DD.
 // `new Date().toISOString().slice(0,10)` returns the UTC date, which is

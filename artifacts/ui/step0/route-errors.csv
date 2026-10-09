@@ -1,0 +1,9 @@
+route,observed_before,root_cause,disposition
+/hq,Initial dashboard capture raised duplicate React key 1; current complete recapture did not reproduce,No component owner stack in the production bundle; exact issue needs the dashboard retest,Recheck after dashboard redesign
+/hq/plan-change?project=1,403 GET /api/projects/1/planner-drafts,Permission middleware had no route mapping; operational ledger also lacked 9999bh_planner_decision_sets.sql,Permission mapping fixed; verified backup restore rehearsal; migration applied and readiness returned 200
+/hq/data-readiness?project=1,403 GET /api/projects/1/data-readiness,Permission middleware had no control-read mapping,Permission mapping fixed
+/hq/suspensions?project=1,403 GET /api/projects/1/suspensions,Permission middleware had no control-read mapping,Permission mapping fixed
+/hq/settings?project=1; /hq/ai-config?project=1; /hq/audit?project=1,403 GET /api/ai/credential,Permission middleware had no credential-read mapping,Permission mapping fixed
+/field/manpower?project=:id; /field/issue?project=:id; /field/daily-report?project=:id,Page load tried POST /api/projects/:id/daily-reports when today's report was absent,Read-only screen mounting called ensureToday and created a business record,Added read-only daily.today lookup; creation remains behind explicit add/photo actions; red/green scratch test
+/hq/bim/:uploadId,Not captured in demo; operational project has no BIM model,No valid detail record exists to inspect,Library route captured; detail route is data-dependent
+/field/review/:id,Not captured in demo; operational project has valid reports,Earlier scan used nonexistent id 1,Final route crawl discovers a valid report id without printing record data

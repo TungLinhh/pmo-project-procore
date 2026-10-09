@@ -48,7 +48,7 @@ export default function DailyReportForm({ onSaved }) {
       return () => { live = false; };
     }
     setLoadingReport(true);
-    daily.ensureToday(selectedProject)
+    daily.today(selectedProject)
       .then((report) => { if (live) setCurrentReport(report); })
       .catch((error) => { if (live) toast.error(t('dr.err_load_today') + error.message); })
       .finally(() => { if (live) setLoadingReport(false); });
