@@ -43,6 +43,9 @@ export default function Materials() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [addForm, setAddForm] = useState({ material_code: '', name_vi: '', name_en: '', zone_id: '', progress_pct: 0 });
   const [addBusy, setAddBusy] = useState(false);
+  const [advanceTarget, setAdvanceTarget] = useState(null);
+  const [advForm, setAdvForm] = useState({ po_number: '', expected_delivery_at: '', acceptance_result: '', evidence: '' });
+  const [advBusy, setAdvBusy] = useState(false);
   const me = getUser() || {};
   const canAdvance = ['admin', 'procurement', 'site', 'pm'].includes(String(me.role || '').toLowerCase());
   const canAccept = ['admin', 'site'].includes(String(me.role || '').toLowerCase());
@@ -103,18 +106,46 @@ export default function Materials() {
   async function advanceMaterial(material) {
     const next = nextStatus(material);
     if (!next) return;
+    // T09: PO_ISSUED/ACCEPTED mở modal nhập tay — không tự sinh PO, không PASS
+    // mặc định. Các bước khác giữ một-click như cũ.
+    if (next.to === 'PO_ISSUED' || next.to === 'ACCEPTED') {
+      setAdvForm({ po_number: '', expected_delivery_at: '', acceptance_result: '', evidence: '' });
+      setAdvanceTarget({ material, next });
+      return;
+    }
     try {
       const updated = await materials.lifecycle(material.id, {
         to_status: next.to,
         expected_status: material.procurement_status || 'REQUESTED',
-        ...(next.to === 'PO_ISSUED' ? { po_number: material.po_number || `PO-${material.material_code}` } : {}),
-        ...(next.to === 'ACCEPTED' ? { acceptance_result: 'PASS' } : {}),
       });
       setItems((rows) => rows.map((row) => row.id === updated.id ? updated : row));
       toast.success(`${material.material_code}: ${next.label}`);
     } catch (error) {
       toast.error(`Không chuyển được vật tư: ${error.message}`);
     }
+  }
+  async function confirmAdvance() {
+    if (!advanceTarget) return;
+    const { material, next } = advanceTarget;
+    if (next.to === 'PO_ISSUED' && !advForm.po_number.trim()) { toast.error(t('mat.err_po_required')); return; }
+    if (next.to === 'ACCEPTED' && !advForm.acceptance_result) { toast.error(t('mat.err_result_required')); return; }
+    if (next.to === 'ACCEPTED' && !advForm.evidence.trim()) { toast.error(t('mat.err_evidence_required')); return; }
+    setAdvBusy(true);
+    try {
+      const updated = await materials.lifecycle(material.id, {
+        to_status: next.to,
+        expected_status: material.procurement_status || 'REQUESTED',
+        ...(next.to === 'PO_ISSUED'
+          ? { po_number: advForm.po_number.trim(), ...(advForm.expected_delivery_at ? { expected_delivery_at: advForm.expected_delivery_at } : {}) }
+          : {}),
+        ...(next.to === 'ACCEPTED' ? { acceptance_result: advForm.acceptance_result, note: advForm.evidence.trim() } : {}),
+      });
+      setItems((rows) => rows.map((row) => row.id === updated.id ? updated : row));
+      toast.success(`${material.material_code}: ${next.label}`);
+      setAdvanceTarget(null);
+    } catch (error) {
+      toast.error(`Không chuyển được vật tư: ${error.message}`);
+    } finally { setAdvBusy(false); }
   }
 
   // Group by name prefix for pie
@@ -237,6 +268,48 @@ export default function Materials() {
         </div>
         {!loading && <TablePagination page={safePage} pageCount={pageCount} total={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} unitKey="unit.material" />}
       </div>
+      {/* T09: modal nhập PO/nghiệm thu tay — mở trước POST, blank, Hủy không ghi */}
+      {advanceTarget && (
+        <Modal onClose={() => !advBusy && setAdvanceTarget(null)} maxWidth={480}>
+          <h3 data-testid="mat-advance-title">
+            {advanceTarget.next.to === 'PO_ISSUED' ? t('mat.adv_po_title') : t('mat.adv_accept_title')}
+            {' — '}{advanceTarget.material.material_code}
+          </h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }} data-testid="mat-advance-modal">
+            {advanceTarget.next.to === 'PO_ISSUED' ? (
+              <>
+                <label style={{ gridColumn: 'span 2' }}>
+                  <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('mat.adv_po_number')}</div>
+                  <input data-testid="mat-po-input" value={advForm.po_number} onChange={e => setAdvForm({ ...advForm, po_number: e.target.value })} style={{ width: '100%', padding: 6 }} placeholder={t('mat.adv_po_ph')} />
+                </label>
+                <label style={{ gridColumn: 'span 2' }}>
+                  <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('mat.adv_delivery_date')}</div>
+                  <input data-testid="mat-date-input" type="date" value={advForm.expected_delivery_at} onChange={e => setAdvForm({ ...advForm, expected_delivery_at: e.target.value })} style={{ width: '100%', padding: 6 }} />
+                </label>
+              </>
+            ) : (
+              <>
+                <label style={{ gridColumn: 'span 2' }}>
+                  <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('mat.adv_result')}</div>
+                  <select data-testid="mat-result-select" value={advForm.acceptance_result} onChange={e => setAdvForm({ ...advForm, acceptance_result: e.target.value })} style={{ width: '100%', padding: 6 }}>
+                    <option value="">{t('mat.adv_result_ph')}</option>
+                    <option value="PASS">{t('mat.adv_pass')}</option>
+                    <option value="FAIL">{t('mat.adv_fail')}</option>
+                  </select>
+                </label>
+                <label style={{ gridColumn: 'span 2' }}>
+                  <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('mat.adv_evidence')}</div>
+                  <textarea data-testid="mat-evidence-input" value={advForm.evidence} onChange={e => setAdvForm({ ...advForm, evidence: e.target.value })} rows={3} style={{ width: '100%', padding: 6 }} placeholder={t('mat.adv_evidence_ph')} />
+                </label>
+              </>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 16, justifyContent: 'flex-end' }}>
+            <button className="btn btn-secondary" data-testid="mat-advance-cancel" onClick={() => setAdvanceTarget(null)} disabled={advBusy}>{t('mat.btn_cancel')}</button>
+            <button className="btn" data-testid="mat-advance-confirm" onClick={confirmAdvance} disabled={advBusy}>{advBusy ? t('mat.busy_saving') : t('mat.adv_confirm')}</button>
+          </div>
+        </Modal>
+      )}
       {/* Add material modal */}
       {showAddModal && (
         <Modal onClose={() => !addBusy && setShowAddModal(false)} maxWidth={480}>
