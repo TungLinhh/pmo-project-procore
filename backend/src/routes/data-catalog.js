@@ -7,6 +7,26 @@ import { readPage, withTotal } from '../lib/pagination.js';
 import { errorBody } from '../lib/error-body.js';
 import { qualityGapRows } from '../lib/data-readiness/quality.js';
 import { getEntitlements, hasFeature } from '../lib/entitlements.js';
+import { canAccess } from '../lib/permissions.js';
+
+// T37: dataset → matrix module (cùng ánh xạ với permission-middleware).
+// Summary chỉ trả total cho dataset mà role được đọc — vai trò bị ẩn thấy
+// available:false + total:null (không rò số liệu), không 403 cả hub.
+const DATASET_MODULES = {
+  projects: null, // membership-scoped sẵn, không gate thêm
+  schedule: 'schedule',
+  'work-items': 'work_item',
+  'shop-drawings': 'shop',
+  materials: 'material',
+  payments: 'payment',
+  manpower: 'daily_report',
+  'daily-reports': 'daily_report',
+  departments: 'master_data',
+  'department-mappings': 'work_item',
+  'data-quality': 'schedule',
+  uploads: 'file_upload',
+  'bim-models': 'file_upload',
+};
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth, permissionMiddleware);
@@ -204,9 +224,16 @@ router.get('/', async (req, res) => {
     if (rawProjectId != null && (!Number.isSafeInteger(projectId) || projectId <= 0)) return res.status(400).json({ error: 'project_id must be a positive integer' });
     if (projectId && !await checkProjectAccess(req.user, projectId)) return res.status(404).json({ error: 'Project not found' });
     const datasets = [];
+    const role = req.user.is_ceo ? 'CEO' : req.user.role;
     for (const [id, config] of Object.entries(TABLES)) {
       if (id === 'bim-models' && !hasFeature(entitlements, 'bim-library')) {
         datasets.push({ id, available: false, total: null, last_record: null, quality_count: null, reason: 'feature_unavailable' });
+        continue;
+      }
+      // T37: gate từng dataset theo matrix — không trả total cho vai trò bị ẩn.
+      const module = DATASET_MODULES[id];
+      if (module && !await canAccess(role, module, 'read', config.scope === 'project' ? projectId : null, req.user.id)) {
+        datasets.push({ id, available: false, total: null, last_record: null, quality_count: null, reason: 'forbidden' });
         continue;
       }
       if (config.scope === 'project' && !projectId) {

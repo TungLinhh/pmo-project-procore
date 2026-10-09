@@ -90,7 +90,7 @@ function CatalogCard({ dataset, record, projectId }) {
   const to = `${`/hq/data/tables/${dataset.id}`}${projectId ? `?project=${projectId}` : ''}`;
   const body = (
     <>
-      <div className="data-catalog-card-top"><span className="data-catalog-icon"><Icon size={19} /></span><span className="data-catalog-card-count">{available && record.total > 0 ? formatApiNumber(record.total) : t('g.no_data')}</span></div>
+      <div className="data-catalog-card-top"><span className="data-catalog-icon"><Icon size={19} /></span><span className="data-catalog-card-count">{available ? formatApiNumber(record.total) : t('g.no_data')}</span></div>
       <h2>{t(dataset.title)}</h2>
       <p>{t(dataset.description)}</p>
       <small>{record?.last_record ? t('data.last_record', { date: formatApiDate(record.last_record) }) : t('data.no_timestamp')}</small>
