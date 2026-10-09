@@ -21,11 +21,17 @@ function valuesFor(draft) {
   const option = optionFor(draft);
   const resume = draft.result.resume;
   const cost = option?.cost_impact;
-  const workers = option?.manpower_impact?.average_daily_workforce
-    ?? resume?.resources?.reduce((total, resource) => total + Number(resource.required_daily_workers || 0), 0);
+  // T16: nullworkers không thành 0 — resources rỗng nghĩa là thiếu dữ liệu.
+  const resources = Array.isArray(resume?.resources) ? resume.resources : [];
+  const resumeWorkers = resources.length
+    ? resources.reduce((total, resource) => total + Number(resource.required_daily_workers || 0), 0)
+    : null;
+  const workers = option?.manpower_impact?.average_daily_workforce ?? resumeWorkers;
   const departmentCount = plan?.department_deadline_shifts?.rows?.length;
   return {
-    finish: plan?.after?.finish_date ?? draft.request?.resume_date ?? null,
+    // T16: finish dự báo và resume date là hai nhãn riêng — không fallback.
+    finish: plan?.after?.finish_date ?? null,
+    resume: draft.request?.resume_date ?? null,
     shift: plan?.finish_shift?.calendar_days ?? null,
     float: plan?.after?.minimum_float_working_days ?? plan?.after?.min_float_working_days ?? null,
     departments: departmentCount || null,
@@ -37,7 +43,7 @@ function valuesFor(draft) {
 
 function showValue(key, draft) {
   const value = valuesFor(draft)[key];
-  if (key === 'finish') return value ? formatApiDay(value) : t('g.no_data');
+  if (key === 'finish' || key === 'resume') return value ? formatApiDay(value) : t('g.no_data');
   if (key === 'cost') {
     if (!value) return t('g.no_data');
     return value.currency === 'VND' ? formatApiCurrency(value.delta) : `${formatApiNumber(value.delta)} ${value.currency || ''}`.trim();
@@ -49,7 +55,8 @@ function showValue(key, draft) {
   return formatApiNumber(value);
 }
 
-const compareKeys = ['finish', 'shift', 'float', 'departments', 'workers', 'cost', 'window'];
+const compareKeys = ['finish', 'resume', 'shift', 'float', 'departments', 'workers', 'cost', 'window'];
+const compareLabel = (key) => (key === 'resume' ? t('susp.resume_date') : t(`planner.compare.${key}`));
 
 export default function DecisionSetPanel({ set, onSelect, busy }) {
   const lang = useLang();
@@ -61,7 +68,9 @@ export default function DecisionSetPanel({ set, onSelect, busy }) {
     });
     return values.some(Boolean) && new Set(values).size > 1;
   });
-  const recommendedId = set.drafts[0]?.id;
+  // T16: đề xuất do backend chốt (recommended_id + rank_reason), không phải
+  // phần tử đầu mảng — xáo thứ tự client không đổi đề xuất.
+  const recommendedId = set.recommended_id ?? set.drafts[0]?.id;
   const source = set.answer_source || set.explanation?.answer_source || 'deterministic';
 
   return (
@@ -90,8 +99,8 @@ export default function DecisionSetPanel({ set, onSelect, busy }) {
               <span className="badge">{t(`planner.draft_state.${draft.status}`)}</span>
               {differences.length > 0 && <dl className="decision-differences">
                 {differences.map((key) => <div key={key}>
-                  <dt>{t(`planner.compare.${key}`)}</dt>
-                  <dd>{showValue(key, draft)}</dd>
+                  <dt data-testid={`compare-${key}`}>{compareLabel(key)}</dt>
+                  <dd data-testid={`compare-${key}-value`}>{showValue(key, draft)}</dd>
                 </div>)}
               </dl>}
               <details className="decision-notices">

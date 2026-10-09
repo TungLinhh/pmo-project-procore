@@ -28,7 +28,11 @@ export async function insertDecisionSet(client,{projectId,tenantId,userId,key,bo
  return set;
 }
 export async function readDecisionSet({id,projectId,tenantId}){
- const client=await getPool().connect();try{await client.query('BEGIN READ ONLY');await client.query("SELECT set_config('app.current_tenant',$1,true)",[String(tenantId)]);const set=(await client.query('SELECT * FROM planner_decision_sets WHERE id=$1 AND project_id=$2 AND tenant_id=$3',[id,projectId,tenantId])).rows[0];if(!set)throw error(404,'Decision set not found');const drafts=(await client.query('SELECT * FROM planner_drafts WHERE decision_set_id=$1 AND tenant_id=$2 AND project_id=$3 ORDER BY id',[id,tenantId,projectId])).rows.map(draftSummary);await client.query('COMMIT');return{...set,drafts,answer_source:set.explanation.answer_source,ranking_rule:set.explanation.ranking_rule};}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+ const client=await getPool().connect();try{await client.query('BEGIN READ ONLY');await client.query("SELECT set_config('app.current_tenant',$1,true)",[String(tenantId)]);const set=(await client.query('SELECT * FROM planner_decision_sets WHERE id=$1 AND project_id=$2 AND tenant_id=$3',[id,projectId,tenantId])).rows[0];if(!set)throw error(404,'Decision set not found');const drafts=(await client.query('SELECT * FROM planner_drafts WHERE decision_set_id=$1 AND tenant_id=$2 AND project_id=$3 ORDER BY id',[id,tenantId,projectId])).rows.map(draftSummary);await client.query('COMMIT');return{...set,drafts,
+ // T16: recommendation cố định ở backend (id + lý do xếp hạng theo rule đã lưu),
+ // không phải vị trí mảng — client xáo thứ tự vẫn giữ nguyên; model off không đổi.
+ recommended_id:drafts[0]?.id ?? null,rank_reason:(set.explanation && set.explanation.ranking_rule) || null,
+ answer_source:set.explanation.answer_source,ranking_rule:set.explanation.ranking_rule};}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }
 // Resume alternatives use shorter productive windows within the explicitly entered maximum.
 // Each candidate passes the existing reference-rate/capacity/four-pillar checks.
