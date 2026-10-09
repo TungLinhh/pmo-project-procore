@@ -10,12 +10,16 @@ import { useConfirm } from '../components/Confirm.jsx';
 import { ICON } from '../icons.jsx';
 import { t, useLang, getLang } from '../i18n/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import { AiGuide, SampleChips, GuideTips, GuideRules, ParsePreview } from '../components/AiGuide.jsx';
 import {
-  parseProgressPreview, askTips,
+  parseProgressPreview,
   progressSamples, progressRules, progressTips, draftTips,
 } from './ai-guidance.js';
+import PageShell from '../components/PageShell.jsx';
+import DataState from '../components/DataState.jsx';
+import SourceBadge from '../components/SourceBadge.jsx';
+import EntitySafeText from '../components/EntitySafeText.jsx';
+import { formatApiDate, formatApiDay, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
 
 function safePayload(value) {
   if (value && typeof value === 'object') return value;
@@ -23,7 +27,9 @@ function safePayload(value) {
 }
 
 function Citation({ c, nav }) {
-  const label = `#${c.resource_type}:${c.resource_id}`;
+  const typeKey = `ai.citation_type.${c.resource_type}`;
+  const resourceLabel = t(typeKey) === typeKey ? t('ai.source_record') : t(typeKey);
+  const label = `${resourceLabel} ${formatApiNumber(c.resource_id)}`;
   const projectQuery = c.project_id ? `?project=${c.project_id}` : '';
   const target = {
     issue: `/hq/issues/item?item=${c.resource_id}`,
@@ -41,9 +47,35 @@ function Citation({ c, nav }) {
     daily_report: `/field/daily-report${projectQuery}`,
   }[c.resource_type];
   if (target) {
-    return <button className="badge" style={{ cursor: 'pointer', margin: '0 4px 4px 0' }} onClick={() => nav(target)} title={t('ai.btn_sources')}>{label}</button>;
+    return <button className="badge" style={{ cursor: 'pointer', margin: '0 4px 4px 0' }} onClick={() => nav(target)} title={t('ai.btn_sources')} aria-label={`${t('ai.btn_sources')}: ${label}`}>{label}</button>;
   }
-  return <span className="badge" style={{ margin: '0 4px 4px 0' }} title={c.project_id ? `project ${c.project_id}` : ''}>{label}</span>;
+  return <span className="badge" style={{ margin: '0 4px 4px 0' }} title={t('ai.source_record')}>{label}</span>;
+}
+
+const ASSISTANT_TABS = [
+  { id: 'ask', label: 'ai.tab_ask2', description: 'ai.tab_ask_desc', icon: ICON.search },
+  { id: 'drafts', label: 'ai.tab_proposals', description: 'ai.tab_proposals_desc', icon: ICON.bell },
+  { id: 'progress', label: 'ai.tab_progress2', description: 'ai.tab_progress_desc', icon: ICON.edit },
+];
+
+function statusLabel(status) {
+  const key = `ai.status.${status}`;
+  return t(key) === key ? t('ai.lifecycle.unknown') : t(key);
+}
+
+function lifecycleLabel(lifecycle) {
+  const key = `ai.lifecycle.${lifecycle || 'unknown'}`;
+  return t(key) === key ? t('ai.lifecycle.unknown') : t(key);
+}
+
+function draftKindLabel(kind) {
+  const key = `ai.draft_kind.${kind}`;
+  return t(key) === key ? t('ai.draft_kind.other') : t(key);
+}
+
+function missingFieldLabel(field) {
+  const key = `ai.missing.${field}`;
+  return t(key) === key ? t('ai.missing_fields') : t(key);
 }
 
 export default function Assistant() {
@@ -55,9 +87,10 @@ export default function Assistant() {
 function AssistantWorkspace({ projectId, setProjectId }) {
   const nav = useNavigate();
   const confirm = useConfirm();
-  const [tab, setTab] = useState('ask'); // ask | drafts
+  const [params, setParams] = useSearchParams();
+  const initialTab = ['ask', 'drafts', 'progress'].includes(params.get('tab')) ? params.get('tab') : 'ask';
+  const [tab, setTab] = useState(initialTab);
   const [allowed, setAllowed] = useState(null); // null=loading, false=plan gate
-  const [params]=useSearchParams();
   const [question, setQuestion] = useState(()=>params.get('question')||'');
   const askController = useRef(null);
   const proposalRetry = useRef(null);
@@ -67,30 +100,48 @@ function AssistantWorkspace({ projectId, setProjectId }) {
   const [answer, setAnswer] = useState(null);
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState([]);
+  const [draftLoading, setDraftLoading] = useState(false);
+  const [draftError, setDraftError] = useState(null);
   const [draftFilter, setDraftFilter] = useState('pending');
   const [deciding, setDeciding] = useState(null);
   const [progressText, setProgressText] = useState('');
   const [progressProposal, setProgressProposal] = useState(null);
   const [progressRows, setProgressRows] = useState([]);
   const [progressLoading, setProgressLoading] = useState(false);
+  const [progressError, setProgressError] = useState(null);
   const [progressBusy, setProgressBusy] = useState(false);
+
+  useEffect(() => {
+    const next = params.get('tab');
+    if (['ask', 'drafts', 'progress'].includes(next) && next !== tab) setTab(next);
+  }, [params, tab]);
+
+  function selectTab(next) {
+    setTab(next);
+    setParams((current) => {
+      const updated = new URLSearchParams(current);
+      updated.set('tab', next);
+      return updated;
+    }, { replace: true });
+  }
 
   useEffect(() => {
     request('/me/entitlements')
       .then((j) => setAllowed(Array.isArray(j?.features) && j.features.includes('ai-assistant')))
-      .catch(e => setEntitlementError(e.message));
+      .catch(setEntitlementError);
   }, [entitlementRetry]);
 
   const viewer = getUser() || {};
   const canApplyProgress = viewer.is_ceo || ['ceo', 'admin'].includes(String(viewer.role || '').toLowerCase());
 
   async function loadProgressProposals() {
-    if (!projectId) { setProgressRows([]); setProgressLoading(false); return; }
+    if (!projectId) { setProgressRows([]); setProgressLoading(false); setProgressError(null); return; }
     setProgressLoading(true);
+    setProgressError(null);
     try {
       const rows = await request(`/ai/progress-proposals?project_id=${projectId}&status=pending`);
       setProgressRows(Array.isArray(rows) ? rows : []);
-    } catch (e) { toast.error(t('ai.err_proposals') + e.message); }
+    } catch (e) { setProgressError(e); }
     finally { setProgressLoading(false); }
   }
 
@@ -155,10 +206,13 @@ function AssistantWorkspace({ projectId, setProjectId }) {
   }
 
   async function loadDrafts(status = draftFilter) {
+    setDraftLoading(true);
+    setDraftError(null);
     try {
       const r = await request(`/ai/drafts?status=${status}`);
       setDrafts(Array.isArray(r) ? r : []);
-    } catch (e) { toast.error(t('ai.err_drafts') + e.message); }
+    } catch (e) { setDraftError(e); }
+    finally { setDraftLoading(false); }
   }
   useEffect(() => { if (allowed && tab === 'drafts') loadDrafts(); }, [allowed, tab]); // eslint-disable-line
 
@@ -210,79 +264,101 @@ function AssistantWorkspace({ projectId, setProjectId }) {
     finally { setDeciding(null); }
   }
 
-  if (entitlementError) return <div className="operation-state" role="alert"><p>{t('opsui.load_failed')}: {entitlementError}</p><button className="btn btn-secondary" onClick={() => { setEntitlementError(''); setEntitlementRetry(n => n + 1); }}>{t('opsui.retry')}</button></div>;
-  if (allowed === null) return <div className="empty loading-state" role="status">{t('opsui.loading')}</div>;
+  if (entitlementError) return <PageShell title={t('ai.h1')} description={t('ai.page_meta')}><DataState kind="error" reason={t('ai.entitlement_error')} requestId={entitlementError.requestId} retry={() => { setEntitlementError(null); setEntitlementRetry(n => n + 1); }} /></PageShell>;
+  if (allowed === null) return <PageShell title={t('ai.h1')} description={t('ai.page_meta')}><DataState kind="loading" /></PageShell>;
   if (allowed === false) {
-    return <div><div className="page-header"><h1>{t('ai.h1')}</h1></div>
-      <div className="empty">{t('ai.enterprise_only')}</div></div>;
+    return <PageShell title={t('ai.h1')} description={t('ai.page_meta')}><DataState kind="empty" reason={t('ai.enterprise_only')} /></PageShell>;
   }
 
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <h1>{t('ai.h1')}</h1>
-          <div className="meta">{t('ai.page_meta')}</div>
-        </div>
-      </div>
-      <div className="filter-bar">
-        <button className={tab === 'ask' ? 'btn' : 'btn btn-secondary'} onClick={() => setTab('ask')}>
-          <ICON.search size={13} />{t('ai.tab_ask2')}</button>
-        <button className={tab === 'drafts' ? 'btn' : 'btn btn-secondary'} onClick={() => setTab('drafts')}>
-          <ICON.bell size={13} />{t('ai.tab_proposals')}</button>
-        <button className={tab === 'progress' ? 'btn' : 'btn btn-secondary'} onClick={() => setTab('progress')}>
-          <ICON.edit size={13} />{t('ai.tab_progress2')}</button>
-      </div>
+    <PageShell className="assistant-page-shell" title={t('ai.h1')} description={t('ai.page_meta')}>
+      <nav className="assistant-tabs" role="tablist" aria-label={t('workspace.tabs')} data-testid="assistant-tabs">
+        {ASSISTANT_TABS.map(({ id, label, description, icon: TabIcon }) => (
+          <button key={id} id={`assistant-tab-${id}`} type="button" role="tab" aria-selected={tab === id}
+            aria-controls={`assistant-panel-${id}`} data-testid="assistant-tab" data-tab={id}
+            className={`assistant-workspace-tab${tab === id ? ' active' : ''}`} onClick={() => selectTab(id)}>
+            <span className="assistant-workspace-tab-title"><TabIcon size={15} aria-hidden="true" />{t(label)}</span>
+            <span data-testid="assistant-tab-description">{t(description)}</span>
+          </button>
+        ))}
+      </nav>
 
       {tab === 'ask' && (
-        <div>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-            <ProjectPicker value={projectId} onChange={setProjectId} placeholder={t('ai.scope_all_ph')} allowAll />
-            <input data-testid="ai-question" aria-label={t('ai.ph_submittal')} value={question} onChange={e => setQuestion(e.target.value)} placeholder={t('ai.ph_submittal')}
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } }}
-              style={{ flex: 1, minWidth: 240, padding: 8 }} />
-            <button data-testid="ai-ask" className="btn" onClick={ask} disabled={busy || !question.trim() || !projectId}>
-              <ICON.search size={12} />{busy ? t('ai.busy_thinking') : t('ai.btn_ask')}
+        <section id="assistant-panel-ask" role="tabpanel" aria-labelledby="assistant-tab-ask" data-testid="assistant-two-pane" className="assistant-two-pane">
+          <section className="section assistant-compose" aria-label={t('ai.tab_ask2')}>
+            <label className="assistant-question-label" htmlFor="assistant-question">{t('ai.tab_ask2')}</label>
+            <textarea id="assistant-question" data-testid="ai-question" aria-label={t('ai.ph_submittal')} value={question} onChange={e => setQuestion(e.target.value)} placeholder={t('ai.ph_submittal')} rows={3}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } }} />
+            <button data-testid="ai-ask" className="btn assistant-ask-button" onClick={ask} disabled={busy || !question.trim() || !projectId}>
+              <ICON.search size={13} />{busy ? t('ai.busy_thinking') : t('ai.btn_ask')}
             </button>
-          </div>
-          <div data-testid="assistant-examples">{[['status',['pillars','weekly','shop','materials','payments','spi']],['delay',['delayed','causes']],['changes',['changes']]].map(([group,keys])=><section key={group}><h3>{t('demo.examples.'+group)}</h3><SampleChips samples={keys.map(key=>({label:t(key==='changes'?'demo.question.changes':`ux.sample.${key}`),text:t(key==='changes'?'demo.question.changes':`ux.sample.${key}`)}))} onPick={q=>{setQuestion(q);ask(q);}} /></section>)}</div>
-          {!projectId&&<p role="status">{t('aiguide.pick_project')}</p>}
-          <AiGuide title={t('aiguide.tab_ask')}>
-            <GuideTips items={askTips()} />
-          </AiGuide>
-          {answer && (
-            <div className="section">
-              {answer.index_status === 'stale' && <div className="ai-warning">{t('opsui.index_stale')}</div>}
-              {answer.answer_source && <div className="ai-source-label" data-testid="answer-source">{t(`metrics.answer_source.${answer.answer_source}`)}</div>}
-              {answer.queue_status && <p role="status" data-testid="answer-queue">{t(`ai.queue.${answer.queue_status}`)}</p>}
-              {answer.fallback && <p role="status" data-testid="answer-fallback">{t('metrics.fallback')}</p>}
-              {answer.metrics && <div data-testid="assistant-metric-results"><MetricRows metrics={answer.metrics}/></div>}
-              {answer.manual_norm_url && <a href={answer.manual_norm_url}>{t('norms.unavailable_hint')}</a>}
+            {!projectId && <p className="meta assistant-project-hint" role="status">{t('aiguide.pick_project')}</p>}
+          </section>
 
-              {answer.warning && <p className="meta">{answer.warning}</p>}
-              {answer.error && <div className="login-error" style={{ marginBottom: 8 }}>{answer.error}{answer.code ? ` · ${answer.code}` : ''} <button className="btn-text" onClick={ask} disabled={busy}>{t('ai.ask_again')}</button></div>}
-              <div style={{ fontSize: 13, whiteSpace: 'pre-wrap', marginBottom: 8 }}>{answer.structured_answer?.summary||answer.answer}</div>
-              {answer.structured_answer?.narratives?.map(n=><blockquote key={n.source_id}>{n.text}<small>{n.source_id}</small></blockquote>)}
-              <div>
-                {(answer.citations || []).map((c, i) => <Citation key={i} c={c} nav={nav} />)}
-              </div>
-              {projectId&&/delay|late|deadline|chậm|trễ|hạn/i.test(question)&&<button className="btn btn-secondary" data-testid="assistant-decision-set" onClick={()=>nav(`/hq/plan-change?project=${projectId}`)}>{t('demo.create_set')}</button>}
-              {answer.provider && (
-                <div className="meta" style={{ marginTop: 8 }}>{t(`metrics.answer_source.${answer.answer_source}`)} · {answer.provider}/{answer.model} · {answer.route_status || 'primary'}{answer.fallback ? ' (fallback)' : ''}{answer.latency_ms != null ? ` · ${answer.latency_ms}ms` : ''}</div>
-              )}
+          <section className="section assistant-examples-panel" aria-label={t('ai.sample_click_to_ask')}>
+            <div className="assistant-example-groups" data-testid="assistant-examples">
+              <p className="assistant-example-hint" data-testid="assistant-example-hint">{t('ai.sample_click_to_ask')}</p>
+              {[
+                ['status', ['pillars', 'weekly', 'shop', 'materials', 'payments', 'spi']],
+                ['delay', ['delayed', 'causes']],
+                ['changes', ['changes']],
+              ].map(([group, keys]) => (
+                <section className="assistant-example-group" key={group}>
+                  <h2>{t(`demo.examples.${group}`)}</h2>
+                  <div className="assistant-example-list">
+                    {keys.map((key) => {
+                      const sample = t(key === 'changes' ? 'demo.question.changes' : `ux.sample.${key}`);
+                      const label = key === 'spi' ? t('ai.sample_progress_index') : sample;
+                      return <button key={key} type="button" className="ai-guide-chip" data-testid="assistant-sample" title={sample} aria-label={sample}
+                        onClick={() => { setQuestion(sample); ask(sample); }}>{label}</button>;
+                    })}
+                  </div>
+                </section>
+              ))}
             </div>
-          )}
-        </div>
+          </section>
+
+          <section className="section assistant-results" aria-labelledby="assistant-result-heading" data-testid="assistant-result">
+            <h2 id="assistant-result-heading">{t('ai.answer_title')}</h2>
+            {busy && <DataState kind="loading" reason={t('ai.answer_loading')} />}
+            {!busy && !answer && <div data-testid="assistant-result-empty"><DataState kind="empty" reason={projectId ? t('ai.answer_waiting') : t('aiguide.pick_project')} /></div>}
+            {answer && <div className="assistant-answer-body">
+              {answer.index_status === 'stale' && <div className="ai-warning" role="status">{t('opsui.index_stale')}</div>}
+              {answer.answer_source && <div data-testid="assistant-result-source"><SourceBadge source={answer.answer_source} detail={t('ai.answer_source_detail')} /></div>}
+              {answer.queue_status && <p role="status" data-testid="answer-queue">{t(`ai.queue.${answer.queue_status}`)}</p>}
+              {answer.fallback && <p className="assistant-fallback" role="status" data-testid="answer-fallback">{t('ai.answer_fallback')}</p>}
+              {answer.metrics && <div data-testid="assistant-metric-results"><MetricRows metrics={answer.metrics} /></div>}
+              {answer.manual_norm_url && <a href={answer.manual_norm_url}>{t('norms.unavailable_hint')}</a>}
+              {answer.as_of && <p className="meta">{t('ai.data_as_of')}: {formatApiDate(answer.as_of)}</p>}
+              {answer.error && <DataState kind="error" reason={t('ai.answer_error_friendly')} requestId={answer.request_id} retry={() => ask()} />}
+              {!answer.error && <EntitySafeText as="div" className="assistant-answer-text">{answer.structured_answer?.summary || answer.answer}</EntitySafeText>}
+              {answer.structured_answer?.narratives?.map((n) => <blockquote key={n.source_id}><EntitySafeText>{n.text}</EntitySafeText><small>{t('ai.source_record')} · {formatApiNumber(n.source_id)}</small></blockquote>)}
+              <div className="assistant-citations">{(answer.citations || []).map((c, i) => <Citation key={`${c.resource_type}-${c.resource_id}-${i}`} c={c} nav={nav} />)}</div>
+              {projectId && /delay|late|deadline|chậm|trễ|hạn/i.test(question) && <button className="btn btn-secondary" data-testid="assistant-decision-set" onClick={() => nav(`/hq/plan-change?project=${projectId}`)}>{t('demo.create_set')}</button>}
+              {(answer.provider || answer.warning || answer.code || answer.fallback_reason || answer.latency_ms != null) && (
+                <details data-testid="assistant-technical-details" className="assistant-technical-details">
+                  <summary>{t('ai.technical_details')}</summary>
+                  {answer.warning && <EntitySafeText as="p">{answer.warning}</EntitySafeText>}
+                  <dl>
+                    {answer.provider && <><dt>{t('ai.provider_name')}</dt><dd>{answer.provider}</dd></>}
+                    {answer.model && <><dt>{t('ai.model_name')}</dt><dd>{answer.model}</dd></>}
+                    {answer.route_status && <><dt>{t('ai.route_status')}</dt><dd>{answer.route_status}</dd></>}
+                    {answer.code && <><dt>{t('ai.request_code')}</dt><dd>{answer.code}</dd></>}
+                    {answer.fallback_reason && <><dt>{t('ai.fallback_reason')}</dt><dd>{answer.fallback_reason}</dd></>}
+                    {answer.latency_ms != null && <><dt>{t('ai.response_time')}</dt><dd>{formatApiNumber(answer.latency_ms)} {t('ai.milliseconds')}</dd></>}
+                  </dl>
+                </details>
+              )}
+            </div>}
+          </section>
+        </section>
       )}
 
       {tab === 'progress' && (
-        <div>
+        <div id="assistant-panel-progress" role="tabpanel" aria-labelledby="assistant-tab-progress" data-testid="assistant-panel-progress">
           <div className="section" style={{ marginBottom: 8 }}>
             <div className="section-title">{t('ai.progress_title')}</div>
             <div className="meta" style={{ marginBottom: 8 }}>{t('ai.progress_hint_full')}</div>
-            <div style={{ marginBottom: 8 }}>
-              <ProjectPicker value={projectId} onChange={setProjectId} placeholder={t('ai.pick_project_ph')} />
-            </div>
             <textarea
               value={progressText}
               onChange={(e) => setProgressText(e.target.value)}
@@ -308,10 +384,10 @@ function AssistantWorkspace({ projectId, setProjectId }) {
             const before = p.before || {};
             const after = p.after || {};
             return <div className="section" style={{ marginBottom: 8 }}>
-              <div className="section-title">{progressProposal.title}</div>
-              <div className="meta">{p.lifecycle || progressProposal.status} · {p.target?.code || t('ai.progress_unnamed')}</div>
-              <div style={{ fontSize: 13, margin: '6px 0' }}>{progressProposal.body}</div>
-              {p.missing_fields?.length > 0 && <div className="login-error">Còn thiếu: {p.missing_fields.join(', ')}</div>}
+              <div className="section-title"><EntitySafeText>{progressProposal.title}</EntitySafeText></div>
+              <div className="meta">{p.lifecycle ? lifecycleLabel(p.lifecycle) : statusLabel(progressProposal.status)} · {p.target?.code || t('ai.progress_unnamed')}</div>
+              <EntitySafeText as="div" className="assistant-answer-text">{progressProposal.body}</EntitySafeText>
+              {p.missing_fields?.length > 0 && <div className="login-error">{t('ai.missing_fields')}: {p.missing_fields.map(missingFieldLabel).join(', ')}</div>}
               {p.lifecycle === 'proposed' && <div className="meta">{t('ai.progress_diff', { now: before.progress_percent ?? '—', next: after.progress_percent ?? '—' })}</div>}
               <div style={{ marginTop: 6 }}>
                 {(p.citations || []).map((c, i) => <Citation key={`${c.resource_type}-${c.resource_id}-${i}`} c={c} nav={nav} />)}
@@ -322,7 +398,7 @@ function AssistantWorkspace({ projectId, setProjectId }) {
               )}
               {progressProposal.status === 'approved' && p.lifecycle === 'applied' && canApplyProgress && (
                 <button className="btn btn-secondary" style={{ marginTop: 8 }} disabled={progressBusy} onClick={() => rollbackProgressProposal(progressProposal.id)}>
-                  <ICON.back size={12} />Rollback
+                  <ICON.back size={12} />{t('ai.act_rollback')}
                 </button>
               )}
               {progressProposal.status === 'pending' && p.lifecycle === 'proposed' && !canApplyProgress && (
@@ -332,12 +408,13 @@ function AssistantWorkspace({ projectId, setProjectId }) {
           })()}
           <div className="section">
             <div className="section-title">{t('ai.progress_pending_title')}</div>
-            {progressLoading ? <div className="empty loading-state"><span className="spinner" />{t('ai.busy_loading_proposals')}</div> :
-              !projectId ? <div className="empty">{t('ai.pick_project')}</div> :
-              progressRows.length === 0 ? <div className="empty">{t('ai.progress_empty')}</div> : progressRows.map((row) => {
+            {progressError ? <DataState kind="error" reason={t('ai.err_proposals')} requestId={progressError.requestId} retry={loadProgressProposals} /> :
+              progressLoading ? <DataState kind="loading" reason={t('ai.busy_loading_proposals')} /> :
+              !projectId ? <DataState kind="empty" reason={t('ai.pick_project')} /> :
+              progressRows.length === 0 ? <DataState kind="empty" reason={t('ai.progress_empty')} /> : progressRows.map((row) => {
               const p = safePayload(row.payload);
               return <button key={row.id} className="section" style={{ display: 'block', width: '100%', textAlign: 'left', marginBottom: 6 }} onClick={() => setProgressProposal(row)}>
-                <strong>{row.title}</strong><span className="meta" style={{ display: 'block' }}>{p.lifecycle || row.status} · {p.target?.code || t('ai.unknown')}</span>
+                <strong><EntitySafeText>{row.title}</EntitySafeText></strong><span className="meta" style={{ display: 'block' }}>{p.lifecycle ? lifecycleLabel(p.lifecycle) : statusLabel(row.status)} · {p.target?.code || t('ai.unknown')}</span>
               </button>;
             })}
           </div>
@@ -345,30 +422,32 @@ function AssistantWorkspace({ projectId, setProjectId }) {
       )}
 
       {tab === 'drafts' && (
-        <div>
+        <div id="assistant-panel-drafts" role="tabpanel" aria-labelledby="assistant-tab-drafts" data-testid="assistant-panel-drafts">
           <div className="filter-bar">
             {['pending', 'approved', 'dismissed'].map(s => (
-              <button key={s} className={draftFilter === s ? 'btn' : 'btn btn-secondary'}
-                onClick={() => { setDraftFilter(s); loadDrafts(s); }}>{s}</button>
+              <button key={s} className={draftFilter === s ? 'btn' : 'btn btn-secondary'} aria-pressed={draftFilter === s}
+                onClick={() => { setDraftFilter(s); loadDrafts(s); }}>{t(`ai.filter.${s}`)}</button>
             ))}
           </div>
           <AiGuide title={t('aiguide.tab_drafts')}>
             <GuideTips items={draftTips()} />
           </AiGuide>
-          {drafts.length === 0 ? <div className="empty">{t('ai.empty_drafts')}</div> :
+          {draftError ? <DataState kind="error" reason={t('ai.err_drafts')} requestId={draftError.requestId} retry={() => loadDrafts()} /> :
+            draftLoading ? <DataState kind="loading" reason={t('ai.busy_loading_proposals')} /> :
+            drafts.length === 0 ? <DataState kind="empty" reason={t('ai.empty_drafts')} /> :
             drafts.map(d => {
               const bodyGist = String(d.body || '').replace(/\s+/g, ' ').trim();
               const short = bodyGist.length > 200 ? bodyGist.slice(0, 200) + '…' : bodyGist;
               return (
               <div key={d.id} className="section" style={{ marginBottom: 8 }}>
-                <div className="section-title"><span>{d.title}</span>
-                  <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>{d.kind} · {d.project_code || ''} · {(d.created_at || '').slice(0, 10)}</span>
+                <div className="section-title"><EntitySafeText>{d.title}</EntitySafeText>
+                  <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>{draftKindLabel(d.kind)} · {d.project_code || ''} · {formatApiDay(d.created_at)}</span>
                 </div>
-                <div style={{ fontSize: 13, marginBottom: 4 }}>{short}</div>
+                <EntitySafeText as="div" className="assistant-draft-summary">{short}</EntitySafeText>
                 {bodyGist.length > 200 && (
                   <details style={{ fontSize: 12, marginBottom: 8 }}>
                     <summary style={{ cursor: 'pointer', color: 'var(--c-primary)' }}>{t('ai.progress_view_full')}</summary>
-                    <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{d.body}</div>
+                    <EntitySafeText as="div" style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{d.body}</EntitySafeText>
                   </details>
                 )}
                 {d.kind === 'schedule_replan' && (() => {
@@ -376,10 +455,14 @@ function AssistantWorkspace({ projectId, setProjectId }) {
                   try { p = typeof d.payload === 'string' ? JSON.parse(d.payload) : d.payload; } catch { p = null; }
                   if (!p) return null;
                   return (
-                    <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginBottom: 8 }}>
-                      Scenario #{p.scenario_id} · {p.feasible ? `khả thi −${p.days_saved}d (${p.before_days}d→${p.after_days}d, xong ${p.calendar_end})` : `không khả thi (xong dự kiến ${p.calendar_end})`} · mục tiêu {p.target_end_date}
-                      {(p.bottleneck || []).length > 0 && <> · nút thắt: {(p.bottleneck || []).map(b => `${b.locked ? '🔒 ' : ''}${b.name || '#' + b.id}`).join(', ')}</>}
-                      {(p.auto_excluded || []).length > 0 && <div style={{ marginTop: 2 }}>{t('ai.toast_auto_excluded')}{(p.auto_excluded || []).map(c => c.name || `#${c.id}`).join(', ')}</div>}
+                    <div className="assistant-scenario-summary">
+                      <strong>{t('ai.scenario_label', { id: formatApiNumber(p.scenario_id) })}</strong>
+                      <span>{p.feasible ? t('ai.feasible') : t('ai.infeasible')}</span>
+                      {p.feasible && p.days_saved != null && <span>{t('ai.saved_days', { duration: formatApiDuration(p.days_saved, 'days') })}</span>}
+                      {p.before_days != null && p.after_days != null && <span>{t('ai.duration_compare', { before: formatApiDuration(p.before_days, 'days'), after: formatApiDuration(p.after_days, 'days') })}</span>}
+                      {(p.calendar_end || p.target_end_date) && <span>{t('ai.target_date', { date: formatApiDay(p.calendar_end || p.target_end_date) })}</span>}
+                      {(p.bottleneck || []).length > 0 && <p>{t('ai.bottlenecks')}: {(p.bottleneck || []).map(b => `${b.locked ? '🔒 ' : ''}${b.name || t('ai.unidentified')}`).join(', ')}</p>}
+                      {(p.auto_excluded || []).length > 0 && <p>{t('ai.toast_auto_excluded')}{(p.auto_excluded || []).map(c => c.name || t('ai.unidentified')).join(', ')}</p>}
                       <div className="meta">{t('ai.draft_replan_note')}</div>
                     </div>
                   );
@@ -395,6 +478,6 @@ function AssistantWorkspace({ projectId, setProjectId }) {
             })}
         </div>
       )}
-    </div>
+    </PageShell>
   );
 }

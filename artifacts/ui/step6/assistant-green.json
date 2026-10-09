@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "apiFailures": [],
+  "pageErrors": [],
+  "loadWrites": [],
+  "screenshots": [
+    "artifacts/ui/v2-after/assistant/ask-vi-1440x900.png",
+    "artifacts/ui/v2-after/assistant/ask-vi-390x844.png",
+    "artifacts/ui/v2-after/assistant/proposals-vi-1440x900.png",
+    "artifacts/ui/v2-after/assistant/proposals-vi-390x844.png",
+    "artifacts/ui/v2-after/assistant/progress-vi-1440x900.png",
+    "artifacts/ui/v2-after/assistant/progress-vi-390x844.png",
+    "artifacts/ui/v2-after/assistant/ask-en-1440x900.png",
+    "artifacts/ui/v2-after/assistant/ask-en-390x844.png",
+    "artifacts/ui/v2-after/assistant/proposals-en-1440x900.png",
+    "artifacts/ui/v2-after/assistant/proposals-en-390x844.png",
+    "artifacts/ui/v2-after/assistant/progress-en-1440x900.png",
+    "artifacts/ui/v2-after/assistant/progress-en-390x844.png"
+  ],
+  "observations": {
+    "ask-vi-overflow": false,
+    "proposals-vi-overflow": false,
+    "progress-vi-overflow": false,
+    "ask-en-overflow": false,
+    "proposals-en-overflow": false,
+    "progress-en-overflow": false
+  }
+}

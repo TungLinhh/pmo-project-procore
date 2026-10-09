@@ -1,0 +1,9 @@
+{
+  "status": "FAIL",
+  "apiFailures": [],
+  "pageErrors": [],
+  "loadWrites": [],
+  "screenshots": [],
+  "observations": {},
+  "failure": "only the shared top-bar project selector is present\n\n2 !== 1\n"
+}

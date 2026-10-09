@@ -6,6 +6,11 @@ const LABELS = {
   USER_ENTERED: 'metrics.source.USER_ENTERED',
   ASSUMED: 'metrics.source.ASSUMED',
   DEMO: 'metrics.source.DEMO',
+  MODEL: 'metrics.answer_source.model',
+  DETERMINISTIC: 'metrics.answer_source.deterministic',
+  MOCK: 'metrics.answer_source.mock',
+  RETRIEVED_SOURCES: 'metrics.answer_source.retrieved_sources',
+  NO_DATA: 'metrics.answer_source.no_data',
 };
 
 export default function SourceBadge({ source, detail }) {
