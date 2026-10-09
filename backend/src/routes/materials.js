@@ -35,6 +35,14 @@ router.post('/:id/lifecycle', requireRole('admin', 'pm', 'procurement', 'site', 
   if (toStatus === 'ACCEPTED' && req.body?.acceptance_result && !['PASS', 'FAIL'].includes(String(req.body.acceptance_result).toUpperCase())) {
     return res.status(400).json({ error: 'acceptance_result must be PASS or FAIL' });
   }
+  // T10: PO/result nhập tay bắt buộc ở boundary — thiếu là 422 trước mọi đọc
+  // phụ/ghi/audit. Không tự sinh PO, không PASS mặc định.
+  if (toStatus === 'PO_ISSUED' && !String(req.body?.po_number || '').trim()) {
+    return res.status(422).json(errorBody(Object.assign(new Error('po_number is required when issuing PO'), { status: 422 })));
+  }
+  if (toStatus === 'ACCEPTED' && !String(req.body?.acceptance_result || '').trim()) {
+    return res.status(422).json(errorBody(Object.assign(new Error('acceptance_result (PASS or FAIL) is required when accepting material'), { status: 422 })));
+  }
   const before = await db.prepare('SELECT * FROM materials WHERE id = ?').getAsync(req.params.id);
   if (!before) return res.status(404).json({ error: 'Material not found' });
   const fromStatus = String(before.procurement_status || 'REQUESTED').toUpperCase();
