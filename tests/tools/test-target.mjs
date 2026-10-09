@@ -197,8 +197,7 @@ export function assertTestTarget(env = process.env) {
 
 // Dựng argv execFile cho psql: sql đi nguyên vẹn trong MỘT phần tử argv,
 // không qua shell nên $, backtick, quote, $(...) không bao giờ được diễn giải.
-export function buildPsqlArgv(target, sql, { tuplesOnly = true, database, psqlBin } = {}) {
-  if (!target || !isSet(target.host) || !isSet(target.port) || !isSet(target.user) || !isSet(target.database)) {
+export function buildPsqlArgv(target, sql, { tuplesOnly = true, database, psqlBin } = {}) {  if (!target || !isSet(target.host) || !isSet(target.port) || !isSet(target.user) || !isSet(target.database)) {
     throw new TestTargetError('MISSING_CONFIG', 'buildPsqlArgv cần target đã resolve từ resolveTestTarget()');
   }
   if (!isSet(sql)) {
@@ -214,4 +213,24 @@ export function buildPsqlArgv(target, sql, { tuplesOnly = true, database, psqlBi
     '-c', String(sql),
   ];
   return { bin: psqlBin || process.env.PSQL_BIN || 'psql', argv };
+}
+
+// Scratch naming (T02): every harness-owned database carries a random nonce so
+// HTTP↔SQL attestation can prove ownership instead of trusting a port prefix.
+import { randomBytes } from 'node:crypto';
+
+export function createNonce(bytes = 6) {
+  return randomBytes(bytes).toString('hex');
+}
+
+export function scratchDbName(nonce, kind = 'test') {
+  if (!/^[a-z0-9]{8,64}$/.test(nonce)) {
+    throw new TestTargetError('MISSING_CONFIG', 'scratchDbName cần nonce [a-z0-9]{8,64}');
+  }
+  return kind === 'guided' ? `pmo_guided_test_${nonce}` : `pmo_test_${nonce}`;
+}
+
+export function nonceOfMarker(code) {
+  const m = /^TEST(?:2)?-NONCE-([a-z0-9]+)$/.exec(String(code || ''));
+  return m ? m[1] : '';
 }
