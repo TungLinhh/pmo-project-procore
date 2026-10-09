@@ -87,7 +87,19 @@ export default function Suspensions() {
     setDuration('');
     setIds('');
     setDecisionReason('');
+    setResumeDate('');
+    setAvailableDays('');
   }
+
+  // T52: đổi dự án reset toàn bộ flow — không giữ hold/draft/reason của project cũ.
+  useEffect(() => {
+    resetHoldFlow();
+    setRows([]);
+    setTotal(0);
+    setOffset(0);
+    setError('');
+    setRequestId(null);
+  }, [projectId]); // eslint-disable-line
 
   function continueScope() {
     const selectedIds = ids.split(',').map((value) => value.trim()).filter(Boolean);
@@ -121,7 +133,11 @@ export default function Suspensions() {
       setHold(selected);
       setFlow('hold');
       setStep(selected.status === 'DRAFT' ? 'preview' : 'confirm');
+      // T52: đổi hold reset lý do/date của hold trước — không lẫn sang hold mới.
       setDecisionReason('');
+      setResumeDate('');
+      setAvailableDays('');
+      setReason('');
       setReview(null);
       setDecisionSet(null);
       setDraft(null);
@@ -141,6 +157,9 @@ export default function Suspensions() {
       setStep('review');
       setDecisionSet(null);
       setDraft(null);
+      // T52: lý do nối lại luôn trống mới — không dùng lại lý do tạm dừng cũ.
+      setReason('');
+      setDecisionReason('');
       setResumeDate('');
       setAvailableDays('');
       setReview(await request(`${base}/${hold.id}/review`));
