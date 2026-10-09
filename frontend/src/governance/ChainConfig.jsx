@@ -9,7 +9,12 @@ import { t, th, useLang } from '../i18n/index.js';
 
 const RESOURCES = ['shop_drawing', 'material_submittal'];
 const ROLES = ['PM', 'PMO', 'SITE', 'PROCUREMENT', 'ACCOUNTING', 'ADMIN', 'CEO'];
+// T44: CEO không phải role value (role='pmo' + is_ceo=1) nhưng backend
+// satisfiesLevel ánh is_ceo → 'CEO' nên nấc CEO vẫn tới được người giữ cờ.
+// Giữ nguyên semantics, không đổi nghĩa.
 const api = request;
+const resourceLabel = (code) => t(`cc.res.${code}`);
+const roleLabel = (role) => t(`settings.role.${String(role || '').toLowerCase()}`);
 
 export default function ChainConfig() {
   useLang(); // re-render table headers on VI/EN toggle
@@ -110,9 +115,9 @@ export default function ChainConfig() {
             <tbody>
               {chains.map(c => (
                 <tr key={c.id}>
-                  <td><code>{c.resource_type}</code></td>
-                  <td>{c.department_code ? `${c.department_code} · ${c.department_name}` : <i>default</i>}</td>
-                  <td>{(c.levels || []).map(l => `L${l.level}:${l.role}`).join(' → ')}</td>
+                  <td>{resourceLabel(c.resource_type)}<details><summary>{t('settings.technical_details')}</summary><code>{c.resource_type}</code></details></td>
+                  <td>{c.department_code ? `${c.department_code} · ${c.department_name}` : <i>{t('cc.lbl_default_tenant')}</i>}</td>
+                  <td>{(c.levels || []).map(l => `${t('cc.level_title')} ${l.level}: ${roleLabel(l.role)}`).join(' → ')}</td>
                   <td><button className="btn btn-secondary" onClick={() => remove(c.id)}>{t('cc.btn_delete')}</button></td>
                 </tr>
               ))}
@@ -127,7 +132,7 @@ export default function ChainConfig() {
           <label>
             <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('g.resource')}</div>
             <select value={form.resource_type} onChange={e => setForm({ ...form, resource_type: e.target.value })}>
-              {RESOURCES.map(r => <option key={r} value={r}>{r}</option>)}
+              {RESOURCES.map(r => <option key={r} value={r}>{resourceLabel(r)}</option>)}
             </select>
           </label>
           <label>
@@ -140,16 +145,16 @@ export default function ChainConfig() {
         </div>
         {form.levels.map((lv, i) => (
           <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 6, alignItems: 'center' }}>
-            <b style={{ width: 28 }}>L{i + 1}</b>
+            <b style={{ width: 28 }}>{t('cc.level_title')} {i + 1}</b>
             <select value={lv.role} onChange={e => setLevel(i, 'role', e.target.value)}>
-              {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+              {ROLES.map(r => <option key={r} value={r}>{roleLabel(r)}</option>)}
             </select>
             <input placeholder={t('cc.lbl_step_label')} value={lv.label} onChange={e => setLevel(i, 'label', e.target.value)} style={{ flex: 1 }} />
           </div>
         ))}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-          <button className="btn btn-secondary" onClick={addLevel} disabled={form.levels.length >= 5}>+ Level</button>
-          <button className="btn btn-secondary" onClick={dropLevel} disabled={form.levels.length <= 1}>− Level</button>
+          <button className="btn btn-secondary" onClick={addLevel} disabled={form.levels.length >= 5}>{t('cc.btn_add_level')}</button>
+          <button className="btn btn-secondary" onClick={dropLevel} disabled={form.levels.length <= 1}>{t('cc.btn_drop_level')}</button>
           <button className="btn" onClick={save} disabled={busy}><ICON.check size={12} />{busy ? '...' : t('cc.btn_save_chain')}</button>
         </div>
       </div>
