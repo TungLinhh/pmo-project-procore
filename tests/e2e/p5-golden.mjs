@@ -6,6 +6,17 @@
 import { loginAs, auth, psql, ok, summary } from './lib.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
+// T58: demo corpus optional — vắng thì NOT_RUN (không SKIP/FAIL oan). Synthetic
+// coverage nằm ở step1-04/06 + remediation-T57/T58; goldens chỉ chạy khi demo đủ.
+try {
+  if (psql(`SELECT COUNT(*) FROM ar_contracts WHERE project_id = 1;`) !== '6') {
+    console.log('NOT_RUN — demo corpus absent (need 6 AR contracts on project 1); see step1-04/06 synthetic goldens');
+    process.exit(0);
+  }
+} catch (e) {
+  console.log(`NOT_RUN — demo DB unreachable (${String(e.message).slice(0, 100)})`);
+  process.exit(0);
+}
 const token = await loginAs('admin@hbg.com');
 ok(!!token, 'login');
 const get = (p) => fetch(BASE + p, { headers: auth(token) }).then(r => r.json());

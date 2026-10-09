@@ -77,7 +77,8 @@ if (btePath('TIẾN ĐỘ CUNG ỨNG VẬT TƯ', 'MEP-BTE-MSA-01.xlsx', { option
     `real MSA: commits clean, mọi dòng thực chất đều được ghi (ok=${rr.ok}/${parsedRows} skipped=${rr.skipped_empty} errors=${rr.errors})`);
   if (rr.errors) console.log('  sample:', JSON.stringify(rr.items.slice(0, 2)).slice(0, 300));
 } else {
-  console.log('SKIP — real MSA file absent');
+  // T58: corpus thật là optional — ghi NOT_RUN riêng, không SKIP im lặng.
+  console.log('NOT_RUN — real MSA file absent (synthetic golden above is the required gate)');
 }
 
 await closeDb();
