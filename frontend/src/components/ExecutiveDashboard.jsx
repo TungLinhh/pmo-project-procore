@@ -258,14 +258,18 @@ function DigestBody({ data }) {
   }, [answer.queue_url, answer.queue_status]);
   const calculated = answer.answer_source === 'deterministic' || !answer.model;
   const featured = ['earned_progress_pct', 'shop_approval_backlog', 'materials_overdue', 'payment_cash_pct'];
+  // T23 (B2): 3 bullets từ KẾT QUẢ TÍNH — summary + claim đầu. Không bịa nhãn
+  // ngữ nghĩa khi dữ liệu không có; không placeholder rỗng.
+  const claimBullets = (answer.metrics || []).filter((metric) => featured.includes(metric.key)).slice(0, 2);
+  const shown = [...(answer.structured_answer?.summary ? [answer.structured_answer.summary] : []), ...claimBullets.map((metric) => `${t(`metrics.${metric.key}`)}: ${metric.value ?? t('g.no_data')}`)].slice(0, 3);
   return (
     <div className="dashboard-digest-body">
-      <p data-testid="digest-source" data-answer-source={calculated ? 'deterministic' : 'model'}>{calculated ? <><SourceBadge source="DERIVED" detail={t('dashboard.computed_source')} /> <span>{t('dashboard.computed_source')}</span></> : <><span className="badge">{t('dashboard.model_source')}</span> <span>{t('dashboard.model_source')}</span></>} · {answer.cache_hit ? t('exec.cached') : t('exec.fresh')}</p>
+      <p data-testid="digest-source" data-answer-source={calculated ? 'deterministic' : 'model'}>{calculated ? <><SourceBadge source="DERIVED" detail={t('dashboard.computed_source')} /> <span>{t('dashboard.computed_source')}</span></> : <><span className="badge">{t('dashboard.model_source')}</span> <span>{t('dashboard.model_source')}</span></>} · {answer.cache_hit ? t('exec.cached') : t('exec.fresh')}{answer.as_of ? <> · {formatApiDate(answer.as_of)}</> : null}</p>
       {!calculated && <details><summary>{t('dashboard.model_name')}</summary><p>{[answer.provider, answer.model].filter(Boolean).join(' · ') || t('g.no_data')}</p></details>}
       {answer.fallback && <p role="status">{t('exec.fallback')}</p>}
       {answer.queue_status && <p role="status">{t(`ai.queue.${answer.queue_status}`)}</p>}
       {calculated
-        ? <><p>{answer.structured_answer?.summary || t('dashboard.digest_description')}</p><div className="dashboard-digest-metrics">{(answer.metrics || []).filter((metric) => featured.includes(metric.key)).map((metric) => <p key={metric.id}><span>{t(`metrics.${metric.key}`)}</span><MetricValue metric={metric} /></p>)}</div></>
+        ? <><ul data-testid="digest-bullets">{shown.map((line, i) => <li key={i}><EntitySafeText>{line}</EntitySafeText></li>)}</ul><div className="dashboard-digest-metrics">{(answer.metrics || []).filter((metric) => featured.includes(metric.key)).map((metric) => <p key={metric.id}><span>{t(`metrics.${metric.key}`)}</span><MetricValue metric={metric} /></p>)}</div></>
         : <EntitySafeText as="p" className="dashboard-model-answer">{answer.answer}</EntitySafeText>}
     </div>
   );
@@ -343,7 +347,7 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
 
     <section className="section dashboard-weekly" data-testid="dashboard-weekly">
       <header className="dashboard-section-heading"><div><h2>{t('exec.digest')}</h2><p className="meta">{t('dashboard.digest_description')}</p></div><label className="dashboard-model-toggle"><input data-testid="dashboard-model-off" type="checkbox" checked={modelOff} onChange={(event) => setModelOff(event.target.checked)} />{t('exec.model_off')}</label></header>
-      <div className="example-questions">{['weekly', 'delayed', 'changes'].map((intent) => <Link key={intent} data-testid="dashboard-question" className="btn btn-secondary" to={`/hq/assistant?project=${projectId}&question=${encodeURIComponent(t(`demo.question.${intent}`))}`}>{t(`demo.question.${intent}`)}</Link>)}</div>
+      <div className="example-questions">{['ask_attention_first', 'ask_pillar_behind', 'ask_adjust_options'].map((intent) => <Link key={intent} data-testid="dashboard-question" className="btn btn-secondary" to={`/hq/assistant?project=${projectId}&question=${encodeURIComponent(t(`dashboard.${intent}`))}`}>{t(`dashboard.${intent}`)}</Link>)}</div>
       <RemoteSection key={`digest-${getLang()}-${modelOff}`} title={t('dashboard.digest_expand')} path={`${base}/digest?locale=${getLang()}&model_off=${modelOff ? '1' : '0'}`} data-testid="executive-digest">{(data) => <DigestBody data={data} />}</RemoteSection>
     </section>
 
