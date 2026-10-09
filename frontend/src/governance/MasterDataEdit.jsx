@@ -125,7 +125,7 @@ export default function MasterDataEdit() {
     <div>
       <div className="page-header">
         <div>
-          <h1>{isEdit ? t('md.title_edit', { id }) : t('md.title_create', { r: resource })}</h1>
+          <h2>{isEdit ? t('md.title_edit', { id }) : t('md.title_create', { r: resource })}</h2>
           <div className="meta">
             {isEdit ? t('md.meta_edit', { id }) : t('md.meta_create')}
           </div>

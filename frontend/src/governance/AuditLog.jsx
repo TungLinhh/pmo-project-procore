@@ -96,7 +96,7 @@ export default function AuditLog() {
       <ProjectHistory projectId={Number(filters.project_id)||null}/>
       <div className="page-header">
         <div>
-          <h1>{t('aud.h1')}</h1>
+          <h2>{t('aud.h1')}</h2>
           <div className="meta">{t('aud.subtitle')}</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>

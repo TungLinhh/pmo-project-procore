@@ -263,7 +263,7 @@ function DigestBody({ data }) {
   const featured = ['earned_progress_pct', 'shop_approval_backlog', 'materials_overdue', 'payment_cash_pct'];
   return (
     <div className="dashboard-digest-body">
-      <p data-testid="digest-source">{calculated ? <><SourceBadge source="DERIVED" detail={t('dashboard.computed_source')} /> <span>{t('dashboard.computed_source')}</span></> : <><span className="badge">{t('dashboard.model_source')}</span> <span>{t('dashboard.model_source')}</span></>} · {answer.cache_hit ? t('exec.cached') : t('exec.fresh')}</p>
+      <p data-testid="digest-source" data-answer-source={calculated ? 'deterministic' : 'model'}>{calculated ? <><SourceBadge source="DERIVED" detail={t('dashboard.computed_source')} /> <span>{t('dashboard.computed_source')}</span></> : <><span className="badge">{t('dashboard.model_source')}</span> <span>{t('dashboard.model_source')}</span></>} · {answer.cache_hit ? t('exec.cached') : t('exec.fresh')}</p>
       {!calculated && <details><summary>{t('dashboard.model_name')}</summary><p>{[answer.provider, answer.model].filter(Boolean).join(' · ') || t('g.no_data')}</p></details>}
       {answer.fallback && <p role="status">{t('exec.fallback')}</p>}
       {answer.queue_status && <p role="status">{t(`ai.queue.${answer.queue_status}`)}</p>}

@@ -82,7 +82,7 @@ export default function DecisionSetPanel({ set, onSelect, busy }) {
             ? t('susp.resume_option', { days: formatApiDuration(draft.request?.available_working_days, 'days') })
             : t(`planner.option.${draft.result.option}`);
           return (
-            <article className={`decision-alternative${recommended ? ' is-recommended' : ''}`} key={draft.id} data-testid="decision-alternative">
+            <article className={`decision-alternative${recommended ? ' is-recommended' : ''}`} key={draft.id} data-testid="decision-alternative" data-status={draft.status}>
               <div className="decision-alternative-heading">
                 <h3>{label}</h3>
                 {recommended && <span className="recommendation-badge">{t('planner.recommended')}</span>}

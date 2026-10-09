@@ -4,7 +4,7 @@ import {useEffect,useState} from 'react';
 import {request} from '../api/index.js';
 import {t,useLang} from '../i18n/index.js';
 import SourceBadge from './SourceBadge.jsx';
-import { formatApiDate, formatApiMetric } from '../utils/datetime.js';
+import { formatApiDate, formatApiMetric, formatApiNumber } from '../utils/datetime.js';
 import DataState from './DataState.jsx';
 export function RemoteSection({title,path,children,...props}){
  const [open,setOpen]=useState(false),[data,setData]=useState(null),[offset,setOffset]=useState(0),[error,setError]=useState(null),[retry,setRetry]=useState(0);

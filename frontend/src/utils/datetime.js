@@ -85,6 +85,24 @@ export function formatApiMetric(metric, locale = activeLocale()) {
   return translatedUnit === unitKey ? value : `${value} ${translatedUnit}`;
 }
 
+const EMBEDDED_ENGLISH_DATE = /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day)?[,]?\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:,?\s+(\d{4}))?\b/gi;
+const ENGLISH_MONTH_NUMBER = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+
+// Notification text can contain a short date formatted by older producers with
+// Date.toDateString(). Keep the stored message intact and localize only that
+// recognizable date when it is rendered.
+export function formatEmbeddedDates(value, locale = activeLocale()) {
+  if (value == null || value === '') return '';
+  return String(value).replace(EMBEDDED_ENGLISH_DATE, (_match, monthName, day, year) => {
+    const month = ENGLISH_MONTH_NUMBER[monthName.slice(0, 3).toLowerCase()];
+    const date = new Date(Number(year || 2000), month, Number(day));
+    const options = locale === 'vi-VN'
+      ? { day: '2-digit', month: '2-digit', ...(year ? { year: 'numeric' } : {}) }
+      : { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) };
+    return date.toLocaleDateString(locale, options);
+  });
+}
+
 export function relativeTime(value) {
   const date = parseApiDate(value);
   if (!date) return t('g.no_data');

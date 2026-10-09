@@ -52,7 +52,7 @@ if(mode==='start') {
   for(const [role,sql] of [['pmo_user',"CREATE ROLE pmo_user LOGIN SUPERUSER CREATEDB PASSWORD 'pmo_dev_pwd'"],['pmo_backup','CREATE ROLE pmo_backup NOLOGIN BYPASSRLS']])if(!(await admin.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[role])).rowCount)await admin.query(sql);
   if(!(await admin.query('SELECT 1 FROM pg_database WHERE datname=$1',[name])).rowCount)await admin.query(`CREATE DATABASE "${name}" OWNER pmo_user`);
  }finally{await admin.end();}
- node(['backend/src/db/init.js'],env);node(['scripts/load-demo-seed.mjs'],env);node(['backend/src/db/init.js'],env);node(['scripts/demo-scenario.mjs'],env);
+node(['backend/src/db/init.js'],env);node(['scripts/load-demo-seed.mjs'],env);node(['backend/src/db/init.js'],env);node(['scripts/rebase-demo-dates.mjs'],env);node(['scripts/demo-scenario.mjs'],env);
  run('npm',['run','build','--workspace=frontend','--','--outDir',env.DEMO_FRONTEND_DIST],env);
  const keys=['DATABASE_URL','PORT','JWT_SECRET','DATA_ENC_KEY'];writeFileSync(runtimePath,JSON.stringify(Object.fromEntries(keys.map(k=>[k,env[k]])),null,2),{mode:0o600});chmodSync(runtimePath,0o600);
  console.log(`DEMO/SYNTHETIC setup complete (${name}); npm run demo:start. Reset: stop server, npm run demo:reset.`);

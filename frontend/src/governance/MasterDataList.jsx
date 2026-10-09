@@ -130,7 +130,7 @@ export default function MasterDataList() {
     <div>
       <div className="page-header">
         <div>
-          <h1>{t('nav.master_data')}</h1>
+          <h2>{t('nav.master_data')}</h2>
           <div className="meta">{t('md.meta')}</div>
         </div>
         <div className="page-header-right">

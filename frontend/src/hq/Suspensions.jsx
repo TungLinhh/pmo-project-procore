@@ -267,7 +267,7 @@ export default function Suspensions() {
         {flow === 'resume' && step === 'approval' && draft && <section className="pillar-card" data-testid="resume-approval-step">
           <button className="link-button" onClick={() => setStep('options')}>{t('history.previous')}</button>
           <h2>{t('susp.step.approval')}</h2>
-          <p data-testid="resume-draft-status">{t('planner.draft')} #{draft.id} · {t(`planner.draft_state.${draft.status}`)}</p>
+          <p data-testid="resume-draft-status" data-status={draft.status}>{t('planner.draft')} #{draft.id} · {t(`planner.draft_state.${draft.status}`)}</p>
           <p>{t(`planner.status.${draft.result.resume?.status || 'UNAVAILABLE'}`)}{draft.result.resume?.reason ? ` · ${draft.result.resume.reason}` : ''}</p>
           {draft.result.resume?.status === 'UNAVAILABLE' && <p>{t('susp.missing_resume')}</p>}
           {draft.result.resume?.status === 'FEASIBLE' && <><ResumeResources projectId={projectId} draftId={draft.id} /><p>{t('susp.rate_required')}: {rate(draft.result.resume?.rates?.project.required_per_working_day)} · {t('susp.reference')}: {rate(draft.result.resume?.rates?.project.reference_per_working_day)}</p></>}

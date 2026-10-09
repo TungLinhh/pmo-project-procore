@@ -95,13 +95,8 @@ export default function AiConfig() {
   if (loading && !configs.length) return <div role="status">{t('opsui.loading')}</div>;
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>{t('aic.h1')}</h1>
-          <div className="meta">{t('ux.key_note')}{mock ? t('aic.suffix_mock') : ''}</div>
-          {freeOnly && <span className="ai-source-label">{t('opsui.free_only')}</span>}
-        </div>
-      </div>
+      <div className="meta">{t('ux.key_note')}{mock ? t('aic.suffix_mock') : ''}</div>
+      {freeOnly && <span className="ai-source-label">{t('opsui.free_only')}</span>}
 
       <section className="section" data-testid="preferred-model-order">
         <h2>{t('settings.ai_fallback_title')}</h2>

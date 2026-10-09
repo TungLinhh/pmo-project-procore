@@ -1,0 +1,27 @@
+{
+  "date": "2026-10-09",
+  "status": "PASS",
+  "method": "Read GET /api/projects/:id/metrics; first request after API restart is cold MISS, immediate repeat is warm HIT; no business writes.",
+  "operations": {
+    "database": "pmo / BTE-WP4-HBC",
+    "transaction": "READ ONLY",
+    "cold_ms": 305.4,
+    "warm_ms": 99.6,
+    "response_bytes": 12953,
+    "cache": [
+      "MISS",
+      "HIT"
+    ]
+  },
+  "demo": {
+    "database": "temporary committed-demo scratch",
+    "cold_ms": 388.9,
+    "warm_ms": 83.9,
+    "response_bytes": 12934,
+    "cache": [
+      "MISS",
+      "HIT"
+    ],
+    "database_dropped_after_probe": true
+  }
+}

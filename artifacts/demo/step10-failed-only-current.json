@@ -1,0 +1,339 @@
+[
+  {
+    "file": "ai-assistant.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 4206,
+    "fails": 5,
+    "lines": [
+      "FAIL — backfill embedded ≥2 (got 503/undefined)",
+      "FAIL — embedding identity includes tenant (got 1)",
+      "FAIL — audit-only withAudit persisted",
+      "FAIL — watcher drafts ≥1 (got 0)"
+    ]
+  },
+  {
+    "file": "bim-intake.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3247,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "bim-viewer.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 15430,
+    "fails": 1,
+    "lines": [
+      "FAIL — small bim list → 403 (got 404)"
+    ]
+  },
+  {
+    "file": "bte-files.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "cron-tenant-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 506,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "cross-tenant-guard.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2799,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "db-role.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 93,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "deadline-replan.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 4633,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "demo-dashboard.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 2116,
+    "fails": 0,
+    "lines": [
+      "  error: 'Expected values to be strictly equal:\\n\\n0 !== 1\\n'"
+    ]
+  },
+  {
+    "file": "demo-dates-relative.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 1386,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "demo-navigation.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 2063,
+    "fails": 0,
+    "lines": [
+      "  error: 'Settings has functional tabs\\n\\n0 !== 1\\n'"
+    ]
+  },
+  {
+    "file": "demo-pages.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 11357,
+    "fails": 0,
+    "lines": [
+      "    error: 'Expected values to be strictly equal:\\n\\n2 !== 1\\n'"
+    ]
+  },
+  {
+    "file": "digest-cron-rls.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 292,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "erp-roundtrip.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3300,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "nested-departments.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2543,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "notify-tenant-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 316,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "operations-ui.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 8806,
+    "fails": 0,
+    "lines": [
+      "AssertionError [ERR_ASSERTION]: hq/ai-config renders one title"
+    ]
+  },
+  {
+    "file": "p5-golden.mjs",
+    "status": "SKIP",
+    "why": "DEMO_ONLY: private full-client golden snapshot (6 AR contracts, 72 AR lines, LVK/MCR projects) is not in the committed demo seed; assertions preserved"
+  },
+  {
+    "file": "p5-money.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 275,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "password-rotation.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3434,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase1-metrics.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 16516,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase2-dashboard.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 103454,
+    "fails": 0,
+    "lines": [
+      "  name: 'TimeoutError'"
+    ]
+  },
+  {
+    "file": "phase2-history.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 36490,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase2-payload.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 43852,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase3-empty-departments.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 43251,
+    "fails": 0,
+    "lines": [
+      "  name: 'TimeoutError'"
+    ]
+  },
+  {
+    "file": "phase3-ui.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 38030,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-ui.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 37482,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-dashboard.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 39845,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-field.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 37550,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-queue.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 4594,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "readiness-ux.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 48139,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "realtime.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 25787,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "schedule-compress.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3811,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "schedule-links.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 2805,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "upload-tenant-scope.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 641,
+    "fails": 0,
+    "lines": []
+  }
+]

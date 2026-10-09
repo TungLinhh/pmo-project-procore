@@ -44,7 +44,7 @@ export default function Backup() {
     <div>
       <div className="page-header">
         <div>
-          <h1>{t('bk.h1b')}</h1>
+          <h2>{t('bk.h1b')}</h2>
           <div className="meta">{t('bk.subtitle')}</div>
         </div>
         <div className="page-header-right">

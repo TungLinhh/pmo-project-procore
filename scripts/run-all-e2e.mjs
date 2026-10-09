@@ -118,8 +118,8 @@ const SP_ENV = (() => {
 
 
 const args = process.argv.slice(2);
-const exact=(args.find(a=>a.startsWith('--exact='))||'').slice(8);
-const filter = exact || (args.find((a) => a.startsWith('--filter=')) || '').slice(9);
+const exact=(args.find(a=>a.startsWith('--exact='))||'').slice(8).split(',').map(name=>name.trim()).filter(Boolean);
+const filter = exact.length ? '' : (args.find((a) => a.startsWith('--filter=')) || '').slice(9);
 const selected=file=>selectTest(file,{exact,filter});
 const perTestMs = Number((args.find((a) => a.startsWith('--timeout=')) || '').slice(10)) || 180000;
 const onlyExternal = args.includes('--only-external');

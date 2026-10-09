@@ -97,7 +97,7 @@ export default function ChainConfig() {
     <div>
       <div className="page-header">
         <div>
-          <h1>{t('cc.h1')}</h1>
+          <h2>{t('cc.h1')}</h2>
           <div className="meta">{t('cc.subtitle')}</div>
         </div>
       </div>

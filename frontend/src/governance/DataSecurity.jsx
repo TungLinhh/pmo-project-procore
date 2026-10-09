@@ -104,7 +104,7 @@ export default function DataSecurity() {
     <div>
       <div className="page-header">
         <div>
-          <h1>{t('ds.title')}</h1>
+          <h2>{t('ds.title')}</h2>
           <div className="meta">{user.email || ''} — {t('ds.sub')}</div>
         </div>
       </div>

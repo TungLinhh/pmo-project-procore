@@ -193,7 +193,7 @@ export default function PlanChange() {
         {stage === 'review' && draft && <section data-testid="planner-review-step">
           <div className="planner-step-actions"><button className="btn btn-secondary" onClick={() => setStage('compare')}>{t('history.previous')}</button></div>
           <header className="planner-review-heading"><div>
-            <h2 data-testid="planner-draft-status">{t('planner.draft')} {draft.id} · <span>{t(`planner.draft_state.${draft.status}`)}</span></h2>
+            <h2 data-testid="planner-draft-status" data-status={draft.status}>{t('planner.draft')} {draft.id} · <span>{t(`planner.draft_state.${draft.status}`)}</span></h2>
             <p>{t('planner.computation')}: {t(`planner.status.${plan?.status || 'UNAVAILABLE'}`)}{plan?.reason ? ` · ${plan.reason}` : ''}</p>
           </div>{decisionSet && <SourceBadge source={decisionSet.answer_source === 'model' ? 'MODEL' : 'DETERMINISTIC'} />}</header>
           {plan?.assumptions?.map((assumption) => <p key={assumption}><SourceBadge source="ASSUMED" /> <EntitySafeText>{assumption}</EntitySafeText></p>)}

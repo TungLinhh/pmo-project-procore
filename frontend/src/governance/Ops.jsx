@@ -161,7 +161,7 @@ export default function Ops() {
     <div>
       <div className="page-header">
         <div>
-          <h1>{t('ops.title')}</h1>
+          <h2>{t('ops.title')}</h2>
           <div className="meta">{t('ops.nfr_desc')}</div>
         </div>
         <div className="page-header-right">

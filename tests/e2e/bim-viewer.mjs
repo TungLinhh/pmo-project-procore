@@ -71,10 +71,14 @@ try {
   await loginAs(page2, 'admin@pilot.test');
   const r = await page2.evaluate(async () => {
     const t = localStorage.getItem('pmo_token');
-    const res = await fetch('/api/projects/4/bim-models', { headers: { Authorization: `Bearer ${t}` } });
-    return res.status;
+    const headers = { Authorization: `Bearer ${t}` };
+    const projects = await fetch('/api/projects', { headers }).then(response => response.json());
+    const pilot = projects.find(project => project.code === 'PILOT-001');
+    if (!pilot) return { status: 0, error: 'PILOT-001 is not visible to its tenant admin' };
+    const response = await fetch(`/api/projects/${pilot.id}/bim-models`, { headers });
+    return { status: response.status, projectId: pilot.id };
   });
-  ok(r === 403, `small bim list → 403 (got ${r})`);
+  ok(r.status === 403, `small bim list for tenant project #${r.projectId ?? '?'} → 403 (got ${r.status}${r.error ? `, ${r.error}` : ''})`);
 } finally {
   await browser.close();
 }

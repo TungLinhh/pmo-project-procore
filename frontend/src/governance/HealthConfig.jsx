@@ -97,7 +97,7 @@ export default function HealthConfig() {
     <div>
       <div className="page-header">
         <div>
-          <h1>{t('hc.h1')}</h1>
+          <h2>{t('hc.h1')}</h2>
           <div className="meta">{t('hc.subtitle')}</div>
         </div>
       </div>

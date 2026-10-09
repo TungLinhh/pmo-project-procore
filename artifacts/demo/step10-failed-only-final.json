@@ -1,0 +1,175 @@
+[
+  {
+    "file": "ai-assistant.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 9923,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "bim-viewer.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 16110,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "bte-files.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "demo-dashboard.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 3066,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "demo-navigation.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 3217,
+    "fails": 0,
+    "lines": [
+      "  error: 'Expected values to be strictly equal:\\n\\n2 !== 1\\n'"
+    ]
+  },
+  {
+    "file": "demo-pages.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 10224,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "operations-ui.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 7320,
+    "fails": 0,
+    "lines": [
+      "AssertionError [ERR_ASSERTION]: hq/ai-config loads without errors"
+    ]
+  },
+  {
+    "file": "phase1-metrics.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 13342,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase2-dashboard.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 16317,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase2-history.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 7700,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase2-payload.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 16442,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase3-empty-departments.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 16461,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase3-ui.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 7529,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-ui.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 38814,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-dashboard.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 7771,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-field.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 6790,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase6-queue.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 6547,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "readiness-ux.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 18199,
+    "fails": 0,
+    "lines": []
+  }
+]

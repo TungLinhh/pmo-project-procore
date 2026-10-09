@@ -1,0 +1,76 @@
+[
+  {
+    "file": "bte-files.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "cleanup-demo.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "demo-navigation.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 9249,
+    "fails": 0,
+    "lines": [
+      "  error: 'The expression evaluated to a falsy value:\\n' +"
+    ]
+  },
+  {
+    "file": "lib-cleanup.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "lib.mjs",
+    "status": "HELPER"
+  },
+  {
+    "file": "operations-ui.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 39772,
+    "fails": 0,
+    "lines": [
+      "  name: 'TimeoutError'"
+    ]
+  },
+  {
+    "file": "phase3-ui.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 7750,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase4-ui.mjs",
+    "status": "FAIL",
+    "code": 1,
+    "signal": null,
+    "ms": 39051,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "phase5-dashboard.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 8086,
+    "fails": 0,
+    "lines": []
+  },
+  {
+    "file": "readiness-ux.mjs",
+    "status": "PASS",
+    "code": 0,
+    "signal": null,
+    "ms": 20327,
+    "fails": 0,
+    "lines": []
+  }
+]

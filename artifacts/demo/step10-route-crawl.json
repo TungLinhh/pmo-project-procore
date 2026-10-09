@@ -1,0 +1,55 @@
+{
+  "date": "2026-10-09",
+  "status": "PASS",
+  "read_only_policy": {
+    "operations_database": "READ ONLY transaction for route capture and metric probe",
+    "demo_database": "temporary demo scratch; dropped after capture"
+  },
+  "surfaces": {
+    "operations": {
+      "status": "PASS",
+      "database": "pmo (read-only)",
+      "routes": 76,
+      "locale_views": 152,
+      "screenshots": 304,
+      "read_only": true,
+      "page_errors": 0,
+      "console_errors": 0,
+      "api_errors": 0,
+      "attempted_business_writes": 0,
+      "text_findings": 0,
+      "horizontal_overflow": 0
+    },
+    "demo": {
+      "status": "PASS",
+      "database": "temporary demo scratch",
+      "routes": 75,
+      "locale_views": 150,
+      "screenshots": 300,
+      "read_only": true,
+      "page_errors": 0,
+      "console_errors": 0,
+      "api_errors": 0,
+      "attempted_business_writes": 0,
+      "text_findings": 0,
+      "horizontal_overflow": 0
+    }
+  },
+  "criteria": {
+    "page_errors": 0,
+    "console_errors": 0,
+    "api_errors": 0,
+    "attempted_business_writes": 0,
+    "text_findings": 0,
+    "horizontal_overflow": 0,
+    "locales": [
+      "vi",
+      "en"
+    ],
+    "viewports": [
+      "1440x900",
+      "390x844"
+    ]
+  },
+  "note": "Full crawls cover every captured route in the current route manifest; targeted notification rerun was merged into the operations report."
+}

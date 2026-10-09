@@ -28,6 +28,11 @@ try {
     assert.equal(await page.locator('[role=alert]').count(), 0, `${route} loads without errors`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} fits viewport`);
   }
+  await page.route('**/api/me/locale', route => route.fulfill({ status: 204, body: '' }));
+  await page.goto(`${base}/hq/notifications?project=${project.id}`); await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'VI', exact: true }).click();
+  assert.doesNotMatch(await page.locator('.data-table').innerText(), /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/, 'Vietnamese notifications localize embedded weekday and month names');
+  await page.getByRole('button', { name: 'EN', exact: true }).click(); await page.unroute('**/api/me/locale');
   await page.screenshot({ path: `${output}/desktop-ai-config.png`, fullPage: true });
   await page.goto(`${base}/hq/materials?project=${project.id}`); await page.waitForLoadState('networkidle');
   await page.locator('.shell-menu a[href*="/hq/payment"]').click(); await page.waitForLoadState('networkidle');
@@ -44,8 +49,10 @@ try {
   await page.route('**/api/ai/ask', route => route.fulfill({ status: 503, json: { error: 'Acceptance test provider outage', code: 'AI_PROVIDER_ERROR', citations: [{ resource_type: 'schedule_item', resource_id: 12, project_id: project.id }] } }));
   await page.getByTestId('ai-question').fill('Which work is delayed?');
   await page.getByTestId('ai-ask').click();
-  await page.getByText('Acceptance test provider outage', { exact: false }).waitFor();
-  assert.equal(await page.getByRole('button', { name: '#schedule_item:12' }).count(), 1, 'AI error retains retrieved source');
+  await page.getByTestId('assistant-result').getByTestId('page-state').waitFor();
+  await page.getByTestId('assistant-result').getByRole('button', { name: 'Retry', exact: true }).waitFor();
+  assert.equal(await page.getByText('Acceptance test provider outage', { exact: false }).count(), 0, 'Provider internals stay out of the user message');
+  assert.equal(await page.getByRole('button', { name: 'Open sources: Schedule activity 12', exact: true }).count(), 1, 'AI error retains retrieved source');
   await page.screenshot({ path: `${output}/desktop-assistant-error.png`, fullPage: true });
   await page.unroute('**/api/ai/ask');
   await page.setViewportSize({ width: 390, height: 844 });

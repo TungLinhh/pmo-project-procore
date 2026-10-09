@@ -162,7 +162,7 @@ export default function Security() {
     <div>
       <div className="page-header">
         <div>
-          <h1>{t('sec.title')}</h1>
+          <h2>{t('sec.title')}</h2>
           <div className="meta">{user.email || ''} — {t('sec.sub')}</div>
         </div>
       </div>
