@@ -7,7 +7,7 @@ import { useEffect, useState, Fragment } from 'react';
 import { authorizedFetch, getToken, audit as auditApi } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { formatApiDate, parseApiDate } from '../utils/datetime.js';
-import { t, th, useLang } from '../i18n/index.js';
+import { t, th, useLang, getLang } from '../i18n/index.js';
 import { useServerPage } from '../hooks/usePagination.js';
 import TablePagination from '../components/TablePagination.jsx';
 
@@ -100,13 +100,15 @@ export default function AuditLog() {
           <div className="meta">{t('aud.subtitle')}</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn-secondary" onClick={() => exportAudit('csv', filters)}>📥 Export CSV</button>
-          <button className="btn-secondary" onClick={() => exportAudit('json', filters)}>📥 Export JSON</button>
+          {/* T46: nhãn Xuất CSV/JSON song ngữ tại chỗ (i18n ngoài phạm vi). */}
+          <button className="btn-secondary" onClick={() => exportAudit('csv', filters)}>📥 {getLang() === 'vi' ? 'Xuất CSV' : 'Export CSV'}</button>
+          <button className="btn-secondary" onClick={() => exportAudit('json', filters)}>📥 {getLang() === 'vi' ? 'Xuất JSON' : 'Export JSON'}</button>
         </div>
       </div>
 
       <div className="stat-strip">
-        <div className="stat"><div className="label">{t('aud.total_events')}</div><div className="value">{rows.length}</div></div>
+        {/* T46: tổng từ server (không page.length); loading/error thì '…'. */}
+        <div className="stat"><div className="label">{t('aud.total_events')}</div><div className="value">{total ?? '…'}</div></div>
         <div className="stat"><div className="label">{t('g.today')}</div><div className="value">{today}</div></div>
         <div className="stat"><div className="label">{t('aud.critical_actions')}</div><div className="value">{critical}</div></div>
       </div>
@@ -181,13 +183,13 @@ export default function AuditLog() {
                     <td colSpan="7" style={{ background: '#f9fafb', padding: 16 }}>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                         <div>
-                          <h4 style={{ margin: '0 0 4px 0', fontSize: 12 }}>BEFORE</h4>
+                          <h4 style={{ margin: '0 0 4px 0', fontSize: 12 }}>{getLang() === 'vi' ? 'TRƯỚC' : 'BEFORE'}</h4>
                           <pre style={{ background: '#fee2e2', padding: 8, borderRadius: 4, fontSize: 11, overflow: 'auto', maxHeight: 300 }}>
                             {JSON.stringify(r.before, null, 2)}
                           </pre>
                         </div>
                         <div>
-                          <h4 style={{ margin: '0 0 4px 0', fontSize: 12 }}>AFTER</h4>
+                          <h4 style={{ margin: '0 0 4px 0', fontSize: 12 }}>{getLang() === 'vi' ? 'SAU' : 'AFTER'}</h4>
                           <pre style={{ background: '#d1fae5', padding: 8, borderRadius: 4, fontSize: 11, overflow: 'auto', maxHeight: 300 }}>
                             {JSON.stringify(r.after, null, 2)}
                           </pre>
@@ -195,7 +197,7 @@ export default function AuditLog() {
                       </div>
                       {r.field_changes && (
                         <div style={{ marginTop: 8 }}>
-                          <strong>Field changes:</strong>
+                          <strong>{getLang() === 'vi' ? 'Thay đổi trường:' : 'Field changes:'}</strong>
                           <pre style={{ background: '#fef3c7', padding: 8, borderRadius: 4, fontSize: 11, margin: '4px 0 0 0' }}>
                             {JSON.stringify(r.field_changes, null, 2)}
                           </pre>

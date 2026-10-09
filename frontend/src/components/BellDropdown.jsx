@@ -2,10 +2,10 @@
 // Click item → navigate to related Issue Detail / record
 // Read/unread state - mark as read on click
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ICON } from '../icons.jsx';
 import { api } from '../api/index.js';
-import { relativeTimeVi } from '../utils/datetime.js';
+import { relativeTimeVi, notificationPreview } from '../utils/datetime.js';
 import { t } from '../i18n/index.js';
 
 function navTargetFor(n) {
@@ -182,8 +182,10 @@ export default function BellDropdown() {
             )}
           </div>
           <div className="filter-bar" style={{ margin: 0, padding: '8px 12px', borderRadius: 0, border: 'none', borderBottom: '1px solid var(--c-border)', background: 'var(--c-surface-2)' }}>
-            {filterBtn('all', `Tất cả (${c.total})`)}
-            {filterBtn('unread', `Chưa đọc (${c.unread})`)}
+            {filterBtn('all', `${t('g.all')} (${c.total})`)}
+            {filterBtn('unread', `${t('g.unread')} (${c.unread})`)}
+            {/* T46: quick view về trang chính — một destination duy nhất. */}
+            <Link to="/hq/settings/notifications" onClick={() => setOpen(false)} style={{ fontSize: 11, marginLeft: 'auto' }}>{t('nc.h1')} →</Link>
           </div>
           <div>
             {items.length === 0 ? <div className="empty">{t('bell.empty')}</div> :
@@ -195,8 +197,9 @@ export default function BellDropdown() {
                 >
                   {!n.read_at && <span className="dot" />}
                   <div className="content">
-                    <div className="title">{n.title}</div>
-                    {n.body && <div className="body">{n.body}</div>}
+                    {/* T46: entity-safe như NotificationCenter — text thuần, không HTML. */}
+                    <div className="title">{notificationPreview(n.title)}</div>
+                    {n.body && <div className="body">{notificationPreview(n.body)}</div>}
                     <div className="meta">
                       <span>{relativeTimeVi(n.created_at)}</span>
                       <code style={{ fontSize: 10 }}>{n.resource_type}{n.resource_id ? `:${n.resource_id}` : ''}</code>
