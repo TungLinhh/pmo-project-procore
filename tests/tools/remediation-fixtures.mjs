@@ -90,3 +90,60 @@ export async function seedRemediationFixtures({ ownerUrl, nonce }) {
     await pool.end();
   }
 }
+
+// ---- T57: synthetic AR workbook (không cần BTE_AR_DIR) ----------------------
+// Một file .xlsx với ô kỳ vọng độc lập:
+//   Sum:  contract 3500000, paid 1000000, invoiced 2500000 (detail chứng minh
+//         1000000 + 2500000 = 3500000);
+//   Detail: 1 contract SYN-001 (3500000, ký 05/01/2026) + invoice INV-1
+//         (1000000, 01/02/2026) + payment TT-1 (2500000, 01/03/2026).
+// Ngày viết dd/mm/yyyy vì ingest toDate() không hiểu YYYY-MM-DD.
+export async function writeSyntheticArWorkbook(dir) {
+  const { createRequire } = await import('node:module');
+  const require = createRequire(new URL('../../backend/package.json', import.meta.url));
+  const XLSX = require('xlsx');
+  const { join } = await import('node:path');
+  const { writeFileSync } = await import('node:fs');
+  const wb = XLSX.utils.book_new();
+  const sum = [
+    ['BÁO CÁO CÔNG NỢ SYNTHETIC'],
+    ['STT', 'Tên dự án', 'Tên khách hàng', 'Giá trị hợp đồng', 'Giá trị quyết toán', 'Đã thanh toán', 'Còn lại', 'Đã xuất hóa đơn', 'Đến hạn', 'Dự báo 1', 'Dự báo 2', 'Nợ hóa đơn', 'Ghi chú'],
+    [1, 'Dự án SYN', 'CĐT SYN', 3500000, 3500000, 1000000, 2500000, 2500000, 2500000, 0, 0, 0, 'synthetic'],
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sum), 'Sum');
+  const detail = [
+    ['CHI TIẾT HỢP ĐỒNG SYNTHETIC'],
+    ['STT', 'Hạng mục', 'Số hợp đồng', 'Ngày ký', 'Giá trị hợp đồng', 'Quyết toán', 'Hóa đơn', '', '', 'Tạm ứng', '', ''],
+    ['', '', '', '', '', '', 'Số', 'Ngày', 'Giá trị', 'Số', 'Ngày', 'Giá trị'],
+    [1, 'Gói A', 'SYN-001', '05/01/2026', 3500000, null, 'INV-1', '01/02/2026', 1000000, 'TT-1', '01/03/2026', 2500000],
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detail), 'Detail');
+  const path = join(dir, 'synthetic-ar.xlsx');
+  writeFileSync(path, XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+  return {
+    path,
+    expected: {
+      contractValue: 3500000, paidValue: 1000000, invoicedValue: 2500000,
+      refNo: 'SYN-001', refDate: '2026-01-05',
+      invoiceAmount: 1000000, invoiceDate: '2026-02-01',
+      paymentAmount: 2500000, paymentDate: '2026-03-01',
+    },
+  };
+}
+
+// ---- T57: synthetic rollup TĐ TỔNG cho crosscheck ----------------------------
+// readRollupPercents lấy ô số 0..1.5 đầu tiên sau mã zone trong dòng.
+export async function writeSyntheticRollupWorkbook(dir, zones) {
+  const { createRequire } = await import('node:module');
+  const require = createRequire(new URL('../../backend/package.json', import.meta.url));
+  const XLSX = require('xlsx');
+  const { join } = await import('node:path');
+  const { writeFileSync } = await import('node:fs');
+  const wb = XLSX.utils.book_new();
+  const aoa = [['TIẾN ĐỘ TỔNG SYNTHETIC'], ['Khu vực', 'Lũy kế']];
+  for (const z of zones) aoa.push([z.code, z.pct]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'TĐ TỔNG');
+  const path = join(dir, 'synthetic-rollup.xlsx');
+  writeFileSync(path, XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+  return path;
+}

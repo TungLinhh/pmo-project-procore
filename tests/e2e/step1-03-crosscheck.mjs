@@ -13,6 +13,15 @@ import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
 // trong khi dữ liệu thật vẫn nằm ngay trong `reference_sheets/`.
 const { btePath, bteRoot } = await import('./bte-files.mjs');
 const BTE = bteRoot();
+// T57: synthetic-first. Thiếu corpus thật thì dùng workbook tổng hợp trong thư
+// mục tạm + seed SQL — KHÔNG SKIP. Nhánh corpus thật là optional, ghi NOT_RUN.
+let REAL_CORPUS = true;
+try {
+  for (const [sub, name] of [['TIẾN ĐỘ SHOP', 'MEP-BTE-SHD-BOH.xlsx'], ['TIẾN ĐỘ THI CÔNG', 'MEP-BTE-CSP-BOH.xlsx'], ['TIẾN ĐỘ SHOP', 'HBG-BTE-MSHOP-01.xlsx'], ['TIẾN ĐỘ THI CÔNG', 'MEP-BTE-CSP-01.xlsx']]) btePath(sub, name);
+} catch {
+  REAL_CORPUS = false;
+  console.log('NOT_RUN — real BTE corpus absent; synthetic crosscheck workbooks with independent expected cells');
+}
 
 
 // Dọn dự án thử nghiệm nếu bài dừng giữa chừng — xem `lib-cleanup.mjs`.
@@ -45,6 +54,36 @@ try {
     return { up, cfg, cmt };
   }
 
+  if (!REAL_CORPUS) {
+    const pg = (await import('pg')).default;
+    const pool = new pg.Pool({ connectionString: DB });
+    const mkZone = async (code) => (await fetch(BASE + `/api/projects/${pid}/zones`, { method: 'POST', headers: J, body: JSON.stringify({ code }) }).then(r => r.json())).id;
+    const zx = await mkZone('SYNX');
+    await mkZone('SYNZ');
+    await pool.query(`INSERT INTO shop_drawings (project_id, zone_id, drawing_code, name_vi, status, progress_pct, as_built_status) VALUES ($1,$2,'SYNX-001','Syn x 1','SUBMITTED',0.5,'PENDING'), ($1,$2,'SYNX-002','Syn x 2','SUBMITTED',0.5,'PENDING')`, [pid, zx]);
+    await pool.query(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, level_roman, level_arabic, sublevel, ordinal, name_vi, plan_start_date, plan_end_date, progress_pct, status) VALUES ($1,$2,'SYN','I',1,0,1,'Syn x 1','2026-01-05','2026-02-05',0.5,'IN_PROGRESS'), ($1,$2,'SYN','I',1,0,2,'Syn x 2','2026-01-05','2026-02-05',0.5,'IN_PROGRESS')`, [pid, zx]);
+    const { mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { writeSyntheticRollupWorkbook } = await import('../tools/remediation-fixtures.mjs');
+    const rollupPath = await writeSyntheticRollupWorkbook(mkdtempSync(join(tmpdir(), 't57-x-')), [{ code: 'SYNX', pct: 0.5 }, { code: 'SYNZ', pct: 0.75 }]);
+    const { readFileSync: readSync } = await import('node:fs');
+    async function stageOnly(absPath) {
+      const fd = new FormData();
+      fd.append('file', new Blob([readSync(absPath)]), absPath.split('/').pop());
+      return fetch(BASE + '/api/upload', { method: 'POST', headers: H, body: fd }).then(r => r.json());
+    }
+    for (const kind of ['shop', 'schedule']) {
+      const staged = await stageOnly(rollupPath);
+      const x = await fetch(BASE + `/api/upload/${staged.upload_id}/crosscheck`, { method: 'POST', headers: J, body: JSON.stringify({ project_id: pid, kind }) }).then(r => r.json());
+      ok(x.rollup_sheet && x.zones.length === 2, `${kind} rollup read (2 zones from ${x.rollup_sheet})`);
+      const hit = x.zones.find(z => z.zone === 'SYNX');
+      ok(hit && hit.db_rows > 0, `SYNX matched with db rows (rollup=${hit?.rollup_pct}, db=${hit?.db_pct}, delta=${hit?.delta})`);
+      ok(hit && hit.ok === true, `SYNX delta trong tolerance (rollup 50 = db 50)`);
+      ok(x.summary.zones_rollup_only === 1, `SYNZ rollup-only reported (${x.summary.zones_rollup_only})`);
+    }
+    await pool.end();
+  } else {
   const shop = await ingestFile(btePath('TIẾN ĐỘ SHOP', 'MEP-BTE-SHD-BOH.xlsx'), 'BOH', 'shop_drawing');
   ok(shop.cmt.status === 'SUCCESS' || shop.cmt.status === 'PARTIAL', `BOH shop committed (${shop.cmt.status}, ok=${shop.cmt.ok})`);
   const sched = await ingestFile(btePath('TIẾN ĐỘ THI CÔNG', 'MEP-BTE-CSP-BOH.xlsx'), 'BOH', 'construction_schedule');
@@ -72,6 +111,7 @@ try {
 
   const bad = await fetch(BASE + '/api/upload/999999999/crosscheck', { method: 'POST', headers: J, body: JSON.stringify({ project_id: pid, kind: 'shop' }) });
   ok(bad.status === 404, `missing upload → 404 (got ${bad.status})`);
+  }
 
   // Dọn: **không** dựng tay. Bản dọn tay ở đây liệt kê 5 bảng con nhưng bỏ sót
   // `work_items` (do `commit` của `construction_schedule` tạo ra) ⇒ `DELETE FROM projects`
