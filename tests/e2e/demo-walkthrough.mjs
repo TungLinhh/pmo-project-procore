@@ -6,12 +6,11 @@ import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { apiBase } from '../tools/env.mjs';
+import { apiBase, psqlQuery } from '../tools/env.mjs';
 
 const BASE = apiBase();
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const BTE = process.env.BTE_DATA_DIR || join(root, 'reference_sheets/2019.04.28 HBG-HBC-BCTT');
-const PSQL_BIN = process.env.PSQL_BIN || 'psql';
 const results = [];
 const ok = (cond, msg, extra = '') => { results.push({ cond, msg }); console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}${extra ? ' ' + extra : ''}`); };
 
@@ -30,8 +29,10 @@ PYEOF`);
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
 // reset walkthrough fixtures so every run replays the full flow
+// Reset walkthrough fixtures qua guard tường minh (execFile argv, không shell;
+// DATABASE_URL→pmo là từ chối trước khi ghi).
 try {
-  execSync(`${PSQL_BIN} -h ${process.env.PGHOST || '127.0.0.1'} -p ${process.env.PGPORT || '5433'} -U ${process.env.PGUSER || 'pmo_user'} -d ${process.env.PGDATABASE || 'pmo'} -t -A -c "UPDATE file_uploads SET status='STAGED', project_id=NULL, zone_id=NULL, skip_reason=NULL WHERE relative_path LIKE 'PK/%';"`, { env: { ...process.env, PGPASSWORD: process.env.PGPASSWORD || 'pmo_dev_pwd' } });
+  psqlQuery("UPDATE file_uploads SET status='STAGED', project_id=NULL, zone_id=NULL, skip_reason=NULL WHERE relative_path LIKE 'PK/%';");
 } catch { /* DB may be unreachable in pure-frontend runs */ }
 const consoleErrors = [];
 const pageErrors = [];

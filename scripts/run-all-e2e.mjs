@@ -15,14 +15,71 @@ import {selectTest,demoExclusion} from './lib/e2e-selection.mjs';
 import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawn, execSync, execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
+
+// T04: khóa runner TRƯỚC mọi fixture/upload/spawn/envfile. Bộ chạy chỉ chạy dưới
+// harness với target tường minh — DATABASE_URL→pmo hoặc BASE_URL→:3000 là từ
+// chối ngay, chưa tạo fixture, chưa đọc .env, chưa spawn gì.
+{
+  const db = process.env.DATABASE_URL || process.env.PGDATABASE || '';
+  const http = process.env.BASE_URL || '';
+  if (/(^|\/)pmo([?/]|$)/.test(db) || /:3000(\/|$)/.test(http)) {
+    console.error('run-all-e2e: refusing: env trỏ target vận hành (DATABASE_URL pmo / BASE_URL :3000). Chạy dưới harness: node scripts/with-test-db.mjs --task Tnn -- node scripts/run-all-e2e.mjs [...]');
+    process.exit(2);
+  }
+  // DB runner dùng phải là scratch tường minh (không mặc định pmo, không remote).
+  const dbName = process.env.DATABASE_URL
+    ? (() => { try { return new URL(process.env.DATABASE_URL).pathname.replace(/^\//, ''); } catch { return ''; } })()
+    : (process.env.PGDATABASE || '');
+  const allowlist = String(process.env.TEST_TARGET_ALLOWLIST || '').split(',').map((s) => s.trim());
+  if (!/^pmo_test_[a-z0-9]+$/.test(dbName) && !allowlist.includes(dbName)) {
+    console.error(`run-all-e2e: refusing: DATABASE_URL/PGDATABASE thiếu hoặc không phải scratch (got "${dbName || 'trống'}"). Chạy dưới harness để có target coherent.`);
+    process.exit(2);
+  }
+  if (process.env.DATABASE_URL) {
+    let host = '';
+    try { host = new URL(process.env.DATABASE_URL).hostname; } catch {}
+    if (host && host !== '127.0.0.1' && host !== 'localhost' && host !== '::1') {
+      console.error(`run-all-e2e: refusing: DATABASE_URL host ${host} không phải loopback.`);
+      process.exit(2);
+    }
+  }
+}
 
 const E2E = 'tests/e2e';
 const ROOT = process.cwd();
-const SHARED_PORT = Number(process.env.E2E_PORT || 3000);
-const SHARED_BASE = `http://127.0.0.1:${SHARED_PORT}`;
 process.env.E2E_RUN_ID = randomUUID();
-process.env.UPLOADS_DIR ||= join(ROOT, 'backend/uploads');
+// T04: uploads/backups/SP sample của bộ chạy đều vào thư mục tạm riêng theo
+// run — không bao giờ là backend/uploads hay data/ trong repo.
+process.env.UPLOADS_DIR ||= join(tmpdir(), 'pmo-e2e-uploads', process.env.E2E_RUN_ID);
+process.env.BACKUP_DIR ||= join(tmpdir(), 'pmo-e2e-backups', process.env.E2E_RUN_ID);
+mkdirSync(process.env.UPLOADS_DIR, { recursive: true });
+mkdirSync(process.env.BACKUP_DIR, { recursive: true });
+// Cổng server dùng chung: E2E_PORT tường minh (cấm 3000), nếu không tự chọn
+// cổng trống — không bao giờ mặc định :3000.
+const SHARED_PORT = await (async () => {
+  if (process.env.E2E_PORT) {
+    if (process.env.E2E_PORT === '3000') {
+      console.error('run-all-e2e: refusing: E2E_PORT=3000 là cổng vận hành.');
+      process.exit(2);
+    }
+    return Number(process.env.E2E_PORT);
+  }
+  const net = await import('node:net');
+  for (let i = 0; i < 60; i++) {
+    const p = 34100 + Math.floor(Math.random() * 10000);
+    const free = await new Promise((resolveFree) => {
+      const s = net.connect({ host: '127.0.0.1', port: p }, () => { s.destroy(); resolveFree(false); });
+      s.on('error', () => resolveFree(true));
+      s.setTimeout(1500, () => { s.destroy(); resolveFree(true); });
+    });
+    if (free) return p;
+  }
+  console.error('run-all-e2e: không chọn được cổng trống cho server dùng chung.');
+  process.exit(1);
+})();
+const SHARED_BASE = `http://127.0.0.1:${SHARED_PORT}`;
 let sharedPid = null;
 const ALL = readdirSync(E2E).filter((f) => f.endsWith('.mjs'));
 
@@ -87,9 +144,16 @@ const NEEDS_EXTERNAL = {
 };
 
 // Gọi nhà cung cấp AI **thật**: đúng và chậm (>240s) và tốn phí, nên không chạy mặc định.
-// Chạy: `RUN_AI=1 node scripts/run-all-e2e.mjs`. Cần `OPENROUTER_API_KEY` trong môi
-// trường chạy bộ (nạp từ `backend/.env` nếu cần).
+// Chạy: `RUN_AI=1 node scripts/run-all-e2e.mjs`. Cần `OPENROUTER_API_KEY` đặt tường
+// minh trong môi trường chạy bộ (runner không đọc backend/.env).
 const RUN_AI = ['demo-real-ai.mjs', 'ai-srs-evaluation.mjs', 'ai-live-openrouter.mjs'];
+
+const args = process.argv.slice(2);
+const exact = (args.find((a) => a.startsWith('--exact=')) || '').slice(8).split(',').map((name) => name.trim()).filter(Boolean);
+const filter = exact.length ? '' : (args.find((a) => a.startsWith('--filter=')) || '').slice(9);
+const selected = (file) => selectTest(file, { exact, filter });
+const perTestMs = Number((args.find((a) => a.startsWith('--timeout=')) || '').slice(10)) || 180000;
+const onlyExternal = args.includes('--only-external');
 
 // ── Sổ S&P mẫu cho `step1-05` / `step1-06` ──────────────────────────────────────
 // Sinh **một lần** rồi tái dùng cho mọi bài. Không có sổ S&P của khách hàng trên máy này
@@ -105,8 +169,10 @@ const RUN_AI = ['demo-real-ai.mjs', 'ai-srs-evaluation.mjs', 'ai-live-openrouter
 // cả bộ chạy.
 const SP_ENV = (() => {
   if (process.env.SP_FILE) return { SP_FILE: process.env.SP_FILE };
-  const out = join(ROOT, 'data/samples/sp-ap-from-demo.xlsx');
+  if (args.includes('--dry-run')) return {};
+  const out = join(tmpdir(), 'pmo-e2e-sp', process.env.E2E_RUN_ID, 'sp-ap-from-demo.xlsx');
   try {
+    mkdirSync(join(tmpdir(), 'pmo-e2e-sp', process.env.E2E_RUN_ID), { recursive: true });
     execFileSync('node', [join(ROOT, 'scripts/build-sp-ap-sample.mjs'), out], {
       cwd: ROOT, stdio: 'ignore', timeout: 120000, env: { ...process.env },
     });
@@ -117,12 +183,16 @@ const SP_ENV = (() => {
 })();
 
 
-const args = process.argv.slice(2);
-const exact=(args.find(a=>a.startsWith('--exact='))||'').slice(8).split(',').map(name=>name.trim()).filter(Boolean);
-const filter = exact.length ? '' : (args.find((a) => a.startsWith('--filter=')) || '').slice(9);
-const selected=file=>selectTest(file,{exact,filter});
-const perTestMs = Number((args.find((a) => a.startsWith('--timeout=')) || '').slice(10)) || 180000;
-const onlyExternal = args.includes('--only-external');
+function childEnvFor(file, envOverride = {}) {
+  const src = readFileSync(join(E2E, file), 'utf8');
+  const spawns = /\bspawn\s*\(/.test(src);
+  return {
+    ...process.env, LOGIN_RATE_MAX: '1000', ...SHARED_SERVER_ENV,
+    ...(!process.env.BASE_URL && !spawns ? { BASE_URL: SHARED_BASE } : {}),
+    ...envOverride, ...SP_ENV,
+    ...(spawns ? { BASE_URL: undefined } : {}),
+  };
+}
 
 function run(file, envOverride = {}) {
   return new Promise((resolve) => {
@@ -134,12 +204,7 @@ function run(file, envOverride = {}) {
     // một nguyên nhân). Bài `auth-rate-limit.mjs` **tự kiểm hạn mức này** nên nó nằm
     // trong `NEEDS_EXTERNAL` và không bị ảnh hưởng.
     const child = spawn('node', [join(E2E, file)], {
-      env: {
-        ...process.env, LOGIN_RATE_MAX: '1000', ...SHARED_SERVER_ENV,
-        ...(!process.env.BASE_URL && !/\bspawn\s*\(/.test(readFileSync(join(E2E, file), 'utf8')) ? { BASE_URL: SHARED_BASE } : {}),
-        ...envOverride, ...SP_ENV,
-        ...(/\bspawn\s*\(/.test(readFileSync(join(E2E,file),'utf8')) ? {BASE_URL:undefined} : {}),
-      },
+      env: childEnvFor(file, envOverride),
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let out = '';
@@ -199,17 +264,9 @@ function startSharedServer() {
     env: (() => {
       const e = { ...process.env, PORT: String(SHARED_PORT), LOGIN_RATE_MAX: '1000', ...SHARED_SERVER_ENV };
       // Preserve explicit scratch database routing; APP_DB_* selects the request role.
+      // T04: runner KHÔNG đọc provider key từ backend/.env — key (nếu cần cho RUN_AI)
+      // phải đặt tường minh trong môi trường chạy bộ, nếu không bài tự báo BLOCKED.
       delete e.AI_MOCK;
-      // `ai-srs-evaluation.mjs` gọi `/api/ai/ask` trên **server dùng chung**, nên key
-      // phải nằm trong env của server (bài không tự nạp). Nạp từ `backend/.env` khi
-      // người chạy chưa đặt — nếu không thì bài sẽ báo BLOCKED và bị tính là fail.
-      if (!e.OPENROUTER_API_KEY) {
-        try {
-          const line = readFileSync('backend/.env', 'utf8')
-            .split('\n').find((l) => l.startsWith('OPENROUTER_API_KEY='));
-          if (line) e.OPENROUTER_API_KEY = line.slice(line.indexOf('=') + 1).trim();
-        } catch { /* không có .env thì bài tự báo BLOCKED */ }
-      }
       return e;
     })(),
     stdio: ['ignore', 'ignore', 'pipe'],
@@ -236,8 +293,23 @@ async function waitForServer(timeoutMs = 45000) {
 const report = [];
 let pass = 0; let fail = 0; let skip = 0;
 
-// Dọt cổng `:3000` trước, rồi bật server. Dọt trước vì server cũ giữ cổng thì spawn
+// --dry-run: in kế hoạch child env cho mọi bài rồi thoát, không fixture/spawn.
+// Dùng để khóa coherence (T04) mà không chạy cả bộ.
+if (args.includes('--dry-run')) {
+  const pick = (env, keys) => Object.fromEntries(keys.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
+  const tests = ALL.filter((f) => f.endsWith('.mjs') && !NOT_A_TEST.has(f) && selected(f)).map((f) => {
+    const env = childEnvFor(f);
+    return { file: f, spawns: /\bspawn\s*\(/.test(readFileSync(join(E2E, f), 'utf8')), env: pick(env, ['BASE_URL', 'DATABASE_URL', 'PGHOST', 'PGPORT', 'PGUSER', 'PGDATABASE', 'APP_DATABASE_URL', 'BACKUP_DATABASE_URL', 'AI_MOCK', 'LOGIN_RATE_MAX', 'SP_FILE']) };
+  });
+  console.log(`DRYRUN ${JSON.stringify({ shared: { port: SHARED_PORT, base: SHARED_BASE, uploadsDir: process.env.UPLOADS_DIR }, tests })}`);
+  process.exit(0);
+}
+
+// Dọt cổng dùng chung trước, rồi bật server. Dọt trước vì server cũ giữ cổng thì spawn
 // mới **thất bại trong im lặng** (xem `sweepStrayServers`).
+//
+// T04: cổng đã bận là DỪNG (không reuse dịch vụ có sẵn — cấu hình của nó có thể
+// khác target đã khóa). Kiểm tra trước khi spawn, không tin waitForServer sau.
 //
 // `BASE_URL` do người chạy đặt thì bộ chạy **không** tự bật server — khi đó người chạy
 // tự chịu trách nhiệm cấu hình, và bộ chạy nhắc lại bẫy `LOGIN_RATE_MAX` cho rõ.
@@ -247,10 +319,21 @@ if (['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard'
   console.log('  ! BASE_URL được đặt — bộ chạy không tự bật server dùng chung.');
   console.log('    Server phải có LOGIN_RATE_MAX=1000, nếu không sẽ dính 429 và bài đỏ toàn 401.');
 } else {
-  // Never kill an unknown process to acquire a port. The child reports bind failures.
+  // Never kill an unknown process to acquire a port, and never reuse one: a
+  // server cũ giữ cổng thì spawn mới chết im lặng còn health-probe lại thấy
+  // server cũ — bộ chạy sẽ nói chuyện với cấu hình khác. Cổng bận là dừng.
+  let busy = false;
+  try {
+    const probe = await fetch(`${SHARED_BASE}/api/health`, { signal: AbortSignal.timeout(2000) });
+    busy = probe.ok;
+  } catch {}
+  if (busy) {
+    console.log(`  ✗ cổng dùng chung ${SHARED_PORT} đã bận — không reuse dịch vụ có sẵn. Dừng bộ chạy.`);
+    process.exit(1);
+  }
   startSharedServer();
   if (!(await waitForServer())) {
-    console.log('  ✗ server dùng chung :3000 không lên trong 45s — dừng bộ chạy.');
+    console.log(`  ✗ server dùng chung ${SHARED_PORT} không lên trong 45s — dừng bộ chạy.`);
     process.exit(1);
   }
 }
