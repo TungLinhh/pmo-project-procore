@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import DecisionSetPanel from '../components/DecisionSetPanel.jsx';
 import PageShell from '../components/PageShell.jsx';
@@ -50,6 +50,8 @@ export default function PlanChange() {
   const [requestId, setRequestId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [modelOff, setModelOff] = useState(true);
+  // T51: nút Làm mới ép tải lại ngay cả khi offset đang 0 (mỗi bấm = +1 request).
+  const [listReload, setListReload] = useState(0);
   const user = getUser();
   const mayApprove = user?.role === 'admin' || (user?.role === 'pmo' && user?.is_ceo);
   const base = `/projects/${projectId}/planner-drafts`;
@@ -74,6 +76,12 @@ export default function PlanChange() {
     finally { setBusy(false); }
   }
 
+  // T51: thế hệ request — đổi project giữa chừng thì fetch cũ về bị bỏ,
+  // không ghi đè set/draft của project mới.
+  const projectGen = useRef(0);
+  useEffect(() => { projectGen.current += 1; }, [projectId]);
+  const sameProject = (gen) => gen === projectGen.current;
+
   useEffect(() => {
     setDraft(null);
     setDecisionSet(null);
@@ -86,6 +94,15 @@ export default function PlanChange() {
     setRequestId(null);
   }, [projectId]);
 
+  // T51: URL bước sau (review/decision) mà không có set/draft → kẹp về Input.
+  // Không render panel rỗng mang danh bước sau. Deep-link (?draft=) đang tải
+  // thì chưa kết luận — đợi fetch xong.
+  useEffect(() => {
+    if (draftQueryId > 0 && !draft) return;
+    if (stage === 'compare' && !decisionSet) setStage('input');
+    else if (stage === 'review' && !draft) setStage(decisionSet ? 'compare' : 'input');
+  }, [stage, decisionSet, draft, draftQueryId]); // eslint-disable-line
+
   useEffect(() => {
     let live = true;
     if (!projectId || stage !== 'decision') return () => { live = false; };
@@ -95,7 +112,7 @@ export default function PlanChange() {
       .catch((value) => { if (live) fail(value); })
       .finally(() => { if (live) setListLoading(false); });
     return () => { live = false; };
-  }, [base, projectId, listOffset, stage, draft?.status]);
+  }, [base, projectId, listOffset, listReload, stage, draft?.status]);
 
   useEffect(() => {
     let live = true;
@@ -108,10 +125,12 @@ export default function PlanChange() {
 
   useEffect(() => {
     if (!projectId || draftQueryId <= 0) return;
+    const gen = projectGen.current;
     request(`${base}/${draftQueryId}`).then((value) => {
+      if (!sameProject(gen)) return;
       setDraft(value);
       setStageState(value.status === 'DRAFT' ? 'review' : 'decision');
-      if (value.decision_set_id) request(`/projects/${projectId}/decision-sets/${value.decision_set_id}`).then(setDecisionSet).catch(fail);
+      if (value.decision_set_id) request(`/projects/${projectId}/decision-sets/${value.decision_set_id}`).then((set) => { if (sameProject(gen)) setDecisionSet(set); }).catch(fail);
     }).catch(fail);
   // A deep-linked draft is loaded once per id; step changes only update presentation.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,6 +138,7 @@ export default function PlanChange() {
 
   async function create(event) {
     event.preventDefault();
+    const gen = projectGen.current;
     await act(async () => {
       const change = mode === 'delay'
         ? { delay_event: { activity_id: Number(activity), duration_working_days: Number(days), reason } }
@@ -127,6 +147,7 @@ export default function PlanChange() {
         method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: { request: change, reason, model_off: modelOff },
       });
+      if (!sameProject(gen)) return;
       setDecisionSet(set);
       setDraft(null);
       setRows([]);
@@ -136,10 +157,13 @@ export default function PlanChange() {
   }
 
   async function selectDraft(value) {
+    const gen = projectGen.current;
     await act(async () => {
       const selected = await request(`${base}/${value.id}`);
+      if (!sameProject(gen)) return;
       setDraft(selected);
       if (selected.decision_set_id) setDecisionSet(await request(`/projects/${projectId}/decision-sets/${selected.decision_set_id}`));
+      if (!sameProject(gen)) return;
       setOffset(0);
       setNoticeVi(selected.result.notices?.vi || '');
       setNoticeEn(selected.result.notices?.en || '');
@@ -231,7 +255,7 @@ export default function PlanChange() {
 
         {stage === 'decision' && <section data-testid="planner-decision-step">
           {decisionSet && <DecisionSetPanel set={decisionSet} busy={busy} onSelect={selectDraft} />}
-          <div className="planner-history-heading"><h2>{t('planner.history')}</h2><button className="btn btn-secondary" onClick={() => setListOffset(0)} disabled={listLoading}>{t('g.refresh')}</button></div>
+          <div className="planner-history-heading"><h2>{t('planner.history')}</h2><button className="btn btn-secondary" data-testid="planner-history-refresh" onClick={() => { setListReload((n) => n + 1); setListOffset(0); }} disabled={listLoading}>{t('g.refresh')}</button></div>
           {listLoading ? <PageState kind="loading" /> : listTotal === 0 ? <PageState kind="empty" reason={t('planner.no_drafts_reason')} /> : <>
             <div className="table-wrap"><table><thead><tr><th>{t('planner.draft')}</th><th>{t('planner.state')}</th><th>{t('planner.reason')}</th></tr></thead><tbody>{list.map((item) => <tr key={item.id}>
               <td><button className="link-button" onClick={() => selectDraft(item)}>{item.id}</button></td><td>{t(`planner.draft_state.${item.status}`)}</td><td><EntitySafeText>{item.reason}</EntitySafeText></td>
