@@ -1,19 +1,19 @@
-// Shared test env — MỌI I/O qua guard tests/tools/test-target.mjs trước.
-// Không mặc định pmo/5433/3000: thiếu hoặc lệch target là ném ngay, không chạm DB.
-// Không đọc .env. Không shell: psql chạy bằng execFile argv nên $, backtick,
-// quote trong SQL không bao giờ được diễn giải.
+// T03: immutable target cho owner/app/backup/psql — không còn mặc định
+// pmo/5433/3000 nào. Mọi I/O resolve guard trước; PG chỉ là dữ liệu tường
+// minh (không dùng để I/O trực tiếp).
 import { execFileSync } from 'node:child_process';
 import { resolveTestTarget, buildPsqlArgv } from './test-target.mjs';
 
-// Giữ export PG cho tương thích import cũ, nhưng MỌI lệnh psql/HTTP đều resolve
-// guard từ env tường minh trước khi I/O. T03 sẽ dọn nốt defaults ở đây và lib.mjs.
-export const PG = {
-  host: process.env.PGHOST || '127.0.0.1',
-  port: process.env.PGPORT || '5433',
-  user: process.env.PGUSER || 'pmo_user',
-  password: process.env.PGPASSWORD || 'pmo_dev_pwd',
-  database: process.env.PGDATABASE || 'pmo',
-};
+// Dữ liệu tương thích import cũ — NHƯNG không còn giá trị mặc định: thiếu là
+// chuỗi rỗng (không bao giờ suy ra pmo/5433). Mọi lệnh psql/HTTP đều resolve
+// guard từ env tường minh trước khi I/O, nên object này không mở cửa ghi nào.
+export const PG = Object.freeze({
+  host: process.env.PGHOST || '',
+  port: process.env.PGPORT || '',
+  user: process.env.PGUSER || '',
+  password: process.env.PGPASSWORD || '',
+  database: process.env.PGDATABASE || '',
+});
 
 export function psqlQuery(sql, { tuplesOnly = true } = {}) {
   const target = resolveTestTarget(process.env);
