@@ -109,16 +109,21 @@ export default function CompressPanel({ projectId, onApplied }) {
       setDeadline((r.end_date || deadlineInput).slice(0, 10));
       setReplan(r.replan || null);
       if (r.replan?.skipped) {
-        toast.success(t('cmp.deadline_changed_no_ai') + (r.replan.reason || 'n/a') + ')');
+        toast.success(t('cmp.deadline_proposed_no_ai', { reason: r.replan.reason || 'n/a' }));
       } else if (r.replan?.scenario) {
-        toast.success(`Đã đổi deadline → AI đề xuất scenario #${r.replan.scenario.id} (${r.replan.out?.feasible ? `khả thi −${r.replan.out.days_saved}d` : t('cmp.not_feasible')})`);
+        // T15: PATCH ngày chỉ TẠO ĐỀ XUẤT (official giữ nguyên tới khi duyệt) —
+        // không bao giờ toast "đã đổi deadline".
+        toast.success(t('cmp.deadline_proposed', {
+          target: deadlineInput, id: r.replan.scenario.id,
+          extra: r.replan.out?.feasible ? ` −${r.replan.out.days_saved}d` : ` (${t('cmp.not_feasible')})`,
+        }));
         setTarget(deadlineInput); // prefill compression target with the new deadline
         setPreview({ scenario_id: r.replan.scenario.id, ...r.replan.out });
         setUnderstood(false);
         setShowAllItems(false);
         refreshScenarios();
       } else {
-        toast.success(t('cmp.deadline_changed'));
+        toast.success(t('cmp.deadline_proposed', { target: deadlineInput, id: 'n/a', extra: '' }));
       }
       onApplied?.();
     } catch (e) { toast.error(t('cmp.err_deadline') + e.message); } finally { setBusy(false); }
