@@ -58,8 +58,7 @@ function Sparkline({ data, color = 'var(--c-accent)' }) {
 }
 
 // SRS FR-1.7: mini S-curve KH (xám đứt) vs TT (màu) lũy kế. Ẩn khi <2 điểm.
-function SCurveMini({ curve, color = 'var(--c-accent)', title }) {
-  const p = curve?.planned, a = curve?.actual;
+function SCurveMini({ curve, color = 'var(--c-accent)', title }) {  const p = curve?.planned, a = curve?.actual;
   if (!p?.values?.length && !a?.values?.length) return null;
   const labels = [...new Set([...(p?.labels || []), ...(a?.labels || [])])].sort();
   if (labels.length < 2) return null;
@@ -81,6 +80,57 @@ function SCurveMini({ curve, color = 'var(--c-accent)', title }) {
       <div className="s-curve-legend">
         <span><span style={{ color: 'var(--c-text-3)' }}>┄</span>{t('cc.legend_planned_short')}</span>
         <span><span style={{ color }}>─</span>{t('cc.legend_actual')}</span>
+      </div>
+    </div>
+  );
+}
+
+// T22: S-curve dùng chung (dashboard + control center) — MỘT component, không
+// thư viện mới. Tuần null vẽ GÃY đoạn (không nối qua, không 0 giả); điểm lẻ
+// vẽ chấm. Đơn vị/trục chú thích rõ; ẩn khi <2 nhãn như Mini.
+export function SCurveChart({ curve, unit, title }) {
+  const p = curve?.planned || { labels: [], values: [] };
+  const a = curve?.actual || { labels: [], values: [] };
+  const labels = [...new Set([...(p.labels || []), ...(a.labels || [])])].sort();
+  if (labels.length < 2) return null;
+  const at = (s) => {
+    const m = new Map((s.labels || []).map((l, i) => [l, s.values[i]]));
+    return labels.map((l) => (m.has(l) ? m.get(l) : null));
+  };
+  const ps = at(p), as = at(a);
+  const nums = [...ps, ...as].filter((v) => v != null);
+  const max = Math.max(1, ...nums);
+  const w = 600, h = 120;
+  const xy = (v, i) => `${10 + (labels.length === 1 ? 0 : (i * 580) / (labels.length - 1))},${110 - (v * 100) / max}`;
+  const segments = (vals) => {
+    const lines = [], dots = [];
+    let cur = [];
+    const flush = () => {
+      if (cur.length > 1) lines.push(cur.join(' '));
+      else if (cur.length === 1) dots.push(cur[0]);
+      cur = [];
+    };
+    vals.forEach((v, i) => { if (v == null) flush(); else cur.push(xy(v, i)); });
+    flush();
+    return { lines, dots };
+  };
+  const planned = segments(ps), actual = segments(as);
+  const dot = (pt, color, key) => {
+    const [cx, cy] = pt.split(',').map(Number);
+    return <circle key={key} cx={cx} cy={cy} r="4" fill={color} />;
+  };
+  return (
+    <div className="dashboard-curve" data-testid="s-curve">
+      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={title || t('cc.scurve')}>
+        {planned.lines.map((pts, i) => <polyline key={`p${i}`} points={pts} fill="none" stroke="var(--c-text-3)" strokeWidth="2" strokeDasharray="5 4" />)}
+        {planned.dots.map((pt, i) => dot(pt, 'var(--c-text-3)', `pd${i}`))}
+        {actual.lines.map((pts, i) => <polyline key={`a${i}`} points={pts} fill="none" stroke="var(--c-accent)" strokeWidth="3" />)}
+        {actual.dots.map((pt, i) => dot(pt, 'var(--c-accent)', `ad${i}`))}
+      </svg>
+      <div className="s-curve-legend">
+        <span>┄ {t('cc.legend_planned_short')}</span>
+        <span>━ {t('cc.legend_actual')}</span>
+        {unit ? <span>{unit}</span> : null}
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import SourceBadge from './SourceBadge.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import EntitySafeText from './EntitySafeText.jsx';
 import { RemoteSection, MetricValue } from './MetricsPanel.jsx';
+import { SCurveChart } from '../hq/ControlCenter.jsx';
 import { formatApiDate, formatApiDay, formatApiDuration, formatApiNumber, formatApiMetric } from '../utils/datetime.js';
 import DataState from './DataState.jsx';
 import { t, useLang, getLang } from '../i18n/index.js';
@@ -78,26 +79,6 @@ function MetricReason({ metric, fallbackKey }) {
   return <small className="dashboard-data-reason">{t(`dashboard.reason.${key || 'default'}`)}</small>;
 }
 
-function Curve({ curve, title }) {
-  const planned = curve?.planned || { labels: [], values: [] };
-  const actual = curve?.actual || { labels: [], values: [] };
-  const labels = [...new Set([...planned.labels, ...actual.labels])].sort();
-  if (labels.length < 2) return <p className="dashboard-chart-empty">{t('dashboard.chart_missing')}</p>;
-  const max = Math.max(1, ...planned.values, ...actual.values);
-  const points = (series) => series.labels.map((date, index) => (
-    `${10 + labels.indexOf(date) * 580 / (labels.length - 1)},${110 - series.values[index] * 100 / max}`
-  )).join(' ');
-  return (
-    <div className="dashboard-curve" data-testid="dashboard-curve">
-      <svg viewBox="0 0 600 120" role="img" aria-label={title}>
-        <polyline points={points(planned)} fill="none" stroke="var(--c-text-3)" strokeWidth="2" strokeDasharray="5 4" />
-        <polyline points={points(actual)} fill="none" stroke="var(--c-accent)" strokeWidth="3" />
-      </svg>
-      <div className="s-curve-legend"><span>┄ {t('cc.legend_planned_short')}</span><span>━ {t('cc.legend_actual')}</span></div>
-    </div>
-  );
-}
-
 function shopChartData(dashboard) {
   const statusCounts = dashboard?.shop?.statuses || [];
   const color = (status) => status === 'APPROVED' ? 'var(--c-on-track)'
@@ -120,6 +101,22 @@ function ShopChart({ dashboard }) {
       <PieChart data={data} size={72} thickness={13} centerText={formatApiNumber(dashboard.shop.total)} centerSub={t('dashboard.chart_unit.drawings')} />
       <div className="dashboard-chart-legend">{data.filter((row) => row.value > 0).map((row) => <div key={row.label}><i style={{ background: row.color }} /><span>{row.label}</span><strong>{formatApiNumber(row.value)}</strong></div>)}</div>
     </div>
+  );
+}
+
+// T22: chi tiết tuần gộp mặc định, render lười (mở mới tính hàng), ô null
+// hiện thiếu dữ liệu + lý do. Bảng máy chủ phân trang là followup (cần API).
+function CurveDetails({ curve, labels }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="dashboard-curve-table" data-testid="dashboard-curve-details" onToggle={(e) => setOpen(e.target.open)}>
+      <summary>{t('dashboard.details')}</summary>
+      {open && <table><thead><tr><th>{t('metrics.as_of')}</th><th>{t('cc.legend_planned_short')}</th><th>{t('cc.legend_actual')}</th></tr></thead><tbody>{labels.map((date) => {
+        const planned = curve.planned.values[curve.planned.labels.indexOf(date)];
+        const actual = curve.actual.values[curve.actual.labels.indexOf(date)];
+        return <tr key={date}><td>{formatApiDay(date)}</td><td>{planned == null ? t('g.no_data') : formatApiNumber(planned)}</td><td>{actual == null ? t('g.no_data') : formatApiNumber(actual)}</td></tr>;
+      })}</tbody></table>}
+    </details>
   );
 }
 
@@ -161,7 +158,7 @@ function PaymentChart({ metrics }) {
 }
 
 function PillarChart({ pillar, metrics, dashboard, curves }) {
-  if (pillar.key === 'construction') return <Curve curve={curves?.construction} title={t('dashboard.construction_curve')} />;
+  if (pillar.key === 'construction') return <SCurveChart curve={curves?.construction} unit={curves?.unit?.construction} title={t('dashboard.construction_curve')} />;
   if (pillar.key === 'shop_drawings') return <ShopChart dashboard={dashboard} />;
   if (pillar.key === 'materials') return <MaterialsChart dashboard={dashboard} />;
   return <PaymentChart metrics={metrics} />;
@@ -341,7 +338,7 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
       {curveError ? <div className="dashboard-section-state"><DataState kind="error" reason={curveError.message} requestId={curveError.requestId} retry={() => setCurveRetry((n) => n + 1)} /></div>
         : !curves ? <p role="status">{t('g.loading')}</p>
           : curveLabels.length < 2 ? <p role="status">{t('dashboard.chart_missing')} · {t('dashboard.reason.earned_progress_pct')}</p>
-            : <><Curve curve={curve} title={t('dashboard.construction_curve')} /><div className="dashboard-curve-table"><table><thead><tr><th>{t('metrics.as_of')}</th><th>{t('cc.legend_planned_short')}</th><th>{t('cc.legend_actual')}</th></tr></thead><tbody>{curveLabels.map((date) => { const planned = curve.planned.values[curve.planned.labels.indexOf(date)]; const actual = curve.actual.values[curve.actual.labels.indexOf(date)]; return <tr key={date}><td>{formatApiDay(date)}</td><td>{planned == null ? t('g.no_data') : formatApiNumber(planned)}</td><td>{actual == null ? t('g.no_data') : formatApiNumber(actual)}</td></tr>; })}</tbody></table></div></>}
+            : <><SCurveChart curve={curve} unit={curves?.unit?.construction} title={t('dashboard.construction_curve')} /><CurveDetails curve={curve} labels={curveLabels} /></>}
     </section>
 
     <section className="section dashboard-weekly" data-testid="dashboard-weekly">
