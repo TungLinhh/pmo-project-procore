@@ -69,10 +69,16 @@ export default function ProgressDetail() {
     openDrill(items[index]);
   }, [focusId, items, pageSize]);
 
+  // T28/MET01: cùng predicate với attention/SQL — date-only, chuẩn hoá scale
+  // như progressFraction (null→0, >1→/100), DONE thì không quá hạn.
   function healthOf(item) {
     const pct = progressFraction(item.progress_pct);
     if (pct >= 1) return HEALTH.ON_TRACK;
-    if (item.plan_end_date && new Date(item.plan_end_date) < new Date()) return 'OVERDUE';
+    if (String(item.status || '').toUpperCase() === 'DONE') return HEALTH.ON_TRACK;
+    const plan = String(item.plan_end_date || '').slice(0, 10);
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(plan) && plan < today) return HEALTH.OVERDUE;
     if (pct >= 0.7) return HEALTH.WATCH;
     return HEALTH.BEHIND;
   }

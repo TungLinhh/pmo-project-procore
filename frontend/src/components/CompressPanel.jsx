@@ -23,6 +23,8 @@ export default function CompressPanel({ projectId, onApplied }) {
   // Manual link create form (P1: POST existed server-side, no UI).
   const [newPred, setNewPred] = useState('');
   const [newSucc, setNewSucc] = useState('');
+  // T28: tên hạng mục cho ô nhập dependency (datalist id – tên, không bịa).
+  const [depItems, setDepItems] = useState([]);
   const [newType, setNewType] = useState('FS');
   const [newLag, setNewLag] = useState(0);
   // Compression scenarios (P1: list + rollback existed server-side only).
@@ -60,6 +62,9 @@ export default function CompressPanel({ projectId, onApplied }) {
     request(`/projects/${projectId}/schedule-links`)
       .then(d => { setLinks(Array.isArray(d) ? d : []); setLinkCount(Array.isArray(d) ? d.length : null); })
       .catch(() => { setLinks([]); setLinkCount(null); });
+    request(`/projects/${projectId}/construction-schedule?limit=500`)
+      .then(d => setDepItems(Array.isArray(d?.rows) ? d.rows : Array.isArray(d) ? d : []))
+      .catch(() => setDepItems([]));
     // Current deadline (projects.end_date) for the propose box.
     request('/projects')
       .then(list => {
@@ -303,13 +308,16 @@ export default function CompressPanel({ projectId, onApplied }) {
       </div>
       {/* Manual links (P1): create + delete — server shipped in v0.6.0, UI only auto-chain. */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-        <input value={newPred} onChange={e => setNewPred(e.target.value)} placeholder="pred_id" inputMode="numeric" style={{ width: 80, padding: 6 }} />
-        <select value={newType} onChange={e => setNewType(e.target.value)} style={{ padding: 6 }}>
+        <input value={newPred} onChange={e => setNewPred(e.target.value)} placeholder="pred_id" inputMode="numeric" list="dep-activity-ids" style={{ width: 80, padding: 6 }} />
+        <select value={newType} onChange={e => setNewType(e.target.value)} style={{ padding: 6 }} title="FS: trước xong mới sau bắt đầu · SS: cùng bắt đầu · FF: cùng kết thúc">
           <option value="FS">FS</option>
           <option value="SS">SS</option>
           <option value="FF">FF</option>
         </select>
-        <input value={newSucc} onChange={e => setNewSucc(e.target.value)} placeholder="succ_id" inputMode="numeric" style={{ width: 80, padding: 6 }} />
+        <input value={newSucc} onChange={e => setNewSucc(e.target.value)} placeholder="succ_id" inputMode="numeric" list="dep-activity-ids" style={{ width: 80, padding: 6 }} />
+        <datalist id="dep-activity-ids">
+          {depItems.slice(0, 200).map(a => <option key={a.id} value={a.id}>{a.name_vi || a.name_en || `#${a.id}`}</option>)}
+        </datalist>
         <input value={newLag} onChange={e => setNewLag(e.target.value)} placeholder="lag" inputMode="numeric" title="lag_days" style={{ width: 56, padding: 6 }} />
         <button className="btn btn-secondary" onClick={createLink} disabled={busy}>+ Link</button>
       </div>

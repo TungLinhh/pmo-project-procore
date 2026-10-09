@@ -1,9 +1,8 @@
 import LoadFailure from '../components/LoadFailure.jsx';
 // UI-004: Project Overview
 import { useEffect, useState } from 'react';
-import { isComplete, isOverdue } from '../utils/progress.js';
-import { useParams, useNavigate } from 'react-router-dom';
-import { authorizedFetch, projects, construction, shopApi, exportApi, getToken, getUser, masterData } from '../api/index.js';
+import { isComplete } from '../utils/progress.js';
+import { useParams, useNavigate } from 'react-router-dom';import { authorizedFetch, projects, construction, shopApi, exportApi, getToken, getUser, masterData } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
 import { t, th, useLang, getLang } from '../i18n/index.js';
@@ -119,12 +118,23 @@ export default function ProjectOverview() {
   if (!project) return <div className="empty">{t('g.loading')}</div>;
 
   const byZone = {};
+  // T28/MET01: cùng predicate overdue với attention/SQL và ProgressDetail —
+  // date-only (không new Date), DONE không quá hạn. Không sửa utils dùng chung.
+  const isOverdueDay = (s) => {
+    if (isComplete(s)) return false;
+    if (String(s.status || '').toUpperCase() === 'DONE') return false;
+    const plan = String(s.plan_end_date || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(plan)) return false;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return plan < today;
+  };
   schedule.forEach(s => {
     if (!byZone[s.zone_code]) byZone[s.zone_code] = { total: 0, done: 0, inProgress: 0, overdue: 0, items: [] };
     byZone[s.zone_code].total++;
     if (isComplete(s)) byZone[s.zone_code].done++;
     else byZone[s.zone_code].inProgress++;
-    if (isOverdue(s)) byZone[s.zone_code].overdue++;
+    if (isOverdueDay(s)) byZone[s.zone_code].overdue++;
     byZone[s.zone_code].items.push(s);
   });
 
