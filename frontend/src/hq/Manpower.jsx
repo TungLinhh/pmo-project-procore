@@ -4,6 +4,7 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // UI-008: Manpower & Machinery - tab 2 loại (manpower + machinery)
 // MVP scope: show data from subcontractors + suppliers + (future: workers/machinery tables)
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { projects, getUser, masterData, manpower, workItems, preferDemoProject } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { toast } from '../components/Toast.jsx';
@@ -187,6 +188,7 @@ export default function Manpower() {
       </div>
 
       <button className="btn btn-secondary" onClick={()=>setTab('norms')}>{t('norms.title')}</button>
+      <Link className="btn btn-secondary" to="/hq/settings/catalogs">{t('settings.catalogs')}</Link>
       {tab==='norms' && <ManualNorms projectId={selectedProject}/>}
       {/* Workers tab */}
       {tab === 'workers' && (
