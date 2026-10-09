@@ -61,6 +61,24 @@ export function formatApiDuration(value, unit = 'days', locale = activeLocale())
   return `${formatApiNumber(value, {}, locale)} ${units[unit] || unit}`;
 }
 
+// Format a business metric with its localized unit in one place. Unknown
+// machine units are omitted from visible labels instead of leaking raw codes.
+export function formatApiMetric(metric, locale = activeLocale()) {
+  if (!metric || metric.value == null) return t('g.no_data');
+  const value = Array.isArray(metric.value)
+    ? metric.value.map((part) => formatApiNumber(part, {}, locale)).join(', ')
+    : formatApiNumber(metric.value, { maximumFractionDigits: 2 }, locale);
+  if (metric.unit === 'VND') return formatApiCurrency(metric.value, 'VND', locale);
+  if (metric.unit === '%') return `${value}%`;
+  if (metric.unit === 'count') return `${value} ${t('metrics.unit.items')}`;
+  if (metric.unit === 'calendar-days' || metric.unit === 'days') return formatApiDuration(metric.value, 'days', locale);
+  if (metric.unit === 'ratio') return `${value}×`;
+  if (metric.unit === 'pp') return `${value} ${t('dashboard.unit.pp')}`;
+  const unitKey = `dashboard.unit.${metric.unit}`;
+  const translatedUnit = t(unitKey);
+  return translatedUnit === unitKey ? value : `${value} ${translatedUnit}`;
+}
+
 export function relativeTime(value) {
   const date = parseApiDate(value);
   if (!date) return t('g.no_data');

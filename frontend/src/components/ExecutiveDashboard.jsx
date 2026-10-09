@@ -1,29 +1,348 @@
-import {useState,useEffect} from 'react';
-import {request} from '../api/index.js';
-import {Link} from 'react-router-dom';
-import {t,useLang,getLang} from '../i18n/index.js';
-import { formatApiDate, formatApiDay } from '../utils/datetime.js';
-import {RemoteSection,MetricValue} from './MetricsPanel.jsx';
-const pillars={construction:['earned_progress_pct','spi','delay_days'],shop_drawings:['shop_approval_backlog','shop_backlog_max_age_days'],materials:['materials_overdue','material_delivery_vs_need_days'],payments:['payment_cash_vs_progress_pp']};
-function Curve({curve}){const labels=[...new Set([...(curve.planned?.labels||[]),...(curve.actual?.labels||[])])].sort();const max=Math.max(1,...(curve.planned?.values||[]),...(curve.actual?.values||[]));if(labels.length<2)return <p>{t('metrics.unavailable')}</p>;const points=series=>(series?.labels||[]).map((date,i)=>`${10+labels.indexOf(date)*580/(labels.length-1)},${110-series.values[i]*100/max}`).join(' ');return <svg viewBox="0 0 600 120" role="img" aria-label={t('cc.scurve')} style={{width:'100%',maxHeight:180}}><polyline points={points(curve.planned)} fill="none" stroke="var(--c-text-3)" strokeWidth="2" strokeDasharray="5 4"/><polyline points={points(curve.actual)} fill="none" stroke="var(--c-accent)" strokeWidth="3"/></svg>;}
-function DigestBody({data}){
- const[answer,setAnswer]=useState(data);useEffect(()=>setAnswer(data),[data]);
- useEffect(()=>{if(!answer.queue_url||!['QUEUED','RUNNING'].includes(answer.queue_status))return;let active=true,timer;async function poll(){try{const job=await request(answer.queue_url);if(!active)return;if(job.status==='DONE'){setAnswer({...job.result,queue_status:'DONE'});return;}if(['EXHAUSTED','EXPIRED'].includes(job.status)){setAnswer(current=>({...current,queue_status:job.status}));return;}}catch(e){if([403,404,410].includes(e.status)){if(active)setAnswer(current=>({...current,queue_status:'EXPIRED'}));return;}}if(active)timer=setTimeout(poll,5000);}timer=setTimeout(poll,5000);return()=>{active=false;clearTimeout(timer);};},[answer.queue_url,answer.queue_status]);
- return <div><p data-testid="digest-source">{t('exec.source')}: {answer.answer_source} · {answer.cache_hit?t('exec.cached'):t('exec.fresh')}</p>{answer.fallback&&<p role="status">{t('exec.fallback')}</p>}{answer.queue_status&&<p role="status">{t(`ai.queue.${answer.queue_status}`)}</p>}<pre style={{whiteSpace:'pre-wrap'}}>{answer.answer}</pre></div>;
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { request } from '../api/index.js';
+import { ICON } from '../icons.jsx';
+import PieChart from './PieChart.jsx';
+import SourceBadge from './SourceBadge.jsx';
+import StatusBadge from './StatusBadge.jsx';
+import EntitySafeText from './EntitySafeText.jsx';
+import { RemoteSection, MetricValue } from './MetricsPanel.jsx';
+import { formatApiDate, formatApiDay, formatApiNumber, formatApiMetric } from '../utils/datetime.js';
+import DataState from './DataState.jsx';
+import { t, useLang, getLang } from '../i18n/index.js';
+
+const PILLARS = [
+  {
+    key: 'construction', metric: 'earned_progress_pct', icon: 'progress',
+    workspace: '/hq/progress', dataset: 'schedule',
+    secondary: ['planned_progress_pct', 'delay_days', 'spi'],
+  },
+  {
+    key: 'shop_drawings', metric: 'shop_approval_backlog', icon: 'shop',
+    workspace: '/hq/shop', dataset: 'shop-drawings',
+    secondary: ['shop.total', 'shop.approved', 'shop.review'],
+  },
+  {
+    key: 'materials', metric: 'materials_overdue', icon: 'materials',
+    workspace: '/hq/materials', dataset: 'materials',
+    secondary: ['materials.total', 'materials.arrived', 'materials.unknown'],
+  },
+  {
+    key: 'payments', metric: 'payment_cash_pct', icon: 'payment',
+    workspace: '/hq/payment', dataset: 'payments',
+    secondary: ['payment_paid_amount', 'payment_contract_value', 'payment_overdue_count'],
+  },
+];
+
+function displayMetric(metric) {
+  return formatApiMetric(metric);
 }
-export default function ExecutiveDashboard({projectId,metrics}){
- useLang();const[modelOff,setModelOff]=useState(true),base=`/projects/${projectId}/executive`;
- const[attention,setAttention]=useState(null),[attentionError,setAttentionError]=useState('');
- useEffect(()=>{let live=true;setAttention(null);setAttentionError('');request(`/jobs/attention?project_id=${projectId}`).then(r=>{if(live)setAttention(r);}).catch(e=>{if(live)setAttentionError(e.message);});return()=>{live=false;};},[projectId]);
- const detailPath=`/projects/${projectId}/metrics?section=project`;
- return <div data-testid="executive-dashboard">
- <section className="section" data-testid="dashboard-priority"><h2>{t('exec.attention')}</h2>{attentionError?<p role="alert">{attentionError}</p>:!attention?<p role="status">{t('g.loading')}</p>:<div className="action-queue">{attention.groups.map(g=><Link key={g.key} className="action-row" to={g.href}><span>{t(`att.group.${g.key}`)}</span><strong className={g.count?'health-CRITICAL':'health-ON_TRACK'}>{g.count}</strong><span>{t('demo.open_action')} →</span></Link>)}</div>}<Link to={`/hq/issues?project=${projectId}`}>{t('nav.issues')}</Link> · <Link to={`/hq/approval?project=${projectId}`}>{t('nav.approval')}</Link> · <Link to={`/hq/data-readiness?project=${projectId}`}>{t('readiness.title')}</Link></section>
- <div className="kpi-grid">{Object.entries(pillars).map(([pillar,keys])=><section className="pillar-card" data-testid="pillar-card" key={pillar}><h3>{t(`history.pillar.${pillar}`)}</h3><p>{t(`metrics.${keys[0]}`)}: <MetricValue metric={metrics.find(m=>m.key===keys[0])}/></p><RemoteSection title={t('demo.details')} path={detailPath}>{data=><div>{data.project.metrics.filter(m=>m.pillar===pillar).map(m=><p key={m.id}>{t(`metrics.${m.key}`)}: <MetricValue metric={m}/></p>)}</div>}</RemoteSection></section>)}</div>
- <section className="section"><h2>{t('exec.digest')}</h2><div className="example-questions">{['weekly','delayed','changes'].map(intent=><Link key={intent} data-testid="dashboard-question" className="btn btn-secondary" to={`/hq/assistant?project=${projectId}&question=${encodeURIComponent(t('demo.question.'+intent))}`}>{t('demo.question.'+intent)}</Link>)}</div></section>
- <RemoteSection title={t('cc.scurve')} path={`/projects/${projectId}/s-curves`}>{data=><div>{Object.entries(data.pillars||data).filter(([,c])=>c?.planned||c?.actual).map(([key,c])=><div key={key}><h3>{t(`history.pillar.${key}`)}</h3><p>{t('demo.curve_basis')}</p><Curve curve={c}/><div className="data-table"><table><thead><tr><th>{t('metrics.as_of')}</th><th>{t('cc.legend_planned_short')}</th><th>{t('cc.legend_actual')}</th></tr></thead><tbody>{[...new Set([...(c.planned?.labels||[]),...(c.actual?.labels||[])])].sort().map(date=><tr key={date}><td>{formatApiDay(date)}</td><td>{c.planned?.values[c.planned.labels.indexOf(date)]??t('metrics.unavailable')}</td><td>{c.actual?.values[c.actual.labels.indexOf(date)]??t('metrics.unavailable')}</td></tr>)}</tbody></table></div></div>)}</div>}</RemoteSection>
- <label><input type="checkbox" checked={modelOff} onChange={e=>setModelOff(e.target.checked)}/>{t('exec.model_off')}</label>
- <RemoteSection key={`digest-${getLang()}-${modelOff}`} title={t('exec.digest')} path={`${base}/digest?locale=${getLang()}&model_off=${modelOff?'1':'0'}`} data-testid="executive-digest">{data=><DigestBody data={data}/>}</RemoteSection>
- <RemoteSection title={t('exec.timeline')} path={`${base}/timeline`} data-testid="executive-timeline">{data=>data.total?<table><tbody>{data.rows.map(r=><tr key={`${r.kind}-${r.id}`}><td>{formatApiDate(r.created_at)}</td><td><Link to={r.kind==='planner'?`/hq/plan-change?project=${projectId}&draft=${r.id}`:r.kind==='compression'?`/hq/progress?project=${projectId}`:r.kind==='suspension'?`/hq/suspensions?project=${projectId}`:`/hq/data-readiness?project=${projectId}`}>{t(`exec.kind.${r.kind}`)} {r.id}</Link></td><td>{r.status}</td><td>{r.reason}</td></tr>)}</tbody></table>:<p data-testid="timeline-empty">{t('exec.empty')}</p>}</RemoteSection>
- <RemoteSection title={t('exec.holds')} path={`${base}/holds`}>{data=><div><p>{t('susp.project')}: {data.lifecycle_state}</p>{data.rows.map(r=><p key={r.id}><Link to={`/hq/suspensions?project=${projectId}`}>{t(`susp.${r.scope}`)} {r.id} · {r.status} · {formatApiDay(r.start_date)} · {r.scope_ids.join(', ')}</Link></p>)}{!data.total&&<p>{t('exec.no_holds')}</p>}</div>}</RemoteSection>
- </div>;
+
+function translatedStatus(status) {
+  const key = `data.status.${String(status || '').toUpperCase()}`;
+  const label = t(key);
+  return label === key ? t('dashboard.other_status') : label;
+}
+
+function stateFor(pillar, metrics, dashboard) {
+  const main = metrics.find((metric) => metric.key === pillar.metric);
+  const related = (key) => metrics.find((metric) => metric.key === key)?.value;
+  if (main?.value == null
+    || (pillar.key === 'shop_drawings' && (!dashboard?.shop?.available || dashboard.shop.total === 0))
+    || (pillar.key === 'materials' && (!dashboard?.materials?.available || dashboard.materials.total === 0))) return { kind: 'no_data', reason: main?.unavailable_reason };
+  if (pillar.key === 'construction') {
+    const delay = related('delay_days');
+    if (delay == null) return { kind: 'no_data', reason: 'delay_days' };
+    return delay > 0 ? { kind: 'late' } : { kind: 'good' };
+  }
+  if (pillar.key === 'materials' && Number(dashboard?.materials?.unknown) > 0) return { kind: 'watch' };
+  const overdue = pillar.key === 'shop_drawings' || pillar.key === 'materials'
+    ? Number(main.value)
+    : Number(related('payment_overdue_count'));
+  if (!Number.isFinite(overdue)) return { kind: 'no_data' };
+  return overdue > 0 ? { kind: 'late' } : { kind: 'good' };
+}
+
+function MetricLine({ label, value, metric, reasonKey }) {
+  const reason = metric?.value == null ? t(`dashboard.reason.${metric?.key || reasonKey || 'default'}`) : '';
+  return (
+    <div className="dashboard-measure" title={reason || undefined}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function MetricReason({ metric, fallbackKey }) {
+  const key = metric?.value == null ? metric?.key : fallbackKey;
+  return <small className="dashboard-data-reason">{t(`dashboard.reason.${key || 'default'}`)}</small>;
+}
+
+function Curve({ curve, title }) {
+  const planned = curve?.planned || { labels: [], values: [] };
+  const actual = curve?.actual || { labels: [], values: [] };
+  const labels = [...new Set([...planned.labels, ...actual.labels])].sort();
+  if (labels.length < 2) return <p className="dashboard-chart-empty">{t('dashboard.chart_missing')}</p>;
+  const max = Math.max(1, ...planned.values, ...actual.values);
+  const points = (series) => series.labels.map((date, index) => (
+    `${10 + labels.indexOf(date) * 580 / (labels.length - 1)},${110 - series.values[index] * 100 / max}`
+  )).join(' ');
+  return (
+    <div className="dashboard-curve" data-testid="dashboard-curve">
+      <svg viewBox="0 0 600 120" role="img" aria-label={title}>
+        <polyline points={points(planned)} fill="none" stroke="var(--c-text-3)" strokeWidth="2" strokeDasharray="5 4" />
+        <polyline points={points(actual)} fill="none" stroke="var(--c-accent)" strokeWidth="3" />
+      </svg>
+      <div className="s-curve-legend"><span>┄ {t('cc.legend_planned_short')}</span><span>━ {t('cc.legend_actual')}</span></div>
+    </div>
+  );
+}
+
+function shopChartData(dashboard) {
+  const statusCounts = dashboard?.shop?.statuses || [];
+  const color = (status) => status === 'APPROVED' ? 'var(--c-on-track)'
+    : ['SUBMITTED', 'REVIEW', 'PENDING'].includes(status) ? 'var(--c-watch)'
+      : ['REJECTED', 'OVERDUE'].includes(status) ? 'var(--c-behind)' : 'var(--c-text-3)';
+  return statusCounts.map((row) => ({ label: translatedStatus(row.status), value: row.count, color: color(row.status) }));
+}
+
+function shopStatusCount(dashboard, statuses) {
+  return (dashboard?.shop?.statuses || []).filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + row.count, 0);
+}
+
+function ShopChart({ dashboard }) {
+  const data = shopChartData(dashboard);
+  if (!dashboard?.shop?.available || dashboard.shop.total === 0) {
+    return <p className="dashboard-chart-empty">{t('dashboard.chart_missing')} · {t('dashboard.reason.shop_approval_backlog')}</p>;
+  }
+  return (
+    <div className="dashboard-chart-row" data-testid="shop-status-chart">
+      <PieChart data={data} size={72} thickness={13} centerText={formatApiNumber(dashboard.shop.total)} centerSub={t('dashboard.chart_unit.drawings')} />
+      <div className="dashboard-chart-legend">{data.filter((row) => row.value > 0).map((row) => <div key={row.label}><i style={{ background: row.color }} /><span>{row.label}</span><strong>{formatApiNumber(row.value)}</strong></div>)}</div>
+    </div>
+  );
+}
+
+function MaterialsChart({ dashboard }) {
+  const material = dashboard?.materials;
+  if (!material?.available || material.total === 0 || [material.arrived, material.overdue, material.unknown, material.waiting].some((value) => value == null)) {
+    return <p className="dashboard-chart-empty">{t('dashboard.chart_missing')} · {t('dashboard.reason.materials_overdue')}</p>;
+  }
+  const data = [
+    { label: t('dashboard.material_arrived'), value: material.arrived, color: 'var(--c-on-track)' },
+    { label: t('dashboard.material_overdue'), value: material.overdue, color: 'var(--c-behind)' },
+    { label: t('dashboard.material_no_date'), value: material.unknown, color: 'var(--c-text-3)' },
+    { label: t('dashboard.material_waiting'), value: material.waiting, color: 'var(--c-watch)' },
+  ];
+  return (
+    <div className="dashboard-chart-row" data-testid="material-status-chart">
+      <PieChart data={data} size={72} thickness={13} centerText={formatApiNumber(material.total)} centerSub={t('dashboard.chart_unit.items')} />
+      <div className="dashboard-chart-legend">{data.filter((row) => row.value > 0).map((row) => <div key={row.label}><i style={{ background: row.color }} /><span>{row.label}</span><strong>{formatApiNumber(row.value)}</strong></div>)}</div>
+    </div>
+  );
+}
+
+function PaymentChart({ metrics }) {
+  const cash = metrics.find((metric) => metric.key === 'payment_cash_pct');
+  const earned = metrics.find((metric) => metric.key === 'earned_progress_pct');
+  if (cash?.value == null || earned?.value == null) {
+    const reason = earned?.value == null ? 'earned_progress_pct' : 'payment_cash_pct';
+    return <p className="dashboard-chart-empty" data-testid="payment-chart-empty">{t('dashboard.chart_missing')} · {t(`dashboard.reason.${reason}`)}</p>;
+  }
+  return (
+    <div className="dashboard-comparison" data-testid="payment-progress-chart">
+      {[[t('dashboard.cash_progress'), cash.value, 'var(--c-primary)'], [t('dashboard.earned_progress'), earned.value, 'var(--c-on-track)']].map(([label, value, color]) => (
+        <div className="dashboard-comparison-row" key={label}>
+          <span>{label}</span><div className="dashboard-bar"><i style={{ width: `${Math.min(100, Math.max(0, value))}%`, background: color }} /></div><strong>{formatApiNumber(value, { maximumFractionDigits: 1 })}%</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PillarChart({ pillar, metrics, dashboard, curves }) {
+  if (pillar.key === 'construction') return <Curve curve={curves?.construction} title={t('dashboard.construction_curve')} />;
+  if (pillar.key === 'shop_drawings') return <ShopChart dashboard={dashboard} />;
+  if (pillar.key === 'materials') return <MaterialsChart dashboard={dashboard} />;
+  return <PaymentChart metrics={metrics} />;
+}
+
+function secondaryMeasures(pillar, metrics, dashboard) {
+  const metric = (key) => metrics.find((row) => row.key === key);
+  if (pillar.key === 'construction') return pillar.secondary.map((key) => ({ metric: metric(key), label: key === 'spi' ? t('dashboard.schedule_efficiency') : t(`metrics.${key}`) }));
+  if (pillar.key === 'shop_drawings') {
+    const available = dashboard?.shop?.available && dashboard.shop.total > 0;
+    return [
+      { label: t('data.total_rows'), value: available ? formatApiNumber(dashboard.shop.total) : t('g.no_data'), reasonKey: 'shop_approval_backlog' },
+      { label: t('dashboard.approved'), value: available ? formatApiNumber(shopStatusCount(dashboard, ['APPROVED'])) : t('g.no_data'), reasonKey: 'shop_approval_backlog' },
+      { label: t('dashboard.under_review'), value: available ? formatApiNumber(shopStatusCount(dashboard, ['SUBMITTED', 'REVIEW', 'PENDING'])) : t('g.no_data'), reasonKey: 'shop_approval_backlog' },
+    ];
+  }
+  if (pillar.key === 'materials') {
+    const material = dashboard?.materials;
+    const available = material?.available && material.total > 0;
+    return [
+      { label: t('data.total_rows'), value: available ? formatApiNumber(material.total) : t('g.no_data'), reasonKey: 'materials_overdue' },
+      { label: t('dashboard.material_arrived'), value: available ? formatApiNumber(material.arrived) : t('g.no_data'), reasonKey: 'materials_arrived' },
+      { label: t('dashboard.material_no_date'), value: available ? formatApiNumber(material.unknown) : t('g.no_data'), reasonKey: 'materials_arrival_unknown' },
+    ];
+  }
+  return pillar.secondary.map((key) => ({ metric: metric(key), label: t(`metrics.${key}`) }));
+}
+
+function PillarCard({ pillar, metrics, dashboard, curves, projectId }) {
+  const Icon = ICON[pillar.icon];
+  const foundMain = metrics.find((metric) => metric.key === pillar.metric);
+  const noDatasetRows = (pillar.key === 'shop_drawings' && (!dashboard?.shop?.available || dashboard.shop.total === 0))
+    || (pillar.key === 'materials' && (!dashboard?.materials?.available || dashboard.materials.total === 0));
+  const main = noDatasetRows ? { ...foundMain, value: null } : foundMain;
+  const state = stateFor(pillar, metrics, dashboard);
+  const secondary = secondaryMeasures(pillar, metrics, dashboard);
+  const projectQuery = `?project=${projectId}`;
+  const table = `/hq/data/tables/${pillar.dataset}${projectQuery}`;
+  const workspace = `${pillar.workspace}${projectQuery}`;
+  return (
+    <article className="dashboard-pillar-card" data-testid="pillar-card" data-pillar={pillar.key}>
+      <header className="dashboard-pillar-heading"><span className="dashboard-pillar-icon"><Icon size={18} /></span><h2>{t(`history.pillar.${pillar.key}`)}</h2><StatusBadge label={t(`dashboard.state.${state.kind}`)} status={state.kind === 'good' ? 'ON_TRACK' : state.kind === 'late' ? 'DELAYED' : state.kind === 'watch' ? 'WARNING' : 'NO_DATA'} /></header>
+      <div className="dashboard-pillar-main" title={main?.value == null ? t(`dashboard.reason.${main?.key || 'default'}`) : undefined}>
+        <span className="dashboard-pillar-main-label">{t('dashboard.main_measure')}: {t(`metrics.${pillar.metric}`)}</span>
+        <strong data-testid="pillar-primary-value">{displayMetric(main)}</strong>
+        {main?.value == null && <MetricReason metric={main} />}
+      </div>
+      <PillarChart pillar={pillar} metrics={metrics} dashboard={dashboard} curves={curves} />
+      <div className="dashboard-pillar-measures">{secondary.map((item) => {
+        const value = item.metric ? displayMetric(item.metric) : item.value;
+        return <MetricLine key={item.metric?.key || item.label} label={item.label} value={value} metric={item.metric} reasonKey={item.reasonKey} />;
+      })}</div>
+      <div className="dashboard-pillar-source"><SourceBadge source={main?.provenance || 'RECORDED'} detail={t(`dashboard.reason.${main?.key || 'default'}`)} /><Link to={workspace}>{t('dashboard.pillar_open')} →</Link></div>
+      <div className="dashboard-pillar-links"><Link to={table}>{t('dashboard.table_open')}</Link><RemoteSection className="dashboard-pillar-details" title={t('dashboard.details')} path={`/projects/${projectId}/metrics?section=project`}>{(data) => {
+        const rows = data.project.metrics.filter((metric) => metric.pillar === pillar.key);
+        return <div className="dashboard-metric-details">{rows.map((metric) => <p key={metric.id}><strong>{t(`metrics.${metric.key}`)}:</strong> <MetricValue metric={metric} /></p>)}</div>;
+      }}</RemoteSection></div>
+    </article>
+  );
+}
+
+function StatusStrip({ project, asOf, onRefresh }) {
+  const lifecycle = String(project?.lifecycle_state || project?.status || '').toUpperCase();
+  const lifecycleKey = `data.status.${lifecycle}`;
+  const lifecycleLabel = t(lifecycleKey) === lifecycleKey ? t('dashboard.state.no_data') : t(lifecycleKey);
+  return (
+    <section className="dashboard-status-strip" data-testid="dashboard-status-strip" aria-label={t('dashboard.project_state')}>
+      <div className="dashboard-status-project"><strong>{project?.code || t('g.no_data')}</strong><StatusBadge label={lifecycleLabel} status={lifecycle} /></div>
+      <div><span>{t('demo.official_finish')}</span><strong>{project?.end_date ? formatApiDay(project.end_date) : t('g.no_data')}</strong></div>
+      <div><span>{t('demo.forecast')}</span><strong>{t('dashboard.forecast_missing')}</strong><small>{t('demo.forecast_reason')}</small></div>
+      <div><span>{t('dashboard.last_updated')}</span><strong>{asOf ? formatApiDate(asOf) : t('g.no_data')}</strong></div>
+      <button className="btn btn-secondary dashboard-refresh" type="button" onClick={onRefresh}><span aria-hidden="true">↻</span> {t('dashboard.reload')}</button>
+    </section>
+  );
+}
+
+function DigestBody({ data }) {
+  const [answer, setAnswer] = useState(data);
+  useEffect(() => setAnswer(data), [data]);
+  useEffect(() => {
+    if (!answer.queue_url || !['QUEUED', 'RUNNING'].includes(answer.queue_status)) return undefined;
+    let active = true;
+    let timer;
+    async function poll() {
+      try {
+        const job = await request(answer.queue_url);
+        if (!active) return;
+        if (job.status === 'DONE') { setAnswer({ ...job.result, queue_status: 'DONE' }); return; }
+        if (['EXHAUSTED', 'EXPIRED'].includes(job.status)) { setAnswer((current) => ({ ...current, queue_status: job.status })); return; }
+      } catch (error) {
+        if ([403, 404, 410].includes(error.status) && active) { setAnswer((current) => ({ ...current, queue_status: 'EXPIRED' })); return; }
+      }
+      if (active) timer = setTimeout(poll, 5000);
+    }
+    timer = setTimeout(poll, 5000);
+    return () => { active = false; clearTimeout(timer); };
+  }, [answer.queue_url, answer.queue_status]);
+  const calculated = answer.answer_source === 'deterministic' || !answer.model;
+  const featured = ['earned_progress_pct', 'shop_approval_backlog', 'materials_overdue', 'payment_cash_pct'];
+  return (
+    <div className="dashboard-digest-body">
+      <p data-testid="digest-source">{calculated ? <><SourceBadge source="DERIVED" detail={t('dashboard.computed_source')} /> <span>{t('dashboard.computed_source')}</span></> : <><span className="badge">{t('dashboard.model_source')}</span> <span>{t('dashboard.model_source')}</span></>} · {answer.cache_hit ? t('exec.cached') : t('exec.fresh')}</p>
+      {!calculated && <details><summary>{t('dashboard.model_name')}</summary><p>{[answer.provider, answer.model].filter(Boolean).join(' · ') || t('g.no_data')}</p></details>}
+      {answer.fallback && <p role="status">{t('exec.fallback')}</p>}
+      {answer.queue_status && <p role="status">{t(`ai.queue.${answer.queue_status}`)}</p>}
+      {calculated
+        ? <><p>{answer.structured_answer?.summary || t('dashboard.digest_description')}</p><div className="dashboard-digest-metrics">{(answer.metrics || []).filter((metric) => featured.includes(metric.key)).map((metric) => <p key={metric.id}><span>{t(`metrics.${metric.key}`)}</span><MetricValue metric={metric} /></p>)}</div></>
+        : <EntitySafeText as="p" className="dashboard-model-answer">{answer.answer}</EntitySafeText>}
+    </div>
+  );
+}
+
+function ActionQueue({ projectId, attention, error, retry }) {
+  if (error) return <div className="dashboard-section-state"><DataState kind="error" reason={error.message} requestId={error.requestId} retry={retry}/></div>;
+  if (!attention) return <p role="status">{t('g.loading')}</p>;
+  const rows = attention.groups.filter((group) => group.count > 0).sort((a, b) => b.count - a.count).slice(0, 5);
+  if (!rows.length) return <p role="status" data-testid="attention-empty">{t('dashboard.no_attention')}</p>;
+  return <>
+    <div className="dashboard-action-queue">{rows.map((group) => <Link key={group.key} className="dashboard-action-row" data-testid="attention-row" to={group.href}>
+      <span>{t(`att.group.${group.key}`)}</span><StatusBadge label={group.count > 0 ? t('dashboard.state.late') : t('dashboard.state.good')} status={group.count > 0 ? 'DELAYED' : 'ON_TRACK'} /><strong>{formatApiNumber(group.count)}</strong><span className="dashboard-action-link">{t('demo.open_action')} →</span>
+    </Link>)}</div>
+    <Link className="dashboard-all-attention" to={`/hq/attention?project=${projectId}`}>{t('dashboard.attention_all')} →</Link>
+  </>;
+}
+
+export default function ExecutiveDashboard({ projectId, project, asOf, metrics, dashboard, onRefresh }) {
+  useLang();
+  const [modelOff, setModelOff] = useState(true);
+  const [attention, setAttention] = useState(null);
+  const [attentionError, setAttentionError] = useState(null);
+  const [attentionRetry, setAttentionRetry] = useState(0);
+  const [curves, setCurves] = useState(null);
+  const [curveError, setCurveError] = useState(null);
+  const [curveRetry, setCurveRetry] = useState(0);
+  const base = `/projects/${projectId}/executive`;
+  const curve = curves?.construction;
+  const curveLabels = useMemo(() => [...new Set([...(curve?.planned?.labels || []), ...(curve?.actual?.labels || [])])].sort(), [curve]);
+
+  useEffect(() => {
+    let live = true;
+    setAttention(null); setAttentionError(null);
+    request(`/jobs/attention?project_id=${projectId}`).then((result) => { if (live) setAttention(result); }).catch((error) => { if (live) setAttentionError(error); });
+    return () => { live = false; };
+  }, [projectId, attentionRetry]);
+
+  useEffect(() => {
+    let live = true;
+    setCurves(null); setCurveError(null);
+    request(`/projects/${projectId}/s-curves`).then((result) => { if (live) setCurves(result); }).catch((error) => { if (live) setCurveError(error); });
+    return () => { live = false; };
+  }, [projectId, curveRetry]);
+
+  const detailPath = `/projects/${projectId}/metrics?section=project`;
+  return <div data-testid="executive-dashboard">
+    <StatusStrip project={project} asOf={asOf} onRefresh={onRefresh} />
+    <div className="dashboard-pillar-grid" data-testid="dashboard-pillars">{PILLARS.map((pillar) => <PillarCard key={pillar.key} pillar={pillar} metrics={metrics} dashboard={dashboard} curves={curves} projectId={projectId} />)}</div>
+
+    <section className="section dashboard-priority" data-testid="dashboard-priority">
+      <header className="dashboard-section-heading"><div><h2>{t('exec.attention')}</h2><p className="meta">{t('dashboard.priority_description')}</p></div></header>
+      <ActionQueue projectId={projectId} attention={attention} error={attentionError} retry={() => setAttentionRetry((n) => n + 1)} />
+    </section>
+
+    <section className="section dashboard-progress" data-testid="dashboard-progress">
+      <header className="dashboard-section-heading"><div><h2>{t('cc.scurve')}</h2><p className="meta">{t('dashboard.construction_curve')}</p></div><Link to={`/hq/data/tables/schedule?project=${projectId}`}>{t('dashboard.table_open')}</Link></header>
+      {curveError ? <div className="dashboard-section-state"><DataState kind="error" reason={curveError.message} requestId={curveError.requestId} retry={() => setCurveRetry((n) => n + 1)} /></div>
+        : !curves ? <p role="status">{t('g.loading')}</p>
+          : curveLabels.length < 2 ? <p role="status">{t('dashboard.chart_missing')} · {t('dashboard.reason.earned_progress_pct')}</p>
+            : <><Curve curve={curve} title={t('dashboard.construction_curve')} /><div className="dashboard-curve-table"><table><thead><tr><th>{t('metrics.as_of')}</th><th>{t('cc.legend_planned_short')}</th><th>{t('cc.legend_actual')}</th></tr></thead><tbody>{curveLabels.map((date) => { const planned = curve.planned.values[curve.planned.labels.indexOf(date)]; const actual = curve.actual.values[curve.actual.labels.indexOf(date)]; return <tr key={date}><td>{formatApiDay(date)}</td><td>{planned == null ? t('g.no_data') : formatApiNumber(planned)}</td><td>{actual == null ? t('g.no_data') : formatApiNumber(actual)}</td></tr>; })}</tbody></table></div></>}
+    </section>
+
+    <section className="section dashboard-weekly" data-testid="dashboard-weekly">
+      <header className="dashboard-section-heading"><div><h2>{t('exec.digest')}</h2><p className="meta">{t('dashboard.digest_description')}</p></div><label className="dashboard-model-toggle"><input data-testid="dashboard-model-off" type="checkbox" checked={modelOff} onChange={(event) => setModelOff(event.target.checked)} />{t('exec.model_off')}</label></header>
+      <div className="example-questions">{['weekly', 'delayed', 'changes'].map((intent) => <Link key={intent} data-testid="dashboard-question" className="btn btn-secondary" to={`/hq/assistant?project=${projectId}&question=${encodeURIComponent(t(`demo.question.${intent}`))}`}>{t(`demo.question.${intent}`)}</Link>)}</div>
+      <RemoteSection key={`digest-${getLang()}-${modelOff}`} title={t('dashboard.digest_expand')} path={`${base}/digest?locale=${getLang()}&model_off=${modelOff ? '1' : '0'}`} data-testid="executive-digest">{(data) => <DigestBody data={data} />}</RemoteSection>
+    </section>
+
+    <div className="dashboard-history-grid">
+      <RemoteSection title={t('exec.timeline')} path={`${base}/timeline`} data-testid="executive-timeline">{(data) => data.total
+        ? <div className="data-table-body"><table><thead><tr><th>{t('metrics.as_of')}</th><th>{t('history.change')}</th><th>{t('data.status')}</th><th>{t('planner.reason')}</th></tr></thead><tbody>{data.rows.map((row) => <tr key={`${row.kind}-${row.id}`}><td>{formatApiDate(row.created_at)}</td><td><Link to={row.kind === 'planner' ? `/hq/plan-change?project=${projectId}&draft=${row.id}` : row.kind === 'compression' ? `/hq/progress?project=${projectId}` : row.kind === 'suspension' ? `/hq/suspensions?project=${projectId}` : `/hq/data-readiness?project=${projectId}`}>{t(`exec.kind.${row.kind}`)} {formatApiNumber(row.id)}</Link></td><td>{translatedStatus(row.status)}</td><td>{row.reason}</td></tr>)}</tbody></table></div>
+        : <p data-testid="timeline-empty">{t('exec.empty')}</p>}</RemoteSection>
+      <RemoteSection title={t('exec.holds')} path={`${base}/holds`} data-testid="executive-holds">{(data) => <div><p>{t('susp.project')}: {translatedStatus(data.lifecycle_state)}</p>{data.rows.map((row) => <p key={row.id}><Link to={`/hq/suspensions?project=${projectId}`}>{t(`susp.${row.scope}`)} {formatApiNumber(row.id)} · {translatedStatus(row.status)} · {formatApiDay(row.start_date)} · {row.scope_ids.map(formatApiNumber).join(', ')}</Link></p>)}{!data.total && <p>{t('exec.no_holds')}</p>}</div>}</RemoteSection>
+    </div>
+  </div>;
 }

@@ -1,0 +1,54 @@
+{
+  "status": "FAIL",
+  "apiFailures": [],
+  "pageErrors": [],
+  "writesOnLoad": [],
+  "screenshots": [
+    "artifacts/ui/v2-after/dashboard/dashboard-vi-1440x900.png"
+  ],
+  "observations": {
+    "desktop": {
+      "order": [
+        "dashboard-status-strip",
+        "dashboard-pillars",
+        "dashboard-priority",
+        "dashboard-progress",
+        "dashboard-weekly",
+        "dashboard-history-grid"
+      ],
+      "pillarCount": 4,
+      "pillarBounds": [
+        {
+          "top": 253.890625,
+          "bottom": 571.734375,
+          "visible": true
+        },
+        {
+          "top": 253.890625,
+          "bottom": 571.734375,
+          "visible": true
+        },
+        {
+          "top": 583.734375,
+          "bottom": 901.578125,
+          "visible": false
+        },
+        {
+          "top": 583.734375,
+          "bottom": 901.578125,
+          "visible": false
+        }
+      ],
+      "duplicateDigestTitles": 1,
+      "attentionBeforePillars": true,
+      "columns": 2,
+      "secondaryCounts": [
+        3,
+        3,
+        3,
+        3
+      ]
+    }
+  },
+  "failure": "all four pillar cards fit in the first 900px viewport"
+}

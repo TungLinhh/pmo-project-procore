@@ -1,0 +1,63 @@
+{
+  "status": "PASS",
+  "apiFailures": [],
+  "pageErrors": [],
+  "writesOnLoad": [],
+  "screenshots": [
+    "artifacts/ui/v2-after/dashboard/dashboard-vi-1440x900.png",
+    "artifacts/ui/v2-after/dashboard/dashboard-en-1440x900.png",
+    "artifacts/ui/v2-after/dashboard/dashboard-en-390x844.png",
+    "artifacts/ui/v2-after/dashboard/dashboard-vi-390x844.png"
+  ],
+  "observations": {
+    "desktop": {
+      "order": [
+        "dashboard-status-strip",
+        "dashboard-pillars",
+        "dashboard-priority",
+        "dashboard-progress",
+        "dashboard-weekly",
+        "dashboard-history-grid"
+      ],
+      "pillarCount": 4,
+      "pillarBounds": [
+        {
+          "top": 233.890625,
+          "bottom": 512.296875,
+          "visible": true
+        },
+        {
+          "top": 233.890625,
+          "bottom": 512.296875,
+          "visible": true
+        },
+        {
+          "top": 524.296875,
+          "bottom": 802.703125,
+          "visible": true
+        },
+        {
+          "top": 524.296875,
+          "bottom": 802.703125,
+          "visible": true
+        }
+      ],
+      "duplicateDigestTitles": 1,
+      "attentionBeforePillars": false,
+      "columns": 2,
+      "secondaryCounts": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "mobileDrawerClosed": {
+      "className": "shell-sidebar",
+      "transform": "matrix(1, 0, 0, 1, -280, 0)",
+      "boxLeft": -280,
+      "backdropVisible": false
+    },
+    "mobileOverflow": false
+  }
+}

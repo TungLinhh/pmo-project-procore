@@ -163,7 +163,21 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules,detai
     if(!input?.department_id)missing.push('department');
     return {schedule_item_id:r.id,work_item_id:r.work_item_id || null,name:r.name_vi,missing};
   }).filter(r=>r.missing.length);
+  const countBy = (rows, key) => Object.entries(rows.reduce((counts,row) => {
+    const status=String(row[key] || 'UNKNOWN').toUpperCase();
+    counts[status]=(counts[status] || 0)+1;
+    return counts;
+  },{})).map(([status,count])=>({status,count})).sort((a,b)=>a.status.localeCompare(b.status));
+  const projectMetric = key => project.metrics.find(metric=>metric.key===key)?.value ?? null;
+  const materialTotal=data.materials.length;
+  const arrived=projectMetric('materials_arrived'), overdue=projectMetric('materials_overdue'), unknown=projectMetric('materials_arrival_unknown');
+  const waiting=arrived!=null&&overdue!=null&&unknown!=null&&arrived+overdue+unknown<=materialTotal
+    ? materialTotal-arrived-overdue-unknown : null;
   return {pillars:PILLARS,formula_version:FORMULA_VERSION,as_of:asOf,since:sinceDate,project,departments,activities,manual_norm_url:normalRef,
+    dashboard:{
+      shop:{available:visibleModules.includes('shop'),total:data.shops.length,statuses:countBy(data.shops,'status')},
+      materials:{available:visibleModules.includes('material'),total:materialTotal,arrived,overdue,unknown,waiting},
+    },
     data_quality:{dataset_scope:policy.dataset_scope || 'UNKNOWN',dataset_note:policy.dataset_note || 'Coverage has not been certified as full client data',activities:quality,
       manpower_reconciliation:{...reconcile,dataset_scope:policy.dataset_scope || 'UNKNOWN'},calendar_available:!!knownCalendar,unallocated_financial_records:data.payments.length,
       missing_department_records:{shop_drawings:data.shops.filter(r=>!deptForWork(r.work_item_id)).length,materials:data.materials.filter(r=>!deptForWork(r.work_item_id)).length}}};

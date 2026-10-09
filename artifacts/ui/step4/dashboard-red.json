@@ -1,0 +1,51 @@
+{
+  "status": "FAIL",
+  "apiFailures": [],
+  "pageErrors": [],
+  "writesOnLoad": [],
+  "screenshots": [
+    "artifacts/ui/v2-before/dashboard/dashboard-vi-1440x900.png",
+    "artifacts/ui/v2-before/dashboard/dashboard-vi-390x844.png"
+  ],
+  "observations": {
+    "desktop": {
+      "order": [
+        "dashboard-priority",
+        "kpi-grid",
+        "section",
+        "",
+        "",
+        "executive-digest",
+        "executive-timeline",
+        ""
+      ],
+      "pillarCount": 4,
+      "pillarBounds": [
+        {
+          "top": 587.640625,
+          "bottom": 721.390625,
+          "visible": true
+        },
+        {
+          "top": 587.640625,
+          "bottom": 721.390625,
+          "visible": true
+        },
+        {
+          "top": 587.640625,
+          "bottom": 721.390625,
+          "visible": true
+        },
+        {
+          "top": 587.640625,
+          "bottom": 721.390625,
+          "visible": true
+        }
+      ],
+      "duplicateDigestTitles": 2,
+      "attentionBeforePillars": true
+    },
+    "mobileOverflow": false
+  },
+  "failure": "the four pillar cards must come before the attention queue\n\ntrue !== false\n"
+}
