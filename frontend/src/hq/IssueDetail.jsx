@@ -7,6 +7,20 @@ import { ICON } from '../icons.jsx';
 import { toast } from '../components/Toast.jsx';
 import { relativeTimeVi } from '../utils/datetime.js';
 import { t, th, useLang } from '../i18n/index.js';
+import DataState from '../components/PageState.jsx';
+
+const DETAIL_STATUS_KEY = {
+  OPEN: 'g.open', ACK: 'g.ack', IN_PROGRESS: 'g.in_progress',
+  RESOLVED: 'g.resolved', CLOSED: 'g.closed',
+};
+const DETAIL_STATUS_TONE = {
+  OPEN: 'WARNING', ACK: 'WARNING', IN_PROGRESS: 'WARNING',
+  RESOLVED: 'ON_TRACK', CLOSED: 'ON_TRACK',
+};
+const DETAIL_SEVERITY_KEY = {
+  CRITICAL: 'g.critical', HIGH: 'g.sev_high', MEDIUM: 'g.sev_medium', LOW: 'g.sev_low',
+};
+const DETAIL_SEVERITY_TONE = { CRITICAL: 'CRITICAL', HIGH: 'CRITICAL', MEDIUM: 'WARNING', LOW: 'NO_DATA' };
 
 const SEV_COLORS = {
   CRITICAL: { bg: 'var(--c-critical-bg)', fg: 'var(--c-critical)' },
@@ -114,16 +128,31 @@ export default function IssueDetail() {
   }
 
   if (loading) return <div className="empty">{t('g.loading')}</div>;
-  if (!issue) return <div className="empty">Issue #{itemId} không tồn tại</div>;
+  // T27: bản ghi thiếu → DataState bản địa + quay lại, KHÔNG nút ghi/tải nào.
+  if (!issue) return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1>{t('issdetail.h1')}</h1>
+        </div>
+        <div className="page-header-right">
+          <button className="btn btn-secondary" onClick={() => nav('/hq/issues')}>{t('id.btn_back_to_list')}</button>
+        </div>
+      </div>
+      <DataState kind="error" reason={`${t('id.err_not_found')} #${itemId}`} retry={load} />
+    </div>
+  );
 
   const sev = SEV_COLORS[issue.severity] || SEV_COLORS.MEDIUM;
   const stat = STATUS_COLORS[issue.status] || STATUS_COLORS.OPEN;
+  const ownerName = recipients.find((u) => String(u.id) === String(issue.owner_user_id))?.name || null;
 
   return (
     <div className="issue-detail-page">
       <div className="page-header">
-        <div>
-          <h1>{issue.title}</h1>
+        <div style={{ minWidth: 0 }}>
+          {/* T27: tiêu đề dài wrap + tooltip, không tràn 390px */}
+          <h1 title={issue.title} style={{ overflowWrap: 'anywhere' }}>{issue.title}</h1>
           <div className="meta">{t('id.issue_meta', { id: issue.id, category: issue.category, when: relativeTimeVi(issue.created_at) })}</div>
         </div>
         <div className="page-header-right">
@@ -132,11 +161,12 @@ export default function IssueDetail() {
       </div>
 
       <div className="meta-row">
-        <span className="badge" style={{ background: sev.bg, color: sev.fg }}>{issue.severity}</span>
-        <span className="badge" style={{ background: stat.bg, color: stat.fg }}>{issue.status}</span>
-        <span className="stat">Source: <code>{issue.source_resource || '—'}{issue.source_id ? `:${issue.source_id}` : ''}</code></span>
-        <span className="stat">Project: <code>{issue.project_id}</code></span>
-        {issue.due_date && <span className="stat">Due: <strong>{issue.due_date}</strong></span>}
+        <span className="badge" style={{ background: sev.bg, color: sev.fg }}>{t(DETAIL_SEVERITY_KEY[issue.severity] || 'g.sev_medium')}</span>
+        <span className="badge" style={{ background: stat.bg, color: stat.fg }}>{t(DETAIL_STATUS_KEY[issue.status] || 'g.status')}</span>
+        <span className="stat">{t('iss.owner')}: <code>{ownerName || t('iss.unassigned')}</code></span>
+        <span className="stat">{t('id.lbl_source')}: <code>{issue.source_resource || '—'}{issue.source_id ? `:${issue.source_id}` : ''}</code></span>
+        <span className="stat">{t('id.lbl_project')}: <code>{issue.project_id}</code></span>
+        {issue.due_date && <span className="stat">{t('id.lbl_due')}: <strong>{issue.due_date}</strong></span>}
       </div>
 
       {issue.body && (

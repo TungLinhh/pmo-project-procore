@@ -1451,6 +1451,10 @@ export default {
   'id.empty_audit': 'No audit events for this issue yet',
   'id.toast_sent': 'Directive sent and audited',
   'id.err_generic': 'Failed: ',
+  'id.err_not_found': 'Issue not found',
+  'id.lbl_source': 'Source',
+  'id.lbl_project': 'Project',
+  'id.lbl_due': 'Due',
   // Trích tự động từ frontend/src/hq/BimViewer.jsx
   'bv.h1': '3D model viewer',
   'bv.btn_download': 'Download the source .ifc',

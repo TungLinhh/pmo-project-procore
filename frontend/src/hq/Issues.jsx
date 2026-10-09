@@ -1,6 +1,6 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { projects, issues as issuesApi, request, preferDemoProject } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { toast } from '../components/Toast.jsx';
@@ -36,8 +36,18 @@ const issueAge = (value) => {
 export default function Issues() {
   useLang();
   const [selectedProject, setSelectedProject] = useProjectSelection();
-  const [filter, setFilter] = useState({ severity: '', status: '', category: '', owner_user_id: '', min_age_days: '' });
-  const [search, setSearch] = useState('');
+  // T27: filter/page/focus qua URL — back từ detail giữ nguyên (không reset).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusId = searchParams.get('focus') || '';
+  const focusRef = useRef(null);
+  const [filter, setFilter] = useState(() => ({
+    severity: searchParams.get('severity') || '',
+    status: searchParams.get('status') || '',
+    category: searchParams.get('category') || '',
+    owner_user_id: searchParams.get('owner') || '',
+    min_age_days: searchParams.get('age') || '',
+  }));
+  const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(null);
   const page = useServerPage(total);
@@ -87,7 +97,28 @@ export default function Issues() {
   const changeFilter = (key, value) => {
     setFilter((previous) => ({ ...previous, [key]: value }));
     page.setPage(1);
+    updateRoute({ [key === 'owner_user_id' ? 'owner' : key === 'min_age_days' ? 'age' : key]: value, page: '' });
   };
+  const changeSearch = (value) => {
+    setSearch(value);
+    page.setPage(1);
+    updateRoute({ q: value, page: '' });
+  };
+  const updateRoute = (changes) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value == null || value === '') next.delete(key);
+      else next.set(key, String(value));
+    }
+    setSearchParams(next);
+  };
+  const urlPage = Math.max(1, Number.parseInt(searchParams.get('page'), 10) || 1);
+  useEffect(() => { if (urlPage !== page.page) page.setPage(urlPage); }, [urlPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (focusId && focusRef.current) {
+      try { focusRef.current.scrollIntoView({ block: 'nearest' }); } catch {}
+    }
+  }, [focusId, items]);
   const retry = () => setReloadTick((n) => n + 1);
   const kpis = summary ? [
     ['total', 'g.total', summary.total],
@@ -130,7 +161,7 @@ export default function Issues() {
         {[3, 7, 14, 30, 90].map((days) => <option key={days} value={days}>{t('iss.age_threshold', { days: formatApiNumber(days) })}</option>)}
       </select>
       <label htmlFor="issue-search">{t('data.search')}</label>
-      <input id="issue-search" data-testid="issue-search" placeholder={t('g.ph_search')} value={search} onChange={(event) => { setSearch(event.target.value); page.setPage(1); }} />
+      <input id="issue-search" data-testid="issue-search" placeholder={t('g.ph_search')} value={search} onChange={(event) => changeSearch(event.target.value)} />
     </div>
 
     {error && <DataState kind="error" reason={error.message || t('iss.err_load')} requestId={error.requestId} retry={retry} />}
@@ -146,10 +177,11 @@ export default function Issues() {
             const severity = String(issue.severity || '').toUpperCase();
             const status = String(issue.status || '').toUpperCase();
             const age = issueAge(issue.created_at);
-            return <tr key={issue.id} className={`issue-row ${severity === 'CRITICAL' ? 'critical' : severity === 'HIGH' ? 'exception' : ''}`}>
-              <td><Link to={`/hq/issues/item?item=${issue.id}`}><code>#{formatApiNumber(issue.id)}</code></Link></td>
+            const focused = focusId !== '' && String(issue.id) === String(focusId);
+            return <tr key={issue.id} ref={focused ? focusRef : null} data-focus={focused ? issue.id : undefined} style={focused ? { outline: '2px solid var(--c-primary)' } : undefined} className={`issue-row ${severity === 'CRITICAL' ? 'critical' : severity === 'HIGH' ? 'exception' : ''}`}>
+              <td><Link to={`/hq/issues/item?item=${issue.id}&focus=${issue.id}`}><code>#{formatApiNumber(issue.id)}</code></Link></td>
               <td><StatusBadge label={t(SEVERITY_KEY[severity] || 'g.sev_medium')} status={SEVERITY_TONE[severity] || 'NO_DATA'} /></td>
-              <td className="incident-title" title={issue.title}><Link to={`/hq/issues/item?item=${issue.id}`}><EntitySafeText>{issue.title}</EntitySafeText></Link></td>
+              <td className="incident-title" title={issue.title}><Link to={`/hq/issues/item?item=${issue.id}&focus=${issue.id}`}><EntitySafeText>{issue.title}</EntitySafeText></Link></td>
               <td><span className="badge">{t(`g.${String(issue.category || '').toLowerCase()}`)}</span></td>
               <td>{issue.owner_name || t('iss.unassigned')}</td>
               <td className="num">{age == null ? t('g.no_data') : formatApiDuration(age, 'days')}</td>
@@ -158,7 +190,7 @@ export default function Issues() {
             </tr>;
           })}</tbody>
         </table>
-        <TablePagination page={page.page} pageCount={page.pageCount} total={page.total} pageSize={page.pageSize} onPageChange={page.setPage} onPageSizeChange={page.changePageSize} unitKey="unit.issue" />
+        <TablePagination page={page.page} pageCount={page.pageCount} total={page.total} pageSize={page.pageSize} onPageChange={(next) => { page.setPage(next); updateRoute({ page: next }); }} onPageSizeChange={page.changePageSize} unitKey="unit.issue" />
       </div>
     </div>}
 

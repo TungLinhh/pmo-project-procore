@@ -1452,6 +1452,10 @@ export default {
   'id.empty_audit': 'Chưa có audit event nào cho issue này',
   'id.toast_sent': 'Đã gửi chỉ thị và ghi audit',
   'id.err_generic': 'Lỗi: ',
+  'id.err_not_found': 'Sự cố không tồn tại',
+  'id.lbl_source': 'Nguồn',
+  'id.lbl_project': 'Dự án',
+  'id.lbl_due': 'Hạn',
   // Trích tự động từ frontend/src/hq/BimViewer.jsx
   'bv.h1': 'Xem mô hình 3D',
   'bv.btn_download': 'Tải file .ifc gốc',
