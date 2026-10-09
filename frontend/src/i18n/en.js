@@ -17,6 +17,8 @@ export default {
   "metrics.source.USER_ENTERED": "Entered by a user",
   "metrics.source.ASSUMED": "Assumed",
   "metrics.source.DEMO": "Demo data",
+  "metrics.source.UNKNOWN": "Unknown source",
+  "metrics.source_unknown_detail": "Source undetermined — not inferred; inspect the record.",
   "metrics.source_detail": "Open details to review the evidence and reason.",
   "metrics.unit.items": "items",
   "datetime.days": "days",

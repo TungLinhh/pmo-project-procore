@@ -17,6 +17,8 @@ export default {
   "metrics.source.USER_ENTERED": "Người dùng nhập",
   "metrics.source.ASSUMED": "Giả định",
   "metrics.source.DEMO": "Dữ liệu demo",
+  "metrics.source.UNKNOWN": "Chưa rõ nguồn",
+  "metrics.source_unknown_detail": "Nguồn chưa xác định — không suy đoán, xem chi tiết bản ghi.",
   "metrics.source_detail": "Mở chi tiết để xem căn cứ và lý do.",
   "metrics.unit.items": "mục",
   "datetime.days": "ngày",
