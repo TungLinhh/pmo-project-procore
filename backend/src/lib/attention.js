@@ -27,7 +27,9 @@ const GROUPS = {
   shop: {
     title: 'Shop chờ duyệt quá 3 ngày', href: (pid) => `/hq/shop?project=${pid}`, highAfter: 7,
     from: 'shop_drawings d', due: 'COALESCE(d.actual_submit_date, d.planned_submit_date)',
-    where: "d.project_id = ? AND d.approval_date IS NULL AND COALESCE(d.actual_submit_date, d.planned_submit_date) < CURRENT_DATE - INTERVAL '3 days'",
+    // T11: hàng chờ duyệt = official SUBMITTED/REVIEW (không suy từ ngày legacy;
+    // DRAFT dù có approval_date cũ và REJECTED đều ngoài). Null dates → ngoài.
+    where: "d.project_id = ? AND d.status IN ('SUBMITTED','REVIEW') AND COALESCE(d.actual_submit_date, d.planned_submit_date) < CURRENT_DATE - INTERVAL '3 days'",
     search: "CAST(d.id AS TEXT) || ' ' || COALESCE(d.drawing_code, '') || ' ' || COALESCE(d.name_vi, '') || ' ' || COALESCE(d.name_en, '')",
     select: 'd.id, d.drawing_code AS code, COALESCE(d.name_vi, d.name_en, d.drawing_code) AS label, COALESCE(d.actual_submit_date, d.planned_submit_date) AS due_date',
     order: 'COALESCE(d.actual_submit_date, d.planned_submit_date), d.id',

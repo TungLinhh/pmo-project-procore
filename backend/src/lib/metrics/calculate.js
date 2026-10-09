@@ -1,3 +1,4 @@
+import { classifyShopDrawing } from '../shop-presentation.js';
 import {pillarReadiness} from './pillar-readiness.js';
 import { computeCpm } from '../cpm.js';
 import { reconciliationReport } from '../manpower-units.js';
@@ -122,8 +123,13 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules,detai
     for(const sev of ['HIGH','MEDIUM','LOW','CRITICAL'])add(`issues_${sev.toLowerCase()}`,allowed('issue')?open.filter(r=>r.severity.toUpperCase()===sev).length:null,{sources:issueSources});
     add('issue_age_max_days',allowed('issue') && open.length?Math.max(...open.map(r=>daysBetween(dateText(r.created_at),asDate))):null,{unit:'calendar-days',sources:issueSources,reason:open.length?'Oldest open issue since created date':'No open issue age denominator'});
     for(const [name,min,max] of [['0_7',0,7],['8_30',8,30],['over_30',31,Infinity]])add(`issues_age_${name}`,allowed('issue')?open.filter(r=>{const age=daysBetween(dateText(r.created_at),asDate);return age>=min&&age<=max;}).length:null,{sources:issueSources});
-    const shops=data.shops.filter(inScope), shopBacklog=shops.filter(r=>['SUBMITTED','REVIEW','REJECTED'].includes(r.status) && !r.approval_date);
-    add('shop_approval_backlog',allowed('shop')?shopBacklog.length:null,{pillar:'shop_drawings',sources:[anchor,...shopBacklog.map(r=>ref('shop_drawing',r.id,projectId))]});
+    const shops=data.shops.filter(inScope);
+    // T11/Q1: backlog = official SUBMITTED/REVIEW (derived, conflict ghi reason).
+    // approval_date legacy không backfill APPROVED; REJECTED không pending.
+    const shopClasses=new Map(shops.map(r=>[r.id,classifyShopDrawing(r,asDate)]));
+    const shopBacklog=shops.filter(r=>shopClasses.get(r.id).derived.reviewPending);
+    const shopConflicts=shops.filter(r=>shopClasses.get(r.id).conflict);
+    add('shop_approval_backlog',allowed('shop')?shopBacklog.length:null,{pillar:'shop_drawings',provenance:'DERIVED',reason:`Official SUBMITTED/REVIEW without decision; legacy approval_date never backfills APPROVED${shopConflicts.length?`; ${shopConflicts.length} legacy conflict(s) shown separately`:''}`,sources:[anchor,...shopBacklog.map(r=>ref('shop_drawing',r.id,projectId))]});
     const materials=data.materials.filter(inScope), materialSources=[anchor,...materials.map(r=>ref('material',r.id,projectId))];
     const readiness=pillarReadiness({shops,materials,asDate});
     add('shop_backlog_max_age_days',allowed('shop')?readiness.shop_max_age_days:null,{pillar:'shop_drawings',unit:'days',sources:[anchor,...shopBacklog.map(r=>ref('shop_drawing',r.id,projectId))],reason:readiness.shop_reason});
