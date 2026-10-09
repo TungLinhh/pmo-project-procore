@@ -1,6 +1,6 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { useEffect, useState } from 'react';
-import { projects, qa, preferDemoProject } from '../api/index.js';
+import { projects, qa, getUser, preferDemoProject } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
 import { usePagination } from '../hooks/usePagination.js';
@@ -24,6 +24,12 @@ export default function QaInspections() {
   const [busy, setBusy] = useState(null);
   const [form, setForm] = useState({ code: '', title_vi: '', inspector: '', note: '', zone_id: '', inspected_at: '' });
   const [zones, setZones] = useState([]);
+  // T30: lọc client trên tập full (server không có filter) — zone/status/date/search.
+  const [filter, setFilter] = useState({ zone: '', status: '', date: '', search: '' });
+  // T30: nút ghi theo đúng matrix issue.write (admin/pm/site/technical + member
+  // do backend chặn); các vai khác chỉ đọc — backend vẫn 403 crafted request.
+  const meRole = String((getUser() || {}).role || '').toUpperCase();
+  const canWrite = ['ADMIN', 'PM', 'SITE', 'TECHNICAL'].includes(meRole);
 
   useEffect(() => {
     projects.list().then((list) => setProjectId((current) => current || preferDemoProject(list))).catch((e) => toast.error(e.message));
@@ -37,7 +43,9 @@ export default function QaInspections() {
   useEffect(() => {
     if (!projectId) return;
     setLoading(true);
-    qa.listPage(projectId)
+    // T30: lấy full (≤500) để 4 KPI đúng toàn bộ, không page.length; cắt client
+    // bên dưới + cảnh báo truncated khi vượt. Không tự backfill gì thêm.
+    qa.listPage(projectId, { limit: 500 })
       .then(({ rows, total }) => { setItems(rows); setServerTotal(total); })
       .catch((e) => { setItems([]); setServerTotal(null); toast.error(t('qa.err_load') + e.message); })
       .finally(() => setLoading(false));
@@ -77,9 +85,21 @@ export default function QaInspections() {
 
   const counts = Object.fromEntries(Object.keys(statusMeta()).map((key) => [key, items.filter((row) => row.status === key).length]));
 
-  // Thống kê phía trên tính từ `items`, nên bảng phải cắt ở trình duyệt — nếu chỉ
-  // tải một trung thì thống kê sẽ chỉ phản ánh trang đó.
-  const page = usePagination(items);
+  // T30: lọc client trên tập full đã tải (server chưa có filter).
+  const filtered = items.filter((row) => {
+    if (filter.zone && String(row.zone_id || '') !== String(filter.zone)) return false;
+    if (filter.status && row.status !== filter.status) return false;
+    if (filter.date && String(row.inspected_at || '').slice(0, 10) !== filter.date) return false;
+    if (filter.search) {
+      const q = filter.search.trim().toLowerCase();
+      if (q && ![row.code, row.title_vi, row.inspector].filter(Boolean).join(' ').toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+
+  // Thống kê phía trên tính từ tập full (toàn bộ, qua mọi trang); bảng cắt ở
+  // trình duyệt bên dưới theo filter; vượt 500 thì cảnh báo truncated.
+  const page = usePagination(filtered);
   const truncated = serverTotal != null && serverTotal > items.length;
 
   return (
@@ -87,13 +107,28 @@ export default function QaInspections() {
       <div className="page-header">
         <div><h1>{t('qa.h1')}</h1><div className="meta">{t('qa.subtitle')}</div></div>
       </div>
-      <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+      <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }} data-testid="qa-kpis">
         <div className="kpi-card"><div className="label">{t('qa.lbl_total')}</div><div className="value">{items.length}</div></div>
         <div className="kpi-card watch"><div className="label">{t('qa.st_open')}</div><div className="value">{counts.OPEN || 0}</div></div>
         <div className="kpi-card critical"><div className="label">{t('qa.st_fail')}</div><div className="value">{counts.FAILED || 0}</div></div>
         <div className="kpi-card on-track"><div className="label">{t('qa.st_pass')}</div><div className="value">{counts.PASSED || 0}</div></div>
       </div>
-      <form className="section" onSubmit={create}>
+      <div className="section">
+        <div className="section-title">{t('qa.btn_create')}</div>
+        <div className="filter-bar" data-testid="qa-filters">
+          <label>{th('Khu vực')}<select data-testid="qa-zone-filter" value={filter.zone} onChange={(e) => setFilter({ ...filter, zone: e.target.value })} style={{ maxWidth: 160 }}>
+            <option value="">{t('g.all')}</option>
+            {zones.map((z) => <option key={z.id} value={z.id}>{z.code}</option>)}
+          </select></label>
+          <label>{t('g.status')}<select data-testid="qa-status-filter" value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value })}>
+            <option value="">{t('g.all')}</option>
+            {Object.keys(statusMeta()).map((s) => <option key={s} value={s}>{t(statusMeta()[s].label)}</option>)}
+          </select></label>
+          <label>{th('Ngày')}<input data-testid="qa-date-filter" type="date" value={filter.date} onChange={(e) => setFilter({ ...filter, date: e.target.value })} /></label>
+          <input data-testid="qa-search" placeholder={t('g.ph_search')} value={filter.search} onChange={(e) => setFilter({ ...filter, search: e.target.value })} style={{ flex: 1, minWidth: 140 }} />
+        </div>
+      </div>
+      {canWrite && <form className="section" data-testid="qa-create-form" onSubmit={create}>
         <div className="section-title">{t('qa.btn_create')}</div>
         <div className="filter-bar">
           <input placeholder={t('qa.lbl_code')} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
@@ -107,7 +142,7 @@ export default function QaInspections() {
           <input placeholder={t('qa.lbl_note')} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} style={{ flex: 1 }} />
           <button className="btn" disabled={busy === 'create'}><ICON.plus size={13} />{busy === 'create' ? t('qa.busy_saving') : t('qa.btn_add')}</button>
         </div>
-      </form>
+      </form>}
       <div className="data-table"><div className="data-table-body"><table>
         <thead><tr><th>{th("Mã")}</th><th>{th("Hạng mục")}</th><th>{th("Khu vực")}</th><th>{th("Người kiểm tra")}</th><th>{th("Ngày")}</th><th>{th("Trạng thái")}</th><th>{th("Thao tác")}</th></tr></thead>
         <tbody>
@@ -119,13 +154,13 @@ export default function QaInspections() {
               <td>{row.inspector || '—'}</td><td>{String(row.inspected_at || '').slice(0, 10) || '—'}</td>
               <td><span className={`badge ${status.cls}`}>{status.label}</span></td>
               <td><div style={{ display: 'flex', gap: 6 }}>
-                {row.status !== 'PASSED' && <button className="btn btn-sm" disabled={busy === row.id} onClick={() => transition(row, 'PASSED')}>{t('qa.st_pass')}</button>}
-                {row.status !== 'FAILED' && <button className="btn btn-secondary" disabled={busy === row.id} onClick={() => transition(row, 'FAILED')}>{t('qa.st_fail')}</button>}
-                {row.status !== 'OPEN' && <button className="btn btn-secondary" disabled={busy === row.id} onClick={() => transition(row, 'OPEN')}>{t('qa.btn_reopen')}</button>}
+                {canWrite && row.status !== 'PASSED' && <button className="btn btn-sm" data-testid="qa-pass" disabled={busy === row.id} onClick={() => transition(row, 'PASSED')}>{t('qa.st_pass')}</button>}
+                {canWrite && row.status !== 'FAILED' && <button className="btn btn-secondary" data-testid="qa-fail" disabled={busy === row.id} onClick={() => transition(row, 'FAILED')}>{t('qa.st_fail')}</button>}
+                {canWrite && row.status !== 'OPEN' && <button className="btn btn-secondary" data-testid="qa-reopen" disabled={busy === row.id} onClick={() => transition(row, 'OPEN')}>{t('qa.btn_reopen')}</button>}
               </div></td>
             </tr>;
           })}
-          {!loading && !items.length && <tr><td colSpan={7} className="empty">{t('qa.empty')}</td></tr>}
+          {!loading && !filtered.length && <tr><td colSpan={7} className="empty">{t('qa.empty')}</td></tr>}
         </tbody>
       </table>
       {truncated && (
