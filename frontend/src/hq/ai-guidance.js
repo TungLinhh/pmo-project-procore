@@ -72,6 +72,17 @@ export function askTips() {
   ];
 }
 
+// --- 3 chips hỏi ngay B2 (dùng chung với dashboard) ----------------------------
+// Nhãn tái dùng keys dashboard.ask_* (VI/EN đủ); text giữ tiếng Việt vì đó là
+// thứ gửi vào hệ thống (quy ước file này: câu hỏi mẫu không dịch).
+export function askNowChips() {
+  return [
+    { label: t('dashboard.ask_attention_first'), text: 'Việc nào cần xử lý trước?' },
+    { label: t('dashboard.ask_pillar_behind'), text: 'Trụ cột nào đang chậm?' },
+    { label: t('dashboard.ask_adjust_options'), text: 'Có phương án điều chỉnh nào?' },
+  ];
+}
+
 // --- Mẫu và quy tắc cho tab Cập nhật tiến độ -------------------------------
 export function progressSamples() {
   return [

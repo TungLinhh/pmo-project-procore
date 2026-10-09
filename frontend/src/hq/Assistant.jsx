@@ -12,7 +12,7 @@ import { t, useLang, getLang } from '../i18n/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { AiGuide, SampleChips, GuideTips, GuideRules, ParsePreview } from '../components/AiGuide.jsx';
 import {
-  parseProgressPreview,
+  parseProgressPreview, askNowChips,
   progressSamples, progressRules, progressTips, draftTips,
 } from './ai-guidance.js';
 import PageShell from '../components/PageShell.jsx';
@@ -295,6 +295,14 @@ function AssistantWorkspace({ projectId, setProjectId }) {
             <button data-testid="ai-ask" className="btn assistant-ask-button" onClick={ask} disabled={busy || !question.trim() || !projectId}>
               <ICON.search size={13} />{busy ? t('ai.busy_thinking') : t('ai.btn_ask')}
             </button>
+            {/* T49/B2: 3 chips hỏi ngay — bấm là hỏi luôn (một lần thực thi). */}
+            <div className="assistant-ask-now" data-testid="assistant-ask-now">
+              {askNowChips().map((chip) => (
+                <button key={chip.text} type="button" className="ai-guide-chip" data-testid="assistant-ask-now-chip"
+                  title={chip.text} aria-label={chip.label} disabled={busy || !projectId}
+                  onClick={() => { setQuestion(chip.text); ask(chip.text); }}>{chip.label}</button>
+              ))}
+            </div>
             {!projectId && <p className="meta assistant-project-hint" role="status">{t('aiguide.pick_project')}</p>}
           </section>
 
