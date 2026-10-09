@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from '../lib/auth.js';
 import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { checkProjectAccess, requireResourceProject } from '../lib/project-access.js';
 import { getDb } from '../db/index.js';
+import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
 
@@ -13,6 +14,86 @@ const router = Router({ mergeParams: true });
 router.use(requireAuth);
 router.use('/:id', requireResourceProject({ table: 'materials' }));
 router.use(permissionMiddleware);
+
+// T33: list + summary server (search/filter/sort/page, whitelist). Không cap
+// client — tổng khớp đúng bộ lọc. Trạng thái phân phối theo procurement_status
+// (không theo từ đầu tên).
+const MAT_SORTABLE = new Set(['id', 'material_code', 'procurement_status', 'progress_pct', 'expected_delivery_at', 'delivered_at']);
+function matScope(query) {
+  const { project_id, status, search, zone } = query;
+  const where = ['m.project_id = $1'];
+  const params = [project_id];
+  let i = 2;
+  if (status) { where.push(`m.procurement_status = $${i++}`); params.push(status); }
+  if (search) {
+    where.push(`(m.material_code ILIKE $${i} OR m.name_vi ILIKE $${i} OR m.name_en ILIKE $${i})`);
+    params.push(`%${search}%`); i++;
+  }
+  if (zone) { where.push(`(z.code = $${i} OR CAST(m.zone_id AS TEXT) = $${i})`); params.push(zone); i++; }
+  let order = 'm.id DESC';
+  if (query.sort) {
+    const [field, dir] = String(query.sort).split(':');
+    if (MAT_SORTABLE.has(field)) order = `m.${field} ${dir === 'asc' ? 'ASC' : 'DESC'}`;
+  }
+  return { where: where.join(' AND '), params, order };
+}
+router.get('/', async (req, res) => {
+  try {
+    const db = getDb();
+    if (!req.query.project_id) return res.status(400).json({ error: 'project_id required' });
+    if (!(await checkProjectAccess(req.user, Number(req.query.project_id)))) return res.status(404).json({ error: 'Project not found' });
+    const { limit, offset } = readPage(req.query, { defaultLimit: 25, maxLimit: 500 });
+    const { where, params, order } = matScope(req.query);
+    const rows = await db.prepare(
+      `SELECT m.*, z.code AS zone_code FROM materials m
+       LEFT JOIN zones z ON z.id = m.zone_id
+       WHERE ${where} ORDER BY ${order} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`
+    ).allAsync(...params, limit, offset);
+    const [{ total }] = await db.prepare(
+      `SELECT count(*)::int AS total FROM materials m
+       LEFT JOIN zones z ON z.id = m.zone_id WHERE ${where}`
+    ).allAsync(...params);
+    withTotal(res, total);
+    res.json(rows);
+  } catch (e) {
+    res.status(e.status || 500).json(errorBody(e));
+  }
+});
+router.get('/summary', async (req, res) => {
+  try {
+    const db = getDb();
+    if (!req.query.project_id) return res.status(400).json({ error: 'project_id required' });
+    if (!(await checkProjectAccess(req.user, Number(req.query.project_id)))) return res.status(404).json({ error: 'Project not found' });
+    const { where, params } = matScope(req.query);
+    const one = async (extra) => ((await db.prepare(
+      `SELECT count(*)::int AS n FROM materials m
+       LEFT JOIN zones z ON z.id = m.zone_id WHERE ${where} AND (${extra})`
+    ).allAsync(...params))[0]?.n || 0);
+    const total = ((await db.prepare(
+      `SELECT count(*)::int AS n FROM materials m
+       LEFT JOIN zones z ON z.id = m.zone_id WHERE ${where}`
+    ).allAsync(...params))[0]?.n || 0);
+    const byStatus = await db.prepare(
+      `SELECT m.procurement_status AS status, count(*)::int AS n FROM materials m
+       LEFT JOIN zones z ON z.id = m.zone_id WHERE ${where} GROUP BY m.procurement_status ORDER BY n DESC`
+    ).allAsync(...params);
+    const unknownProgress = await one('m.progress_pct IS NULL');
+    res.json({
+      project_id: Number(req.query.project_id),
+      filters: { status: req.query.status || null, search: req.query.search || null, zone: req.query.zone || null },
+      total,
+      delivered: await one("m.procurement_status IN ('DELIVERED','ACCEPTED')"),
+      await_acceptance: await one("m.procurement_status = 'DELIVERED'"),
+      late: await one('m.expected_delivery_at < CURRENT_DATE AND m.delivered_at IS NULL AND m.expected_delivery_at IS NOT NULL'),
+      missing_dates: await one('m.expected_delivery_at IS NULL AND m.delivered_at IS NULL'),
+      unknown_progress: unknownProgress,
+      unknown_progress_reason: unknownProgress > 0 ? `${unknownProgress} row(s) without progress_pct: unknown, never counted as 0` : null,
+      by_status: byStatus,
+    });
+  } catch (e) {
+    res.status(e.status || 500).json(errorBody(e));
+  }
+});
 
 const PROCUREMENT_TRANSITIONS = {
   REQUESTED: ['MSB_PREPARING', 'MSB_APPROVED'],

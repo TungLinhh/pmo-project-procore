@@ -1,13 +1,13 @@
 import LoadFailure from '../components/LoadFailure.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
-// Material list page (Mục 6.3) — submittal workflow: DRAFT → SUBMITTED → APPROVED/REJECTED (+SLA).
+// Material list page (Mục 6.3) — T33: server search/filter/sort/page + summary.
+import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
-import { projects, materials, getUser, preferDemoProject } from '../api/index.js';
+import { projects, materials, getUser, preferDemoProject, request, requestPage } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import PieChart from '../components/PieChart.jsx';
-import PieTooltip from '../components/PieTooltip.jsx';
-import { toast } from '../components/Toast.jsx';
 import TablePagination from '../components/TablePagination.jsx';
+import { toast } from '../components/Toast.jsx';
 import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
 
@@ -27,22 +27,29 @@ function lifecycleLabel(status) {
   }[status];
 }
 
+const PAGE_SIZE = 20;
+const STATUSES = ['REQUESTED', 'MSB_PREPARING', 'MSB_APPROVED', 'PO_ISSUED', 'PRODUCTION', 'IN_TRANSIT', 'DELIVERED', 'ACCEPTED'];
+
 export default function Materials() {
   useLang(); // re-render table headers on VI/EN toggle
   const [, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
   const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [zoneOptions, setZoneOptions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [zone, setZone] = useState('');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-  const [hovered, setHovered] = useState(null);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [showAddModal, setShowAddModal] = useState(false);
   const [addForm, setAddForm] = useState({ material_code: '', name_vi: '', name_en: '', zone_id: '', progress_pct: 0 });
   const [addBusy, setAddBusy] = useState(false);
+  // T09: modal nhập PO/nghiệm thu tay (blank + validation + Hủy không POST).
   const [advanceTarget, setAdvanceTarget] = useState(null);
   const [advForm, setAdvForm] = useState({ po_number: '', expected_delivery_at: '', acceptance_result: '', evidence: '' });
   const [advBusy, setAdvBusy] = useState(false);
@@ -56,39 +63,32 @@ export default function Materials() {
       if (!selectedProject) setSelectedProject(preferDemoProject(list));
     }).catch(e => setLoadError(e.message));
   }, [reloadTick]);
+  useEffect(() => { setPage(1); }, [selectedProject, search, statusFilter, zone]);
 
   useEffect(() => {
     if (!selectedProject) return;
     let live = true;
     setLoading(true); setLoadError('');
-    materials.list(selectedProject, 500)
-      .then((rows) => { if (live) setItems(Array.isArray(rows) ? rows : []); })
-      .catch(e => { if (live) setLoadError(e.message); })
+    // T33: mọi lọc/phân trang ở server; summary toàn phạm vi cho KPI/chart.
+    const listQuery = new URLSearchParams({ project_id: String(selectedProject), limit: String(pageSize), offset: String((page - 1) * pageSize) });
+    if (search.trim()) listQuery.set('search', search.trim());
+    if (statusFilter) listQuery.set('status', statusFilter);
+    if (zone) listQuery.set('zone', zone);
+    Promise.all([
+      requestPage(`/materials?${listQuery}`),
+      projects.zones(selectedProject).catch(() => []),
+      request(`/materials/summary?project_id=${selectedProject}`).catch(() => null),
+    ]).then(([{ rows, total: t }, zones, sum]) => {
+      if (!live) return;
+      setItems(Array.isArray(rows) ? rows : []);
+      setTotal(t);
+      setZoneOptions(Array.isArray(zones) ? zones : []);
+      setSummary(sum && !sum.error ? sum : null);
+    }).catch((e) => { if (live) setLoadError(e.message); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [selectedProject, reloadTick]);
+  }, [selectedProject, reloadTick, search, statusFilter, zone, page, pageSize]);
 
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return items.filter((item) => {
-      const status = String(item.procurement_status || 'REQUESTED').toUpperCase();
-      if (statusFilter && status !== statusFilter) return false;
-      if (!query) return true;
-      return [item.material_code, item.name_vi, item.name_en, item.zone_code, status]
-        .filter(Boolean).join(' ').toLowerCase().includes(query);
-    });
-  }, [items, search, statusFilter]);
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, pageCount);
-  const visibleItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
-
-  useEffect(() => {
-    setPage(1);
-  }, [selectedProject, search, statusFilter]);
-
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
   const nextStatus = (material) => {
     const status = String(material.procurement_status || 'REQUESTED').toUpperCase();
     const next = {
@@ -148,23 +148,14 @@ export default function Materials() {
     } finally { setAdvBusy(false); }
   }
 
-  // Group by name prefix for pie
-  const byCat = {};
-  items.forEach(m => {
-    const name = m.name_vi || m.material_code || t('g.other');
-    const first = name.split(/\s+/)[0].toUpperCase().slice(0, 16);
-    byCat[first] = (byCat[first] || 0) + 1;
-  });
-  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const colors = ['#1e3a5f', '#2c5282', '#2563eb', '#7c3aed', '#b45309', '#15803d'];
-  const pieData = cats.map(([label, value], i) => ({
-    label, value, color: colors[i % colors.length],
-    breakdown: [{ k: t('mat.lbl_qty'), v: value }, { k: t('mat.lbl_ratio'), v: items.length > 0 ? `${Math.round(value / items.length * 100)}%` : '0%' }],
-  }));
-
-  const accepted = items.filter(m => ['ACCEPTED', 'DELIVERED'].includes(String(m.procurement_status || '').toUpperCase())).length;
-  const inTransit = items.filter(m => ['IN_TRANSIT', 'PRODUCTION', 'PO_ISSUED'].includes(String(m.procurement_status || '').toUpperCase())).length;
-  const acceptedPct = items.length > 0 ? Math.round(accepted / items.length * 100) : null;
+  // T33: phân phối theo procurement_status (không theo từ đầu tên — đổi tên
+  // không đổi nhóm). Null tiến độ có lý do riêng, không 0.
+  const donut = useMemo(() => {
+    const rows = summary?.by_status || [];
+    const palette = ['#1e3a5f', '#2c5282', '#2563eb', '#7c3aed', '#b45309', '#15803d', '#6b7280', '#9ca3af'];
+    return rows.map((r, i) => ({ label: r.status || 'UNKNOWN', value: r.n, color: palette[i % palette.length] }));
+  }, [summary]);
+  const kpi = (name) => summary?.[name];
 
   if (loadError) return <LoadFailure title={t('nav.materials')} error={loadError} retry={() => setReloadTick(n => n + 1)} />;
 
@@ -173,9 +164,10 @@ export default function Materials() {
       <div className="page-header">
         <div>
           <h1>{t('nav.materials')}</h1>
-          <div className="meta">{t('mat.counts', { items: items.length, cats: cats.length })}</div>
+          <div className="meta">{t('mat.counts', { items: summary?.total ?? items.length, cats: donut.length })}</div>
         </div>
         <div className="page-header-right">
+          <Link className="btn btn-secondary" to={`/hq/data/tables/materials?project=${selectedProject}`}>{t('dashboard.table_open')}</Link>
           <button className="btn" onClick={() => setShowAddModal(true)}><ICON.plus size={13} />{t('mat.btn_add')}</button>
         </div>
       </div>
@@ -184,89 +176,85 @@ export default function Materials() {
         <label>{t('mat.lbl_status')}</label>
         <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
           <option value="">{t('mat.lbl_all')}</option>
-          {Object.entries({ REQUESTED: 1, MSB_PREPARING: 1, MSB_APPROVED: 1, PO_ISSUED: 1, PRODUCTION: 1, IN_TRANSIT: 1, DELIVERED: 1, ACCEPTED: 1 })
-            .map(([value]) => <option key={value} value={value}>{lifecycleLabel(value)}</option>)}
+          {STATUSES.map((value) => <option key={value} value={value}>{lifecycleLabel(value) || value}</option>)}
+        </select>
+        <label>{t('g.zone')}</label>
+        <select value={zone} onChange={(e) => setZone(e.target.value)}>
+          <option value="">{t('g.all')}</option>
+          {zoneOptions.map(z => <option key={z.id || z.code} value={z.code}>{z.code}</option>)}
         </select>
         <input placeholder={t('mat.search_ph')} value={search} onChange={e => setSearch(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
       </div>
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-        <div className="kpi-card on-track">
-          <div className="label">{t('mat.lbl_total')}</div>
-          <div className="value">{items.length}</div>
-          <div className="sub">{t('mat.stat_total')}</div>
-        </div>
-        <div className="kpi-card on-track">
-          <div className="label">{t('mat.st_received_accepted')}</div>
-          <div className="value">{accepted}</div>
-          <div className="sub">{acceptedPct == null ? t('mat.empty') : `${acceptedPct}% vật tư`}</div>
-        </div>
-        <div className="kpi-card watch">
-          <div className="label">{t('mat.st_in_transit_caps')}</div>
-          <div className="value">{inTransit}</div>
-          <div className="sub">{t('mat.f_status')}</div>
-        </div>
-        <div
-          className="kpi-card watch"
-          onMouseEnter={() => setHovered('cats')}
-          onMouseLeave={() => setHovered(null)}
-          style={{ position: 'relative' }}
-        >
-          <div className="label">{t('mat.lbl_by_group')}</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            {cats.length > 0 ? (
-              <div className="pie-wrap">
-                <PieChart data={pieData} size={64} thickness={14} centerText={`${cats.length}`} centerSub={t('mat.suffix_group')} />
-                {hovered === 'cats' && <PieTooltip data={pieData} />}
-              </div>
-            ) : <div style={{ color: 'var(--c-text-3)' }}>—</div>}
-            <div style={{ fontSize: 11.5, color: 'var(--c-text-2)' }}>
-              {cats.slice(0, 3).map(([k, v], i) => (
-                <div key={k}><span style={{ display: 'inline-block', width: 8, height: 8, background: colors[i], marginRight: 4, borderRadius: 2 }} />{k}: {v}</div>
-              ))}
-            </div>
-          </div>
-        </div>
+      <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }} data-testid="mat-kpis">
+        <div className="kpi-card on-track"><div className="label">{t('mat.st_received_accepted')}</div><div className="value" data-testid="mat-kpi-delivered">{kpi('delivered') ?? '…'}</div></div>
+        <div className="kpi-card watch"><div className="label">{t('mat.st_received')}</div><div className="value" data-testid="mat-kpi-await">{kpi('await_acceptance') ?? '…'}</div></div>
+        <div className="kpi-card critical"><div className="label">{t('sl.overdue')}</div><div className="value" data-testid="mat-kpi-late">{kpi('late') ?? '…'}</div></div>
+        <div className="kpi-card"><div className="label">{t('mat.lbl_total')}</div><div className="value" data-testid="mat-kpi-total">{summary?.total ?? '…'}</div></div>
+      </div>
+      {summary && (summary.missing_dates > 0 || summary.unknown_progress > 0) && <p className="meta" data-testid="mat-gaps" title={[summary.unknown_progress_reason].filter(Boolean).join(' ')}>
+        ⚠ {summary.missing_dates} · ? {summary.unknown_progress}
+      </p>}
+
+      <div className="section" data-testid="mat-status-chart">
+        <div className="section-title">{th('Trạng thái')}</div>
+        {donut.length === 0 ? <div className="empty">{t('mat.empty')}</div> : <>
+          <PieChart data={donut} size={72} thickness={13} centerText={`${summary?.total ?? ''}`} centerSub={t('mat.suffix_group')} />
+          <div className="dashboard-chart-legend">{donut.filter((row) => row.value > 0).map((row) => <div key={row.label}><i style={{ background: row.color }} /><span>{lifecycleLabel(row.label) || row.label}</span><strong>{row.value}</strong></div>)}</div>
+        </>}
       </div>
 
       <div className="data-table">
         <div className="data-table-body">
           {loading ? <div className="empty">{t('mat.busy_loading')}</div> :
-           filtered.length === 0 ? <div className="empty">{t('mat.empty_filtered')}</div> :
+           items.length === 0 ? <div className="empty">{t('mat.empty_filtered')}</div> :
            <table>
-             <thead>
-               <tr>
-                 <th>{th("Mã")}</th>
-                 <th>{th("Tên (VI)")}</th>
-                 <th>{th("Tên (EN)")}</th>
-                 <th>{th("Khu vực")}</th>
-                 <th className="num">{th("Tiến độ nhập")}</th>
+              <thead>
+                <tr>
+                  <th>{th("Mã")}</th>
+                  <th>{th("Tên (VI)")}</th>
+                  <th>{th("Tên (EN)")}</th>
+                  <th>{th("Khu vực")}</th>
+                  <th className="num">{th("Tiến độ nhập")}</th>
                   <th>{th("Vòng đời")}</th>
                   <th>{th("Thao tác")}</th>
-               </tr>
-             </thead>
-             <tbody>
-               {visibleItems.map(m => (
-                 <tr key={m.id}>
-                   <td><code>{m.material_code}</code></td>
-                   <td style={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name_vi || '—'}</td>
-                   <td style={{ color: 'var(--c-text-2)', fontSize: 12 }}>{m.name_en || '—'}</td>
-                   <td>{m.zone_code ? <code>{m.zone_code}</code> : (m.zone_id ? <code>#{m.zone_id}</code> : '—')}</td>
-                   <td className="num">
-                     <div className="cell-bar" style={{ display: 'inline-flex', minWidth: 100 }}>
-                       <div className="bar"><div className="fill" style={{ width: `${(m.progress_pct || 0) * 100}%` }} /></div>
-                       <span style={{ minWidth: 30 }}>{m.progress_pct ? Math.round(m.progress_pct * 100) : 0}%</span>
-                     </div>
-                   </td>
-                   <td><span className="badge workflow-DRAFT">{lifecycleLabel(m.procurement_status) || m.procurement_status || t('mat.st_requested')}</span></td>
-                   <td>{canAdvance && nextStatus(m) ? <button className="btn btn-secondary btn-sm" onClick={() => advanceMaterial(m)}>{nextStatus(m).label}</button> : '—'}</td>
-                 </tr>
-               ))}
-             </tbody>
-           </table>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map(m => {
+                  const st = String(m.procurement_status || 'REQUESTED').toUpperCase();
+                  return (
+                  <tr key={m.id}>
+                    <td><code>{m.material_code}</code></td>
+                    <td style={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name_vi || '—'}</td>
+                    <td style={{ color: 'var(--c-text-2)', fontSize: 12 }}>{m.name_en || '—'}</td>
+                    <td>{m.zone_code ? <code>{m.zone_code}</code> : (m.zone_id ? <code>#{m.zone_id}</code> : '—')}</td>
+                    <td className="num">
+                      <div className="cell-bar" style={{ display: 'inline-flex', minWidth: 100 }}>
+                        <div className="bar"><div className="fill" style={{ width: `${(m.progress_pct || 0) * 100}%` }} /></div>
+                        <span title={m.progress_pct == null ? (summary?.unknown_progress_reason || '') : undefined}>{m.progress_pct == null ? '—' : `${Math.round(m.progress_pct * 100)}%`}</span>
+                      </div>
+                    </td>
+                    <td><span className="badge workflow-DRAFT">{lifecycleLabel(st) || st}</span></td>
+                    <td>{canAdvance && nextStatus(m) ? <button className="btn btn-secondary btn-sm" data-testid="mat-advance" onClick={() => advanceMaterial(m)}>{nextStatus(m).label}</button> : '—'}</td>
+                  </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           }
         </div>
-        {!loading && <TablePagination page={safePage} pageCount={pageCount} total={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} unitKey="unit.material" />}
+        {!loading && (
+          <TablePagination
+            page={page}
+            pageCount={Math.max(1, Math.ceil((total || 0) / pageSize))}
+            total={total || 0}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+            unitKey="unit.material"
+          />
+        )}
       </div>
       {/* T09: modal nhập PO/nghiệm thu tay — mở trước POST, blank, Hủy không ghi */}
       {advanceTarget && (
@@ -329,14 +317,10 @@ export default function Materials() {
             </label>
             <label style={{ gridColumn: 'span 2' }}>
               <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('mat.f_name_en')}</div>
-              <input value={addForm.name_en} onChange={e => setAddForm({...addForm, name_en: e.target.value})} style={{ width: '100%', padding: 6 }} />
+              <input value={addForm.name_en} onChange={(e) => setAddForm({ ...addForm, name_en: e.target.value })} style={{ width: '100%', padding: 6 }} />
             </label>
             <label style={{ gridColumn: 'span 2' }}>
               <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('mat.f_progress')}</div>
-              {/* type="number" rejects a comma decimal: typing "50,5" leaves
-                  value === '' and Number('') is 0, so the material was saved
-                  at 0% with no warning. text+inputMode keeps the Vietnamese
-                  format working and validates explicitly below. */}
               <input type="text" inputMode="decimal" placeholder={t('mat.qty_ph')}
                 value={addForm.progress_pct}
                 onChange={e => setAddForm({ ...addForm, progress_pct: e.target.value })}
@@ -347,8 +331,6 @@ export default function Materials() {
             <button className="btn btn-secondary" onClick={() => setShowAddModal(false)} disabled={addBusy}>{t('mat.btn_cancel')}</button>
             <button className="btn" onClick={async () => {
               if (!addForm.material_code) { toast.error(t('mat.err_code_required')); return; }
-              // Accept "50", "50,5", "50.5"; reject anything else instead of
-              // Number('') silently turning a typo into 0%.
               const rawPct = String(addForm.progress_pct ?? '').trim().replace(',', '.');
               const pct = rawPct === '' ? 0 : Number(rawPct);
               if (!Number.isFinite(pct) || pct < 0 || pct > 100) {

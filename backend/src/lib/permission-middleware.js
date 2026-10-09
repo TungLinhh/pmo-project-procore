@@ -123,6 +123,10 @@ const ROUTE_MODULE_MAP = [
   { method: 'POST', pattern: /^\/api\/shop-drawings\/\d+\/(transition|approve-level)/, module: 'shop', action: 'approve' },
   // P3 materials + submittals (submit/approve/reject are writes, not matrix-approve)
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/materials/, module: 'material', action: 'read' },
+  // T33-correction: list/summary trực tiếp ở /api/materials (cùng module read
+  // như tiền lệ GET /api/material-submittals bên dưới). Không có 2 dòng này thì
+  // endpoint T33 unreachable (403 no-rule) dù route/guard đúng.
+  { method: 'GET', pattern: /^\/api\/materials(?:\/|$)/, module: 'material', action: 'read' },
   { method: 'POST', pattern: /^\/api\/materials/, module: 'material', action: 'write' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/material-submittals(\/|$)/, module: 'material', action: 'read' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/material-breakdown/, module: 'material', action: 'read' },
