@@ -10,6 +10,14 @@ PMO dùng REST JSON trên cùng origin `/api`. Express phục vụ React build; 
 - API lỗi trả JSON `{error,code?,request_id?}` theo từng boundary. Frontend phải hiển thị lỗi/retry, không biến lỗi tải thành số 0.
 - Khi tạo planner draft, gửi header `Idempotency-Key`. Replay cùng key/nội dung không tạo thêm thay đổi; không tái sử dụng key cho yêu cầu khác.
 
+`GET /api/ready` kiểm tra kết nối DB và đối chiếu migration ledger với source hiện tại. Khi có migration chưa áp dụng hoặc checksum drift, endpoint trả `503` với `status=migration_pending|migration_drift`, danh sách `migrations.pending|drift`, `guidance` và `request_id`. Readiness không tự chạy migration; vận hành phải theo quy trình sao lưu và diễn tập trong tài liệu môi trường.
+
+## Hub dữ liệu
+
+- `GET /api/data-catalog?project_id=:id` trả `{datasets:[{id,available,total,last_record,quality_count,reason}]}`. Dataset theo dự án yêu cầu quyền truy cập dự án; bảng theo tenant dùng phạm vi tenant. Khi chưa chọn dự án hoặc gói không có tính năng BIM, `available=false`, `total=null` và có `reason` rõ ràng.
+- `GET /api/data-catalog/tables/:dataset?project_id=:id&limit=25&offset=0&search=...&sort=...&direction=asc|desc&status=...` trả các dòng của trang hiện tại và `X-Total-Count` là tổng sau lọc. Mặc định 25 dòng, tối đa 100. Tên cột sắp xếp và điều kiện lọc được giới hạn theo dataset; truy cập sai dự án trả 404.
+- Chỉ các bảng có hành động xuất hiện hữu mới hiện xuất CSV. Tổng ở hub và tổng trên bảng đều là tổng sau phạm vi/lọc, không phải số dòng trong trang.
+
 ## Metrics và hỏi đáp
 
 `GET /api/projects/:id/metrics` trả project summary nhỏ. Dùng `section=activities|departments|project|quality`, `limit`, `offset` cho phần chi tiết. Mỗi metric có `id`, `key`, `value`, `unit`, `status`, `scope`, `as_of`, `formula_version`, `source_records` hoặc đường dẫn evidence, `provenance`, `confidence` và lý do unavailable. Không có dữ liệu/mẫu số bằng 0 thì `value=null`, không phải 0. Provenance là RECORDED / DERIVED / USER_ENTERED / ASSUMED.

@@ -262,7 +262,7 @@ export default function HqShell() {
               const badgeHint = workspace.badge === 'alerts' ? t('workspace.badge_alerts') : t('workspace.badge_approvals');
               const badgeTitle = count == null ? t(workspace.labelKey) : `${count} ${t('workspace.badge_items')}. ${badgeHint}`;
               return (
-                <NavLink key={workspace.id} to={navTarget(workspace)} end={workspace.id === 'control'} data-testid="workspace-nav-item"
+                <NavLink key={workspace.id} to={navTarget(workspace)} end={workspace.id === 'control'} data-testid="workspace-nav-item" data-workspace-id={workspace.id}
                   title={badgeTitle} aria-label={count == null ? t(workspace.labelKey) : `${t(workspace.labelKey)}, ${count} ${t('workspace.badge_items')}`}>
                   <span className="workspace-nav-icon"><Icon size={17} />
                     {count != null && count > 0 && <small className="workspace-nav-badge" data-testid="workspace-nav-badge" title={badgeTitle} aria-label={badgeTitle}>{count > 99 ? '99+' : count}</small>}
@@ -276,7 +276,7 @@ export default function HqShell() {
             {visibleWorkspaces.filter((workspace) => workspace.pinned).map((workspace) => {
               const Icon = workspace.icon;
               return (
-                <NavLink key={workspace.id} to={navTarget(workspace)} end={workspace.id === 'control'} data-testid="workspace-nav-item"
+                <NavLink key={workspace.id} to={navTarget(workspace)} end={workspace.id === 'control'} data-testid="workspace-nav-item" data-workspace-id={workspace.id}
                   title={t(workspace.labelKey)} aria-label={t(workspace.labelKey)}>
                   <span className="workspace-nav-icon"><Icon size={17} /></span>
                   <span className="workspace-nav-label">{t(workspace.labelKey)}</span>

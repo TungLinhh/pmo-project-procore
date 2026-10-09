@@ -192,7 +192,7 @@ export default function Suspensions() {
         {stepNav}
         {flow === 'hold' && step === 'scope' && <section className="pillar-card" data-testid="hold-scope-step">
           <h2>{t('susp.step.scope')}</h2>
-          <label>{t('susp.scope')} <select value={scope} onChange={(event) => setScope(event.target.value)}>{['project', 'zone', 'package'].map((value) => <option key={value} value={value}>{t(`susp.${value}`)}</option>)}</select></label>
+          <label>{t('susp.scope')} <select data-testid="hold-scope-mode" value={scope} onChange={(event) => setScope(event.target.value)}>{['project', 'zone', 'package'].map((value) => <option key={value} value={value}>{t(`susp.${value}`)}</option>)}</select></label>
           {scope !== 'project' && <label>{t(scope === 'zone' ? 'susp.zone_ids' : 'susp.package_ids')} <input data-testid="hold-scope-ids" value={ids} onChange={(event) => setIds(event.target.value)} placeholder={t('susp.scope_ids_example')} /></label>}
           <div className="planner-action-row"><button className="btn" data-testid="hold-scope-next" disabled={busy} onClick={continueScope}>{t('history.next')}</button></div>
         </section>}
@@ -222,7 +222,7 @@ export default function Suspensions() {
 
         {flow === 'hold' && step === 'confirm' && hold && <section className="pillar-card" data-testid="hold-confirm-step">
           <h2>{t('susp.step.confirm')}</h2>
-          <p data-testid="hold-status">{t('susp.hold')} #{hold.id} · {stateLabel(hold.status)}</p>
+          <p data-testid="hold-status" data-status={hold.status}>{t('susp.hold')} #{hold.id} · {stateLabel(hold.status)}</p>
           <p><EntitySafeText>{hold.reason}</EntitySafeText></p>
           {hold.status === 'DRAFT' && (mayApprove ? <>
             <label>{t('planner.approval_reason')} <textarea data-testid="hold-decision-reason" maxLength={2000} value={decisionReason} onChange={(event) => setDecisionReason(event.target.value)} /></label>
@@ -284,7 +284,7 @@ export default function Suspensions() {
       <details className="suspension-history" data-testid="suspension-history">
         <summary>{t('susp.history')} {total > 0 ? `· ${formatApiNumber(total)}` : ''}</summary>
         {total === 0 && rows.length === 0 ? <PageState kind="empty" reason={t('susp.no_history')} /> : <>
-          <div className="table-wrap"><table><thead><tr><th>{t('planner.draft')}</th><th>{t('susp.scope')}</th><th>{t('susp.state')}</th><th>{t('planner.reason')}</th></tr></thead><tbody>{rows.map((row) => <tr data-testid={`hold-row-${row.id}`} key={row.id}>
+          <div className="table-wrap"><table><thead><tr><th>{t('planner.draft')}</th><th>{t('susp.scope')}</th><th>{t('susp.state')}</th><th>{t('planner.reason')}</th></tr></thead><tbody>{rows.map((row) => <tr data-testid={`hold-row-${row.id}`} data-status={row.status} key={row.id}>
             <td><button className="link-button" onClick={() => selectHold(row.id)}>{row.id}</button></td><td>{t(`susp.${row.scope}`)}</td><td>{stateLabel(row.status)}</td><td><EntitySafeText>{row.reason}</EntitySafeText></td>
           </tr>)}</tbody></table></div>
           {total > 0 && <div className="table-page-actions"><button disabled={!offset} onClick={() => setOffset((value) => Math.max(0, value - 25))}>{t('history.previous')}</button><span>{offset + 1}–{Math.min(offset + rows.length, total)} / {formatApiNumber(total)}</span><button disabled={offset + rows.length >= total} onClick={() => setOffset((value) => value + 25)}>{t('history.next')}</button></div>}

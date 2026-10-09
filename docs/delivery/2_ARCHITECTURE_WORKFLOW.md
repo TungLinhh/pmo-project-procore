@@ -21,7 +21,9 @@ flowchart LR
 
 React, backend và DB phục vụ cùng một hệ thống: project context được giữ khi điều hướng; backend kiểm tra quyền mỗi request; RLS giới hạn tenant. Worker/cron phải truyền tenant rõ ràng. Không dùng owner pool trong route.
 
-Sidebar theo nhóm tổng quan, bốn trụ cột, kế hoạch/nguồn lực, phối hợp, AI/quyết định, dự án/dữ liệu và hệ thống. Cài đặt gom AI, danh mục, quy tắc/phê duyệt, bảo mật/vận hành. Các route cũ vẫn truy cập được; gom menu không thay quyền backend.
+Sidebar có danh sách phẳng theo trình tự công việc: Trung tâm điều khiển; Cảnh báo & Sự cố; Tiến độ & thi công; Bản vẽ shop; Vật tư; Thanh toán; Trợ lý AI; Kế hoạch & Quyết định; Dữ liệu; Cài đặt. Hai mục cuối được ghim dưới đường phân cách. Cảnh báo & Sự cố, Tiến độ & thi công và Kế hoạch & Quyết định gom các màn liên quan thành tab; URL giữ tab đang mở, còn lần chọn cuối được nhớ khi quay lại workspace. Sidebar có thể thu về thanh biểu tượng và chuyển thành menu trượt trên điện thoại.
+
+Dữ liệu là hub thẻ dẫn tới các bảng có phân trang máy chủ, tìm kiếm, lọc và sắp xếp; quyền tenant/project tiếp tục được kiểm tra ở API. Cài đặt là menu con có URL riêng cho AI, lịch và phép tính, định mức, phê duyệt, người dùng, danh mục, thông báo, nhật ký và hệ thống. Route cũ được giữ hoặc chuyển hướng tới trang tương ứng để liên kết/bookmark hiện hữu tiếp tục dùng được. Thay đổi IA không nới quyền backend.
 
 ## Hỏi AI
 
@@ -103,4 +105,6 @@ flowchart TD
  C --> F[409 nếu stale/đã quyết định; không đổi official data]
 ```
 
-Sidebar theo luồng tổng quan/cần xử lý → bốn trụ cột → kế hoạch/nguồn lực → hiện trường → AI/phê duyệt → dữ liệu → cài đặt. Cần xử lý giữ hàng đợi khác với hồ sơ Sự cố. Settings gom tab chức năng; URL cũ redirect giữ ngữ cảnh project. Dashboard tải chi tiết lớn theo yêu cầu; bảng nhân lực resume phân trang. Demo build/runtime riêng, dữ liệu chỉ nằm trong DB pmo_guided_*; seed idempotent có nhãn SYNTHETIC.
+Dashboard mở đầu bằng bốn thẻ trụ cột; dữ liệu lớn và chi tiết được tải theo yêu cầu. Workspace Cảnh báo & Sự cố tách hàng đợi việc cần xử lý khỏi hồ sơ sự cố nhưng dùng chung một điểm vào. Trợ lý AI có ba luồng được mô tả riêng: hỏi đáp, đề xuất và cập nhật tiến độ; số vẫn do code tính, model chỉ giải thích/xếp hạng bản nháp.
+
+Thay đổi kế hoạch và nối lại tạo một bộ tối đa bốn phương án từ đầu vào đã được ghi nhận. Các biến thể không đủ bằng chứng được trả về là unavailable kèm lý do, không lưu thành draft. CEO/Admin so sánh khác biệt, chọn đúng một bản và duyệt với fingerprint, audit, baseline/history trong cùng transaction; các bản cùng bộ còn lại thành SUPERSEDED. Bản cũ bị stale không thể duyệt lần nữa. Demo build/runtime riêng, dữ liệu chỉ nằm trong DB `pmo_guided_*`; seed idempotent có nhãn SYNTHETIC.

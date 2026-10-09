@@ -159,7 +159,7 @@ export default function PlanChange() {
   const plan = draft?.result.plan;
   const stepNav = <ol className="workflow-steps" data-testid="planner-workflow">{FLOW.map((step, index) => (
     <li key={step} aria-current={index === activeIndex ? 'step' : undefined}>
-      <button type="button" disabled={!stepAvailable(index)} onClick={() => setStage(step)}>
+      <button type="button" data-testid={`planner-step-${step}`} disabled={!stepAvailable(index)} onClick={() => setStage(step)}>
         <span>{index + 1}</span>{t(`ux.step.${step}`)}
       </button>
     </li>
@@ -174,11 +174,11 @@ export default function PlanChange() {
       <section className="planner-step-panel" data-testid="planner-step-panel" data-step={stage}>
         {stage === 'input' && <form onSubmit={create} className="pillar-card" data-testid="planner-input-step">
           <h2>{t('planner.input_title')}</h2>
-          <label>{t('planner.mode')} <select value={mode} onChange={(event) => setMode(event.target.value)}><option value="delay">{t('planner.delay')}</option><option value="target">{t('planner.target')}</option></select></label>
+          <label>{t('planner.mode')} <select data-testid="planner-mode" value={mode} onChange={(event) => setMode(event.target.value)}><option value="delay">{t('planner.delay')}</option><option value="target">{t('planner.target')}</option></select></label>
           {mode === 'delay' ? <>
             <label>{t('planner.activity')} <input data-testid="planner-activity" type="number" min="1" required value={activity} onChange={(event) => setActivity(event.target.value)} /></label>
             <label>{t('planner.days')} <input data-testid="planner-days" type="number" min="0" required value={days} onChange={(event) => setDays(event.target.value)} /></label>
-          </> : <label>{t('planner.target')} <input type="date" required value={target} onChange={(event) => setTarget(event.target.value)} /></label>}
+          </> : <label>{t('planner.target')} <input data-testid="planner-target-date" type="date" required value={target} onChange={(event) => setTarget(event.target.value)} /></label>}
           <label>{t('planner.reason')} <textarea data-testid="planner-reason" required maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
           <label className="planner-model-toggle"><input type="checkbox" checked={modelOff} onChange={(event) => setModelOff(event.target.checked)} />{t('planner.model_off')}</label>
           <button className="btn" data-testid="planner-submit" disabled={busy}>{t('planner.create')}</button>

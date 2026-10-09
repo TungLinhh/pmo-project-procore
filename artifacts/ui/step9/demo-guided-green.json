@@ -1,0 +1,38 @@
+{
+  "status": "PASS",
+  "scope": "DEMO/SYNTHETIC ONLY",
+  "results": [
+    {
+      "name": "1 dashboard status, demo badge, action queue and SQL progress",
+      "status": "PASS"
+    },
+    {
+      "name": "2 three clickable assistant examples retain citations",
+      "status": "PASS"
+    },
+    {
+      "name": "3 rain delay creates at least three computed draft alternatives",
+      "status": "PASS"
+    },
+    {
+      "name": "4 earlier deadline, choose one, official dates and history; old set stale",
+      "status": "PASS"
+    },
+    {
+      "name": "5 impossible deadline yields no draft and explicit reasons",
+      "status": "PASS"
+    },
+    {
+      "name": "6 scoped suspension freezes four pillars and preserves other scope",
+      "status": "PASS"
+    },
+    {
+      "name": "7 resume review and select a rate-compliant alternative",
+      "status": "PASS"
+    },
+    {
+      "name": "8 model-off path remains deterministic without official writes",
+      "status": "PASS"
+    }
+  ]
+}

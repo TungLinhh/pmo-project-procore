@@ -1,0 +1,30 @@
+{
+  "status": "FAIL",
+  "attempts": [
+    {
+      "completedSteps": 1,
+      "failedAt": "step 2 assistant source badge",
+      "cause": "Test used answer-source; the UI exposes assistant-result-source."
+    },
+    {
+      "completedSteps": 3,
+      "failedAt": "step 4 plan wizard input",
+      "cause": "Test searched a form selector after the workflow advanced to compare; it now returns to the explicit input step before editing."
+    },
+    {
+      "completedSteps": 5,
+      "failedAt": "step 6 suspension scope",
+      "cause": "Scope selection is a staged section, not a form; the guided flow must continue through scope, reason, preview, and confirmation."
+    },
+    {
+      "completedSteps": 6,
+      "failedAt": "step 7 resume approval",
+      "cause": "Selecting a resume option intentionally clears the approval reason; the guided test now confirms approval stays disabled until the user enters a reason."
+    },
+    {
+      "completedSteps": 6,
+      "failedAt": "step 7 localized resume status",
+      "cause": "The API confirmed RELEASED; the browser check searched for the raw English enum inside a localized label. It now checks a stable data-status attribute."
+    }
+  ]
+}
