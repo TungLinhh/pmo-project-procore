@@ -28,7 +28,12 @@ const ROUTE_MODULE_MAP = [
   { method:'GET', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)(?:\/|$)/, module:'control', action:'read' },
   // PERM01: executive digest/timeline/holds là control read (membership + route
   // local guard giữ nguyên). Không wildcard apply/write.
-  { method:'GET', pattern:/^\/api\/projects\/\d+\/executive\/(digest|timeline|holds)$/, module:'control', action:'read' },  { method:'POST', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)\/\d+\/(approve|reject|release-covered)(?:\/|$)/, module:'control', action:'apply' },
+  { method:'GET', pattern:/^\/api\/projects\/\d+\/executive\/(digest|timeline|holds)$/, module:'control', action:'read' },
+  // PERM02: history/snapshot reads theo từng read-scope; capture là control
+  // apply (CEO/Admin do evaluateProposalAuthority ở route giữ). Không GET wildcard.
+  { method:'GET', pattern:/^\/api\/projects\/\d+\/(history|snapshots|answer-evidence)(?:\/|$)/, module:'control', action:'read' },
+  { method:'POST', pattern:/^\/api\/projects\/\d+\/snapshots$/, module:'control', action:'apply' },
+  { method:'GET', pattern:/^\/api\/project-history\/coverage$/, module:'schedule', action:'read' },  { method:'POST', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)\/\d+\/(approve|reject|release-covered)(?:\/|$)/, module:'control', action:'apply' },
   { method:'POST|PUT|PATCH|DELETE', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)(?:\/|$)/, module:'control', action:'write' },
   { method:'GET', pattern:/^\/api\/ai\/credential$/, module:'master_data', action:'read' },
   { method:'PUT|DELETE', pattern:/^\/api\/ai\/credential$/, module:'master_data', action:'write' },
