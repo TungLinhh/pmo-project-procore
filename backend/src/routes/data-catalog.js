@@ -183,7 +183,10 @@ function addFilters(where, params, config, query) {
 
 function orderClause(config, sort, direction) {
   const column = config.sort[String(sort || '')] || config.sort.id;
-  return ` ORDER BY ${column} ${direction === 'asc' ? 'ASC' : 'DESC'} NULLS LAST`;
+  // T38: tiebreak id ổn định — các dòng đồng hạng sort phải giữ thứ tự giữa
+  // các trang, nếu không lật trang làm mất/trùng dòng.
+  const tie = config.sort.id && config.sort.id !== column ? `, ${config.sort.id} ASC` : '';
+  return ` ORDER BY ${column} ${direction === 'asc' ? 'ASC' : 'DESC'} NULLS LAST${tie}`;
 }
 
 function visibleProjectsWhere(req) {
@@ -297,7 +300,11 @@ router.get('/tables/:dataset', async (req, res) => {
       rows.sort((a, b) => {
         const av = a[sort] ?? '';
         const bv = b[sort] ?? '';
-        return (typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv))) * direction;
+        // T38: tiebreak ổn định như orderClause SQL.
+        const primary = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv));
+        if (primary !== 0) return primary * direction;
+        if (a.record_id !== b.record_id) return (a.record_id < b.record_id ? -1 : 1);
+        return String(a.record_type ?? '').localeCompare(String(b.record_type ?? ''));
       });
       total = rows.length;
       rows = rows.slice(offset, offset + limit);

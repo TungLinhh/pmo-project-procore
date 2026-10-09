@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { authorizedFetch, dataCatalog } from '../api/index.js';
 import { DataState } from '../components/DataState.jsx';
 import PageShell from '../components/PageShell.jsx';
@@ -51,12 +51,28 @@ function useCatalogTable(id, projectId) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [retry, setRetry] = useState(0);
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
-  const [sort, setSort] = useState('id');
-  const [direction, setDirection] = useState('desc');
-  const [page, setPage] = useState(1);
+  // T38: page/sort/filter qua URL — back từ workspace giữ nguyên trạng thái bảng.
+  const [urlParams, setUrlParams] = useSearchParams();
+  const [search, setSearchState] = useState(() => urlParams.get('q') || '');
+  const [status, setStatusState] = useState(() => urlParams.get('status') || '');
+  const [sort, setSortState] = useState(() => urlParams.get('sort') || 'id');
+  const [direction, setDirectionState] = useState(() => urlParams.get('dir') || 'desc');
+  const [page, setPageState] = useState(() => Math.max(1, Number.parseInt(urlParams.get('page'), 10) || 1));
   const [pageSize, setPageSize] = useState(25);
+
+  const writeUrl = useCallback((changes) => {
+    setUrlParams((current) => {
+      const next = new URLSearchParams(current);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value == null || value === '' || (key === 'page' && Number(value) <= 1)) next.delete(key);
+        else next.set(key, String(value));
+      }
+      return next;
+    });
+  }, [setUrlParams]);
+  const setSearch = (value) => { setPageState(1); setSearchState(value); writeUrl({ q: value, page: '' }); };
+  const setStatus = (value) => { setPageState(1); setStatusState(value); writeUrl({ status: value, page: '' }); };
+  const setPage = (value) => { setPageState(value); writeUrl({ page: value }); };
 
   useEffect(() => {
     if (actionProjectRoutes.has(id) && !projectId) {
@@ -77,8 +93,15 @@ function useCatalogTable(id, projectId) {
   const changeSort = (nextSort) => {
     if (!nextSort) return;
     setPage(1);
-    if (sort === nextSort) setDirection((value) => value === 'asc' ? 'desc' : 'asc');
-    else { setSort(nextSort); setDirection('asc'); }
+    if (sort === nextSort) {
+      const next = direction === 'asc' ? 'desc' : 'asc';
+      setDirectionState(next);
+      writeUrl({ sort: nextSort, dir: next, page: '' });
+    } else {
+      setSortState(nextSort);
+      setDirectionState('asc');
+      writeUrl({ sort: nextSort, dir: 'asc', page: '' });
+    }
   };
   return { rows, total, loading, error, retry: () => setRetry((n) => n + 1), search, setSearch: (value) => { setPage(1); setSearch(value); }, status, setStatus: (value) => { setPage(1); setStatus(value); }, sort, direction, changeSort, page, setPage, pageSize, setPageSize };
 }
