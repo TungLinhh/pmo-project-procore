@@ -62,6 +62,12 @@ function ProjectsList() {
   return <Navigate replace to={`/hq/data/tables/projects${location.search}`} />;
 }
 
+// T31: tab nhật ký HQ dùng CHUNG form với field — HQ giữ breadcrumb/sidebar
+// của HqShell (context picker duy nhất của shell); field giữ nav/offline riêng.
+function HQDailyReport() {
+  return <DailyReportForm />;
+}
+
 export default function App() {
   return (
     <ConfirmProvider>
@@ -93,6 +99,7 @@ export default function App() {
           <Route path="issues" element={<Issues />} />
           <Route path="attention" element={<Attention />} />
           <Route path="issues/item" element={<IssueDetail />} />
+          <Route path="daily-report" element={<HQDailyReport />} />
           <Route path="uploads" element={<ReviewQueue />} />
           <Route path="notifications" element={<LegacySettings section="notifications" />} />
           <Route path="master-data" element={<LegacySettings section="master-data" />} />

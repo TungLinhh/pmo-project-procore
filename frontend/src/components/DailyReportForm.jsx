@@ -17,6 +17,12 @@ export default function DailyReportForm({ onSaved }) {
   const [note, setNote] = useState('');
   const [currentReport, setCurrentReport] = useState(null);
   const [loadingReport, setLoadingReport] = useState(false);
+  // T31: form inline thay hộp thoại hỏi trình duyệt — số người trống PHẢI nhập tay, không im
+  // lặng thành 0 (không đoán unknown). kind labor/equipment theo server.
+  const [mpRole, setMpRole] = useState('');
+  const [mpHeads, setMpHeads] = useState('');
+  const [mpKind, setMpKind] = useState('labor');
+  const [mpBusy, setMpBusy] = useState(false);
   const [photos, setPhotos] = useState([]);
   const [photosError, setPhotosError] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -52,8 +58,8 @@ export default function DailyReportForm({ onSaved }) {
   // Mọi lời gọi ở đây từng không có `try/catch`. Hậu quả đo được từng điểm:
   //  • `createReport` hỏng ⇒ **không có gì xảy ra**: không toast, không lỗi, biểu mẫu
   //    đứng nguyên, người dùng bấm lại.
-  //  • `addManpower` hỏng ⇒ `prompt()` **đã nuốt mất** số người vừa gõ, và không có
-  //    thông báo nào.
+  //  • `addManpower` cũ hỏi số người bằng hộp thoại trình duyệt ⇒ chuỗi hỏng
+  //    **đã nuốt mất** số người vừa gõ, và không có thông báo nào.
   //  • `loadPhotos` hỏng trong `useEffect` ⇒ `setPhotos` không chạy ⇒ dải ảnh trống
   //    và người dùng đọc là "báo cáo này không có ảnh", trong khi sự thật là không
   //    hỏi được.
@@ -72,16 +78,19 @@ export default function DailyReportForm({ onSaved }) {
 
   async function addManpower() {
     if (!currentReport) { toast.error(t('dr.create_first')); return; }
-    const role_code = prompt(t('dr.role_code_ph'));
-    if (!role_code) return;
-    const role_name_vi = prompt(t('dr.role_name_ph'));
-    const headcount = parseInt(prompt(t('dr.ask_headcount'), '1')) || 0;
+    const role_code = mpRole.trim();
+    if (!role_code) { toast.error(t('dr.role_code_ph')); return; }
+    if (String(mpHeads).trim() === '') { toast.error(t('dr.ask_headcount')); return; }
+    const headcount = Number(mpHeads);
+    if (!Number.isInteger(headcount) || headcount < 0 || headcount > 100000) { toast.error(t('mp.err_qty_range')); return; }
+    setMpBusy(true);
     try {
-      await daily.addManpower(currentReport.id, { role_code, role_name_vi, headcount });
+      await daily.addManpower(currentReport.id, { role_code, headcount, kind: mpKind === 'equipment' ? 'equipment' : 'labor' });
       toast.success(t('dr.toast_added_manpower'));
+      setMpRole(''); setMpHeads('');
     } catch {
       toast.error(t('dr.add_manpower_failed', { role: role_code, count: headcount }));
-    }
+    } finally { setMpBusy(false); }
   }
 
   async function loadPhotos() {
@@ -157,7 +166,15 @@ export default function DailyReportForm({ onSaved }) {
 
           <div className="section">
             <h4>{t('g.manpower')}</h4>
-            <button type="button" onClick={addManpower} className="btn-secondary">{t('dr.btn_add_people')}</button>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input data-testid="daily-mp-role" aria-label={t('dr.role_code_ph')} value={mpRole} onChange={(e) => setMpRole(e.target.value)} placeholder={t('dr.role_code_ph')} style={{ width: 170 }} />
+              <input data-testid="daily-mp-heads" aria-label={t('dr.ask_headcount')} value={mpHeads} onChange={(e) => setMpHeads(e.target.value)} placeholder={t('dr.ask_headcount')} inputMode="numeric" style={{ width: 110 }} />
+              <select data-testid="daily-mp-kind" aria-label={t('mp.lbl_type')} value={mpKind} onChange={(e) => setMpKind(e.target.value)}>
+                <option value="labor">{t('mp.lbl_workforce')}</option>
+                <option value="equipment">{t('mp.lbl_equipment')}</option>
+              </select>
+              <button data-testid="daily-mp-add" type="button" onClick={addManpower} disabled={mpBusy} className="btn-secondary">{t('dr.btn_add_people')}</button>
+            </div>
           </div>
 
           <div className="section">
