@@ -545,6 +545,11 @@ export const dashboard = {
   portfolio: (fresh = false) => request(`/dashboard/portfolio-kpi${fresh ? '?fresh=1' : ''}`),
 };
 
+export const dataCatalog = {
+  summary: (projectId) => request(`/data-catalog${qs({ project_id: projectId })}`),
+  table: (dataset, projectId, params = {}) => requestPage(`/data-catalog/tables/${encodeURIComponent(dataset)}${qs({ ...params, project_id: projectId })}`),
+};
+
 // Vận hành & hiệu năng (trang /hq/ops): trạng thái + chạy tay các tác vụ nền.
 // Server vẫn giữ chuẩn role (admin/ceo) cho các nút chạy — 403 hiện toast.
 export const ops = {
@@ -562,4 +567,4 @@ export const ops = {
   erpPush: (profile_id, project_id) => request('/jobs/erp-push', { method: 'POST', body: { profile_id, project_id } }),
 };
 
-export const api = { issues, directives, notifications, stream, audit, materialBreakdown, projects, shopApi, materials, masterData, sync, kpi, permissions };
+export const api = { issues, directives, notifications, stream, audit, materialBreakdown, projects, shopApi, materials, masterData, sync, kpi, permissions, dataCatalog };

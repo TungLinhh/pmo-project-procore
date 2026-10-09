@@ -28,6 +28,7 @@ import BimLibrary from './hq/BimLibrary.jsx';
 const BimViewer = lazy(() => import('./hq/BimViewer.jsx'));
 import OTDPage from './hq/OTDPage.jsx';
 import OTDPage_css from './hq/OTDPage.css?inline';
+import DataCatalogTable, { DataCatalogHub } from './hq/DataCatalog.jsx';
 
 import FieldHome from './field/FieldHome.jsx';
 import DailyProgress from './field/DailyProgress.jsx';
@@ -37,7 +38,7 @@ import { FieldMaterial, FieldManpower, FieldIssue, FieldReview, FieldSync } from
 import Settings from './governance/Settings.jsx';
 import Approval from './governance/Approval.jsx';
 import { t } from './i18n/index.js';
-import { getToken, projects as api } from './api/index.js';
+import { getToken } from './api/index.js';
 import UploadWizard from './components/UploadWizard.jsx';
 import { SETTINGS_LEGACY_PATHS } from './governance/settings-pages.js';
 
@@ -50,41 +51,8 @@ function Protected({ children }) {
 }
 
 function ProjectsList() {
-  const [items, setItems] = useState([]);
-  const [error, setError] = useState(null);
-  const nav = useNavigate();
-  // No .catch: a network failure produced an unhandled rejection and rendered
-  // "0 dự án" — indistinguishable from genuinely having none.
-  useEffect(() => { api.list().then(setItems).catch(e => setError(e.message)); }, []);
-  return (
-    <div>
-      <div className="page-header">
-        <div>
-          <h1>{t('app.lbl_project')}</h1>
-          <div className="meta">{items.length} dự án bạn có quyền truy cập</div>
-        </div>
-      </div>
-      {error && <div className="empty">{t('app.err_projects')}{error}</div>}
-      <div className="pillar-grid">
-        {items.map(p => (
-          // A div with onClick is unreachable by keyboard; window.location.href
-          // also re-downloaded the whole bundle and dropped app state.
-          <div key={p.id} className="pillar-card" role="link" tabIndex={0}
-            onClick={() => nav(`/hq/projects/${p.id}`)}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nav(`/hq/projects/${p.id}`); } }}>
-            <div className="head">
-              <h3>{p.code}</h3>
-              <span className="badge" style={{ background: 'var(--c-on-track-bg)', color: 'var(--c-on-track)' }}>{p.status || 'ACTIVE'}</span>
-            </div>
-            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-text)', marginBottom: 4 }}>{p.name_vi}</div>
-            <div className="metric-label">{p.name_en}</div>
-            <div className="field-stat"><span className="k">{t('g.package')}</span><span className="v">{p.package || '—'}</span></div>
-            <div className="field-stat"><span className="k">{t('app.rev_prefix')}</span><span className="v"><code>{p.rev_prefix || '—'}</code></span></div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  const location = useLocation();
+  return <Navigate replace to={`/hq/data/tables/projects${location.search}`} />;
 }
 
 export default function App() {
@@ -102,6 +70,8 @@ export default function App() {
         {/* HQ shell */}
         <Route path="/hq" element={<Protected><HqShell /></Protected>}>
           <Route index element={<ControlCenter />} />
+          <Route path="data" element={<DataCatalogHub />} />
+          <Route path="data/tables/:dataset" element={<DataCatalogTable />} />
           <Route path="data-readiness" element={<DataReadiness />} />
           <Route path="suspensions" element={<Suspensions />} />
           <Route path="plan-change" element={<PlanChange />} />

@@ -75,6 +75,7 @@ import aiAnswerJobsRouter from './routes/ai-answer-jobs.js';
 import {startAnswerJobWorker} from './lib/ai/answer-jobs.js';
 import executiveRouter from './routes/executive.js';
 import dataReadinessRouter from './routes/data-readiness.js';
+import dataCatalogRouter from './routes/data-catalog.js';
 import plannerResourcesRouter from './routes/planner-resources.js';
 import suspensionsRouter from './routes/suspensions.js';
 import plannerDraftsRouter from './routes/planner-drafts.js';
@@ -238,6 +239,7 @@ app.use('/api/ai', aiRouter);                               // AI config + usage
 app.use('/api/projects/:id/ai-answer-jobs', aiAnswerJobsRouter);
 app.use('/api/projects/:id/executive', executiveRouter);
 app.use('/api/projects/:id/data-readiness', dataReadinessRouter);
+app.use('/api/data-catalog', dataCatalogRouter);
 app.use('/api/projects/:id/planner-resources', plannerResourcesRouter);
 app.use('/api/projects/:id/suspensions', suspensionsRouter);
 app.use('/api/projects/:id/planner-drafts', plannerDraftsRouter);

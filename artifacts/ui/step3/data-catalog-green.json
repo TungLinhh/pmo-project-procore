@@ -1,0 +1,88 @@
+{
+  "status": "PASS",
+  "tables": [
+    {
+      "id": "projects",
+      "total": 1,
+      "pageRows": 0,
+      "uiOpened": true
+    },
+    {
+      "id": "schedule",
+      "total": 864,
+      "pageRows": 7,
+      "uiOpened": true
+    },
+    {
+      "id": "work-items",
+      "total": 864,
+      "pageRows": 7,
+      "uiOpened": true
+    },
+    {
+      "id": "shop-drawings",
+      "total": 200,
+      "pageRows": 7,
+      "uiOpened": true
+    },
+    {
+      "id": "materials",
+      "total": 203,
+      "pageRows": 7,
+      "uiOpened": true
+    },
+    {
+      "id": "payments",
+      "total": 248,
+      "pageRows": 7,
+      "uiOpened": true
+    },
+    {
+      "id": "manpower",
+      "total": 0,
+      "pageRows": 0,
+      "uiOpened": true
+    },
+    {
+      "id": "daily-reports",
+      "total": 0,
+      "pageRows": 0,
+      "uiOpened": true
+    },
+    {
+      "id": "departments",
+      "total": 4,
+      "pageRows": 0,
+      "uiOpened": true
+    },
+    {
+      "id": "department-mappings",
+      "total": 864,
+      "pageRows": 7,
+      "uiOpened": true
+    },
+    {
+      "id": "data-quality",
+      "total": 864,
+      "pageRows": 7,
+      "uiOpened": true
+    },
+    {
+      "id": "uploads",
+      "total": 0,
+      "pageRows": 0,
+      "uiOpened": true
+    },
+    {
+      "id": "bim-models",
+      "total": 0,
+      "pageRows": 0,
+      "uiOpened": true
+    }
+  ],
+  "apiFailures": [],
+  "pageErrors": [],
+  "writesOnLoad": [],
+  "missingHeadcountRows": 0,
+  "mobileOverflow": false
+}

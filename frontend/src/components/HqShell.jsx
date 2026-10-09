@@ -14,6 +14,7 @@ import DatabaseReadinessNotice from './DatabaseReadinessNotice.jsx';
 import { formatApiTime } from '../utils/datetime.js';
 import WorkspaceTabs from './WorkspaceTabs.jsx';
 import { settingsPageForPath } from '../governance/settings-pages.js';
+import { dataPageLabelForPath } from '../hq/data-catalog-definitions.js';
 
 const WORKSPACES = [
   { id: 'control', to: '/hq', labelKey: 'nav.control_center', icon: ICON.dashboard, routes: ['/hq'] },
@@ -36,13 +37,7 @@ const WORKSPACES = [
     { to: '/hq/suspensions', labelKey: 'susp.title' },
     { to: '/hq/approval', labelKey: 'nav.approval' },
   ] },
-  { id: 'data', to: '/hq/projects', labelKey: 'workspace.data', icon: ICON.database, pinned: true, routes: ['/hq/projects', '/hq/uploads', '/hq/data-readiness', '/hq/bim', '/hq/otd'], tabs: [
-    { to: '/hq/projects', labelKey: 'nav.projects' },
-    { to: '/hq/uploads', labelKey: 'nav.uploads', hidden: 'uploads' },
-    { to: '/hq/data-readiness', labelKey: 'readiness.title' },
-    { to: '/hq/bim', labelKey: 'nav.bim', flag: 'bim-library' },
-    { to: '/hq/otd', labelKey: 'workspace.otd' },
-  ] },
+  { id: 'data', to: '/hq/data', labelKey: 'workspace.data', icon: ICON.database, pinned: true, routes: ['/hq/data', '/hq/projects', '/hq/uploads', '/hq/data-readiness', '/hq/bim', '/hq/otd'] },
   { id: 'settings', to: '/hq/settings/ai-models', labelKey: 'ux.settings', icon: ICON.settings, pinned: true,
     routes: ['/hq/settings', '/hq/notifications', '/hq/audit', '/hq/ai-config', '/hq/health-config', '/hq/approval-chains', '/hq/master-data', '/hq/security', '/hq/data-security', '/hq/ops', '/hq/backups'] },
 ];
@@ -162,6 +157,7 @@ export default function HqShell() {
   const activeWorkspace = workspaceForPath(location.pathname);
   const activeTab = tabForPath(activeWorkspace, location.pathname);
   const activeSettingsPage = activeWorkspace?.id === 'settings' ? settingsPageForPath(location.pathname) : null;
+  const activeDataPageLabel = activeWorkspace?.id === 'data' ? dataPageLabelForPath(location.pathname) : null;
   useEffect(() => {
     if (activeWorkspace && activeTab) rememberTab(activeWorkspace.id, activeTab.to);
     // rememberTab is stable in behavior and intentionally omitted to avoid a write loop.
@@ -303,10 +299,11 @@ export default function HqShell() {
       <div className="shell-main">
         <div className="shell-header">
           <nav className="workspace-heading" aria-label={t('workspace.breadcrumb')} data-testid="workspace-breadcrumb">
-            {!activeTab && !activeSettingsPage && <><span>{t('nav.projects')}</span><ICON.chevron size={13} /></>}
+            {!activeTab && !activeSettingsPage && activeWorkspace?.id !== 'data' && <><span>{t('nav.projects')}</span><ICON.chevron size={13} /></>}
             <span>{activeWorkspace ? t(activeWorkspace.labelKey) : t('shell.title')}</span>
             {activeTab && <><ICON.chevron size={13} /><span aria-current="page">{t(activeTab.labelKey)}</span></>}
             {!activeTab && activeSettingsPage && <><ICON.chevron size={13} /><span aria-current="page">{t(activeSettingsPage.labelKey)}</span></>}
+            {!activeTab && activeDataPageLabel && <><ICON.chevron size={13} /><span aria-current="page">{t(activeDataPageLabel)}</span></>}
           </nav>
           <div className="workspace-project"><ProjectPicker value={projectId} onChange={setProjectId} allowAll={location.pathname === '/hq/assistant'} placeholder={t('opsui.project_context')} /></div>
           <div className="shell-header-right">{isDemo&&<span data-testid="demo-badge" className="badge" title="DEMO/SYNTHETIC">{t('demo.data_badge')}</span>}
