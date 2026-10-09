@@ -19,6 +19,7 @@ import PageShell from '../components/PageShell.jsx';
 import DataState from '../components/DataState.jsx';
 import SourceBadge from '../components/SourceBadge.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
+import { isCeoAdmin, canApproveDraft, canDismissDraft } from '../components/navigation-access.js';
 import { formatApiDate, formatApiDay, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
 
 function safePayload(value) {
@@ -132,7 +133,9 @@ function AssistantWorkspace({ projectId, setProjectId }) {
   }, [entitlementRetry]);
 
   const viewer = getUser() || {};
-  const canApplyProgress = viewer.is_ceo || ['ceo', 'admin'].includes(String(viewer.role || '').toLowerCase());
+  // T08: CEO là is_ceo flag (role pmo + is_ceo=1); admin theo role. Không so
+  // chuỗi role viết thường vì role value đó không tồn tại trong users.role.
+  const canApplyProgress = isCeoAdmin(viewer);
 
   async function loadProgressProposals() {
     if (!projectId) { setProgressRows([]); setProgressLoading(false); setProgressError(null); return; }
@@ -468,9 +471,15 @@ function AssistantWorkspace({ projectId, setProjectId }) {
                   );
                 })()}
                 {d.status === 'pending' && (
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button className="btn" disabled={deciding === d.id} onClick={() => decide(d.id, 'approve')}><ICON.check size={12} />{t('ai.act_approve_send2')}</button>
-                    <button className="btn btn-secondary" disabled={deciding === d.id} onClick={() => decide(d.id, 'dismiss')}><ICON.x size={12} />{t('ai.dismiss_btn')}</button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {canApproveDraft(viewer) ? (
+                      <button className="btn" data-testid="assistant-draft-approve" disabled={deciding === d.id} onClick={() => decide(d.id, 'approve')}><ICON.check size={12} />{t('ai.act_approve_send2')}</button>
+                    ) : (
+                      <span className="meta" data-testid="assistant-draft-gate-note" style={{ alignSelf: 'center' }}>{t('ai.progress_admin_gate')}</span>
+                    )}
+                    {canDismissDraft(viewer, d.kind) && (
+                      <button className="btn btn-secondary" data-testid="assistant-draft-dismiss" disabled={deciding === d.id} onClick={() => decide(d.id, 'dismiss')}><ICON.x size={12} />{t('ai.dismiss_btn')}</button>
+                    )}
                   </div>
                 )}
               </div>

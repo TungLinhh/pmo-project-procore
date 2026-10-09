@@ -289,7 +289,7 @@ export default function HqShell() {
           <div className="shell-avatar">{initials}</div>
           <div className="shell-user">
             <div className="shell-user-name">{user.full_name || user.email}</div>
-            <div className="shell-user-role">{user.role}{plan ? ` · ${plan}` : ''}</div>
+            <div className="shell-user-role">{user.is_ceo ? 'CEO' : user.role}{plan ? ` · ${plan}` : ''}</div>
           </div>
           <button className="field-icon-btn" style={{ padding: '4px 8px', minHeight: 28, fontSize: 11 }} onClick={logout} title={t('shell.logout')}>
             <ICON.logout size={13} />
