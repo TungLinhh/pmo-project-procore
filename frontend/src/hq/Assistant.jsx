@@ -104,6 +104,8 @@ function AssistantWorkspace({ projectId, setProjectId }) {
   const [draftLoading, setDraftLoading] = useState(false);
   const [draftError, setDraftError] = useState(null);
   const [draftFilter, setDraftFilter] = useState('pending');
+  // T50: lọc drafts theo dự án đang chọn hoặc tất cả (nhãn rõ).
+  const [draftProject, setDraftProject] = useState('all');
   const [deciding, setDeciding] = useState(null);
   const [progressText, setProgressText] = useState('');
   const [progressProposal, setProgressProposal] = useState(null);
@@ -149,6 +151,10 @@ function AssistantWorkspace({ projectId, setProjectId }) {
   }
 
   useEffect(() => { if (allowed && tab === 'progress') loadProgressProposals(); }, [allowed, tab, projectId]); // eslint-disable-line
+
+  // T50: đổi dự án xóa kết quả/đề xuất cũ — không hiện answer/proposal của
+  // project 1 dưới project 2. Danh sách tải lại theo effect riêng.
+  useEffect(() => { setAnswer(null); setProgressProposal(null); }, [projectId]);
 
   async function createProgressProposal() {
     if (!projectId || !progressText.trim()) return;
@@ -208,16 +214,19 @@ function AssistantWorkspace({ projectId, setProjectId }) {
     finally { setProgressBusy(false); }
   }
 
-  async function loadDrafts(status = draftFilter) {
+  async function loadDrafts(status = draftFilter, projectScope = draftProject) {
     setDraftLoading(true);
     setDraftError(null);
     try {
-      const r = await request(`/ai/drafts?status=${status}`);
+      // T50: project filter server-side; 'all' kèm nhãn rõ ở select bên dưới.
+      const scope = projectScope === 'current' && projectId ? `&project_id=${projectId}` : '';
+      const r = await request(`/ai/drafts?status=${status}${scope}`);
       setDrafts(Array.isArray(r) ? r : []);
     } catch (e) { setDraftError(e); }
     finally { setDraftLoading(false); }
   }
-  useEffect(() => { if (allowed && tab === 'drafts') loadDrafts(); }, [allowed, tab]); // eslint-disable-line
+  // T50: đổi scope dự án tải lại drafts (tab đang mở) — không giữ list cũ.
+  useEffect(() => { if (allowed && tab === 'drafts') loadDrafts(); }, [allowed, tab, draftProject, projectId]); // eslint-disable-line
 
   useEffect(()=>{if(!answer?.queue_url||!['QUEUED','RUNNING'].includes(answer.queue_status))return;let active=true,timer;async function poll(){try{const job=await request(answer.queue_url);if(!active)return;if(job.status==='DONE'){setAnswer({...job.result,queue_status:'DONE'});return;}if(['EXHAUSTED','EXPIRED'].includes(job.status)){setAnswer(current=>({...current,queue_status:job.status}));return;}}catch(e){if(!active)return;if([403,404,410].includes(e.status)){setAnswer(current=>({...current,queue_status:'EXPIRED'}));return;}}if(active)timer=setTimeout(poll,5000);}timer=setTimeout(poll,5000);return()=>{active=false;clearTimeout(timer);};},[answer?.queue_url,answer?.queue_status]);
 
@@ -439,6 +448,13 @@ function AssistantWorkspace({ projectId, setProjectId }) {
               <button key={s} className={draftFilter === s ? 'btn' : 'btn btn-secondary'} aria-pressed={draftFilter === s}
                 onClick={() => { setDraftFilter(s); loadDrafts(s); }}>{t(`ai.filter.${s}`)}</button>
             ))}
+            {/* T50: lọc theo dự án hoặc tất cả (nhãn rõ, không im lặng). */}
+            <label>{t('ai.filter_project')}
+              <select data-testid="drafts-project-filter" value={draftProject} onChange={(e) => setDraftProject(e.target.value)}>
+                <option value="all">{t('ai.filter_all_projects')}</option>
+                {projectId && <option value="current">{t('ai.filter_current_project')}</option>}
+              </select>
+            </label>
           </div>
           <AiGuide title={t('aiguide.tab_drafts')}>
             <GuideTips items={draftTips()} />

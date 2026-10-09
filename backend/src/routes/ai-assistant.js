@@ -313,10 +313,16 @@ router.get('/drafts', async (req, res) => {
   const db = getDb();
   const { status = 'pending' } = req.query;
   if (!['pending', 'approved', 'dismissed'].includes(status)) return res.status(400).json({ error: 'bad status' });
+  // T50: lọc dự án server-side (?project_id=). Sai định dạng → 400, không im lặng.
+  let projectId = null;
+  if (req.query.project_id !== undefined && req.query.project_id !== '') {
+    projectId = Number(req.query.project_id);
+    if (!Number.isSafeInteger(projectId) || projectId <= 0) return res.status(400).json({ error: 'project_id must be a positive integer' });
+  }
   const rows = await db.prepare(
     `SELECT d.*, p.code AS project_code FROM ai_drafts d LEFT JOIN projects p ON p.id = d.project_id
-     WHERE d.tenant_id = ? AND d.status = ? ORDER BY d.created_at DESC LIMIT 200`
-  ).allAsync(req.user.tenant_id, status);
+     WHERE d.tenant_id = ? AND d.status = ?${projectId ? ' AND d.project_id = ?' : ''} ORDER BY d.created_at DESC LIMIT 200`
+  ).allAsync(...(projectId ? [req.user.tenant_id, status, projectId] : [req.user.tenant_id, status]));
   const visible = [];
   for (const row of rows) {
     if (await canAccessDraft(req.user, row)) visible.push(row);
