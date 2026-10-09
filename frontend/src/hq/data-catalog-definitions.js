@@ -52,7 +52,9 @@ export function dataPageLabelForPath(pathname) {
   if (table) return table.title;
   const routes = [
     ['/hq/uploads', 'nav.uploads'], ['/hq/data-readiness', 'readiness.title'],
-    ['/hq/bim', 'nav.bim'], ['/hq/otd', 'workspace.otd'], ['/hq/projects/', 'data.projects'],
+    // T36: /hq/otd là Hiệu suất đúng hạn thuộc Tiến độ — nhãn data-quality cũ sai.
+    // i18n ngoài phạm vi nên dùng nav.progress có sẵn (trang có breadcrumb riêng).
+    ['/hq/bim', 'nav.bim'], ['/hq/otd', 'nav.progress'], ['/hq/projects/', 'data.projects'],
   ];
   return routes.find(([prefix]) => pathname === prefix || pathname.startsWith(prefix))?.[1] || null;
 }

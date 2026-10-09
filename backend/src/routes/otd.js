@@ -15,16 +15,27 @@ router.use(permissionMiddleware);
 // GET OTD for a project
 // Query params:
 //   - grace_days: cho phép trễ tối đa (default 0 = bám sát tuyệt đối)
-//   - from, to: date range (default: từ đầu tháng đến hôm nay)
+//   - from, to: date range (default: 6 tháng HOÀN TẤT gần nhất — T36: không gồm
+//     tháng hiện tại còn đang chạy, không gồm tương lai)
+// T36: cửa sổ mặc định = 6 completed months tính từ CURRENT_DATE bằng SQL
+// (date_trunc, không Date JS) để không lệch ngày qua UTC/múi giờ.
+export function completedMonthsWindow(months = 6, now = new Date()) {
+  const endExclusive = new Date(now);
+  endExclusive.setDate(1);
+  const start = new Date(endExclusive);
+  start.setMonth(start.getMonth() - months);
+  const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+  const end = new Date(endExclusive);
+  end.setDate(end.getDate() - 1);
+  const fmtEnd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return { window_start: fmt(start), window_end_exclusive: fmt(endExclusive), to: fmtEnd(end) };
+}
 router.get('/', async (req, res) => {
   const db = getDb();
   const graceDays = parseInt(req.query.grace_days) || 0;
-  const to = req.query.to || new Date().toISOString().slice(0, 10);
-  const from = req.query.from || (() => {
-    const d = new Date();
-    d.setDate(1);
-    return d.toISOString().slice(0, 10);
-  })();
+  const win = completedMonthsWindow(6);
+  const to = req.query.to || win.to;
+  const from = req.query.from || win.window_start;
 
   // OTD = số work item hoàn thành ON-TIME / tổng số work item có planned
   //  - on-time: actual_end_date IS NOT NULL AND actual_end_date <= plan_end_date + grace_days
@@ -67,32 +78,68 @@ router.get('/', async (req, res) => {
     ORDER BY z.code
   `).allAsync(req.params.id, from, to, String(graceDays));
 
-  // Trend (last 6 months, monthly)
+  // Trend: đúng 6 tháng hoàn tất (generate_series, tháng không có hạng mục vẫn
+  // hiện total 0 + otd_pct null — không 0% giả). Không gồm tháng hiện tại.
   const trend = await db.prepare(`
-    SELECT date_trunc('month', plan_end_date) as month,
-      COUNT(*) as total,
-      SUM(CASE WHEN (actual_end_date IS NOT NULL AND actual_end_date <= plan_end_date + ($2 || ' days')::INTERVAL)
-                OR (actual_end_date IS NULL AND CURRENT_DATE <= plan_end_date + ($2 || ' days')::INTERVAL)
-              THEN 1 ELSE 0 END) as on_time
-    FROM construction_schedule_items
-    WHERE project_id = $1 AND plan_end_date IS NOT NULL
-      AND plan_end_date >= CURRENT_DATE - INTERVAL '6 months'
+    WITH months AS (
+      SELECT generate_series(
+        date_trunc('month', CURRENT_DATE) - INTERVAL '6 months',
+        date_trunc('month', CURRENT_DATE) - INTERVAL '1 month',
+        INTERVAL '1 month'
+      )::date AS month
+    )
+    SELECT m.month,
+      COUNT(csi.id)::int AS total,
+      SUM(CASE WHEN (csi.actual_end_date IS NOT NULL AND csi.actual_end_date <= csi.plan_end_date + ($2 || ' days')::INTERVAL)
+                OR (csi.actual_end_date IS NULL AND CURRENT_DATE <= csi.plan_end_date + ($2 || ' days')::INTERVAL)
+              THEN 1 ELSE 0 END)::int AS on_time
+    FROM months m
+    LEFT JOIN construction_schedule_items csi
+      ON csi.project_id = $1 AND csi.plan_end_date IS NOT NULL
+      AND date_trunc('month', csi.plan_end_date)::date = m.month
     GROUP BY 1
     ORDER BY 1
   `).allAsync(req.params.id, String(graceDays));
 
+  // T36: hạng mục chưa biết kết quả — loại khỏi giải thích, nêu lý do riêng:
+  // plan_end NULL (không đánh giá được) và unfinished quá hạn (chưa xong).
+  const unknownPlan = await db.prepare(`
+    SELECT COUNT(*) as c FROM construction_schedule_items
+    WHERE project_id = $1 AND plan_end_date IS NULL
+  `).getAsync(req.params.id);
+  const pendingOverdue = await db.prepare(`
+    SELECT COUNT(*) as c FROM construction_schedule_items
+    WHERE project_id = $1 AND plan_end_date IS NOT NULL
+      AND plan_end_date BETWEEN $2 AND $3
+      AND actual_end_date IS NULL AND CURRENT_DATE > plan_end_date + ($4 || ' days')::INTERVAL
+  `).getAsync(req.params.id, from, to, String(graceDays));
+
   const totalC = Number(total.c);
   const onTimeC = Number(onTime.c);
   const lateC = Number(late.c);
-  const otdPct = totalC > 0 ? Math.round((onTimeC / totalC) * 1000) / 10 : 0;
+  const unknownPlanC = Number(unknownPlan.c);
+  const pendingC = Number(pendingOverdue.c);
+  // T36: tổng 0 (xác nhận) → pct null + lý do, không 0% giả.
+  const otdPct = totalC > 0 ? Math.round((onTimeC / totalC) * 1000) / 10 : null;
+  const reason = totalC === 0
+    ? { vi: 'Không có hạng mục nào đến hạn trong cửa sổ — chưa đủ dữ liệu tính OTD.', en: 'No items due in window — insufficient data for OTD.' }
+    : pendingC > 0
+      ? { vi: `${pendingC} hạng mục quá hạn chưa xong tính trong mẫu số.`, en: `${pendingC} overdue item(s) unfinished, counted in denominator.` }
+      : null;
 
   res.json({
     project_id: Number(req.params.id),
     from, to, grace_days: graceDays,
+    window_start: win.window_start,
+    window_end_exclusive: win.window_end_exclusive,
     otd_pct: otdPct,
+    reason_vi: reason?.vi || null,
+    reason_en: reason?.en || null,
     total: totalC,
     on_time: onTimeC,
     late: lateC,
+    unknown_plan: unknownPlanC,
+    pending_overdue: pendingC,
     by_zone: byZone.map(z => ({
       zone_id: z.zone_id,
       zone_code: z.zone_code,
@@ -101,10 +148,10 @@ router.get('/', async (req, res) => {
       otd_pct: Number(z.total) > 0 ? Math.round((Number(z.on_time) / Number(z.total)) * 1000) / 10 : 0,
     })),
     trend: trend.map(t => ({
-      month: t.month,
+      month: t.month instanceof Date ? t.month.toISOString().slice(0, 10) : String(t.month).slice(0, 10),
       total: Number(t.total),
       on_time: Number(t.on_time),
-      otd_pct: Number(t.total) > 0 ? Math.round((Number(t.on_time) / Number(t.total)) * 1000) / 10 : 0,
+      otd_pct: Number(t.total) > 0 ? Math.round((Number(t.on_time) / Number(t.total)) * 1000) / 10 : null,
     })),
   });
 });
