@@ -156,9 +156,12 @@ export default function BimLibrary() {
                  <td className="num" title={(meta.storeys || []).map(s => s.name).join(', ')}>{(meta.storeys || []).length}</td>
                  <td className="num">{meta.space_count ?? '—'}{meta.truncated ? t('bim.suffix_truncated') : ''}</td>
                  <td style={{ fontSize: 11 }}>{meta.schema || '—'}</td>
-                 <td><button className="btn btn-secondary" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => downloadModel(m)} disabled={downloading === m.id}>
-                   {downloading === m.id ? t('bim.busy_loading') : t('bim.btn_download_ifc')}
-                 </button></td>
+                 {/* T40: chỉ file hợp lệ (SUCCESS) mới có nút tải — record thiếu/lỗi không Download. */}
+                 <td>{m.status === 'SUCCESS'
+                   ? <button className="btn btn-secondary" data-testid="bim-download" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => downloadModel(m)} disabled={downloading === m.id}>
+                     {downloading === m.id ? t('bim.busy_loading') : t('bim.btn_download_ifc')}
+                   </button>
+                   : <span className="badge" title={m.status || 'STAGED'}>{m.status || 'STAGED'}</span>}</td>
                  <td><a href={`/hq/bim/${m.id}`} style={{ fontSize: 12 }}>{t('bim.btn_view3d')}</a></td>
                </tr>
              );
