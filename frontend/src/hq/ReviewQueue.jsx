@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { authorizedFetch, uploads, projects as apiProjects, getToken } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
-import { t, th } from '../i18n/index.js';
+import { t, th, getLang } from '../i18n/index.js';
 
 const BASE = '/api';
 function req(path, opts = {}) {
@@ -13,10 +13,18 @@ function req(path, opts = {}) {
   if (t) headers.Authorization = `Bearer ${t}`;
   return authorizedFetch(`${BASE}${path}`, { ...opts, headers }).then(async r => {
     const j = await r.json().catch(() => ({ error: r.statusText }));
-    if (!r.ok) throw new Error(j.error || 'Request failed');
+    if (!r.ok) {
+      // T39: giữ mã yêu cầu + trạng thái trên lỗi để UI hiện retry đúng.
+      const err = new Error(j.error || 'Request failed');
+      err.status = r.status;
+      err.requestId = r.headers.get('X-Request-ID') || j.request_id;
+      throw err;
+    }
     return j;
   });
 }
+// T39: nhãn review song ngữ (i18n ngoài phạm vi nên dùng getLang tại chỗ).
+const L = (vi, en) => (getLang() === 'vi' ? vi : en);
 
 const reviewApi = {
   list: () => req('/uploads/review'),
@@ -71,10 +79,23 @@ export default function ReviewQueue() {
     try {
       const staged = rows.filter(r => r.status === 'STAGED').map(r => r.id);
       const r = await reviewApi.classify(staged.length ? staged : undefined);
-      toast.success(`Classified ${r.classified} files`);
+      toast.success(L(`Đã phân loại ${r.classified} file`, `Classified ${r.classified} files`));
       load();
     } catch (e) { toast.error(t('rq.err_classify') + e.message); }
     finally { setBusy(false); }
+  }
+
+  async function downloadSource(id, name) {
+    // T39: giữ tải nguồn gốc (multipart/file gốc) — lỗi hiện mã yêu cầu.
+    try {
+      const r = await authorizedFetch(`${BASE}/uploads/${id}/download`, { headers: { Authorization: `Bearer ${getToken()}` } });
+      const blob = await r.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name || `upload-${id}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    } catch (e) { toast.error(t('rq.err_load') + e.message + (e.requestId ? ` [${e.requestId}]` : '')); }
   }
 
   async function confirmRow(id) {
@@ -83,15 +104,15 @@ export default function ReviewQueue() {
     try {
       const r = await uploads.wizard.configure(id, { project_id: Number(confirmForm.project_id), doc_type: confirmForm.doc_type });
       if (r.error) throw new Error(r.error);
-      toast.success(`Configured: ${r.total_rows} rows preview`);
+      toast.success(L(`Đã cấu hình: xem trước ${r.total_rows} dòng`, `Configured: ${r.total_rows} rows preview`));
       setConfirmId(null);
       load();
     } catch (e) { toast.error(t('rq.err_confirm') + e.message); }
     finally { setBusy(false); }
   }
 
-  async function toggleRows(id) {
-    if (rowsView[id]?.rows || rowsView[id]?.error) {
+  async function toggleRows(id, retry = false) {
+    if (rowsView[id]?.rows || (rowsView[id]?.error && !retry)) {
       setRowsView(v => { const n = { ...v }; delete n[id]; return n; });
       return;
     }
@@ -100,7 +121,7 @@ export default function ReviewQueue() {
       const d = await req(`/uploads/${id}/rows`);
       setRowsView(v => ({ ...v, [id]: { rows: d.rows || [] } }));
     } catch (e) {
-      setRowsView(v => ({ ...v, [id]: { error: e.message } }));
+      setRowsView(v => ({ ...v, [id]: { error: { message: e.message, requestId: e.requestId || e.status } } }));
     }
   }
 
@@ -109,7 +130,7 @@ export default function ReviewQueue() {
     try {
       const r = await uploads.wizard.commit(id);
       if (r.error) throw new Error(r.error);
-      toast.success(`Committed: ${r.status}`);
+      toast.success(L(`Đã ghi: ${r.status}`, `Committed: ${r.status}`));
       load();
     } catch (e) { toast.error(t('rq.err_commit') + e.message); }
     finally { setBusy(false); }
@@ -171,10 +192,10 @@ export default function ReviewQueue() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 13 }}>{r.relative_path || r.original_filename}</div>
                     <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>
-                      {c.family || '—'}{c.zone ? ` · zone ${c.zone}` : ''}{c.summary ? ' · rollup' : ''} · {r.expected_doc_type || 'no type'} · {r.project_code || 'no project'}
+                      {c.family || '—'}{c.zone ? ` · zone ${c.zone}` : ''}{c.summary ? ' · rollup' : ''} · {r.expected_doc_type || L('chưa có loại', 'no type')} · {r.project_code || L('chưa có dự án', 'no project')}
                     </div>
-                    {r.skip_reason && <div style={{ fontSize: 11, color: 'var(--c-watch)' }}>Skip: {r.skip_reason}</div>}
-                    {c.reason && <div style={{ fontSize: 11, color: 'var(--c-text-3)' }}>Guess: {c.reason} ({c.confidence})</div>}
+                    {r.skip_reason && <div style={{ fontSize: 11, color: 'var(--c-watch)' }}>{L('Bỏ qua: ', 'Skipped: ')}{r.skip_reason}</div>}
+                    {c.reason && <div style={{ fontSize: 11, color: 'var(--c-text-3)' }}>{L('Dự đoán: ', 'Guess: ')}{c.reason} ({c.confidence})</div>}
                   </div>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span className="badge">{r.status}</span>
@@ -184,6 +205,7 @@ export default function ReviewQueue() {
                     {r.status === 'CONFIGURED' && (
                       <button className="btn" onClick={() => commitRow(r.id)} disabled={busy}>{t('g.commit')}</button>
                     )}
+                    <button className="btn btn-secondary" data-testid="download-source" onClick={() => downloadSource(r.id, r.original_filename)} title={L('Tải file nguồn gốc', 'Download source file')}>{L('Tải nguồn', 'Source')}</button>
                     {['SUCCESS', 'PARTIAL'].includes(r.status) && (
                       <button className="btn btn-secondary" onClick={() => toggleRows(r.id)} disabled={!!rowsView[r.id]?.loading}>
                         {rowsView[r.id]?.rows ? t('rq.hide_rows') : t('rq.view_rows')}
@@ -217,7 +239,7 @@ export default function ReviewQueue() {
                 {rowsView[r.id] && (
                   <div style={{ marginTop: 8, overflowX: 'auto' }}>
                     {rowsView[r.id].loading && <div style={{ fontSize: 12 }}>{t('rq.loading_rows')}</div>}
-                    {rowsView[r.id].error && <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>{rowsView[r.id].error}</div>}
+                    {rowsView[r.id].error && <div style={{ fontSize: 12, color: 'var(--c-text-2)' }} role="alert">{rowsView[r.id].error.message}{rowsView[r.id].error.requestId ? ` [${rowsView[r.id].error.requestId}]` : ''} <button className="btn-text" onClick={() => toggleRows(r.id, true)}>{t('rq.btn_refresh')}</button></div>}
                     {rowsView[r.id].rows && (
                       <table className="wizard-preview-table">
                         <thead><tr><th>{th('Sheet')}</th><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th><th>C5</th><th>C6</th></tr></thead>

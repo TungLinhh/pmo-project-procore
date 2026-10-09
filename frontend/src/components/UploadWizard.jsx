@@ -7,7 +7,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { uploads, projects as apiProjects } from '../api/index.js';
 import { toast } from './Toast.jsx';
-import { t, useLang } from '../i18n/index.js';
+import { t, useLang, getLang } from '../i18n/index.js';
 
 function steps() {
   return ['Upload', t('up.step_configure'), t('up.preview'), t('up.done')];
@@ -457,7 +457,8 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
           {step === 0 && !bulkMode && <button className="btn-primary" onClick={handleUpload} disabled={!file || uploading}>{uploading ? t('g.uploading') : 'Upload →'}</button>}
           {step === 0 && bulkMode && <button className="btn-primary" onClick={onClose}>Xong — sang review queue</button>}
           {step === 1 && <button data-testid="wizard-configure" className="btn-primary" onClick={handleConfigure} disabled={!projectId || !docType || configuring}>{configuring ? t('up.busy_parsing') : t('up.preview_next')}</button>}
-          {step === 2 && <button className="btn-primary" onClick={handleCommit} disabled={committing}>{committing ? t('up.busy_inserting') : t('up.confirm_insert')}</button>}
+          {/* T39: khóa Hoàn tất khi thiếu dữ liệu — không POST commit 0 dòng. */}
+          {step === 2 && <button data-testid="wizard-commit" className="btn-primary" onClick={handleCommit} disabled={committing || !(preview?.total_rows > 0)} title={preview?.total_rows > 0 ? undefined : (getLang() === 'vi' ? 'Cần có dòng preview trước khi hoàn tất' : 'Preview rows required before finish')}>{committing ? t('up.busy_inserting') : t('up.confirm_insert')}</button>}
           {step === 3 && <button className="btn-primary" onClick={onClose}>{t('up.close')}</button>}
         </div>
       </div>
