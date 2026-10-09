@@ -300,6 +300,47 @@ function ActionQueue({ projectId, attention, error, retry }) {
   </>;
 }
 
+function eventHref(projectId, row) {
+  if (row.kind === 'planner') return `/hq/plan-change?project=${projectId}&draft=${row.id}`;
+  if (row.kind === 'compression') return `/hq/progress?project=${projectId}`;
+  if (row.kind === 'suspension') return `/hq/suspensions?project=${projectId}`;
+  return `/hq/data-readiness?project=${projectId}`;
+}
+
+// T24 (B2 khối 4): 5 quyết định gần đây (loại/giờ/trạng thái/link exact) +
+// Xem lịch sử (full, gộp + phân trang máy chủ + lười). Actor chưa có ở API
+// timeline nên không bịa — followup backend.
+function RecentDecisions({ projectId, base }) {
+  const [events, setEvents] = useState(null);
+  const [error, setError] = useState(null);
+  const [retry, setRetry] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setEvents(null); setError(null);
+    request(`${base}/timeline?limit=5`).then((r) => { if (live) setEvents(r); }).catch((e) => { if (live) setError(e); });
+    return () => { live = false; };
+  }, [base, retry]);
+  if (error) return <div className="dashboard-section-state"><DataState kind="error" reason={error.message} requestId={error.requestId} retry={() => setRetry((n) => n + 1)} /></div>;
+  if (!events) return <p role="status">{t('g.loading')}</p>;
+  const rows = (events.rows || []).slice(0, 5);
+  return (
+    <div data-testid="recent-decisions">
+      {rows.length
+        ? <ul className="recent-decisions-list">{rows.map((row) => <li key={`${row.kind}-${row.id}`}>
+          <Link to={eventHref(projectId, row)}>{t(`exec.kind.${row.kind}`)} {formatApiNumber(row.id)}</Link>
+          <span> · {formatApiDate(row.created_at)}</span>
+          <span> · {translatedStatus(row.status)}</span>
+        </li>)}</ul>
+        : <p data-testid="timeline-empty">{t('exec.empty')}</p>}
+      {events.total > 0 && <div className="recent-decisions-actions">
+        <button className="btn btn-secondary" data-testid="view-history" onClick={() => setExpanded((v) => !v)}>{t('exec.view_history')}</button>
+      </div>}
+      {expanded && <RemoteSection title={t('exec.timeline')} path={`${base}/timeline`} data-testid="executive-timeline">{(data) => <div className="data-table-body"><table><thead><tr><th>{t('metrics.as_of')}</th><th>{t('history.change')}</th><th>{t('data.status')}</th><th>{t('planner.reason')}</th></tr></thead><tbody>{data.rows.map((row) => <tr key={`${row.kind}-${row.id}`}><td>{formatApiDate(row.created_at)}</td><td><Link to={eventHref(projectId, row)}>{t(`exec.kind.${row.kind}`)} {formatApiNumber(row.id)}</Link></td><td>{translatedStatus(row.status)}</td><td>{row.reason}</td></tr>)}</tbody></table></div>}</RemoteSection>}
+    </div>
+  );
+}
+
 export default function ExecutiveDashboard({ projectId, project, asOf, metrics, dashboard, onRefresh }) {
   useLang();
   const [modelOff, setModelOff] = useState(true);
@@ -352,10 +393,12 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
     </section>
 
     <div className="dashboard-history-grid">
-      <RemoteSection title={t('exec.timeline')} path={`${base}/timeline`} data-testid="executive-timeline">{(data) => data.total
-        ? <div className="data-table-body"><table><thead><tr><th>{t('metrics.as_of')}</th><th>{t('history.change')}</th><th>{t('data.status')}</th><th>{t('planner.reason')}</th></tr></thead><tbody>{data.rows.map((row) => <tr key={`${row.kind}-${row.id}`}><td>{formatApiDate(row.created_at)}</td><td><Link to={row.kind === 'planner' ? `/hq/plan-change?project=${projectId}&draft=${row.id}` : row.kind === 'compression' ? `/hq/progress?project=${projectId}` : row.kind === 'suspension' ? `/hq/suspensions?project=${projectId}` : `/hq/data-readiness?project=${projectId}`}>{t(`exec.kind.${row.kind}`)} {formatApiNumber(row.id)}</Link></td><td>{translatedStatus(row.status)}</td><td>{row.reason}</td></tr>)}</tbody></table></div>
-        : <p data-testid="timeline-empty">{t('exec.empty')}</p>}</RemoteSection>
-      <RemoteSection title={t('exec.holds')} path={`${base}/holds`} data-testid="executive-holds">{(data) => <div><p>{t('susp.project')}: {translatedStatus(data.lifecycle_state)}</p>{data.rows.map((row) => <p key={row.id}><Link to={`/hq/suspensions?project=${projectId}`}>{t(`susp.${row.scope}`)} {formatApiNumber(row.id)} · {translatedStatus(row.status)} · {formatApiDay(row.start_date)} · {row.scope_ids.map(formatApiNumber).join(', ')}</Link></p>)}{!data.total && <p>{t('exec.no_holds')}</p>}</div>}</RemoteSection>
+      <section aria-label={t('exec.timeline')}>
+        <RecentDecisions projectId={projectId} base={base} />
+      </section>
+      <RemoteSection title={t('exec.holds')} path={`${base}/holds`} data-testid="executive-holds">{(data) => (data.total
+        ? <div><p>{t('susp.project')}: {translatedStatus(data.lifecycle_state)}</p>{data.rows.map((row) => <p key={row.id}><Link to={`/hq/suspensions?project=${projectId}`}>{t(`susp.${row.scope}`)} {formatApiNumber(row.id)} · {translatedStatus(row.status)} · {formatApiDay(row.start_date)} · {row.scope_ids.map(formatApiNumber).join(', ')}</Link></p>)}</div>
+        : null)}</RemoteSection>
     </div>
   </div>;
 }

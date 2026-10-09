@@ -215,6 +215,7 @@ export default {
   "exec.fresh": "Fresh",
   "exec.fallback": "AI unavailable, showing computed results",
   "exec.timeline": "Scenario and draft timeline",
+  "exec.view_history": "View history",
   "exec.holds": "Suspension status by scope",
   "exec.empty": "No decisions or drafts yet",
   "exec.no_holds": "No active suspended scopes",

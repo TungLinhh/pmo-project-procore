@@ -215,6 +215,7 @@ export default {
   "exec.fresh": "Vừa tính",
   "exec.fallback": "AI không khả dụng, đang hiển thị kết quả tính toán",
   "exec.timeline": "Dòng thời gian kịch bản và bản nháp",
+  "exec.view_history": "Xem lịch sử",
   "exec.holds": "Trạng thái tạm dừng theo phạm vi",
   "exec.empty": "Chưa có quyết định hoặc bản nháp",
   "exec.no_holds": "Không có phạm vi đang tạm dừng",
