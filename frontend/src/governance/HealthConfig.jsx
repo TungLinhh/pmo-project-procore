@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { toast } from '../components/Toast.jsx';
 import { projects as projectsApi } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
-import { t, th, useLang } from '../i18n/index.js';
+import { t, th, useLang, getLang } from '../i18n/index.js';
 
 const metricLabels = {
   overdue_items: 'hc.metric.overdue_items',
@@ -55,23 +55,25 @@ export default function HealthConfig() {
 
   async function save() {
     const thresholds = [];
+    // T43: validation messages song ngữ tại chỗ (i18n ngoài phạm vi).
+    const needNumbers = (id) => getLang() === 'vi' ? `${id}: nhập số cho cả 2 ngưỡng` : `${id}: enter numbers for both thresholds`;
     for (const r of rows) {
       // Number('') is 0, so clearing a field passed validation and wrote a
       // threshold of 0 — which turns e.g. approval_pct=0 into "everything is
       // red" with no warning. Reject a blank explicitly.
       const yRaw = String(r.yellow_at ?? '').trim().replace(',', '.');
       const dRaw = String(r.red_at ?? '').trim().replace(',', '.');
-      if (yRaw === '' || dRaw === '') { toast.error(`${r.metric}: nhập số cho cả 2 ngưỡng`); return; }
+      if (yRaw === '' || dRaw === '') { toast.error(needNumbers(r.metric)); return; }
       const y = Number(yRaw), d = Number(dRaw);
-      if (!Number.isFinite(y) || !Number.isFinite(d)) { toast.error(`${r.metric}: nhập số cho cả 2 ngưỡng`); return; }
-      if (r.direction === 'high_bad' && y > d) { toast.error(`${r.metric}: high_bad cần vàng ≤ đỏ`); return; }
-      if (r.direction === 'low_bad' && d > y) { toast.error(`${r.metric}: low_bad cần đỏ ≤ vàng`); return; }
+      if (!Number.isFinite(y) || !Number.isFinite(d)) { toast.error(needNumbers(r.metric)); return; }
+      if (r.direction === 'high_bad' && y > d) { toast.error(getLang() === 'vi' ? `${r.metric}: high_bad cần vàng ≤ đỏ` : `${r.metric}: high_bad needs yellow ≤ red`); return; }
+      if (r.direction === 'low_bad' && d > y) { toast.error(getLang() === 'vi' ? `${r.metric}: low_bad cần đỏ ≤ vàng` : `${r.metric}: low_bad needs red ≤ yellow`); return; }
       thresholds.push({ metric: r.metric, yellow_at: y, red_at: d });
     }
     setBusy(true);
     try {
       await projectsApi.saveThresholds(projectId, { scope, thresholds });
-      toast.success(`Đã lưu ngưỡng (${scope === 'tenant' ? t('hc.scope_tenant_short') : t('hc.scope_project_short')})`);
+      toast.success(getLang() === 'vi' ? `Đã lưu ngưỡng (${scope === 'tenant' ? t('hc.scope_tenant_short') : t('hc.scope_project_short')})` : `Thresholds saved (${scope === 'tenant' ? t('hc.scope_tenant_short') : t('hc.scope_project_short')})`);
       const d = await projectsApi.healthThresholds(projectId);
       setRows(Array.isArray(d) ? d : []);
     } catch (e) { toast.error(t('hc.err_save_threshold') + e.message); } finally { setBusy(false); }
@@ -81,13 +83,13 @@ export default function HealthConfig() {
     const list = [];
     for (const g of gates) {
       const t = g.threshold_pct === '' || g.threshold_pct == null ? null : Number(g.threshold_pct);
-      if (t != null && (!Number.isFinite(t) || t < 0 || t > 100)) { toast.error(`${g.id}: ngưỡng 0..100`); return; }
+      if (t != null && (!Number.isFinite(t) || t < 0 || t > 100)) { toast.error(getLang() === 'vi' ? `${g.id}: ngưỡng 0..100` : `${g.id}: threshold 0..100`); return; }
       list.push({ from: g.from, to: g.to, enabled: !!g.enabled, ...(t != null ? { threshold_pct: t } : {}) });
     }
     setBusy(true);
     try {
       await projectsApi.saveGates(projectId, { scope: gateScope, gates: list });
-      toast.success(`Đã lưu gate (${gateScope === 'tenant' ? t('hc.scope_tenant_short') : t('hc.scope_project_short')})`);
+      toast.success(getLang() === 'vi' ? `Đã lưu gate (${gateScope === 'tenant' ? t('hc.scope_tenant_short') : t('hc.scope_project_short')})` : `Gates saved (${gateScope === 'tenant' ? t('hc.scope_tenant_short') : t('hc.scope_project_short')})`);
       const d = await projectsApi.pillarGates(projectId);
       setGates(Array.isArray(d?.gates) ? d.gates : []);
     } catch (e) { toast.error(t('hc.err_save_gate') + e.message); } finally { setBusy(false); }

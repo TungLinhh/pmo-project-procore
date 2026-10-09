@@ -6,7 +6,7 @@ import { request } from '../api/index.js';
 import { toast } from './Toast.jsx';
 import { ICON } from '../icons.jsx';
 import { useConfirm } from './Confirm.jsx';
-import { t, th, useLang } from '../i18n/index.js';
+import { t, th, useLang, getLang } from '../i18n/index.js';
 
 export default function HolidaysPanel() {
   useLang(); // re-render table headers on VI/EN toggle
@@ -32,14 +32,14 @@ export default function HolidaysPanel() {
     setBusy(true);
     try {
       await request('/holidays', { method: 'POST', body: { holiday_date: date, name: name.trim() } });
-      toast.success(`Đã thêm ngày nghỉ ${date}`);
+      toast.success(getLang() === 'vi' ? `Đã thêm ngày nghỉ ${date}` : `Holiday added ${date}`);
       setDate(''); setName('');
       load();
     } catch (e) { toast.error(t('hol.err_add') + e.message); } finally { setBusy(false); }
   }
 
   async function remove(id, label) {
-    const ok = await confirm({ title: t('hol.confirm_delete'), message: `Xóa "${label}"?`, confirmText: t('hol.btn_delete'), confirmStyle: 'danger' });
+    const ok = await confirm({ title: t('hol.confirm_delete'), message: getLang() === 'vi' ? `Xóa "${label}"?` : `Delete "${label}"?`, confirmText: t('hol.btn_delete'), confirmStyle: 'danger' });
     if (!ok) return;
     setBusy(true);
     try {

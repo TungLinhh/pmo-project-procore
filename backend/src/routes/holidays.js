@@ -16,8 +16,11 @@ router.use(permissionMiddleware);
 
 router.get('/holidays', async (req, res) => {
   const db = getDb();
+  // T43-correction: date-only ở SQL (to_char), không serialize Date qua JSON —
+  // pg parse DATE thành local-midnight nên toISOString lệch 1 ngày ở TZ dương
+  // (đo: +07 biến 2026-10-10 thành 2026-10-09). Không đổi contract khác.
   res.json(await db.prepare(
-    `SELECT id, holiday_date, name, CASE WHEN tenant_id IS NULL THEN 'global' ELSE 'tenant' END AS scope
+    `SELECT id, to_char(holiday_date, 'YYYY-MM-DD') AS holiday_date, name, CASE WHEN tenant_id IS NULL THEN 'global' ELSE 'tenant' END AS scope
      FROM site_holidays WHERE tenant_id IS NULL OR tenant_id = ? ORDER BY holiday_date`
   ).allAsync(req.user.tenant_id));
 });
@@ -37,7 +40,8 @@ router.post('/holidays', requireRole('admin', 'ceo', 'pm'), async (req, res) => 
     }, async (client) => {
       const r = await client.query(
         `INSERT INTO site_holidays (tenant_id, holiday_date, name) VALUES ($1, $2, $3)
-         ON CONFLICT (tenant_id, holiday_date) DO NOTHING RETURNING *`,
+         ON CONFLICT (tenant_id, holiday_date) DO NOTHING
+         RETURNING id, tenant_id, to_char(holiday_date, 'YYYY-MM-DD') AS holiday_date, name`,
         [req.user.tenant_id, holiday_date, String(name).trim()]
       );
       return r.rows[0] || null;
