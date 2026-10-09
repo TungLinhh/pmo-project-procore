@@ -11,8 +11,10 @@ import { scratch } from '../tests/e2e/support/scratch.mjs';
 
 const surface = process.argv.find((arg) => arg.startsWith('--surface='))?.slice(10) || 'demo';
 if (!['ops', 'demo'].includes(surface)) throw new Error('--surface must be ops or demo');
+const phase = process.argv.find((arg) => arg.startsWith('--phase='))?.slice(8) || 'before';
+if (!['before', 'after'].includes(phase)) throw new Error('--phase must be before or after');
 const dimensions = [{ name: '1440x900', width: 1440, height: 900 }, { name: '390x844', width: 390, height: 844 }];
-const output = resolve(`artifacts/ui/v2-before/${surface}`);
+const output = resolve(`artifacts/ui/v2-${phase}/${surface}`);
 mkdirSync(output, { recursive: true });
 
 const privateConfig = dotenv.parse(await import('node:fs').then(({ readFileSync }) => readFileSync('deploy/single-machine/pmo.env')));

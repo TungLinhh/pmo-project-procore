@@ -6,6 +6,25 @@
 .shell-menu { padding: 12px 10px; }
 .shell-menu a { min-height: 36px; padding: 8px 10px; border-radius: 8px; }
 .shell-menu a.active { font-weight: 650; box-shadow: inset 3px 0 var(--c-primary); }
+.shell-menu { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.shell-menu-main { display: grid; gap: 2px; }
+.shell-menu-pinned { display: grid; gap: 2px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--c-border); }
+.shell-menu a { position: relative; gap: 10px; }
+.workspace-nav-icon { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 20px; flex: 0 0 22px; }
+.workspace-nav-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.workspace-nav-badge { position: absolute; top: -5px; right: -8px; min-width: 15px; height: 15px; padding: 0 3px; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid var(--c-surface); border-radius: 999px; background: var(--c-critical); color: #fff; font-size: 9px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.shell.rail .shell-menu { padding: 8px 6px; }
+.shell.rail .shell-menu a { justify-content: center; padding: 8px 0; gap: 0; }
+.shell.rail .workspace-nav-label { display: none; }
+.shell.rail .shell-menu-pinned { width: 100%; padding-top: 8px; }
+.workspace-heading { min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--c-text-2); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.workspace-heading svg { flex: 0 0 auto; color: var(--c-text-3); }
+.workspace-heading span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.workspace-tabs { display: flex; align-items: stretch; gap: 4px; min-height: 40px; margin: 0 0 16px; overflow-x: auto; border-bottom: 1px solid var(--c-border); scrollbar-width: thin; }
+.workspace-tabs a { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--c-text-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.workspace-tabs a:hover { color: var(--c-text); background: var(--c-surface-2); text-decoration: none; }
+.workspace-tabs a.active { color: var(--c-primary); border-bottom-color: var(--c-primary); font-weight: 650; }
+.workspace-tabs .badge { margin-left: 2px; }
 .shell-main { min-width: 0; }
 .shell-header { gap: 18px; padding-inline: 24px; }
 .workspace-heading { min-width: 140px; }
@@ -43,6 +62,12 @@
   .workspace-project { flex-basis: 100%; max-width: none; order: 3; margin-left: -38px; }
   .shell-header-right { gap: 6px; }
   .shell-content { padding: 14px; }
+  .workspace-tabs { margin-bottom: 12px; }
+  .workspace-tabs a { padding-inline: 10px; }
+  .shell.rail .shell-menu a { justify-content: flex-start; padding: 8px 10px; gap: 10px; }
+  .shell.rail .workspace-nav-label { display: inline; }
+  .shell.rail .shell-menu-pinned { width: auto; }
+  .shell.rail .shell-brand .text { display: flex; flex-direction: column; }
   .shell-content .page-header h1 { font-size: 21px; }
   .shell-content .filter-bar { align-items: stretch; }
   .shell-content .filter-bar .project-picker { width: 100%; }

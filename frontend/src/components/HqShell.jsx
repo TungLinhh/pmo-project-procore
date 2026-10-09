@@ -1,6 +1,6 @@
 // App Shell (UI-002) - role-based sidebar, icon đơn sắc
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { getUser, setToken, setUser, request, requestPage, auth } from '../api/index.js';
 import { t, useLang, setLang, getLang } from '../i18n/index.js';
 import { ICON } from '../icons.jsx';
@@ -12,47 +12,56 @@ import ProjectPicker from './ProjectPicker.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import DatabaseReadinessNotice from './DatabaseReadinessNotice.jsx';
 import { formatApiTime } from '../utils/datetime.js';
+import WorkspaceTabs from './WorkspaceTabs.jsx';
 
-// Task 10 i18n: nhan nav bang key (t() theo ngon ngu hien tai), giu `to` on dinh.
-// Mỗi mục một icon riêng biệt: trùng icon khiến rail mode (chỉ còn icon) rất dễ
-// nhầm — ví dụ 4 mục dùng chung `settings` và 3 mục dùng chung `check`.
-const MENU = [
- {groupKey:'nav.group_overview',items:[
-  {to:'/hq',labelKey:'nav.control_center',icon:ICON.dashboard,end:true},
-  {to:'/hq/attention',labelKey:'nav.attention',icon:ICON.calendar},
- ]},
- {groupKey:'ux.pillars',items:[
-  {to:'/hq/progress',labelKey:'nav.progress',icon:ICON.progress},
-  {to:'/hq/shop',labelKey:'nav.shop',icon:ICON.shop},
-  {to:'/hq/materials',labelKey:'nav.materials',icon:ICON.materials},
-  {to:'/hq/payment',labelKey:'nav.payment',icon:ICON.payment},
- ]},
- {groupKey:'ux.planning',items:[
-  {to:'/hq/plan-change',labelKey:'planner.title',icon:ICON.calendar},
-  {to:'/hq/manpower',labelKey:'nav.manpower',icon:ICON.manpower},
-  {to:'/hq/suspensions',labelKey:'susp.title',icon:ICON.calendar},
- ]},
- {groupKey:'ux.coordination',items:[
-  {to:'/hq/issues',labelKey:'nav.issues',icon:ICON.issues},
-  {to:'/hq/qa',labelKey:'nav.qa',icon:ICON.eye},
-  {to:'/hq/bim',labelKey:'nav.bim',icon:ICON.building,flag:'bim-library'},
- ]},
- {groupKey:'ux.decisions',items:[
-  {to:'/hq/assistant',labelKey:'nav.assistant',icon:ICON.search,flag:'ai-assistant'},
-  {to:'/hq/approval',labelKey:'nav.approval',icon:ICON.check},
- ]},
-
- {groupKey:'ux.data',items:[
-  {to:'/hq/projects',labelKey:'nav.projects',icon:ICON.projects},
-  {to:'/hq/uploads',labelKey:'nav.uploads',icon:ICON.upload},
-  {to:'/hq/data-readiness',labelKey:'readiness.title',icon:ICON.hash},
- ]},
- {groupKey:'ux.system',items:[
-  {to:'/hq/settings',labelKey:'ux.settings',icon:ICON.settings},
-  {to:'/hq/audit',labelKey:'nav.audit',icon:ICON.audit,flag:'audit-export'},
-  {to:'/hq/notifications',labelKey:'nav.notifications',icon:ICON.bell},
- ]},
+const WORKSPACES = [
+  { id: 'control', to: '/hq', labelKey: 'nav.control_center', icon: ICON.dashboard, routes: ['/hq'] },
+  { id: 'alerts', to: '/hq/attention', labelKey: 'workspace.alerts', icon: ICON.issues, badge: 'alerts', routes: ['/hq/attention', '/hq/issues'], tabs: [
+    { to: '/hq/attention', labelKey: 'nav.attention' },
+    { to: '/hq/issues', labelKey: 'nav.issues' },
+  ] },
+  { id: 'progress', to: '/hq/progress', labelKey: 'workspace.progress', icon: ICON.progress, routes: ['/hq/progress', '/hq/manpower', '/hq/qa', '/field/daily-report'], tabs: [
+    { to: '/hq/progress', labelKey: 'workspace.schedule' },
+    { to: '/hq/manpower', labelKey: 'nav.manpower' },
+    { to: '/field/daily-report', labelKey: 'workspace.daily_log' },
+    { to: '/hq/qa', labelKey: 'nav.qa' },
+  ] },
+  { id: 'shop', to: '/hq/shop', labelKey: 'nav.shop', icon: ICON.shop, routes: ['/hq/shop'] },
+  { id: 'materials', to: '/hq/materials', labelKey: 'nav.materials', icon: ICON.materials, routes: ['/hq/materials'] },
+  { id: 'payment', to: '/hq/payment', labelKey: 'nav.payment', icon: ICON.payment, routes: ['/hq/payment'] },
+  { id: 'assistant', to: '/hq/assistant', labelKey: 'nav.assistant', icon: ICON.search, flag: 'ai-assistant', routes: ['/hq/assistant'] },
+  { id: 'decisions', to: '/hq/plan-change', labelKey: 'workspace.decisions', icon: ICON.calendar, badge: 'approvals', routes: ['/hq/plan-change', '/hq/suspensions', '/hq/approval'], tabs: [
+    { to: '/hq/plan-change', labelKey: 'planner.title' },
+    { to: '/hq/suspensions', labelKey: 'susp.title' },
+    { to: '/hq/approval', labelKey: 'nav.approval' },
+  ] },
+  { id: 'data', to: '/hq/projects', labelKey: 'workspace.data', icon: ICON.database, pinned: true, routes: ['/hq/projects', '/hq/uploads', '/hq/data-readiness', '/hq/bim', '/hq/otd'], tabs: [
+    { to: '/hq/projects', labelKey: 'nav.projects' },
+    { to: '/hq/uploads', labelKey: 'nav.uploads', hidden: 'uploads' },
+    { to: '/hq/data-readiness', labelKey: 'readiness.title' },
+    { to: '/hq/bim', labelKey: 'nav.bim', flag: 'bim-library' },
+    { to: '/hq/otd', labelKey: 'workspace.otd' },
+  ] },
+  { id: 'settings', to: '/hq/settings', labelKey: 'ux.settings', icon: ICON.settings, pinned: true, routes: ['/hq/settings', '/hq/notifications', '/hq/audit', '/hq/ai-config', '/hq/health-config', '/hq/approval-chains', '/hq/master-data', '/hq/security', '/hq/data-security', '/hq/ops', '/hq/backups'], tabs: [
+    { to: '/hq/settings', labelKey: 'ux.settings' },
+    { to: '/hq/ai-config', labelKey: 'nav.ai_config', hidden: 'ai-config' },
+    { to: '/hq/health-config', labelKey: 'nav.health_config', hidden: 'health-config' },
+    { to: '/hq/approval-chains', labelKey: 'nav.approval_chains', hidden: 'approval-chains' },
+    { to: '/hq/master-data', labelKey: 'nav.master_data', hidden: 'master-data' },
+    { to: '/hq/notifications', labelKey: 'nav.notifications', hidden: 'notifications' },
+    { to: '/hq/audit', labelKey: 'nav.audit', hidden: 'audit', flag: 'audit-export' },
+    { to: '/hq/security', labelKey: 'nav.security' },
+    { to: '/hq/data-security', labelKey: 'nav.data_security', hidden: 'data-security' },
+    { to: '/hq/ops', labelKey: 'nav.ops', hidden: 'ops' },
+    { to: '/hq/backups', labelKey: 'nav.backups', hidden: 'backups' },
+  ] },
 ];
+
+const pathMatches = (path, route) => route === '/hq'
+  ? path === route
+  : path === route || path.startsWith(`${route}/`);
+const workspaceForPath = (path) => WORKSPACES.find((workspace) => workspace.routes.some((route) => pathMatches(path, route)));
+const tabForPath = (workspace, path) => workspace?.tabs?.find((tab) => pathMatches(path, tab.to));
 
 // Sidebar visibility per role (server still enforces everything).
 
@@ -73,7 +82,34 @@ export default function HqShell() {
   const [isDemo,setIsDemo]=useState(false);
   useEffect(()=>{request('/demo-info').then(r=>setIsDemo(r.is_demo===true)).catch(()=>{});},[]);
   const [counts,setCounts]=useState({});
-  useEffect(()=>{let live=true;setCounts({});if(!projectId)return;const load=async()=>{try{const [attention,issues,shop,materials,pay]=await Promise.all([request(`/jobs/attention?project_id=${projectId}`),requestPage(`/projects/${projectId}/issues?status=OPEN&limit=1`),requestPage(`/shop-drawings?project_id=${projectId}&status=SUBMITTED&limit=1`),requestPage(`/material-submittals?project_id=${projectId}&status=SUBMITTED&limit=1`),requestPage(`/projects/${projectId}/payment-requests?status=PENDING&limit=1`)]);if(live)setCounts({'/hq/attention':attention.groups.reduce((n,g)=>n+g.count,0),'/hq/issues':issues.total,'/hq/approval':shop.total+materials.total+pay.total});}catch{ /* A denied or failed count stays unavailable, never zero. */ }};load();const timer=setInterval(load,30000);return()=>{live=false;clearInterval(timer);};},[projectId]);
+  useEffect(() => {
+    let live = true;
+    setCounts({});
+    if (!projectId) return undefined;
+    const load = async () => {
+      try {
+        const [attention, issues, shop, materials, payments] = await Promise.all([
+          request(`/jobs/attention?project_id=${projectId}`),
+          requestPage(`/projects/${projectId}/issues?status=OPEN&limit=1`),
+          requestPage(`/shop-drawings?project_id=${projectId}&status=SUBMITTED&limit=1`),
+          requestPage(`/material-submittals?project_id=${projectId}&status=SUBMITTED&limit=1`),
+          requestPage(`/projects/${projectId}/payment-requests?status=PENDING&limit=1`),
+        ]);
+        const groupCounts = Array.isArray(attention?.groups) ? attention.groups.map((group) => group.count) : null;
+        const alertCount = groupCounts?.every(Number.isFinite) && Number.isFinite(issues.total)
+          ? groupCounts.reduce((total, count) => total + count, 0) + issues.total
+          : null;
+        const approvalTotals = [shop.total, materials.total, payments.total];
+        const approvalCount = approvalTotals.every(Number.isFinite)
+          ? approvalTotals.reduce((total, count) => total + count, 0)
+          : null;
+        if (live) setCounts({ alerts: alertCount, approvals: approvalCount });
+      } catch { /* A denied or failed count stays unavailable, never zero. */ }
+    };
+    load();
+    const timer = setInterval(load, 30000);
+    return () => { live = false; clearInterval(timer); };
+  }, [projectId]);
   const [features, setFeatures] = useState(null);
   const [plan, setPlan] = useState('');
   const [accessError, setAccessError] = useState('');
@@ -112,10 +148,11 @@ export default function HqShell() {
   // Auto-close drawer khi route thay đổi (location từ useLocation — reactive)
   useEffect(() => { setDrawerOpen(false); }, [location.pathname]);
 
-  // Collapsible menu groups — thu gọn từng section, nhớ lựa chọn qua reload.
-  // Mặc định mở hết (không gây bỡ ngỡ); group chứa route đang xem tự bung.
-  const [collapsed, setCollapsed] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('pmo_menu_collapsed') || '{}'); } catch { return {}; }
+  const [lastTabs, setLastTabs] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('pmo_workspace_last_tab') || '{}');
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch { return {}; }
   });
   // Task 10 i18n: lan dau vao app, neu chua chon tay thi theo locale server.
   useEffect(() => {
@@ -126,31 +163,19 @@ export default function HqShell() {
       .then((j) => { if (j?.user?.locale === 'en' || j?.user?.locale === 'vi') setLang(j.user.locale); })
       .catch(() => {});
   }, []);
-  const toggleGroup = (g) => setCollapsed(prev => {
-    const next = { ...prev, [g]: !prev[g] };
-    try { localStorage.setItem('pmo_menu_collapsed', JSON.stringify(next)); } catch {}
+  const rememberTab = (workspaceId, path) => setLastTabs((previous) => {
+    if (previous[workspaceId] === path) return previous;
+    const next = { ...previous, [workspaceId]: path };
+    try { localStorage.setItem('pmo_workspace_last_tab', JSON.stringify(next)); } catch {}
     return next;
   });
-  const openGroup = (g) => setCollapsed(prev => {
-    if (!prev[g]) return prev;
-    const next = { ...prev, [g]: false };
-    try { localStorage.setItem('pmo_menu_collapsed', JSON.stringify(next)); } catch {}
-    return next;
-  });
-  // Bung nhóm khi điều hướng tới một mục nằm trong nhóm đang thu, để người dùng
-  // luôn thấy vị trí của mình. Trước đây nhóm chứa route hiện tại bị ép bung vĩnh
-  // viễn (`|| isActiveGroup`) nên nhấn tiêu đề nhóm không thu được.
-  // Bỏ qua lần chạy đầu: reload phải giữ nguyên lựa chọn đã lưu, không tự bung.
-  const mountedRef = useRef(false);
+  const activeWorkspace = workspaceForPath(location.pathname);
+  const activeTab = tabForPath(activeWorkspace, location.pathname);
   useEffect(() => {
-    if (!mountedRef.current) { mountedRef.current = true; return undefined; }
-    const active = MENU.find((group) => group.items.some((item) => (
-      item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(item.to + '/')
-    )));
-    if (active) openGroup(active.groupKey);
-    return undefined;
+    if (activeWorkspace && activeTab) rememberTab(activeWorkspace.id, activeTab.to);
+    // rememberTab is stable in behavior and intentionally omitted to avoid a write loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname]);
+  }, [activeWorkspace?.id, activeTab?.to]);
   async function logout() {
     try { await auth.logout(); } finally {
       setToken(null);
@@ -178,7 +203,29 @@ export default function HqShell() {
   }, [location.pathname, projectId]);
   const dataAtStr = dataAt ? formatApiTime(dataAt) : null;
 
-  const settingsPath=['ai-config','master-data','approval-chains','health-config','ops','security','data-security','backups'].some(path=>location.pathname.startsWith('/hq/'+path));
+  const isPathAvailable = (path, tab = {}) => {
+    const segment = path.split('/').filter(Boolean)[1] || '';
+    return (!tab.hidden || !hide.includes(tab.hidden)) && !hide.includes(segment) && (!tab.flag || features === null || features.includes(tab.flag));
+  };
+  const visibleWorkspaces = WORKSPACES.filter((workspace) => (
+    (!workspace.flag || features === null || features?.includes(workspace.flag)) &&
+    (workspace.tabs ? workspace.tabs.some((tab) => isPathAvailable(tab.to, tab)) : workspace.routes.some((path) => isPathAvailable(path)))
+  ));
+  const navTarget = (workspace) => {
+    const availableTabs = (workspace.tabs || []).filter((tab) => isPathAvailable(tab.to, tab));
+    const remembered = lastTabs[workspace.id];
+    const target = availableTabs.some((tab) => tab.to === remembered) ? remembered : availableTabs[0]?.to || workspace.to;
+    return projectId ? `${target}?project=${projectId}` : target;
+  };
+  const workspaceTabs = (activeWorkspace?.tabs || [])
+    .filter((tab) => isPathAvailable(tab.to, tab))
+    .map((tab) => ({
+      ...tab,
+      label: t(tab.labelKey),
+      testId: 'workspace-tab',
+      to: projectId ? `${tab.to}?project=${projectId}` : tab.to,
+      originalTo: tab.to,
+    }));
   return (
     <div className={`shell${rail ? ' rail' : ''}`}>
       <a className="skip-link" href="#workspace-content">{t('opsui.skip_content')}</a>
@@ -220,40 +267,36 @@ export default function HqShell() {
             <ICON.close size={16} />
           </button>
         </div>
-        <nav className="shell-menu" onClick={() => setDrawerOpen(false)}>
-          {MENU.map(group => {
-            const firstSeg = (to) => to.split('/').filter(Boolean)[1] || '';
-            const items = group.items.filter(i =>
-              !hide.some(h => firstSeg(i.to) === h) &&
-              (!i.flag || features?.includes(i.flag))
-            );
-            if (items.length === 0) return null;
-            // Không ép bung nhóm đang chứa route: người dùng phải thu được
-            // bất kỳ nhóm nào. Nhóm sẽ tự bung khi điều hướng vào (effect ở trên).
-            const open = !collapsed[group.groupKey];
-            return (
-              <div key={group.groupKey}>
-                <button
-                  className="group-toggle"
-                  onClick={() => toggleGroup(group.groupKey)}
-                  aria-expanded={open}
-                  title={open ? `${t('shell.collapse')} ${t(group.groupKey)}` : `${t('shell.expand')} ${t(group.groupKey)}`}
-                >
-                  <span className="group">{t(group.groupKey)}</span>
-                  <span className={`group-chevron${open ? ' open' : ''}`}><ICON.chevron size={13} /></span>
-                </button>
-                {open && items.map(item => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink key={item.to} to={projectId ? `${item.to}?project=${projectId}` : item.to} end={item.end} title={t(item.labelKey)}>
-                      <Icon size={15} />
-                      <span>{t(item.labelKey)}</span>{['/hq/attention','/hq/issues','/hq/approval'].includes(item.to)&&<small className="badge" data-testid="nav-count">{counts[item.to]??'—'}</small>}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            );
-          })}
+        <nav className="shell-menu" aria-label={t('workspace.navigation')} onClick={() => setDrawerOpen(false)}>
+          <div className="shell-menu-main">
+            {visibleWorkspaces.filter((workspace) => !workspace.pinned).map((workspace) => {
+              const Icon = workspace.icon;
+              const count = workspace.badge ? counts[workspace.badge] : null;
+              const badgeHint = workspace.badge === 'alerts' ? t('workspace.badge_alerts') : t('workspace.badge_approvals');
+              const badgeTitle = count == null ? t(workspace.labelKey) : `${count} ${t('workspace.badge_items')}. ${badgeHint}`;
+              return (
+                <NavLink key={workspace.id} to={navTarget(workspace)} end={workspace.id === 'control'} data-testid="workspace-nav-item"
+                  title={badgeTitle} aria-label={count == null ? t(workspace.labelKey) : `${t(workspace.labelKey)}, ${count} ${t('workspace.badge_items')}`}>
+                  <span className="workspace-nav-icon"><Icon size={17} />
+                    {count != null && count > 0 && <small className="workspace-nav-badge" data-testid="workspace-nav-badge" title={badgeTitle} aria-label={badgeTitle}>{count > 99 ? '99+' : count}</small>}
+                  </span>
+                  <span className="workspace-nav-label">{t(workspace.labelKey)}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+          <div className="shell-menu-pinned">
+            {visibleWorkspaces.filter((workspace) => workspace.pinned).map((workspace) => {
+              const Icon = workspace.icon;
+              return (
+                <NavLink key={workspace.id} to={navTarget(workspace)} end={workspace.id === 'control'} data-testid="workspace-nav-item"
+                  title={t(workspace.labelKey)} aria-label={t(workspace.labelKey)}>
+                  <span className="workspace-nav-icon"><Icon size={17} /></span>
+                  <span className="workspace-nav-label">{t(workspace.labelKey)}</span>
+                </NavLink>
+              );
+            })}
+          </div>
         </nav>
         <div className="shell-footer">
           <div className="shell-avatar">{initials}</div>
@@ -268,9 +311,11 @@ export default function HqShell() {
       </aside>
       <div className="shell-main">
         <div className="shell-header">
-          <div className="workspace-heading"><span className="workspace-eyebrow">{t('shell.title')}</span>
-            <h2>{t(MENU.flatMap(group => group.items).find(item => item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(item.to + '/'))?.labelKey || (settingsPath?'ux.settings':'shell.title'))}</h2>
-          </div>
+          <nav className="workspace-heading" aria-label={t('workspace.breadcrumb')} data-testid="workspace-breadcrumb">
+            {!activeTab && <><span>{t('nav.projects')}</span><ICON.chevron size={13} /></>}
+            <span>{activeWorkspace ? t(activeWorkspace.labelKey) : t('shell.title')}</span>
+            {activeTab && <><ICON.chevron size={13} /><span aria-current="page">{t(activeTab.labelKey)}</span></>}
+          </nav>
           <div className="workspace-project"><ProjectPicker value={projectId} onChange={setProjectId} allowAll={location.pathname === '/hq/assistant'} placeholder={t('opsui.project_context')} /></div>
           <div className="shell-header-right">{isDemo&&<span data-testid="demo-badge" className="badge" title="DEMO/SYNTHETIC">{t('demo.data_badge')}</span>}
             {dataAtStr && <span className="shell-freshness"><span className="dot" />{t('shell.synced')} {dataAtStr}</span>}
@@ -296,7 +341,7 @@ export default function HqShell() {
         <DatabaseReadinessNotice />
         {accessError && <div className="workspace-access-error" role="alert">{t('opsui.access_failed')} <button className="btn-text" onClick={() => setAccessRetry(n => n + 1)}>{t('opsui.retry')}</button></div>}
         <div className="shell-content" id="workspace-content" tabIndex={-1}>
-          {['ai-config','master-data','approval-chains','health-config','ops','security','data-security','backups'].some(path=>location.pathname.startsWith('/hq/'+path)) && <NavLink className="settings-back" to={projectId?`/hq/settings?project=${projectId}`:'/hq/settings'}>{t('ux.back_settings')}</NavLink>}
+          {activeWorkspace?.tabs && <WorkspaceTabs tabs={workspaceTabs} onTabChange={(tab) => rememberTab(activeWorkspace.id, tab.originalTo)} />}
           <div data-testid="workflow-frame" className="workflow-frame"><Outlet key={`${location.pathname}:${projectId || 'all'}`} /></div>
         </div>
       </div>

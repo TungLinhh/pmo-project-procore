@@ -36,20 +36,9 @@
   padding: 8px 0;
   gap: 0;
 }
-.shell.rail .group-toggle {
-  justify-content: center;
-  height: 1px;
-  margin: 8px 6px;
-  padding: 0;
-  background: var(--c-border);
-  pointer-events: none;
-}
-.shell.rail .group-toggle:hover { background: var(--c-border); }
 .shell.rail .shell-footer { padding: 8px 0; justify-content: center; flex-direction: column; gap: 6px; width: 100%; }
 .shell.rail .shell-brand .text,
-.shell.rail .shell-menu .group,
-.shell.rail .shell-menu a span,
-.shell.rail .group-chevron,
+.shell.rail .shell-menu .workspace-nav-label,
 .shell.rail .shell-user { display: none; }
 .rail-toggle {
   margin-left: auto;
@@ -96,7 +85,7 @@
 .shell-brand .name { font-size: 13px; font-weight: 700; color: var(--c-text); letter-spacing: 0.3px; }
 .shell-brand .sub { font-size: 10px; color: var(--c-text-3); text-transform: uppercase; letter-spacing: 0.5px; }
 
-.shell-menu { flex: 1; padding: 8px 8px; overflow-y: auto; }
+.shell-menu { flex: 1; min-height: 0; padding: 8px 8px; overflow: hidden; }
 .shell-menu .group {
   padding: 10px 8px 4px;
   font-size: 10px;
@@ -599,14 +588,10 @@ table code { background: var(--c-surface-2); padding: 1px 5px; border-radius: 3p
   .shell.rail .shell-brand { padding: 0 16px; justify-content: flex-start; }
   .shell.rail .shell-brand .logo { display: flex; }
   .shell.rail .shell-brand .text,
-  .shell.rail .shell-menu .group,
-  .shell.rail .shell-menu a span,
-  .shell.rail .group-chevron,
+  .shell.rail .shell-menu .workspace-nav-label,
   .shell.rail .shell-user { display: revert; }
   .shell.rail .shell-menu { padding: 8px; }
   .shell.rail .shell-menu a { justify-content: flex-start; padding: 6px 8px; gap: 8px; }
-  .shell.rail .group-toggle { justify-content: space-between; height: auto; margin: 0; padding: 0 4px 0 0; background: transparent; pointer-events: auto; }
-  .shell.rail .group-toggle:hover { background: var(--c-surface-2); }
   .shell.rail .shell-footer { padding: 10px 12px; justify-content: flex-start; flex-direction: row; }
   .shell-sidebar {
     position: fixed !important;

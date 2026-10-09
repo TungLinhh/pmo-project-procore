@@ -1,0 +1,5 @@
+{
+  "status": "FAIL",
+  "phase": "baseline",
+  "reason": "Original HqShell rendered collapsible groups and exposed no flat workspace navigation links."
+}

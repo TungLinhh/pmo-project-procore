@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "workspaces": 10,
+  "tabsDeepLink": true,
+  "lastTabRestored": true,
+  "badgeOver99": true,
+  "zeroApprovalBadgeHidden": true,
+  "localeSwitch": true,
+  "desktopNavFits": true,
+  "mobileDrawer": {
+    "width": 280,
+    "left": 0,
+    "zIndex": "80"
+  },
+  "mobileOverflow": false,
+  "pageErrors": []
+}
