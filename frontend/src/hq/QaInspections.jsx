@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { projects, qa, preferDemoProject } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import { usePagination } from '../hooks/usePagination.js';
 import TablePagination from '../components/TablePagination.jsx';
 import { t, th, useLang } from '../i18n/index.js';
@@ -87,9 +86,6 @@ export default function QaInspections() {
     <div>
       <div className="page-header">
         <div><h1>{t('qa.h1')}</h1><div className="meta">{t('qa.subtitle')}</div></div>
-      </div>
-      <div className="filter-bar">
-        <label>{t('qa.lbl_project')}</label><ProjectPicker value={projectId} onChange={setProjectId} placeholder={t('qa.pick_project')} />
       </div>
       <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <div className="kpi-card"><div className="label">{t('qa.lbl_total')}</div><div className="value">{items.length}</div></div>

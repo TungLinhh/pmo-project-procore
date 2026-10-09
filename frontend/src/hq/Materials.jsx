@@ -7,7 +7,6 @@ import { ICON } from '../icons.jsx';
 import PieChart from '../components/PieChart.jsx';
 import PieTooltip from '../components/PieTooltip.jsx';
 import { toast } from '../components/Toast.jsx';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import TablePagination from '../components/TablePagination.jsx';
 import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
@@ -136,7 +135,7 @@ export default function Materials() {
   const inTransit = items.filter(m => ['IN_TRANSIT', 'PRODUCTION', 'PO_ISSUED'].includes(String(m.procurement_status || '').toUpperCase())).length;
   const acceptedPct = items.length > 0 ? Math.round(accepted / items.length * 100) : null;
 
-  if (loadError) return <LoadFailure title={t('nav.materials')} error={loadError} retry={() => setReloadTick(n => n + 1)} project={selectedProject} onProjectChange={setSelectedProject} />;
+  if (loadError) return <LoadFailure title={t('nav.materials')} error={loadError} retry={() => setReloadTick(n => n + 1)} />;
 
   return (
     <div>
@@ -151,8 +150,6 @@ export default function Materials() {
       </div>
 
       <div className="filter-bar">
-        <label>{t('mat.lbl_project')}</label>
-        <ProjectPicker value={selectedProject} onChange={setSelectedProject} placeholder={t('mat.pick_project_ph')} />
         <label>{t('mat.lbl_status')}</label>
         <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
           <option value="">{t('mat.lbl_all')}</option>

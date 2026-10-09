@@ -8,7 +8,6 @@ import { getToken } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
 import { HEALTH } from '../constants.js';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import CompressPanel from '../components/CompressPanel.jsx';
 import TablePagination from '../components/TablePagination.jsx';
 import { t, th, useLang } from '../i18n/index.js';
@@ -191,8 +190,6 @@ export default function ProgressDetail() {
       </div>
 
       <div className="filter-bar">
-        <label>{t('pd.lbl_project')}</label>
-        <ProjectPicker value={selectedProject} onChange={id => { setSelectedProject(id); setZone(''); }} placeholder={t('pd.pick_project_ph')} />
         <label>{t('g.zone')}</label>
         <select value={zone} onChange={e => setZone(e.target.value)}>
           <option value="">{t('pd.lbl_all')}</option>

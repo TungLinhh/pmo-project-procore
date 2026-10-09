@@ -19,6 +19,12 @@ export function parseApiDate(value) {
 
 const activeLocale = () => getLang() === 'vi' ? 'vi-VN' : 'en-GB';
 
+// A few imported reference fields contain Date.toString() output instead of
+// an identifier. Keep malformed source values out of business labels.
+export function isLegacyDateText(value) {
+  return typeof value === 'string' && /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2} \d{4} \d{2}:\d{2}:\d{2} GMT[+-]\d{4} \(Coordinated Universal Time\)$/.test(value);
+}
+
 export function formatApiDate(value, locale = activeLocale()) {
   const date = parseApiDate(value);
   if (!date) return t('g.no_data');

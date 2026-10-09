@@ -5,7 +5,7 @@ import { DataState } from '../components/DataState.jsx';
 import PageShell from '../components/PageShell.jsx';
 import TablePagination from '../components/TablePagination.jsx';
 import { ICON } from '../icons.jsx';
-import { formatApiCurrency, formatApiDate, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
+import { formatApiCurrency, formatApiDate, formatApiDuration, formatApiNumber, isLegacyDateText } from '../utils/datetime.js';
 import { t, useLang } from '../i18n/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { DATASETS, DATASET_BY_ID } from './data-catalog-definitions.js';
@@ -28,6 +28,7 @@ function displayValue(row, column) {
   const [key, , , format] = column;
   const value = row[key];
   if (value == null || value === '') return t('g.no_data');
+  if (isLegacyDateText(value)) return t('g.no_data');
   if (format === 'date') return formatApiDate(value);
   if (format === 'number') return formatApiNumber(value);
   if (format === 'days') return formatApiDuration(value, 'days');
@@ -176,7 +177,13 @@ export default function DataCatalogTable() {
           <thead><tr>{dataset.columns.map(([key, label, sortKey]) => <th key={key} aria-sort={table.sort === sortKey ? (table.direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
             {sortKey ? <button type="button" className="data-catalog-sort" onClick={() => table.changeSort(sortKey)}>{t(label)}{table.sort === sortKey ? (table.direction === 'asc' ? ' ↑' : ' ↓') : ''}</button> : t(label)}
           </th>)}</tr></thead>
-          <tbody>{table.rows.map((row) => <tr key={row.id}>{dataset.columns.map((column) => <td key={column[0]} title={displayValue(row, column)}>{id === 'projects' && column[0] === 'code' ? <Link to={`/hq/projects/${row.id}${projectId ? `?project=${projectId}` : ''}`}>{displayValue(row, column)}</Link> : displayValue(row, column)}</td>)}</tr>)}</tbody>
+          <tbody>{table.rows.map((row, index) => <tr key={row.id ?? `${row.record_type || id}:${row.record_id ?? `${table.page}-${index}`}`}>
+            {dataset.columns.map((column) => {
+              const value = row[column[0]];
+              const title = isLegacyDateText(value) ? t('data.invalid_date_identifier') : displayValue(row, column);
+              return <td key={column[0]} title={title}>{id === 'projects' && column[0] === 'code' ? <Link to={`/hq/projects/${row.id}${projectId ? `?project=${projectId}` : ''}`}>{displayValue(row, column)}</Link> : displayValue(row, column)}</td>;
+            })}
+          </tr>)}</tbody>
         </table>
       </div>
       <TablePagination page={table.page} pageCount={pageCount} total={table.total || 0} pageSize={table.pageSize} onPageChange={table.setPage} onPageSizeChange={(size) => { table.setPageSize(size); table.setPage(1); }} />

@@ -7,7 +7,6 @@ import { useEffect, useState } from 'react';
 import { projects, getUser, masterData, manpower, workItems, preferDemoProject } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { toast } from '../components/Toast.jsx';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import { todayLocal, mondayLocal } from '../utils/datetime.js';
 import { t, th, useLang } from '../i18n/index.js';
 
@@ -136,7 +135,7 @@ export default function Manpower() {
 
   // Machinery giờ theo dõi trong tab Kế hoạch (kind=equipment) — không rail riêng.
 
-  if (loadError) return <LoadFailure title={t('mp.h1')} error={loadError} retry={() => setReloadTick(n => n + 1)} project={selectedProject} onProjectChange={setSelectedProject} />;
+  if (loadError) return <LoadFailure title={t('mp.h1')} error={loadError} retry={() => setReloadTick(n => n + 1)} />;
 
   return (
     <div>
@@ -144,9 +143,6 @@ export default function Manpower() {
         <div>
           <h1>{t('nav.manpower')}</h1>
           <div className="meta">{t('mp.h1')}</div>
-        </div>
-        <div className="page-header-right">
-          <ProjectPicker value={selectedProject} onChange={setSelectedProject} placeholder={t('mp.pick_project_ph')} />
         </div>
       </div>
 

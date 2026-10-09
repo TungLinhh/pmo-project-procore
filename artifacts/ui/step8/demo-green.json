@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "surface": "demo",
+  "database": "temporary demo scratch",
+  "readOnly": true,
+  "routeCount": 75,
+  "localeRouteCount": 150,
+  "screenshotCount": 300,
+  "viewports": [
+    "1440x900",
+    "390x844"
+  ],
+  "locales": [
+    "vi",
+    "en"
+  ],
+  "failedRouteCount": 0,
+  "blockedBusinessWrites": 0
+}

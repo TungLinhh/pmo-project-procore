@@ -4,16 +4,14 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Mount: sử dụng trong FieldHome hoặc DailyProgress
 
 import { useState, useEffect, useRef } from 'react';
-import { projects, daily } from '../api/index.js';
-import ProjectPicker from './ProjectPicker.jsx';
+import { daily } from '../api/index.js';
 import { toast } from './Toast.jsx';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDay, todayLocal } from '../utils/datetime.js';
 
 export default function DailyReportForm({ onSaved }) {
   useLang(); // form điền hằng ngày — đổi [VI|EN] phải thấy ngay
-  const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useProjectSelection();
+  const [selectedProject] = useProjectSelection();
   const [reportDate, setReportDate] = useState(todayLocal());
   const [weather, setWeather] = useState('');
   const [note, setNote] = useState('');
@@ -36,10 +34,6 @@ export default function DailyReportForm({ onSaved }) {
     photoUrls.current = [];
   };
   useEffect(() => () => revokeAllPhotos(), []);
-
-  useEffect(() => {
-    projects.list().then(setAllProjects).catch(() => setAllProjects([]));
-  }, []);
 
   useEffect(() => {
     let live = true;
@@ -143,9 +137,6 @@ export default function DailyReportForm({ onSaved }) {
 
       {loadingReport ? <div className="form-step">{t('dr.busy_loading_today')}</div> : !currentReport ? (
         <div className="form-step">
-          <label>{t('dr.lbl_project')}</label>
-          <ProjectPicker value={selectedProject} onChange={setSelectedProject} placeholder={t('dr.pick_project_ph')} />
-
           <label>{t('dr.lbl_date')}</label>
           <input aria-label={t('dr.lbl_date')} type="date" value={reportDate} onChange={e => setReportDate(e.target.value)} />
 

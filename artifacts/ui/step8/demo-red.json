@@ -1,0 +1,3187 @@
+{
+  "surface": "demo",
+  "database": "temporary demo scratch",
+  "routeCount": 75,
+  "readOnly": true,
+  "viewports": [
+    "1440x900",
+    "390x844"
+  ],
+  "routes": [
+    {
+      "name": "/login",
+      "path": "/login",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-login-vi-1440x900.png",
+        "-login-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/login",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": true
+    },
+    {
+      "name": "/sso-callback",
+      "path": "/sso/callback",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-sso-callback-vi-1440x900.png",
+        "-sso-callback-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/sso/callback",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": true
+    },
+    {
+      "name": "/upload",
+      "path": "/upload",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-upload-vi-1440x900.png",
+        "-upload-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/upload",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-login",
+      "path": "/field/login",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-login-vi-1440x900.png",
+        "-field-login-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/login",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": true
+    },
+    {
+      "name": "/hq",
+      "path": "/hq?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-vi-1440x900.png",
+        "-hq-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq?project=1",
+      "documentLanguage": "vi",
+      "heading": "Trung tâm điều khiển",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-data",
+      "path": "/hq/data?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog",
+          "requestId": "26d78ffa-ad53-4814-a208-88a850c91c0e"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog",
+          "requestId": "17523c92-dd9d-4556-9575-fe8f6f9ba1c4"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog",
+          "requestId": "673717cc-e1fb-4c14-802d-d01e81d0bcb4"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog",
+          "requestId": "99d1ae9c-cacf-4a21-9ac9-d9e57af482c4"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-data-vi-1440x900.png",
+        "-hq-data-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data?project=1",
+      "documentLanguage": "vi",
+      "heading": "Dữ liệu",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-settings",
+      "path": "/hq/settings?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-settings-vi-1440x900.png",
+        "-hq-settings-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/ai-models?project=1",
+      "documentLanguage": "vi",
+      "heading": "Mô hình AI & khóa kết nối",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-data-readiness",
+      "path": "/hq/data-readiness?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-data-readiness-vi-1440x900.png",
+        "-hq-data-readiness-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data-readiness?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-suspensions",
+      "path": "/hq/suspensions?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-suspensions-vi-1440x900.png",
+        "-hq-suspensions-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/suspensions?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-plan-change",
+      "path": "/hq/plan-change?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-plan-change-vi-1440x900.png",
+        "-hq-plan-change-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/plan-change?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-projects",
+      "path": "/hq/projects?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-projects-vi-1440x900.png",
+        "-hq-projects-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/projects?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-project-overview",
+      "path": "/hq/projects/1?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-project-overview-vi-1440x900.png",
+        "-hq-project-overview-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/projects/1?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-progress",
+      "path": "/hq/progress?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-progress-vi-1440x900.png",
+        "-hq-progress-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/progress?project=1",
+      "documentLanguage": "vi",
+      "heading": "Chi tiết tiến độ",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-shop",
+      "path": "/hq/shop?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-shop-vi-1440x900.png",
+        "-hq-shop-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/shop?project=1",
+      "documentLanguage": "vi",
+      "heading": "Bản vẽ shop",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-materials",
+      "path": "/hq/materials?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-materials-vi-1440x900.png",
+        "-hq-materials-vi-390x844.png"
+      ],
+      "textFindings": [
+        "English day or month name appears in Vietnamese mode"
+      ],
+      "finalUrl": "http://127.0.0.1:3387/hq/materials?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-manpower",
+      "path": "/hq/manpower?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-manpower-vi-1440x900.png",
+        "-hq-manpower-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/manpower?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-qa",
+      "path": "/hq/qa?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-qa-vi-1440x900.png",
+        "-hq-qa-vi-390x844.png"
+      ],
+      "textFindings": [
+        "English day or month name appears in Vietnamese mode",
+        "English day or month name appears in Vietnamese mode"
+      ],
+      "finalUrl": "http://127.0.0.1:3387/hq/qa?project=1",
+      "documentLanguage": "vi",
+      "heading": "Kiểm tra QA/QC",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-payment",
+      "path": "/hq/payment?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-payment-vi-1440x900.png",
+        "-hq-payment-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/payment?project=1",
+      "documentLanguage": "vi",
+      "heading": "Thanh toán",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-issues",
+      "path": "/hq/issues?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-issues-vi-1440x900.png",
+        "-hq-issues-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/issues?project=1",
+      "documentLanguage": "vi",
+      "heading": "Sự cố",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-attention",
+      "path": "/hq/attention?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-attention-vi-1440x900.png",
+        "-hq-attention-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/attention?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-issue-detail",
+      "path": "/hq/issues/item?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-issue-detail-vi-1440x900.png",
+        "-hq-issue-detail-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/issues/item?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-uploads",
+      "path": "/hq/uploads?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-uploads-vi-1440x900.png",
+        "-hq-uploads-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/uploads?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-notifications",
+      "path": "/hq/notifications?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-notifications-vi-1440x900.png",
+        "-hq-notifications-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/notifications?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-master-data",
+      "path": "/hq/master-data?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-master-data-vi-1440x900.png",
+        "-hq-master-data-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/master-data?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-master-data-edit",
+      "path": "/hq/master-data/edit?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-master-data-edit-vi-1440x900.png",
+        "-hq-master-data-edit-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/master-data/edit?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-approval",
+      "path": "/hq/approval?project=1&tab=business",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-approval-vi-1440x900.png",
+        "-hq-approval-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/approval?project=1&tab=business",
+      "documentLanguage": "vi",
+      "heading": "Phê duyệt",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-approval-planner",
+      "path": "/hq/approval?project=1&tab=planner",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-approval-planner-vi-1440x900.png",
+        "-hq-approval-planner-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/approval?project=1&tab=planner",
+      "documentLanguage": "vi",
+      "heading": "Phê duyệt",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-approval-chains",
+      "path": "/hq/approval-chains?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/planner/approval-queue",
+          "requestId": "086d0731-34f8-4bf9-ad1c-a30ce44cfc42"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-approval-chains-vi-1440x900.png",
+        "-hq-approval-chains-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/approval-chains?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-health-config",
+      "path": "/hq/health-config?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-health-config-vi-1440x900.png",
+        "-hq-health-config-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/health-config?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-ops",
+      "path": "/hq/ops?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-ops-vi-1440x900.png",
+        "-hq-ops-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/ops?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-security",
+      "path": "/hq/security?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-security-vi-1440x900.png",
+        "-hq-security-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/security?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-data-security",
+      "path": "/hq/data-security?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-data-security-vi-1440x900.png",
+        "-hq-data-security-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data-security?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-backups",
+      "path": "/hq/backups?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-backups-vi-1440x900.png",
+        "-hq-backups-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/backups?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-assistant",
+      "path": "/hq/assistant?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-assistant-vi-1440x900.png",
+        "-hq-assistant-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/assistant?project=1",
+      "documentLanguage": "vi",
+      "heading": "Trợ lý AI",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-bim",
+      "path": "/hq/bim?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-bim-vi-1440x900.png",
+        "-hq-bim-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/bim?project=1",
+      "documentLanguage": "vi",
+      "heading": "Thư viện BIM",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-settings",
+      "path": "/hq/settings?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-settings-vi-1440x900.png",
+        "-hq-settings-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/ai-models?project=1",
+      "documentLanguage": "vi",
+      "heading": "Mô hình AI & khóa kết nối",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-ai-config",
+      "path": "/hq/ai-config?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-ai-config-vi-1440x900.png",
+        "-hq-ai-config-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/ai-models?project=1",
+      "documentLanguage": "vi",
+      "heading": "Mô hình AI & khóa kết nối",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-audit",
+      "path": "/hq/audit?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-audit-vi-1440x900.png",
+        "-hq-audit-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/audit?project=1",
+      "documentLanguage": "vi",
+      "heading": "Nhật ký kiểm tra",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-otd",
+      "path": "/hq/otd?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-otd-vi-1440x900.png",
+        "-hq-otd-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/otd?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field",
+      "path": "/field?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-vi-1440x900.png",
+        "-field-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field?project=1",
+      "documentLanguage": "vi",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-home",
+      "path": "/field/home?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-home-vi-1440x900.png",
+        "-field-home-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/home?project=1",
+      "documentLanguage": "vi",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-wbs",
+      "path": "/field/wbs?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-wbs-vi-1440x900.png",
+        "-field-wbs-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/material",
+      "documentLanguage": "vi",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-daily-progress",
+      "path": "/field/daily-progress?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-daily-progress-vi-1440x900.png",
+        "-field-daily-progress-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/daily-progress?project=1",
+      "documentLanguage": "vi",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-daily-report",
+      "path": "/field/daily-report?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-daily-report-vi-1440x900.png",
+        "-field-daily-report-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/daily-report?project=1",
+      "documentLanguage": "vi",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-material",
+      "path": "/field/material?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-material-vi-1440x900.png",
+        "-field-material-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/material?project=1",
+      "documentLanguage": "vi",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-manpower",
+      "path": "/field/manpower?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-manpower-vi-1440x900.png",
+        "-field-manpower-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/manpower?project=1",
+      "documentLanguage": "vi",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-issue",
+      "path": "/field/issue?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-issue-vi-1440x900.png",
+        "-field-issue-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/issue?project=1",
+      "documentLanguage": "vi",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-sync",
+      "path": "/field/sync?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-sync-vi-1440x900.png",
+        "-field-sync-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/sync?project=1",
+      "documentLanguage": "vi",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-projects",
+      "path": "/hq/data/tables/projects?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/projects",
+          "requestId": "71391589-288d-4723-9ad1-babe2a9d931c"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/projects",
+          "requestId": "3cf26073-b1a8-445e-a6b1-40f024efda5d"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-projects-vi-1440x900.png",
+        "-data-projects-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/projects?project=1",
+      "documentLanguage": "vi",
+      "heading": "Dự án",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-schedule",
+      "path": "/hq/data/tables/schedule?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/schedule",
+          "requestId": "17111557-2563-4e1b-9580-557ab0092566"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/schedule",
+          "requestId": "4f301bb3-88cc-4db3-b3aa-295a07cb0805"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-schedule-vi-1440x900.png",
+        "-data-schedule-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/schedule?project=1",
+      "documentLanguage": "vi",
+      "heading": "Kế hoạch thi công",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-work-items",
+      "path": "/hq/data/tables/work-items?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/work-items",
+          "requestId": "89d8ff60-e8dd-4b8b-af9a-815694eabdf2"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/work-items",
+          "requestId": "ad44adbe-230a-4d89-8b6c-0b00f722ae6b"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-work-items-vi-1440x900.png",
+        "-data-work-items-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/work-items?project=1",
+      "documentLanguage": "vi",
+      "heading": "Hạng mục tiến độ",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-shop-drawings",
+      "path": "/hq/data/tables/shop-drawings?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/shop-drawings",
+          "requestId": "f18fe6ee-f3f2-4739-b8e5-02b5a3191205"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/shop-drawings",
+          "requestId": "1466ecde-dfde-4c61-9ac3-abb22dce83bc"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-shop-drawings-vi-1440x900.png",
+        "-data-shop-drawings-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/shop-drawings?project=1",
+      "documentLanguage": "vi",
+      "heading": "Bản vẽ shop",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-materials",
+      "path": "/hq/data/tables/materials?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/materials",
+          "requestId": "e08b6e0f-a1d4-4623-b52e-c12e98c71dc1"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/materials",
+          "requestId": "9a29b25c-11c8-47a6-b462-481b54db1233"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-materials-vi-1440x900.png",
+        "-data-materials-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/materials?project=1",
+      "documentLanguage": "vi",
+      "heading": "Vật tư",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-payments",
+      "path": "/hq/data/tables/payments?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/payments",
+          "requestId": "7dc47d29-8ef5-4b8e-a6cf-048038aa4eca"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/payments",
+          "requestId": "fba8f538-fd26-40b7-9c97-814571e3a4c5"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-payments-vi-1440x900.png",
+        "-data-payments-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/payments?project=1",
+      "documentLanguage": "vi",
+      "heading": "Thanh toán",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-manpower",
+      "path": "/hq/data/tables/manpower?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-manpower-vi-1440x900.png",
+        "-data-manpower-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/manpower?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-daily-reports",
+      "path": "/hq/data/tables/daily-reports?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-daily-reports-vi-1440x900.png",
+        "-data-daily-reports-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/daily-reports?project=1",
+      "documentLanguage": "vi",
+      "heading": "Nhật ký hiện trường",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-departments",
+      "path": "/hq/data/tables/departments?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/daily-reports",
+          "requestId": "f475ae25-ebfa-4265-85b4-f32c3aebded3"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/departments",
+          "requestId": "84ad2450-4af8-408c-ba1d-7b728fe5b918"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/departments",
+          "requestId": "929b561f-1ac2-40a3-b0be-a09adf0b5cd0"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-departments-vi-1440x900.png",
+        "-data-departments-vi-390x844.png"
+      ],
+      "textFindings": [
+        "English day or month name appears in Vietnamese mode",
+        "English day or month name appears in Vietnamese mode"
+      ],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/departments?project=1",
+      "documentLanguage": "vi",
+      "heading": "Phòng ban",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-department-mappings",
+      "path": "/hq/data/tables/department-mappings?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/department-mappings",
+          "requestId": "38de6d02-4d9f-4f4b-a4e7-0e4e742515e2"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-department-mappings-vi-1440x900.png",
+        "-data-department-mappings-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/department-mappings?project=1",
+      "documentLanguage": "vi",
+      "heading": "Ánh xạ phòng ban",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-data-quality",
+      "path": "/hq/data/tables/data-quality?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/data-quality",
+          "requestId": "b9f5f57d-8002-47a8-bddf-3b05867ee504"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/data-quality",
+          "requestId": "2004d6e0-1426-4bba-9bf9-4939ad140efd"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-data-quality-vi-1440x900.png",
+        "-data-data-quality-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/data-quality?project=1",
+      "documentLanguage": "vi",
+      "heading": "Chất lượng dữ liệu",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-uploads",
+      "path": "/hq/data/tables/uploads?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/uploads",
+          "requestId": "eacc0e60-7f05-4a14-8065-eda0a3dda0d1"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/uploads",
+          "requestId": "bee682fc-fcdb-4018-acb9-e495903f0d16"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-uploads-vi-1440x900.png",
+        "-data-uploads-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/uploads?project=1",
+      "documentLanguage": "vi",
+      "heading": "Tệp tải lên",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-bim-models",
+      "path": "/hq/data/tables/bim-models?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/bim-models",
+          "requestId": "7d6be2f4-4619-4f56-9706-c6bddf337c4a"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/bim-models",
+          "requestId": "dbd8a946-20be-479f-bc1b-67da80a75ea4"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-bim-models-vi-1440x900.png",
+        "-data-bim-models-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/bim-models?project=1",
+      "documentLanguage": "vi",
+      "heading": "Thư viện BIM",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-ai-models",
+      "path": "/hq/settings/ai-models?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-ai-models-vi-1440x900.png",
+        "-settings-ai-models-vi-390x844.png"
+      ],
+      "textFindings": [
+        "English day or month name appears in Vietnamese mode",
+        "English day or month name appears in Vietnamese mode"
+      ],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/ai-models?project=1",
+      "documentLanguage": "vi",
+      "heading": "Mô hình AI & khóa kết nối",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-work-calendar",
+      "path": "/hq/settings/work-calendar?project=1",
+      "locale": "vi",
+      "pageErrors": [
+        "api is not defined",
+        "api is not defined",
+        "api is not defined",
+        "api is not defined"
+      ],
+      "consoleErrors": [
+        "%s\n\n%s\n An error occurred in the <HealthConfig> component. Consider adding an error boundary to your tree to customize error handling behavior.\nVisit https://react.dev/link/error-boundaries to learn more about error boundaries.",
+        "%s\n\n%s\n An error occurred in the <HealthConfig> component. Consider adding an error boundary to your tree to customize error handling behavior.\nVisit https://react.dev/link/error-boundaries to learn more about error boundaries.",
+        "%s\n\n%s\n An error occurred in the <HealthConfig> component. Consider adding an error boundary to your tree to customize error handling behavior.\nVisit https://react.dev/link/error-boundaries to learn more about error boundaries.",
+        "%s\n\n%s\n An error occurred in the <HealthConfig> component. Consider adding an error boundary to your tree to customize error handling behavior.\nVisit https://react.dev/link/error-boundaries to learn more about error boundaries."
+      ],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-work-calendar-vi-1440x900.png",
+        "-settings-work-calendar-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/work-calendar?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-productivity",
+      "path": "/hq/settings/productivity?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-productivity-vi-1440x900.png",
+        "-settings-productivity-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/productivity?project=1",
+      "documentLanguage": "vi",
+      "heading": "Định mức năng suất",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-approval-rules",
+      "path": "/hq/settings/approval-rules?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-approval-rules-vi-1440x900.png",
+        "-settings-approval-rules-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/approval-rules?project=1",
+      "documentLanguage": "vi",
+      "heading": "Quy tắc phê duyệt",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-users",
+      "path": "/hq/settings/users?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-users-vi-1440x900.png",
+        "-settings-users-vi-390x844.png"
+      ],
+      "textFindings": [
+        "English day or month name appears in Vietnamese mode",
+        "English day or month name appears in Vietnamese mode"
+      ],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/users?project=1",
+      "documentLanguage": "vi",
+      "heading": "Người dùng & quyền",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-catalogs",
+      "path": "/hq/settings/catalogs?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-catalogs-vi-1440x900.png",
+        "-settings-catalogs-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/catalogs?project=1",
+      "documentLanguage": "vi",
+      "heading": "Danh mục",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-notifications",
+      "path": "/hq/settings/notifications?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-notifications-vi-1440x900.png",
+        "-settings-notifications-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/notifications?project=1",
+      "documentLanguage": "vi",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-audit",
+      "path": "/hq/settings/audit?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-audit-vi-1440x900.png",
+        "-settings-audit-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/audit?project=1",
+      "documentLanguage": "vi",
+      "heading": "Nhật ký kiểm tra",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-system",
+      "path": "/hq/settings/system?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-system-vi-1440x900.png",
+        "-settings-system-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system?project=1",
+      "documentLanguage": "vi",
+      "heading": "Hệ thống",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-system-security",
+      "path": "/hq/settings/system/security?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-system-security-vi-1440x900.png",
+        "-settings-system-security-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/security?project=1",
+      "documentLanguage": "vi",
+      "heading": "Bảo mật",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-system-backups",
+      "path": "/hq/settings/system/backups?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-system-backups-vi-1440x900.png",
+        "-settings-system-backups-vi-390x844.png"
+      ],
+      "textFindings": [
+        "English day or month name appears in Vietnamese mode",
+        "English day or month name appears in Vietnamese mode"
+      ],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/backups?project=1",
+      "documentLanguage": "vi",
+      "heading": "Sao lưu",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-system-operations",
+      "path": "/hq/settings/system/operations?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-system-operations-vi-1440x900.png",
+        "-settings-system-operations-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/operations?project=1",
+      "documentLanguage": "vi",
+      "heading": "Vận hành",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-system-privacy",
+      "path": "/hq/settings/system/privacy?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-system-privacy-vi-1440x900.png",
+        "-settings-system-privacy-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/privacy?project=1",
+      "documentLanguage": "vi",
+      "heading": "Kết nối & dữ liệu",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-catalogs-edit",
+      "path": "/hq/settings/catalogs/edit?project=1",
+      "locale": "vi",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-catalogs-edit-vi-1440x900.png",
+        "-settings-catalogs-edit-vi-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/catalogs/edit?project=1",
+      "documentLanguage": "vi",
+      "heading": "Chỉnh sửa danh mục",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/login",
+      "path": "/login",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-login-en-1440x900.png",
+        "-login-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/login",
+      "documentLanguage": "en",
+      "heading": null,
+      "horizontalOverflow": true
+    },
+    {
+      "name": "/sso-callback",
+      "path": "/sso/callback",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-sso-callback-en-1440x900.png",
+        "-sso-callback-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/sso/callback",
+      "documentLanguage": "en",
+      "heading": null,
+      "horizontalOverflow": true
+    },
+    {
+      "name": "/upload",
+      "path": "/upload",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-upload-en-1440x900.png",
+        "-upload-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/upload",
+      "documentLanguage": "en",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-login",
+      "path": "/field/login",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-login-en-1440x900.png",
+        "-field-login-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/login",
+      "documentLanguage": "en",
+      "heading": null,
+      "horizontalOverflow": true
+    },
+    {
+      "name": "/hq",
+      "path": "/hq?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-en-1440x900.png",
+        "-hq-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq?project=1",
+      "documentLanguage": "en",
+      "heading": "Project Control Center",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-data",
+      "path": "/hq/data?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog",
+          "requestId": "f895cbf7-f04b-4c22-bdcb-a1afda91e4b9"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog",
+          "requestId": "95e04495-7469-443b-ae51-fc9f643c3f46"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog",
+          "requestId": "ab7af3e4-19b8-450a-817e-cff5fa291291"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog",
+          "requestId": "d67f2964-218b-4935-a118-179cf24dd4ba"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-data-en-1440x900.png",
+        "-hq-data-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data?project=1",
+      "documentLanguage": "en",
+      "heading": "Data",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-settings",
+      "path": "/hq/settings?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-settings-en-1440x900.png",
+        "-hq-settings-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/ai-models?project=1",
+      "documentLanguage": "en",
+      "heading": "AI models & connection key",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-data-readiness",
+      "path": "/hq/data-readiness?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-data-readiness-en-1440x900.png",
+        "-hq-data-readiness-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data-readiness?project=1",
+      "documentLanguage": "en",
+      "heading": "Department mapping",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-suspensions",
+      "path": "/hq/suspensions?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-suspensions-en-1440x900.png",
+        "-hq-suspensions-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/suspensions?project=1",
+      "documentLanguage": "en",
+      "heading": "Suspension and resume",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-plan-change",
+      "path": "/hq/plan-change?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-plan-change-en-1440x900.png",
+        "-hq-plan-change-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/plan-change?project=1",
+      "documentLanguage": "en",
+      "heading": "Plan change",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-projects",
+      "path": "/hq/projects?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/projects",
+          "requestId": "4a3ffa37-712d-4b40-9d26-c1a579073ed8"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/projects",
+          "requestId": "5dd309b9-6b79-4b4b-a603-d1470e003fda"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-projects-en-1440x900.png",
+        "-hq-projects-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/projects?project=1",
+      "documentLanguage": "en",
+      "heading": "Projects",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-project-overview",
+      "path": "/hq/projects/1?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-project-overview-en-1440x900.png",
+        "-hq-project-overview-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/projects/1?project=1",
+      "documentLanguage": "en",
+      "heading": "BTE-WP4-HBC",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-progress",
+      "path": "/hq/progress?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-progress-en-1440x900.png",
+        "-hq-progress-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/progress?project=1",
+      "documentLanguage": "en",
+      "heading": "Progress detail",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-shop",
+      "path": "/hq/shop?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-shop-en-1440x900.png",
+        "-hq-shop-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/shop?project=1",
+      "documentLanguage": "en",
+      "heading": "Shop drawings",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-materials",
+      "path": "/hq/materials?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-materials-en-1440x900.png",
+        "-hq-materials-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/materials?project=1",
+      "documentLanguage": "en",
+      "heading": "Materials",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-manpower",
+      "path": "/hq/manpower?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-manpower-en-1440x900.png",
+        "-hq-manpower-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/manpower?project=1",
+      "documentLanguage": "en",
+      "heading": "Manpower & Equipment",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-qa",
+      "path": "/hq/qa?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-qa-en-1440x900.png",
+        "-hq-qa-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/qa?project=1",
+      "documentLanguage": "en",
+      "heading": "QA/QC inspections",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-payment",
+      "path": "/hq/payment?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-payment-en-1440x900.png",
+        "-hq-payment-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/payment?project=1",
+      "documentLanguage": "en",
+      "heading": "Payment",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-issues",
+      "path": "/hq/issues?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-issues-en-1440x900.png",
+        "-hq-issues-en-390x844.png"
+      ],
+      "textFindings": [
+        "document lang is vi, expected en"
+      ],
+      "finalUrl": "http://127.0.0.1:3387/hq/issues?project=1",
+      "documentLanguage": "en",
+      "heading": "Incidents",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-attention",
+      "path": "/hq/attention?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-attention-en-1440x900.png",
+        "-hq-attention-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/attention?project=1",
+      "documentLanguage": "en",
+      "heading": "Needs attention",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-issue-detail",
+      "path": "/hq/issues/item?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-issue-detail-en-1440x900.png",
+        "-hq-issue-detail-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/issues/item?project=1",
+      "documentLanguage": "en",
+      "heading": "Issue Detail",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-uploads",
+      "path": "/hq/uploads?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-uploads-en-1440x900.png",
+        "-hq-uploads-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/uploads?project=1",
+      "documentLanguage": "en",
+      "heading": "Uploads Review Queue",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-notifications",
+      "path": "/hq/notifications?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-notifications-en-1440x900.png",
+        "-hq-notifications-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/notifications?project=1",
+      "documentLanguage": "en",
+      "heading": "Notifications",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-master-data",
+      "path": "/hq/master-data?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-master-data-en-1440x900.png",
+        "-hq-master-data-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/catalogs?project=1",
+      "documentLanguage": "en",
+      "heading": "Catalogs",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-master-data-edit",
+      "path": "/hq/master-data/edit?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-master-data-edit-en-1440x900.png",
+        "-hq-master-data-edit-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/catalogs/edit?project=1",
+      "documentLanguage": "en",
+      "heading": "Edit catalog record",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-approval",
+      "path": "/hq/approval?project=1&tab=business",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-approval-en-1440x900.png",
+        "-hq-approval-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/approval?project=1&tab=business",
+      "documentLanguage": "en",
+      "heading": "Approval",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-approval-planner",
+      "path": "/hq/approval?project=1&tab=planner",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/planner/approval-queue",
+          "requestId": "baede044-ba95-46c6-877d-a973d249346a"
+        },
+        {
+          "status": 403,
+          "path": "/api/planner/approval-queue",
+          "requestId": "b8ba4022-bbbc-4b18-9723-f1dbd90610bb"
+        },
+        {
+          "status": 403,
+          "path": "/api/planner/approval-queue",
+          "requestId": "9ffed82a-9e55-48b7-8c84-7ad168144dac"
+        },
+        {
+          "status": 403,
+          "path": "/api/planner/approval-queue",
+          "requestId": "2c6362dc-7a53-497e-9f51-3bef258840f7"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-approval-planner-en-1440x900.png",
+        "-hq-approval-planner-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/approval?project=1&tab=planner",
+      "documentLanguage": "en",
+      "heading": "Approval",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-approval-chains",
+      "path": "/hq/approval-chains?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-approval-chains-en-1440x900.png",
+        "-hq-approval-chains-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/approval-rules?project=1",
+      "documentLanguage": "en",
+      "heading": "Approval rules",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-health-config",
+      "path": "/hq/health-config?project=1",
+      "locale": "en",
+      "pageErrors": [
+        "api is not defined",
+        "api is not defined",
+        "api is not defined",
+        "api is not defined"
+      ],
+      "consoleErrors": [
+        "%s\n\n%s\n An error occurred in the <HealthConfig> component. Consider adding an error boundary to your tree to customize error handling behavior.\nVisit https://react.dev/link/error-boundaries to learn more about error boundaries.",
+        "%s\n\n%s\n An error occurred in the <HealthConfig> component. Consider adding an error boundary to your tree to customize error handling behavior.\nVisit https://react.dev/link/error-boundaries to learn more about error boundaries.",
+        "%s\n\n%s\n An error occurred in the <HealthConfig> component. Consider adding an error boundary to your tree to customize error handling behavior.\nVisit https://react.dev/link/error-boundaries to learn more about error boundaries.",
+        "%s\n\n%s\n An error occurred in the <HealthConfig> component. Consider adding an error boundary to your tree to customize error handling behavior.\nVisit https://react.dev/link/error-boundaries to learn more about error boundaries."
+      ],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-health-config-en-1440x900.png",
+        "-hq-health-config-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/work-calendar?project=1",
+      "documentLanguage": "en",
+      "heading": "Work calendar & calculation rules",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-ops",
+      "path": "/hq/ops?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-ops-en-1440x900.png",
+        "-hq-ops-en-390x844.png"
+      ],
+      "textFindings": [
+        "visible technical term: count, routing, embedding, or provenance"
+      ],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/operations?project=1",
+      "documentLanguage": "en",
+      "heading": "Operations",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-security",
+      "path": "/hq/security?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-security-en-1440x900.png",
+        "-hq-security-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/security?project=1",
+      "documentLanguage": "en",
+      "heading": "Security",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-data-security",
+      "path": "/hq/data-security?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-data-security-en-1440x900.png",
+        "-hq-data-security-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/privacy?project=1",
+      "documentLanguage": "en",
+      "heading": "Connections & data",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-backups",
+      "path": "/hq/backups?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-backups-en-1440x900.png",
+        "-hq-backups-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/backups?project=1",
+      "documentLanguage": "en",
+      "heading": "Backups",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-assistant",
+      "path": "/hq/assistant?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-assistant-en-1440x900.png",
+        "-hq-assistant-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/assistant?project=1",
+      "documentLanguage": "en",
+      "heading": "AI Assistant",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-bim",
+      "path": "/hq/bim?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-bim-en-1440x900.png",
+        "-hq-bim-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/bim?project=1",
+      "documentLanguage": "en",
+      "heading": "BIM library",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-settings",
+      "path": "/hq/settings?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-settings-en-1440x900.png",
+        "-hq-settings-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/ai-models?project=1",
+      "documentLanguage": "en",
+      "heading": "AI models & connection key",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-ai-config",
+      "path": "/hq/ai-config?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-ai-config-en-1440x900.png",
+        "-hq-ai-config-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/ai-models?project=1",
+      "documentLanguage": "en",
+      "heading": "AI models & connection key",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-audit",
+      "path": "/hq/audit?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-audit-en-1440x900.png",
+        "-hq-audit-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/audit?project=1",
+      "documentLanguage": "en",
+      "heading": "Audit log",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/hq-otd",
+      "path": "/hq/otd?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-hq-otd-en-1440x900.png",
+        "-hq-otd-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/otd?project=1",
+      "documentLanguage": "en",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field",
+      "path": "/field?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-en-1440x900.png",
+        "-field-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field?project=1",
+      "documentLanguage": "en",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-home",
+      "path": "/field/home?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-home-en-1440x900.png",
+        "-field-home-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/home?project=1",
+      "documentLanguage": "en",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-wbs",
+      "path": "/field/wbs?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-wbs-en-1440x900.png",
+        "-field-wbs-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/material",
+      "documentLanguage": "en",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-daily-progress",
+      "path": "/field/daily-progress?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-daily-progress-en-1440x900.png",
+        "-field-daily-progress-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/daily-progress?project=1",
+      "documentLanguage": "en",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-daily-report",
+      "path": "/field/daily-report?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-daily-report-en-1440x900.png",
+        "-field-daily-report-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/daily-report?project=1",
+      "documentLanguage": "en",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-material",
+      "path": "/field/material?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-material-en-1440x900.png",
+        "-field-material-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/material?project=1",
+      "documentLanguage": "en",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-manpower",
+      "path": "/field/manpower?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-manpower-en-1440x900.png",
+        "-field-manpower-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/manpower?project=1",
+      "documentLanguage": "en",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-issue",
+      "path": "/field/issue?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-issue-en-1440x900.png",
+        "-field-issue-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/issue?project=1",
+      "documentLanguage": "en",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/field-sync",
+      "path": "/field/sync?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-field-sync-en-1440x900.png",
+        "-field-sync-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/field/sync?project=1",
+      "documentLanguage": "en",
+      "heading": "O-NEXUS Field",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-projects",
+      "path": "/hq/data/tables/projects?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/projects",
+          "requestId": "7700b2dc-540f-47e5-a66c-d089bddead94"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/projects",
+          "requestId": "7917f5e2-233c-4e3c-bf05-4dfa1a7332ef"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-projects-en-1440x900.png",
+        "-data-projects-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/projects?project=1",
+      "documentLanguage": "en",
+      "heading": "Projects",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-schedule",
+      "path": "/hq/data/tables/schedule?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/schedule",
+          "requestId": "99d620a4-a71b-4894-805e-1351ac2a8f03"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/schedule",
+          "requestId": "01a05624-e135-4839-8201-df06db5a3860"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-schedule-en-1440x900.png",
+        "-data-schedule-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/schedule?project=1",
+      "documentLanguage": "en",
+      "heading": "Construction schedule",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-work-items",
+      "path": "/hq/data/tables/work-items?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/work-items",
+          "requestId": "e43ab791-330b-45d2-adbf-9c2517f793f5"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-work-items-en-1440x900.png",
+        "-data-work-items-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/work-items?project=1",
+      "documentLanguage": "en",
+      "heading": "Progress items",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-shop-drawings",
+      "path": "/hq/data/tables/shop-drawings?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/shop-drawings",
+          "requestId": "da52bd38-8b02-490f-ada3-ebd14d6e73f8"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/shop-drawings",
+          "requestId": "6c4ca0c3-37b7-40f0-ba30-25eb6b35d6c3"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-shop-drawings-en-1440x900.png",
+        "-data-shop-drawings-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/shop-drawings?project=1",
+      "documentLanguage": "en",
+      "heading": "Shop drawings",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-materials",
+      "path": "/hq/data/tables/materials?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/materials",
+          "requestId": "c64e1a14-9a6d-4b2e-8e21-79062d1a3835"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/materials",
+          "requestId": "b5afacd7-6c60-4021-8f5b-0fc004b61e8d"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-materials-en-1440x900.png",
+        "-data-materials-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/materials?project=1",
+      "documentLanguage": "en",
+      "heading": "Materials",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-payments",
+      "path": "/hq/data/tables/payments?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/payments",
+          "requestId": "ceaf1d11-258a-4c44-8cbf-e2d8f6ba972d"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/payments",
+          "requestId": "3fa437a1-7a83-40dd-ad61-570917ecfbd1"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-payments-en-1440x900.png",
+        "-data-payments-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/payments?project=1",
+      "documentLanguage": "en",
+      "heading": "Payments",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-manpower",
+      "path": "/hq/data/tables/manpower?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/manpower",
+          "requestId": "66242f30-fba2-4bc5-a12f-089240e5a371"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-manpower-en-1440x900.png",
+        "-data-manpower-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/manpower?project=1",
+      "documentLanguage": "en",
+      "heading": "Manpower",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-daily-reports",
+      "path": "/hq/data/tables/daily-reports?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/manpower",
+          "requestId": "c09b69bc-abaf-4591-927c-ec2332729772"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/daily-reports",
+          "requestId": "bf60d4cb-010f-4506-9517-987d5e321c2e"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-daily-reports-en-1440x900.png",
+        "-data-daily-reports-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/daily-reports?project=1",
+      "documentLanguage": "en",
+      "heading": "Site diary",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-departments",
+      "path": "/hq/data/tables/departments?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/departments",
+          "requestId": "7abb6e25-a762-4b72-9dc7-47b041abb1ba"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/departments",
+          "requestId": "ae62f68a-5088-472f-a983-9ec78a78113c"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-departments-en-1440x900.png",
+        "-data-departments-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/departments?project=1",
+      "documentLanguage": "en",
+      "heading": "Departments",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-department-mappings",
+      "path": "/hq/data/tables/department-mappings?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/department-mappings",
+          "requestId": "cfe3c3fd-7fa3-4977-85b8-0e7fb443788c"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/department-mappings",
+          "requestId": "01384786-02e9-4ae1-a667-834b5bf74425"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-department-mappings-en-1440x900.png",
+        "-data-department-mappings-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/department-mappings?project=1",
+      "documentLanguage": "en",
+      "heading": "Department mappings",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-data-quality",
+      "path": "/hq/data/tables/data-quality?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/data-quality",
+          "requestId": "d3a3e26e-8e40-4924-89a5-bdfbf1599938"
+        },
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/data-quality",
+          "requestId": "0278a64b-6994-459d-918d-117c2a89a980"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-data-quality-en-1440x900.png",
+        "-data-data-quality-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/data-quality?project=1",
+      "documentLanguage": "en",
+      "heading": "Data quality",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-uploads",
+      "path": "/hq/data/tables/uploads?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/uploads",
+          "requestId": "86c4d2aa-6bc5-4775-aa61-e60b70874d6f"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-uploads-en-1440x900.png",
+        "-data-uploads-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/uploads?project=1",
+      "documentLanguage": "en",
+      "heading": "Uploaded files",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/data-bim-models",
+      "path": "/hq/data/tables/bim-models?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/bim-models",
+          "requestId": "03b9206e-f923-4117-b6b5-1a960f90d940"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-data-bim-models-en-1440x900.png",
+        "-data-bim-models-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/data/tables/bim-models?project=1",
+      "documentLanguage": "en",
+      "heading": "BIM library",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-ai-models",
+      "path": "/hq/settings/ai-models?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "apiErrors": [
+        {
+          "status": 403,
+          "path": "/api/data-catalog/tables/bim-models",
+          "requestId": "5ccb72db-71ff-41da-bea6-0600f0115594"
+        }
+      ],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-ai-models-en-1440x900.png",
+        "-settings-ai-models-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/ai-models?project=1",
+      "documentLanguage": "en",
+      "heading": "AI models & connection key",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-work-calendar",
+      "path": "/hq/settings/work-calendar?project=1",
+      "locale": "en",
+      "pageErrors": [
+        "api is not defined",
+        "api is not defined"
+      ],
+      "consoleErrors": [
+        "%s\n\n%s\n An error occurred in the <HealthConfig> component. Consider adding an error boundary to your tree to customize error handling behavior.\nVisit https://react.dev/link/error-boundaries to learn more about error boundaries.",
+        "%s\n\n%s\n An error occurred in the <HealthConfig> component. Consider adding an error boundary to your tree to customize error handling behavior.\nVisit https://react.dev/link/error-boundaries to learn more about error boundaries."
+      ],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-work-calendar-en-1440x900.png",
+        "-settings-work-calendar-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/work-calendar?project=1",
+      "documentLanguage": "en",
+      "heading": null,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-productivity",
+      "path": "/hq/settings/productivity?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-productivity-en-1440x900.png",
+        "-settings-productivity-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/productivity?project=1",
+      "documentLanguage": "en",
+      "heading": "Productivity norms",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-approval-rules",
+      "path": "/hq/settings/approval-rules?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-approval-rules-en-1440x900.png",
+        "-settings-approval-rules-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/approval-rules?project=1",
+      "documentLanguage": "en",
+      "heading": "Approval rules",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-users",
+      "path": "/hq/settings/users?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-users-en-1440x900.png",
+        "-settings-users-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/users?project=1",
+      "documentLanguage": "en",
+      "heading": "Users & permissions",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-catalogs",
+      "path": "/hq/settings/catalogs?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-catalogs-en-1440x900.png",
+        "-settings-catalogs-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/catalogs?project=1",
+      "documentLanguage": "en",
+      "heading": "Catalogs",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-notifications",
+      "path": "/hq/settings/notifications?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-notifications-en-1440x900.png",
+        "-settings-notifications-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/notifications?project=1",
+      "documentLanguage": "en",
+      "heading": "Notifications",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-audit",
+      "path": "/hq/settings/audit?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-audit-en-1440x900.png",
+        "-settings-audit-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/audit?project=1",
+      "documentLanguage": "en",
+      "heading": "Audit log",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-system",
+      "path": "/hq/settings/system?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-system-en-1440x900.png",
+        "-settings-system-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system?project=1",
+      "documentLanguage": "en",
+      "heading": "System",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-system-security",
+      "path": "/hq/settings/system/security?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-system-security-en-1440x900.png",
+        "-settings-system-security-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/security?project=1",
+      "documentLanguage": "en",
+      "heading": "Security",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-system-backups",
+      "path": "/hq/settings/system/backups?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-system-backups-en-1440x900.png",
+        "-settings-system-backups-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/backups?project=1",
+      "documentLanguage": "en",
+      "heading": "Backups",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-system-operations",
+      "path": "/hq/settings/system/operations?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-system-operations-en-1440x900.png",
+        "-settings-system-operations-en-390x844.png"
+      ],
+      "textFindings": [
+        "visible technical term: count, routing, embedding, or provenance",
+        "visible technical term: count, routing, embedding, or provenance"
+      ],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/operations?project=1",
+      "documentLanguage": "en",
+      "heading": "Operations",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-system-privacy",
+      "path": "/hq/settings/system/privacy?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-system-privacy-en-1440x900.png",
+        "-settings-system-privacy-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/system/privacy?project=1",
+      "documentLanguage": "en",
+      "heading": "Connections & data",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "/settings-catalogs-edit",
+      "path": "/hq/settings/catalogs/edit?project=1",
+      "locale": "en",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "apiErrors": [],
+      "writeAttempts": [],
+      "screenshots": [
+        "-settings-catalogs-edit-en-1440x900.png",
+        "-settings-catalogs-edit-en-390x844.png"
+      ],
+      "textFindings": [],
+      "finalUrl": "http://127.0.0.1:3387/hq/settings/catalogs/edit?project=1",
+      "documentLanguage": "en",
+      "heading": "Edit catalog record",
+      "horizontalOverflow": false
+    }
+  ],
+  "locales": [
+    "vi",
+    "en"
+  ],
+  "status": "FAIL"
+}

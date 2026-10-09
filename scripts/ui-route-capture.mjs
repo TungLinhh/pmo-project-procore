@@ -6,8 +6,12 @@ import dotenv from 'dotenv';
 import pg from 'pg';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { scratch } from '../tests/e2e/support/scratch.mjs';
+import { DATASETS } from '../frontend/src/hq/data-catalog-definitions.js';
+import { SETTINGS_PAGES } from '../frontend/src/governance/settings-pages.js';
 
 const surface = process.argv.find((arg) => arg.startsWith('--surface='))?.slice(10) || 'demo';
 if (!['ops', 'demo'].includes(surface)) throw new Error('--surface must be ops or demo');
@@ -22,6 +26,8 @@ const opsUrl = privateConfig.DATABASE_URL || `postgresql://${privateConfig.DB_US
 let testDb;
 let apiBase;
 let db;
+let vite;
+let viteLog = '';
 try {
   if (surface === 'demo') {
     testDb = await scratch({ demo: true, port: 3386, prefix: 'ui_capture_demo' });
@@ -41,6 +47,20 @@ try {
   if (!project) throw new Error('BTE-WP4-HBC is missing from the selected database');
   const user = (await db.query('SELECT id,tenant_id,role,is_ceo,token_version FROM users WHERE is_ceo=true AND tenant_id=$1 ORDER BY id LIMIT 1', [project.tenant_id])).rows[0];
   if (!user) throw new Error('CEO test identity is missing from the selected database');
+  const frontendPort = surface === 'demo' ? 3387 : 3388;
+  const webBase = `http://127.0.0.1:${frontendPort}`;
+  vite = spawn(process.execPath, [resolve('node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(frontendPort), '--strictPort'], {
+    cwd: resolve('frontend'), env: { ...process.env, VITE_API_PROXY_TARGET: apiBase }, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  vite.stdout.on('data', (chunk) => { viteLog += chunk; });
+  vite.stderr.on('data', (chunk) => { viteLog += chunk; });
+  let webReady = false;
+  for (let attempt = 0; attempt < 200; attempt++) {
+    try { if ((await fetch(`${webBase}/login`)).ok) { webReady = true; break; } } catch {}
+    if (vite.exitCode != null) throw new Error(`Vite exited before serving the UI: ${viteLog}`);
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 100));
+  }
+  if (!webReady) throw new Error(`Vite UI server did not become ready: ${viteLog}`);
   const report = {
     surface,
     database: surface === 'ops' ? 'pmo (read-only)' : 'temporary demo scratch',
@@ -51,7 +71,8 @@ try {
   };
   const paths = [
     ['/login', '/login'], ['/sso-callback', '/sso/callback'], ['/upload', '/upload'], ['/field-login', '/field/login'],
-    ['/hq', `/hq?project=${project.id}`], ['/hq-data-readiness', `/hq/data-readiness?project=${project.id}`],
+    ['/hq', `/hq?project=${project.id}`], ['/hq-data', `/hq/data?project=${project.id}`], ['/hq-settings', `/hq/settings?project=${project.id}`],
+    ['/hq-data-readiness', `/hq/data-readiness?project=${project.id}`],
     ['/hq-suspensions', `/hq/suspensions?project=${project.id}`], ['/hq-plan-change', `/hq/plan-change?project=${project.id}`],
     ['/hq-projects', `/hq/projects?project=${project.id}`], ['/hq-project-overview', `/hq/projects/${project.id}?project=${project.id}`],
     ['/hq-progress', `/hq/progress?project=${project.id}`], ['/hq-shop', `/hq/shop?project=${project.id}`],
@@ -60,7 +81,8 @@ try {
     ['/hq-issues', `/hq/issues?project=${project.id}`], ['/hq-attention', `/hq/attention?project=${project.id}`],
     ['/hq-issue-detail', `/hq/issues/item?project=${project.id}`], ['/hq-uploads', `/hq/uploads?project=${project.id}`],
     ['/hq-notifications', `/hq/notifications?project=${project.id}`], ['/hq-master-data', `/hq/master-data?project=${project.id}`],
-    ['/hq-master-data-edit', `/hq/master-data/edit?project=${project.id}`], ['/hq-approval', `/hq/approval?project=${project.id}`],
+    ['/hq-master-data-edit', `/hq/master-data/edit?project=${project.id}`], ['/hq-approval', `/hq/approval?project=${project.id}&tab=business`],
+    ['/hq-approval-planner', `/hq/approval?project=${project.id}&tab=planner`],
     ['/hq-approval-chains', `/hq/approval-chains?project=${project.id}`], ['/hq-health-config', `/hq/health-config?project=${project.id}`],
     ['/hq-ops', `/hq/ops?project=${project.id}`], ['/hq-security', `/hq/security?project=${project.id}`],
     ['/hq-data-security', `/hq/data-security?project=${project.id}`], ['/hq-backups', `/hq/backups?project=${project.id}`],
@@ -73,6 +95,8 @@ try {
     ['/field-manpower', `/field/manpower?project=${project.id}`], ['/field-issue', `/field/issue?project=${project.id}`],
     ['/field-sync', `/field/sync?project=${project.id}`],
   ];
+  for (const dataset of DATASETS) paths.push([`/data-${dataset.id}`, `/hq/data/tables/${dataset.id}?project=${project.id}`]);
+  for (const page of SETTINGS_PAGES) paths.push([`/settings-${page.path.replaceAll('/', '-')}`, `/hq/settings/${page.path}?project=${project.id}`]);
   const model = (await db.query("SELECT id FROM file_uploads WHERE project_id=$1 AND expected_doc_type='bim_model' ORDER BY id LIMIT 1", [project.id])).rows[0];
   const reportRow = (await db.query('SELECT id FROM daily_reports WHERE project_id=$1 ORDER BY id LIMIT 1', [project.id])).rows[0];
   if (model) paths.push(['/hq-bim-viewer', `/hq/bim/${model.id}?project=${project.id}`]);
@@ -85,84 +109,119 @@ try {
   }, privateConfig.JWT_SECRET || 'dev-only-change-me', { expiresIn: '30m' });
   const browser = await chromium.launch();
   try {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await context.addInitScript(({ accessToken, sessionUser }) => {
-      localStorage.setItem('pmo_token', accessToken);
-      localStorage.setItem('pmo_user', JSON.stringify(sessionUser));
-      localStorage.setItem('pmo_lang', 'vi');
-      window.EventSource = class CaptureEventSource {
-        static CONNECTING = 0;
-        static OPEN = 1;
-        static CLOSED = 2;
-        constructor() { this.readyState = CaptureEventSource.OPEN; }
-        addEventListener() {}
-        removeEventListener() {}
-        close() { this.readyState = CaptureEventSource.CLOSED; }
-      };
-    }, { accessToken: token, sessionUser: { id: user.id, tenant_id: user.tenant_id, role: user.role, is_ceo: user.is_ceo, full_name: 'CEO' } });
-    const page = await context.newPage();
     let activeResult = null;
-    page.on('pageerror', (error) => { if (activeResult) activeResult.pageErrors.push(error.message); });
-    page.on('console', (message) => {
-      if (activeResult && ['error', 'warning'].includes(message.type())) activeResult.consoleErrors.push(message.text().slice(0, 300));
-    });
-    page.on('response', (response) => {
-      if (activeResult && response.url().includes('/api/') && response.status() >= 400) {
-        const url = new URL(response.url());
-        activeResult.apiErrors.push({ status: response.status(), path: url.pathname, requestId: response.headers()['x-request-id'] || null });
-      }
-    });
-    await page.route('**/api/**', async (route) => {
-      const request = route.request();
-      if (['GET', 'HEAD', 'OPTIONS'].includes(request.method())) return route.continue();
-      const requestUrl = new URL(request.url());
-      if (requestUrl.pathname === '/api/stream/ticket') {
-        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ticket: 'capture-only' }) });
-      }
-      if (requestUrl.pathname === '/api/stream') {
-        return route.fulfill({ status: 200, contentType: 'text/event-stream', body: ': capture-only\n\n' });
-      }
-      activeResult?.writeAttempts.push({ method: request.method(), path: requestUrl.pathname });
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
-    });
-
-    for (const [name, path] of paths) {
-      const routeResult = { name, path, pageErrors: [], consoleErrors: [], apiErrors: [], writeAttempts: [], screenshots: [] };
-      activeResult = routeResult;
-      for (const viewport of dimensions) {
-        await page.setViewportSize({ width: viewport.width, height: viewport.height });
-        const absolute = new URL(path, apiBase).toString();
-        try {
-          await page.goto(absolute, { waitUntil: 'commit', timeout: 10_000 });
-          await page.waitForTimeout(600);
-        } catch (error) {
-          routeResult.pageErrors.push(`navigation: ${error.message}`);
+    const locales = ['vi', 'en'];
+    report.locales = locales;
+    const technical = /\b(?:count|counts|routing|embedding|provenance)\b/i;
+    const englishDate = /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day)?\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:uary|ruary|ch|il|e|y|ust|tember|ober|ember)?\b/g;
+    const htmlEntity = /&(?:amp|lt|gt|quot|apos|#39);/i;
+    const routeArg = process.argv.find((arg) => arg.startsWith('--route='))?.slice(8);
+    const onlyRoutes = routeArg ? new Set(routeArg.split(',').map((route) => route.trim())) : null;
+    for (const locale of locales) {
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        locale: locale === 'vi' ? 'vi-VN' : 'en-US',
+      });
+      await context.addInitScript(({ accessToken, sessionUser, lang }) => {
+        localStorage.setItem('pmo_token', accessToken);
+        localStorage.setItem('pmo_user', JSON.stringify(sessionUser));
+        if (!localStorage.getItem('pmo_lang')) localStorage.setItem('pmo_lang', lang);
+        window.EventSource = class CaptureEventSource {
+          static CONNECTING = 0;
+          static OPEN = 1;
+          static CLOSED = 2;
+          constructor() { this.readyState = CaptureEventSource.OPEN; }
+          addEventListener() {}
+          removeEventListener() {}
+          close() { this.readyState = CaptureEventSource.CLOSED; }
+        };
+      }, { accessToken: token, sessionUser: { id: user.id, tenant_id: user.tenant_id, role: user.role, is_ceo: user.is_ceo, full_name: 'CEO' }, lang: locale });
+      const page = await context.newPage();
+      page.on('pageerror', (error) => { if (activeResult) activeResult.pageErrors.push(error.message); });
+      page.on('console', (message) => {
+        if (activeResult && ['error', 'warning'].includes(message.type())) activeResult.consoleErrors.push(message.text().slice(0, 300));
+      });
+      page.on('response', (response) => {
+        if (activeResult && response.url().includes('/api/') && response.status() >= 400) {
+          const url = new URL(response.url());
+          activeResult.apiErrors.push({ status: response.status(), path: url.pathname, requestId: response.headers()['x-request-id'] || null });
         }
-        const slug = name.replaceAll('/', '-').replace(/[^a-z0-9-]/gi, '-');
-        const screenshot = `${slug}-${viewport.name}.png`;
-        await page.screenshot({ path: resolve(output, screenshot), animations: 'disabled', timeout: 10_000 }).catch((error) => routeResult.pageErrors.push(`screenshot: ${error.message}`));
-        routeResult.screenshots.push(screenshot);
-        routeResult.finalUrl = page.url();
-        routeResult.heading = await page.evaluate(() => document.querySelector('h1')?.textContent || null).catch(() => null);
-        routeResult.horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth).catch(() => false);
+      });
+      await page.route('**/api/**', async (route) => {
+        const request = route.request();
+        if (['GET', 'HEAD', 'OPTIONS'].includes(request.method())) return route.continue();
+        const requestUrl = new URL(request.url());
+        if (requestUrl.pathname === '/api/stream/ticket') {
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ticket: 'capture-only' }) });
+        }
+        if (requestUrl.pathname === '/api/stream') {
+          return route.fulfill({ status: 200, contentType: 'text/event-stream', body: ': capture-only\n\n' });
+        }
+        activeResult?.writeAttempts.push({ method: request.method(), path: requestUrl.pathname });
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+      });
+      for (const [name, path] of paths.filter(([routeName]) => !onlyRoutes || onlyRoutes.has(routeName))) {
+        const routeResult = { name, path, locale, pageErrors: [], consoleErrors: [], apiErrors: [], writeAttempts: [], screenshots: [], textFindings: [], viewports: [] };
+        activeResult = routeResult;
+        for (const viewport of dimensions) {
+          await page.setViewportSize({ width: viewport.width, height: viewport.height });
+          const absolute = new URL(path, webBase).toString();
+          try {
+            await page.goto(absolute, { waitUntil: 'domcontentloaded', timeout: 10_000 });
+            await page.waitForFunction(() => Boolean(document.getElementById('root')?.textContent.trim()), { timeout: 8_000 });
+            await page.waitForLoadState('networkidle', { timeout: 4_000 }).catch(() => {});
+          } catch (error) {
+            routeResult.pageErrors.push(`navigation: ${error.message}`);
+          }
+          const slug = name.replaceAll('/', '-').replace(/[^a-z0-9-]/gi, '-');
+          const screenshot = `${slug}-${locale}-${viewport.name}.png`;
+          await page.screenshot({ path: resolve(output, screenshot), animations: 'disabled', timeout: 10_000 }).catch((error) => routeResult.pageErrors.push(`screenshot: ${error.message}`));
+          routeResult.screenshots.push(screenshot);
+          routeResult.finalUrl = page.url();
+          const documentLanguage = await page.locator('html').getAttribute('lang').catch(() => null);
+          const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth).catch(() => false);
+          routeResult.documentLanguage = documentLanguage;
+          routeResult.heading = await page.evaluate(() => document.querySelector('h1')?.textContent || null).catch(() => null);
+          routeResult.horizontalOverflow ||= horizontalOverflow;
+          routeResult.viewports.push({ name: viewport.name, documentLanguage, horizontalOverflow });
+          if (documentLanguage !== locale && !routeResult.textFindings.some((finding) => finding.startsWith('document lang'))) routeResult.textFindings.push(`document lang is ${documentLanguage || 'missing'}, expected ${locale}`);
+          const pathname = new URL(page.url()).pathname;
+          const inWorkspace = pathname === '/hq' || pathname.startsWith('/hq/') || pathname === '/field' || (pathname.startsWith('/field/') && pathname !== '/field/login');
+          const projectPickerCount = await page.locator('.project-picker').count();
+          routeResult.viewports.at(-1).projectPickerCount = projectPickerCount;
+          if (inWorkspace && projectPickerCount !== 1) routeResult.textFindings.push(`workspace has ${projectPickerCount} project selectors; expected one in the top bar`);
+          const visibleText = await page.locator('body').innerText().catch(() => '');
+          if (htmlEntity.test(visibleText)) routeResult.textFindings.push('visible HTML entity remains encoded');
+          const technicalMatch = visibleText.match(technical);
+          if (technicalMatch) routeResult.textFindings.push(`visible technical term: ${technicalMatch[0].toLowerCase()}`);
+          englishDate.lastIndex = 0;
+          const dateMatches = locale === 'vi' ? [...visibleText.matchAll(englishDate)].map((match) => match[0]) : [];
+          if (dateMatches.length) routeResult.textFindings.push(`English day or month token appears in Vietnamese mode: ${[...new Set(dateMatches)].join(', ')}`);
+        }
+        report.routes.push(routeResult);
+        console.log(`${name} (${locale}): ${routeResult.apiErrors.length} API errors, ${routeResult.consoleErrors.length} console warnings/errors`);
       }
-      report.routes.push(routeResult);
-      console.log(`${name}: ${routeResult.apiErrors.length} API errors, ${routeResult.consoleErrors.length} console warnings/errors`);
+      activeResult = null;
+      await context.close();
     }
-    activeResult = null;
-    await context.close();
   } finally {
     await browser.close();
   }
+  const failures = report.routes.filter((route) => route.pageErrors.length || route.consoleErrors.length || route.apiErrors.length || route.writeAttempts.length || route.horizontalOverflow || route.textFindings.length);
+  report.status = failures.length ? 'FAIL' : 'PASS';
   writeFileSync(resolve(output, 'route-errors.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify({
     surface,
     routeCount: report.routeCount,
+    localeRouteCount: report.routes.length,
     screenshotCount: report.routes.reduce((n, route) => n + route.screenshots.length, 0),
-    errors: report.routes.filter((route) => route.apiErrors.length || route.pageErrors.length || route.consoleErrors.length).length,
+    errors: failures.length,
+    failedRoutes: failures.map(({ name, locale, apiErrors, pageErrors, consoleErrors, writeAttempts, horizontalOverflow, textFindings }) => ({ name, locale, apiErrors, pageErrors, consoleErrors, writeAttempts, horizontalOverflow, textFindings })),
     blockedBusinessWrites: report.routes.reduce((n, route) => n + route.writeAttempts.length, 0),
+    status: report.status,
   }, null, 2));
 } finally {
+  if (vite && vite.exitCode === null && vite.signalCode === null) { vite.kill('SIGTERM'); await once(vite, 'exit'); }
   if (db && surface === 'ops') {
     await db.query('ROLLBACK').catch(() => {});
     await db.end().catch(() => {});

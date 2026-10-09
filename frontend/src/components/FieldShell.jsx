@@ -1,11 +1,12 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field Shell (mục 37 - tablet first, no hover, touch ≥ 44px)
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { t, useLang } from '../i18n/index.js';
+import { t, useLang, setLang, getLang } from '../i18n/index.js';
 import { useState, useEffect } from 'react';
-import { getUser, setToken, setUser, auth } from '../api/index.js';
+import { getUser, setToken, setUser, auth, projects, request, preferDemoProject } from '../api/index.js';
 import { loadOutbox } from '../field/outbox.js';
 import { ICON } from '../icons.jsx';
+import ProjectPicker from './ProjectPicker.jsx';
 import '../styles/field.css';
 import '../styles/operations.css';
 
@@ -53,8 +54,18 @@ export default function FieldShell() {
   const user = getUser() || { full_name: 'Field' };
   const nav = useNavigate();
   const loc = useLocation();
-  const [projectId] = useProjectSelection();
+  const [projectId, setProjectId] = useProjectSelection();
   const showBack = loc.pathname !== '/field' && loc.pathname !== '/field/home';
+
+  useEffect(() => {
+    projects.list().then((list) => setProjectId((current) => current || preferDemoProject(list))).catch(() => {});
+  }, []);
+
+  function toggleLang() {
+    const next = getLang() === 'vi' ? 'en' : 'vi';
+    setLang(next);
+    request('/me/locale', { method: 'PUT', body: { locale: next } }).catch(() => {});
+  }
 
   async function logout() {
     try { await auth.logout(); } finally {
@@ -74,13 +85,19 @@ export default function FieldShell() {
             <div className="role">{user.full_name || user.email} · {user.role}</div>
           </div>
         </div>
+        <div className="field-project-context"><ProjectPicker value={projectId} onChange={setProjectId} placeholder={t('opsui.project_context')} /></div>
+        <div className="field-header-actions">
+          <button className="field-icon-btn field-language-toggle" onClick={toggleLang} title={getLang() === 'vi' ? t('shell.to_en') : t('shell.to_vi')} aria-label={getLang() === 'vi' ? t('shell.to_en') : t('shell.to_vi')}>
+            {getLang() === 'vi' ? 'EN' : 'VI'}
+          </button>
         {showBack ?
-          <button className="field-back" onClick={() => nav(-1)}>
-            <ICON.back size={14} /> {t('fld.btn_back_plain')}
+          <button className="field-back" onClick={() => nav(-1)} title={t('fld.btn_back_plain')}>
+            <ICON.back size={14} /><span className="field-action-label">{t('fld.btn_back_plain')}</span>
           </button> :
-          <button className="field-back" onClick={logout}>
-            <ICON.logout size={14} />{t('fsh.btn_logout')}</button>
+          <button className="field-back" onClick={logout} title={t('fsh.btn_logout')}>
+            <ICON.logout size={14} /><span className="field-action-label">{t('fsh.btn_logout')}</span></button>
         }
+        </div>
       </header>
       <SyncStatusBar />
       <div className="field-content">

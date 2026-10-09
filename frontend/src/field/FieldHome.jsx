@@ -2,30 +2,19 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field Home (mục 9)
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { projects, daily } from '../api/index.js';
+import { daily } from '../api/index.js';
 import { ICON } from '../icons.jsx';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDay } from '../utils/datetime.js';
 
 export default function FieldHome() {
   useLang(); // trang chủ field — đổi [VI|EN] phải thấy ngay
-  const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useProjectSelection();
+  const [selectedProject] = useProjectSelection();
   const [recentReports, setRecentReports] = useState([]);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
   const nav = useNavigate();
-
-  // Both calls were left without .catch, so a network error or an expired
-  // session rendered an empty screen and the user read it as "no reports yet".
-  useEffect(() => {
-    projects.list().then(list => {
-      setAllProjects(list);
-      if (!selectedProject && list[0]) setSelectedProject(list[0].id);
-    }).catch(e => { setError(e.message); setAllProjects([]); });
-  }, [retry]);
 
   useEffect(() => {
     if (!selectedProject) return undefined;
@@ -39,12 +28,6 @@ export default function FieldHome() {
 
   return (
     <div>
-      <div className="field-card">
-        <h2>{t('fh.sec_current_project')}</h2>
-        <label className="field-label">{t('g.project')}</label>
-        <ProjectPicker value={selectedProject} onChange={setSelectedProject} placeholder={t('fh.pick_project_ph')} />
-      </div>
-
       <div className="field-card">
         <h2>{t('fh.sec_today_tasks')}</h2>
         <button className="field-button" onClick={() => nav('/field/daily-report')}>

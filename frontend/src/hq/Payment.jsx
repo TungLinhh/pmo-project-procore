@@ -8,9 +8,8 @@ import PieChart from '../components/PieChart.jsx';
 import PieTooltip from '../components/PieTooltip.jsx';
 import { toast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/Confirm.jsx';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import TablePagination from '../components/TablePagination.jsx';
-import { todayLocal } from '../utils/datetime.js';
+import { formatApiDate, formatApiNumber, isLegacyDateText, todayLocal } from '../utils/datetime.js';
 import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
 
@@ -332,14 +331,16 @@ export default function Payment() {
     finally { setReleasing(null); }
   }
 
-  const totalFmt = (n) => (n / 1e9).toFixed(2);
-  const vnd = (n) => (n == null ? '—' : Number(n).toLocaleString('vi-VN'));
+  const totalFmt = (n) => formatApiNumber(Number(n) / 1e9, { maximumFractionDigits: 2 });
+  const vnd = (n) => (n == null ? t('g.no_data') : formatApiNumber(n));
+  const referenceText = (value) => isLegacyDateText(value) ? t('g.no_data') : (value || t('g.no_data'));
+  const referenceTitle = (value) => isLegacyDateText(value) ? t('pay.invalid_reference_date') : undefined;
   const arSheets = Array.from(new Set(arLines.map(l => l.source_sheet))).sort();
   const arLinesShown = arSheet ? arLines.filter(l => l.source_sheet === arSheet) : arLines.slice(0, 100);
   const arSum = (k) => arContracts.reduce((s, r) => s + (Number(r[k]) || 0), 0);
   const availableInvoices = Object.entries(invoices).flatMap(([cid, invs]) => invs.filter(inv => String(inv.contract_id) === String(addForm.contract_id)).map(inv => ({ ...inv, contract_id: cid })));
 
-  if (loadError) return <LoadFailure title={t('pay.lbl_payment')} error={loadError} retry={() => setReloadTick(n => n + 1)} project={selectedProject} onProjectChange={setSelectedProject} />;
+  if (loadError) return <LoadFailure title={t('pay.lbl_payment')} error={loadError} retry={() => setReloadTick(n => n + 1)} />;
 
   return (
     <div>
@@ -354,8 +355,6 @@ export default function Payment() {
       </div>
 
       <div className="filter-bar">
-        <label>{t('pay.lbl_project')}</label>
-        <ProjectPicker value={selectedProject} onChange={setSelectedProject} placeholder={t('pay.pick_project')} />
         <label>{t('pay.btn_find')}</label>
         <input value={requestSearch} onChange={(event) => setRequestSearch(event.target.value)} placeholder={t('pay.search_ph')} style={{ minWidth: 180 }} />
         <label>{t('pay.lbl_status')}</label>
@@ -368,7 +367,7 @@ export default function Payment() {
       <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <div className="kpi-card">
           <div className="label">{t('pay.lbl_total_value')}</div>
-          <div className="value">{totalFmt(totalAmount)} tỷ</div>
+          <div className="value">{totalFmt(totalAmount)} {t('pay.unit_billion_vnd')}</div>
           <div className="sub">{t('pay.paid_summary', { amount: totalFmt(paidValue), pct: paidValuePct == null ? '—' : `${paidValuePct}%` })}</div>
         </div>
         <div className="kpi-card on-track">
@@ -462,7 +461,7 @@ export default function Payment() {
                         <td><span className="badge" style={{ background: 'var(--c-surface-2)', color: 'var(--c-text-2)' }}>{l.kind}</span></td>
                         <td style={{ maxWidth: 320 }}>{l.label || '—'}</td>
                         <td><code>{l.ref_no || '—'}</code></td>
-                        <td>{(l.ref_date || '').slice(0, 10) || '—'}</td>
+                        <td>{formatApiDate(l.ref_date)}</td>
                         <td className="num">{vnd(l.amount)}</td>
                         <td style={{ fontSize: 11 }}>{l.note || ''}</td>
                       </tr>
@@ -482,8 +481,8 @@ export default function Payment() {
        visibleContracts.map(c => (
         <div key={c.id} className="section">
           <div className="section-title">
-            <span>📄 {c.contract_no} — {c.contract_name}</span>
-            <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>{((c.total_value || 0) / 1e9).toFixed(2)} tỷ · {c.signed_date || '—'}</span>
+            <span>📄 <span title={referenceTitle(c.contract_no)}>{referenceText(c.contract_no)}</span> — {c.contract_name || t('g.no_data')}</span>
+            <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>{totalFmt(c.total_value)} {t('pay.unit_billion_vnd')} · {formatApiDate(c.signed_date)}</span>
           </div>
           <div className="data-table">
             <div className="data-table-body">
@@ -496,7 +495,7 @@ export default function Payment() {
                     <th className="num">{th("VAT")}</th>
                     <th>{th("Yêu cầu thanh toán")}</th>
                     <th className="num">{th("Giá trị")}</th>
-                    <th className="num">{th("Retention")}</th>
+                    <th className="num">{t('g.retention')}</th>
                     <th>{th("Hạn thanh toán")}</th>
                     <th>{th("Trạng thái")}</th>
                     <th>{th("Thao tác")}</th>
@@ -518,7 +517,7 @@ export default function Payment() {
                         {i === 0 && (
                           <>
                             <td rowSpan={reqs.length}><code>{inv.invoice_no}</code></td>
-                            <td rowSpan={reqs.length}>{inv.invoice_date || '—'}</td>
+                            <td rowSpan={reqs.length}>{formatApiDate(inv.invoice_date)}</td>
                             <td rowSpan={reqs.length} className="num">{vnd(inv.amount)}</td>
                             <td rowSpan={reqs.length} className="num">{vnd(inv.vat_amount)}</td>
                           </>
@@ -526,7 +525,7 @@ export default function Payment() {
                         <td><code>{req.request_no}</code></td>
                         <td className="num">{vnd(req.amount)}</td>
                         <td className="num" style={{ color: 'var(--c-behind)' }}>{vnd(req.retention_amount)}</td>
-                        <td>{req.due_date || '—'}</td>
+                        <td>{formatApiDate(req.due_date)}</td>
                         <td><span className={`badge workflow-${req.status || 'PENDING'}`}>{statusLabels()[req.status] || req.status || statusLabels().PENDING}</span></td>
                         <td>
                         {['PENDING', 'SUBMITTED'].includes(req.status) && canManageRequest && (
@@ -549,7 +548,7 @@ export default function Payment() {
                     )) : (
                       <tr key={`inv-${inv.id}`}>
                         <td><code>{inv.invoice_no}</code></td>
-                        <td>{inv.invoice_date || '—'}</td>
+                        <td>{formatApiDate(inv.invoice_date)}</td>
                         <td className="num">{vnd(inv.amount)}</td>
                         <td className="num">{vnd(inv.vat_amount)}</td>
                         <td colSpan={5} style={{ color: 'var(--c-text-2)', fontSize: 11 }}>{t('pay.empty_requests')}</td>
@@ -572,15 +571,15 @@ export default function Payment() {
           </div>
         )}
         <div className="data-table"><div className="data-table-body"><table>
-          <thead><tr><th>{th("#")}</th><th>{th("Hợp đồng")}</th><th>{th("Hóa đơn")}</th><th className="num">{th("Đã chi")}</th><th>{th("Ngày chi")}</th><th>{th("Phương thức")}</th><th>{th("Retention giữ")}</th><th className="num">{th("Retention đã release")}</th></tr></thead>
+          <thead><tr><th>{th("#")}</th><th>{th("Hợp đồng")}</th><th>{th("Hóa đơn")}</th><th className="num">{th("Đã chi")}</th><th>{th("Ngày chi")}</th><th>{th("Phương thức")}</th><th>{t('pay.retention_held')}</th><th className="num">{t('pay.retention_released')}</th></tr></thead>
           <tbody>
             {visiblePayments.map((p) => (
               <tr key={p.id} id={`payment-${p.id}`}>
                 <td><a href={`#payment-${p.id}`}>#{p.id}</a></td>
-                <td><code>{p.contract_no || '—'}</code></td>
+                <td><code title={referenceTitle(p.contract_no)}>{referenceText(p.contract_no)}</code></td>
                 <td>{p.invoice_no || '—'}</td>
                 <td className="num">{vnd(p.paid_amount)}</td>
-                <td>{String(p.paid_at || '').slice(0, 10) || '—'}</td>
+                <td>{formatApiDate(p.paid_at)}</td>
                 <td>{p.paid_method || '—'}</td>
                 <td className="num">{vnd(p.retention_held)}</td>
                 <td className="num">{vnd(p.retention_released_amount)}</td>
@@ -629,25 +628,25 @@ export default function Payment() {
           <h3>{t('pay.add_pr_milestone')}</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }}>
             <label style={{ gridColumn: 'span 2' }}>
-              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>Contract *</div>
+              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pay.contract_required')}</div>
               <select value={addForm.contract_id} onChange={e => setAddForm({...addForm, contract_id: e.target.value, invoice_id: ''})} style={{ width: '100%', padding: 6 }}>
                 <option value="">{t('pay.pick_contract')}</option>
-                {contracts.map(c => <option key={c.id} value={c.id}>{c.contract_no} - {c.contract_name}</option>)}
+                {contracts.map(c => <option key={c.id} value={c.id}>{referenceText(c.contract_no)} - {c.contract_name || t('g.no_data')}</option>)}
               </select>
             </label>
             <label style={{ gridColumn: 'span 2' }}>
-              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>Invoice *</div>
+              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pay.invoice_required')}</div>
               <select value={addForm.invoice_id} onChange={e => setAddForm({...addForm, invoice_id: e.target.value})} style={{ width: '100%', padding: 6 }} disabled={!addForm.contract_id}>
                 <option value="">{t('pay.pick_invoice')}</option>
-                {availableInvoices.map(inv => <option key={inv.id} value={inv.id}>{inv.invoice_no} ({inv.invoice_date})</option>)}
+                {availableInvoices.map(inv => <option key={inv.id} value={inv.id}>{inv.invoice_no} ({formatApiDate(inv.invoice_date)})</option>)}
               </select>
             </label>
             <label style={{ gridColumn: 'span 2' }}>
-              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>Request No *</div>
+              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pay.request_no_required')}</div>
               <input value={addForm.request_no} onChange={e => setAddForm({...addForm, request_no: e.target.value})} style={{ width: '100%', padding: 6 }} placeholder="REQ-2026-XXX" />
             </label>
             <label>
-              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>Amount (VND) *</div>
+              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pay.amount_required')}</div>
               <input type="number" value={addForm.amount} onChange={e => setAddForm({...addForm, amount: e.target.value})} style={{ width: '100%', padding: 6 }} />
             </label>
             <label>

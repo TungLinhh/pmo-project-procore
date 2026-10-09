@@ -6,7 +6,6 @@ import { useSearchParams } from 'react-router-dom';
 import { authorizedFetch, projects, shop as shopApi, exportApi, preferDemoProject } from '../api/index.js';
 import { getToken } from '../api/index.js';
 import { ICON } from '../icons.jsx';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import { usePagination } from '../hooks/usePagination.js';
 import TablePagination from '../components/TablePagination.jsx';
 import { toast } from '../components/Toast.jsx';
@@ -107,7 +106,7 @@ export default function ShopList() {
   const overdue = filtered.filter(i => !i.approval_date && i.planned_submit_date && new Date(i.planned_submit_date) < new Date()).length;
   const approvalPct = total > 0 ? Math.round(approved / total * 100) : 0;
 
-  if (loadError) return <LoadFailure title={t('nav.shop')} error={loadError} retry={() => setReloadTick(n => n + 1)} project={selectedProject} onProjectChange={setSelectedProject} />;
+  if (loadError) return <LoadFailure title={t('nav.shop')} error={loadError} retry={() => setReloadTick(n => n + 1)} />;
 
   return (
     <div>
@@ -129,8 +128,6 @@ export default function ShopList() {
       </div>
 
       <div className="filter-bar">
-        <label>{t('g.project')}</label>
-        <ProjectPicker value={selectedProject} onChange={setSelectedProject} placeholder={t('shop.pick_project_ph')} />
         <label>{t('g.zone')}</label>
         <select value={zone} onChange={e => setZone(e.target.value)}>
           <option value="">{t('g.all')}</option>

@@ -3,8 +3,18 @@
 // override riêng từng dự án; scope=tenant làm default cho mọi project.
 import { useEffect, useState } from 'react';
 import { toast } from '../components/Toast.jsx';
+import { projects as projectsApi } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { t, th, useLang } from '../i18n/index.js';
+
+const metricLabels = {
+  overdue_items: 'hc.metric.overdue_items',
+  approval_pct: 'hc.metric.approval_pct',
+  payment_overdue: 'hc.metric.payment_overdue',
+  material_delayed: 'hc.metric.material_delayed',
+};
+const gateLabels = { G1: 'hc.gate.G1', G2: 'hc.gate.G2', G3: 'hc.gate.G3', G4: 'hc.gate.G4', G5: 'hc.gate.G5' };
+const pillarLabels = { shop: 'hc.pillar.shop', material: 'hc.pillar.material', manpower: 'hc.pillar.manpower', payment: 'hc.pillar.payment' };
 
 function dirHint() {
   return {
@@ -14,7 +24,11 @@ function dirHint() {
 }
 
 function scopeLabel() {
-  return { default: t('hc.lbl_default'), tenant: 'Tenant', project: t('hc.lbl_project') };
+  return { default: t('hc.lbl_default'), tenant: t('hc.scope_tenant_short'), project: t('hc.lbl_project') };
+}
+
+function gateStateLabel(state) {
+  return t(`hc.state.${state}`);
 }
 
 export default function HealthConfig() {
@@ -28,10 +42,10 @@ export default function HealthConfig() {
 
   useEffect(() => {
     if (!projectId) return;
-    api.healthThresholds(projectId)
+    projectsApi.healthThresholds(projectId)
       .then((d) => setRows(Array.isArray(d) ? d.map((r) => ({ ...r })) : []))
       .catch((e) => toast.error(t('hc.err_load_threshold') + e.message));
-    api.pillarGates(projectId)
+    projectsApi.pillarGates(projectId)
       .then((d) => setGates(Array.isArray(d?.gates) ? d.gates.map((g) => ({ ...g })) : []))
       .catch((e) => toast.error(t('hc.err_load_gate') + e.message));
   }, [projectId]);
@@ -56,9 +70,9 @@ export default function HealthConfig() {
     }
     setBusy(true);
     try {
-      await api.saveThresholds(projectId, { scope, thresholds });
+      await projectsApi.saveThresholds(projectId, { scope, thresholds });
       toast.success(`Đã lưu ngưỡng (${scope === 'tenant' ? t('hc.scope_tenant_short') : t('hc.scope_project_short')})`);
-      const d = await api.healthThresholds(projectId);
+      const d = await projectsApi.healthThresholds(projectId);
       setRows(Array.isArray(d) ? d : []);
     } catch (e) { toast.error(t('hc.err_save_threshold') + e.message); } finally { setBusy(false); }
   }
@@ -72,9 +86,9 @@ export default function HealthConfig() {
     }
     setBusy(true);
     try {
-      await api.saveGates(projectId, { scope: gateScope, gates: list });
+      await projectsApi.saveGates(projectId, { scope: gateScope, gates: list });
       toast.success(`Đã lưu gate (${gateScope === 'tenant' ? t('hc.scope_tenant_short') : t('hc.scope_project_short')})`);
-      const d = await api.pillarGates(projectId);
+      const d = await projectsApi.pillarGates(projectId);
       setGates(Array.isArray(d?.gates) ? d.gates : []);
     } catch (e) { toast.error(t('hc.err_save_gate') + e.message); } finally { setBusy(false); }
   }
@@ -103,7 +117,7 @@ export default function HealthConfig() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.metric}>
-                <td><strong>{r.label_vi || r.metric}</strong><div style={{ fontSize: 11, color: 'var(--c-text-3)' }}>{r.metric}</div></td>
+                <td><strong>{t(metricLabels[r.metric] || 'hc.metric.unknown')}</strong><details><summary>{t('settings.technical_details')}</summary><code>{r.metric}</code></details></td>
                 <td style={{ fontSize: 12 }}>{dirHint()[r.direction] || r.direction}</td>
                 <td><input type="number" step="any" value={r.yellow_at ?? ''} onChange={(e) => setVal(r.metric, 'yellow_at', e.target.value)} style={{ width: 90 }} /></td>
                 <td><input type="number" step="any" value={r.red_at ?? ''} onChange={(e) => setVal(r.metric, 'red_at', e.target.value)} style={{ width: 90 }} /></td>
@@ -127,15 +141,15 @@ export default function HealthConfig() {
           </div>
         </div>
         <div className="data-table"><div className="data-table-body"><table>
-          <thead><tr><th>{th("Cổng kiểm soát")}</th><th>{th("Điều kiện")}</th><th>{th("Mở")}</th><th>{th("Ngưỡng %")}</th><th>{th("Trạng thái")}</th><th>{th("Đang áp dụng")}</th></tr></thead>
+          <thead><tr><th>{t('hc.condition')}</th><th>{th("Điều kiện")}</th><th>{th("Mở")}</th><th>{th("Ngưỡng %")}</th><th>{th("Trạng thái")}</th><th>{th("Đang áp dụng")}</th></tr></thead>
           <tbody>
             {gates.map((g) => (
               <tr key={g.id}>
-                <td><strong>{g.id}</strong><div style={{ fontSize: 11, color: 'var(--c-text-3)' }}>{g.from} → {g.to}</div></td>
-                <td style={{ fontSize: 12 }}>{g.label_vi}</td>
+                <td><strong>{g.id}</strong><div style={{ fontSize: 11, color: 'var(--c-text-3)' }}>{t(pillarLabels[g.from] || 'hc.pillar.unknown')} → {t(pillarLabels[g.to] || 'hc.pillar.unknown')}</div></td>
+                <td style={{ fontSize: 12 }}>{t(gateLabels[g.id] || 'hc.gate.unknown')}</td>
                 <td><input type="checkbox" checked={!!g.enabled} onChange={(e) => setGate(g.id, 'enabled', e.target.checked)} /></td>
                 <td><input type="number" min={0} max={100} step="any" value={g.threshold_pct ?? ''} onChange={(e) => setGate(g.id, 'threshold_pct', e.target.value)} style={{ width: 80 }} /></td>
-                <td><span className="badge">{g.state}</span></td>
+                <td><span className="badge">{gateStateLabel(g.state)}</span></td>
                 <td><span className="badge">{scopeLabel()[g.scope] || g.scope}</span></td>
               </tr>
             ))}

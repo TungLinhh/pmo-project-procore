@@ -7,7 +7,6 @@ import { useEffect, useState } from 'react';
 import { authorizedFetch, projects, bim, getToken, request, preferDemoProject } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import { usePagination } from '../hooks/usePagination.js';
 import TablePagination from '../components/TablePagination.jsx';
 import { t, th, useLang } from '../i18n/index.js';
@@ -35,7 +34,7 @@ export default function BimLibrary() {
       .catch(() => setAllowed(false));
     projects.list().then(list => {
       setAllProjects(list);
-      setSelectedProject(preferDemoProject(list));
+      setSelectedProject((current) => current || preferDemoProject(list));
     }).catch(() => {});
   }, []);
 
@@ -122,9 +121,6 @@ export default function BimLibrary() {
         <div>
           <h1>{t('bim.h1')}</h1>
           <div className="meta">{t('bim.subtitle')}{fmtMB(usedBytes)} / 2048 MB</div>
-        </div>
-        <div className="page-header-right">
-          <ProjectPicker value={selectedProject} onChange={setSelectedProject} placeholder={t('bim.pick_project')} />
         </div>
       </div>
 

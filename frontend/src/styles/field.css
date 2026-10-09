@@ -27,6 +27,10 @@
 }
 .field-header .text h1 { font-size: 14px; font-weight: 600; line-height: 1.2; }
 .field-header .text .role { font-size: 11px; color: var(--c-text-2); }
+.field-project-context { flex: 1; min-width: 80px; max-width: 240px; margin: 0 8px; }
+.field-project-context .project-picker { width: 100%; }
+.field-project-context .project-picker-input { box-sizing: border-box; width: 100%; min-width: 0; }
+.field-header-actions { display: flex; align-items: center; gap: 6px; }
 .field-back, .field-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -107,6 +111,20 @@
   border-radius: 50%;
   background: currentColor;
   margin-right: 6px;
+}
+
+@media (max-width: 480px) {
+  .field-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 10px; gap: 8px; }
+  .field-header .brand { width: max-content; min-width: 0; flex: none; }
+  .field-header .logo { flex: none; }
+  .field-header .brand .text { width: max-content; flex: none; min-width: max-content; }
+  .field-header .brand .text h1 { white-space: nowrap; }
+  .field-header .brand .text .role { display: none; }
+  .field-project-context { grid-column: 1 / -1; grid-row: 2; width: 100%; min-width: 0; max-width: none; margin: 0; }
+  .field-project-context .project-picker-input { padding: 8px 6px; font-size: 11px; }
+  .field-header-actions { grid-column: 2; grid-row: 1; gap: 4px; }
+  .field-header-actions .field-back, .field-header-actions .field-language-toggle { min-width: 34px; min-height: 34px; padding: 6px; justify-content: center; }
+  .field-action-label { display: none; }
 }
 
 .field-list { list-style: none; }

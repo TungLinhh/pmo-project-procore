@@ -11,7 +11,6 @@ import { HEALTH, HEALTH_COLORS } from '../constants.js';
 import PieChart from '../components/PieChart.jsx';
 import PillarControlPanel from '../components/PillarControlPanel.jsx';
 import { toast } from '../components/Toast.jsx';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import { getLang, t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
 
@@ -545,11 +544,6 @@ export default function ProjectControlCenter() {
       </div>
 
       <div className="filter-bar">
-        <label>{t('cc.lbl_project')}</label>
-        <ProjectPicker
-          value={selectedProject}
-          onChange={setSelectedProject}
-        />
         <label title={t('cc.filter_period_title')}>{t('cc.lbl_period')}</label>
         <select value={period} onChange={e => setPeriod(e.target.value)}>
           <option value="all">{t('cc.period_all')}</option>

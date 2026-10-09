@@ -4,7 +4,6 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 
 import { useState, useEffect } from 'react';
 import { projects, otd, preferDemoProject } from '../api/index.js';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import { toast } from '../components/Toast.jsx';
 import { t, th, useLang } from '../i18n/index.js';
 
@@ -44,9 +43,6 @@ export default function OTDPage() {
       <p className="muted">{t('otd.subtitle')}</p>
 
       <div className="otd-filters">
-        <label>{t('otd.lbl_project')}</label>
-        <ProjectPicker value={selectedProject} onChange={setSelectedProject} placeholder={t('otd.pick_project_ph')} />
-
         <label>{t('otd.lbl_grace')}</label>
         <input
           type="number"

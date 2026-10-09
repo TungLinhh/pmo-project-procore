@@ -183,4 +183,8 @@
 @media (max-width: 768px) {
   .login-page { grid-template-columns: 1fr; }
   .login-side { display: none; }
+  .login-form { box-sizing: border-box; width: 100%; padding: 24px 16px; }
+  .login-card { box-sizing: border-box; width: min(100%, 420px); }
+  .demo-chip { min-width: 0; }
+  .demo-email { overflow-wrap: anywhere; }
 }

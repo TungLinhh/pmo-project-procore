@@ -9,6 +9,19 @@ import { getPermissions, FULL_ACCESS_ROLES, canAccess } from './permissions.js';
 // (/api/health, /api/auth/*, /api/me*) are exempted in the middleware below.
 const ROUTE_MODULE_MAP = [
   { method:'GET', pattern:/^\/api\/projects\/\d+\/(metrics|data-quality|manual-norms)$/, module:'schedule', action:'read' },
+  // The catalog is read-only and applies tenant/project membership checks in
+  // data-catalog.js. Keep the matrix gate explicit for each data domain.
+  { method:'GET', pattern:/^\/api\/data-catalog$/, module:'master_data', action:'read' },
+  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/(projects|schedule|data-quality)$/, module:'schedule', action:'read' },
+  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/work-items$/, module:'work_item', action:'read' },
+  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/shop-drawings$/, module:'shop', action:'read' },
+  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/materials$/, module:'material', action:'read' },
+  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/payments$/, module:'payment', action:'read' },
+  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/(manpower|daily-reports)$/, module:'daily_report', action:'read' },
+  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/departments$/, module:'master_data', action:'read' },
+  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/department-mappings$/, module:'work_item', action:'read' },
+  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/(uploads|bim-models)$/, module:'file_upload', action:'read' },
+  { method:'GET', pattern:/^\/api\/planner\/approval-queue$/, module:'control', action:'read' },
   // Draft workflows are control-layer reads and writes. They create drafts
   // without changing official project state; only their decision endpoints
   // require the stronger `apply` permission.

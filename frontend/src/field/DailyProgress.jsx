@@ -2,18 +2,16 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field Daily Progress entry (mục 11)
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { projects, construction, getToken } from '../api/index.js';
+import { construction, getToken } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
 import { t, useLang } from '../i18n/index.js';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import { enqueue, wireAutoFlush } from './outbox.js';
 
 export default function DailyProgress() {
   useLang(); // đổi [VI|EN] phải thấy ngay khi đang mở
   const nav = useNavigate();
-  const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useProjectSelection();
+  const [selectedProject] = useProjectSelection();
   const [zones, setZones] = useState([]);
   const [zone, setZone] = useState('');
   const [items, setItems] = useState([]);
@@ -26,10 +24,6 @@ export default function DailyProgress() {
 
   useEffect(() => {
     wireAutoFlush(getToken);
-    projects.list().then(list => {
-      setAllProjects(list);
-      if (!selectedProject && list[0]) setSelectedProject(list[0].id);
-    }).catch((e) => toast.error(t('dp.err_projects') + e.message));
   }, []);
 
   useEffect(() => {
@@ -83,9 +77,6 @@ export default function DailyProgress() {
       {loadError && <div className="operation-state" role="alert">{t('opsui.load_failed')}: {loadError} <button className="btn-text" onClick={() => setRetry(n => n + 1)}>{t('opsui.retry')}</button></div>}
       <div className="field-card">
         <h2>{t('dp.btn_new')}</h2>
-
-        <label className="field-label">{t('dp.lbl_project')}</label>
-        <ProjectPicker value={selectedProject} onChange={setSelectedProject} placeholder={t('dp.pick_project_ph')} />
 
         <label className="field-label">{t('g.zone')}</label>
         <select className="field-input" value={zone} onChange={e => setZone(e.target.value)}>

@@ -1,0 +1,84 @@
+{
+  "status": "PENDING_RESTART_RECHECK",
+  "surface": "ops",
+  "database": "pmo read-only",
+  "readOnly": true,
+  "routeCount": 76,
+  "localeRouteCount": 152,
+  "screenshotCount": 304,
+  "failedRouteCount": 37,
+  "apiErrorCount": 88,
+  "blockedBusinessWrites": 0,
+  "apiErrorsByRoute": [
+    {
+      "route": "403 /api/data-catalog",
+      "count": 8
+    },
+    {
+      "route": "403 /api/data-catalog/tables/projects",
+      "count": 8
+    },
+    {
+      "route": "404 /api/projects/1/issues/summary",
+      "count": 8
+    },
+    {
+      "route": "404 /api/projects/1/issues/owners",
+      "count": 8
+    },
+    {
+      "route": "403 /api/planner/approval-queue",
+      "count": 8
+    },
+    {
+      "route": "403 /api/data-catalog/tables/schedule",
+      "count": 4
+    },
+    {
+      "route": "403 /api/data-catalog/tables/work-items",
+      "count": 4
+    },
+    {
+      "route": "403 /api/data-catalog/tables/shop-drawings",
+      "count": 4
+    },
+    {
+      "route": "403 /api/data-catalog/tables/materials",
+      "count": 4
+    },
+    {
+      "route": "403 /api/data-catalog/tables/payments",
+      "count": 4
+    },
+    {
+      "route": "403 /api/data-catalog/tables/manpower",
+      "count": 4
+    },
+    {
+      "route": "403 /api/data-catalog/tables/daily-reports",
+      "count": 4
+    },
+    {
+      "route": "403 /api/data-catalog/tables/departments",
+      "count": 4
+    },
+    {
+      "route": "403 /api/data-catalog/tables/department-mappings",
+      "count": 4
+    },
+    {
+      "route": "403 /api/data-catalog/tables/data-quality",
+      "count": 4
+    },
+    {
+      "route": "403 /api/data-catalog/tables/uploads",
+      "count": 4
+    },
+    {
+      "route": "403 /api/data-catalog/tables/bim-models",
+      "count": 4
+    }
+  ],
+  "apiProcessStart": "2026-10-08T23:44:26Z",
+  "disposition": "The current server process predates the checked-out API route/permission changes; repeat the full ops crawl after the requested Step 10 build and restart."
+}
