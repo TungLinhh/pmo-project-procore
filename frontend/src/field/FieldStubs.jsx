@@ -3,26 +3,23 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Updated: gọi API thật cho material_submittals, area_hierarchy, issues (mục 43.4/43.8)
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { projects, issues as issuesApi, materials, daily, preferDemoProject, getToken, request } from '../api/index.js';
+import { projects, issues as issuesApi, materials, daily, getToken, request } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/Confirm.jsx';
 import { ICON } from '../icons.jsx';
-import { t, useLang } from '../i18n/index.js';
+import { t, useLang, getLang } from '../i18n/index.js';
 import { loadOutbox, flush, clearDead, wireAutoFlush } from './outbox.js';
 import { formatApiDay } from '../utils/datetime.js';
 
 // ===== Material Usage (mục 43.4) =====
 export function FieldMaterial() {
   useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
-  const [projectList, setProjectList] = useState([]);
-  const [projectId, setProjectId] = useProjectSelection();
+  // T35: MỘT picker ở shell — form dùng context chung, không select thứ hai.
+  const [projectId] = useProjectSelection();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ code: '', name_vi: '', qty: '' });
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    projects.list().then(l => { setProjectList(Array.isArray(l) ? l : []); if (!projectId) setProjectId(preferDemoProject(l)); }).catch(() => setLoading(false));
-  }, []);
   useEffect(() => {
     if (!projectId) return;
     setLoading(true);
@@ -52,10 +49,6 @@ export function FieldMaterial() {
       <div className="field-card">
         <h2>{t('fld.material_used')}</h2>
         <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.material_title')}</p>
-        <label className="field-label">{t('fld.lbl_project')}</label>
-        <select className="field-input" value={projectId || ''} onChange={e => setProjectId(Number(e.target.value))}>
-          {projectList.map(p => <option key={p.id} value={p.id}>{p.code}</option>)}
-        </select>
         <div className="field-stat"><span className="k">{t('fld.mat_db_count')}</span><span className="v">{loading ? '...' : items.length} {t('fld.unit_code')}</span></div>
         <label className="field-label">{t('fld.lbl_material_code')}</label>
         <input className="field-input" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="VD: XI-MANG-PCB40" />
@@ -90,15 +83,12 @@ export function FieldMaterial() {
 
 export function FieldManpower() {
   useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
-  const [projectList, setProjectList] = useState([]);
-  const [projectId, setProjectId] = useProjectSelection();
+  // T35: MỘT picker ở shell — form dùng context chung, không select thứ hai.
+  const [projectId] = useProjectSelection();
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ role_name: '', headcount: '', kind: 'labor' });
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    projects.list().then(l => { setProjectList(Array.isArray(l) ? l : []); if (!projectId) setProjectId(preferDemoProject(l)); }).catch(() => setLoading(false));
-  }, []);
 
   async function reload(pid) {
     setLoading(true);
@@ -129,11 +119,11 @@ export function FieldManpower() {
       <div className="field-card">
         <h2>{t('fld.h2_manpower')}</h2>
         <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.sec_workforce')}</p>
-        <label className="field-label">{t('fld.lbl_project')}</label>
-        <select className="field-input" value={projectId || ''} onChange={e => setProjectId(Number(e.target.value))}>
-          {projectList.map(p => <option key={p.id} value={p.id}>{p.code}</option>)}
-        </select>
         <div className="field-stat"><span className="k">{t('fld.sec_team_today')}</span><span className="v">{loading ? '...' : teams.length}</span></div>
+        {/* T35: headcount NULL là chưa rõ — hiện lý do, không gộp thành 0. */}
+        {!loading && teams.some((row) => row.headcount == null) && (
+          <div className="field-stat"><span className="k">{t('mp.unavailable')}</span><span className="v">{teams.filter((row) => row.headcount == null).length}</span></div>
+        )}
         <div className="field-stat"><span className="k">{t('fld.stat_total')}</span><span className="v">{teams.filter((t) => (t.kind || 'labor') === 'labor').reduce((s, t) => s + (Number(t.headcount) || 0), 0)}</span></div>
         <div className="field-stat"><span className="k">{t('fld.stat_total_equip')}</span><span className="v">{teams.filter((t) => t.kind === 'equipment').reduce((s, t) => s + (Number(t.headcount) || 0), 0)}</span></div>
         <label className="field-label">{t('fld.lbl_type')}</label>
@@ -160,7 +150,7 @@ export function FieldManpower() {
                   <div className="label">{team.role_name_vi || team.role_code}</div>
                   <div className="meta">{(team.kind || 'labor') === 'equipment' ? t('fld.lbl_equipment') : t('fld.lbl_labour')} · {team.notes || ''}</div>
                 </div>
-                <span className="v">{team.headcount} {(team.kind || 'labor') === 'equipment' ? t('fld.unit_machines') : t('fld.unit_people')}</span>
+                <span className="v">{team.headcount == null ? t('mp.unavailable') : <>{team.headcount} {(team.kind || 'labor') === 'equipment' ? t('fld.unit_machines') : t('fld.unit_people')}</>}</span>
               </li>
             ))}
           </ul>
@@ -173,17 +163,14 @@ export function FieldManpower() {
 // ===== Issue / Photo (mục 6.5) =====
 export function FieldIssue() {
   useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
-  const [projectList, setProjectList] = useState([]);
-  const [projectId, setProjectId] = useProjectSelection();
+  // T35: MỘT picker ở shell — form dùng context chung, không select thứ hai.
+  const [projectId] = useProjectSelection();
   const [items, setItems] = useState([]);
   const [photos, setPhotos] = useState([]);
   const [issue,setIssue]=useState({title:'',body:'',severity:'NORMAL'});
   const [saving,setSaving]=useState(false),[saveError,setSaveError]=useState(''),[saved,setSaved]=useState(false);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  useEffect(() => {
-    projects.list().then(l => { setProjectList(Array.isArray(l) ? l : []); if (!projectId) setProjectId(preferDemoProject(l)); }).catch(() => setLoading(false));
-  }, []);
   useEffect(() => {
     if (!projectId) return;
     setLoading(true);
@@ -219,10 +206,6 @@ export function FieldIssue() {
           {saveError&&<p role="alert">{saveError}</p>}{saved&&<p role="status" data-testid="field-issue-saved">{t('mobile.issue_saved')}</p>}
         </form>
         <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.photo_hint')}</p>
-        <label className="field-label">{t('fld.lbl_project')}</label>
-        <select className="field-input" value={projectId || ''} onChange={e => setProjectId(Number(e.target.value))}>
-          {projectList.map(p => <option key={p.id} value={p.id}>{p.code}</option>)}
-        </select>
         <div className="field-stat"><span className="k">{t('fs.issues_open')}</span><span className="v">{loading ? '...' : items.length}</span></div>
         <div className="field-stat"><span className="k">{t('fld.sec_photo')}</span><span className="v">{photos.length}</span></div>
         <label className="field-button" style={{ marginTop: 12, textAlign: 'center', cursor: 'pointer' }}>
@@ -263,6 +246,9 @@ export function FieldReview() {
   useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
   const { id } = useParams();
   const nav = useNavigate();
+  // T35: context đọc-không-ghi — báo cáo mở theo id phải thuộc đúng dự án đang
+  // chọn; lệch là banner chặn nhầm lẫn, không render nội dung lẫn lộn.
+  const [contextProject] = useProjectSelection();
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -313,10 +299,21 @@ export function FieldReview() {
   const labor = (report.manpower || []).filter((row) => (row.kind || 'labor') === 'labor');
   const equipment = (report.manpower || []).filter((row) => row.kind === 'equipment');
   const statusLabels = { DRAFT: 'Bản nháp', SUBMITTED: 'Đã gửi', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', PAID: 'Đã thanh toán' };
+  // T35: báo cáo thuộc dự án khác với context đang chọn → banner, không render lẫn.
+  const projectMismatch = contextProject != null && contextProject !== ''
+    && report.project_id != null && Number(report.project_id) !== Number(contextProject);
   return (
     <div>
       <div className="field-card">
         <h2>{t('fh.daily_report')} {formatApiDay(report.report_date)}</h2>
+        <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.lbl_project')}: <code>#{report.project_id}</code></p>
+        {projectMismatch && (
+          <p role="alert" data-testid="field-review-mismatch" style={{ color: 'var(--c-behind)', fontSize: 12, marginBottom: 12 }}>
+            {getLang() === 'vi'
+              ? `Báo cáo thuộc dự án #${report.project_id}, khác dự án đang chọn #${contextProject} — kiểm tra lại trước khi ghi nhận.`
+              : `Report belongs to project #${report.project_id}, different from selected project #${contextProject} — verify before recording.`}
+          </p>
+        )}
         <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>Bản ghi thực tế, không có bước duyệt giả</p>
         <div style={{ padding: 12, background: 'var(--c-surface-2)', border: '1px solid var(--c-border)', borderRadius: 6, marginBottom: 12 }}>
           <div className="field-stat"><span className="k">Trạng thái</span><span className="v"><span className="badge workflow-DRAFT">{statusLabels[report.status] || report.status || 'Bản nháp'}</span></span></div>
