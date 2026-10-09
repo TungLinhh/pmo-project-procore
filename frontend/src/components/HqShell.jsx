@@ -1,6 +1,6 @@
 // App Shell (UI-002) - role-based sidebar, icon đơn sắc
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getUser, setToken, setUser, request, requestPage, auth } from '../api/index.js';
 import { t, useLang, setLang, getLang } from '../i18n/index.js';
 import { ICON } from '../icons.jsx';
@@ -117,21 +117,85 @@ export default function HqShell() {
     try { localStorage.setItem('pmo_theme', theme); } catch {}
   }, [theme]);
 
-  // Rail mode: thu sidebar thành thanh icon mỏng để màn hình chính có thêm
-  // không gian. Nhớ qua localStorage; mặc định mở rộng.
-  const [rail, setRail] = useState(() => {
-    try { return localStorage.getItem('pmo_sidebar_rail') === '1'; } catch { return false; }
+  // T19 sidebar: rail 64px mặc định, overlay 240px khi hover/focus/pin — không
+  // bao giờ đẩy layout (content bounding box không đổi). Pin lưu theo user.
+  const userKey = user?.id ?? user?.email ?? 'guest';
+  const pinStorageKey = `pmo_sidebar_pin:${userKey}`;
+  const [pinned, setPinned] = useState(() => {
+    try { return localStorage.getItem(pinStorageKey) === '1'; } catch { return false; }
   });
-  const toggleRail = () => setRail((prev) => {
+  useEffect(() => {
+    try { setPinned(localStorage.getItem(pinStorageKey) === '1'); } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userKey]);
+  const togglePin = () => setPinned((prev) => {
     const next = !prev;
-    try { localStorage.setItem('pmo_sidebar_rail', next ? '1' : '0'); } catch {}
+    try { localStorage.setItem(pinStorageKey, next ? '1' : '0'); } catch {}
+    if (!next) setHoverOpen(false);
     return next;
   });
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const enterTimer = useRef(null);
+  const leaveTimer = useRef(null);
+  const asideRef = useRef(null);
+  const hamburgerRef = useRef(null);
+  // Dọn timers khi unmount — hover kẹt là overlay ma.
+  useEffect(() => () => { clearTimeout(enterTimer.current); clearTimeout(leaveTimer.current); }, []);
+  const overlayOpen = pinned || hoverOpen;
+  const openSoon = () => {
+    clearTimeout(leaveTimer.current);
+    clearTimeout(enterTimer.current);
+    enterTimer.current = setTimeout(() => setHoverOpen(true), 150);
+  };
+  const closeSoon = () => {
+    clearTimeout(enterTimer.current);
+    clearTimeout(leaveTimer.current);
+    leaveTimer.current = setTimeout(() => setHoverOpen(false), 250);
+  };
+  const cancelClose = () => clearTimeout(leaveTimer.current);
+  const onAsideKeyDown = (e) => {
+    if (e.key === 'Escape' && !pinned) {
+      clearTimeout(enterTimer.current);
+      clearTimeout(leaveTimer.current);
+      setHoverOpen(false);
+    }
+  };
+  const onAsideFocus = () => {
+    clearTimeout(enterTimer.current);
+    clearTimeout(leaveTimer.current);
+    setHoverOpen(true);
+  };
+  const onAsideBlur = (e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) closeSoon();
+  };
+  // Đóng hover khi chuyển route (không mang overlay sang màn khác).
+  useEffect(() => { setHoverOpen(false); }, [location.pathname]);
 
-  // Mobile drawer state - mặc định ẩn trên mobile
+  // Mobile drawer state - mặc định ẩn trên mobile, độc lập pin desktop
   const [drawerOpen, setDrawerOpen] = useState(false);
   // Auto-close drawer khi route thay đổi (location từ useLocation — reactive)
   useEffect(() => { setDrawerOpen(false); }, [location.pathname]);
+  // T19: drawer trap focus + Esc + trả focus về nút mở (không hover trên mobile).
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const aside = asideRef.current;
+    const prev = document.activeElement;
+    try { aside?.querySelector('.drawer-close')?.focus(); } catch {}
+    const onKey = (e) => {
+      if (e.key === 'Escape') { setDrawerOpen(false); return; }
+      if (e.key !== 'Tab' || !aside) return;
+      const items = [...aside.querySelectorAll('a[href],button:not([disabled])')].filter((el) => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      try { if (prev && prev.focus) prev.focus(); } catch {}
+    };
+  }, [drawerOpen]);
 
   const [lastTabs, setLastTabs] = useState(() => {
     try {
@@ -214,10 +278,11 @@ export default function HqShell() {
       originalTo: tab.to,
     }));
   return (
-    <div className={`shell${rail ? ' rail' : ''}`}>
+    <div className="shell rail">
       <a className="skip-link" href="#workspace-content">{t('opsui.skip_content')}</a>
       {/* Mobile hamburger - chỉ hiện <768px */}
       <button
+        ref={hamburgerRef}
         className="shell-hamburger"
         onClick={() => setDrawerOpen(true)}
         aria-label={t('shell.open_menu')}
@@ -229,7 +294,9 @@ export default function HqShell() {
       {/* Mobile drawer overlay */}
       {drawerOpen && <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} />}
 
-      <aside className={`shell-sidebar${drawerOpen ? ' open' : ''}`}>
+      <aside ref={asideRef} className={`shell-sidebar${drawerOpen ? ' open' : ''}`}
+        onMouseEnter={openSoon} onMouseLeave={closeSoon}
+        onFocus={onAsideFocus} onBlur={onAsideBlur} onKeyDown={onAsideKeyDown}>
         <div className="shell-brand">
           {/* Logo công ty chưa có — khi rail chỉ hiện nút mở, tránh logo trùng
               chỗ với nút và tạo cảm giác vướng nhau. */}
@@ -238,15 +305,18 @@ export default function HqShell() {
             <span className="name">O-NEXUS</span>
             <span className="sub">{t('shell.sub_product')}</span>
           </div>
+          {/* T19: nút ghim overlay (per-user). Tạm dùng nhãn expand/collapse có
+              sẵn — wording Ghim/Bỏ ghim chờ đợt i18n. */}
           <button
             className="rail-toggle"
-            onClick={toggleRail}
-            aria-label={rail ? t('shell.menu_expand') : t('shell.menu_collapse')}
-            aria-pressed={rail}
-            title={rail ? t('shell.menu_expand') : t('shell.menu_collapse')}
+            data-testid="sidebar-pin"
+            onClick={togglePin}
+            aria-label={pinned ? t('shell.menu_collapse') : t('shell.menu_expand')}
+            aria-pressed={pinned}
+            title={pinned ? t('shell.menu_collapse') : t('shell.menu_expand')}
           >
             <span className="rail-toggle-icon">
-              {rail ? <ICON.menu size={15} /> : <ICON.chevron size={14} />}
+              {pinned ? <ICON.chevron size={14} /> : <ICON.menu size={15} />}
             </span>
           </button>
           {/* Close button - chỉ hiện trong drawer mode (mobile) */}
@@ -254,7 +324,7 @@ export default function HqShell() {
             <ICON.close size={16} />
           </button>
         </div>
-        <nav className="shell-menu" aria-label={t('workspace.navigation')} onClick={() => setDrawerOpen(false)}>
+        <nav className="shell-menu" aria-label={t('workspace.navigation')} onClick={() => setDrawerOpen(false)} inert={overlayOpen ? true : undefined}>
           <div className="shell-menu-main">
             {visibleWorkspaces.filter((workspace) => !workspace.pinned).map((workspace) => {
               const Icon = workspace.icon;
@@ -296,6 +366,42 @@ export default function HqShell() {
           </button>
         </div>
       </aside>
+      {/* T19: overlay 240px khi hover/focus/pin — fixed, không đẩy layout nên
+          content bounding box không đổi. Ẩn trên mobile (drawer riêng). */}
+      <div className="shell-nav-overlay" hidden={!overlayOpen} data-testid="sidebar-overlay"
+        onMouseEnter={cancelClose} onMouseLeave={closeSoon}>
+        <nav className="shell-menu shell-menu-full" aria-label={t('workspace.navigation')}>
+          <div className="shell-menu-main">
+            {visibleWorkspaces.filter((workspace) => !workspace.pinned).map((workspace) => {
+              const Icon = workspace.icon;
+              const count = workspace.badge ? counts[workspace.badge] : null;
+              const badgeHint = workspace.badge === 'alerts' ? t('workspace.badge_alerts') : t('workspace.badge_approvals');
+              const badgeTitle = count == null ? t(workspace.labelKey) : `${count} ${t('workspace.badge_items')}. ${badgeHint}`;
+              return (
+                <NavLink key={workspace.id} to={navTarget(workspace)} end={workspace.id === 'control'} data-testid="workspace-nav-item" data-workspace-id={workspace.id}
+                  title={badgeTitle} aria-label={count == null ? t(workspace.labelKey) : `${t(workspace.labelKey)}, ${count} ${t('workspace.badge_items')}`}>
+                  <span className="workspace-nav-icon"><Icon size={17} />
+                    {count != null && count > 0 && <small className="workspace-nav-badge" data-testid="workspace-nav-badge" title={badgeTitle} aria-label={badgeTitle}>{count > 99 ? '99+' : count}</small>}
+                  </span>
+                  <span className="workspace-nav-label">{t(workspace.labelKey)}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+          <div className="shell-menu-pinned">
+            {visibleWorkspaces.filter((workspace) => workspace.pinned).map((workspace) => {
+              const Icon = workspace.icon;
+              return (
+                <NavLink key={workspace.id} to={navTarget(workspace)} end={workspace.id === 'control'} data-testid="workspace-nav-item" data-workspace-id={workspace.id}
+                  title={t(workspace.labelKey)} aria-label={t(workspace.labelKey)}>
+                  <span className="workspace-nav-icon"><Icon size={17} /></span>
+                  <span className="workspace-nav-label">{t(workspace.labelKey)}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
       <div className="shell-main">
         <div className="shell-header">
           <nav className="workspace-heading" aria-label={t('workspace.breadcrumb')} data-testid="workspace-breadcrumb">
