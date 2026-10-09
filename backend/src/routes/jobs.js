@@ -190,7 +190,32 @@ router.get('/attention', async (req, res) => {
   if (group && !['schedule', 'shop', 'material', 'payment'].includes(group)) {
     return res.status(400).json({ error: 'Unknown attention group' });
   }
-  if (!group) return res.json(await collectAttention(pid));
+  if (!group) {
+    const out = await collectAttention(pid);
+    // T26: breakdown severity cho 4 KPI (total/critical/late/unassigned) — chỉ khi
+    // gọi tường minh (?breakdown=1) để dashboard lạnh không trả thêm 4 lượt query.
+    // Dùng lại đúng predicate của collectAttention (không sao chép), tối đa 100
+    // dòng/nhóm; nhóm lớn hơn báo exact:false để UI ghi lý do thay vì số sai.
+    if (req.query.breakdown === '1') {
+      const groups = ['schedule', 'shop', 'material', 'payment'];
+      const breakdown = {};
+      for (const key of groups) {
+        const detail = await collectAttention(pid, 5, { group: key, limit: 100, offset: 0, search: '', priority: '', minLateDays: 0 });
+        const rows = detail.groups.find((g) => g.key === key)?.items || [];
+        const total = detail.groups.find((g) => g.key === key)?.count || 0;
+        const severity = { HIGH: 0, MED: 0, LOW: 0 };
+        let late7 = 0, unassigned = 0;
+        for (const row of rows) {
+          if (severity[row.priority] !== undefined) severity[row.priority]++;
+          if ((row.days_late ?? 0) >= 7) late7++;
+          if (row.owner_user_id == null) unassigned++;
+        }
+        breakdown[key] = { severity, late7, unassigned, exact: total <= rows.length, total };
+      }
+      out.breakdown = breakdown;
+    }
+    return res.json(out);
+  }
   const { limit, offset } = readPage(req.query, { defaultLimit: 25, maxLimit: 100 });
   const priority = ['HIGH', 'MED', 'LOW'].includes(String(req.query.priority || '').toUpperCase())
     ? String(req.query.priority).toUpperCase() : '';

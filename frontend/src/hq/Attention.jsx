@@ -33,6 +33,9 @@ export default function Attention() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [reloadTick, setReloadTick] = useState(0);
+  // T26: breakdown severity toàn dự án cho 4 KPI (không lọc theo tab/filter —
+  // tổng toàn bộ; chi tiết theo nhóm nằm ở tabs server totals bên dưới).
+  const [breakdown, setBreakdown] = useState(null);
 
   useEffect(() => {
     projects.list().then((list) => setProjectId((current) => current || preferDemoProject(list)))
@@ -57,6 +60,15 @@ export default function Attention() {
     return () => { live = false; };
   }, [projectId, groupKey, offset, filters, reloadTick]);
 
+  useEffect(() => {
+    if (!projectId) return undefined;
+    let live = true;
+    setBreakdown(null);
+    attention.get(projectId, { breakdown: 1 }).then((body) => { if (live) setBreakdown(body.breakdown || null); })
+      .catch(() => { if (live) setBreakdown(null); });
+    return () => { live = false; };
+  }, [projectId, reloadTick]);
+
   const updateRoute = (changes) => {
     const next = new URLSearchParams(searchParams);
     for (const [key, value] of Object.entries(changes)) {
@@ -73,6 +85,15 @@ export default function Attention() {
   const selected = useMemo(() => groups.find((group) => group.key === groupKey), [groups, groupKey]);
   const pageInfo = data?.page;
   const totalCount = groups.reduce((sum, group) => sum + Number(group.count || 0), 0);
+  // T26: 4 KPI toàn dự án từ breakdown server (loading/error thì '…' — không 0).
+  const bdGroups = breakdown ? Object.values(breakdown) : null;
+  const kpi = (pick) => (bdGroups ? formatApiNumber(bdGroups.reduce((sum, g) => sum + pick(g), 0)) : '…');
+  const kpiCards = [
+    { key: 'total', label: t('att.total'), value: bdGroups ? formatApiNumber(totalCount) : '…' },
+    { key: 'critical', label: t('att.sev_high'), value: kpi((g) => g.severity.HIGH) },
+    { key: 'late7', label: t('att.at_least_days', { days: formatApiNumber(7) }), value: kpi((g) => g.late7) },
+    { key: 'unassigned', label: t('iss.owner'), value: kpi((g) => g.unassigned) },
+  ];
   const tabs = GROUP_KEYS.map((key) => ({
     key,
     label: t(`att.group.${key}`),
@@ -84,7 +105,7 @@ export default function Attention() {
     title={t('att.h1')}
     description={t('att.subtitle')}
     actions={<button type="button" className="btn btn-secondary" onClick={() => setReloadTick((n) => n + 1)}><ICON.sync size={13} />{t('att.btn_refresh')}</button>}
-    kpis={[<div className="kpi-card" key="total"><div className="label">{t('att.total')}</div><div className="value">{formatApiNumber(totalCount)}</div></div>]}
+    kpis={kpiCards.map((k) => <div className="kpi-card" key={k.key} data-testid={`attention-kpi-${k.key}`}><div className="label">{k.label}</div><div className="value">{k.value}</div></div>)}
   >
     <nav className="attention-group-tabs" role="tablist" aria-label={t('att.groups')} data-testid="attention-group-tabs">
       {tabs.map((tab) => <button
@@ -124,13 +145,14 @@ export default function Attention() {
         <div className="data-table-body">
           <table>
             <thead><tr>
-              <th>{t('data.code')}</th><th>{t('att.item')}</th><th>{t('att.due_date')}</th><th className="num">{t('att.late_by')}</th><th>{t('g.severity')}</th><th>{t('att.action')}</th>
+              <th>{t('data.code')}</th><th>{t('att.item')}</th><th>{t('att.due_date')}</th><th className="num">{t('att.late_by')}</th><th>{t('iss.owner')}</th><th>{t('g.severity')}</th><th>{t('att.action')}</th>
             </tr></thead>
             <tbody>{selected.items.map((item) => <tr key={`${selected.key}-${item.id}`} data-testid="attention-row">
               <td><code>{item.code}</code></td>
               <td className="attention-title" title={item.label}><EntitySafeText>{item.label}</EntitySafeText></td>
               <td>{formatApiDate(item.due_date)}</td>
               <td className="num">{formatApiDuration(item.days_late, 'days')}</td>
+              <td title={t('history.owner_unset')}>—</td>
               <td><StatusBadge label={t(PRIORITY_KEY[item.priority] || PRIORITY_KEY.LOW)} status={item.priority === 'HIGH' ? 'CRITICAL' : item.priority === 'MED' ? 'WARNING' : 'ON_TRACK'} /></td>
               <td><Link className="btn btn-secondary btn-sm" to={item.href}>{t('att.open_item')} →</Link></td>
             </tr>)}</tbody>
