@@ -19,6 +19,14 @@ import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
 import { t, useLang } from '../i18n/index.js';
 
+// Tên nghiệp vụ cho tiêu đề (tránh mã thô) — cùng keys md.res_* với List.
+const RESOURCE_LABEL_KEY = {
+  vendors: 'md.res_vendors', workers: 'md.res_workers', teams: 'md.res_teams',
+  subcontractors: 'md.res_subcontractors', suppliers: 'md.res_suppliers',
+  'business-processes': 'md.res_processes', projects: 'md.res_projects',
+  departments: 'md.res_departments', holidays: 'md.res_holidays', 'kpi-targets': 'md.res_kpi',
+};
+
 // [tên cột, nhãn, bắt buộc?]
 const FIELDS = {
   vendors: [['code', 'md.f_code', true], ['name', 'md.f_name', true], ['tax_id', 'md.f_tax_id'], ['contact', 'md.f_contact'], ['category', 'md.f_category']],
@@ -121,18 +129,20 @@ export default function MasterDataEdit() {
     } finally { setBusy(false); }
   }
 
+  // T45: dữ liệu không hợp lệ thì khóa Lưu (không đợi server 400 mới báo).
+  const invalid = fields.some(([k, , required]) => required && !String(form[k] ?? '').trim());
   return (
     <div>
       <div className="page-header">
         <div>
-          <h2>{isEdit ? t('md.title_edit', { id }) : t('md.title_create', { r: resource })}</h2>
+          <h2>{isEdit ? t('md.title_edit', { id }) : t('md.title_create', { r: t(RESOURCE_LABEL_KEY[resource] || resource) })}</h2>
           <div className="meta">
             {isEdit ? t('md.meta_edit', { id }) : t('md.meta_create')}
           </div>
         </div>
         <div className="page-header-right">
           <button className="btn btn-secondary" onClick={() => nav(-1)}>{t('md.cancel')}</button>
-          <button className="btn" onClick={save} disabled={busy || loading || Boolean(loadError)}>
+          <button className="btn" onClick={save} disabled={busy || loading || Boolean(loadError) || invalid}>
             <ICON.check size={13} />{busy ? t('md.saving') : t('md.save')}
           </button>
         </div>

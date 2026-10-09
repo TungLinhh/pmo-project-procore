@@ -123,8 +123,11 @@ export default function MasterDataList() {
   const cols = visibleColumns(resource, filtered[0]);
   // Trước đây `filtered.slice(0, 200)` — cắt bớt không báo, cùng lớp lỗi với các
   // màn bảng khác. API lấy tối đa 500, nên phần bị cắt là do chính màn này.
-  const page = usePagination(filtered);
+  // T45: trang 20 dòng (31 rows → 20/11).
+  const page = usePagination(filtered, { initialSize: 20 });
   const showActions = EDITABLE.includes(resource);
+  // T45: empty nêu tên nghiệp vụ, không mã thô (trừ resource lạ ngoài danh sách).
+  const resourceLabel = (RESOURCES.find((x) => x.key === resource)?.label() || resource);
 
   return (
     <div>
@@ -200,7 +203,7 @@ export default function MasterDataList() {
       <div className="data-table">
         <div className="data-table-body">
           {loading ? <div className="empty">{t('md.loading')}</div> :
-           filtered.length === 0 ? <div className="empty">{t('md.empty', { r: resource })}</div> :
+           filtered.length === 0 ? <div className="empty">{t('md.empty', { r: resourceLabel })}</div> :
            <>
              <table>
                <thead>
