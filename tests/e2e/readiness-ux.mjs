@@ -32,11 +32,27 @@ try{
  browser=await chromium.launch();const context=await browser.newContext({viewport:{width:1440,height:1000}});await context.addInitScript(j=>{localStorage.setItem('pmo_token',j.token);localStorage.setItem('pmo_user',JSON.stringify(j.user));localStorage.setItem('pmo_lang','en');},login);const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await test('settings-hub-and-compact-sidebar-bilingual',async()=>{
   await page.goto(`${base}/hq/settings?project=${project}`);await page.getByTestId('settings-layout').waitFor({timeout:5000});assert.equal(await page.getByTestId('settings-layout').count(),1,'Settings pages are available');assert.equal(await page.locator('h1').count(),1,'Settings page has one title');
-  assert.equal(await page.getByTestId('settings-primary-links').locator('a').count(),9);assert.equal(await page.locator('.shell-menu a[href*="ai-config"]').count(),0);assert.equal(await page.locator('.shell-menu a[href*="backups"]').count(),0);assert.equal(await page.locator('.shell-menu a[href*="settings"]').count(),1);
+  assert.equal(await page.getByTestId('settings-primary-links').locator('a').count(),9);assert.equal(await page.locator('.shell-menu a[href*="ai-config"]').count(),0);assert.equal(await page.locator('.shell-menu a[href*="backups"]').count(),0);assert.equal(await page.locator('.shell-sidebar .shell-menu a[href*="settings"]').count(),1,'Settings có đúng một link ở nav chính (overlay hover render trùng DOM, như T55)');
   await page.getByRole('button',{name:'VI',exact:true}).click();assert.match(await page.getByTestId('settings-primary-links').locator('a').first().innerText(),/AI/);await page.getByRole('button',{name:'EN',exact:true}).click();
  });
  await test('credential-screen-never-refills-secret',async()=>{
   await page.goto(`${base}/hq/ai-config?project=${project}`);await page.getByTestId('ai-api-key').waitFor();assert.equal(await page.getByTestId('preferred-model-order').count(),1,'Requested priority is visible');const preferred=(await call('/ai/config',null,'GET',token)).data.preferred_free_models;assert.deepEqual(preferred,['thinkingmachines/inkling-small:free','inclusionai/ling-3.0-flash-sante:free','dots-studio/dots-3-note-preview:free','liquid/lfm-2.5-2.6b:free']);assert.equal(await page.getByTestId('ai-api-key').inputValue(),'');await page.getByTestId('ai-key-reason').fill('Synthetic browser key update');await page.getByTestId('ai-api-key').fill(fakeKey);await page.getByTestId('ai-key-save').click();await page.waitForFunction(()=>document.querySelector('[data-testid="ai-api-key"]')?.value==='');assert(!await page.locator('body').innerText().then(t=>t.includes(fakeKey)));
+ });
+ await test('model-order-business-visible-technical-in-details',async()=>{
+  const cfg=(await call('/ai/config',null,'GET',token)).data;
+  assert.deepEqual(cfg.preferred_free_models,['thinkingmachines/inkling-small:free','inclusionai/ling-3.0-flash-sante:free','dots-studio/dots-3-note-preview:free','liquid/lfm-2.5-2.6b:free']);
+  assert.deepEqual(cfg.effective_order,cfg.preferred_free_models,'API order AND UI business order');
+  await page.goto(`${base}/hq/ai-config?project=${project}`);await page.getByTestId('effective-order').waitFor({timeout:5000});
+  const items=await page.getByTestId('effective-order').locator(':scope > li').all();assert.equal(items.length,4,'UI phải đủ 4 bậc');
+  for(const li of items)assert(!(await li.innerText()).includes(':free'),'model IDs stay inside details until opened');
+  await page.getByTestId('effective-order').locator('summary').first().click();
+  assert.equal(await page.getByTestId('effective-order').locator('code').first().innerText(),cfg.preferred_free_models[0],'UI detail model ID phải khớp API');
+  for(const summary of await page.getByTestId('effective-order').locator('summary').all())await summary.click();
+  assert.deepEqual(await page.getByTestId('effective-order').locator('code').evaluateAll(es=>es.map(e=>e.textContent.trim())),cfg.preferred_free_models,'UI order phải = API order');
+ });
+ await test('model-off-ask-stays-green-with-derived-metrics',async()=>{
+  const r=await call('/ai/ask',{question:'Tiến độ dự án thế nào?',project_id:project,locale:'vi',model_off:true},'POST',token);
+  assert.equal(r.status,200,'model tắt vẫn xanh');assert.equal(r.data.provider,null);assert((r.data.metrics||[]).length>0,'thiếu metrics suy ra khi model tắt');
  });
  await test('assistant-clickable-examples-verified-table-and-fallback',async()=>{
   await page.goto(`${base}/hq/assistant?project=${project}`);await page.getByTestId('assistant-examples').waitFor({timeout:5000});assert.equal(await page.getByTestId('assistant-examples').count(),1,'Question examples are visible');await page.getByTestId('assistant-examples').getByRole('button',{name:'What is the SPI?',exact:true}).click();await page.getByTestId('assistant-metric-results').waitFor();assert.match(await page.getByTestId('assistant-result-source').innerText(),/Mock/);assert.match(await page.getByTestId('assistant-metric-results').innerText(),/No data available|Unavailable/);
