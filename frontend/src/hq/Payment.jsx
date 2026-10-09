@@ -39,6 +39,7 @@ export default function Payment() {
   const [, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
   const [contracts, setContracts] = useState([]);
+  const [summary, setSummary] = useState(null); // T13: KPI từ summary server, không page.length
   const [invoices, setInvoices] = useState({});  // contractId -> [invoices]
   const [paymentRequests, setPaymentRequests] = useState({});  // invoiceId -> [requests]
   const [payments, setPayments] = useState([]);
@@ -89,12 +90,13 @@ export default function Payment() {
     setLoading(true); setLoadError('');
     (async () => {
       try {
-        const [cs, invList, prList, paymentRows, ent] = await Promise.all([
+        const [cs, invList, prList, paymentRows, ent, prSummary] = await Promise.all([
           request(`/projects/${selectedProject}/contracts`, options),
           request(`/projects/${selectedProject}/invoices?limit=1000`, options),
           request(`/projects/${selectedProject}/payment-requests?limit=1000`, options),
           request(`/projects/${selectedProject}/payments?limit=2000`, options),
           request('/me/entitlements', options),
+          request(`/projects/${selectedProject}/payment-requests/summary`, options),
         ]);
         const okAR = Array.isArray(ent?.features) && (ent.features.includes('ar-read') || ent.features.includes('ar-full'));
         const [arcs, lines] = okAR ? await Promise.all([
@@ -102,6 +104,7 @@ export default function Payment() {
         ]) : [[], []];
         if (controller.signal.aborted) return;
         setContracts(Array.isArray(cs) ? cs : []);
+        setSummary(prSummary && !prSummary.error ? prSummary : null);
         const invs = {}; for (const inv of invList || []) (invs[inv.contract_id] ||= []).push(inv);
         const prs = {}; for (const row of prList || []) (prs[row.invoice_id] ||= []).push(row);
         setInvoices(invs); setPaymentRequests(prs); setPayments(Array.isArray(paymentRows) ? paymentRows : []);
@@ -122,6 +125,19 @@ export default function Payment() {
   const approved = allRequests.filter(r => r.status === 'APPROVED').length;
   const overdue = allRequests.filter(r => r.due_date && new Date(r.due_date) < new Date() && r.status !== 'PAID').length;
   const paidValuePct = totalAmount > 0 ? Math.round((paidValue / totalAmount) * 1000) / 10 : null;
+  // T13: đếm/tổng hiển thị lấy từ summary server (toàn dự án, cùng scope queue),
+  // không dùng page.length hay danh sách bị cắt. amount null → '—' + reason.
+  const sumB = (name) => summary?.buckets?.[name] || null;
+  const kpiApproved = sumB('approved') ? sumB('approved').count : approved;
+  const kpiOverdue = sumB('overdue') ? sumB('overdue').count : overdue;
+  const kpiTotalText = (() => {
+    const b = sumB('requested');
+    const fmt = (n) => `${formatApiNumber(Number(n) / 1e9, { maximumFractionDigits: 2 })} ${t('pay.unit_billion_vnd')}`;
+    if (!b) return fmt(totalAmount);
+    if (b.amount == null) return '—';
+    return fmt(b.amount);
+  })();
+  const kpiTotalTitle = sumB('requested')?.reason || '';
 
   const invoiceEntries = useMemo(() => {
     const entries = [];
@@ -364,20 +380,20 @@ export default function Payment() {
         </select>
       </div>
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+      <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }} data-testid="pay-kpi-summary">
         <div className="kpi-card">
           <div className="label">{t('pay.lbl_total_value')}</div>
-          <div className="value">{totalFmt(totalAmount)} {t('pay.unit_billion_vnd')}</div>
+          <div className="value" data-testid="pay-kpi-total" title={kpiTotalTitle}>{kpiTotalText}</div>
           <div className="sub">{t('pay.paid_summary', { amount: totalFmt(paidValue), pct: paidValuePct == null ? '—' : `${paidValuePct}%` })}</div>
         </div>
         <div className="kpi-card on-track">
           <div className="label">{t('pay.st_approved')}</div>
-          <div className="value">{approved}</div>
+          <div className="value" data-testid="pay-kpi-approved">{kpiApproved}</div>
           <div className="sub">{t('pay.sec_ready')}</div>
         </div>
         <div className="kpi-card critical">
           <div className="label">{t('pay.lbl_overdue')}</div>
-          <div className="value">{overdue}</div>
+          <div className="value" data-testid="pay-kpi-overdue">{kpiOverdue}</div>
           <div className="sub">{t('pay.note_overdue')}</div>
         </div>
         <div className="kpi-card watch" onMouseEnter={() => setHovered('status')} onMouseLeave={() => setHovered(null)} style={{ position: 'relative' }}>

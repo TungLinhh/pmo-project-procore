@@ -221,6 +221,89 @@ router.get('/projects/:id/payment-requests', async (req, res) => {
   res.json(rows);
 });
 
+// T13: summary toàn dự án cho KPI — cùng scope JOIN/bộ lọc/tenant/member với
+// queue (không bao giờ page.length). Amount NULL đếm riêng + reason, không 0;
+// SUM 0 chỉ khi có dòng xác nhận. REJECTED ngoài pending/overdue.
+router.get('/projects/:id/payment-requests/summary', async (req, res) => {
+  try {
+    const db = getDb();
+    const { status } = req.query;
+    const where = ['c.project_id = $1'];
+    const params = [req.params.id];
+    if (status) { where.push('pr.status = $2'); params.push(status); }
+    const clause = where.join(' AND ');
+    const rows = await db.prepare(
+      `SELECT pr.status,
+        count(*)::int AS count,
+        count(*) FILTER (WHERE pr.amount IS NULL)::int AS unknown_count,
+        count(*) FILTER (WHERE pr.amount IS NOT NULL)::int AS known_count,
+        COALESCE(SUM(pr.amount) FILTER (WHERE pr.amount IS NOT NULL), 0)::float AS known_sum
+       FROM payment_requests pr
+       JOIN invoices i ON i.id = pr.invoice_id
+       JOIN contracts c ON c.id = i.contract_id
+       WHERE ${clause} GROUP BY pr.status`
+    ).allAsync(...params);
+    const byStatus = Object.fromEntries(rows.map((r) => [r.status, r]));
+    const bucket = (statuses, label) => {
+      const parts = statuses.map((s) => byStatus[s]).filter(Boolean);
+      const count = parts.reduce((n, p) => n + p.count, 0);
+      const unknown = parts.reduce((n, p) => n + p.unknown_count, 0);
+      const known = parts.reduce((n, p) => n + p.known_count, 0);
+      const sum = parts.reduce((n, p) => n + Number(p.known_sum), 0);
+      return {
+        statuses, count,
+        amount: count > 0 ? sum : null,
+        unknown_amount: unknown,
+        known_count: known,
+        reason: count === 0
+          ? `No ${label} requests in scope`
+          : unknown > 0
+            ? `${unknown} request(s) with unknown amount excluded from sum; sum covers ${known} known`
+            : `Sum over ${known} known amount(s)`,
+      };
+    };
+    const overdueStatuses = status && !['PENDING', 'SUBMITTED', 'APPROVED'].includes(status) ? [] : null;
+    const overdueWhere = overdueStatuses === null
+      ? [...where, "pr.status IN ('PENDING','SUBMITTED','APPROVED')", 'pr.due_date IS NOT NULL', 'pr.due_date < CURRENT_DATE']
+      : [...where, 'FALSE'];
+    const overdue = await db.prepare(
+      `SELECT count(*)::int AS count,
+        count(*) FILTER (WHERE pr.amount IS NULL)::int AS unknown_count,
+        count(*) FILTER (WHERE pr.amount IS NOT NULL)::int AS known_count,
+        COALESCE(SUM(pr.amount) FILTER (WHERE pr.amount IS NOT NULL), 0)::float AS known_sum
+       FROM payment_requests pr
+       JOIN invoices i ON i.id = pr.invoice_id
+       JOIN contracts c ON c.id = i.contract_id
+       WHERE ${overdueWhere.join(' AND ')}`
+    ).allAsync(...params);
+    const od = overdue[0] || { count: 0, unknown_count: 0, known_count: 0, known_sum: 0 };
+    res.json({
+      project_id: Number(req.params.id),
+      filters: { status: status || null },
+      buckets: {
+        requested: bucket(['PENDING', 'SUBMITTED'], 'requested'),
+        approved: bucket(['APPROVED'], 'approved'),
+        paid: bucket(['PAID'], 'paid'),
+        rejected: bucket(['REJECTED'], 'rejected'),
+        overdue: {
+          statuses: ['PENDING', 'SUBMITTED', 'APPROVED'],
+          count: od.count,
+          amount: od.count > 0 ? Number(od.known_sum) : null,
+          unknown_amount: od.unknown_count,
+          known_count: od.known_count,
+          reason: od.count === 0
+            ? 'No overdue requests in scope'
+            : od.unknown_count > 0
+              ? `${od.unknown_count} overdue request(s) with unknown amount excluded from sum`
+              : `Sum over ${od.known_count} known amount(s); due_date passed, not PAID/REJECTED`,
+        },
+      },
+    });
+  } catch (e) {
+    res.status(e.status || 500).json(errorBody(e));
+  }
+});
+
 // Payments of one project. Kept separate from payment_requests so the Payment
 // screen can show cumulative paid and retention amounts without N+1 requests.
 router.get('/projects/:id/payments', async (req, res) => {
