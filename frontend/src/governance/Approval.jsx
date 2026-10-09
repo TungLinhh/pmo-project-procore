@@ -51,22 +51,16 @@ function ShopApprovalContent() {
       const off = (n) => (n - 1) * PAGE;
       // `requestPage` đọc header `X-Total-Count`; `request` bỏ header nên không
       // dùng cho ba lời gọi này nữa.
-      const [shopPage, subResp, subAll, payPage] = await Promise.all([
+      const [shopPage, subAll, payPage] = await Promise.all([
         requestPage(`/shop-drawings?project_id=${pid}&status=SUBMITTED&limit=${PAGE}&offset=${off(pages.shop)}`),
-        materials.overdue(pid),
         requestPage(`/material-submittals?project_id=${pid}&status=SUBMITTED&limit=${PAGE}&offset=${off(pages.submittal)}`),
         requestPage(`/projects/${pid}/payment-requests?status=PENDING&limit=${PAGE}&offset=${off(pages.payment)}`),
       ]);
       setShopItems(shopPage.rows);
-      // `subAll` là kết quả của `requestPage` nên là `{rows,total}`, KHÔNG phải mảng.
-      // `Array.isArray({rows,total})` luôn false ⇒ toàn bộ submittal đang
-      // `SUBMITTED` biến mất khỏi danh sách, trong khi `setCounts` lại lấy
-      // `subAll.total` (đầy đủ) — nên số đếm và danh sách mâu thuẫn: báo còn 12
-      // việc mà hiện ra 0 dòng. Đây là hợp đồng `requestPage`; `ShopList.jsx` và
-      // `QaInspections.jsx` destructure `{rows,total}` đúng.
-      const allSub = [...(Array.isArray(subResp) ? subResp : []), ...(subAll?.rows || [])];
-      const seen = new Set();
-      setSubmittalItems(allSub.filter(x => { if (seen.has(x.id)) return false; seen.add(x.id); return true; }));
+      // T14: queue duyệt = ĐÚNG trang SUBMITTED đã query (rows + total cùng
+      // predicate). Vật tư quá hạn (kể cả DRAFT) không union vào đây — chúng ở
+      // màn Materials theo filter riêng, total header luôn khớp danh sách.
+      setSubmittalItems(subAll?.rows || []);
 
       setPaymentItems(payPage.rows);
       setCounts({
@@ -100,8 +94,17 @@ function ShopApprovalContent() {
     });
     if (!ok) return;
     setBusyId(busyKey('shop', id));
+    // T14: chain-state lỗi là hiện lỗi và dừng — không fallback legacy im lặng
+    // (legacy bỏ qua tuyến nhiều cấp). Tuyến một cấp vẫn legacy như cũ.
+    let state = null;
     try {
-      const state = await shopApi.approvalState(id).catch(() => null);
+      state = await shopApi.approvalState(id);
+    } catch (e) {
+      toast.error(t('ap.err_approve') + (e.message || e));
+      setBusyId(null);
+      return;
+    }
+    try {
       if (state?.chain && state.chain.length > 1 && state.current_level) {
         const r = await shopApi.approveLevel(id, state.current_level, 'P', '');
         toast.success(`Shop drawing #${id} đã qua L${state.current_level}${r.status === 'APPROVED' ? ' (APPROVED)' : ''}`);
@@ -253,8 +256,8 @@ function ShopApprovalContent() {
                 {type === 'shop' ? t('g.shop') : type === 'submittal' ? t('g.submittal') : t('g.payment')}
               </span>
               <span style={{ fontWeight: 600, fontSize: 13 }}>{label}</span>
-              <span className={`badge workflow-${i.status || (type === 'shop' ? 'REVIEW' : type === 'submittal' ? 'SUBMITTED' : 'PENDING')}`}>
-                {i.status || (type === 'shop' ? 'REVIEW' : type === 'submittal' ? 'SUBMITTED' : 'PENDING')}
+              <span className={`badge workflow-${i.status || (type === 'shop' ? 'SUBMITTED' : type === 'submittal' ? 'SUBMITTED' : 'PENDING')}`}>
+                {i.status || (type === 'shop' ? 'SUBMITTED' : type === 'submittal' ? 'SUBMITTED' : 'PENDING')}
               </span>
             </div>
             <div style={{ color: 'var(--c-text-2)', fontSize: 12 }}>
