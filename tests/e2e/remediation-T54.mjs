@@ -1,0 +1,163 @@
+// T54 — Prove/delete two CSS only. Chạy dưới harness:
+//   node scripts/with-test-db.mjs --task T54 -- node tests/e2e/remediation-T54.mjs
+import assert from 'node:assert/strict';
+import { execFileSync, execSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+let pass = 0, fail = 0;
+const check = async (name, fn) => {
+  try {
+    await fn();
+    pass++;
+    console.log(`PASS — ${name}`);
+  } catch (e) {
+    fail++;
+    console.log(`FAIL — ${name}: ${String(e.message).split('\n')[0]}`);
+  }
+};
+const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
+const BASE = process.env.BASE_URL;
+const GUARD_REL = 'scripts/check-dead-assets.mjs';
+const guard = (args, cwd = ROOT, script = GUARD_REL) => {
+  try {
+    const out = execFileSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', timeout: 120000 });
+    return { status: 0, out };
+  } catch (e) {
+    return { status: e.status ?? 1, out: String(e.stdout ?? '') + String(e.stderr ?? '') };
+  }
+};
+
+await check('synthetic consumer làm guard fail (import/HTML/doc)', async () => {
+  const mkRepo = () => {
+    const work = mkdtempSync(join(tmpdir(), 't54-guard-'));
+    execSync('git init -q', { cwd: work });
+    execSync('mkdir -p scripts', { cwd: work });
+    writeFileSync(join(work, GUARD_REL), readFileSync(join(ROOT, GUARD_REL), 'utf8'));
+    execSync('git add -A && git -c user.email=t@t -c user.name=t commit -qm init', { cwd: work });
+    return work;
+  };
+  const work = mkRepo();
+  const track = () => execSync('git add -A', { cwd: work });
+  writeFileSync(join(work, 'src-evil.jsx'), `import '../frontend/src/App.css';\n`);
+  track();
+  let r = guard(['--json'], work);
+  assert.notEqual(r.status, 0, 'import giả phải fail');
+  assert.match(r.out, /CONSUMER|violations/, 'thiếu ledger');
+  rmSync(join(work, 'src-evil.jsx'));
+  writeFileSync(join(work, 'page.html'), '<link rel="stylesheet" href="App.css">\n');
+  track();
+  r = guard([], work);
+  assert.notEqual(r.status, 0, 'HTML link giả phải fail');
+  rmSync(join(work, 'page.html'));
+  writeFileSync(join(work, 'DOC.md'), 'Giao diện dùng `frontend/src/App.css` stylesheet chính.\n');
+  track();
+  r = guard([], work);
+  assert.notEqual(r.status, 0, 'doc feature giả phải fail');
+  rmSync(work, { recursive: true, force: true });
+});
+
+await check('scan thật sạch + documented components còn', async () => {
+  const r = guard(['--json']);
+  assert.equal(r.status, 0, `guard phải xanh: ${r.out.slice(-500)}`);
+  const j = JSON.parse(r.out);
+  assert.equal(j.violations.length, 0, 'phải 0 consumer');
+  assert.deepEqual(j.missingKeep, [], 'CursorTooltip/SubmittalHistory phải còn');
+  for (const f of ['frontend/src/components/CursorTooltip.jsx', 'frontend/src/components/SubmittalHistory.jsx']) {
+    assert.ok(existsSync(join(ROOT, f)), `${f} mất`);
+  }
+});
+
+await check('xóa 2 CSS + build xanh + 0 import treo', async () => {
+  for (const f of ['frontend/src/index.css', 'frontend/src/App.css']) {
+    assert.ok(!existsSync(join(ROOT, f)), `${f} phải đã xóa (T54 xóa sau proof)`);
+  }
+  const out = mkdtempSync(join(tmpdir(), 't54-dist-'));
+  execFileSync('npm', ['run', 'build', '--workspace=frontend', '--', '--outDir', out, '--emptyOutDir=false'], { encoding: 'utf8', timeout: 300000, stdio: ['ignore', 'pipe', 'pipe'] });
+  assert.ok(existsSync(join(out, 'index.html')), 'thiếu dist/index.html');
+  const css = execSync('grep -rhoE "[A-Za-z0-9_.-]+\\.css" ' + join(out, 'index.html') + ' ' + join(out, 'assets') + ' 2>/dev/null || true', { encoding: 'utf8' });
+  assert.ok(!css.includes('index.css') && !css.includes('App.css'), `bundle còn treo CSS chết: ${css.slice(0, 120)}`);
+  rmSync(out, { recursive: true, force: true });
+});
+
+await check('10 workspaces computed styles không đổi (browser trước/sau)', async () => {
+  const { chromium } = await import('playwright');
+  const { spawn } = await import('node:child_process');
+  const net = await import('node:net');
+  const freePort = () => new Promise((resolve, reject) => {
+    const tryOne = () => {
+      const p = 35000 + Math.floor(Math.random() * 500);
+      const s = net.default.connect({ host: '127.0.0.1', port: p }, () => { s.destroy(); tryOne(); });
+      s.on('error', () => resolve(p));
+      s.setTimeout(1500, () => { s.destroy(); resolve(p); });
+    };
+    setTimeout(() => reject(new Error('no port')), 15000);
+    tryOne();
+  });
+  // Build TRƯỚC từ cây đã stash (CSS còn) — untracked (test/guard) không bị stash.
+  const beforeDir = mkdtempSync(join(tmpdir(), 't54-before-'));
+  execSync(`git stash -q && npm run build --workspace=frontend -- --outDir ${beforeDir} --emptyOutDir=false >/dev/null 2>&1; code=$?; git stash pop -q; exit $code`, { cwd: ROOT, timeout: 300000 });
+  assert.ok(existsSync(join(beforeDir, 'index.html')), 'thiếu build trước');
+  for (const f of ['frontend/src/index.css', 'frontend/src/App.css']) {
+    assert.ok(!existsSync(join(ROOT, f)), 'stash pop phải trả lại trạng thái đã xóa');
+  }
+  const afterDir = mkdtempSync(join(tmpdir(), 't54-after-'));
+  execFileSync('npm', ['run', 'build', '--workspace=frontend', '--', '--outDir', afterDir, '--emptyOutDir=false'], { cwd: ROOT, encoding: 'utf8', timeout: 300000, stdio: ['ignore', 'pipe', 'pipe'] });
+  const serve = async (dir) => {
+    const port = await freePort();
+    const proc = spawn('npx', ['vite', 'preview', '--outDir', dir, '--port', String(port), '--strictPort'], { cwd: join(ROOT, 'frontend'), stdio: ['ignore', 'pipe', 'pipe'] });
+    for (let i = 0; i < 60; i++) {
+      try {
+        const r = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2000) });
+        if (r.ok) break;
+      } catch {}
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    return { port, proc };
+  };
+  const login = await (await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }) })).json();
+  const routes = ['/hq', '/hq/attention', '/hq/progress', '/hq/shop', '/hq/materials', '/hq/payment', '/hq/assistant', '/hq/issues', '/hq/data', '/hq/settings/ai-models'];
+  const capture = async (port) => {
+    const browser = await chromium.launch();
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await context.addInitScript((j) => {
+      localStorage.setItem('pmo_token', j.token);
+      localStorage.setItem('pmo_user', JSON.stringify(j.user));
+      localStorage.setItem('pmo_lang', 'vi');
+    }, login);
+    const page = await context.newPage();
+    const out = {};
+    for (const route of routes) {
+      await page.goto(`http://127.0.0.1:${port}${route}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.waitForTimeout(1500);
+      out[route] = await page.evaluate(() => {
+        const cs = (sel, prop) => {
+          const el = document.querySelector(sel);
+          return el ? getComputedStyle(el)[prop] : 'n/a';
+        };
+        return { bodyBg: cs('body', 'backgroundColor'), shellCols: cs('.shell', 'gridTemplateColumns'), hFont: cs('.page-header h1, .page-header h2, h1', 'fontSize'), shellDisplay: cs('.shell', 'display') };
+      });
+    }
+    await browser.close();
+    return out;
+  };
+  const sA = await serve(beforeDir);
+  const sB = await serve(afterDir);
+  try {
+    const [a, b] = [await capture(sA.port), await capture(sB.port)];
+    for (const route of routes) {
+      assert.deepEqual(b[route], a[route], `${route} styles đổi sau xóa`);
+    }
+    console.log('    (10 workspaces x 4 computed styles identical)');
+  } finally {
+    sA.proc.kill('SIGKILL');
+    sB.proc.kill('SIGKILL');
+    rmSync(beforeDir, { recursive: true, force: true });
+    rmSync(afterDir, { recursive: true, force: true });
+  }
+});
+
+console.log('UNVERIFIED — pixel full-page review (ghi artifacts T61)');
+console.log(pass && !fail ? '\nALL PASS' : `\n${fail} FAILURE(S)`);
+process.exit(fail ? 1 : 0);
