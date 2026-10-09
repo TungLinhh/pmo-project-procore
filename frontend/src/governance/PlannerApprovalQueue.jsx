@@ -73,7 +73,8 @@ export default function PlannerApprovalQueue() {
 
   return <section className="planner-approval-queue" data-testid="planner-approval-queue">
     <header className="approval-queue-heading">
-      <div><h2>{t('planner.pending_sets')}</h2><p className="meta">{total > 0 ? `${formatApiNumber(total)} ${t('planner.option_sets')}` : t('planner.queue_help')}</p></div>
+      {/* T53: totals đặt tên riêng sets/drafts — không gọi lẫn số payment/planner. */}
+      <div><h2>{t('planner.pending_sets')}</h2><p className="meta" data-testid="approval-queue-totals">{total > 0 ? `${formatApiNumber(total)} ${t('planner.option_sets')} · ${formatApiNumber(rows.reduce((n, r) => n + Number(r.pending_count || 0), 0))} ${t('planner.alternatives_pending')}` : t('planner.queue_help')}</p></div>
       <button className="btn btn-secondary" disabled={loading} onClick={load}>{t('g.refresh')}</button>
     </header>
     {error && <PageState kind="error" reason={error} requestId={requestId} />}
@@ -85,7 +86,7 @@ export default function PlannerApprovalQueue() {
           <button className="btn btn-secondary" data-testid={`approval-open-set-${row.id}`} onClick={() => { setSelected(row); setDraft(null); setReason(''); }}>{t(selected?.id === row.id ? 'planner.set_open' : 'planner.review_set')}</button>
         </div>
         {selected?.id === row.id && <div className="approval-set-review" data-testid="approval-set-review">
-          <DecisionSetPanel set={selected} busy={busy} onSelect={(value) => { setDraft(value); setReason(''); }} />
+          <DecisionSetPanel set={selected} busy={busy} selectedId={draft?.id} onSelect={(value) => { setDraft(value); setReason(''); }} />
           {draft && <section className="approval-choice" data-testid="approval-choice">
             <h3>{t('planner.selected_option')}: {t(`planner.option.${draft.result.option}`)}</h3>
             <p><EntitySafeText>{draft.reason}</EntitySafeText></p>

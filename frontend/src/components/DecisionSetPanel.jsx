@@ -58,7 +58,7 @@ function showValue(key, draft) {
 const compareKeys = ['finish', 'resume', 'shift', 'float', 'departments', 'workers', 'cost', 'window'];
 const compareLabel = (key) => (key === 'resume' ? t('susp.resume_date') : t(`planner.compare.${key}`));
 
-export default function DecisionSetPanel({ set, onSelect, busy }) {
+export default function DecisionSetPanel({ set, onSelect, busy, selectedId }) {
   const lang = useLang();
   if (!set) return null;
   const differences = compareKeys.filter((key) => {
@@ -96,6 +96,8 @@ export default function DecisionSetPanel({ set, onSelect, busy }) {
                 <h3>{label}</h3>
                 {recommended && <span className="recommendation-badge">{t('planner.recommended')}</span>}
               </div>
+              {/* T53: lý do đề xuất do backend chốt (rank_reason) — không phải vị trí. */}
+              {recommended && set.rank_reason && <p className="meta" data-testid="recommendation-reason">{set.rank_reason}</p>}
               <span className="badge">{t(`planner.draft_state.${draft.status}`)}</span>
               {differences.length > 0 && <dl className="decision-differences">
                 {differences.map((key) => <div key={key}>
@@ -107,9 +109,13 @@ export default function DecisionSetPanel({ set, onSelect, busy }) {
                 <summary>{t('planner.notices_draft')}</summary>
                 <p>{draft.result.notices?.[lang] || t('g.no_data')}</p>
               </details>
-              <button className="btn" data-testid={`planner-choose-${draft.result.option}`} disabled={busy || draft.status !== 'DRAFT'} onClick={() => onSelect(draft)}>
+              {/* T53: một lựa chọn duy nhất (radio) — onSelect giữ một draft. */}
+              <label className="decision-choice">
+                <input type="radio" name={`decision-set-${set.id}`} data-testid={`planner-choose-${draft.result.option}`}
+                  checked={selectedId != null ? selectedId === draft.id : undefined}
+                  disabled={busy || draft.status !== 'DRAFT'} onChange={() => onSelect(draft)} />
                 {t('planner.review_option')}
-              </button>
+              </label>
             </article>
           );
         })}
