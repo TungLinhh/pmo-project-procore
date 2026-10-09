@@ -44,6 +44,13 @@ import { SETTINGS_LEGACY_PATHS } from './governance/settings-pages.js';
 
 function LegacySettings({section}) {const location=useLocation();const path=SETTINGS_LEGACY_PATHS[section]||'ai-models';return <Navigate replace to={`/hq/settings/${path}${location.search}`}/>;}
 
+function FieldWbs() {
+  // Q4: giữ redirect có chủ đích sang material; giữ nguyên query (project/filter)
+  // để không mất ngữ cảnh khi mở URL cũ.
+  const location = useLocation();
+  return <Navigate replace to={{ pathname: '/field/material', search: location.search }} />;
+}
+
 function Protected({ children }) {
   const t = getToken();
   if (!t) return <Navigate to="/login" replace />;
@@ -110,7 +117,7 @@ export default function App() {
         <Route path="/field" element={<Protected><FieldShell /></Protected>}>
           <Route index element={<FieldHome />} />
           <Route path="home" element={<FieldHome />} />
-          <Route path="wbs" element={<Navigate to="/field/material" replace />} />
+          <Route path="wbs" element={<FieldWbs />} />
           <Route path="daily-progress" element={<DailyProgress />} />
           <Route path="daily-report" element={<DailyReportForm />} />
           <Route path="material" element={<FieldMaterial />} />
