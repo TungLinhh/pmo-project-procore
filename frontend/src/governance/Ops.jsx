@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authorizedFetch, getToken, getUser, request, dashboard, ops, projects as projectsApi } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
-import { t, th, useLang } from '../i18n/index.js';
+import { t, th, useLang, getLang } from '../i18n/index.js';
 
 const LIMIT_MS = 3000;
 
@@ -131,8 +131,8 @@ export default function Ops() {
       setSamples(out);
       setMeasuredAt(new Date());
       const worst = Math.max(...out.map((r) => r.ms || 0));
-      if (out.every((t) => verdict(t) === 'pass')) toast.success(`Đạt NFR: max ${worst} ms < ${LIMIT_MS} ms`);
-      else toast.error(`Chưa đạt: max ${worst} ms (ngưỡng ${LIMIT_MS} ms)`);
+      if (out.every((t) => verdict(t) === 'pass')) toast.success(getLang() === 'vi' ? `Đạt NFR: max ${worst} ms < ${LIMIT_MS} ms` : `NFR pass: max ${worst} ms < ${LIMIT_MS} ms`);
+      else toast.error(getLang() === 'vi' ? `Chưa đạt: max ${worst} ms (ngưỡng ${LIMIT_MS} ms)` : `Below target: max ${worst} ms (budget ${LIMIT_MS} ms)`);
     } finally { setMeasuring(false); }
   }
 
@@ -185,7 +185,7 @@ export default function Ops() {
         <div className={`kpi-card ${maxMs == null ? '' : maxMs < LIMIT_MS ? 'on-track' : 'critical'}`}>
           <div className="label">{t('ops.last_measure')}</div>
           <div className="value" style={{ fontSize: 20 }}>{maxMs == null ? '—' : `${maxMs} ms`}</div>
-          <div className="sub">{measuredAt ? measuredAt.toLocaleTimeString('vi-VN') : t('ops.never_measured_short')}</div>
+          <div className="sub">{measuredAt ? measuredAt.toLocaleTimeString(getLang() === 'vi' ? 'vi-VN' : 'en-GB') : t('ops.never_measured_short')}</div>
         </div>
         <div className="kpi-card watch">
           <div className="label">{t('ops.lbl_bundled')}</div>

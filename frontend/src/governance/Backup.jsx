@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { request } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/Confirm.jsx';
-import { t, th, useLang } from '../i18n/index.js';
+import { t, th, useLang, getLang } from '../i18n/index.js';
 import { formatApiDate, formatApiNumber } from '../utils/datetime.js';
 
 const api = request;
@@ -36,7 +36,7 @@ export default function Backup() {
       const r = await api('/admin/backups/run', { method: 'POST' });
       toast.success(t('settings.backup_done', { file: r.file, size: fmtSize(r.size) }));
       load();
-    } catch (e) { toast.error(t('bk.err_run2') + e.message); } finally { setBusy(false); }
+    } catch (e) { toast.error(t('bk.err_run2') + e.message + (e.requestId ? ` [${e.requestId}]` : '')); } finally { setBusy(false); }
   }
 
   const rows = info?.backups || [];
@@ -56,6 +56,12 @@ export default function Backup() {
           <div className="label">{t('bk.lbl_last')}</div>
           <div className="value" style={{ fontSize: 18 }}>{info?.last_run ? fmtTime(info.last_run.at) : '—'}</div>
           <div className="sub">{info?.last_run?.error ? t('settings.backup_failed') : t('settings.backup_status')}</div>
+          {/* T48: file tạo xong ≠ đã xác minh khôi phục — không nhận đã verify khi chưa có. */}
+          {info?.last_run && !info.last_run.error && (
+            <div className="sub" data-testid="backup-restore-unverified" style={{ color: 'var(--c-text-2)' }}>
+              {getLang() === 'vi' ? 'Chưa xác minh khả năng khôi phục từ bản này.' : 'Restore from this backup is not verified yet.'}
+            </div>
+          )}
         </div>
         <div className="kpi-card">
           <div className="label">{t('bk.lbl_next')}</div>
