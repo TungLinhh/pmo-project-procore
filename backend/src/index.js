@@ -33,6 +33,7 @@ wrapAllRouters([
   approvalChainsRouter, adminRouter, scheduleLinksRouter,
   scheduleCompressRouter, holidaysRouter, aiRouter, aiAssistantRouter,
   bimRouter, exportRouter, erpRouter, streamRouter, pillarScenariosRouter, qaRouter, workItemsRouter,
+  plannerApprovalQueueRouter,
 ]);
 import { registerWizardRoutes } from './routes/wizard.js';
 
@@ -80,6 +81,7 @@ import plannerResourcesRouter from './routes/planner-resources.js';
 import suspensionsRouter from './routes/suspensions.js';
 import plannerDraftsRouter from './routes/planner-drafts.js';
 import decisionSetsRouter from './routes/decision-sets.js';
+import plannerApprovalQueueRouter from './routes/planner-approval-queue.js';
 import projectMetricsRouter from './routes/project-metrics.js';
 import bimRouter from './routes/bim.js';
 import exportRouter from './routes/export.js';
@@ -244,6 +246,7 @@ app.use('/api/projects/:id/planner-resources', plannerResourcesRouter);
 app.use('/api/projects/:id/suspensions', suspensionsRouter);
 app.use('/api/projects/:id/planner-drafts', plannerDraftsRouter);
 app.use('/api/projects/:id/decision-sets', decisionSetsRouter);
+app.use('/api/planner/approval-queue', plannerApprovalQueueRouter);
 app.use('/api/projects/:id', projectMetricsRouter);
 app.use('/api/projects/:id', projectHistoryRouter);
 app.use('/api/project-history', coverageRouter);

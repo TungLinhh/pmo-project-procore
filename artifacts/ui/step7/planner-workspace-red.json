@@ -1,0 +1,36 @@
+{
+  "status": "FAIL",
+  "apiFailures": [],
+  "browserErrors": [],
+  "screenshots": [
+    "artifacts/ui/v2-before/planning/plan-change-vi-1440x900.png",
+    "artifacts/ui/v2-before/planning/plan-change-vi-390x844.png",
+    "artifacts/ui/v2-before/planning/suspensions-vi-1440x900.png",
+    "artifacts/ui/v2-before/planning/suspensions-vi-390x844.png",
+    "artifacts/ui/v2-before/planning/approval-vi-1440x900.png",
+    "artifacts/ui/v2-before/planning/approval-vi-390x844.png",
+    "artifacts/ui/v2-before/planning/plan-change-en-1440x900.png",
+    "artifacts/ui/v2-before/planning/plan-change-en-390x844.png",
+    "artifacts/ui/v2-before/planning/suspensions-en-1440x900.png",
+    "artifacts/ui/v2-before/planning/suspensions-en-390x844.png",
+    "artifacts/ui/v2-before/planning/approval-en-1440x900.png",
+    "artifacts/ui/v2-before/planning/approval-en-390x844.png"
+  ],
+  "mobileOverflow": {
+    "vi-/hq/plan-change": false,
+    "vi-/hq/suspensions": false,
+    "vi-/hq/approval": false,
+    "en-/hq/plan-change": false,
+    "en-/hq/suspensions": false,
+    "en-/hq/approval": false
+  },
+  "observedWrites": [],
+  "plan-vi-title": "Thay đổi kế hoạch",
+  "suspension-vi-title": "Tạm dừng và tiếp tục",
+  "approval-vi-title": "Phê duyệt",
+  "plan-en-title": "Thay đổi kế hoạch",
+  "suspension-en-title": "Tạm dừng và tiếp tục",
+  "approval-en-title": "Phê duyệt",
+  "redAssertion": "the planner exposes one actual wizard step and the approval center contains a decision-set queue",
+  "failure": "only the current planner step is displayed\n\n0 !== 1\n"
+}

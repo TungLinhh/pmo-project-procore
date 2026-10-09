@@ -1,47 +1,236 @@
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import DecisionSetPanel from '../components/DecisionSetPanel.jsx';
-import PageState from '../components/PageState.jsx';
-import {useConfirm} from '../components/Confirm.jsx';
-import {useSearchParams} from 'react-router-dom';
-import {useEffect,useState} from 'react';
-import {request,requestPage,getUser} from '../api/index.js';
-import {useProjectSelection} from '../hooks/useProjectSelection.js';
-import {t,useLang} from '../i18n/index.js';
 import PageShell from '../components/PageShell.jsx';
+import PageState from '../components/PageState.jsx';
 import SourceBadge from '../components/SourceBadge.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
-import { formatApiDay } from '../utils/datetime.js';
-export default function PlanChange(){
- useLang();const confirm=useConfirm();const [params]=useSearchParams();const [projectId]=useProjectSelection(),[mode,setMode]=useState('delay'),[activity,setActivity]=useState(''),[days,setDays]=useState(''),[target,setTarget]=useState(''),[reason,setReason]=useState(''),[decisionSet,setDecisionSet]=useState(null),[draft,setDraft]=useState(null),[rows,setRows]=useState([]),[list,setList]=useState([]),[offset,setOffset]=useState(0),[listOffset,setListOffset]=useState(0),[total,setTotal]=useState(0),[listTotal,setListTotal]=useState(0),[listLoading,setListLoading]=useState(true),[approvalReason,setApprovalReason]=useState(''),[noticeVi,setNoticeVi]=useState(''),[noticeEn,setNoticeEn]=useState(''),[explanation,setExplanation]=useState(null),[error,setError]=useState(''),[requestId,setRequestId]=useState(null),[busy,setBusy]=useState(false),[modelOff,setModelOff]=useState(true);
- const user=getUser(),mayApprove=user?.role==='admin'||(user?.role==='pmo'&&user?.is_ceo),base=`/projects/${projectId}/planner-drafts`;
- const fail=(e)=>{setError(e.message);setRequestId(e.requestId||null);};
- useEffect(()=>{setDraft(null);setDecisionSet(null);setRows([]);setList([]);setListTotal(0);setOffset(0);setListOffset(0);setError('');setRequestId(null);},[projectId]);
- useEffect(()=>{let live=true;if(!projectId){setListLoading(false);return()=>{live=false;};}setListLoading(true);requestPage(`${base}?limit=25&offset=${listOffset}`).then(p=>{if(live){setList(p.rows);setListTotal(p.total||0);setError('');setRequestId(null);setListLoading(false);}}).catch(e=>{if(live){fail(e);setListLoading(false);}});return()=>{live=false;};},[base,projectId,listOffset,draft?.status]);
- useEffect(()=>{let live=true;if(draft)requestPage(`${base}/${draft.id}/activities?limit=25&offset=${offset}`).then(p=>{if(live){setRows(p.rows);setTotal(p.total||0);}}).catch(e=>{if(live)fail(e);});return()=>{live=false;};},[base,draft,offset]);
- useEffect(()=>{const id=Number(params.get('draft'));if(id>0)request(`${base}/${id}`).then(setDraft).catch(fail);},[base,params]);
- async function act(fn){setBusy(true);setError('');setRequestId(null);try{await fn();}catch(e){fail(e);}finally{setBusy(false);}}
- async function select(id){await act(async()=>{const d=await request(`${base}/${id}`);setDraft(d);if(d.decision_set_id)setDecisionSet(await request(`/projects/${projectId}/decision-sets/${d.decision_set_id}`));setOffset(0);setNoticeVi(d.result.notices?.vi||'');setNoticeEn(d.result.notices?.en||'');setExplanation(null);});}
- async function create(e){e.preventDefault();await act(async()=>{const change=mode==='delay'?{delay_event:{activity_id:Number(activity),duration_working_days:Number(days),reason}}:{target_end_date:target};const set=await request(`/projects/${projectId}/decision-sets`,{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:{request:change,reason,model_off:modelOff}});setDecisionSet(set);setDraft(null);setRows([]);setExplanation(set.explanation);});}
- async function approve(){const accepted=await confirm({title:t('ux.review_title'),message:t('ux.review_hint'),confirmText:t('planner.approve'),confirmStyle:'danger'});if(accepted)await act(async()=>{if(draft.decision_set_id){const set=await request(`/projects/${projectId}/decision-sets/${draft.decision_set_id}/approve`,{method:'POST',body:{draft_id:draft.id,reason:approvalReason}});setDecisionSet(set);setDraft(set.drafts.find(d=>d.id===draft.id));}else setDraft(await request(`${base}/${draft.id}/approve`,{method:'POST',body:{reason:approvalReason}}));});}
- const plan=draft?.result.plan;
- if(!projectId)return <PageShell title={t('planner.title')} description={t('planner.draft_only')}><PageState kind="empty" reason={t('planner.select_project')}/></PageShell>;
- return <div data-testid="plan-change"><PageShell className="planner-page" title={t('planner.title')} description={t('planner.draft_only')}>
- <ol className="workflow-steps" data-testid="planner-workflow">{['input','compare','review','decision'].map((step,index)=><li key={step} aria-current={index===(draft?(draft.status==='DRAFT'?2:3):decisionSet?1:0)?'step':undefined}><span>{index+1}</span>{t(`ux.step.${step}`)}</li>)}</ol>
- {error&&<PageState kind="error" reason={error} requestId={requestId}/>}
- <form onSubmit={create} className="pillar-card"><label>{t('planner.mode')} <select value={mode} onChange={e=>setMode(e.target.value)}><option value="delay">{t('planner.delay')}</option><option value="target">{t('planner.target')}</option></select></label>
- {mode==='delay'?<><label>{t('planner.activity')} <input data-testid="planner-activity" type="number" min="1" required value={activity} onChange={e=>setActivity(e.target.value)}/></label><label>{t('planner.days')} <input data-testid="planner-days" type="number" min="0" required value={days} onChange={e=>setDays(e.target.value)}/></label></>:<label>{t('planner.target')} <input type="date" required value={target} onChange={e=>setTarget(e.target.value)}/></label>}
- <label>{t('planner.reason')} <textarea data-testid="planner-reason" required maxLength={2000} value={reason} onChange={e=>setReason(e.target.value)}/></label><label><input type="checkbox" checked={modelOff} onChange={e=>setModelOff(e.target.checked)}/>{t('planner.model_off')}</label><button data-testid="planner-submit" disabled={busy}>{t('planner.create')}</button></form>
- <DecisionSetPanel set={decisionSet} busy={busy} onSelect={d=>select(d.id)}/>
- {draft&&<section><h2 data-testid="planner-draft-status">{t('planner.draft')} {draft.id} · <span>{draft.status}</span></h2>
- <p>{t('planner.computation')}: {t(`planner.status.${plan?.status||'UNAVAILABLE'}`)} · {plan?.reason}</p>{plan?.assumptions?.map(a=><p key={a}><SourceBadge source="ASSUMED"/> {a}</p>)}
- <p>{t('planner.finish')}: {plan?.before?.finish_date?formatApiDay(plan.before.finish_date):t('g.no_data')} → {plan?.after?.finish_date?formatApiDay(plan.after.finish_date):t('g.no_data')}</p>
- <table><thead><tr><th>{t('planner.activity')}</th><th>{t('planner.before')}</th><th>{t('planner.after')}</th><th>{t('planner.float')}</th></tr></thead><tbody>{rows.map(a=><tr key={a.activity_id}><td>{a.activity_id}</td><td>{formatApiDay(a.before.start_date)} — {formatApiDay(a.before.end_date)}</td><td>{formatApiDay(a.after.start_date)} — {formatApiDay(a.after.end_date)}</td><td>{a.float_consumed_working_days}</td></tr>)}</tbody></table>
- <button disabled={!offset} onClick={()=>setOffset(n=>n-25)}>{t('history.previous')}</button><button disabled={offset+rows.length>=total} onClick={()=>setOffset(n=>n+25)}>{t('history.next')}</button>
- <h3>{t('planner.departments')}</h3>{plan?.department_deadline_shifts?.reason==='no activity-to-department mapping'?<p role="status">{t('metrics.no_department_mappings')}</p>:<table><tbody>{plan?.department_deadline_shifts?.rows.map(d=><tr key={d.department_id}><td>{d.department_id}</td><td>{formatApiDay(d.before_deadline)} → {formatApiDay(d.after_deadline)}</td></tr>)}</tbody></table>}
- {explanation&&<div data-testid="planner-explanation"><p>{t('planner.source')}: {t(explanation.answer_source==='model'?'planner.source.model':'planner.source.calculated')}</p>{explanation.fallback&&<p role="status">{t('planner.fallback')}</p>}<p>{explanation.explanation.rationale}</p></div>}
- <p>{t('planner.notices_draft')}</p><label>VI <textarea aria-label="VI notice" maxLength={2000} value={noticeVi} onChange={e=>setNoticeVi(e.target.value)}/></label><label>EN <textarea aria-label="EN notice" maxLength={2000} value={noticeEn} onChange={e=>setNoticeEn(e.target.value)}/></label>
- {draft.status==='DRAFT'&&<button disabled={busy} onClick={()=>act(async()=>setDraft(await request(`${base}/${draft.id}/notices`,{method:'PATCH',body:JSON.stringify({vi:noticeVi,en:noticeEn})})))}>{t('planner.save_notices')}</button>}
- {mayApprove&&draft.status==='DRAFT'&&<div><label>{t('planner.approval_reason')} <textarea data-testid="planner-approval-reason" value={approvalReason} onChange={e=>setApprovalReason(e.target.value)}/></label><button data-testid="planner-approve" disabled={busy||!approvalReason.trim()||plan?.status!=='FEASIBLE'||plan?.calendar?.status!=='APPROVED'} onClick={approve}>{t('planner.approve')}</button><button disabled={busy} onClick={()=>act(async()=>setDraft(await request(`${base}/${draft.id}/reject`,{method:'POST',body:JSON.stringify({reason:approvalReason})})))}>{t('planner.reject')}</button></div>}
- </section>}
- <section><h2>{t('planner.history')}</h2>{listLoading?<PageState kind="loading"/>:listTotal===0?<PageState kind="empty" reason={t('planner.no_drafts_reason')}/>:<><table><tbody>{list.map(d=><tr key={d.id}><td><button onClick={()=>select(d.id)}>{d.id}</button></td><td>{d.status}</td><td><EntitySafeText>{d.reason}</EntitySafeText></td></tr>)}</tbody></table><button disabled={!listOffset} onClick={()=>setListOffset(n=>n-25)}>{t('history.previous')}</button><button disabled={listOffset+list.length>=listTotal} onClick={()=>setListOffset(n=>n+25)}>{t('history.next')}</button></>}</section>
- </PageShell></div>;
+import { useConfirm } from '../components/Confirm.jsx';
+import { request, requestPage, getUser } from '../api/index.js';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import { t, useLang } from '../i18n/index.js';
+import { formatApiDay, formatApiDuration } from '../utils/datetime.js';
+
+const FLOW = ['input', 'compare', 'review', 'decision'];
+
+export default function PlanChange() {
+  useLang();
+  const confirm = useConfirm();
+  const [params, setParams] = useSearchParams();
+  const [projectId] = useProjectSelection();
+  const [stage, setStageState] = useState(() => FLOW.includes(params.get('step')) ? params.get('step') : 'input');
+  const [mode, setMode] = useState('delay');
+  const [activity, setActivity] = useState('');
+  const [days, setDays] = useState('');
+  const [target, setTarget] = useState('');
+  const [reason, setReason] = useState('');
+  const [decisionSet, setDecisionSet] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [list, setList] = useState([]);
+  const [offset, setOffset] = useState(0);
+  const [listOffset, setListOffset] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [listTotal, setListTotal] = useState(0);
+  const [listLoading, setListLoading] = useState(false);
+  const [approvalReason, setApprovalReason] = useState('');
+  const [noticeVi, setNoticeVi] = useState('');
+  const [noticeEn, setNoticeEn] = useState('');
+  const [explanation, setExplanation] = useState(null);
+  const [error, setError] = useState('');
+  const [requestId, setRequestId] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [modelOff, setModelOff] = useState(true);
+  const user = getUser();
+  const mayApprove = user?.role === 'admin' || (user?.role === 'pmo' && user?.is_ceo);
+  const base = `/projects/${projectId}/planner-drafts`;
+  const draftQueryId = Number(params.get('draft') || 0);
+
+  function setStage(next) {
+    setStageState(next);
+    const query = new URLSearchParams(params);
+    query.set('step', next);
+    setParams(query, { replace: true });
+  }
+  function fail(value) {
+    setError(value.message);
+    setRequestId(value.requestId || null);
+  }
+  async function act(fn) {
+    setBusy(true);
+    setError('');
+    setRequestId(null);
+    try { await fn(); }
+    catch (value) { fail(value); }
+    finally { setBusy(false); }
+  }
+
+  useEffect(() => {
+    setDraft(null);
+    setDecisionSet(null);
+    setRows([]);
+    setList([]);
+    setListTotal(0);
+    setOffset(0);
+    setListOffset(0);
+    setError('');
+    setRequestId(null);
+  }, [projectId]);
+
+  useEffect(() => {
+    let live = true;
+    if (!projectId || stage !== 'decision') return () => { live = false; };
+    setListLoading(true);
+    requestPage(`${base}?limit=25&offset=${listOffset}`)
+      .then((page) => { if (live) { setList(page.rows); setListTotal(page.total || 0); } })
+      .catch((value) => { if (live) fail(value); })
+      .finally(() => { if (live) setListLoading(false); });
+    return () => { live = false; };
+  }, [base, projectId, listOffset, stage, draft?.status]);
+
+  useEffect(() => {
+    let live = true;
+    if (!projectId || !draft || stage !== 'review') return () => { live = false; };
+    requestPage(`${base}/${draft.id}/activities?limit=25&offset=${offset}`)
+      .then((page) => { if (live) { setRows(page.rows); setTotal(page.total || 0); } })
+      .catch((value) => { if (live) fail(value); });
+    return () => { live = false; };
+  }, [base, draft, offset, projectId, stage]);
+
+  useEffect(() => {
+    if (!projectId || draftQueryId <= 0) return;
+    request(`${base}/${draftQueryId}`).then((value) => {
+      setDraft(value);
+      setStageState(value.status === 'DRAFT' ? 'review' : 'decision');
+      if (value.decision_set_id) request(`/projects/${projectId}/decision-sets/${value.decision_set_id}`).then(setDecisionSet).catch(fail);
+    }).catch(fail);
+  // A deep-linked draft is loaded once per id; step changes only update presentation.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, projectId, draftQueryId]);
+
+  async function create(event) {
+    event.preventDefault();
+    await act(async () => {
+      const change = mode === 'delay'
+        ? { delay_event: { activity_id: Number(activity), duration_working_days: Number(days), reason } }
+        : { target_end_date: target };
+      const set = await request(`/projects/${projectId}/decision-sets`, {
+        method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: { request: change, reason, model_off: modelOff },
+      });
+      setDecisionSet(set);
+      setDraft(null);
+      setRows([]);
+      setExplanation(set.explanation);
+      setStage('compare');
+    });
+  }
+
+  async function selectDraft(value) {
+    await act(async () => {
+      const selected = await request(`${base}/${value.id}`);
+      setDraft(selected);
+      if (selected.decision_set_id) setDecisionSet(await request(`/projects/${projectId}/decision-sets/${selected.decision_set_id}`));
+      setOffset(0);
+      setNoticeVi(selected.result.notices?.vi || '');
+      setNoticeEn(selected.result.notices?.en || '');
+      setExplanation(decisionSet?.explanation || null);
+      setStage('review');
+    });
+  }
+
+  async function approve() {
+    const accepted = await confirm({ title: t('ux.review_title'), message: t('ux.review_hint'), confirmText: t('planner.approve'), confirmStyle: 'danger' });
+    if (!accepted) return;
+    await act(async () => {
+      if (draft.decision_set_id) {
+        const set = await request(`/projects/${projectId}/decision-sets/${draft.decision_set_id}/approve`, {
+          method: 'POST', body: { draft_id: draft.id, reason: approvalReason },
+        });
+        setDecisionSet(set);
+        setDraft(set.drafts.find((item) => item.id === draft.id));
+      } else setDraft(await request(`${base}/${draft.id}/approve`, { method: 'POST', body: { reason: approvalReason } }));
+      setStage('decision');
+    });
+  }
+
+  const activeIndex = Math.max(0, FLOW.indexOf(stage));
+  const stepAvailable = (index) => index === 0 || (index === 1 && !!decisionSet) || (index === 2 && !!draft) || (index === 3 && (!!decisionSet || !!draft));
+  const plan = draft?.result.plan;
+  const stepNav = <ol className="workflow-steps" data-testid="planner-workflow">{FLOW.map((step, index) => (
+    <li key={step} aria-current={index === activeIndex ? 'step' : undefined}>
+      <button type="button" disabled={!stepAvailable(index)} onClick={() => setStage(step)}>
+        <span>{index + 1}</span>{t(`ux.step.${step}`)}
+      </button>
+    </li>
+  ))}</ol>;
+
+  if (!projectId) return <PageShell title={t('planner.title')} description={t('planner.draft_only')}><PageState kind="empty" reason={t('planner.select_project')} /></PageShell>;
+
+  return <div data-testid="plan-change">
+    <PageShell className="planner-page" title={t('planner.title')} description={t('planner.draft_only')}>
+      {stepNav}
+      {error && <PageState kind="error" reason={error} requestId={requestId} />}
+      <section className="planner-step-panel" data-testid="planner-step-panel" data-step={stage}>
+        {stage === 'input' && <form onSubmit={create} className="pillar-card" data-testid="planner-input-step">
+          <h2>{t('planner.input_title')}</h2>
+          <label>{t('planner.mode')} <select value={mode} onChange={(event) => setMode(event.target.value)}><option value="delay">{t('planner.delay')}</option><option value="target">{t('planner.target')}</option></select></label>
+          {mode === 'delay' ? <>
+            <label>{t('planner.activity')} <input data-testid="planner-activity" type="number" min="1" required value={activity} onChange={(event) => setActivity(event.target.value)} /></label>
+            <label>{t('planner.days')} <input data-testid="planner-days" type="number" min="0" required value={days} onChange={(event) => setDays(event.target.value)} /></label>
+          </> : <label>{t('planner.target')} <input type="date" required value={target} onChange={(event) => setTarget(event.target.value)} /></label>}
+          <label>{t('planner.reason')} <textarea data-testid="planner-reason" required maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+          <label className="planner-model-toggle"><input type="checkbox" checked={modelOff} onChange={(event) => setModelOff(event.target.checked)} />{t('planner.model_off')}</label>
+          <button className="btn" data-testid="planner-submit" disabled={busy}>{t('planner.create')}</button>
+        </form>}
+
+        {stage === 'compare' && <div data-testid="planner-compare-step">
+          <div className="planner-step-actions"><button className="btn btn-secondary" onClick={() => setStage('input')}>{t('history.previous')}</button></div>
+          <DecisionSetPanel set={decisionSet} busy={busy} onSelect={selectDraft} />
+          {explanation && <p className="meta" data-testid="planner-explanation"><SourceBadge source={explanation.answer_source === 'model' ? 'MODEL' : 'DETERMINISTIC'} /> {explanation.explanation?.rationale}</p>}
+        </div>}
+
+        {stage === 'review' && draft && <section data-testid="planner-review-step">
+          <div className="planner-step-actions"><button className="btn btn-secondary" onClick={() => setStage('compare')}>{t('history.previous')}</button></div>
+          <header className="planner-review-heading"><div>
+            <h2 data-testid="planner-draft-status">{t('planner.draft')} {draft.id} · <span>{t(`planner.draft_state.${draft.status}`)}</span></h2>
+            <p>{t('planner.computation')}: {t(`planner.status.${plan?.status || 'UNAVAILABLE'}`)}{plan?.reason ? ` · ${plan.reason}` : ''}</p>
+          </div>{decisionSet && <SourceBadge source={decisionSet.answer_source === 'model' ? 'MODEL' : 'DETERMINISTIC'} />}</header>
+          {plan?.assumptions?.map((assumption) => <p key={assumption}><SourceBadge source="ASSUMED" /> <EntitySafeText>{assumption}</EntitySafeText></p>)}
+          <dl className="planner-impact-summary">
+            <div><dt>{t('planner.finish')}</dt><dd>{plan?.before?.finish_date ? formatApiDay(plan.before.finish_date) : t('g.no_data')} → {plan?.after?.finish_date ? formatApiDay(plan.after.finish_date) : t('g.no_data')}</dd></div>
+            <div><dt>{t('planner.shift')}</dt><dd>{plan?.finish_shift?.working_days == null ? t('g.no_data') : formatApiDuration(plan.finish_shift.working_days, 'days')}</dd></div>
+            <div><dt>{t('planner.departments')}</dt><dd>{plan?.department_deadline_shifts?.rows?.length ? plan.department_deadline_shifts.rows.length : t('g.no_data')}</dd></div>
+          </dl>
+          {plan?.department_deadline_shifts?.reason === 'no activity-to-department mapping' && <p role="status">{t('metrics.no_department_mappings')}</p>}
+          {plan?.department_deadline_shifts?.rows?.length > 0 && <div className="table-wrap"><table><thead><tr><th>{t('planner.departments')}</th><th>{t('planner.before')}</th><th>{t('planner.after')}</th></tr></thead><tbody>{plan.department_deadline_shifts.rows.map((row) => <tr key={row.department_id}><td>{row.department_id}</td><td>{formatApiDay(row.before_deadline)}</td><td>{formatApiDay(row.after_deadline)}</td></tr>)}</tbody></table></div>}
+          {total > 0 && <div className="table-wrap"><table><thead><tr><th>{t('planner.activity')}</th><th>{t('planner.before')}</th><th>{t('planner.after')}</th><th>{t('planner.float')}</th></tr></thead><tbody>{rows.map((row) => <tr key={row.activity_id}>
+            <td>{row.activity_id}</td><td>{formatApiDay(row.before.start_date)} — {formatApiDay(row.before.end_date)}</td><td>{formatApiDay(row.after.start_date)} — {formatApiDay(row.after.end_date)}</td><td>{row.float_consumed_working_days == null ? t('g.no_data') : formatApiDuration(row.float_consumed_working_days, 'days')}</td>
+          </tr>)}</tbody></table><div className="table-page-actions"><button disabled={!offset} onClick={() => setOffset((value) => value - 25)}>{t('history.previous')}</button><span>{offset + 1}–{Math.min(offset + rows.length, total)} / {total}</span><button disabled={offset + rows.length >= total} onClick={() => setOffset((value) => value + 25)}>{t('history.next')}</button></div></div>}
+          {explanation && <p className="meta"><SourceBadge source={explanation.answer_source === 'model' ? 'MODEL' : 'DETERMINISTIC'} /> {explanation.explanation?.rationale}</p>}
+          <section className="planner-notices"><h3>{t('planner.notices_draft')}</h3><label>VI <textarea maxLength={2000} value={noticeVi} onChange={(event) => setNoticeVi(event.target.value)} /></label><label>EN <textarea maxLength={2000} value={noticeEn} onChange={(event) => setNoticeEn(event.target.value)} /></label>
+            {draft.status === 'DRAFT' && <button className="btn btn-secondary" disabled={busy} onClick={() => act(async () => setDraft(await request(`${base}/${draft.id}/notices`, { method: 'PATCH', body: { vi: noticeVi, en: noticeEn } })))}>{t('planner.save_notices')}</button>}
+          </section>
+          {draft.status === 'DRAFT' && <section className="planner-decision-form" data-testid="planner-review-actions">
+            {mayApprove ? <><label>{t('planner.approval_reason')} <textarea data-testid="planner-approval-reason" value={approvalReason} onChange={(event) => setApprovalReason(event.target.value)} /></label>
+              <div className="planner-action-row"><button className="btn" data-testid="planner-approve" disabled={busy || !approvalReason.trim() || plan?.status !== 'FEASIBLE' || plan?.calendar?.status !== 'APPROVED'} onClick={approve}>{t('planner.approve')}</button>
+                <button className="btn btn-secondary" disabled={busy || !approvalReason.trim()} onClick={() => act(async () => { setDraft(await request(`${base}/${draft.id}/reject`, { method: 'POST', body: { reason: approvalReason } })); setStage('decision'); })}>{t('planner.reject')}</button></div>
+            </> : <PageState kind="empty" reason={t('planner.awaiting_ceo_admin')} />}
+          </section>}
+          {draft.status !== 'DRAFT' && <button className="btn" onClick={() => setStage('decision')}>{t('planner.view_decision')}</button>}
+        </section>}
+
+        {stage === 'decision' && <section data-testid="planner-decision-step">
+          {decisionSet && <DecisionSetPanel set={decisionSet} busy={busy} onSelect={selectDraft} />}
+          <div className="planner-history-heading"><h2>{t('planner.history')}</h2><button className="btn btn-secondary" onClick={() => setListOffset(0)} disabled={listLoading}>{t('g.refresh')}</button></div>
+          {listLoading ? <PageState kind="loading" /> : listTotal === 0 ? <PageState kind="empty" reason={t('planner.no_drafts_reason')} /> : <>
+            <div className="table-wrap"><table><thead><tr><th>{t('planner.draft')}</th><th>{t('planner.state')}</th><th>{t('planner.reason')}</th></tr></thead><tbody>{list.map((item) => <tr key={item.id}>
+              <td><button className="link-button" onClick={() => selectDraft(item)}>{item.id}</button></td><td>{t(`planner.draft_state.${item.status}`)}</td><td><EntitySafeText>{item.reason}</EntitySafeText></td>
+            </tr>)}</tbody></table></div>
+            {listTotal > 0 && <div className="table-page-actions"><button disabled={!listOffset} onClick={() => setListOffset((value) => Math.max(0, value - 25))}>{t('history.previous')}</button><span>{listOffset + 1}–{Math.min(listOffset + list.length, listTotal)} / {listTotal}</span><button disabled={listOffset + list.length >= listTotal} onClick={() => setListOffset((value) => value + 25)}>{t('history.next')}</button></div>}
+          </>}
+        </section>}
+      </section>
+    </PageShell>
+  </div>;
 }

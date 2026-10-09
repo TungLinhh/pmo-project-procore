@@ -3,16 +3,20 @@
 // - Approve/Reject đều có confirm trước khi gọi API
 // - View Details = inline expand ngay dưới dòng được chọn
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { t, useLang } from '../i18n/index.js';
-import { projects, shopApi, materials, request, requestPage, preferDemoProject } from '../api/index.js';
+import { shopApi, materials, request, requestPage, getUser } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { ICON } from '../icons.jsx';
 import { useConfirm } from '../components/Confirm.jsx';
 import TablePagination from '../components/TablePagination.jsx';
-import ProjectPicker from '../components/ProjectPicker.jsx';
 import Modal from '../components/Modal.jsx';
+import PageShell from '../components/PageShell.jsx';
+import PageState from '../components/PageState.jsx';
+import PlannerApprovalQueue from './PlannerApprovalQueue.jsx';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 
-export default function Approval() {
+function ShopApprovalContent() {
   useLang(); // tiêu đề trang đổi theo nút [VI|EN]
   const [shopItems, setShopItems] = useState([]);
   const [submittalItems, setSubmittalItems] = useState([]);
@@ -23,8 +27,7 @@ export default function Approval() {
   // Trang hiện tại của từng loại. Ba danh sách nằm cạnh nhau nên dùng ba
   // chỉ số riêng thay vì một chỉ số chung.
   const [pages, setPages] = useState({ shop: 1, submittal: 1, payment: 1 });
-  const [, setAllProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(null);
+  const [selectedProject] = useProjectSelection();
   const [loading, setLoading] = useState(true);
   const [rejectModal, setRejectModal] = useState(null); // { type, id, label, reason, onSubmit }
   const [rejectReason, setRejectReason] = useState('');
@@ -77,16 +80,11 @@ export default function Approval() {
       setLoading(false);
     }
   }
-  useEffect(() => {
-    projects.list().then(list => {
-      setAllProjects(list);
-      setSelectedProject(preferDemoProject(list));
-    }).catch(() => setLoading(false));
-  }, []);
   // Đổi trang thì tải lại. `pages` là object nên so theo từng khoá, nếu không
   // effect chạy mỗi lần render và bắn vô hạn request.
   useEffect(() => {
     if (selectedProject) load(selectedProject);
+    else setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProject, pages.shop, pages.submittal, pages.payment]);
 
@@ -236,7 +234,9 @@ export default function Approval() {
     openReject(type, id, label);
   }
 
-  const totalPending = shopItems.length + submittalItems.length + paymentItems.length;
+  const totalPending = Object.values(counts).every(Number.isFinite)
+    ? Object.values(counts).reduce((sum, count) => sum + count, 0)
+    : shopItems.length + submittalItems.length + paymentItems.length;
 
   // Render helper cho 1 item
   function renderItem(type, i) {
@@ -308,13 +308,9 @@ export default function Approval() {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>{t('nav.approval')}</h1>
-          <div className="meta">{totalPending} items chờ duyệt {loading ? t('ap.busy_loading_paren') : ''}</div>
-        </div>
+      <div className="approval-toolbar">
+        <div className="meta">{totalPending} {t('planner.pending_items')} {loading ? t('ap.busy_loading_paren') : ''}</div>
         <div className="page-header-right">
-          <ProjectPicker value={selectedProject} onChange={setSelectedProject} placeholder={t('ap.pick_project_ph')} />
           <button className="btn btn-secondary" onClick={() => load()} disabled={loading}><ICON.refresh size={12} />{t('g.refresh')}</button>
         </div>
       </div>
@@ -391,4 +387,25 @@ export default function Approval() {
       )}
     </div>
   );
+}
+
+export default function Approval() {
+  useLang();
+  const [params, setParams] = useSearchParams();
+  const user = getUser();
+  const mayApprovePlanner = user?.role === 'admin' || (user?.role === 'pmo' && user?.is_ceo);
+  const active = params.get('tab') === 'planner' ? 'planner' : 'business';
+  function selectTab(tab) {
+    const next = new URLSearchParams(params);
+    if (tab === 'planner') next.set('tab', 'planner');
+    else next.delete('tab');
+    setParams(next);
+  }
+  return <PageShell title={t('nav.approval')} description={t('planner.approval_center_description')}>
+    <nav className="approval-tabs" role="tablist" aria-label={t('workspace.tabs')} data-testid="approval-tabs">
+      <button type="button" role="tab" aria-selected={active === 'business'} data-testid="approval-business-tab" onClick={() => selectTab('business')}>{t('planner.operational_approvals')}</button>
+      {mayApprovePlanner && <button type="button" role="tab" aria-selected={active === 'planner'} data-testid="approval-planner-tab" onClick={() => selectTab('planner')}>{t('planner.planner_approvals')}</button>}
+    </nav>
+    {active === 'planner' && mayApprovePlanner ? <PlannerApprovalQueue /> : active === 'planner' ? <PageState kind="empty" reason={t('planner.awaiting_ceo_admin')} /> : <ShopApprovalContent />}
+  </PageShell>;
 }

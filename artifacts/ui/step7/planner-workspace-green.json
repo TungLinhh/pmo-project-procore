@@ -1,0 +1,74 @@
+{
+  "status": "PASS",
+  "apiFailures": [],
+  "browserErrors": [],
+  "screenshots": [
+    "artifacts/ui/v2-after/planning/plan-vi-1440x900.png",
+    "artifacts/ui/v2-after/planning/plan-vi-390x844.png",
+    "artifacts/ui/v2-after/planning/suspension-vi-1440x900.png",
+    "artifacts/ui/v2-after/planning/suspension-vi-390x844.png",
+    "artifacts/ui/v2-after/planning/approval-vi-1440x900.png",
+    "artifacts/ui/v2-after/planning/approval-vi-390x844.png",
+    "artifacts/ui/v2-after/planning/plan-en-1440x900.png",
+    "artifacts/ui/v2-after/planning/plan-en-390x844.png",
+    "artifacts/ui/v2-after/planning/suspension-en-1440x900.png",
+    "artifacts/ui/v2-after/planning/suspension-en-390x844.png",
+    "artifacts/ui/v2-after/planning/approval-en-1440x900.png",
+    "artifacts/ui/v2-after/planning/approval-en-390x844.png",
+    "artifacts/ui/v2-after/planning/plan-options-vi-1440x900.png",
+    "artifacts/ui/v2-after/planning/plan-options-vi-390x844.png",
+    "artifacts/ui/v2-after/planning/plan-review-vi-1440x900.png",
+    "artifacts/ui/v2-after/planning/plan-review-vi-390x844.png",
+    "artifacts/ui/v2-after/planning/approval-planner-vi-1440x900.png",
+    "artifacts/ui/v2-after/planning/approval-planner-vi-390x844.png",
+    "artifacts/ui/v2-after/planning/resume-review-vi-1440x900.png",
+    "artifacts/ui/v2-after/planning/resume-review-vi-390x844.png",
+    "artifacts/ui/v2-after/planning/resume-approval-vi-1440x900.png",
+    "artifacts/ui/v2-after/planning/resume-approval-vi-390x844.png",
+    "artifacts/ui/v2-after/planning/resume-approval-en-1440x900.png",
+    "artifacts/ui/v2-after/planning/resume-approval-en-390x844.png"
+  ],
+  "mobileOverflow": {
+    "plan-vi": false,
+    "suspension-vi": false,
+    "approval-vi": false,
+    "plan-en": false,
+    "suspension-en": false,
+    "approval-en": false,
+    "plan-options-vi": false,
+    "plan-review-vi": false,
+    "approval-planner-vi": false,
+    "resume-review-vi": false,
+    "resume-approval-vi": false,
+    "resume-approval-en": false
+  },
+  "observedWrites": [],
+  "plan-vi-title": "Thay đổi kế hoạch",
+  "suspension-vi-title": "Tạm dừng và tiếp tục",
+  "approval-vi-title": "Phê duyệt",
+  "plan-en-title": "Plan change",
+  "suspension-en-title": "Suspension and resume",
+  "approval-en-title": "Approval",
+  "redAssertion": "the planner uses a gated wizard, CEO/Admin approvals are grouped by set, and resume reviews all four pillars",
+  "createdSet": {
+    "id": 1,
+    "project_id": 2,
+    "draft_count": 4,
+    "db_rows": 4
+  },
+  "queueProbe": {
+    "status": 200,
+    "total": "1",
+    "rows": [
+      {
+        "id": 1,
+        "project_id": 2,
+        "drafts": 4
+      }
+    ]
+  },
+  "resumeSet": {
+    "drafts": 3,
+    "unavailable": []
+  }
+}
