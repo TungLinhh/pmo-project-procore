@@ -126,9 +126,25 @@ export default function Settings() {
   const basePrimary = currentPage.path === 'catalogs/edit' ? 'catalogs'
     : currentPage.path.startsWith('system/') ? 'system' : currentPage.path;
   const isReady = features !== null;
+  // T41/B5 mobile: compact selector thay menu 220px trước content. Mọi mục
+  // visible (primary + system) đều có trong select — không mất điều hướng.
+  const mobileOptions = [...primaryPages, ...systemPages.filter((page) => !primaryPages.some((p) => p.path === page.path))];
 
   return (
     <div className="settings-layout" data-testid="settings-layout">
+      <label className="settings-section-select" data-testid="settings-section-wrap">
+        <span>{t('settings.navigation')}</span>
+        <select
+          data-testid="settings-section-select"
+          value={currentPage.path}
+          onChange={(event) => navigate(targetFor(event.target.value))}
+          aria-label={t('settings.navigation')}
+        >
+          {mobileOptions.map((page) => (
+            <option key={page.path} value={page.path}>{t(page.labelKey)}</option>
+          ))}
+        </select>
+      </label>
       <aside className="settings-menu" aria-label={t('settings.navigation')}>
         <nav className="settings-nav" data-testid="settings-primary-links">
           {primaryPages.map((page) => (

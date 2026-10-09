@@ -899,3 +899,30 @@ body .dashboard-action-row {
     display: none;
   }
 }
+
+/* T41/B5 settings: mobile compact selector thay menu 220px trước content.
+   Desktop giữ leftnav sticky; mobile ẩn aside, hiện select (native drawer). */
+.settings-section-select {
+  display: none;
+}
+@media (max-width: 700px) {
+  .settings-layout > .settings-section-select {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .settings-layout > .settings-section-select > select {
+    flex: 1;
+    min-width: 0;
+    padding: 10px;
+    font-size: 14px;
+    border: 1px solid var(--c-border);
+    border-radius: 8px;
+    background: var(--c-surface);
+    color: var(--c-text);
+  }
+  .settings-layout > aside.settings-menu {
+    display: none;
+  }
+}
