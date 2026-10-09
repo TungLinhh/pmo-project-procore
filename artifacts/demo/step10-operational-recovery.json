@@ -1,0 +1,37 @@
+{
+  "date": "2026-10-09",
+  "status": "PASS",
+  "scope": "Task-generated operational database differences detected during final acceptance were selectively restored from the pre-change local snapshot.",
+  "rehearsal": {
+    "database": "scratch only",
+    "runs": 2,
+    "atomic_restore": true,
+    "serial_sequences_rewound": false
+  },
+  "initial_differences": {
+    "tables": {
+      "audit_log": { "snapshot_rows": 14479, "before_restore_rows": 14354 },
+      "auth_refresh_tokens": { "snapshot_rows": 1004, "before_restore_rows": 1008 },
+      "auth_revoked_jti": { "snapshot_rows": 29, "before_restore_rows": 61 },
+      "material_submittals": { "snapshot_rows": 7, "before_restore_rows": 8 },
+      "notifications": { "snapshot_rows": 103, "before_restore_rows": 107 },
+      "project_history_events": { "snapshot_rows": 15917, "before_restore_rows": 19930 },
+      "schedule_baseline_items": { "snapshot_rows": 7334, "before_restore_rows": 7328 },
+      "schedule_links": { "snapshot_rows": 2, "before_restore_rows": 0 },
+      "shop_drawings": { "snapshot_rows": 248, "before_restore_rows": 249 },
+      "work_items": { "snapshot_rows": 990, "before_restore_rows": 990, "modified_rows": 6 }
+    },
+    "divergent_table_count": 10
+  },
+  "verification": {
+    "preexisting_tables_row_count_and_hash_match_snapshot": 91,
+    "additional_migration": "9999bh_planner_decision_sets.sql",
+    "new_migration_tables": {
+      "planner_decision_sets": 0,
+      "planner_recovery_certifications": 0
+    },
+    "daily_manpower_null_headcount_rows": 28,
+    "ready_status": 200,
+    "service_restarted": true
+  }
+}

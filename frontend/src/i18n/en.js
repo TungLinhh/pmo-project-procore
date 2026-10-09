@@ -1744,6 +1744,7 @@ export default {
   // otherwise a broken token makes the user think they have nothing.
   'nc.load_failed': 'Could not load notifications. Check your connection or sign in again.',
   'nc.mark_all_failed': 'Could not mark all notifications as read.',
+  'nc.content_details': 'Notification details',
   // Strings still hard-coded in English in JSX — wave 14. The i18n meter only
   // counted **Vietnamese** literals, so these 40 slipped through.
   'aic.test_chat': 'Test chat',

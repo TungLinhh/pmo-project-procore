@@ -103,6 +103,44 @@ export function formatEmbeddedDates(value, locale = activeLocale()) {
   });
 }
 
+const TEXT_ENTITIES = [
+  [/&amp;|&#0*38;|&#x0*26;/gi, '&'],
+  [/&lt;|&#0*60;|&#x0*3c;/gi, '<'],
+  [/&gt;|&#0*62;|&#x0*3e;/gi, '>'],
+  [/&quot;|&#0*34;|&#x0*22;/gi, '"'],
+  [/&apos;|&#0*39;|&#x0*27;/gi, "'"],
+];
+
+// Notification producers predate the current UI and some store HTML entities,
+// internal route paths, or English labels in otherwise Vietnamese messages.
+// Keep the source record intact; normalize only the text shown to people.
+export function formatNotificationText(value, locale = activeLocale()) {
+  if (value == null || value === '') return '';
+  let text = String(value);
+  for (const [pattern, replacement] of TEXT_ENTITIES) text = text.replace(pattern, replacement);
+  text = formatEmbeddedDates(text, locale);
+  if (locale === 'vi-VN') {
+    text = text
+      .replace(/\[ESCALATE\]/gi, '[CẦN XỬ LÝ]')
+      .replace(/\[CEO\]/gi, '[LÃNH ĐẠO]')
+      .replace(/\bsubmittals?\b/gi, 'hồ sơ trình duyệt')
+      .replace(/\bPM\b/g, 'quản lý dự án')
+      .replace(/\bcritical\b/gi, 'nghiêm trọng')
+      .replace(/\bwarning\b/gi, 'cảnh báo');
+  }
+  return text;
+}
+
+// Internal URLs are useful when diagnosing a notification, but are not a
+// useful summary for a project team. The complete message remains expandable.
+export function notificationPreview(value, locale = activeLocale()) {
+  return formatNotificationText(value, locale)
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\/(?:hq|field)(?:\/[^\s]*)?/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export function relativeTime(value) {
   const date = parseApiDate(value);
   if (!date) return t('g.no_data');

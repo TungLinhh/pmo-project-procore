@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ICON } from '../icons.jsx';
 import { notifications } from '../api/index.js';
-import { formatEmbeddedDates, relativeTimeVi } from '../utils/datetime.js';
+import { formatNotificationText, notificationPreview, relativeTimeVi } from '../utils/datetime.js';
 import { t, useLang } from '../i18n/index.js';
 import { toast } from '../components/Toast.jsx';
 
@@ -112,35 +112,39 @@ export default function NotificationCenter() {
             const isCrit = n.severity === 'critical';
             const isWarn = n.severity === 'warning';
             return (
-              <button
+              <article
                 key={n.id}
-                onClick={() => handleClick(n)}
+                data-testid="notification-row"
+                data-has-body={n.body ? 'true' : 'false'}
                 style={{
-                  padding: '12px 16px',
+                  padding: '0 16px',
                   borderBottom: '1px solid #f1f5f9',
                   background: n.read_at ? 'var(--c-surface)' : (isCrit ? 'var(--c-critical-bg)' : isWarn ? 'var(--c-watch-bg)' : 'var(--c-primary-bg)'),
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 12,
                   width: '100%',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
                   borderLeft: n.read_at ? '3px solid transparent' : `3px solid ${isCrit ? 'var(--c-critical)' : isWarn ? 'var(--c-watch)' : 'var(--c-primary)'}`,
                 }}
               >
-                <div style={{ flex: 1 }}>
+                <button
+                  type="button"
+                  data-testid="notification-open"
+                  onClick={() => handleClick(n)}
+                  style={{ display: 'block', padding: '12px 0 8px', width: '100%', border: 0, background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
+                >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                    <div style={{ fontWeight: n.read_at ? 400 : 600, fontSize: 13 }}>{formatEmbeddedDates(n.title)}</div>
+                    <div data-testid="notification-title" style={{ fontWeight: n.read_at ? 400 : 600, fontSize: 13, overflowWrap: 'anywhere' }}>{notificationPreview(n.title)}</div>
                     {!n.read_at && <span style={{ fontSize: 10, fontWeight: 600, color: isCrit ? 'var(--c-critical)' : isWarn ? 'var(--c-watch)' : 'var(--c-primary)' }}>{t('settings.notification_new')}</span>}
                   </div>
-                  {n.body && <div style={{ color: 'var(--c-text-2)', fontSize: 12.5 }}>{formatEmbeddedDates(n.body)}</div>}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11 }}>
-                    <span style={{ color: 'var(--c-text-3)' }}>{relativeTimeVi(n.created_at)}</span>
-                    <details><summary>{t('settings.notification_source')}</summary><code style={{ color: 'var(--c-text-3)' }}>{n.resource_type}{n.resource_id ? `:${n.resource_id}` : ''}</code></details>
+                  {n.body && notificationPreview(n.body) && <div data-testid="notification-preview" style={{ color: 'var(--c-text-2)', fontSize: 12.5, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden', overflowWrap: 'anywhere' }}>{notificationPreview(n.body)}</div>}
+                  <div style={{ color: 'var(--c-text-3)', marginTop: 6, fontSize: 11 }}>
+                    {relativeTimeVi(n.created_at)}
                   </div>
-                </div>
-              </button>
+                </button>
+                {(n.body || n.resource_type || n.resource_id) && <details data-testid="notification-content-details" style={{ paddingBottom: 10, fontSize: 11 }}>
+                  <summary style={{ cursor: 'pointer', color: 'var(--c-text-3)' }}>{t('nc.content_details')}</summary>
+                  {n.body && <div data-testid="notification-full-content" style={{ color: 'var(--c-text-2)', margin: '6px 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{formatNotificationText(n.body)}</div>}
+                  {(n.resource_type || n.resource_id) && <div><span>{t('settings.notification_source')}: </span><code style={{ color: 'var(--c-text-3)' }}>{n.resource_type}{n.resource_id ? `:${n.resource_id}` : ''}</code></div>}
+                </details>}
+              </article>
             );
           })
         }

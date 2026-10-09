@@ -18,7 +18,8 @@ if (!['ops', 'demo'].includes(surface)) throw new Error('--surface must be ops o
 const phase = process.argv.find((arg) => arg.startsWith('--phase='))?.slice(8) || 'before';
 if (!['before', 'after'].includes(phase)) throw new Error('--phase must be before or after');
 const dimensions = [{ name: '1440x900', width: 1440, height: 900 }, { name: '390x844', width: 390, height: 844 }];
-const output = resolve(`artifacts/ui/v2-${phase}/${surface}`);
+const outputArg = process.argv.find((arg) => arg.startsWith('--output='))?.slice(9);
+const output = resolve(outputArg || `artifacts/ui/v2-${phase}/${surface}`);
 mkdirSync(output, { recursive: true });
 
 const privateConfig = dotenv.parse(await import('node:fs').then(({ readFileSync }) => readFileSync('deploy/single-machine/pmo.env')));
@@ -113,6 +114,7 @@ try {
     const locales = ['vi', 'en'];
     report.locales = locales;
     const technical = /\b(?:count|counts|routing|embedding|provenance)\b/i;
+    const notificationLanguageLeak = /\[ESCALATE\]|\[CEO\]|\bsubmittals?\b|\/(?:hq|field)\//i;
     const englishDate = /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day)?\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:uary|ruary|ch|il|e|y|ust|tember|ober|ember)?\b/g;
     const htmlEntity = /&(?:amp|lt|gt|quot|apos|#39);/i;
     const routeArg = process.argv.find((arg) => arg.startsWith('--route='))?.slice(8);
@@ -194,6 +196,30 @@ try {
           if (htmlEntity.test(visibleText)) routeResult.textFindings.push('visible HTML entity remains encoded');
           const technicalMatch = visibleText.match(technical);
           if (technicalMatch) routeResult.textFindings.push(`visible technical term: ${technicalMatch[0].toLowerCase()}`);
+          if (locale === 'vi' && ['/hq/notifications', '/hq/settings/notifications'].includes(pathname)) {
+            const leakedNotificationText = visibleText.match(notificationLanguageLeak);
+            if (leakedNotificationText) routeResult.textFindings.push(`notification text leaks internal or English label: ${leakedNotificationText[0]}`);
+            const notificationRows = await page.locator('[data-testid="notification-row"]').evaluateAll((rows) => rows.map((row) => {
+              const details = row.querySelector('[data-testid="notification-content-details"]');
+              const fullText = row.querySelector('[data-testid="notification-full-content"]');
+              return {
+                hasBody: row.dataset.hasBody === 'true',
+                hasOpenAction: Boolean(row.querySelector('[data-testid="notification-open"]')),
+                detailsClosed: !details || !details.open,
+                bodyPreserved: !row.dataset.hasBody || Boolean(fullText?.textContent.trim()),
+              };
+            }));
+            if (notificationRows.some((row) => !row.hasOpenAction || !row.detailsClosed || !row.bodyPreserved)) routeResult.textFindings.push('notification action or expandable source content is missing');
+            const details = page.locator('[data-testid="notification-content-details"]').first();
+            if (await details.count()) {
+              await details.locator('summary').click();
+              const opens = await details.evaluate((element) => element.open);
+              const containsText = Boolean((await details.innerText().catch(() => '')).trim());
+              await details.locator('summary').click();
+              const closes = !(await details.evaluate((element) => element.open));
+              if (!opens || !containsText || !closes) routeResult.textFindings.push('notification content details do not expand and collapse');
+            }
+          }
           englishDate.lastIndex = 0;
           const dateMatches = locale === 'vi' ? [...visibleText.matchAll(englishDate)].map((match) => match[0]) : [];
           if (dateMatches.length) routeResult.textFindings.push(`English day or month token appears in Vietnamese mode: ${[...new Set(dateMatches)].join(', ')}`);
@@ -220,6 +246,7 @@ try {
     blockedBusinessWrites: report.routes.reduce((n, route) => n + route.writeAttempts.length, 0),
     status: report.status,
   }, null, 2));
+  if (report.status !== 'PASS') process.exitCode = 1;
 } finally {
   if (vite && vite.exitCode === null && vite.signalCode === null) { vite.kill('SIGTERM'); await once(vite, 'exit'); }
   if (db && surface === 'ops') {

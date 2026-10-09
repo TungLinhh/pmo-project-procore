@@ -1,0 +1,42 @@
+{
+  "date": "2026-10-09",
+  "status": "PASS",
+  "regression": {
+    "baseline": "Expected failure",
+    "finding": "Vietnamese notification text exposed an internal /hq/ route in the pre-fix desktop/mobile capture.",
+    "business_writes": 0
+  },
+  "fixed_ui": {
+    "operations": {
+      "database_access": "read-only",
+      "route_names": ["/hq-notifications", "/settings-notifications"],
+      "locale_views": 4,
+      "screenshots": 8,
+      "api_errors": 0,
+      "browser_errors": 0,
+      "text_findings": 0,
+      "horizontal_overflow": 0,
+      "business_writes": 0
+    },
+    "demo": {
+      "database_access": "temporary demo scratch",
+      "route_names": ["/hq-notifications", "/settings-notifications"],
+      "locale_views": 4,
+      "screenshots": 8,
+      "api_errors": 0,
+      "browser_errors": 0,
+      "text_findings": 0,
+      "horizontal_overflow": 0,
+      "business_writes": 0
+    }
+  },
+  "assertions": [
+    "No visible English escalation or submittal label in Vietnamese mode",
+    "No visible internal route in notification summary",
+    "Complete message and source remain available in expandable details",
+    "Details expand and collapse",
+    "Common encoded text entities are decoded safely before rendering"
+  ],
+  "viewports": ["1440x900", "390x844"],
+  "locales": ["vi", "en"]
+}

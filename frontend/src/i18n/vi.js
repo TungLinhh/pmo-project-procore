@@ -1745,6 +1745,7 @@ export default {
   // nếu gộp, hỏng token sẽ khiến người dùng tin là không có gì.
   'nc.load_failed': 'Không tải được thông báo. Kiểm tra kết nối hoặc đăng nhập lại.',
   'nc.mark_all_failed': 'Không đánh dấu được tất cả là đã đọc.',
+  'nc.content_details': 'Chi tiết nội dung',
   // Những chuỗi tiếng Anh còn sót trong JSX — đợt 14. Trước đó bộ đo i18n chỉ
   // đo chuỗi **tiếng Việt** nên 40 nhãn này lọt; UI tiếng Việt hiện chữ Anh.
   'aic.test_chat': 'Thử chat',
@@ -2179,7 +2180,7 @@ export default {
   'ai.progress_diff': 'Hiện tại: {now}% · Đề xuất: {next}%',
   'id.issue_meta': 'Issue #{id} · {category} · Tạo {when}',
   'mat.counts': '{items} vật tư · {cats} nhóm',
-  'bell.center_summary': '{unread} chưa đọc · {shown} hiển thị · {critical} critical',
+  'bell.center_summary': '{unread} chưa đọc · {shown} hiển thị · {critical} nghiêm trọng',
   // Shell chrome
   'shell.synced': 'Đã đồng bộ',
   'shell.light': 'Chuyển sang Light mode',
