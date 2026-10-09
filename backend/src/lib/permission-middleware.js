@@ -26,7 +26,9 @@ const ROUTE_MODULE_MAP = [
   // without changing official project state; only their decision endpoints
   // require the stronger `apply` permission.
   { method:'GET', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)(?:\/|$)/, module:'control', action:'read' },
-  { method:'POST', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)\/\d+\/(approve|reject|release-covered)(?:\/|$)/, module:'control', action:'apply' },
+  // PERM01: executive digest/timeline/holds là control read (membership + route
+  // local guard giữ nguyên). Không wildcard apply/write.
+  { method:'GET', pattern:/^\/api\/projects\/\d+\/executive\/(digest|timeline|holds)$/, module:'control', action:'read' },  { method:'POST', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)\/\d+\/(approve|reject|release-covered)(?:\/|$)/, module:'control', action:'apply' },
   { method:'POST|PUT|PATCH|DELETE', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)(?:\/|$)/, module:'control', action:'write' },
   { method:'GET', pattern:/^\/api\/ai\/credential$/, module:'master_data', action:'read' },
   { method:'PUT|DELETE', pattern:/^\/api\/ai\/credential$/, module:'master_data', action:'write' },
