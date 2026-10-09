@@ -7,7 +7,7 @@ import SourceBadge from './SourceBadge.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import EntitySafeText from './EntitySafeText.jsx';
 import { RemoteSection, MetricValue } from './MetricsPanel.jsx';
-import { formatApiDate, formatApiDay, formatApiNumber, formatApiMetric } from '../utils/datetime.js';
+import { formatApiDate, formatApiDay, formatApiDuration, formatApiNumber, formatApiMetric } from '../utils/datetime.js';
 import DataState from './DataState.jsx';
 import { t, useLang, getLang } from '../i18n/index.js';
 
@@ -274,15 +274,27 @@ function DigestBody({ data }) {
   );
 }
 
+const SEV_RANK = { HIGH: 0, MED: 1, LOW: 2 };
 function ActionQueue({ projectId, attention, error, retry }) {
   if (error) return <div className="dashboard-section-state"><DataState kind="error" reason={error.message} requestId={error.requestId} retry={retry}/></div>;
   if (!attention) return <p role="status">{t('g.loading')}</p>;
-  const rows = attention.groups.filter((group) => group.count > 0).sort((a, b) => b.count - a.count).slice(0, 5);
+  // T21 (B2): hàng đợi ưu tiên là ITEMS (code/title | type | due | trễ | severity
+  // | Open), severity → trễ giảm dần → id ổn định, tối đa 5 dòng. Tổng vẫn đọc
+  // từ server (attention.total), không đếm trang.
+  const items = (attention.groups || []).flatMap((group) => (group.items || []).map((item) => ({ ...item, group: group.key })));
+  items.sort((a, b) => (SEV_RANK[a.priority] ?? 9) - (SEV_RANK[b.priority] ?? 9)
+    || (b.days_late ?? 0) - (a.days_late ?? 0) || Number(a.id) - Number(b.id));
+  const rows = items.slice(0, 5);
   if (!rows.length) return <p role="status" data-testid="attention-empty">{t('dashboard.no_attention')}</p>;
   return <>
-    <div className="dashboard-action-queue">{rows.map((group) => <Link key={group.key} className="dashboard-action-row" data-testid="attention-row" to={group.href}>
-      <span>{t(`att.group.${group.key}`)}</span><StatusBadge label={group.count > 0 ? t('dashboard.state.late') : t('dashboard.state.good')} status={group.count > 0 ? 'DELAYED' : 'ON_TRACK'} /><strong>{formatApiNumber(group.count)}</strong><span className="dashboard-action-link">{t('demo.open_action')} →</span>
-    </Link>)}</div>
+    <div className="dashboard-action-queue" data-testid="dashboard-queue">{rows.map((item) => <div key={`${item.group}-${item.id}`} className="dashboard-action-row" data-testid="attention-row" data-severity={item.priority} data-group={item.group}>
+      <span className="dashboard-action-title" title={item.label}>{item.code ? <code>{item.code}</code> : null} {item.label}</span>
+      <Link className="dashboard-action-type" to={`/hq/attention?project=${projectId}&group=${item.group}`}>{t(`att.group.${item.group}`)}</Link>
+      <span className="dashboard-action-due">{item.due_date ? formatApiDay(item.due_date) : t('g.no_data')}</span>
+      <strong className="dashboard-action-late">{formatApiDuration(item.days_late ?? 0, 'days')}</strong>
+      <span className={`badge sev-${item.priority}`}>{item.priority}</span>
+      <Link className="dashboard-action-link" to={item.href}>{t('demo.open_action')} →</Link>
+    </div>)}</div>
     <Link className="dashboard-all-attention" to={`/hq/attention?project=${projectId}`}>{t('dashboard.attention_all')} →</Link>
   </>;
 }

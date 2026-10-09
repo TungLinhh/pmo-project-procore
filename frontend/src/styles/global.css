@@ -852,3 +852,50 @@ body .shell.rail {
     display: none !important;
   }
 }
+
+/* T21 queue ưu tiên: hàng item 6 cột, số thẳng phải tabular; mobile gọn. */
+body .dashboard-action-queue {
+  display: grid;
+  gap: 6px;
+}
+body .dashboard-action-row {
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(72px, auto) auto auto;
+}
+.dashboard-action-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-action-title code {
+  margin-right: 6px;
+}
+.dashboard-action-type {
+  white-space: nowrap;
+  color: var(--c-text-2);
+}
+.dashboard-action-due,
+.dashboard-action-late {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.badge.sev-HIGH {
+  color: var(--c-behind);
+  border-color: var(--c-behind);
+}
+.badge.sev-MED {
+  color: var(--c-watch);
+  border-color: var(--c-watch);
+}
+.badge.sev-LOW {
+  color: var(--c-text-2);
+}
+@media (max-width: 767px) {
+  body .dashboard-action-row {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+  body .dashboard-action-row .dashboard-action-type,
+  body .dashboard-action-row .dashboard-action-due {
+    display: none;
+  }
+}
