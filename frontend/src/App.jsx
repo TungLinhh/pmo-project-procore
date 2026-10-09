@@ -12,7 +12,6 @@ import ProjectOverview from './hq/ProjectOverview.jsx';
 import ProgressDetail from './hq/ProgressDetail.jsx';
 import Issues from './hq/Issues.jsx';
 import IssueDetail from './hq/IssueDetail.jsx';
-import NotificationCenter from './hq/NotificationCenter.jsx';
 import ReviewQueue from './hq/ReviewQueue.jsx';
 import ShopList from './hq/ShopList.jsx';
 import Materials from './hq/Materials.jsx';
@@ -35,15 +34,14 @@ import DailyProgress from './field/DailyProgress.jsx';
 import DailyReportForm from './components/DailyReportForm.jsx';
 import DailyReportForm_css from './components/DailyReportForm.css?inline';
 import { FieldMaterial, FieldManpower, FieldIssue, FieldReview, FieldSync } from './field/FieldStubs.jsx';
-import MasterDataEdit from './governance/MasterDataEdit.jsx';
 import Settings from './governance/Settings.jsx';
 import Approval from './governance/Approval.jsx';
 import { t } from './i18n/index.js';
-import AuditLog from './governance/AuditLog.jsx';
 import { getToken, projects as api } from './api/index.js';
 import UploadWizard from './components/UploadWizard.jsx';
+import { SETTINGS_LEGACY_PATHS } from './governance/settings-pages.js';
 
-function LegacySettings({section}) {const location=useLocation();const params=new URLSearchParams(location.search);params.set('section',section);return <Navigate replace to={'/hq/settings?'+params.toString()}/>;}
+function LegacySettings({section}) {const location=useLocation();const path=SETTINGS_LEGACY_PATHS[section]||'ai-models';return <Navigate replace to={`/hq/settings/${path}${location.search}`}/>;}
 
 function Protected({ children }) {
   const t = getToken();
@@ -119,9 +117,9 @@ export default function App() {
           <Route path="attention" element={<Attention />} />
           <Route path="issues/item" element={<IssueDetail />} />
           <Route path="uploads" element={<ReviewQueue />} />
-          <Route path="notifications" element={<NotificationCenter />} />
+          <Route path="notifications" element={<LegacySettings section="notifications" />} />
           <Route path="master-data" element={<LegacySettings section="master-data" />} />
-          <Route path="master-data/edit" element={<MasterDataEdit />} />
+          <Route path="master-data/edit" element={<LegacySettings section="master-data/edit" />} />
           <Route path="approval" element={<Approval />} />
           <Route path="approval-chains" element={<LegacySettings section="approval-chains" />} />
           <Route path="health-config" element={<LegacySettings section="health-config" />} />
@@ -132,9 +130,9 @@ export default function App() {
           <Route path="assistant" element={<Assistant />} />
           <Route path="bim" element={<BimLibrary />} />
           <Route path="bim/:uploadId" element={<Suspense fallback={<div className="empty">{t('app.loading_3d')}</div>}><BimViewer /></Suspense>} />
-          <Route path="settings" element={<Settings />} />
+          <Route path="settings/*" element={<Settings />} />
           <Route path="ai-config" element={<LegacySettings section="ai-config" />} />
-          <Route path="audit" element={<AuditLog />} />
+          <Route path="audit" element={<LegacySettings section="audit" />} />
           <Route path="otd" element={<OTDPage />} />
         </Route>
 

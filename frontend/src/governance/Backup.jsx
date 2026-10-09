@@ -5,11 +5,12 @@ import { request } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/Confirm.jsx';
 import { t, th, useLang } from '../i18n/index.js';
+import { formatApiDate, formatApiNumber } from '../utils/datetime.js';
 
 const api = request;
 
-const fmtSize = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round((b || 0) / 1024)} KB`);
-const fmtTime = (s) => { try { return new Date(s).toLocaleString('vi-VN'); } catch { return s || '—'; } };
+const fmtSize = (b) => (b >= 1048576 ? `${formatApiNumber(b / 1048576, { maximumFractionDigits: 1 })} MB` : `${formatApiNumber(Math.round((b || 0) / 1024))} KB`);
+const fmtTime = (value) => formatApiDate(value);
 
 export default function Backup() {
   useLang(); // re-render table headers on VI/EN toggle
@@ -33,7 +34,7 @@ export default function Backup() {
     setBusy(true);
     try {
       const r = await api('/admin/backups/run', { method: 'POST' });
-      toast.success(`Đã sao lưu ${r.file} (${fmtSize(r.size)})`);
+      toast.success(t('settings.backup_done', { file: r.file, size: fmtSize(r.size) }));
       load();
     } catch (e) { toast.error(t('bk.err_run2') + e.message); } finally { setBusy(false); }
   }
@@ -54,7 +55,7 @@ export default function Backup() {
         <div className="kpi-card on-track">
           <div className="label">{t('bk.lbl_last')}</div>
           <div className="value" style={{ fontSize: 18 }}>{info?.last_run ? fmtTime(info.last_run.at) : '—'}</div>
-          <div className="sub">{info?.last_run?.error ? `Lỗi: ${info.last_run.error}` : 'pg_dump custom-format'}</div>
+          <div className="sub">{info?.last_run?.error ? t('settings.backup_failed') : t('settings.backup_status')}</div>
         </div>
         <div className="kpi-card">
           <div className="label">{t('bk.lbl_next')}</div>
@@ -68,8 +69,8 @@ export default function Backup() {
         </div>
         <div className="kpi-card">
           <div className="label">{t('bk.lbl_dir')}</div>
-          <div className="value" style={{ fontSize: 13, wordBreak: 'break-all' }}>{info?.dir || '—'}</div>
-          <div className="sub">{t('bk.dir_hint')}</div>
+          <div className="value" style={{ fontSize: 13 }}>{t('settings.backup_storage')}</div>
+          <div className="sub"><details><summary>{t('settings.technical_details')}</summary><code>{info?.dir || '—'}</code><p>{t('bk.dir_hint')}</p></details></div>
         </div>
       </div>
       <div className="section">

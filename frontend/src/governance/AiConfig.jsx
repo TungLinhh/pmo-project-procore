@@ -79,8 +79,8 @@ export default function AiConfig() {
   async function testConn(purpose) {
     setBusy(true);
     try {
-      const r = await request('/ai/test', { method: 'POST', body: { purpose } });
-      toast.success(`OK: ${r.provider}/${r.model}`);
+      await request('/ai/test', { method: 'POST', body: { purpose } });
+      toast.success(t('settings.ai_test_ok'));
     } catch (e) { toast.error(t('aic.err_test') + e.message); } finally { setBusy(false); }
   }
 
@@ -92,7 +92,7 @@ export default function AiConfig() {
   }
 
   if (loadError) return <LoadFailure title={t('aic.h1')} error={loadError} retry={load} />;
-  if (loading && !configs.length) return <div><h1>{t('aic.h1')}</h1><div role="status">{t('opsui.loading')}</div></div>;
+  if (loading && !configs.length) return <div role="status">{t('opsui.loading')}</div>;
   return (
     <div>
       <div className="page-header">
@@ -103,7 +103,17 @@ export default function AiConfig() {
         </div>
       </div>
 
-      {freeOnly&&preferred.length>0&&<section className="section" data-testid="preferred-model-order"><h2>{t('ux.preferred_models')}</h2><p style={{overflowWrap:'anywhere'}}>{preferred.join(' → ')}</p><p className="meta">{t('ux.preferred_note')}</p></section>}
+      <section className="section" data-testid="preferred-model-order">
+        <h2>{t('settings.ai_fallback_title')}</h2>
+        <p className="meta">{t('settings.ai_fallback_desc')}</p>
+        {freeOnly && preferred.length > 0 && <ol className="settings-free-model-order">
+          {preferred.map((model, index) => <li key={model}><span>{t('settings.free_model_rank', { n: index + 1 })}</span><details><summary>{t('settings.technical_details')}</summary><code>{model}</code></details></li>)}
+        </ol>}
+        <div className="settings-ai-actions">
+          <button className="btn btn-secondary" onClick={() => testConn('chat')} disabled={busy || loading || !!loadError}>{t('settings.ai_test_assistant')}</button>
+          <button className="btn btn-secondary" onClick={() => testConn('embed')} disabled={busy || loading || !!loadError}>{t('settings.ai_test_search')}</button>
+        </div>
+      </section>
       <section className="section" data-testid="ai-credential-form">
         <h2>{t('ux.key_title')}</h2><p className="meta">{t('ux.key_private')}</p>
         <p data-testid="credential-status">{t('ux.key_status')}: {credential?.configured?t(`ux.key_source.${credential.source}`):t('aic.missing')}</p>
@@ -119,13 +129,10 @@ export default function AiConfig() {
 
       {loading && <div className="operation-state" role="status">{t('opsui.loading')}</div>}
       {loadError && <div className="operation-state" role="alert">{t('opsui.load_failed')}: {loadError} <button className="btn-text" onClick={load}>{t('opsui.retry')}</button></div>}
-      <div className="section">
-        <div className="section-title"><span>{t(freeOnly?'ux.additional_routes':'aic.sec_routing')}</span>
-          <span>
-            <button className="btn btn-secondary" onClick={() => testConn('chat')} disabled={busy || loading || !!loadError}>{t('aic.test_chat')}</button>{' '}
-            <button className="btn btn-secondary" onClick={() => testConn('embed')} disabled={busy || loading || !!loadError}>{t('aic.test_embed')}</button>
-          </span>
-        </div>
+      <details className="section settings-ai-technical">
+        <summary className="section-title">{t('ux.additional_routes')}</summary>
+        <p className="meta">{t('ux.preferred_models')}</p>
+        <div>
         <div className="data-table"><div className="data-table-body"><table>
           <thead><tr><th>{th("Mục đích")}</th><th>{th("Nhà cung cấp")}</th><th>{th("Mô hình")}</th><th>{th("Biến môi trường chứa key")}</th><th>{th("Đã có key")}</th><th>{th("Ưu tiên")}</th><th>{th("Bật")}</th><th></th></tr></thead>
           <tbody>
@@ -170,16 +177,20 @@ export default function AiConfig() {
           <button className="btn btn-secondary" onClick={() => save(configs.map(({ id: _id, ...rest }) => rest))} disabled={busy || loading || !!loadError}>{t('aic.btn_save_cap')}</button>
         </div>
       </div>
+      </details>
 
       {catalogError && <div className="operation-state" role="alert">{t('opsui.catalog_failed')}</div>}
       <div className="section">
-        <div className="section-title"><span>{t('opsui.index')}</span><button className="btn btn-secondary" onClick={backfill} disabled={busy || loading || !!loadError}>{t('opsui.backfill')}</button></div>
+        <div className="section-title"><span>{t('settings.index_title')}</span><button className="btn btn-secondary" onClick={backfill} disabled={busy || loading || !!loadError}>{t('opsui.backfill')}</button></div>
         <div style={{ padding: 14 }}>
           {!indexRows.length && <p className="meta">{t('opsui.index_stale')}</p>}
-          {indexRows.map(row => <p key={row.embed_model} className="meta"><code>{row.embed_model}</code> · {row.running ? t('opsui.index_running', { done: row.embedded_rows, total: row.total_rows }) : t(row.stale ? 'opsui.index_stale' : 'opsui.index_ready')}</p>)}
+          {indexRows.map((row) => <div key={row.embed_model} className="settings-index-row"><p className="meta">{row.running ? t('settings.index_progress', { done: row.embedded_rows, total: row.total_rows }) : t(row.stale ? 'opsui.index_stale' : 'opsui.index_ready')}</p>
+            <details><summary>{t('settings.technical_details')}</summary><code>{row.embed_model}</code></details>
+          </div>)}
         </div>
       </div>
-      <div className="section">
+      <details className="section settings-ai-technical">
+        <summary className="section-title">{t('settings.ai_usage_details')}</summary>
         <div className="section-title"><span>{t('aic.lbl_spend_month')}</span>
           <span style={{ fontSize: 12 }}>${Number(usage.spent_usd || 0).toFixed(4)} / ${usage.cap_usd}</span></div>
         <div className="data-table"><div className="data-table-body"><table>
@@ -193,7 +204,7 @@ export default function AiConfig() {
             ))}
           </tbody>
         </table></div></div>
-      </div>
+      </details>
     </div>
   );
 }

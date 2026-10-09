@@ -2,9 +2,8 @@
 // trụ cột (SRS 3.1). Backend requireRole admin/ceo/pmo + audit. scope=project
 // override riêng từng dự án; scope=tenant làm default cho mọi project.
 import { useEffect, useState } from 'react';
-import { projects as api } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
-import ProjectPicker from '../components/ProjectPicker.jsx';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { t, th, useLang } from '../i18n/index.js';
 
 function dirHint() {
@@ -20,20 +19,12 @@ function scopeLabel() {
 
 export default function HealthConfig() {
   useLang(); // re-render table headers on VI/EN toggle
-  const [projectId, setProjectId] = useState(null);
+  const [projectId] = useProjectSelection();
   const [scope, setScope] = useState('project');
   const [rows, setRows] = useState([]);
   const [gates, setGates] = useState([]);
   const [gateScope, setGateScope] = useState('project');
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    api.list().then((list) => {
-      const arr = Array.isArray(list) ? list : [];
-      const demo = arr.find((p) => p.code === 'BTE-WP4-HBC') || arr[0];
-      if (demo) setProjectId(demo.id);
-    }).catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (!projectId) return;
@@ -97,8 +88,6 @@ export default function HealthConfig() {
         </div>
       </div>
       <div className="filter-bar">
-        <label>{t('hc.lbl_project')}</label>
-        <ProjectPicker value={projectId} onChange={setProjectId} allowAll={false} />
         <label>{t('hc.lbl_scope')}<select value={scope} onChange={(e) => setScope(e.target.value)} style={{ marginLeft: 6 }}>
             <option value="project">{t('hc.scope_project')}</option>
             <option value="tenant">{t('hc.scope_tenant')}</option>

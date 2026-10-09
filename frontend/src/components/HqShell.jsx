@@ -13,6 +13,7 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import DatabaseReadinessNotice from './DatabaseReadinessNotice.jsx';
 import { formatApiTime } from '../utils/datetime.js';
 import WorkspaceTabs from './WorkspaceTabs.jsx';
+import { settingsPageForPath } from '../governance/settings-pages.js';
 
 const WORKSPACES = [
   { id: 'control', to: '/hq', labelKey: 'nav.control_center', icon: ICON.dashboard, routes: ['/hq'] },
@@ -42,19 +43,8 @@ const WORKSPACES = [
     { to: '/hq/bim', labelKey: 'nav.bim', flag: 'bim-library' },
     { to: '/hq/otd', labelKey: 'workspace.otd' },
   ] },
-  { id: 'settings', to: '/hq/settings', labelKey: 'ux.settings', icon: ICON.settings, pinned: true, routes: ['/hq/settings', '/hq/notifications', '/hq/audit', '/hq/ai-config', '/hq/health-config', '/hq/approval-chains', '/hq/master-data', '/hq/security', '/hq/data-security', '/hq/ops', '/hq/backups'], tabs: [
-    { to: '/hq/settings', labelKey: 'ux.settings' },
-    { to: '/hq/ai-config', labelKey: 'nav.ai_config', hidden: 'ai-config' },
-    { to: '/hq/health-config', labelKey: 'nav.health_config', hidden: 'health-config' },
-    { to: '/hq/approval-chains', labelKey: 'nav.approval_chains', hidden: 'approval-chains' },
-    { to: '/hq/master-data', labelKey: 'nav.master_data', hidden: 'master-data' },
-    { to: '/hq/notifications', labelKey: 'nav.notifications', hidden: 'notifications' },
-    { to: '/hq/audit', labelKey: 'nav.audit', hidden: 'audit', flag: 'audit-export' },
-    { to: '/hq/security', labelKey: 'nav.security' },
-    { to: '/hq/data-security', labelKey: 'nav.data_security', hidden: 'data-security' },
-    { to: '/hq/ops', labelKey: 'nav.ops', hidden: 'ops' },
-    { to: '/hq/backups', labelKey: 'nav.backups', hidden: 'backups' },
-  ] },
+  { id: 'settings', to: '/hq/settings/ai-models', labelKey: 'ux.settings', icon: ICON.settings, pinned: true,
+    routes: ['/hq/settings', '/hq/notifications', '/hq/audit', '/hq/ai-config', '/hq/health-config', '/hq/approval-chains', '/hq/master-data', '/hq/security', '/hq/data-security', '/hq/ops', '/hq/backups'] },
 ];
 
 const pathMatches = (path, route) => route === '/hq'
@@ -171,6 +161,7 @@ export default function HqShell() {
   });
   const activeWorkspace = workspaceForPath(location.pathname);
   const activeTab = tabForPath(activeWorkspace, location.pathname);
+  const activeSettingsPage = activeWorkspace?.id === 'settings' ? settingsPageForPath(location.pathname) : null;
   useEffect(() => {
     if (activeWorkspace && activeTab) rememberTab(activeWorkspace.id, activeTab.to);
     // rememberTab is stable in behavior and intentionally omitted to avoid a write loop.
@@ -312,9 +303,10 @@ export default function HqShell() {
       <div className="shell-main">
         <div className="shell-header">
           <nav className="workspace-heading" aria-label={t('workspace.breadcrumb')} data-testid="workspace-breadcrumb">
-            {!activeTab && <><span>{t('nav.projects')}</span><ICON.chevron size={13} /></>}
+            {!activeTab && !activeSettingsPage && <><span>{t('nav.projects')}</span><ICON.chevron size={13} /></>}
             <span>{activeWorkspace ? t(activeWorkspace.labelKey) : t('shell.title')}</span>
             {activeTab && <><ICON.chevron size={13} /><span aria-current="page">{t(activeTab.labelKey)}</span></>}
+            {!activeTab && activeSettingsPage && <><ICON.chevron size={13} /><span aria-current="page">{t(activeSettingsPage.labelKey)}</span></>}
           </nav>
           <div className="workspace-project"><ProjectPicker value={projectId} onChange={setProjectId} allowAll={location.pathname === '/hq/assistant'} placeholder={t('opsui.project_context')} /></div>
           <div className="shell-header-right">{isDemo&&<span data-testid="demo-badge" className="badge" title="DEMO/SYNTHETIC">{t('demo.data_badge')}</span>}

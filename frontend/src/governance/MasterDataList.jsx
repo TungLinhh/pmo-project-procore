@@ -3,14 +3,14 @@ import { useEffect, useState } from 'react';
 import { t, useLang } from '../i18n/index.js';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { ICON } from '../icons.jsx';
-import { projects, masterData, businessProcess, preferDemoProject } from '../api/index.js';
+import { projects, masterData, businessProcess } from '../api/index.js';
 import { toast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/Confirm.jsx';
 import HolidaysPanel from '../components/HolidaysPanel.jsx';
 import { visibleColumns, cellValue } from './master-data-columns.js';
 import { usePagination } from '../hooks/usePagination.js';
 import TablePagination from '../components/TablePagination.jsx';
-import ProjectPicker from '../components/ProjectPicker.jsx';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 
 // Must mirror the keys of TABLES in backend/src/routes/master-data.js.
 const CREATEABLE = ['vendors', 'workers', 'teams', 'subcontractors', 'suppliers', 'business-processes', 'departments'];
@@ -44,7 +44,7 @@ export default function MasterDataList() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
-  const [kpiProject, setKpiProject] = useState(null);
+  const [kpiProject] = useProjectSelection();
   // P3-14: business-process detail wiring — the GET /api/business-process/:code
   // route (process + steps) had no UI. Clicking a business-processes row
   // expands its steps inline.
@@ -86,10 +86,6 @@ export default function MasterDataList() {
     } catch (e) { toast.error(`${t('md.err_process')}: ${e.message}`); }
     finally { setBpLoading(false); }
   }
-
-  useEffect(() => {
-    projects.list().then(list => { if (!kpiProject) setKpiProject(preferDemoProject(list)); }).catch(() => {});
-  }, []);
 
   useEffect(() => {
     masterData.teams()
@@ -138,15 +134,13 @@ export default function MasterDataList() {
           <div className="meta">{t('md.meta')}</div>
         </div>
         <div className="page-header-right">
-          {resource === 'kpi-targets' && (
-            <ProjectPicker value={kpiProject} onChange={setKpiProject} placeholder={t('md.pick_project')} />
-          )}
+          {resource === 'kpi-targets' && <span className="metric-label">{t('settings.uses_selected_project')}</span>}
           {/* Only offer "Thêm mới" where POST /api/master-data/:resource exists.
               `projects` and `kpi-targets` are readable here but created elsewhere
               (POST /api/projects, and the per-project KPI endpoint), so the button
               used to post to a non-existent path and always 404. */}
           {CREATEABLE.includes(resource) && (
-            <button className="btn" onClick={() => nav(`/hq/master-data/edit?r=${resource}`)}>
+            <button className="btn" onClick={() => nav(`/hq/settings/catalogs/edit?r=${resource}${kpiProject ? `&project=${kpiProject}` : ''}`)}>
               <ICON.plus size={13} />{t('md.add_new')}
             </button>
           )}
@@ -171,7 +165,11 @@ export default function MasterDataList() {
             <button
               key={r.key}
               className={active ? 'btn' : 'btn btn-secondary'}
-              onClick={() => setParams({ r: r.key })}
+              onClick={() => setParams((previous) => {
+                const next = new URLSearchParams(previous);
+                next.set('r', r.key);
+                return next;
+              })}
               style={{ fontSize: 12, padding: '5px 10px' }}
             >
               <Icon size={12} />{r.label()}

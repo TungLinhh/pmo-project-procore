@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "writesOnLoad": [],
+  "pages": [
+    "work-calendar",
+    "productivity",
+    "approval-rules",
+    "users",
+    "catalogs",
+    "notifications",
+    "audit",
+    "system",
+    "system/security",
+    "system/backups",
+    "system/operations",
+    "system/privacy"
+  ],
+  "apiFailures": [],
+  "pageErrors": [],
+  "mobileOverflow": false
+}

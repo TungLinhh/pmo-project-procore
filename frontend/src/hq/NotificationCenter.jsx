@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ICON } from '../icons.jsx';
 import { notifications } from '../api/index.js';
 import { relativeTimeVi } from '../utils/datetime.js';
-import { t } from '../i18n/index.js';
+import { t, useLang } from '../i18n/index.js';
 import { toast } from '../components/Toast.jsx';
 
 function navFor(n) {
@@ -15,6 +15,7 @@ function navFor(n) {
 }
 
 export default function NotificationCenter() {
+  useLang();
   const [data, setData] = useState({ items: [], counts: { total: 0, unread: 0, critical: 0, warning: 0 }, failed: false });
   const [filter, setFilter] = useState('all');
   const nav = useNavigate();
@@ -131,12 +132,12 @@ export default function NotificationCenter() {
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                     <div style={{ fontWeight: n.read_at ? 400 : 600, fontSize: 13 }}>{n.title}</div>
-                    {!n.read_at && <span style={{ fontSize: 10, fontWeight: 600, color: isCrit ? 'var(--c-critical)' : isWarn ? 'var(--c-watch)' : 'var(--c-primary)' }}>NEW</span>}
+                    {!n.read_at && <span style={{ fontSize: 10, fontWeight: 600, color: isCrit ? 'var(--c-critical)' : isWarn ? 'var(--c-watch)' : 'var(--c-primary)' }}>{t('settings.notification_new')}</span>}
                   </div>
                   {n.body && <div style={{ color: 'var(--c-text-2)', fontSize: 12.5 }}>{n.body}</div>}
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11 }}>
                     <span style={{ color: 'var(--c-text-3)' }}>{relativeTimeVi(n.created_at)}</span>
-                    <code style={{ color: 'var(--c-text-3)' }}>{n.resource_type}{n.resource_id ? `:${n.resource_id}` : ''}</code>
+                    <details><summary>{t('settings.notification_source')}</summary><code style={{ color: 'var(--c-text-3)' }}>{n.resource_type}{n.resource_id ? `:${n.resource_id}` : ''}</code></details>
                   </div>
                 </div>
               </button>

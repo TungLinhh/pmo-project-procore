@@ -16,20 +16,17 @@ export default function ChainConfig() {
   const confirm = useConfirm();
   const [chains, setChains] = useState([]);
   const [departments, setDepartments] = useState([]);
-  const [users, setUsers] = useState([]);
   const [form, setForm] = useState({ department_id: '', resource_type: 'shop_drawing', levels: [{ level: 1, role: 'PM', label: '' }] });
   const [busy, setBusy] = useState(false);
 
   async function load() {
     try {
-      const [c, d, u] = await Promise.all([
+      const [c, d] = await Promise.all([
         api('/approval-chains'),
         api('/master-data/departments'),
-        api('/admin/users').catch(() => []),
       ]);
       setChains(Array.isArray(c) ? c : []);
       setDepartments(Array.isArray(d) ? d : []);
-      setUsers(Array.isArray(u) ? u : []);
     } catch (e) { toast.error(t('cc.err_load') + e.message); }
   }
   useEffect(() => { load(); }, []);
@@ -67,16 +64,6 @@ export default function ChainConfig() {
     if (!ok) return;
     try { await api('/approval-chains/' + id, { method: 'DELETE' }); toast.success(t('cc.toast_deleted')); load(); }
     catch (e) { toast.error(t('cc.err_generic') + e.message); }
-  }
-
-  async function setUserDept(userId, departmentId) {
-    try {
-      await api('/admin/users/' + userId, {
-        method: 'PATCH',
-        body: JSON.stringify({ department_id: departmentId ? Number(departmentId) : null }),
-      });
-      setUsers(us => us.map(u => (u.id === userId ? { ...u, department_id: departmentId ? Number(departmentId) : null } : u)));
-    } catch (e) { toast.error(t('cc.err_generic') + e.message); }
   }
 
   // Department tree (Wave D2): depth from parent_id map, cycle-guarded locally.
@@ -189,28 +176,6 @@ export default function ChainConfig() {
         )}
       </div>
 
-      <div className="card" style={{ padding: 16 }}>
-        <h2 style={{ fontSize: 13, margin: '0 0 10px' }}>{t('cc.sec_assign')}</h2>
-        {users.length === 0 ? <div className="empty">{t('cc.admin_only')}</div> : (
-          <table>
-            <thead><tr><th>{th("Người dùng")}</th><th>{th("Vai trò")}</th><th>{th("Bộ phận")}</th></tr></thead>
-            <tbody>
-              {users.map(u => (
-                <tr key={u.id}>
-                  <td>{u.name || u.email}<div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{u.email}</div></td>
-                  <td><code>{u.is_ceo ? 'CEO' : u.role}</code></td>
-                  <td>
-                    <select value={u.department_id || ''} onChange={e => setUserDept(u.id, e.target.value)}>
-                      <option value="">—</option>
-                      {departments.map(d => <option key={d.id} value={d.id}>{d.code}</option>)}
-                    </select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
     </div>
   );
 }
