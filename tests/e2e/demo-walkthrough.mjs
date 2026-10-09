@@ -3,7 +3,7 @@
 // Run: BASE_URL=http://localhost:3000 BTE_DATA_DIR=... node tests/e2e/demo-walkthrough.mjs
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { apiBase, psqlQuery } from '../tools/env.mjs';
@@ -19,6 +19,7 @@ execSync(`python3 << 'PYEOF'
 # -*- coding: utf-8 -*-
 import zipfile
 D = ${JSON.stringify(BTE)}
+# T59: zip input tạm (/tmp) legit — chỉ ẢNH bằng chứng mới bắt buộc vào artifacts.
 z = zipfile.ZipFile('/tmp/demo-walk.zip', 'w', zipfile.ZIP_DEFLATED)
 z.write(D + '/TIẾN ĐỘ SHOP/Shop KID.xlsx', 'PK/TIẾN ĐỘ SHOP/Shop KID.xlsx')
 z.write(D + '/TIẾN ĐỘ THI CÔNG/TĐ KID.xlsx', 'PK/TIẾN ĐỘ THI CÔNG/TĐ KID.xlsx')
@@ -40,7 +41,9 @@ const reqFailed = [];
 page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 160)); });
 page.on('pageerror', e => pageErrors.push(e.message.slice(0, 160)));
 page.on('requestfailed', r => { const u = r.url(); if (u.startsWith(BASE) || u.startsWith('/')) reqFailed.push(u.slice(0, 120)); });
-const shot = (n) => page.screenshot({ path: `/tmp/demo-${n}.png` }).catch(() => {});
+// T59: ảnh vào artifacts (xem + review được), không /tmp.
+mkdirSync('artifacts/demo-walkthrough', { recursive: true });
+const shot = (n) => page.screenshot({ path: `artifacts/demo-walkthrough/${n}.png` }).catch(() => {});
 
 try {
   // 1. login via UI
@@ -109,7 +112,8 @@ try {
       await page.waitForTimeout(3000);
       const after = await page.content();
       ok(/CONFIGURED/.test(after), 'confirm→configure works via UI (row now CONFIGURED)');
-      const commitBtn = page.locator('button', { hasText: 'Commit' }).first();
+      // Nút commit song ngữ (VI 'Ghi vào' / EN 'Commit') — bám một thứ là đỏ oan.
+      const commitBtn = page.getByRole('button', { name: /Commit|Ghi vào/ }).first();
       if (await commitBtn.count()) {
         await commitBtn.click();
         try {
@@ -118,9 +122,9 @@ try {
         } catch {
           ok(false, 'commit works via UI (no SUCCESS/PARTIAL badge appeared)');
         }
-      } else ok(true, 'commit button state (skipped)');
-    } else ok(true, 'no project select (skipped)');
-  } else ok(true, 'no Confirm buttons (all configured/skipped)');
+      } else ok(false, 'commit button missing after CONFIGURED (required step)');
+    } else ok(false, 'no project select in confirm form (required step)');
+  } else ok(false, 'no Confirm buttons for staged file (required step)');
 
   // 4. every demo tab: load, errors, NaN/blank scan
   const tabs = [
@@ -153,7 +157,15 @@ try {
 
   // 5. selection persistence: a control-center pillar card keeps ?project?
   // + progress row opens the extracted-data drill-down (not a fake issue)
-  await page.goto(BASE + '/hq/progress?project=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  // T59: seed mandatory controls — drill cần ít nhất 1 dòng schedule thật.
+  const seedToken = (await (await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }) })).json()).token;
+  const seedCode = `XWALK-${Date.now()}`;
+  const seedPid = (await (await fetch(BASE + '/api/projects', { method: 'POST', headers: { Authorization: `Bearer ${seedToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: seedCode }) })).json()).id;
+  psqlQuery(`INSERT INTO zones (project_id, code, name_en) VALUES (${seedPid}, 'XW', 'Walk');`);
+  const seedZone = Number(psqlQuery(`SELECT id FROM zones WHERE project_id=${seedPid} AND code='XW';`).split('\n')[0]);
+  psqlQuery(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, level_roman, level_arabic, sublevel, ordinal, name_vi, plan_start_date, plan_end_date, progress_pct, status) VALUES (${seedPid}, ${seedZone}, 'XW', 'I', 1, 0, 1, 'Walkthrough drill seed', '2028-01-05', '2028-06-30', 0.5, 'IN_PROGRESS');`);
+  try {
+  await page.goto(BASE + `/hq/progress?project=${seedPid}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForTimeout(4000);
   // Select the interactive activity row, independent of auxiliary table order.
   await page.locator('table tbody tr[style*="cursor: pointer"]').first().click();
@@ -161,20 +173,24 @@ try {
     await page.waitForSelector('.modal-backdrop', { timeout: 8000, state: 'visible' });
     const box = await page.locator('.modal-backdrop .modal').boundingBox();
     ok(box && box.y < 600, 'progress drill-down modal opens on screen');
-    await page.screenshot({ path: '/tmp/demo-drill.png' }).catch(() => {});
+    await page.screenshot({ path: 'artifacts/demo-walkthrough/drill.png' }).catch(() => {});
     await page.keyboard.press('Escape').catch(() => {});
     await page.locator('.modal-backdrop').click({ position: { x: 10, y: 10 }, timeout: 5000 }).catch(() => {});
   } catch {
     ok(false, 'progress drill-down modal opens on screen');
   }
-  await page.goto(BASE + '/hq', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  } finally {
+    psqlQuery(`DELETE FROM construction_schedule_items WHERE project_id=${seedPid}; DELETE FROM zones WHERE project_id=${seedPid}; DELETE FROM projects WHERE id=${seedPid};`);
+  }
+  // Dashboard cần project để hiện pillar cards — dùng project 1 (seed luôn có).
+  await page.goto(BASE + '/hq?project=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForTimeout(3000);
-  const pillar = page.locator('text=View Details →').first();
+  const pillar = page.locator('[data-testid="pillar-card"] a').first();
   if (await pillar.count()) {
     await pillar.click();
     await page.waitForTimeout(2500);
     ok(/[?&]project=\d+/.test(page.url()), 'pillar navigation keeps ?project=', page.url());
-  } else ok(true, 'no pillar links (skipped)');
+  } else ok(false, 'no pillar card links on dashboard (required step)');
 } catch (e) {
   ok(false, 'walkthrough threw: ' + e.message.slice(0, 200));
 }
