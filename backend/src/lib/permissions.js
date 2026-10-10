@@ -10,10 +10,15 @@
 //
 // PHẠM VI: ma trận phủ 16 module nghiệp vụ. Các hệ thống ngoài danh sách này
 // (`bim`, `jobs`, `erp`, `ai`, `admin`, `sso`, `manpower-plan`, `kpi-targets`) KHÔNG
-// đi qua `canAccess()` — chúng chỉ chốt bằng `requireRole(...)` ở route. Đo 2026-09-28
-// bằng `scripts/list-unmatrixed-writes.mjs`: 117 route ghi không gọi `requirePermission`,
-// trong đó 28 mở cho `ceo` mà ma trận chỉ cho CEO ghi ở `directive`/`approval`/`control`.
-// Xem `docs/DATA_DECISIONS_REQUIRED.md` mục 16 — cần người ký, tôi không tự quyết.
+// đi qua `canAccess()` — chúng chốt bằng `requireRole(...)` ở route hoặc
+// `router.use`. Đo 2026-09-28: 117 route ghi không gọi `requirePermission` trong
+// block (định nghĩa hẹp, mù với `router.use`). Đo lại 2026-10-11 bằng script đã
+// sửa (nhận diện cả gate cấp `router.use`): chỉ còn 9 route thật sự không có
+// gate nào — tất cả đều là luồng public theo thiết kế (`auth/login|mfa|refresh|
+// logout`, `sso/start|callback`, `stream/ticket` tự kiểm header trong handler).
+// Kết luận solo 2026-10-11 (mục 16, phương án A): giữ nguyên hành vi, ghi rõ
+// phạm vi ở đây thay vì đưa dần vào ma trận (rủi ro hồi quy cao, lợi ích thấp
+// khi đội chỉ một người). Xem `docs/DATA_DECISIONS_REQUIRED.md` mục 16.
 import { getDb } from '../db/index.js';
 
 export const PERMISSION_MATRIX = {

@@ -121,11 +121,14 @@ export default function MasterDataEdit() {
     } catch (e) {
       // Server kèm `allowed_status` khi trạng thái sai — hiện luôn giá trị hợp
       // lệ thay vì chỉ báo "giá trị không hợp lệ" khiến người dùng không biết
-      // phải chọn cái gì.
+      // phải chọn cái gì. 409 khi tạo mới hầu hết là trùng mã (unique một phần
+      // theo quyết định solo 2026-10-11, mục 12) — nói thẳng cách gỡ.
       const allowed = e.response?.allowed_status;
       toast.error(allowed
         ? `${e.message} — ${allowed.join(' · ')}`
-        : `${t('md.save_failed')}: ${e.message}`);
+        : e.status === 409
+          ? `${t('md.code_exists')}`
+          : `${t('md.save_failed')}: ${e.message}`);
     } finally { setBusy(false); }
   }
 

@@ -15,6 +15,35 @@
 //
 // Counts ({ ok, errors }) are unchanged — callers (wizard commit, upload
 // route) keep reading result.ok / result.errors exactly as before.
+//
+// Duplicate business keys inside ONE file are NOT errors: the row still lands
+// (last-wins, so re-uploading a fixed file repairs the data), but the fact is
+// recorded loudly instead of silently overwriting. Solo-owner decision
+// 2026-10-11 (DATA_DECISIONS_REQUIRED mục 1, phương án B′): every parser that
+// upserts by key must call trackDuplicate() with the same key components it
+// upserts on. Surfaced as report.duplicate_rows (count) + report.warnings[]
+// (same shape as failure entries, plus `kind: 'duplicate-key'`). Warnings never
+// change the upload status — statusFromCounts only reads ok/errors.
+
+export function trackDuplicate(report, key, { sheet = null, row = null, ref = null } = {}) {
+  report._dupSeen = report._dupSeen || new Set();
+  const k = String(key);
+  if (report._dupSeen.has(k)) {
+    report.duplicate_rows = (report.duplicate_rows || 0) + 1;
+    report.warnings = report.warnings || [];
+    report.warnings.push({
+      kind: 'duplicate-key',
+      sheet,
+      row,
+      field: null,
+      message: `Dòng lặp khoá nghiệp vụ trong file (giữ dòng sau, đã ghi đè): ${k}`,
+      ref,
+    });
+    return true;
+  }
+  report._dupSeen.add(k);
+  return false;
+}
 
 export function fieldFromDbError(message) {
   const m = String(message || '');

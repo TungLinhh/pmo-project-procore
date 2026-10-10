@@ -2455,3 +2455,23 @@ mục 12 (ràng buộc unique cho `code` của danh mục), **mục 13 (ngày l�
 `schedule-links` không — `lib/permissions.js:129-132` nói không, `routes/schedule-links.js:59,113,141`
 nói có), **mục 16** (ma trận quyền chỉ phủ 16/25 module; 117 route ghi không qua ma trận).
 UAT vẫn `SIGNED: false`. **Ưu tiên mục 13** — chặn UAT nếu UAT cần demo nén lịch.
+
+---
+
+# Đợt quyết định solo 2026-10-11 — chốt 16 mục DATA_DECISIONS_REQUIRED
+
+Chủ dự án làm solo, không cần chữ ký. Chi tiết từng mục xem
+`docs/DATA_DECISIONS_REQUIRED.md` ("QUYẾT ĐỊNH CỦA CHỦ DỰ ÁN").
+
+## Thay đổi code trong đợt này
+
+| Quyết định | Thay đổi | Kiểm chứng |
+|---|---|---|
+| Mục 1 (B′): trùng khoá trong file báo rõ, không ghi đè im lặng | `services/ingest/failures.js:trackDuplicate` + hook vào commit của `construction_schedule`, `shop_drawing`, `material_supply` (key dựng y hệt `conflictCols`); `warnings[]`/`duplicate_rows` trong report, không đổi `ok`/`errors`/status | `tests/e2e/solo-decisions.mjs` 20/20 PASS (T102) |
+| Mục 12 (C): unique một phần mã danh mục | Migration `9999bi_master_code_active_uq.sql` (rank 62) — 5 partial index `WHERE status='ACTIVE' AND code non-empty`; DB đã rà 0 trùng | cùng test §5–6 (409 rồi 201 sau khi ẩn) |
+| Mục 11 (C): message trùng mã thân thiện | `MasterDataEdit.jsx` hiện `md.code_exists` khi 409; thêm key VI/EN | frontend lint + build PASS |
+| Mục 16 (A): số liệu quyền trung thực | `scripts/list-unmatrixed-writes.mjs` nhận diện gate cấp `router.use` (cả file minified); `permissions.js` header cập nhật: 9 route không gate đều là login public | script chạy trực tiếp PASS |
+| Mục 9/16: ghi rõ phạm vi | `PRODUCT_TECHNICAL_DOCUMENTATION.md` (enum reserved), `USER_GUIDE_VI.md` (phụ lục A) | đọc lại |
+
+Các mục còn lại (2, 3, 4-defer, 5, 6, 7, 8, 10, 13-đã quyết, 14, 15, 17-đã quyết):
+giữ nguyên code, chỉ ghi quyết định vào tài liệu.

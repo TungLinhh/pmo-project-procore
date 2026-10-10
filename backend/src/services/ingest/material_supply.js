@@ -6,7 +6,7 @@
 // columns (1–4) + notes overflow. Header band located by text; parent rows
 // detected by code-shaped Reference (digits required — category labels skip).
 import { getDb } from '../../db/index.js';
-import { recordFailure } from './failures.js';
+import { recordFailure, trackDuplicate } from './failures.js';
 import { readSheet, readWorkbook, toText, toInt, toDate } from '../../lib/excel.js';
 import { findOrCreateZone } from './index.js';
 import { norm } from '../../lib/classify.js';
@@ -170,6 +170,11 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
   for (const sheet of parsed.sheets) {
     for (const [idx, row] of sheet.rows.entries()) {
       try {
+        // Quyết định solo 2026-10-11 (mục 1): trùng material_code trong cùng
+        // file vẫn ghi (dòng sau thắng), nhưng báo rõ trong report.
+        // Key dựng y hệt conflictCols của upsert bên dưới.
+        trackDuplicate(report, [projectId, zoneId, sheet.sheet, row.ref_code].join('|'),
+          { sheet: sheet.sheet, row: row.rowIndex ?? idx + 1, ref: row.ref_code });
         const delivered = row.batches.filter(b => b.actual != null).length;
         const progress = row.batches.length ? Math.round((delivered / row.batches.length) * 100) / 100 : null;
         const overflow = row.batches.slice(4).map(b =>
@@ -223,6 +228,7 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
       }
     }
   }
+  delete report._dupSeen;
   return report;
 }
 

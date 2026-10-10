@@ -25,7 +25,7 @@ npm workspaces (`backend`, `frontend`), ESM, Node 22+, Postgres 16 + pgvector. K
 - Chỉ `db.prepare()` mới đổi `?`→`$N`; client thô trong `withAudit` phải tự viết `$N`. Gọi hàm dùng `getDb()` **bên trong** transaction ⇒ connection thứ hai từ pool, đủ 10 request song song là chết pool (`sync-pool.mjs`).
 - Lỗi từng dòng trong transaction cần `db.savepoint()`: một câu hỏng là Postgres hỏng **cả** transaction, `try/catch` không cứu được.
 - `NUMERIC` về là **float** (`pg.types.setTypeParser(1700, parseFloat)`). `db.upsert()` sinh `ON CONFLICT … DO UPDATE` — **cần unique index có sẵn**, `setCols` rỗng = DO NOTHING.
-- Migration: `backend/drizzle/*.sql` + ledger `schema_migrations` (checksum). Drift hoặc comment `//` trong SQL = boot fail. **Không sửa file đã apply**, thêm file mới. Thứ tự là rank list trong `db/migrate.js:orderedMigrationFiles` (**49 mục, hiện tới `9999av_demo_date_rebase.sql`, rank 49**; 62 file SQL).
+- Migration: `backend/drizzle/*.sql` + ledger `schema_migrations` (checksum). Drift hoặc comment `//` trong SQL = boot fail. **Không sửa file đã apply**, thêm file mới. Thứ tự là rank list trong `db/migrate.js:orderedMigrationFiles` (**62 mục, hiện tới `9999bi_master_code_active_uq.sql`, rank 62**; 75 file SQL).
 - `backend/src/db/init.js` còn: seed tenant/user/dự án, đặt hash `admin123`, cấp lại `GRANT SELECT` cho `pmo_backup` (thêm bảng mới mà thiếu grant thì `pg_dump` hỏng), và resync sequence bằng `GREATEST(last_value, MAX(id), MAX(audit_log.resource_id))` — `setval(seq, MAX(id))` cuộn lùi và cấp lại id mà `audit_log` (cố ý không FK) vẫn trỏ tới.
 - Zone: `init.js` seed **19** zone, dữ liệu demo có **32** ⇒ file seed phải mang zone và **xoá zone của `init.js`** trước khi nạp, nếu không thành 51 zone trùng.
 

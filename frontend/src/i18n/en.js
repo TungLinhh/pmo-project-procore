@@ -996,6 +996,7 @@ export default {
   'md.not_found': 'This record was not found in the list (it may have been deleted).',
   'md.need_name': 'Enter at least a name or a code.',
   'md.save_failed': 'Save failed',
+  'md.code_exists': 'This code already exists in the unit (codes must be unique while active). Use another code or restore the hidden record.',
   'md.load_failed': 'Could not load the record: {reason}',
   'md.err_process': 'Could not load the process',
   'md.err_load': 'Could not load {r}',

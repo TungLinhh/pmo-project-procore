@@ -6,7 +6,7 @@
 // sub-columns resolved per pair, STT parsed into level fields.
 // Sheet selection skips known-empty placeholders (foxz/SheetN), not by name.
 import { getDb } from '../../db/index.js';
-import { recordFailure } from './failures.js';
+import { recordFailure, trackDuplicate } from './failures.js';
 import { readSheet, readWorkbook, toText, toInt, toFloat, toDate } from '../../lib/excel.js';
 import { findOrCreateZone } from './index.js';
 import { norm } from '../../lib/classify.js';
@@ -180,6 +180,13 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
         // Level ve default ''/0/0 (khong NULL) de key upsert 7 cot phan biet
         // duoc I.1 vs II.1 — NULL lam UNIQUE vo hieu (NULL khac NULL).
         const lvRoman = row.level_roman || '', lvArabic = row.level_arabic ?? 0, lvSub = row.sublevel ?? 0;
+        // Quyết định solo 2026-10-11 (mục 1): trùng khoá trong cùng file thì
+        // vẫn ghi (dòng sau thắng — file sửa ghi đè được), nhưng phải báo rõ
+        // trong report thay vì ghi đè im lặng. Key ở đây dựng y hệt
+        // conflictCols của upsert bên dưới.
+        trackDuplicate(report,
+          [projectId, zoneId, sheet.sheet, lvRoman, lvArabic, lvSub, row.ordinal].join('|'),
+          { sheet: sheet.sheet, row: row.rowIndex ?? idx + 1, ref: row.wbs_code || row.name_vi });
         // Không đưa `status` vào `setCols`.
         // `setCols` tường minh (tiền lệ: `shop_drawing.js:213`). `status` **không** nằm
         // trong danh sách: nó là cột vòng đời do ứng dụng và baseline quản lý, và
@@ -229,6 +236,7 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
       }
     }
   }
+  delete report._dupSeen;
   return report;
 }
 

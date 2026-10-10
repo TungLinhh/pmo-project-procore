@@ -260,7 +260,7 @@ frontend/
 | `master_status` | `ACTIVE, INACTIVE, CLOSED` | projects, contracts |
 | `notification_channel` | `in_app, email` | notifications |
 | `notification_status` | `pending, sent, delivered, failed` | notifications |
-| `user_role` | `admin, pm, pmo, site, technical, procurement, accounting, data_admin, editor, viewer` | users (CEO is `role=pmo` + `is_ceo=true`) |
+| `user_role` | `admin, pm, pmo, site, technical, procurement, accounting, data_admin, editor, viewer` | users (CEO is `role=pmo` + `is_ceo=true`). **Solo 2026-10-11**: `data_admin`/`editor`/`viewer` tồn tại trong enum nhưng **zero grants** (reserved, fail-closed qua default-deny của ma trận) — chỉ 7 vai trò + admin là vận hành. |
 
 ### 3.3 Schema migrations
 

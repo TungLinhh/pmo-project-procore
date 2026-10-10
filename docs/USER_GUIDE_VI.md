@@ -1763,6 +1763,12 @@ Màn hình này chỉ hiện dạng chữ `{đã dùng} / {trần}`, **không** 
 ⓘ Cột "Cấu hình điều khiển" và "Cấu hình duyệt" chỉ mở cho Quản trị, CEO, PMO (duyệt)
 và Quản trị, CEO (duyệt).
 
+ⓘ Phạm vi ma trận (quyết định solo 2026-10-11): bảng trên phủ 16 module nghiệp vụ
+trong `lib/permissions.js`. Các hệ thống còn lại (BIM, Jobs, ERP, AI, Admin/SSO,
+manpower-plan, kpi-targets) chốt bằng `requireRole(...)` ở route — hành vi tương
+đương, chỉ khác nơi khai báo. Route nào cũng có gate; 9 route không gate đều là
+luồng đăng nhập public theo thiết kế.
+
 ---
 
 # PHỤ LỤC B — Bảng trạng thái

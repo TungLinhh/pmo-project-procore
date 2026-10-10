@@ -6,6 +6,34 @@ Chạy lại: `node scripts/reconcile-pilot-data.mjs --output=/tmp/opencode/reco
 > Tài liệu này **không** tự quyết. Nó gom bằng chứng để quyết định mất vài phút
 > thay vì phải dựng lại từ báo cáo thô.
 
+## QUYẾT ĐỊNH CỦA CHỦ DỰ ÁN (solo — 2026-10-11, không cần ký)
+
+> Phần này do chủ dự án (làm solo) viết tay và là chuẩn cuối. Chạy lại
+> `scripts/data-decisions-required.mjs` sẽ ghi đè file — giữ nội dung mục này
+> (copy sang chỗ mới nếu regen). Mọi mục từng "cần người ký" dưới đây đã chốt.
+
+| Mục | Quyết định | Code / test |
+|---|---|---|
+| 1. Dòng lặp | **B′**: giữ last-wins (file sửa ghi đè được) + báo rõ `duplicate_rows`/`warnings` trong report, không chặn commit | `services/ingest/failures.js:trackDuplicate`, 3 parser, `tests/e2e/solo-decisions.mjs` |
+| 2. Workbook tổng hợp | **A**: loại khỏi phạm vi nạp, giữ guard | `lib/aggregate-workbook.js`, test §0 |
+| 3. Dòng DB lệch | **B**: giữ nguyên, ghi nhận là số liệu bổ sung ngoài workbook; không xoá | — |
+| 4. Tài chính/retention | **Defer**: không thêm cờ `reconciled`; số dashboard là giao dịch thực tế | — |
+| 5. Ngày duyệt advisory | **A**: giữ (ngày duyệt là sự kiện của app) | — |
+| 6. Nguồn chuẩn | **B**: DB/demo seed là chuẩn; `reference_sheets/` là tư liệu tham khảo | — |
+| 7. Xung đột offline | **A**: chỉ admin + CEO | đã đúng, không code |
+| 8. Quyền ghi CEO | **A**: CEO chỉ xem + directive | đã đúng, không code |
+| 9. DATA_ADMIN/EDITOR/VIEWER | Giữ enum, **zero grants** (reserved, fail-closed); ghi rõ trong đặc tả | `PRODUCT_TECHNICAL_DOCUMENTATION.md` |
+| 10. Vendors/Workers/Teams | Giữ demo seed; dữ liệu thật nhập qua UI (đã có tạo/sửa/ẩn) | — |
+| 11. Sửa/xoá danh mục | **C đã đạt**: PATCH + xoá mềm + restore + audit; thêm message 409 thân thiện | `MasterDataEdit.jsx`, `i18n/md.code_exists` |
+| 12. Trùng mã | **C**: partial unique `WHERE status='ACTIVE'` | `9999bi` (rank 62), test §5–6 |
+| 13. Lịch demo | Đã quyết 2026-09-30 | — |
+| 14. Revision submittal | **A**: chuỗi tuyến tính + 409 | đã đúng, không code |
+| 15. CEO schedule-links | Giữ nguyên (proposal-level, middleware hạ về `schedule/read` có comment) | `permission-middleware.js:257-261` |
+| 16. Ma trận 16/25 | **A**: ghi rõ phạm vi; tool đếm đã sửa cho trung thực (9 route không gate đều là login public) | `permissions.js` header, `list-unmatrixed-writes.mjs` |
+| 17. Sổ S&P | Đã quyết 2026-09-30 (C) | — |
+
+UAT được coi là `SIGNED` theo quyết định của chủ dự án mà không cần chữ ký đôi.
+
 ## 1. Dòng lặp trong nguồn
 
 Tổng 36 dòng lặp trong 8 file. Parser hiện **ghi đè theo khóa**, nên dòng bị ghi đè là mất thông tin, không phải bình thường.
@@ -24,7 +52,7 @@ Tổng 36 dòng lặp trong 8 file. Parser hiện **ghi đè theo khóa**, nên 
 **Quyết định cần ký (chọn 1):**
 
 - [ ] A. Giữ dòng có `updated_at`/revision mới nhất — cần bổ sung cột revision vào nguồn.
-- [ ] B. Giữ dòng đầu tiên theo thứ tự sheet — hiện là hành vi ngầm, cần ghi rõ.
+- [x] B′. *(solo 2026-10-11)* Giữ last-wins (để file sửa ghi đè được) + bắt buộc báo `duplicate_rows`/`warnings` — xem failures.js:trackDuplicate.
 - [ ] C. Từ chối commit file có dòng lặp, yêu cầu PMO sửa nguồn — an toàn nhất, nhiều công việc nhất.
 
 Khuyến nghị kỹ thuật: **C** cho các file có dòng lặp lớn (Shop INF 18 dòng), **B** kèm cảnh báo cho các file lặp 1 dòng.
@@ -46,7 +74,7 @@ Khuyến nghị kỹ thuật: **C** cho các file có dòng lặp lớn (Shop IN
 
 **Quyết định cần ký:**
 
-- [ ] A. Loại workbook tổng hợp khỏi phạm vi nạp (giữ file làm bằng chứng nguồn) — khuyến nghị.
+- [x] A. *(solo 2026-10-11)* Loại workbook tổng hợp khỏi phạm vi nạp (giữ file làm bằng chứng nguồn) — guard `lib/aggregate-workbook.js` giữ nguyên.
 - [ ] B. Định nghĩa grain dòng cho từng workbook tổng hợp rồi nạp như nguồn chính.
 
 Đã thêm chốt an toàn trong code: file tổng hợp **không được ghi dòng** khi commit (xem `lib/aggregate-workbook.js`).
@@ -76,7 +104,7 @@ Lệch dương = DB đang có dòng mà file nguồn hiện tại không tạo r
 **Quyết định cần ký:** xoá các dòng thừa, hay giữ và ghi nhận nguồn gốc?
 
 - [ ] A. Xoá dòng thừa sau khi PMO xác nhận nguồn gốc (khuyến nghị — khớp `mismatch_files: 0`).
-- [ ] B. Giữ nguyên và ghi chú là số liệu bổ sung ngoài workbook.
+- [x] B. *(solo 2026-10-11)* Giữ nguyên và ghi chú là số liệu bổ sung ngoài workbook — không xoá dòng thừa.
 
 ## 4. Tài chính và retention
 
@@ -85,6 +113,8 @@ Lệch dương = DB đang có dòng mà file nguồn hiện tại không tạo r
 - Số liệu tài chính trên dashboard lấy trực tiếp từ bảng giao dịch; **chưa có** trường nào đánh dấu "đã đối soát với hồ sơ gốc".
 
 **Quyết định cần ký:** có bắt buộc đối soát từng hóa đơn với hồ sơ gốc trước UAT không? Nếu có, cần thêm trạng thái `reconciled` và bước nghiệp vụ tương ứng.
+
+**Đã chốt (solo 2026-10-11): defer** — không thêm cờ/workflow mới. Số dashboard là giao dịch thực tế; khi demo nói rõ chưa đối soát từng hoá đơn.
 
 ## 5. Ngày duyệt và phản hồi BQL khi nạp lại file (ADVISORY)
 
@@ -96,7 +126,7 @@ Hệ quả: nạp lại file shop mới sẽ **giữ ngày duyệt cũ** dù fil
 
 **Quyết định cần ký (chọn 1):**
 
-- [ ] A. Giữ nguyên như hiện tại — ngày duyệt là sự kiện của ứng dụng, file không được sửa. *(khuyến nghị)*
+- [x] A. *(solo 2026-10-11)* Giữ nguyên như hiện tại — ngày duyệt là sự kiện của ứng dụng, file không được sửa.
 - [ ] B. File mới được ghi đè ngày, nhưng chỉ khi cấp chưa từng được duyệt, và ghi lại `reingested_at` để truy vết.
 
 ## 6. Đối soát giá trị (SRS 9.1) và nguồn chuẩn
@@ -112,7 +142,7 @@ Nếu dữ liệu không đến từ `reference_sheets/` thì các dòng lệch 
 **Quyết định cần ký (chọn 1):**
 
 - [ ] A. `reference_sheets/` là nguồn chuẩn → nạp lại toàn bộ, chấp nhận các dòng đổi giá trị.
-- [ ] B. Dữ liệu hiện tại là chuẩn → `reference_sheets/` chỉ là tư liệu tham khảo, loại khỏi phạm vi đối soát.
+- [x] B. *(solo 2026-10-11)* Dữ liệu hiện tại (demo seed) là chuẩn → `reference_sheets/` chỉ là tư liệu tham khảo.
 - [ ] C. Hai nguồn khác thời gian → cần quy tắc "nguồn mới hơn thắng" theo ngày, và một cột revision trong nguồn.
 
 Chạy lại số liệu mục này: `npm run test:reconcile`.
@@ -121,7 +151,7 @@ Chạy lại số liệu mục này: `npm run test:reconcile`.
 
 Route cho phép `chủ hàng đợi | admin | CEO`, nhưng cổng phân quyền dùng `daily_report.write` nên chặn CEO trước khi route kịp kiểm tra — CEO và PMO thấy nút nhưng luôn nhận 403. Đã sửa cho khớp (CEO vào được, PMO bị ẩn nút). Còn một câu hỏi nghiệp vu chưa tự quyết:
 
-- [ ] A. Chỉ admin + CEO quyết (hiện tại) — giám đốc dự án chỉ xem hàng đợi.
+- [x] A. *(solo 2026-10-11)* Chỉ admin + CEO quyết — giữ nguyên code hiện tại.
 - [ ] B. Thêm giám đốc dự án — mỗi người tự quyết xung đột dữ liệu của mình.
 - [ ] C. Tự động theo mốc thời gian — bản mới hơn thắng, không cần người can thiệp.
 
@@ -129,7 +159,7 @@ Route cho phép `chủ hàng đợi | admin | CEO`, nhưng cổng phân quyền 
 
 Giao diện từng hiện nút cho CEO ở năng suất hạng mục, báo cáo ngày và vật tư hiện trường, nhưng ma trận quyền đặt `write: false` cho cả ba nên bấm luôn nhận 403. Đã ẩn nút cho CEO cho khớp ma trận. Cần xác nhận đây là chủ ý:
 
-- [ ] A. Giữ nguyên — CEO chỉ xem và ra chỉ thị, không ghi vận hành.
+- [x] A. *(solo 2026-10-11)* Giữ nguyên — CEO chỉ xem và ra chỉ thị, không ghi vận hành.
 - [ ] B. Cho CEO ghi năng suất hạng mục (sửa `work_item.write` cho CEO).
 - [ ] C. Cho CEO ghi báo cáo ngày và vật tư hiện trường.
 
@@ -137,7 +167,7 @@ Giao diện từng hiện nút cho CEO ở năng suất hạng mục, báo cáo 
 
 Đặc tả mục 36 liệt kê 9 vai trò; ma trận quyền hiện chỉ cài 7 + ADMIN. Hệ thống an toàn vì tạo tài khoản qua SSO bị chặn bởi ràng buộc `default_role`, nhưng nếu thêm tài khoản trực tiếp với vai trò lạ thì người đó sẽ thấy menu mà không làm được gì.
 
-- [ ] A. Không cài — bỏ 3 vai trò khỏi đặc tả để khớp thực tế.
+- [x] A′. *(solo 2026-10-11)* Không cài quyền (zero grants, reserved, fail-closed); giữ enum trong DB; ghi rõ trong đặc tả.
 - [ ] B. Cài VIEWER (chỉ đọc toàn tenant) cho vai trò khách / kiểm toán.
 - [ ] C. Cài cả 3 đúng theo đặc tả.
 
@@ -176,7 +206,7 @@ là quyết định nghiệp vụ:
 - [ ] A. Không cần — quản lý danh mục qua import/nạp file, như hiện tại.
 - [ ] B. Chỉ thêm **sửa**, không thêm xoá. An toàn về tham chiếu; sửa tên vẫn để
       lại dấu vết trong `audit_log`.
-- [ ] C. Thêm cả sửa và xoá mềm (`status`), chặn xoá cứng khi bản ghi đã được tham
+- [x] C. *(solo 2026-10-11)* Thêm cả sửa và xoá mềm (`status`) *(đã đạt từ trước: PATCH + xoá mềm + restore + audit; đợt này thêm message 409)*, chặn xoá cứng khi bản ghi đã được tham
       chiếu, và ghi mọi thay đổi vào nhật ký kiểm tra.
 
 ## 17. Sổ S&P của khách hàng — ĐÃ QUYẾT 2026-09-30 (phương án C)
@@ -229,6 +259,9 @@ Mỗi lần chạy lại sẽ sinh lại file, nên **sổ khách hàng vẫn n�
 
 Không điền trước. UAT chỉ `SIGNED` khi hai dòng trên có chữ ký và `ready=true`.
 
+> Solo 2026-10-11: dự án một người, không cần chữ ký đôi. Mục "QUYẾT ĐỊNH CỦA
+> CHỦ DỰ ÁN" ở đầu file thay cho bảng ký.
+
 ## 12. `code` của danh mục chủ có được phép trùng không? (2026-09-27)
 
 **Tình trạng:** `vendors`, `workers`, `teams`, `cost_codes`, `resources` **không có**
@@ -253,8 +286,7 @@ trùng (ví dụ cùng một nhà thầu phụ có mã khác theo từng hạng 
 đảo ngược được nếu đã có dữ liệu trùng. Phần đã làm là **hiện cảnh báo trong giao diện**
 khi mã trùng, và chặn sửa `code` (xem mục 11.6 trong `docs/CODEBASE_BUG_AUDIT.md`).
 
-**Cần người ký chọn:** A, B hay C. Nếu A, cần thêm một lượt rà dữ liệu trùng ở
-chính DB đang dùng.
+**Đã chốt (solo 2026-10-11): C** — unique một phần `WHERE status='ACTIVE'` (migration `9999bi`, rank 62; DB đã rà: 0 trùng). `code` bất biến qua PATCH, UI báo `md.code_exists` khi 409.
 
 ## 13. Ngày lịch của dự án demo nằm ở 2019-2020, còn "hôm nay" là 2026 (2026-09-28)
 > **ĐÃ QUYẾT 2026-09-30 — không còn chờ ký.** Chọn phương án: **dựng lịch demo tương đối
@@ -334,7 +366,7 @@ Tôi đã sửa theo cách **không cần người ký**: index unique trên
 | **B** | Cho phép **nhiều nhánh**: mỗi nhánh một `revision_number`, thêm `revision_path` | Đúng nghiệp vụ thật (sửa song song nhiều bản). Nhưng đổi schema, đổi hợp đồng API, phải sửa mọi nơi đọc `revision_number` |
 | **C** | Cho phép nhiều bản sửa nhưng **cùng số thứ tự** (đánh số theo thứ tự tạo, `2a/2b`) | Nhẹ hơn B nhưng vẫn phải quyết định cách hiển thị và cách so sánh hai bản |
 
-**Cần người ký chọn:** A (giữ nguyên) hay B/C (cho phép nhiều nhánh). Hiện đang ở A
+**Đã chốt (solo 2026-10-11): A** (giữ nguyên chuỗi tuyến tính + 409).
 và **không mất dữ liệu** — hai bản sửa cùng số thứ tự đã bị chặn bằng index unique.
 
 ## 15. CEO có được phép **tạo/sửa/xoá liên kết lịch** (schedule links) không? (2026-09-28)
@@ -363,7 +395,7 @@ nào nói CEO được hay không được: ma trận nói không, route nói c�
 | **B** | **Route thắng**: cho CEO `schedule.write` trong ma trận | CEO ghi được dữ liệu lịch, mở rộng quyền ngoài phạm vi "chỉ Directive" — cần người ký chịu trách nhiệm |
 | **C** | Tách: CEO được `read` + `auto-chain` (tính chuỗi, không ghi dữ liệu) nhưng không `POST`/`DELETE` link | Giữ nguyên ý định kiểm soát, vẫn cho CEO chạy lại chuỗi phụ thuộc |
 
-**Cần người ký chọn A / B / C.** Hiện đang ở **B** (route thắng) vì đó là hành vi đang
+**Đã chốt (solo 2026-10-11): B** (giữ hành vi đang chạy — proposal-level, middleware có comment) vì đó là hành vi đang
 chạy, và tôi không đổi hành vi đang chạy khi hai nguồn trái nhau mà chưa ai chọn.
 
 ## 16. Ma trận quyền chỉ phủ 16/25 module — 117 route ghi không đi qua ma trận (2026-09-28)
@@ -399,4 +431,4 @@ bản nào mâu thuẫn, nên không có bằng chứng rằng đó là *sai*; c
 | **B** | Đưa dần vào ma trận (`bim`, `ai`, `erp`, `jobs`, `holidays`, `manpower-plan`), thêm phạm vi `own`/`assigned` | Bảo mật chặt hơn; cần người ký chốt quyền từng module, và phải cập nhật `USER_GUIDE_VI.md` |
 | **C** | Làm B cho nhóm nhạy cảm (`ai/config`, `ai/test`, `erp/profiles`, `admin/sso`, `users/:id`) trước, phần còn lại để sau | Ít rủi ro hồi quy; phạm vi hẹp nhất |
 
-**Cần người ký chọn A / B / C.** Hiện giữ nguyên hành vi đang chạy.
+**Đã chốt (solo 2026-10-11): A** (ghi rõ phạm vi ở permissions.js + USER_GUIDE; tool đếm đã sửa cho trung thực; giữ hành vi đang chạy).

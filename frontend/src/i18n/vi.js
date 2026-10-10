@@ -997,6 +997,7 @@ export default {
   'md.not_found': 'Không tìm thấy bản ghi này trong danh mục (có thể đã bị xoá).',
   'md.need_name': 'Cần nhập ít nhất tên hoặc mã.',
   'md.save_failed': 'Lưu thất bại',
+  'md.code_exists': 'Mã đã tồn tại trong đơn vị (mã phải duy nhất khi đang dùng). Đổi mã khác hoặc kích hoạt lại bản ghi đã ẩn.',
   'md.load_failed': 'Không nạp được bản ghi: {reason}',
   'md.err_process': 'Lỗi tải quy trình',
   'md.err_load': 'Lỗi tải {r}',
