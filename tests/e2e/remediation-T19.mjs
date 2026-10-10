@@ -23,12 +23,17 @@ const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 const shell = readFileSync(join(ROOT, 'frontend/src/components/HqShell.jsx'), 'utf8');
 const css = readFileSync(join(ROOT, 'frontend/src/styles/global.css'), 'utf8');
 
-check('rail 64 mặc định, overlay 240 fixed không đẩy layout', () => {
+check('rail 64 mặc định, ghim 240 đẩy layout mượt, hover phủ mượt một DOM', () => {
   assert.ok(/grid-template-columns:\s*64px 1fr/.test(css), 'thiếu rail 64');
-  assert.ok(/\.shell-nav-overlay[\s\S]{0,400}position:\s*fixed/.test(css), 'overlay phải fixed');
-  assert.ok(/\.shell-nav-overlay[\s\S]{0,400}width:\s*240px/.test(css), 'overlay phải 240');
-  assert.ok(shell.includes('shell-nav-overlay'), 'thiếu overlay panel');
-  assert.ok(!/grid-template-columns:\s*220px/.test(css.split('T19 sidebar')[1] || ''), 'không layout-push 220px');
+  assert.ok(/\.sidebar-pinned[\s\S]{0,200}grid-template-columns:\s*240px 1fr/.test(css), 'ghim phải mở 240 đẩy layout');
+  assert.ok(/transition:\s*grid-template-columns/.test(css), 'thiếu transition mượt grid');
+  assert.ok(/\.hovering[\s\S]{0,400}position:\s*fixed/.test(css), 'hover phải phủ fixed, không đẩy layout');
+  assert.ok(/\.hovering[\s\S]{0,400}width:\s*240px/.test(css), 'hover phủ phải 240');
+  assert.ok(!/sidebar-slide-in/.test(css), 'cấm translate toàn khối (nút chạy khỏi chuột giữa click)');
+  assert.ok(/transition:\s*grid-template-columns/.test(css), 'thiếu transition mượt grid');
+  assert.ok(/\.shell-sidebar[\s\S]{0,200}transition:\s*width/.test(css), 'thiếu transition mượt width');
+  assert.ok(!/shell-nav-overlay"/.test(shell), 'còn overlay nhân đôi DOM (count x2)');
+  assert.equal((shell.match(/data-testid="workspace-nav-item"/g) || []).length, 2, 'phải đúng 2 mẫu NavLink (main+pinned), không nhân đôi overlay');
 });
 check('hover enter 150 / leave 250 + cleanup timers', () => {
   assert.ok(/setTimeout\(\(\) => setHoverOpen\(true\), 150\)/.test(shell), 'thiếu enter 150ms');
@@ -56,12 +61,12 @@ check('đủ 10 mục, không cuộn sidebar', () => {
     assert.ok(shell.includes(`id: '${id}'`), `thiếu mục ${id}`);
   }
 });
-check('mobile drawer riêng: trap focus/Esc/trả focus/đóng sau navigate, overlay ẩn', () => {
+check('mobile drawer riêng: trap focus/Esc/trả focus/đóng sau navigate, tắt hover-phủ', () => {
   assert.ok(shell.includes('drawerOpen') && /setDrawerOpen\(false\)/.test(shell), 'thiếu drawer riêng');
   assert.ok(/e\.key === 'Escape'\) \{ setDrawerOpen\(false\)/.test(shell) || shell.includes("e.key === 'Escape') { setDrawerOpen(false);"), 'drawer thiếu Esc');
   assert.ok(/prev\.focus/.test(shell), 'thiếu trả focus');
   assert.ok(/Tab/.test(shell) && shell.includes('querySelectorAll'), 'thiếu trap Tab');
-  assert.ok(/max-width:\s*768px[\s\S]{0,300}\.shell-nav-overlay[\s\S]{0,120}display:\s*none/.test(css), 'mobile phải ẩn overlay');
+  assert.ok(/max-width:\s*768px[\s\S]{0,500}\.hovering[\s\S]{0,200}position:\s*static/.test(css), 'mobile phải tắt hover-phủ');
 });
 check('desktop pin không lọt sang mobile drawer', () => {
   const drawerBlock = shell.slice(shell.indexOf('const [drawerOpen'), shell.indexOf('const [lastTabs'));

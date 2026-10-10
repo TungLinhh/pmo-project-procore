@@ -803,53 +803,142 @@ body.theme-dark .field-icon-btn:hover {
   background: var(--c-surface-3);
 }
 
-/* T19 sidebar: rail 64px mặc định, overlay 240px fixed khi hover/focus/pin.
-   Overlay nằm ngoài flow nên content bounding box không đổi. Ẩn trên mobile
-   (drawer riêng mở bằng hamburger). */
+/* Sidebar đơn: rail 64px; ghim = mở 240px đẩy layout MƯỢT (grid transition);
+   không ghim + hover/focus = bung phủ MƯỢT (fixed, content đứng yên);
+   hết hover = tự thu MƯỢT. Một DOM duy nhất, nhãn fade thay vì ẩn đột ngột.
+   Mobile <768px: tắt hover-phủ, chỉ dùng drawer riêng. */
 body .shell.rail {
   grid-template-columns: 64px 1fr;
+  transition: grid-template-columns 0.28s ease;
 }
-.shell-nav-overlay {
+/* Sidebar hover bung phủ là fixed (rời flow): giữ shell-main ở cột 2, nếu
+   không main rớt vào cột 64px đè lên nhau (đo: mainRect x=0 w=64). */
+body .shell.rail .shell-main {
+  grid-column: 2;
+}
+body .shell.rail.sidebar-pinned {
+  grid-template-columns: 240px 1fr;
+}
+body .shell.rail .shell-sidebar {
+  width: 100%;
+  transition: width 0.28s ease, box-shadow 0.28s ease, transform 0.28s ease;
+}
+body .shell.rail.sidebar-pinned .shell-sidebar {
+  width: 100%;
+}
+/* Hover-phủ: rời flow, bung mượt bằng width transition (KHÔNG translate toàn
+   khối — translate làm nút ghim trượt khỏi chuột giữa mousedown/mouseup,
+   bấm nhanh trượt). Content đứng yên. */
+body .shell.rail.sidebar-hovering .shell-sidebar.hovering {
   position: fixed;
   top: 0;
-  left: 64px;
+  left: 0;
   bottom: 0;
   width: 240px;
   z-index: 65;
   background: var(--c-surface);
   border-right: 1px solid var(--c-border);
   box-shadow: 2px 0 12px rgba(0, 0, 0, 0.15);
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
 }
-.shell-nav-overlay[hidden] {
-  display: none;
+/* Nhãn: thu gọn thì ẩn; mở (ghim/hover) thì hiện + fade mượt. */
+body .shell.rail .shell-sidebar .workspace-nav-label,
+body .shell.rail .shell-sidebar .shell-brand .text,
+body .shell.rail .shell-sidebar .shell-user {
+  opacity: 0;
+  transition: opacity 0.18s ease 0.05s;
 }
-.shell-nav-overlay .shell-menu {
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
+body .shell.rail.sidebar-pinned .shell-sidebar .workspace-nav-label,
+body .shell.rail.sidebar-pinned .shell-sidebar .shell-brand .text,
+body .shell.rail.sidebar-pinned .shell-sidebar .shell-user,
+body .shell.rail .shell-sidebar.hovering .workspace-nav-label,
+body .shell.rail .shell-sidebar.hovering .shell-brand .text,
+body .shell.rail .shell-sidebar.hovering .shell-user {
+  opacity: 1;
 }
-.shell-nav-overlay .shell-menu a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+body .shell.rail.sidebar-pinned .shell-sidebar .workspace-nav-label,
+body .shell.rail .shell-sidebar.hovering .workspace-nav-label {
+  display: inline;
+}
+body .shell.rail.sidebar-pinned .shell-sidebar .shell-user,
+body .shell.rail .shell-sidebar.hovering .shell-user {
+  display: block;
+}
+body .shell.rail .shell-sidebar.hovering .shell-menu a {
+  justify-content: flex-start;
   padding: 8px 12px;
-  border-radius: var(--r-md);
-  color: var(--c-text);
-  text-decoration: none;
+  gap: 10px;
 }
-.shell-nav-overlay .shell-menu a:hover {
-  background: var(--c-surface-2);
+body .shell.rail.sidebar-pinned .shell-menu a {
+  justify-content: flex-start;
+  padding: 8px 10px;
+  gap: 10px;
 }
-.shell-nav-overlay .shell-menu a.active {
-  background: var(--c-primary-bg);
-  color: var(--c-primary);
+body .shell.rail.sidebar-pinned .shell-sidebar .shell-footer,
+body .shell.rail .shell-sidebar.hovering .shell-footer {
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: 10px 12px;
+}
+body .shell.rail.sidebar-pinned .shell-sidebar .shell-brand,
+body .shell.rail .shell-sidebar.hovering .shell-brand {
+  justify-content: flex-start;
+  padding: 0 12px;
+}
+/* Nút ghim cố định đầu hàng (không margin-left:auto): rail hay mở rộng nút
+   vẫn quanh cùng tọa độ, hover bung ra không chạy khỏi chuột. */
+body .shell.rail .shell-sidebar .shell-brand .rail-toggle {
+  margin: 0;
+  flex-shrink: 0;
+}
+body .shell.rail.sidebar-pinned .shell-brand .text {
+  display: flex;
+  flex-direction: column;
+}
+body .shell.rail .shell-sidebar.hovering .shell-brand .text {
+  display: flex;
+  flex-direction: column;
+}
+/* Giữ tương thích: overlay cũ đã xóa — nếu còn sót class thì ẩn hẳn. */
+.shell-nav-overlay {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  body .shell.rail,
+  body .shell.rail .shell-sidebar {
+    transition: none;
+  }
+  body .shell.rail .shell-sidebar .workspace-nav-label,
+  body .shell.rail .shell-sidebar .shell-brand .text,
+  body .shell.rail .shell-sidebar .shell-user {
+    transition: none;
+  }
 }
 @media (max-width: 768px) {
-  .shell-nav-overlay {
-    display: none !important;
+  body .shell.rail.sidebar-hovering .shell-sidebar.hovering {
+    position: static;
+    width: 100%;
+    box-shadow: none;
+  }
+  /* Drawer mobile luôn hiện nhãn đầy đủ (không theo trạng thái ghim/hover). */
+  body .shell.rail .shell-sidebar.open .workspace-nav-label,
+  body .shell.rail .shell-sidebar.open .shell-brand .text,
+  body .shell.rail .shell-sidebar.open .shell-user {
+    opacity: 1;
+  }
+  body .shell.rail .shell-sidebar.open .workspace-nav-label {
+    display: inline;
+  }
+  body .shell.rail .shell-sidebar.open .shell-brand .text {
+    display: flex;
+    flex-direction: column;
+  }
+  body .shell.rail .shell-sidebar.open .shell-user {
+    display: block;
+  }
+  body .shell.rail .shell-sidebar.open .shell-menu a {
+    justify-content: flex-start;
+    padding: 8px 10px;
+    gap: 10px;
   }
 }
 

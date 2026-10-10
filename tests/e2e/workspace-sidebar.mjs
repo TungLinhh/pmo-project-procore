@@ -83,6 +83,8 @@ try {
   await page.getByRole('button', { name: 'VI', exact: true }).click();
   assert.equal(await alertWorkspace.locator('.workspace-nav-label').innerText(), 'Cảnh báo & Sự cố');
 
+  await page.getByRole('button', { name: /Mở rộng thanh bên|Expand sidebar/ }).click();
+  assert.equal(await navItems.count(), 10, 'pinned-expanded mode must keep all workspace links');
   await page.getByRole('button', { name: /Thu gọn thanh bên|Collapse sidebar/ }).click();
   assert.equal(await navItems.count(), 10, 'rail mode must keep all workspace links');
   assert((await navItems.first().locator('svg').count()) > 0, 'rail mode must preserve workspace icons');
