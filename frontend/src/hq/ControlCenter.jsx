@@ -12,6 +12,7 @@ import PieChart from '../components/PieChart.jsx';
 import PillarControlPanel from '../components/PillarControlPanel.jsx';
 import { toast } from '../components/Toast.jsx';
 import { t, th, useLang } from '../i18n/index.js';
+import { formatApiDay } from '../utils/datetime.js';
 import Modal from '../components/Modal.jsx';
 
 // Helper: get date range from period value
@@ -119,18 +120,21 @@ export function SCurveChart({ curve, unit, title }) {
     const [cx, cy] = pt.split(',').map(Number);
     return <circle key={key} cx={cx} cy={cy} r="4" fill={color} />;
   };
+  // Hover xem chi tiết: mỗi đoạn đường có tooltip khoảng ngày (native <title>,
+  // không thêm thư viện, không ảnh hưởng layout/assertion).
+  const rangeTitle = (prefix) => `${prefix}: ${formatApiDay(labels[0])} → ${formatApiDay(labels[labels.length - 1])}`;
   return (
     <div className="dashboard-curve" data-testid="s-curve">
       <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={title || t('cc.scurve')}>
-        {planned.lines.map((pts, i) => <polyline key={`p${i}`} points={pts} fill="none" stroke="var(--c-text-3)" strokeWidth="2" strokeDasharray="5 4" />)}
+        {planned.lines.map((pts, i) => <polyline key={`p${i}`} points={pts} fill="none" stroke="var(--c-text-3)" strokeWidth="2" strokeDasharray="5 4"><title>{rangeTitle(t('cc.legend_planned_short'))}</title></polyline>)}
         {planned.dots.map((pt, i) => dot(pt, 'var(--c-text-3)', `pd${i}`))}
-        {actual.lines.map((pts, i) => <polyline key={`a${i}`} points={pts} fill="none" stroke="var(--c-accent)" strokeWidth="3" />)}
+        {actual.lines.map((pts, i) => <polyline key={`a${i}`} points={pts} fill="none" stroke="var(--c-accent)" strokeWidth="3"><title>{rangeTitle(t('cc.legend_actual'))}</title></polyline>)}
         {actual.dots.map((pt, i) => dot(pt, 'var(--c-accent)', `ad${i}`))}
       </svg>
       <div className="s-curve-legend">
         <span>┄ {t('cc.legend_planned_short')}</span>
         <span>━ {t('cc.legend_actual')}</span>
-        {unit ? <span>{unit}</span> : null}
+        {unit === '%' ? <span>%</span> : unit === 'count' ? <span>{t('metrics.unit.items')}</span> : null}
       </div>
     </div>
   );
@@ -604,7 +608,7 @@ export default function ProjectControlCenter() {
         <div className="kpi-card on-track">
           <div className="label">{t('cc.lbl_progress_viewing')}</div>
           <div className="value">{formatPct(actualPct)}</div>
-          <div className="sub">{completedItems}/{totalItems} hạng mục hoàn thành</div>
+          <div className="sub">{completedItems}/{totalItems} {t('g.completed')}</div>
         </div>
         <div className={`kpi-card ${selOverdue > 0 ? 'critical' : 'watch'}`}>
           <div className="label">{t('cc.lbl_overdue')}</div>
@@ -730,7 +734,7 @@ export default function ProjectControlCenter() {
               </span>
             </div>
             <div className="pillar-summary-row">
-              <PieChart data={constructionPieData} size={62} thickness={13} centerText={formatPct(constructionPct)} centerSub="xong" />
+              <PieChart data={constructionPieData} size={62} thickness={13} centerText={formatPct(constructionPct)} centerSub={t('g.completed')} />
               <div className="pillar-stats">
                 <div><strong style={{ color: 'var(--c-on-track)' }}>{completedItems}</strong> xong / {totalItems}</div>
                 <div><strong style={{ color: 'var(--c-watch)' }}>{Math.max(0, inProgressItems - overdueItems)}</strong>{t('cc.suffix_doing')}</div>

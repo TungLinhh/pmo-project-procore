@@ -63,7 +63,7 @@ try {
   await page.goto(`${base}/hq?project=${project.id}`, { waitUntil: 'domcontentloaded' });
   await page.getByTestId('executive-dashboard').waitFor();
   await page.getByTestId('dashboard-pillars').waitFor();
-  await page.getByTestId('dashboard-curve').first().waitFor();
+  await page.getByTestId('s-curve').first().waitFor();
   await page.waitForTimeout(100);
   mkdirSync('artifacts/ui/v2-after/dashboard', { recursive: true });
   result.screenshots.push('artifacts/ui/v2-after/dashboard/dashboard-vi-1440x900.png');

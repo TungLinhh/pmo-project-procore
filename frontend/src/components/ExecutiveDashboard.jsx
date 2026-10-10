@@ -143,8 +143,21 @@ function PaymentChart({ metrics }) {
   const cash = metrics.find((metric) => metric.key === 'payment_cash_pct');
   const earned = metrics.find((metric) => metric.key === 'earned_progress_pct');
   if (cash?.value == null || earned?.value == null) {
-    const reason = earned?.value == null ? 'earned_progress_pct' : 'payment_cash_pct';
-    return <p className="dashboard-chart-empty" data-testid="payment-chart-empty">{t('dashboard.chart_missing')} · {t(`dashboard.reason.${reason}`)}</p>;
+    // Fallback trung thực khi thiếu %: KHÔNG vẽ thanh % giả từ số VND/đếm
+    // (không cùng đơn vị). Hiện số đã chi + quá hạn có thật + lý do thiếu %.
+    const paid = metrics.find((metric) => metric.key === 'payment_paid_amount');
+    const overdue = metrics.find((metric) => metric.key === 'payment_overdue_count');
+    if (paid?.value == null && overdue?.value == null) {
+      const reason = earned?.value == null ? 'earned_progress_pct' : 'payment_cash_pct';
+      return <p className="dashboard-chart-empty" data-testid="payment-chart-empty">{t('dashboard.chart_missing')} · {t(`dashboard.reason.${reason}`)}</p>;
+    }
+    return (
+      <div className="dashboard-comparison" data-testid="payment-progress-fallback">
+        {paid?.value != null && <div className="dashboard-comparison-row"><span>{t('metrics.payment_paid_amount')}</span><strong>{displayMetric(paid)}</strong></div>}
+        {overdue?.value != null && <div className="dashboard-comparison-row"><span>{t('metrics.payment_overdue_count')}</span><strong style={{ color: 'var(--c-behind)' }}>{displayMetric(overdue)}</strong></div>}
+        <small className="dashboard-data-reason">{t('dashboard.reason.payment_cash_pct')}</small>
+      </div>
+    );
   }
   return (
     <div className="dashboard-comparison" data-testid="payment-progress-chart">
@@ -158,7 +171,19 @@ function PaymentChart({ metrics }) {
 }
 
 function PillarChart({ pillar, metrics, dashboard, curves }) {
-  if (pillar.key === 'construction') return <SCurveChart curve={curves?.construction} unit={curves?.unit?.construction} title={t('dashboard.construction_curve')} />;
+  if (pillar.key === 'construction') {
+    // earned null nhưng đường cong có số thật: giữ biểu đồ + một dòng chú thích
+    // gọn (không nhét vào 3 dòng phụ — dashboard-redesign chốt [3,3,3,3]).
+    const actual = curves?.construction?.actual;
+    let note = null;
+    const earnedNull = !metrics.some((m) => m.key === 'earned_progress_pct' && m.value != null);
+    if (earnedNull && Array.isArray(actual?.labels)) {
+      let li = -1;
+      for (let i = 0; i < actual.labels.length; i++) if (actual.values?.[i] != null) li = i;
+      if (li >= 0) note = `${t('cc.legend_actual')}: ${formatApiNumber(actual.values[li])} ${t('cc.work_item')} · ${formatApiDay(actual.labels[li])}`;
+    }
+    return <><SCurveChart curve={curves?.construction} unit={curves?.unit?.construction} title={t('dashboard.construction_curve')} />{note && <p className="dashboard-curve-note" title={t('cc.scurve')}>{note}</p>}</>;
+  }
   if (pillar.key === 'shop_drawings') return <ShopChart dashboard={dashboard} />;
   if (pillar.key === 'materials') return <MaterialsChart dashboard={dashboard} />;
   return <PaymentChart metrics={metrics} />;
@@ -194,6 +219,12 @@ function PillarCard({ pillar, metrics, dashboard, curves, projectId }) {
     || (pillar.key === 'materials' && (!dashboard?.materials?.available || dashboard.materials.total === 0));
   const main = noDatasetRows ? { ...foundMain, value: null } : foundMain;
   const state = stateFor(pillar, metrics, dashboard);
+  // Headline fallback: tiền đã chi là số RECORDED có thật — khi thiếu % (thiếu
+  // giá trị hợp đồng) thì hiện số đã chi thay vì ô "trống" to, kèm đúng lý do
+  // thiếu %. Không bịa % từ số VND.
+  const paidMetric = pillar.key === 'payments' ? metrics.find((metric) => metric.key === 'payment_paid_amount') : null;
+  const headline = main?.value != null ? main : (paidMetric?.value != null ? paidMetric : main);
+  const headlineReason = main?.value != null ? '' : t(`dashboard.reason.${main?.key || 'default'}`);
   const secondary = secondaryMeasures(pillar, metrics, dashboard);
   const projectQuery = `?project=${projectId}`;
   const table = `/hq/data/tables/${pillar.dataset}${projectQuery}`;
@@ -201,9 +232,9 @@ function PillarCard({ pillar, metrics, dashboard, curves, projectId }) {
   return (
     <article className="dashboard-pillar-card" data-testid="pillar-card" data-pillar={pillar.key}>
       <header className="dashboard-pillar-heading"><span className="dashboard-pillar-icon"><Icon size={18} /></span><h2>{t(`history.pillar.${pillar.key}`)}</h2><StatusBadge label={t(`dashboard.state.${state.kind}`)} status={state.kind === 'good' ? 'ON_TRACK' : state.kind === 'late' ? 'DELAYED' : state.kind === 'watch' ? 'WARNING' : 'NO_DATA'} /></header>
-      <div className="dashboard-pillar-main" title={main?.value == null ? t(`dashboard.reason.${main?.key || 'default'}`) : undefined}>
-        <span className="dashboard-pillar-main-label">{t('dashboard.main_measure')}: {t(`metrics.${pillar.metric}`)}</span>
-        <strong data-testid="pillar-primary-value">{displayMetric(main)}</strong>
+      <div className="dashboard-pillar-main" title={headlineReason || undefined}>
+        <span className="dashboard-pillar-main-label">{t('dashboard.main_measure')}: {t(`metrics.${headline?.key || pillar.metric}`)}</span>
+        <strong data-testid="pillar-primary-value">{displayMetric(headline)}</strong>
         {main?.value == null && <MetricReason metric={main} />}
       </div>
       <PillarChart pillar={pillar} metrics={metrics} dashboard={dashboard} curves={curves} />

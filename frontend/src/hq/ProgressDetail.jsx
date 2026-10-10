@@ -71,6 +71,9 @@ export default function ProgressDetail() {
 
   // T28/MET01: cùng predicate với attention/SQL — date-only, chuẩn hoá scale
   // như progressFraction (null→0, >1→/100), DONE thì không quá hạn.
+  // 'OVERDUE' là chuỗi nội bộ của màn này (không thêm vào HEALTH mục 35);
+  // CSS .health-OVERDUE và nhánh render đã có sẵn cho nó.
+  const OVERDUE = 'OVERDUE';
   function healthOf(item) {
     const pct = progressFraction(item.progress_pct);
     if (pct >= 1) return HEALTH.ON_TRACK;
@@ -78,7 +81,7 @@ export default function ProgressDetail() {
     const plan = String(item.plan_end_date || '').slice(0, 10);
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(plan) && plan < today) return HEALTH.OVERDUE;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(plan) && plan < today) return OVERDUE;
     if (pct >= 0.7) return HEALTH.WATCH;
     return HEALTH.BEHIND;
   }
@@ -180,7 +183,7 @@ export default function ProgressDetail() {
   // KPI strip
   const total = items.length;
   const done = items.filter(isComplete).length;
-  const overdue = items.filter(i => healthOf(i) === HEALTH.OVERDUE).length;
+  const overdue = items.filter(i => healthOf(i) === OVERDUE).length;
   const behind = items.filter(i => healthOf(i) === HEALTH.BEHIND).length;
 
   return (
@@ -253,7 +256,7 @@ export default function ProgressDetail() {
             <tbody>
               {visibleItems.map(item => {
                 const h = healthOf(item);
-                const cls = h === HEALTH.OVERDUE || h === HEALTH.CRITICAL ? 'critical' : h === HEALTH.BEHIND ? 'exception' : '';
+                const cls = h === OVERDUE || h === HEALTH.CRITICAL ? 'critical' : h === HEALTH.BEHIND ? 'exception' : '';
                 return (
                   <tr key={item.id} className={cls} onClick={() => openDrill(item)} style={{ cursor: 'pointer' }}>
                     <td><code>{item.zone_code}</code></td>
