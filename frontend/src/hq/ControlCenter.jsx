@@ -5,7 +5,7 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { progressFraction, isComplete, isOverdue } from '../utils/progress.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { authorizedFetch, projects as api, construction, shopApi, materialBreakdown as matBreak, getToken, getUser, request, uploads, preferDemoProject, qa } from '../api/index.js';
+import { projects as api, construction, shopApi, materialBreakdown as matBreak, getUser, request, uploads, preferDemoProject, qa } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { HEALTH, HEALTH_COLORS } from '../constants.js';
 import PieChart from '../components/PieChart.jsx';
