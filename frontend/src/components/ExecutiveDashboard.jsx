@@ -45,9 +45,25 @@ function translatedStatus(status) {
   return label === key ? t('dashboard.other_status') : label;
 }
 
-function stateFor(pillar, metrics, dashboard) {
+function stateFor(pillar, metrics, dashboard, attention) {
   const main = metrics.find((metric) => metric.key === pillar.metric);
   const related = (key) => metrics.find((metric) => metric.key === key)?.value;
+  const attentionCount = (key) => (attention?.groups || []).find((group) => group.key === key)?.count;
+  if (pillar.key === 'payments' && main?.value == null) {
+    // % thiếu giá trị hợp đồng, nhưng tiền đã chi (RECORDED) + quá hạn có thật.
+    const paid = related('payment_paid_amount');
+    const overdue = related('payment_overdue_count');
+    if (paid == null && overdue == null) return { kind: 'no_data', reason: main?.unavailable_reason };
+    return Number(overdue) > 0 ? { kind: 'late' } : { kind: 'good' };
+  }
+  if (pillar.key === 'construction' && main?.value == null) {
+    // % gia quyền thiếu trọng số lá, nhưng số đếm hoàn thành/tổng vẫn có thật.
+    const done = related('schedule_completed_count');
+    const total = related('schedule_total_count');
+    if (done == null || total == null) return { kind: 'no_data', reason: main?.unavailable_reason };
+    if (Number(attentionCount('schedule')) > 0) return { kind: 'late', reason: main?.unavailable_reason };
+    return { kind: 'watch', reason: main?.unavailable_reason };
+  }
   if (main?.value == null
     || (pillar.key === 'shop_drawings' && (!dashboard?.shop?.available || dashboard.shop.total === 0))
     || (pillar.key === 'materials' && (!dashboard?.materials?.available || dashboard.materials.total === 0))) return { kind: 'no_data', reason: main?.unavailable_reason };
@@ -64,12 +80,13 @@ function stateFor(pillar, metrics, dashboard) {
   return overdue > 0 ? { kind: 'late' } : { kind: 'good' };
 }
 
-function MetricLine({ label, value, metric, reasonKey }) {
+function MetricLine({ label, value, metric, reasonKey, href }) {
   const reason = metric?.value == null ? t(`dashboard.reason.${metric?.key || reasonKey || 'default'}`) : '';
+  const shown = value ?? (metric ? displayMetric(metric) : t('g.no_data'));
   return (
     <div className="dashboard-measure" title={reason || undefined}>
       <span>{label}</span>
-      <strong>{value}</strong>
+      {href ? <Link to={href}><strong>{shown}</strong></Link> : <strong>{shown}</strong>}
     </div>
   );
 }
@@ -189,9 +206,26 @@ function PillarChart({ pillar, metrics, dashboard, curves }) {
   return <PaymentChart metrics={metrics} />;
 }
 
-function secondaryMeasures(pillar, metrics, dashboard) {
+function secondaryMeasures(pillar, metrics, dashboard, attention, projectId) {
   const metric = (key) => metrics.find((row) => row.key === key);
-  if (pillar.key === 'construction') return pillar.secondary.map((key) => ({ metric: metric(key), label: key === 'spi' ? t('dashboard.schedule_efficiency') : t(`metrics.${key}`) }));
+  if (pillar.key === 'construction') {
+    const earned = metric('earned_progress_pct');
+    const done = metric('schedule_completed_count');
+    const total = metric('schedule_total_count');
+    if (earned?.value == null && done?.value != null && total?.value != null) {
+      // % thiếu trọng số: dòng phụ hiện số thật — đếm hoàn thành, vấn đề mở,
+      // quá hạn từ hàng đợi (kèm deep-link), thay vì 3 ô "Chưa có dữ liệu".
+      const sched = (attention?.groups || []).find((group) => group.key === 'schedule');
+      return [
+        { label: t('metrics.schedule_completed_count'), value: `${formatApiNumber(done.value)} / ${formatApiNumber(total.value)}`, metric: done },
+        { metric: metric('issues_open'), label: t('metrics.issues_open') },
+        sched?.count != null
+          ? { label: t('metrics.schedule_overdue_items'), value: formatApiNumber(sched.count), metric: metric('delay_days'), href: `/hq/attention?project=${projectId}&group=schedule` }
+          : { metric: metric('delay_days'), label: t('metrics.delay_days') },
+      ];
+    }
+    return pillar.secondary.map((key) => ({ metric: metric(key), label: key === 'spi' ? t('dashboard.schedule_efficiency') : t(`metrics.${key}`) }));
+  }
   if (pillar.key === 'shop_drawings') {
     const available = dashboard?.shop?.available && dashboard.shop.total > 0;
     return [
@@ -203,6 +237,16 @@ function secondaryMeasures(pillar, metrics, dashboard) {
   if (pillar.key === 'materials') {
     const material = dashboard?.materials;
     const available = material?.available && material.total > 0;
+    const overdue = metric('materials_overdue');
+    if (available && Number(overdue?.value) === 0 && Number(material.unknown) > 0) {
+      // Quá hạn 0 nhưng hàng trăm mục thiếu ngày giao: hiện toàn cảnh thay vì
+      // 3 dòng lệch (headline 203 trùng dòng phụ "thiếu ngày giao").
+      return [
+        { label: t('data.total_rows'), value: formatApiNumber(material.total), reasonKey: 'materials_overdue' },
+        { label: t('dashboard.material_arrived'), value: formatApiNumber(material.arrived), reasonKey: 'materials_arrived' },
+        { metric: overdue, label: t('metrics.materials_overdue') },
+      ];
+    }
     return [
       { label: t('data.total_rows'), value: available ? formatApiNumber(material.total) : t('g.no_data'), reasonKey: 'materials_overdue' },
       { label: t('dashboard.material_arrived'), value: available ? formatApiNumber(material.arrived) : t('g.no_data'), reasonKey: 'materials_arrived' },
@@ -212,20 +256,37 @@ function secondaryMeasures(pillar, metrics, dashboard) {
   return pillar.secondary.map((key) => ({ metric: metric(key), label: t(`metrics.${key}`) }));
 }
 
-function PillarCard({ pillar, metrics, dashboard, curves, projectId }) {
+function PillarCard({ pillar, metrics, dashboard, curves, projectId, attention }) {
   const Icon = ICON[pillar.icon];
   const foundMain = metrics.find((metric) => metric.key === pillar.metric);
   const noDatasetRows = (pillar.key === 'shop_drawings' && (!dashboard?.shop?.available || dashboard.shop.total === 0))
     || (pillar.key === 'materials' && (!dashboard?.materials?.available || dashboard.materials.total === 0));
   const main = noDatasetRows ? { ...foundMain, value: null } : foundMain;
-  const state = stateFor(pillar, metrics, dashboard);
+  const state = stateFor(pillar, metrics, dashboard, attention);
   // Headline fallback: tiền đã chi là số RECORDED có thật — khi thiếu % (thiếu
   // giá trị hợp đồng) thì hiện số đã chi thay vì ô "trống" to, kèm đúng lý do
   // thiếu %. Không bịa % từ số VND.
   const paidMetric = pillar.key === 'payments' ? metrics.find((metric) => metric.key === 'payment_paid_amount') : null;
-  const headline = main?.value != null ? main : (paidMetric?.value != null ? paidMetric : main);
-  const headlineReason = main?.value != null ? '' : t(`dashboard.reason.${main?.key || 'default'}`);
-  const secondary = secondaryMeasures(pillar, metrics, dashboard);
+  let headline = main?.value != null ? main : (paidMetric?.value != null ? paidMetric : main);
+  let headlineDisplay = null;
+  if (pillar.key === 'construction' && main?.value == null) {
+    // % thiếu trọng số lá: headline hiện số đếm hoàn thành/tổng có thật.
+    const done = metrics.find((metric) => metric.key === 'schedule_completed_count');
+    const total = metrics.find((metric) => metric.key === 'schedule_total_count');
+    if (done?.value != null && total?.value != null) {
+      headline = done;
+      headlineDisplay = `${formatApiNumber(done.value)} / ${formatApiNumber(total.value)}`;
+    }
+  }
+  if (pillar.key === 'materials' && Number(main?.value) === 0 && Number(dashboard?.materials?.unknown) > 0) {
+    // Quá hạn 0 nhưng hàng trăm mục thiếu ngày giao: headline hiện số thiếu
+    // ngày giao (đúng như bảng cũ), dòng phụ giữ toàn cảnh.
+    headline = { key: 'materials_arrival_unknown', value: dashboard.materials.unknown, unit: 'count', provenance: 'DERIVED' };
+  }
+  const materialsFallback = pillar.key === 'materials' && headline?.key === 'materials_arrival_unknown';
+  const headlineReason = (main?.value != null && headline === main) || materialsFallback ? '' : t(`dashboard.reason.${main?.key || 'default'}`);
+  const secondary = secondaryMeasures(pillar, metrics, dashboard, attention, projectId);
+  const shopAllDraft = pillar.key === 'shop_drawings' && main?.value === 0 && (dashboard?.shop?.total || 0) > 0;
   const projectQuery = `?project=${projectId}`;
   const table = `/hq/data/tables/${pillar.dataset}${projectQuery}`;
   const workspace = `${pillar.workspace}${projectQuery}`;
@@ -234,14 +295,14 @@ function PillarCard({ pillar, metrics, dashboard, curves, projectId }) {
       <header className="dashboard-pillar-heading"><span className="dashboard-pillar-icon"><Icon size={18} /></span><h2>{t(`history.pillar.${pillar.key}`)}</h2><StatusBadge label={t(`dashboard.state.${state.kind}`)} status={state.kind === 'good' ? 'ON_TRACK' : state.kind === 'late' ? 'DELAYED' : state.kind === 'watch' ? 'WARNING' : 'NO_DATA'} /></header>
       <div className="dashboard-pillar-main" title={headlineReason || undefined}>
         <span className="dashboard-pillar-main-label">{t('dashboard.main_measure')}: {t(`metrics.${headline?.key || pillar.metric}`)}</span>
-        <strong data-testid="pillar-primary-value">{displayMetric(headline)}</strong>
+        <strong data-testid="pillar-primary-value">{headlineDisplay ?? displayMetric(headline)}</strong>
         {main?.value == null && <MetricReason metric={main} />}
+        {shopAllDraft && <small className="dashboard-data-reason" data-testid="shop-draft-hint">{formatApiNumber(dashboard.shop.total)} {t('dashboard.chart_unit.drawings')} {t('dashboard.shop_all_draft_hint')}</small>}
       </div>
       <PillarChart pillar={pillar} metrics={metrics} dashboard={dashboard} curves={curves} />
-      <div className="dashboard-pillar-measures">{secondary.map((item) => {
-        const value = item.metric ? displayMetric(item.metric) : item.value;
-        return <MetricLine key={item.metric?.key || item.label} label={item.label} value={value} metric={item.metric} reasonKey={item.reasonKey} />;
-      })}</div>
+      <div className="dashboard-pillar-measures">{secondary.map((item) => (
+        <MetricLine key={item.metric?.key || item.label} label={item.label} value={item.value} metric={item.metric} reasonKey={item.reasonKey} href={item.href} />
+      ))}</div>
       <div className="dashboard-pillar-source"><SourceBadge source={main?.provenance || 'RECORDED'} detail={t(`dashboard.reason.${main?.key || 'default'}`)} /><Link to={workspace}>{t('dashboard.pillar_open')} →</Link></div>
       <div className="dashboard-pillar-links"><Link to={table}>{t('dashboard.table_open')}</Link><RemoteSection className="dashboard-pillar-details" title={t('dashboard.details')} path={`/projects/${projectId}/metrics?section=project`}>{(data) => {
         const rows = data.project.metrics.filter((metric) => metric.pillar === pillar.key);
@@ -402,7 +463,7 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
   const detailPath = `/projects/${projectId}/metrics?section=project`;
   return <div data-testid="executive-dashboard">
     <StatusStrip project={project} asOf={asOf} onRefresh={onRefresh} />
-    <div className="dashboard-pillar-grid" data-testid="dashboard-pillars">{PILLARS.map((pillar) => <PillarCard key={pillar.key} pillar={pillar} metrics={metrics} dashboard={dashboard} curves={curves} projectId={projectId} />)}</div>
+    <div className="dashboard-pillar-grid" data-testid="dashboard-pillars">{PILLARS.map((pillar) => <PillarCard key={pillar.key} pillar={pillar} metrics={metrics} dashboard={dashboard} curves={curves} projectId={projectId} attention={attention} />)}</div>
 
     <section className="section dashboard-priority" data-testid="dashboard-priority">
       <header className="dashboard-section-heading"><div><h2>{t('exec.attention')}</h2><p className="meta">{t('dashboard.priority_description')}</p></div></header>

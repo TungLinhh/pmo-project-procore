@@ -37,12 +37,18 @@ const stubMetrics = {
   project: { metrics: [
     M('earned_progress_pct', null, '%'), M('planned_progress_pct', null, '%'),
     M('delay_days', null, 'days'), M('spi', null, 'ratio'),
+    M('schedule_completed_count', 88, 'count'), M('schedule_total_count', 864, 'count'),
+    M('issues_open', 0, 'count'),
     M('shop_approval_backlog', 0, 'count'), M('materials_overdue', 0, 'count'),
     M('payment_paid_amount', 10391349540, 'VND', 'RECORDED'),
     M('payment_contract_value', null, 'VND', 'RECORDED'),
     M('payment_cash_pct', null, '%'), M('payment_cash_vs_progress_pp', null, 'pp'),
     M('payment_overdue_count', 78, 'count'),
   ] },
+};
+const stubAttention = {
+  project_id: 0, total: 5,
+  groups: [{ key: 'schedule', count: 5, items: [] }],
 };
 const stubCurves = {
   construction: {
@@ -66,10 +72,20 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource.*40[134]/.test(m.text())) errs.push(m.text().slice(0, 120)); });
   await page.route('**/api/projects/*/metrics*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stubMetrics) }));
   await page.route('**/api/projects/*/s-curves*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stubCurves) }));
+  await page.route('**/jobs/attention*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stubAttention) }));
   await page.goto(`${BASE}/hq?project=${pid}`, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
   await page.waitForTimeout(2500);
 
   ok(await page.getByTestId('pillar-card').count() === 4, 'đủ 4 thẻ trụ cột');
+  const conHead = await page.locator('[data-pillar="construction"] [data-testid="pillar-primary-value"]').innerText().catch(() => '');
+  ok(/88\s*\/\s*864/.test(conHead), 'construction headline đếm hoàn thành/tổng thay ô trống', conHead.slice(0, 40));
+  ok((await page.locator('[data-pillar="construction"] .dashboard-pillar-heading .badge').innerText().catch(() => '')) === 'Có việc quá hạn', 'construction badge trễ theo hàng đợi');
+  const conLink = await page.locator('[data-pillar="construction"] .dashboard-measure a').first().getAttribute('href').catch(() => '');
+  ok(conLink?.includes(`?project=${pid}`) && conLink?.includes('group=schedule'), 'construction deep-link tới hàng đợi quá hạn', conLink);
+  const matHead = await page.locator('[data-pillar="materials"] [data-testid="pillar-primary-value"]').innerText().catch(() => '');
+  ok(/203/.test(matHead), 'materials headline số thiếu ngày giao (như bảng cũ)', matHead.slice(0, 40));
+  ok(await page.getByTestId('shop-draft-hint').count() === 1, 'shop ghi rõ 200 bản vẽ đang nháp');
+  ok((await page.locator('[data-pillar="payments"] .dashboard-pillar-heading .badge').innerText().catch(() => '')) === 'Có việc quá hạn', 'payments badge trễ (78 quá hạn, không Chưa-có-dữ-liệu)');
   const payHead = await page.locator('[data-pillar="payments"] [data-testid="pillar-primary-value"]').innerText().catch(() => '');
   ok(/10\.391/.test(payHead), 'payment headline fallback tiền đã chi (không ô trống)', payHead.slice(0, 60));
   ok(await page.getByTestId('payment-progress-fallback').count() === 1, 'payment có khối fallback thay biểu đồ chết');
