@@ -263,30 +263,6 @@ router.get('/:id/materials', async (req, res) => {
   ).allAsync(req.params.id, lim));
 });
 
-router.get('/:id/contracts', async (req, res) => {
-  const db = getDb();
-  res.json(await db.prepare('SELECT * FROM contracts WHERE project_id = ? ORDER BY created_at DESC').allAsync(req.params.id));
-});
-
-router.get('/:id/payments', async (req, res) => {
-  const db = getDb();
-  res.json(await db.prepare('SELECT * FROM payments WHERE project_id = ? ORDER BY id DESC').allAsync(req.params.id));
-});
-
-// Route này **che** `routes/daily.js` (`projectsRouter` mount trước `dailyRouter`
-// trong `index.js`), nên nó mới là bản thực sự chạy cho `/api/projects/:id/daily-reports`.
-// Bản ở `daily.js` đã có phân trang; bản ở đây thì không, nên `?limit=2` trả đủ mọi
-// dòng — im lặng, không lỗi. Sửa cả hai cùng cách để không lệch nhau lần nữa:
-// `limit` chỉ có tác dụng khi được truyền, mặc định vẫn trả hết.
-router.get('/:id/daily-reports', async (req, res) => {
-  const db = getDb();
-  const { limit } = readPage(req.query, { defaultLimit: null, maxLimit: 500 });
-  const all = await db.prepare('SELECT * FROM daily_reports WHERE project_id = ? ORDER BY report_date DESC').allAsync(req.params.id);
-  withTotal(res, all.length);
-  if (limit === null) return res.json(all);
-  return res.json(all.slice(0, limit));
-});
-
 // Project manpower: daily_manpower rows joined through daily_reports.
 // (The e2e suite + field UI expect a project-scoped list; the cross-project
 // rollup lives at GET /api/manpower/rollup.)
@@ -644,9 +620,9 @@ router.get('/:id/health-thresholds', async (req, res) => {
 // PUT ngưỡng: admin/ceo/pmo (PMO là đầu mối). scope=project (mặc định) hoặc
 // tenant (ghi row project_id=0, làm default cho mọi project chưa override).
 router.put('/:id/health-thresholds', requireRole('admin', 'ceo', 'pmo'), async (req, res) => {
-  const { validateThreshold, knownMetric } = await import('../lib/health.js');
+  const { validateThreshold, knownMetric, THRESHOLDS } = await import('../lib/health.js');
   const db = getDb();
-  const DIRECTION = { overdue_items: 'high_bad', approval_pct: 'low_bad', payment_overdue: 'high_bad', material_delayed: 'high_bad' };
+  const directions = new Map(THRESHOLDS.map((threshold) => [threshold.metric, threshold.direction]));
   const scope = req.body?.scope === 'tenant' ? 'tenant' : 'project';
   const targetProject = scope === 'tenant' ? 0 : Number(req.params.id);
   const list = req.body?.thresholds;
@@ -679,7 +655,7 @@ router.put('/:id/health-thresholds', requireRole('admin', 'ceo', 'pmo'), async (
            DO UPDATE SET yellow_at = EXCLUDED.yellow_at, red_at = EXCLUDED.red_at,
                          updated_by = EXCLUDED.updated_by, updated_at = now()
            RETURNING *`,
-          [req.user.tenant_id, targetProject, t.metric, DIRECTION[t.metric], Number(t.yellow_at), Number(t.red_at), req.user.id]
+          [req.user.tenant_id, targetProject, t.metric, directions.get(t.metric), Number(t.yellow_at), Number(t.red_at), req.user.id]
         );
         out.push(r.rows[0]);
       }
@@ -710,8 +686,11 @@ router.get('/:id/control-summary', async (req, res) => {
     const { getPillarGates } = await import('../lib/pillar-gates.js');
     const { collectSCurves } = await import('../lib/s-curves.js');
     const { getProjectHealth } = await import('../lib/health.js');
+    const { collectV2Metrics } = await import('../lib/control-v2.js');
     const { getManpowerLoading } = await import('../lib/manpower-plan.js');
     const { getQaSummary } = await import('../lib/pillars.js');
+    // Đo dữ liệu v2 một lần, truyền cho S-curve + health để không quét lặp.
+    const v2 = await collectV2Metrics(Number(pid));
     const [
       schedule, shop, payments, payment_requests, materials,
       material_breakdown, gates, curves, health, loading, qa,
@@ -744,8 +723,8 @@ router.get('/:id/control-summary', async (req, res) => {
         `SELECT zone_id, COUNT(*) as count FROM materials WHERE project_id = $1 GROUP BY zone_id ORDER BY count DESC`
       ).allAsync(pid),
       getPillarGates(req.user.tenant_id, Number(pid)),
-      collectSCurves(Number(pid)),
-      getProjectHealth(req.user.tenant_id, Number(pid)),
+      collectSCurves(Number(pid), v2),
+      getProjectHealth(req.user.tenant_id, Number(pid), v2),
       getManpowerLoading(pid, 8),
       getQaSummary(Number(pid)),
     ]);
@@ -754,6 +733,7 @@ router.get('/:id/control-summary', async (req, res) => {
       fetched_at: new Date().toISOString(),
       schedule, shop, payments, payment_requests, materials, material_breakdown,
       gates, curves, health, loading, qa,
+      v2,
     });
   } catch (e) {
     res.status(e.status || 500).json(errorBody(e));

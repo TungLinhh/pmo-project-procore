@@ -1,16 +1,15 @@
-import MetricsPanel from '../components/MetricsPanel.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // UI-003: Project Control Center - 4-pillar dashboard với pie chart + hover tooltip
 // Mục 4-6: Construction / Shop / Material / Payment
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { progressFraction, isComplete, isOverdue } from '../utils/progress.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { projects as api, construction, shopApi, materialBreakdown as matBreak, getUser, request, uploads, preferDemoProject, qa } from '../api/index.js';
+import { projects as api, construction, shopApi, materialBreakdown as matBreak, getUser, request, uploads, defaultProjectId, qa } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { HEALTH, HEALTH_COLORS } from '../constants.js';
 import PieChart from '../components/PieChart.jsx';
 import PillarControlPanel from '../components/PillarControlPanel.jsx';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { t, th, useLang } from '../i18n/index.js';
 import { formatApiDay } from '../utils/datetime.js';
 import Modal from '../components/Modal.jsx';
@@ -189,11 +188,11 @@ export default function ProjectControlCenter() {
       setAllProjects(arr);
       // Honour ?project=<id> so a deep link (or a pillar card that already
       // carries the project) opens that project instead of silently falling
-      // back to the demo default.
+      // back to the default project.
       const wanted = Number(params.get('project'));
       const target = wanted && arr.some((p) => p.id === wanted) ? wanted : null;
       if (target) setSelectedProject(target);
-      else if (!selectedProject && arr[0]) setSelectedProject(preferDemoProject(arr));
+      else if (!selectedProject && arr[0]) setSelectedProject(defaultProjectId(arr));
     }).catch(() => {
       setAllProjects([]);
       setLoading(false);
@@ -285,7 +284,7 @@ export default function ProjectControlCenter() {
         // Phải khoá theo dự án đang xem. Trước đây gọi `/api/audit?limit=4` không
         // lọc, nên với admin/CEO đó là 4 dòng **toàn tenant** (và với người khác là
         // mọi dự án của họ) — nhưng chúng hiện ngay dưới tiêu đề dự án, nên khi đang
-        // xem `BTE-WP4-HBC` người dùng thấy dòng của dự án khác và không có cách nào
+        // xem dự án khác người dùng thấy dòng của dự án không liên quan và không có cách nào
         // phân biệt. `/api/audit` đã hỗ trợ `project_id` (`routes/audit.js:39`) từ
         // trước — chỉ là không ai truyền.
         const activity = await fetchJson(`/api/audit?limit=4${selectedProject ? `&project_id=${selectedProject}` : ''}`);
@@ -356,13 +355,22 @@ export default function ProjectControlCenter() {
   const isOverdueItem = (i) => isOverdue(i);
   const selOverdue = schedule.filter(isOverdueItem).length;
 
-  const completedItems = scheduleForKpi.filter(i => progressFraction(i.progress_pct) >= 1).length;
-  const totalItems = scheduleForKpi.length;
-  const actualPct = totalItems > 0
-    ? Math.round(scheduleForKpi.reduce((sum, item) => sum + progressFraction(item.progress_pct), 0) / totalItems * 100)
-    : null;
-  const inProgressItems = totalItems - completedItems;
-  const overdueItems = scheduleForKpi.filter(isOverdueItem).length;
+  // Server-owned v2 metrics (health.metrics). Khi dự án đã nhập BOQ/khối lượng,
+  // đây là con số đúng; dự án legacy vẫn dùng mảng schedule như cũ.
+  const v2m = healthInfo?.metrics || {};
+  const hasV2Data = (v2m.activities_total || 0) > 0
+    || (v2m.shop_total || 0) > 0
+    || (v2m.material_total || 0) > 0
+    || (v2m.ncr_open || 0) > 0;
+  const completedItems = v2m.activities_done ?? scheduleForKpi.filter(i => progressFraction(i.progress_pct) >= 1).length;
+  const totalItems = v2m.activities_total ?? scheduleForKpi.length;
+  const actualPct = v2m.earned_progress_pct != null
+    ? Math.round(v2m.earned_progress_pct)
+    : (scheduleForKpi.length > 0
+      ? Math.round(scheduleForKpi.reduce((sum, item) => sum + progressFraction(item.progress_pct), 0) / scheduleForKpi.length * 100)
+      : null);
+  const inProgressItems = Math.max(0, totalItems - completedItems);
+  const overdueItems = v2m.overdue_items ?? scheduleForKpi.filter(isOverdueItem).length;
   // Health is server-owned. Do not derive a second status from client counts.
   const levelToHealth = (lv) => (lv === 'green' ? HEALTH.ON_TRACK : lv === 'yellow' ? HEALTH.WATCH : lv === 'red' ? HEALTH.CRITICAL : HEALTH.WATCH);
   const progressHealth = healthInfo?.signals?.manpower?.level
@@ -399,18 +407,20 @@ export default function ProjectControlCenter() {
   })();
 
   // PILLAR 2: Shopdrawing
-  const shopTotal = shopData.length;
+  const shopTotal = v2m.shop_total ?? shopData.length;
   // shopApproved = status = APPROVED (rely on status field, not approval_date which may be set for other transitions)
-  const shopApproved = shopData.filter(s => s.status === 'APPROVED').length;
+  const shopApproved = v2m.shop_approved ?? shopData.filter(s => s.status === 'APPROVED').length;
   const shopReview = shopData.filter(s => s.status === 'REVIEW' || (!s.approval_date && s.bql_l1_response && s.bql_l1_response !== 'R' && s.status === 'SUBMITTED')).length;
   const shopRevision = shopData.filter(s => s.status === 'REJECTED' || (!s.approval_date && s.bql_l1_response === 'R')).length;
-  const shopPending = shopTotal - shopApproved - shopReview - shopRevision;
+  const shopPending = Math.max(0, shopTotal - shopApproved - shopReview - shopRevision);
   const shopOverdue = shopData.filter(s => {
     if (s.approval_date) return false;
     if (!s.planned_submit_date) return false;
     return new Date(s.planned_submit_date) < new Date();
   }).length;
-  const shopApprovalPct = shopTotal > 0 ? Math.round(shopApproved / shopTotal * 100) : null;
+  const shopApprovalPct = shopTotal > 0
+    ? (v2m.shop_approved_pct ?? Math.round(shopApproved / shopTotal * 100))
+    : null;
 
   const shopPieData = [
     { label: t('cc.approved'), value: shopApproved, color: 'var(--c-on-track)', breakdown: [
@@ -430,7 +440,7 @@ export default function ProjectControlCenter() {
   ];
 
   // PILLAR 3: Material - load from real materials table
-  const matTotal = materialData.length;
+  const matTotal = v2m.material_total ?? materialData.length;
   // Group by material code prefix or name_vi token
   const matByCat = {};
   materialData.forEach(m => {
@@ -444,7 +454,7 @@ export default function ProjectControlCenter() {
   const matColors = ['#1e3a5f', '#2c5282', '#2563eb', '#7c3aed', '#b45309', '#15803d'];
   const referenceTime = loadedAt?.getTime() || 0;
   const matStatus = (material) => String(material.procurement_status || 'REQUESTED').toUpperCase();
-  const matComplete = materialData.filter(m => ['DELIVERED', 'ACCEPTED'].includes(matStatus(m))).length;
+  const matComplete = v2m.material_arrived ?? materialData.filter(m => ['DELIVERED', 'ACCEPTED'].includes(matStatus(m))).length;
   const matFollowUp = materialData.filter((material) => {
     const expected = material.expected_delivery_at ? new Date(`${material.expected_delivery_at}T00:00:00`) : null;
     return !['DELIVERED', 'ACCEPTED'].includes(matStatus(material))
@@ -462,7 +472,15 @@ export default function ProjectControlCenter() {
       { k: t('cc.count'), v: count },
       { k: t('cc.lbl_ratio'), v: matTotal > 0 ? `${Math.round(count / matTotal * 100)}%` : '0%' },
     ],
-  })) : [];
+  })) : (v2m.material_total != null && v2m.material_total > 0 ? [
+    { label: t('cc.done'), value: matComplete, color: 'var(--c-on-track)', breakdown: [
+      { k: t('cc.count'), v: matComplete },
+      { k: t('cc.lbl_ratio'), v: formatPct(matTotal > 0 ? Math.round(matComplete / matTotal * 100) : null) },
+    ]},
+    { label: t('cc.lbl_waiting'), value: Math.max(0, matTotal - matComplete), color: 'var(--c-draft)', breakdown: [
+      { k: t('cc.count'), v: Math.max(0, matTotal - matComplete) },
+    ]},
+  ] : []);
 
   // PILLAR 4: Payment - from payment_requests (falls back to payments ledger rows)
   const payTotal = paymentData.length;
@@ -540,7 +558,7 @@ export default function ProjectControlCenter() {
         </div>
         <div className="page-header-right">
           {canControl && <button className="btn btn-secondary" onClick={() => setShowControl((v) => !v)}>{t('cc.btn_control_layer')}</button>}
-          {canBulkUpload && <button className="btn btn-secondary" onClick={() => setShowUploadModal(true)}><ICON.upload size={13} />{t('cc.btn_excel')}</button>}
+          {canBulkUpload && <button className="btn btn-secondary" data-testid="legacy-upload-excel" onClick={() => setShowUploadModal(true)}><ICON.upload size={13} />{t('cc.btn_excel')}</button>}
         </div>
       </div>
 
@@ -567,15 +585,13 @@ export default function ProjectControlCenter() {
         </div>
       </div>
 
-      <MetricsPanel projectId={selectedProject} />
-
       {canControl && showControl && (
         <PillarControlPanel projectId={selectedProject} projectCode={allProjects.find((p) => p.id === selectedProject)?.code} onApplied={() => setReloadTick((n) => n + 1)} />
       )}
 
       {/* Empty project: 0% vì chưa có dữ liệu, không phải vì tiến độ 0.
           Tránh ticket "số liệu sai" khi dự án mới tạo chưa upload. */}
-      {!loading && selectedProject && !schedule.length && !shopData.length && !materialData.length && !paymentData.length && (
+      {!loading && selectedProject && !hasV2Data && !schedule.length && !shopData.length && !materialData.length && !paymentData.length && (
         <div className="section">
           <div className="empty" style={{ padding: '28px 16px', textAlign: 'center' }}>
             <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>{t('cc.empty_title')}</div>

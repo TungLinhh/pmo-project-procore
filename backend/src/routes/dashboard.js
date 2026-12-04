@@ -57,6 +57,13 @@ router.get('/', async (req, res) => {
     db.prepare(`SELECT COUNT(*) as c FROM issues WHERE ${scope} AND severity = 'HIGH' AND status NOT IN ('CLOSED', 'RESOLVED')`).getAsync(ids),
     Promise.all(visible.map((project) => getProjectHealth(req.user.tenant_id, project.id))),
   ]);
+  const v2Agg = healthRows.reduce((acc, row) => {
+    const m = row?.metrics || {};
+    acc.ncrs_open += Number(m.ncr_open) || 0;
+    acc.submittals_v2_pending += Number(m.shop_pending) || 0;
+    acc.po_lines_overdue += Number(m.material_lines_overdue) || 0;
+    return acc;
+  }, { ncrs_open: 0, submittals_v2_pending: 0, po_lines_overdue: 0 });
   res.json({
     tenant_id: req.user.tenant_id,
     projects_active: visible.length,
@@ -68,6 +75,10 @@ router.get('/', async (req, res) => {
     manpower_today: manpowerToday.c,
     issues_open: issuesOpen.c,
     issues_high: highIssues.c,
+    // v2 (additive): NCR đang mở, submittal chờ duyệt, dòng PO quá hạn giao.
+    ncrs_open: v2Agg.ncrs_open,
+    submittals_v2_pending: v2Agg.submittals_v2_pending,
+    po_lines_overdue: v2Agg.po_lines_overdue,
     health_rollup: healthRollup(healthRows),
     timestamp: new Date().toISOString(),
   });
@@ -143,6 +154,8 @@ router.get('/portfolio-kpi', requireAnyFeature('portfolio-read', 'portfolio'), a
   const out = projs.map((p) => {
     const k = kpiM.get(p.id) || {}, m = matM.get(p.id) || {}, s = subM.get(p.id) || {},
           d = shopM.get(p.id) || {}, w = menM.get(p.id) || {}, o = issM.get(p.id) || {};
+    const health = healthById.get(Number(p.id)) || { overall: 'unknown' };
+    const hm = health.metrics || {};
     return {
       project: p,
       kpi: { on_time: num(k.on_time), total: num(k.eff_total) },
@@ -151,7 +164,22 @@ router.get('/portfolio-kpi', requireAnyFeature('portfolio-read', 'portfolio'), a
       shop_drawings: { total: num(d.total), approved: num(d.approved) },
       manpower_today: num(w.c),
       issues: { open: num(o.open), high: num(o.high) },
-      health: healthById.get(Number(p.id)) || { overall: 'unknown' },
+      // v2 (additive): số liệu nghiệp vụ mới, null khi dự án chưa nhập.
+      v2: {
+        earned_progress_pct: hm.earned_progress_pct ?? null,
+        weight_basis: hm.weight_basis ?? null,
+        activities_total: hm.activities_total ?? null,
+        activities_done: hm.activities_done ?? null,
+        submittals_total: hm.shop_total ?? null,
+        submittals_approved: hm.shop_approved ?? null,
+        submittals_pending: hm.shop_pending ?? null,
+        material_lines_total: hm.material_total ?? null,
+        material_lines_arrived: hm.material_arrived ?? null,
+        ncr_open: hm.ncr_open ?? null,
+        incidents_open: hm.incidents_open ?? null,
+        sources: health.sources || {},
+      },
+      health,
     };
   });
   _portfolioCache.set(key, { at: now, data: out });

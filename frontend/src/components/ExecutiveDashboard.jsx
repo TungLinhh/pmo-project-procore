@@ -286,7 +286,8 @@ function PillarCard({ pillar, metrics, dashboard, curves, projectId, attention }
   const materialsFallback = pillar.key === 'materials' && headline?.key === 'materials_arrival_unknown';
   const headlineReason = (main?.value != null && headline === main) || materialsFallback ? '' : t(`dashboard.reason.${main?.key || 'default'}`);
   const secondary = secondaryMeasures(pillar, metrics, dashboard, attention, projectId);
-  const shopAllDraft = pillar.key === 'shop_drawings' && main?.value === 0 && (dashboard?.shop?.total || 0) > 0;
+  const shopAllDraft = pillar.key === 'shop_drawings' && main?.value === 0 && (dashboard?.shop?.total || 0) > 0
+    && shopStatusCount(dashboard, ['DRAFT']) === dashboard.shop.total;
   const projectQuery = `?project=${projectId}`;
   const table = `/hq/data/tables/${pillar.dataset}${projectQuery}`;
   const workspace = `${pillar.workspace}${projectQuery}`;
@@ -433,8 +434,9 @@ function RecentDecisions({ projectId, base }) {
   );
 }
 
-export default function ExecutiveDashboard({ projectId, project, asOf, metrics, dashboard, onRefresh }) {
+export default function ExecutiveDashboard({ projectId, project, asOf, metrics, dashboard, onRefresh, children }) {
   useLang();
+  const [analysisOpen, setAnalysisOpen] = useState(false);
   const [modelOff, setModelOff] = useState(true);
   const [attention, setAttention] = useState(null);
   const [attentionError, setAttentionError] = useState(null);
@@ -470,6 +472,9 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
       <ActionQueue projectId={projectId} attention={attention} error={attentionError} retry={() => setAttentionRetry((n) => n + 1)} />
     </section>
 
+    <details className="dashboard-more" data-testid="dashboard-more" onToggle={(event) => { if (event.target === event.currentTarget) setAnalysisOpen(event.currentTarget.open); }}>
+      <summary>{t('dashboard.analysis_history')}<span className="meta">{t('dashboard.analysis_history_hint')}</span></summary>
+      {analysisOpen && <div className="dashboard-more-content">
     <section className="section dashboard-progress" data-testid="dashboard-progress">
       <header className="dashboard-section-heading"><div><h2>{t('cc.scurve')}</h2><p className="meta">{t('dashboard.construction_curve')}</p></div><Link to={`/hq/data/tables/schedule?project=${projectId}`}>{t('dashboard.table_open')}</Link></header>
       {curveError ? <div className="dashboard-section-state"><DataState kind="error" reason={curveError.message} requestId={curveError.requestId} retry={() => setCurveRetry((n) => n + 1)} /></div>
@@ -495,5 +500,8 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
         ? <div><p>{t('susp.project')}: {translatedStatus(data.lifecycle_state)}</p>{data.rows.map((row) => <p key={row.id}><Link to={`/hq/suspensions?project=${projectId}`}>{t(`susp.${row.scope}`)} {formatApiNumber(row.id)} · {translatedStatus(row.status)} · {formatApiDay(row.start_date)} · {row.scope_ids.map(formatApiNumber).join(', ')}</Link></p>)}</div>
         : null)}</RemoteSection>
     </section>
+    {children}
+      </div>}
+    </details>
   </div>;
 }

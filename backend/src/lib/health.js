@@ -4,12 +4,14 @@
 // Override: row project riêng thắng row tenant (project_id = 0).
 import { getDb } from '../db/index.js';
 import { collectGateMetrics } from './pillar-gates.js';
+import { collectV2Metrics } from './control-v2.js';
 
 export const THRESHOLDS = [
   { metric: 'overdue_items', direction: 'high_bad', yellow_at: 1, red_at: 6, label_vi: 'Hạng mục trễ tiến độ' },
   { metric: 'approval_pct', direction: 'low_bad', yellow_at: 90, red_at: 50, label_vi: '% duyệt shopdrawing' },
   { metric: 'payment_overdue', direction: 'high_bad', yellow_at: 1, red_at: 3, label_vi: 'Thanh toán quá hạn' },
   { metric: 'material_delayed', direction: 'high_bad', yellow_at: 1, red_at: 5, label_vi: 'Vật tư chậm/trọng yếu' },
+  { metric: 'ncr_open', direction: 'high_bad', yellow_at: 1, red_at: 5, label_vi: 'NCR đang mở' },
 ];
 
 const byMetric = new Map(THRESHOLDS.map((t) => [t.metric, t]));
@@ -63,53 +65,66 @@ const eff = (overrides, metric) => {
 };
 
 // Số liệu bổ sung ngoài collectGateMetrics: payment quá hạn + vật tư chậm.
-// Định nghĩa khớp đúng ControlCenter (payment: chưa PAID + có due_date quá hạn;
-// material: progress<0.5 & tạo >30 ngày = delayed — proxy hiện tại của UI).
-export async function collectHealthMetrics(projectId) {
+// Vật tư chậm: dùng PO/GRN v2 khi dự án đã có đơn đặt hàng; chưa có thì giữ
+// định nghĩa cũ (materials quá 30 ngày) để dự án legacy không đổi hành vi.
+export async function collectHealthMetrics(projectId, v2 = null) {
   const db = getDb();
-  const gates = await collectGateMetrics(projectId);
-  const [payOverdue, matDelayed] = await Promise.all([
+  const metricsV2 = v2 || await collectV2Metrics(projectId);
+  const gates = await collectGateMetrics(projectId, metricsV2);
+  const [payOverdue, legacyMatDelayed, legacyOverdue] = await Promise.all([
     db.prepare(
       `SELECT COUNT(*) AS c FROM payment_requests pr
        JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
        WHERE c.project_id = ? AND pr.status != 'PAID'
          AND pr.due_date IS NOT NULL AND pr.due_date < CURRENT_DATE`
     ).getAsync(projectId).then((r) => Number(r?.c || 0)),
-    db.prepare(
-      `SELECT COUNT(*) AS c FROM materials
-       WHERE project_id = ? AND procurement_status NOT IN ('DELIVERED', 'ACCEPTED') AND COALESCE(expected_delivery_at, created_at::date) < CURRENT_DATE - INTERVAL '30 days'`
-    ).getAsync(projectId).then((r) => Number(r?.c || 0)),
+    gates.sources?.material === 'legacy'
+      ? db.prepare(
+        `SELECT COUNT(*) AS c FROM materials
+         WHERE project_id = ? AND procurement_status NOT IN ('DELIVERED', 'ACCEPTED')
+           AND COALESCE(expected_delivery_at, created_at::date) < CURRENT_DATE - INTERVAL '30 days'`
+      ).getAsync(projectId).then((r) => Number(r?.c || 0))
+      : 0,
+    gates.sources?.schedule === 'legacy'
+      ? db.prepare(
+        `SELECT COUNT(*) AS c FROM construction_schedule_items
+         WHERE project_id = ? AND COALESCE(progress_pct, 0) < 1
+           AND plan_end_date IS NOT NULL AND plan_end_date < CURRENT_DATE`
+      ).getAsync(projectId).then((r) => Number(r?.c || 0))
+      : 0,
   ]);
-  return { ...gates, payment_overdue: payOverdue, material_delayed: matDelayed };
+  return {
+    ...gates,
+    payment_overdue: payOverdue,
+    material_delayed: gates.material_delayed ?? legacyMatDelayed,
+    overdue_items: gates.overdue_items ?? legacyOverdue,
+    v2: metricsV2,
+  };
 }
 
 const worst = (levels) => (levels.includes('red') ? 'red' : levels.includes('yellow') ? 'yellow' : 'green');
 
-export async function getProjectHealth(tenantId, projectId) {
-  const [metrics, overrides] = await Promise.all([
-    collectHealthMetrics(projectId),
+export async function getProjectHealth(tenantId, projectId, v2 = null) {
+  const [metricsV2, overrides] = await Promise.all([
+    v2 || collectV2Metrics(projectId),
     loadThresholds(tenantId, projectId),
   ]);
+  const metrics = await collectHealthMetrics(projectId, metricsV2);
   const valueOf = {
-    overdue_items: metrics.schedule_total
-      ? metrics.schedule_total - metrics.schedule_done : 0,
+    // v2 đã trả số hạng mục trễ theo `activities`; legacy tính trong
+    // collectHealthMetrics. Không đọc lại bảng cũ khi v2 đã có nguồn.
+    overdue_items: metrics.overdue_items ?? 0,
     approval_pct: metrics.shop_approved_pct,
     payment_overdue: metrics.payment_overdue,
     material_delayed: metrics.material_delayed,
+    ncr_open: metrics.ncr_open ?? 0,
   };
-  // overdue_items: tính đúng như UI (chưa xong + plan_end_date đã qua).
-  const db = getDb();
-  const overdue = await db.prepare(
-    `SELECT COUNT(*) AS c FROM construction_schedule_items
-     WHERE project_id = ? AND COALESCE(progress_pct, 0) < 1
-       AND plan_end_date IS NOT NULL AND plan_end_date < CURRENT_DATE`
-  ).getAsync(projectId).then((r) => Number(r?.c || 0));
-  valueOf.overdue_items = overdue;
   const pillars = {
     shop: 'approval_pct',
     material: 'material_delayed',
     manpower: 'overdue_items',
     payment: 'payment_overdue',
+    quality: 'ncr_open',
   };
   const signals = {};
   for (const [pillar, metric] of Object.entries(pillars)) {
@@ -120,12 +135,30 @@ export async function getProjectHealth(tenantId, projectId) {
     project_id: Number(projectId),
     overall: worst(Object.values(signals).map((s) => s.level)),
     signals,
+    sources: metrics.sources,
     metrics: {
-      overdue_items: valueOf.overdue_items,
-      approval_pct: valueOf.approval_pct,
-      payment_overdue: valueOf.payment_overdue,
-      material_delayed: valueOf.material_delayed,
+      overdue_items: metrics.overdue_items ?? null,
+      approval_pct: metrics.shop_approved_pct,
+      payment_overdue: metrics.payment_overdue,
+      material_delayed: metrics.material_delayed,
+      ncr_open: metrics.ncr_open ?? null,
+      // Số liệu v2 dùng trực tiếp trên ControlCenter; null = chưa có nguồn.
+      earned_progress_pct: metrics.earned_progress_pct ?? null,
+      weight_basis: metrics.weight_basis ?? null,
+      activities_total: metrics.activities_total ?? null,
+      activities_done: metrics.activities_done ?? null,
+      shop_total: metrics.shop_total ?? null,
+      shop_approved: metrics.shop_approved ?? null,
+      shop_approved_pct: metrics.shop_approved_pct,
+      shop_pending: metrics.v2?.submittals?.pending ?? null,
+      material_total: metrics.material_total ?? null,
+      material_arrived: metrics.material_arrived ?? null,
+      material_arrived_pct: metrics.material_arrived_pct,
+      material_lines_overdue: metrics.v2?.procurement?.lines_overdue ?? null,
+      ncr_overdue: metrics.ncr_overdue ?? null,
+      incidents_open: metrics.incidents_open ?? null,
     },
+    data_quality: metricsV2.data_quality || [],
   };
 }
 
