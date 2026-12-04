@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // PG Schema deep verify (env-driven: PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE/PSQL_BIN)
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +12,7 @@ function check(name, ok, detail) { log.push({ name, ok, detail }); console.log(`
 
 // 1. All tables exist
 const tables = run("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name").trim();
-const required = ['users', 'projects', 'zones', 'wbs', 'work_items', 'shop_drawings', 'materials', 'material_submittals', 'contracts', 'invoices', 'payment_requests', 'payment_request_items', 'payments', 'schedule_baselines', 'schedule_baseline_items', 'kpi_targets', 'audit_log', 'notifications', 'issues', 'directives', 'vendors', 'subcontractors', 'suppliers', 'workers', 'teams', 'rfa_log', 'daily_reports', 'manpower_plans', 'qa_inspections', 'attention_digest_runs'];
+const required = ['users', 'projects', 'zones', 'wbs', 'work_items', 'shop_drawings', 'materials', 'material_submittals', 'submittals', 'submittal_revisions', 'submittal_reviews', 'submittal_transmittals', 'boq_items', 'activities', 'progress_entries', 'contracts', 'invoices', 'payment_requests', 'payment_request_items', 'payments', 'schedule_baselines', 'schedule_baseline_items', 'kpi_targets', 'audit_log', 'notifications', 'issues', 'directives', 'vendors', 'subcontractors', 'suppliers', 'workers', 'teams', 'rfa_log', 'daily_reports', 'manpower_plans', 'qa_inspections', 'attention_digest_runs', 'approval_instances', 'approval_steps'];
 const missing = required.filter(t => !tables.includes(t));
 check('Required tables', missing.length === 0, `${missing.length === 0 ? 'all present' : 'missing: ' + missing.join(',')}`);
 
@@ -98,9 +99,22 @@ check('FK constraints', parseInt(fkCount) >= 20, `${fkCount} FKs`);
 const idxCount = run("SELECT COUNT(*) FROM pg_indexes WHERE schemaname='public'").trim().split('\n')[2].trim();
 check('Indexes', parseInt(idxCount) >= 50, `${idxCount} indexes`);
 
-// 13. Audit log has rows
-const auditRows = run("SELECT COUNT(*) FROM audit_log").trim().split('\n')[2].trim();
-check('audit_log has data', parseInt(auditRows) > 0, `${auditRows} rows`);
+// 13. Audit log accepts a row. A clean install has zero audit rows — that is
+// correct now that no demo seed writes entries; what matters is the table is
+// writable and addressable.
+const auditProbe = psqlQuery(
+  `WITH ins AS (
+     INSERT INTO audit_log (tenant_id, user_id, user_name, action, resource_type, resource_id)
+     SELECT t.id, u.id, 'schema-probe', 'SCHEMA_PROBE', 'schema', 0
+       FROM tenants t
+       JOIN LATERAL (SELECT id FROM users WHERE tenant_id = t.id ORDER BY id LIMIT 1) u ON true
+      ORDER BY t.id LIMIT 1
+     RETURNING id
+   )
+   SELECT id FROM ins`,
+);
+check('audit_log writable', /^\d+$/.test(auditProbe), `probe id=${auditProbe}`);
+if (/^\d+$/.test(auditProbe)) psqlQuery(`DELETE FROM audit_log WHERE id = ${Number(auditProbe)}`);
 
 // 14. Sequences aligned
 const seqs = run("SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema='public'").trim();
@@ -117,6 +131,214 @@ check(
   missingMigrations.length === 0 && Number(migCount) >= migrationFiles.length,
   `${migCount} ledger rows; ${migrationFiles.length} current files${missingMigrations.length ? `; missing: ${missingMigrations.join(',')}` : ''}`,
 );
+
+// 16. Submittal v2: đủ bảng, RLS bật + force, quyền app/backup, unique bản sửa/cấp duyệt.
+const submittalTables = ['submittals', 'submittal_revisions', 'submittal_reviews', 'submittal_transmittals'];
+const presentSubmittal = psqlQuery(
+  `SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name = ANY(ARRAY[${submittalTables.map((t) => `'${t}'`).join(',')}])`,
+).split('\n').filter(Boolean);
+check('submittal v2 tables', presentSubmittal.length === submittalTables.length,
+  presentSubmittal.length === submittalTables.length ? 'all present' : `missing: ${submittalTables.filter((t) => !presentSubmittal.includes(t)).join(',')}`);
+
+const rlsRows = psqlQuery(
+  `SELECT relname || ':' || relrowsecurity || ':' || relforcerowsecurity FROM pg_class WHERE relname = ANY(ARRAY[${submittalTables.map((t) => `'${t}'`).join(',')}])`,
+).split('\n').filter(Boolean);
+check('submittal v2 RLS forced', rlsRows.length === submittalTables.length && rlsRows.every((row) => row.endsWith(':true:true')),
+  rlsRows.join(' '));
+
+const appGrants = psqlQuery(
+  `SELECT table_name FROM information_schema.role_table_grants
+    WHERE grantee='pmo_app' AND privilege_type='DELETE'
+      AND table_name = ANY(ARRAY[${submittalTables.map((t) => `'${t}'`).join(',')}])`,
+).split('\n').filter(Boolean);
+check('submittal v2 app grants', appGrants.length === submittalTables.length,
+  appGrants.length === submittalTables.length ? 'DELETE on all four' : `missing DELETE: ${submittalTables.filter((t) => !appGrants.includes(t)).join(',')}`);
+
+const backupGrant = psqlQuery(
+  "SELECT COUNT(*) FROM information_schema.role_table_grants WHERE grantee='pmo_backup' AND privilege_type='SELECT' AND table_name='submittals'",
+);
+check('submittal v2 backup grant', Number(backupGrant) === 1, `pmo_backup SELECT rows=${backupGrant}`);
+
+const uqIndexes = psqlQuery(
+  "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename IN ('submittal_revisions','submittal_reviews')",
+).split('\n');
+check('submittal v2 unique indexes',
+  uqIndexes.some((d) => /UNIQUE.*\(submittal_id, revision_no\)/.test(d)) && uqIndexes.some((d) => /UNIQUE.*\(revision_id, level\)/.test(d)),
+  'revision (submittal_id, revision_no) + review (revision_id, level)');
+
+// 17. Thi công v2: BOQ/hoạt động/khối lượng, RLS, quyền và ràng buộc số.
+const constructionTables = ['boq_items', 'activities', 'progress_entries'];
+const constructionRls = psqlQuery(
+  `SELECT relname || ':' || relrowsecurity || ':' || relforcerowsecurity FROM pg_class
+    WHERE relname = ANY(ARRAY[${constructionTables.map((t) => `'${t}'`).join(',')}])`,
+).split('\n').filter(Boolean);
+check('construction v2 RLS forced',
+  constructionRls.length === constructionTables.length && constructionRls.every((row) => row.endsWith(':true:true')),
+  constructionRls.join(' '));
+
+const constructionBackup = psqlQuery(
+  `SELECT COUNT(*) FROM information_schema.role_table_grants
+    WHERE grantee='pmo_backup' AND privilege_type='SELECT'
+      AND table_name = ANY(ARRAY[${constructionTables.map((t) => `'${t}'`).join(',')}])`,
+);
+check('construction v2 backup grants', Number(constructionBackup) === constructionTables.length, `pmo_backup SELECT rows=${constructionBackup}`);
+
+const constructionUq = psqlQuery(
+  "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename IN ('boq_items','activities')",
+).split('\n');
+check('construction v2 unique codes',
+  constructionUq.filter((d) => /UNIQUE.*\(project_id, code\)/.test(d)).length === 2,
+  'boq_items + activities unique (project_id, code)');
+
+const qtyCheck = psqlQuery(
+  "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'progress_entries'::regclass AND contype='c'",
+).split('\n').filter(Boolean);
+check('construction qty must be positive', qtyCheck.some((d) => /qty > \(?0\)?/.test(d)), qtyCheck.join(' | ').slice(0, 160));
+
+// 18. Mua hàng & kho: MR/PO/GRN/tồn kho, RLS, quyền, view và ràng buộc.
+const procurementTables = ['warehouses', 'material_requests', 'material_request_lines',
+  'purchase_orders', 'purchase_order_lines', 'goods_receipts', 'goods_receipt_lines',
+  'inventory_transactions'];
+const procurementMissing = procurementTables.filter((t) => !tables.includes(t));
+check('procurement tables', procurementMissing.length === 0,
+  procurementMissing.length === 0 ? 'all present' : `missing: ${procurementMissing.join(',')}`);
+
+const stockView = psqlQuery(
+  "SELECT COALESCE((SELECT option_value FROM pg_options_to_table(c.reloptions) WHERE option_name='security_invoker'), '') FROM pg_class c WHERE c.relname='stock_balances'",
+).trim();
+check('stock_balances view security_invoker', stockView === 'true', `security_invoker=${stockView || '(missing)'}`);
+
+const procurementRls = psqlQuery(
+  `SELECT relname || ':' || relrowsecurity || ':' || relforcerowsecurity FROM pg_class
+    WHERE relname = ANY(ARRAY[${procurementTables.map((t) => `'${t}'`).join(',')}])`,
+).split('\n').filter(Boolean);
+check('procurement RLS forced',
+  procurementRls.length === procurementTables.length && procurementRls.every((row) => row.endsWith(':true:true')),
+  procurementRls.join(' '));
+
+const procurementBackup = psqlQuery(
+  `SELECT COUNT(*) FROM information_schema.role_table_grants
+    WHERE grantee='pmo_backup' AND privilege_type='SELECT'
+      AND table_name = ANY(ARRAY[${procurementTables.map((t) => `'${t}'`).join(',')}, 'stock_balances'])`,
+);
+check('procurement backup grants', Number(procurementBackup) === procurementTables.length + 1,
+  `pmo_backup SELECT rows=${procurementBackup}`);
+
+const procurementUq = psqlQuery(
+  "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename IN ('material_requests','purchase_orders','goods_receipts')",
+).split('\n');
+check('procurement document codes unique per project',
+  procurementUq.filter((d) => /UNIQUE.*\(project_id, code\)/.test(d)).length === 3,
+  'MR + PO + GRN unique (project_id, code)');
+
+const procurementQty = psqlQuery(
+  "SELECT conrelid::regclass::text || ':' || pg_get_constraintdef(oid) FROM pg_constraint WHERE contype='c' AND conrelid::regclass::text IN ('material_request_lines','purchase_order_lines','goods_receipt_lines','inventory_transactions')",
+).split('\n').filter(Boolean);
+check('procurement quantity constraints',
+  procurementQty.some((d) => /material_request_lines:.*qty > \(?0\)?/.test(d))
+  && procurementQty.some((d) => /purchase_order_lines:.*qty > \(?0\)?/.test(d))
+  && procurementQty.some((d) => /inventory_transactions:.*qty_delta <> \(?0\)?/.test(d)),
+  procurementQty.join(' | ').slice(0, 220));
+
+// 19. QA/QC & AT/VS: checklist, NCR, sự cố, RLS, quyền và trigger cùng tenant.
+const qualityTables = ['qa_inspection_items', 'ncrs', 'ncr_actions', 'hse_incidents', 'hse_actions'];
+const qualityMissing = qualityTables.filter((t) => !tables.includes(t));
+check('quality tables', qualityMissing.length === 0,
+  qualityMissing.length === 0 ? 'all present' : `missing: ${qualityMissing.join(',')}`);
+
+const qualityRls = psqlQuery(
+  `SELECT relname || ':' || relrowsecurity || ':' || relforcerowsecurity FROM pg_class
+    WHERE relname = ANY(ARRAY[${qualityTables.map((t) => `'${t}'`).join(',')}])`,
+).split('\n').filter(Boolean);
+check('quality RLS forced',
+  qualityRls.length === qualityTables.length && qualityRls.every((row) => row.endsWith(':true:true')),
+  qualityRls.join(' '));
+
+const qualityBackup = psqlQuery(
+  `SELECT COUNT(*) FROM information_schema.role_table_grants
+    WHERE grantee='pmo_backup' AND privilege_type='SELECT'
+      AND table_name = ANY(ARRAY[${qualityTables.map((t) => `'${t}'`).join(',')}])`,
+);
+check('quality backup grants', Number(qualityBackup) === qualityTables.length, `pmo_backup SELECT rows=${qualityBackup}`);
+
+const qualityUq = psqlQuery(
+  "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename IN ('ncrs','hse_incidents')",
+).split('\n');
+check('NCR + incident codes unique per project',
+  qualityUq.filter((d) => /UNIQUE.*\(project_id, code\)/.test(d)).length === 2,
+  'ncrs + hse_incidents unique (project_id, code)');
+
+const qualityChecks = psqlQuery(
+  "SELECT conrelid::regclass::text || ':' || pg_get_constraintdef(oid) FROM pg_constraint WHERE contype='c' AND conrelid::regclass::text IN ('ncrs','ncr_actions','hse_incidents','hse_actions','qa_inspection_items')",
+).split('\n').filter(Boolean);
+check('quality status/severity constraints',
+  qualityChecks.some((d) => /ncrs:.*MINOR/.test(d))
+  && qualityChecks.some((d) => /hse_incidents:.*lost_days >= 0/.test(d))
+  && qualityChecks.some((d) => /qa_inspection_items:.*PASS/.test(d)),
+  qualityChecks.join(' | ').slice(0, 220));
+
+const qualityTriggers = psqlQuery(
+  "SELECT relname || ':' || tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relname IN ('qa_inspection_items','ncr_actions','hse_actions') AND tgname = 'tenant_guard'",
+).split('\n').filter(Boolean);
+check('quality child tenant guards', qualityTriggers.length === 3, qualityTriggers.join(' '));
+
+// 20. Nhập liệu hiện trường: dòng khối lượng gắn BOQ/progress entry, khoá dòng
+// con theo báo cáo, và cột vòng đời báo cáo ngày.
+const fieldCols = psqlQuery(
+  `SELECT table_name || '.' || column_name FROM information_schema.columns
+    WHERE table_schema='public' AND (
+      (table_name='daily_work_items' AND column_name IN ('boq_item_id','activity_id','progress_entry_id','quantity','unit'))
+      OR (table_name='daily_reports' AND column_name IN ('submitted_by','approved_by','approved_at','rejection_reason','voided_by','voided_at','void_reason','updated_at'))
+    )`,
+).split('\n').filter(Boolean);
+check('field input columns', fieldCols.length === 13, `${fieldCols.length} columns: ${fieldCols.join(' ').slice(0, 220)}`);
+
+const fieldUq = psqlQuery(
+  "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename='daily_work_items' AND indexname='daily_work_items_progress_entry_uq'",
+);
+check('one progress entry per daily work item', /UNIQUE.*progress_entry_id/.test(fieldUq), fieldUq.slice(0, 180));
+
+const fieldTriggers = psqlQuery(
+  "SELECT tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relname='daily_work_items' AND tgname='daily_work_item_project_guard'",
+);
+check('daily work item project guard trigger', fieldTriggers.trim() === 'daily_work_item_project_guard', fieldTriggers.trim());
+
+const fieldBackup = psqlQuery(
+  "SELECT COUNT(*) FROM information_schema.role_table_grants WHERE grantee='pmo_backup' AND privilege_type='SELECT' AND table_name IN ('daily_reports','daily_work_items')",
+);
+check('field input backup grants', Number(fieldBackup) === 2, `pmo_backup SELECT rows=${fieldBackup}`);
+
+// 21. Engine phê duyệt dùng chung: một instance mở cho mỗi bản ghi, một bước
+// cho mỗi cấp, RLS + tenant guard, quyền đọc cho pmo_backup.
+const approvalOpenUq = psqlQuery(
+  "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename='approval_instances' AND indexname='approval_instances_open_uq'",
+);
+check('một instance PENDING cho mỗi bản ghi', /UNIQUE.*status = 'PENDING'/.test(approvalOpenUq), approvalOpenUq.slice(0, 180));
+
+const approvalStepUq = psqlQuery(
+  "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename='approval_steps' AND indexname LIKE '%instance_id%level%' LIMIT 1",
+);
+check('một quyết định cho mỗi cấp', /UNIQUE.*instance_id.*level/.test(approvalStepUq), approvalStepUq.slice(0, 160));
+
+const approvalRls = psqlQuery(
+  "SELECT relname FROM pg_class WHERE relname IN ('approval_instances','approval_steps') AND relrowsecurity AND relforcerowsecurity ORDER BY relname",
+).split('\n').filter(Boolean);
+check('approval RLS bật + force', approvalRls.length === 2, approvalRls.join(' '));
+
+const approvalGuard = psqlQuery(
+  "SELECT tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relname='approval_steps' AND tgname='tenant_guard'",
+);
+check('approval step tenant guard', approvalGuard.trim() === 'tenant_guard', approvalGuard.trim());
+
+const approvalBackup = psqlQuery(
+  "SELECT COUNT(*) FROM information_schema.role_table_grants WHERE grantee='pmo_backup' AND privilege_type='SELECT' AND table_name IN ('approval_instances','approval_steps')",
+);
+check('approval backup grants', Number(approvalBackup) === 2, `pmo_backup SELECT rows=${approvalBackup}`);
+
+const approvalClosedChk = psqlQuery(
+  "SELECT conname FROM pg_constraint WHERE conname='approval_instances_closed_chk'",
+);
+check('instance đóng phải có thời điểm đóng', approvalClosedChk.trim() === 'approval_instances_closed_chk', approvalClosedChk.trim());
 
 console.log(`\n=== Schema verify: ${log.filter(l => l.ok).length}/${log.length} PASS ===\n`);
 if (issues.length) {

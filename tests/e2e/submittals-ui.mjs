@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { scratch } from './support/scratch.mjs';
+
+// UI submittal v2: tạo → mở chi tiết → tạo bản sửa → ghi lượt duyệt.
+// Chạy trên scratch DB có fixture tổng hợp; không đụng dữ liệu vận hành.
+const s = await scratch({ prefix: 'submittals_ui', port: 3519, fixture: true });
+const base = 'http://127.0.0.1:3519';
+const result = { status: 'FAIL', pageErrors: [], apiFailures: [], writesOnLoad: [] };
+// Chặn ghi trong lúc tải trang; sau đó mở để bài tự bấm nút mới kiểm được luồng.
+const gate = { allowWrites: false };
+let browser;
+
+try {
+  await s.start({ AI_MODEL_OFF: '1', AI_JOB_WORKER_DISABLED: '1' });
+  const session = await (await fetch(`${base}/api/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }),
+  })).json();
+  assert(session.token, 'scratch admin login succeeds');
+  const project = (await s.db.query("SELECT id FROM projects WHERE code='TEST-PROJECT'")).rows[0];
+  assert(project?.id, 'fixture project exists');
+
+  browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(({ token, user }) => {
+    localStorage.setItem('pmo_token', token);
+    localStorage.setItem('pmo_user', JSON.stringify(user));
+    localStorage.setItem('pmo_lang', 'vi');
+    window.EventSource = class { addEventListener() {} removeEventListener() {} close() {} };
+  }, { token: session.token, user: session.user });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => result.pageErrors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') result.pageErrors.push(`console: ${message.text()}`); });
+  page.on('response', (response) => { if (response.url().includes('/api/') && response.status() >= 400) result.apiFailures.push(`${response.status()} ${response.url()}`); });
+  await page.route('**/api/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === 'GET' || request.method() === 'HEAD') return route.continue();
+    if (url.pathname === '/api/stream/ticket') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ticket":"scratch-only"}' });
+    if (url.pathname === '/api/me/locale') return route.continue();
+    if (gate.allowWrites) return route.continue();
+    result.writesOnLoad.push(`${request.method()} ${url.pathname}`);
+    return route.abort('blockedbyclient');
+  });
+
+  await page.goto(`${base}/hq/submittals?project=${project.id}`);
+  await page.getByTestId('submittal-new').waitFor();
+  gate.allowWrites = true;
+  await page.getByTestId('submittal-new').click();
+
+  const code = `UI-SUB-${Date.now()}`;
+  await page.getByTestId('submittal-code').fill(code);
+  await page.getByTestId('submittal-title').fill('Hồ sơ kiểm thử giao diện');
+  await page.getByTestId('submittal-levels').fill('1');
+  await page.getByTestId('submittal-save').click();
+  await page.getByTestId('submittals-table').waitFor();
+  await page.getByText(code, { exact: true }).waitFor();
+  assert.equal(await page.locator('[data-testid="submittal-row"]').count(), 1, 'new submittal appears in the list');
+
+  await page.locator('[data-testid="submittal-row"]').first().click();
+  await page.getByTestId('submittal-detail').waitFor();
+  await page.getByTestId('submittal-add-revision').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="submittal-detail"]')?.textContent.includes('Đã trình'));
+
+  await page.getByTestId('submittal-add-review').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="submittal-detail"]')?.textContent.includes('Đã duyệt'));
+
+  // Đóng chi tiết, danh sách phải phản ánh trạng thái mới.
+  await page.getByTestId('submittal-detail').getByRole('button', { name: 'Đóng', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="submittal-detail"]'));
+  await page.locator('[data-testid="submittals-table"]').getByText('Đã duyệt', { exact: true }).waitFor();
+
+  const row = await s.db.query('SELECT status, current_revision_no FROM submittals WHERE code=$1', [code]);
+  assert.equal(row.rows[0]?.status, 'APPROVED', 'database status is APPROVED');
+  assert.equal(row.rows[0]?.current_revision_no, 1, 'database revision is 1');
+
+  assert.deepEqual(result.apiFailures, [], `no API failures: ${result.apiFailures.join(' | ')}`);
+  assert.deepEqual(result.pageErrors, [], `no browser errors: ${result.pageErrors.join(' | ')}`);
+  assert.deepEqual(result.writesOnLoad, [], `page load performs no business writes: ${result.writesOnLoad.join(' | ')}`);
+  result.status = 'PASS';
+  console.log(JSON.stringify(result));
+} catch (error) {
+  result.failure = error.message;
+  console.log(JSON.stringify(result));
+  throw error;
+} finally {
+  await browser?.close();
+  await s.close();
+  mkdirSync('artifacts/ui/step1', { recursive: true });
+  writeFileSync('artifacts/ui/step1/submittals-ui.json', JSON.stringify(result, null, 2));
+}
