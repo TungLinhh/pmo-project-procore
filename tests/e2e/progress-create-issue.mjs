@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Progress create-issue: POST /api/projects/:id/issues works WITHOUT project_id in body
 // (used to 400 'project_id and title required' every time) + schedule-source prefill persists.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/progress-create-issue.mjs

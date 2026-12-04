@@ -1,11 +1,12 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import { usePermission } from '../hooks/usePermission.js';
 // UI-005: Progress Detail (mục 7)
 import { useEffect, useRef, useState } from 'react';
 import { progressFraction, isComplete } from '../utils/progress.js';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { authorizedFetch, projects, construction, exportApi, preferDemoProject, request } from '../api/index.js';
+import { authorizedFetch, projects, construction, exportApi, defaultProjectId, request } from '../api/index.js';
 import { getToken } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { HEALTH } from '../constants.js';
 import CompressPanel from '../components/CompressPanel.jsx';
@@ -14,6 +15,7 @@ import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
 
 export default function ProgressDetail() {
+  const canCreateIssue = usePermission('issue', 'write');
   useLang(); // re-render table headers on VI/EN toggle
   const [params] = useSearchParams();
   const nav = useNavigate();
@@ -41,7 +43,7 @@ export default function ProgressDetail() {
     projects.list().then(list => {
       const arr = Array.isArray(list) ? list : [];
       setAllProjects(arr);
-      if (!selectedProject) setSelectedProject(preferDemoProject(arr));
+      if (!selectedProject) setSelectedProject(defaultProjectId(arr));
     }).catch(() => {
       setAllProjects([]);
       setLoadError(t('pd.err_projects'));
@@ -309,11 +311,11 @@ export default function ProgressDetail() {
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button className="btn btn-secondary" onClick={() => { setDrill(null); nav(`/hq/issues?project=${selectedProject}`); }}>{t('pd.sec_issues')}</button>
-            <button className="btn btn-secondary" onClick={() => setIssueDraft({
+            {canCreateIssue && <button className="btn btn-secondary" onClick={() => setIssueDraft({
               title: drill.name_vi || `Task #${drill.id} zone ${drill.zone_code || ''}`,
               body: `Zone ${drill.zone_code || '—'} · Sheet ${drill.source_sheet || '—'} · Tiến độ ${drill.progress_pct != null ? Math.round(drill.progress_pct * 100) + '%' : '—'} · KH kết thúc ${((drill.plan_end_date || '').slice(0, 10)) || '—'}`,
               severity: 'MEDIUM',
-            })}>{t('pd.btn_create_issue')}</button>
+            })}>{t('pd.btn_create_issue')}</button>}
             <button className="btn" onClick={() => setDrill(null)}>{t('pd.btn_close')}</button>
           </div>
         </Modal>
