@@ -1,0 +1,1303 @@
+// Mua hàng & kho: MR → PO → GRN → tồn kho.
+//
+// Thay mô hình dẹt `materials.request_date_1..4` / `delivery_date_1..4`: mỗi đợt
+// yêu cầu/giao nhận là một dòng, không giới hạn 4. Tồn kho là tổng giao dịch
+// (`inventory_transactions`), không phải cột phần trăm nhập tay.
+//
+// Nguyên tắc:
+//   - Site tạo MR và trình; người có `material.approve` duyệt (không tự duyệt).
+//   - Procurement tạo PO từ MR đã duyệt; phát hành PO là cam kết chi → approve.
+//   - Kho tạo GRN, POST mới sinh giao dịch nhập kho; VOID sinh bút toán đảo.
+//   - Mọi ghi qua `withAudit`; chuyển trạng thái qua `checkTransition`.
+import { Router } from 'express';
+import { requireAuth } from '../lib/auth.js';
+import { permissionMiddleware } from '../lib/permission-middleware.js';
+import { requireResourceProject, checkProjectAccess } from '../lib/project-access.js';
+import { getDb } from '../db/index.js';
+import { readPage, withTotal } from '../lib/pagination.js';
+import { withAudit } from '../lib/with-audit.js';
+import { checkTransition } from '../lib/transitions.js';
+import { errorBody } from '../lib/error-body.js';
+import {
+  startApproval, recordDecision, approvalSummary, cancelApproval, openApproval,
+  clientQ, dbQ,
+} from '../lib/approvals.js';
+
+const bad = (res, message, code = 'INVALID_PROCUREMENT_DATA') => res.status(422).json({ error: message, code });
+const asNumber = (value) => (value === null || value === undefined || value === '' ? null : Number(value));
+const isIsoDate = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+};
+const dateKey = (value) => value instanceof Date
+  ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
+  : value;
+const isAdminOrCeo = (user) => user?.role === 'admin' || Number(user?.is_ceo) === 1;
+const escapeLike = (term) => `%${String(term).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+async function projectOr404(req, res) {
+  const projectId = Number(req.params.id);
+  if (!(await checkProjectAccess(req.user, projectId))) {
+    res.status(404).json({ error: 'Project not found' });
+    return null;
+  }
+  const project = await getDb().prepare('SELECT id, tenant_id FROM projects WHERE id = ?').getAsync(projectId);
+  if (!project || project.tenant_id !== req.user.tenant_id) {
+    res.status(404).json({ error: 'Project not found' });
+    return null;
+  }
+  return project;
+}
+
+function validateLines(value, kind) {
+  if (!Array.isArray(value) || value.length === 0) {
+    const error = new Error('lines must be a non-empty array');
+    error.status = 422;
+    error.code = 'LINES_REQUIRED';
+    throw error;
+  }
+  return value.map((line) => {
+    const materialCode = String(line?.material_code || '').trim();
+    const name = String(line?.name_vi || '').trim();
+    const qty = Number(line?.qty);
+    if (!materialCode) {
+      const error = new Error(`${kind}: material_code required`);
+      error.status = 422;
+      error.code = 'MATERIAL_CODE_REQUIRED';
+      throw error;
+    }
+    if (!name) {
+      const error = new Error(`${kind}: name_vi required`);
+      error.status = 422;
+      error.code = 'MATERIAL_NAME_REQUIRED';
+      throw error;
+    }
+    if (!Number.isFinite(qty) || qty <= 0) {
+      const error = new Error(`${kind}: qty must be > 0`);
+      error.status = 422;
+      error.code = 'QTY_INVALID';
+      throw error;
+    }
+    return {
+      material_code: materialCode,
+      name_vi: name,
+      unit: line.unit ? String(line.unit).trim() : null,
+      qty,
+      note: line.note || null,
+      boq_item_id: line.boq_item_id ? Number(line.boq_item_id) : null,
+      material_request_line_id: line.material_request_line_id ? Number(line.material_request_line_id) : null,
+      unit_price: asNumber(line.unit_price),
+    };
+  });
+}
+
+async function loadHeader(req, res, table, label) {
+  const row = await getDb().prepare(`SELECT * FROM ${table} WHERE id = ? AND tenant_id = ?`)
+    .getAsync(Number(req.params.id), req.user.tenant_id);
+  if (!row) {
+    res.status(404).json({ error: `${label} not found` });
+    return null;
+  }
+  return row;
+}
+
+async function detail(table, id, tenantId, childTable, foreignKey) {
+  const db = getDb();
+  const header = await db.prepare(`SELECT * FROM ${table} WHERE id = ? AND tenant_id = ?`).getAsync(id, tenantId);
+  if (!header) return null;
+  header.lines = await db.prepare(`SELECT * FROM ${childTable} WHERE ${foreignKey} = ? ORDER BY id`)
+    .allAsync(id);
+  return header;
+}
+
+async function transitionRow(req, res, { table, resource, resourceType, current, to, extraSet = '', extraParams = [], note, before, after, afterUpdate = null }) {
+  const check = checkTransition(resource, current.status, to);
+  if (!check.ok) {
+    res.status(422).json({ error: check.error, code: 'INVALID_TRANSITION' });
+    return null;
+  }
+  const params = [to, ...extraParams, current.id, req.user.tenant_id, current.status];
+  const idIndex = 2 + extraParams.length;
+  const setParts = ['status = $1', ...(extraSet ? extraSet.split(',').map((part) => part.trim()) : [])];
+  const row = await withAudit(req, {
+    action: to === 'APPROVED' || to === 'ISSUED' || to === 'POSTED' ? 'APPROVE' : to,
+    resourceType,
+    resourceId: current.id,
+    context: { project_id: current.project_id },
+    before,
+    after: { status: to },
+    note,
+  }, async (client) => {
+    const updated = await client.query(
+      `UPDATE ${table} SET ${setParts.join(', ')}
+        WHERE id = $${idIndex} AND tenant_id = $${idIndex + 1} AND status = $${idIndex + 2}
+        RETURNING *`,
+      params,
+    );
+    if (!updated.rows[0]) throw Object.assign(new Error('Bản ghi đã đổi trạng thái, tải lại rồi thử tiếp'), { status: 409, code: 'STALE_RECORD' });
+    // Hook chạy trong cùng transaction: mở/đóng lần duyệt mà không để lại
+    // bản ghi đã đổi trạng thái nhưng thiếu instance.
+    if (afterUpdate) await afterUpdate(client, updated.rows[0]);
+    return updated.rows[0];
+  });
+  return row;
+}
+
+// ── Kho ──────────────────────────────────────────────────────────────────────
+export const projectProcurementRouter = Router({ mergeParams: true });
+projectProcurementRouter.use(requireAuth);
+projectProcurementRouter.use(permissionMiddleware);
+
+projectProcurementRouter.get('/warehouses', async (req, res) => {
+  try {
+    const project = await projectOr404(req, res);
+    if (!project) return;
+    const rows = await getDb().prepare(
+      `SELECT * FROM warehouses
+        WHERE tenant_id = ? AND (project_id = ? OR project_id IS NULL)
+        ORDER BY project_id NULLS FIRST, code`,
+    ).allAsync(req.user.tenant_id, project.id);
+    res.json(rows);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+projectProcurementRouter.post('/warehouses', async (req, res) => {
+  try {
+    const project = await projectOr404(req, res);
+    if (!project) return;
+    const b = req.body || {};
+    const code = String(b.code || '').trim();
+    const name = String(b.name_vi || '').trim();
+    const type = b.type || 'SITE';
+    if (!code) return bad(res, 'code required', 'CODE_REQUIRED');
+    if (!name) return bad(res, 'name_vi required', 'NAME_REQUIRED');
+    if (!['CENTRAL', 'SITE', 'SUB'].includes(type)) return bad(res, 'invalid warehouse type');
+    try {
+      const row = await withAudit(req, {
+        action: 'CREATE', resourceType: 'warehouse',
+        context: { project_id: project.id, code },
+        after: { project_id: project.id, code, name_vi: name, type },
+        note: `Tạo kho ${code}`,
+      }, async (client) => {
+        const ins = await client.query(
+          `INSERT INTO warehouses (tenant_id, project_id, code, name_vi, type, created_by)
+           VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+          [req.user.tenant_id, project.id, code, name, type, req.user.id],
+        );
+        return ins.rows[0];
+      });
+      res.status(201).json(row);
+    } catch (e) {
+      if (String(e.code) === '23505') {
+        return res.status(409).json({ error: `Mã kho đã tồn tại: ${code}`, code: 'DUPLICATE_WAREHOUSE_CODE' });
+      }
+      throw e;
+    }
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+// ── Yêu cầu vật tư (MR) ─────────────────────────────────────────────────────
+projectProcurementRouter.get('/material-requests', async (req, res) => {
+  try {
+    const project = await projectOr404(req, res);
+    if (!project) return;
+    const db = getDb();
+    const { limit, offset } = readPage(req.query);
+    const where = ['m.tenant_id = ?', 'm.project_id = ?'];
+    const params = [req.user.tenant_id, project.id];
+    if (req.query.status) { where.push('m.status = ?'); params.push(String(req.query.status)); }
+    if (req.query.priority) { where.push('m.priority = ?'); params.push(String(req.query.priority)); }
+    if (req.query.search) {
+      const term = escapeLike(req.query.search);
+      where.push('(m.code ILIKE ? OR EXISTS (SELECT 1 FROM material_request_lines l WHERE l.material_request_id = m.id AND (l.material_code ILIKE ? OR l.name_vi ILIKE ?)))');
+      params.push(term, term, term);
+    }
+    const total = await db.prepare(`SELECT count(*)::int AS n FROM material_requests m WHERE ${where.join(' AND ')}`)
+      .getAsync(...params);
+    const rows = await db.prepare(
+      `SELECT m.*, z.code AS zone_code,
+              (SELECT count(*)::int FROM material_request_lines l WHERE l.material_request_id = m.id) AS line_count
+         FROM material_requests m
+         LEFT JOIN zones z ON z.id = m.zone_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY m.need_date NULLS LAST, m.id DESC
+        LIMIT ? OFFSET ?`,
+    ).allAsync(...params, limit, offset);
+    withTotal(res, total.n);
+    res.json(rows);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+projectProcurementRouter.post('/material-requests', async (req, res) => {
+  try {
+    const project = await projectOr404(req, res);
+    if (!project) return;
+    const b = req.body || {};
+    const code = String(b.code || '').trim();
+    if (!code) return bad(res, 'code required', 'CODE_REQUIRED');
+    if (b.need_date && !isIsoDate(b.need_date)) return bad(res, 'need_date must be YYYY-MM-DD');
+    const priority = b.priority || 'NORMAL';
+    if (!['LOW', 'NORMAL', 'URGENT'].includes(priority)) return bad(res, 'invalid priority');
+    const lines = validateLines(b.lines, 'MR');
+    if (b.zone_id) {
+      const zone = await getDb().prepare('SELECT id FROM zones WHERE id = ? AND project_id = ?').getAsync(Number(b.zone_id), project.id);
+      if (!zone) return res.status(404).json({ error: 'Zone not found' });
+    }
+    const row = await withAudit(req, {
+      action: 'CREATE', resourceType: 'material_request',
+      context: { project_id: project.id, code },
+      after: { project_id: project.id, code, need_date: b.need_date || null, priority, line_count: lines.length },
+      note: `Tạo yêu cầu vật tư ${code}`,
+    }, async (client) => {
+      const ins = await client.query(
+        `INSERT INTO material_requests (tenant_id, project_id, zone_id, code, requested_by, need_date, priority, note, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+        [req.user.tenant_id, project.id, b.zone_id || null, code, req.user.id, b.need_date || null, priority, b.note || null, req.user.id],
+      );
+      const header = ins.rows[0];
+      for (const line of lines) {
+        if (line.boq_item_id) {
+          const boq = await client.query('SELECT id FROM boq_items WHERE id = $1 AND project_id = $2', [line.boq_item_id, project.id]);
+          if (!boq.rows[0]) {
+            const error = new Error('BOQ item not found in this project');
+            error.status = 404;
+            throw error;
+          }
+        }
+        await client.query(
+          `INSERT INTO material_request_lines (tenant_id, material_request_id, boq_item_id, material_code, name_vi, unit, qty, note)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [req.user.tenant_id, header.id, line.boq_item_id, line.material_code, line.name_vi, line.unit, line.qty, line.note],
+        );
+      }
+      return header;
+    });
+    res.status(201).json(await detail('material_requests', row.id, req.user.tenant_id, 'material_request_lines', 'material_request_id'));
+  } catch (e) {
+    if (String(e.code) === '23505') return res.status(409).json({ error: `Mã MR đã tồn tại: ${req.body?.code}`, code: 'DUPLICATE_MR_CODE' });
+    res.status(e.status || 500).json(errorBody(e));
+  }
+});
+
+// ── Đơn đặt hàng (PO) ───────────────────────────────────────────────────────
+projectProcurementRouter.get('/purchase-orders', async (req, res) => {
+  try {
+    const project = await projectOr404(req, res);
+    if (!project) return;
+    const db = getDb();
+    const { limit, offset } = readPage(req.query);
+    const where = ['p.tenant_id = ?', 'p.project_id = ?'];
+    const params = [req.user.tenant_id, project.id];
+    if (req.query.status) { where.push('p.status = ?'); params.push(String(req.query.status)); }
+    if (req.query.vendor_id) { where.push('p.vendor_id = ?'); params.push(Number(req.query.vendor_id)); }
+    if (req.query.search) {
+      const term = escapeLike(req.query.search);
+      where.push('(p.code ILIKE ? OR v.name ILIKE ?)');
+      params.push(term, term);
+    }
+    const total = await db.prepare(
+      `SELECT count(*)::int AS n FROM purchase_orders p JOIN vendors v ON v.id = p.vendor_id WHERE ${where.join(' AND ')}`,
+    ).getAsync(...params);
+    const rows = await db.prepare(
+      `SELECT p.*, v.name AS vendor_name,
+              (SELECT count(*)::int FROM purchase_order_lines l WHERE l.purchase_order_id = p.id) AS line_count,
+              (SELECT COALESCE(SUM(l.qty * l.unit_price), 0) FROM purchase_order_lines l WHERE l.purchase_order_id = p.id) AS total_value,
+              (SELECT COALESCE(SUM(gl.qty_received), 0)
+                 FROM goods_receipt_lines gl JOIN goods_receipts g ON g.id = gl.goods_receipt_id
+                WHERE g.purchase_order_id = p.id AND g.status = 'POSTED') AS received_qty
+         FROM purchase_orders p
+         JOIN vendors v ON v.id = p.vendor_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY p.order_date DESC, p.id DESC
+        LIMIT ? OFFSET ?`,
+    ).allAsync(...params, limit, offset);
+    withTotal(res, total.n);
+    res.json(rows);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+projectProcurementRouter.post('/purchase-orders', async (req, res) => {
+  try {
+    const project = await projectOr404(req, res);
+    if (!project) return;
+    const b = req.body || {};
+    const code = String(b.code || '').trim();
+    if (!code) return bad(res, 'code required', 'CODE_REQUIRED');
+    if (!b.vendor_id) return bad(res, 'vendor_id required', 'VENDOR_REQUIRED');
+    const vendor = await getDb().prepare("SELECT id FROM vendors WHERE id = ? AND tenant_id = ? AND status = 'ACTIVE'")
+      .getAsync(Number(b.vendor_id), req.user.tenant_id);
+    if (!vendor) return res.status(404).json({ error: 'Vendor not found' });
+    if (b.order_date && !isIsoDate(b.order_date)) return bad(res, 'order_date must be YYYY-MM-DD');
+    if (b.expected_date && !isIsoDate(b.expected_date)) return bad(res, 'expected_date must be YYYY-MM-DD');
+    if (b.order_date && b.expected_date && b.expected_date < b.order_date) return bad(res, 'expected_date must be on/after order_date');
+    let mr = null;
+    if (b.material_request_id) {
+      mr = await getDb().prepare('SELECT * FROM material_requests WHERE id = ? AND project_id = ? AND tenant_id = ?')
+        .getAsync(Number(b.material_request_id), project.id, req.user.tenant_id);
+      if (!mr) return res.status(404).json({ error: 'Material request not found' });
+      if (mr.status !== 'APPROVED') return bad(res, `MR phải ở trạng thái APPROVED (hiện tại ${mr.status})`, 'MR_NOT_APPROVED');
+    }
+    const lines = validateLines(b.lines, 'PO');
+    const row = await withAudit(req, {
+      action: 'CREATE', resourceType: 'purchase_order',
+      context: { project_id: project.id, code, vendor_id: vendor.id },
+      after: { project_id: project.id, code, vendor_id: vendor.id, material_request_id: mr?.id || null, line_count: lines.length },
+      note: `Tạo đơn đặt hàng ${code}`,
+    }, async (client) => {
+      if (mr) {
+        const locked = (await client.query(
+          'SELECT status FROM material_requests WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+          [mr.id, req.user.tenant_id],
+        )).rows[0];
+        if (!locked || locked.status !== 'APPROVED') {
+          throw Object.assign(new Error('MR không còn ở trạng thái APPROVED'), { status: 409, code: 'MR_NOT_APPROVED' });
+        }
+      }
+      const ins = await client.query(
+        `INSERT INTO purchase_orders
+           (tenant_id, project_id, vendor_id, material_request_id, code, order_date, expected_date, currency, note, created_by)
+         VALUES ($1,$2,$3,$4,$5,COALESCE($6, CURRENT_DATE),$7,$8,$9,$10) RETURNING *`,
+        [req.user.tenant_id, project.id, vendor.id, mr?.id || null, code, b.order_date || null,
+          b.expected_date || null, b.currency || 'VND', b.note || null, req.user.id],
+      );
+      const header = ins.rows[0];
+      for (const line of lines) {
+        if (line.material_request_line_id) {
+          const mrLine = await client.query(
+            'SELECT id FROM material_request_lines WHERE id = $1 AND material_request_id = $2',
+            [line.material_request_line_id, mr?.id || -1],
+          );
+          if (!mrLine.rows[0]) {
+            const error = new Error('material_request_line_id does not belong to the selected MR');
+            error.status = 422;
+            throw error;
+          }
+        }
+        if (line.unit_price === null || !Number.isFinite(line.unit_price) || line.unit_price < 0) {
+          const error = new Error('PO line unit_price must be >= 0');
+          error.status = 422;
+          throw error;
+        }
+        await client.query(
+          `INSERT INTO purchase_order_lines
+             (tenant_id, purchase_order_id, material_request_line_id, material_code, name_vi, unit, qty, unit_price, note)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [req.user.tenant_id, header.id, line.material_request_line_id, line.material_code, line.name_vi,
+            line.unit, line.qty, line.unit_price, line.note],
+        );
+      }
+      if (mr) {
+        const check = checkTransition('material_request', mr.status, 'ORDERED');
+        if (!check.ok) {
+          const error = new Error(check.error);
+          error.status = 422;
+          throw error;
+        }
+        await client.query("UPDATE material_requests SET status = 'ORDERED' WHERE id = $1 AND status = 'APPROVED'", [mr.id]);
+      }
+      return header;
+    });
+    res.status(201).json(await detail('purchase_orders', row.id, req.user.tenant_id, 'purchase_order_lines', 'purchase_order_id'));
+  } catch (e) {
+    if (String(e.code) === '23505') return res.status(409).json({ error: `Mã PO đã tồn tại: ${req.body?.code}`, code: 'DUPLICATE_PO_CODE' });
+    res.status(e.status || 500).json(errorBody(e));
+  }
+});
+
+// ── Biên nhận hàng (GRN) ────────────────────────────────────────────────────
+projectProcurementRouter.get('/goods-receipts', async (req, res) => {
+  try {
+    const project = await projectOr404(req, res);
+    if (!project) return;
+    const db = getDb();
+    const { limit, offset } = readPage(req.query);
+    const where = ['g.tenant_id = ?', 'g.project_id = ?'];
+    const params = [req.user.tenant_id, project.id];
+    if (req.query.status) { where.push('g.status = ?'); params.push(String(req.query.status)); }
+    if (req.query.purchase_order_id) { where.push('g.purchase_order_id = ?'); params.push(Number(req.query.purchase_order_id)); }
+    const total = await db.prepare(`SELECT count(*)::int AS n FROM goods_receipts g WHERE ${where.join(' AND ')}`)
+      .getAsync(...params);
+    const rows = await db.prepare(
+      `SELECT g.*, p.code AS po_code, w.code AS warehouse_code, w.name_vi AS warehouse_name
+         FROM goods_receipts g
+         JOIN purchase_orders p ON p.id = g.purchase_order_id
+         JOIN warehouses w ON w.id = g.warehouse_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY g.received_date DESC, g.id DESC
+        LIMIT ? OFFSET ?`,
+    ).allAsync(...params, limit, offset);
+    withTotal(res, total.n);
+    res.json(rows);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+projectProcurementRouter.post('/inventory-transactions', async (req, res) => {
+  try {
+    const project = await projectOr404(req, res);
+    if (!project) return;
+    const b = req.body || {};
+    const warehouseId = Number(b.warehouse_id);
+    const materialCode = String(b.material_code || '').trim();
+    const type = String(b.txn_type || '').toUpperCase();
+    if (!warehouseId) return bad(res, 'warehouse_id required', 'WAREHOUSE_REQUIRED');
+    if (!materialCode) return bad(res, 'material_code required', 'MATERIAL_CODE_REQUIRED');
+    if (!['ISSUE', 'ADJUSTMENT'].includes(type)) return bad(res, 'txn_type must be ISSUE or ADJUSTMENT');
+    if (b.txn_date && !isIsoDate(b.txn_date)) return bad(res, 'txn_date must be YYYY-MM-DD');
+    const warehouse = await getDb().prepare('SELECT * FROM warehouses WHERE id = ? AND tenant_id = ?')
+      .getAsync(warehouseId, req.user.tenant_id);
+    if (!warehouse || (warehouse.project_id != null && Number(warehouse.project_id) !== Number(project.id))) {
+      return res.status(404).json({ error: 'Warehouse not found' });
+    }
+    const qty = asNumber(b.qty);
+    const delta = type === 'ISSUE' ? -Math.abs(qty ?? NaN) : asNumber(b.qty_delta);
+    if (!Number.isFinite(delta) || delta === 0) return bad(res, 'qty/qty_delta must be non-zero');
+    if (type === 'ISSUE' && !Number.isFinite(qty)) return bad(res, 'qty required for ISSUE');
+    if (type === 'ADJUSTMENT' && !String(b.note || '').trim()) return bad(res, 'note required for ADJUSTMENT', 'NOTE_REQUIRED');
+    const row = await withAudit(req, {
+      action: 'CREATE', resourceType: 'inventory_transaction',
+      context: { project_id: project.id, warehouse_id: warehouseId, material_code: materialCode },
+      after: { txn_type: type, qty_delta: delta, material_code: materialCode },
+      note: `Giao dịch kho ${type} ${materialCode}`,
+    }, async (client) => {
+      // Khoá dòng kho để hai lần xuất song song không cùng đọc một số tồn.
+      const lockedWarehouse = await client.query(
+        'SELECT id FROM warehouses WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+        [warehouseId, req.user.tenant_id],
+      );
+      if (!lockedWarehouse.rows[0]) {
+        const error = new Error('Warehouse not found');
+        error.status = 404;
+        throw error;
+      }
+      if (type === 'ISSUE') {
+        const balance = await client.query(
+          `SELECT COALESCE(SUM(qty_delta), 0) AS qty FROM inventory_transactions
+            WHERE tenant_id = $1 AND project_id = $2 AND warehouse_id = $3 AND material_code = $4`,
+          [req.user.tenant_id, project.id, warehouseId, materialCode],
+        );
+        if (Number(balance.rows[0].qty) + delta < 0) {
+          const error = new Error(`Tồn kho không đủ để xuất ${materialCode}: còn ${Number(balance.rows[0].qty)}`);
+          error.status = 422;
+          error.code = 'INSUFFICIENT_STOCK';
+          throw error;
+        }
+      }
+      const ins = await client.query(
+        `INSERT INTO inventory_transactions
+           (tenant_id, project_id, warehouse_id, material_code, name_vi, unit, txn_type, qty_delta, unit_cost, ref_type, txn_date, note, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'MANUAL',COALESCE($10, CURRENT_DATE),$11,$12) RETURNING *`,
+        [req.user.tenant_id, project.id, warehouseId, materialCode, b.name_vi || null, b.unit || null,
+          type, delta, asNumber(b.unit_cost), b.txn_date || null, b.note || null, req.user.id],
+      );
+      return ins.rows[0];
+    });
+    res.status(201).json(row);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+projectProcurementRouter.get('/inventory-transactions', async (req, res) => {
+  try {
+    const project = await projectOr404(req, res);
+    if (!project) return;
+    const db = getDb();
+    const { limit, offset } = readPage(req.query);
+    const where = ['t.tenant_id = ?', 't.project_id = ?'];
+    const params = [req.user.tenant_id, project.id];
+    if (req.query.warehouse_id) { where.push('t.warehouse_id = ?'); params.push(Number(req.query.warehouse_id)); }
+    if (req.query.material_code) { where.push('t.material_code = ?'); params.push(String(req.query.material_code)); }
+    const total = await db.prepare(`SELECT count(*)::int AS n FROM inventory_transactions t WHERE ${where.join(' AND ')}`)
+      .getAsync(...params);
+    const rows = await db.prepare(
+      `SELECT t.*, w.code AS warehouse_code
+         FROM inventory_transactions t JOIN warehouses w ON w.id = t.warehouse_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY t.txn_date DESC, t.id DESC
+        LIMIT ? OFFSET ?`,
+    ).allAsync(...params, limit, offset);
+    withTotal(res, total.n);
+    res.json(rows);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+projectProcurementRouter.get('/stock', async (req, res) => {
+  try {
+    const project = await projectOr404(req, res);
+    if (!project) return;
+    const db = getDb();
+    const where = ['s.tenant_id = ?', 's.project_id = ?', 's.qty <> 0'];
+    const params = [req.user.tenant_id, project.id];
+    if (req.query.warehouse_id) { where.push('s.warehouse_id = ?'); params.push(Number(req.query.warehouse_id)); }
+    if (req.query.material_code) { where.push('s.material_code = ?'); params.push(String(req.query.material_code)); }
+    const rows = await db.prepare(
+      `SELECT s.*, w.code AS warehouse_code, w.name_vi AS warehouse_name
+         FROM stock_balances s JOIN warehouses w ON w.id = s.warehouse_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY s.material_code, w.code`,
+    ).allAsync(...params);
+    res.json(rows);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+projectProcurementRouter.get('/summary', async (req, res) => {
+  try {
+    const project = await projectOr404(req, res);
+    if (!project) return;
+    const db = getDb();
+    const tenantId = req.user.tenant_id;
+    const [mrCounts, poCounts, grnCounts, totals, late, stock] = await Promise.all([
+      db.prepare('SELECT status, count(*)::int AS n FROM material_requests WHERE tenant_id = ? AND project_id = ? GROUP BY status')
+        .allAsync(tenantId, project.id),
+      db.prepare('SELECT status, count(*)::int AS n FROM purchase_orders WHERE tenant_id = ? AND project_id = ? GROUP BY status')
+        .allAsync(tenantId, project.id),
+      db.prepare('SELECT status, count(*)::int AS n FROM goods_receipts WHERE tenant_id = ? AND project_id = ? GROUP BY status')
+        .allAsync(tenantId, project.id),
+      db.prepare(
+        `SELECT COALESCE(SUM(l.qty * l.unit_price), 0) AS po_value,
+                COALESCE((SELECT SUM(gl.qty_received * l2.unit_price)
+                            FROM goods_receipt_lines gl
+                            JOIN goods_receipts g ON g.id = gl.goods_receipt_id
+                            JOIN purchase_order_lines l2 ON l2.id = gl.purchase_order_line_id
+                           WHERE g.tenant_id = ? AND g.project_id = ? AND g.status = 'POSTED'), 0) AS received_value
+           FROM purchase_order_lines l JOIN purchase_orders p ON p.id = l.purchase_order_id
+          WHERE p.tenant_id = ? AND p.project_id = ?`,
+      ).getAsync(tenantId, project.id, tenantId, project.id),
+      db.prepare(
+        `SELECT count(*)::int AS n FROM purchase_orders
+          WHERE tenant_id = ? AND project_id = ? AND expected_date < CURRENT_DATE
+            AND status IN ('ISSUED','PARTIALLY_RECEIVED')`,
+      ).getAsync(tenantId, project.id),
+      db.prepare(
+        `SELECT count(*)::int AS lines, COALESCE(SUM(qty), 0) AS qty
+           FROM stock_balances WHERE tenant_id = ? AND project_id = ? AND qty <> 0`,
+      ).getAsync(tenantId, project.id),
+    ]);
+    const counts = (rows) => Object.fromEntries(rows.map((row) => [row.status, row.n]));
+    const mr = counts(mrCounts);
+    const po = counts(poCounts);
+    const grn = counts(grnCounts);
+    const dataQuality = [];
+    if ((mr.SUBMITTED || 0) > 0) dataQuality.push({ code: 'MR_AWAITING_APPROVAL', count: mr.SUBMITTED });
+    if ((po.DRAFT || 0) > 0) dataQuality.push({ code: 'PO_NOT_ISSUED', count: po.DRAFT });
+    if ((grn.DRAFT || 0) > 0) dataQuality.push({ code: 'GRN_NOT_POSTED', count: grn.DRAFT });
+    if (late.n > 0) dataQuality.push({ code: 'PO_OVERDUE', count: late.n });
+    res.json({
+      project_id: project.id,
+      material_requests: mr,
+      purchase_orders: po,
+      goods_receipts: grn,
+      open_material_requests: (mr.DRAFT || 0) + (mr.SUBMITTED || 0) + (mr.APPROVED || 0),
+      overdue_purchase_orders: late.n,
+      po_value: Number(totals.po_value || 0),
+      received_value: Number(totals.received_value || 0),
+      stock_lines: stock.lines || 0,
+      stock_qty: Number(stock.qty || 0),
+      data_quality: dataQuality,
+    });
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+// ── Resource-scoped: MR ─────────────────────────────────────────────────────
+const mrRouter = Router();
+mrRouter.use(requireAuth);
+mrRouter.use('/:id', requireResourceProject({ table: 'material_requests' }));
+mrRouter.use(permissionMiddleware);
+
+mrRouter.get('/:id', async (req, res) => {
+  try {
+    const row = await detail('material_requests', Number(req.params.id), req.user.tenant_id, 'material_request_lines', 'material_request_id');
+    if (!row) return res.status(404).json({ error: 'Material request not found' });
+    res.json({ ...row, approval: await approvalSummary(dbQ(), req.user.tenant_id, 'material_request', row.id) });
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+mrRouter.patch('/:id', async (req, res) => {
+  try {
+    const current = await loadHeader(req, res, 'material_requests', 'Material request');
+    if (!current) return;
+    if (!['DRAFT', 'REJECTED'].includes(current.status)) {
+      return res.status(409).json({ error: `Chỉ sửa được MR DRAFT/REJECTED (hiện tại ${current.status})`, code: 'MR_LOCKED' });
+    }
+    const b = req.body || {};
+    if (b.need_date !== undefined && b.need_date !== null && !isIsoDate(b.need_date)) return bad(res, 'need_date must be YYYY-MM-DD');
+    if (b.priority !== undefined && !['LOW', 'NORMAL', 'URGENT'].includes(b.priority)) return bad(res, 'invalid priority');
+    const lines = b.lines !== undefined ? validateLines(b.lines, 'MR') : null;
+    if (b.zone_id) {
+      const zone = await getDb().prepare('SELECT id FROM zones WHERE id = ? AND project_id = ?').getAsync(Number(b.zone_id), current.project_id);
+      if (!zone) return res.status(404).json({ error: 'Zone not found' });
+    }
+    const fields = [];
+    const params = [];
+    const set = (column, value) => { fields.push(`${column} = $${params.length + 1}`); params.push(value); };
+    if (b.need_date !== undefined) set('need_date', b.need_date);
+    if (b.priority !== undefined) set('priority', b.priority);
+    if (b.zone_id !== undefined) set('zone_id', b.zone_id || null);
+    if (b.note !== undefined) set('note', b.note || null);
+    if (fields.length === 0 && !lines) return bad(res, 'no updatable fields');
+    const row = await withAudit(req, {
+      action: 'UPDATE', resourceType: 'material_request', resourceId: current.id,
+      context: { project_id: current.project_id },
+      before: { need_date: current.need_date, priority: current.priority, note: current.note },
+      after: b,
+      note: `Sửa yêu cầu vật tư ${current.code}`,
+    }, async (client) => {
+      const locked = (await client.query(
+        'SELECT status FROM material_requests WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+        [current.id, req.user.tenant_id],
+      )).rows[0];
+      if (!locked || !['DRAFT', 'REJECTED'].includes(locked.status)) {
+        throw Object.assign(new Error('MR đã đổi trạng thái, tải lại rồi thử tiếp'), { status: 409, code: 'MR_LOCKED' });
+      }
+      if (fields.length > 0) {
+        params.push(current.id, req.user.tenant_id);
+        await client.query(
+          `UPDATE material_requests SET ${fields.join(', ')} WHERE id = $${params.length - 1} AND tenant_id = $${params.length}`,
+          params,
+        );
+      }
+      if (lines) {
+        for (const line of lines) {
+          if (!line.boq_item_id) continue;
+          const boq = await client.query('SELECT id FROM boq_items WHERE id = $1 AND project_id = $2', [line.boq_item_id, current.project_id]);
+          if (!boq.rows[0]) throw Object.assign(new Error('BOQ item not found in this project'), { status: 404 });
+        }
+        await client.query('DELETE FROM material_request_lines WHERE material_request_id = $1 AND tenant_id = $2', [current.id, req.user.tenant_id]);
+        for (const line of lines) {
+          await client.query(
+            `INSERT INTO material_request_lines (tenant_id, material_request_id, boq_item_id, material_code, name_vi, unit, qty, note)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+            [req.user.tenant_id, current.id, line.boq_item_id, line.material_code, line.name_vi, line.unit, line.qty, line.note],
+          );
+        }
+      }
+      const updated = await client.query('SELECT * FROM material_requests WHERE id = $1', [current.id]);
+      return updated.rows[0];
+    });
+    res.json(await detail('material_requests', row.id, req.user.tenant_id, 'material_request_lines', 'material_request_id'));
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+mrRouter.post('/:id/submit', async (req, res) => {
+  try {
+    const current = await loadHeader(req, res, 'material_requests', 'Material request');
+    if (!current) return;
+    const lines = await getDb().prepare('SELECT count(*)::int AS n FROM material_request_lines WHERE material_request_id = ?').getAsync(current.id);
+    if (!lines.n) return bad(res, 'MR phải có ít nhất một dòng vật tư', 'MR_EMPTY');
+    const row = await transitionRow(req, res, {
+      table: 'material_requests', resource: 'material_request', resourceType: 'material_request',
+      current, to: 'SUBMITTED', note: `Trình yêu cầu vật tư ${current.code}`,
+      before: { status: current.status }, after: { status: 'SUBMITTED' },
+      // Mở lần duyệt ngay khi trình: snapshot cấu hình cấp duyệt tại thời điểm này.
+      afterUpdate: (client) => startApproval(clientQ(client), {
+        tenantId: req.user.tenant_id, projectId: current.project_id,
+        resourceType: 'material_request', resourceId: current.id,
+        createdBy: current.created_by, startedBy: req.user.id,
+      }),
+    });
+    if (row) res.json({ ...row, approval: await approvalSummary(dbQ(), req.user.tenant_id, 'material_request', row.id) });
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+mrRouter.post('/:id/approve', async (req, res) => {
+  try {
+    const current = await loadHeader(req, res, 'material_requests', 'Material request');
+    if (!current) return;
+    if (Number(current.created_by) === Number(req.user.id) && !isAdminOrCeo(req.user)) {
+      return res.status(403).json({ error: 'Người tạo không được tự duyệt yêu cầu vật tư', code: 'SELF_APPROVAL_FORBIDDEN' });
+    }
+    const check = checkTransition('material_request', current.status, 'APPROVED');
+    if (!check.ok) return res.status(422).json({ error: check.error, code: 'INVALID_TRANSITION' });
+    // Duyệt qua engine: chain nhiều cấp thì MR còn SUBMITTED cho tới cấp cuối.
+    const row = await withAudit(req, {
+      action: 'APPROVE', resourceType: 'material_request', resourceId: current.id,
+      context: { project_id: current.project_id, code: current.code },
+      defer: true,
+      note: `Duyệt yêu cầu vật tư ${current.code}`,
+    }, async (client) => {
+      const q = clientQ(client);
+      const { instance } = await startApproval(q, {
+        tenantId: req.user.tenant_id, projectId: current.project_id,
+        resourceType: 'material_request', resourceId: current.id,
+        createdBy: current.created_by, startedBy: current.requested_by ?? req.user.id,
+      });
+      const decision = await recordDecision(q, instance, {
+        level: instance.current_level, decision: 'APPROVED', userId: req.user.id, user: req.user,
+      });
+      if (decision.status !== 'APPROVED') {
+        return {
+          value: current,
+          before: { status: current.status },
+          after: { status: current.status, approved_level: decision.instance.current_level - 1 },
+          resource_id: current.id,
+        };
+      }
+      const r = await client.query(
+        `UPDATE material_requests
+            SET status = 'APPROVED', approved_by = $2, approved_at = now(), rejection_reason = NULL
+          WHERE id = $1 AND tenant_id = $3 AND status = $4
+          RETURNING *`,
+        [current.id, req.user.id, req.user.tenant_id, current.status],
+      );
+      if (!r.rows[0]) throw Object.assign(new Error('Bản ghi đã đổi trạng thái, tải lại rồi thử tiếp'), { status: 409, code: 'STALE_RECORD' });
+      return { value: r.rows[0], before: { status: current.status }, after: { status: 'APPROVED' }, resource_id: current.id };
+    });
+    res.json({ ...row, approval: await approvalSummary(dbQ(), req.user.tenant_id, 'material_request', current.id) });
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+mrRouter.post('/:id/reject', async (req, res) => {
+  try {
+    const current = await loadHeader(req, res, 'material_requests', 'Material request');
+    if (!current) return;
+    if (Number(current.created_by) === Number(req.user.id) && !isAdminOrCeo(req.user)) {
+      return res.status(403).json({ error: 'Người tạo không được tự từ chối yêu cầu vật tư', code: 'SELF_APPROVAL_FORBIDDEN' });
+    }
+    const reason = String(req.body?.reason || '').trim();
+    if (!reason) return bad(res, 'reason required', 'REASON_REQUIRED');
+    const check = checkTransition('material_request', current.status, 'REJECTED');
+    if (!check.ok) return res.status(422).json({ error: check.error, code: 'INVALID_TRANSITION' });
+    const row = await withAudit(req, {
+      action: 'REJECTED', resourceType: 'material_request', resourceId: current.id,
+      context: { project_id: current.project_id, code: current.code, reason },
+      defer: true,
+      note: `Từ chối yêu cầu vật tư ${current.code}: ${reason}`,
+    }, async (client) => {
+      const q = clientQ(client);
+      const { instance } = await startApproval(q, {
+        tenantId: req.user.tenant_id, projectId: current.project_id,
+        resourceType: 'material_request', resourceId: current.id,
+        createdBy: current.created_by, startedBy: current.requested_by ?? req.user.id,
+      });
+      await recordDecision(q, instance, {
+        level: instance.current_level, decision: 'REJECTED',
+        userId: req.user.id, user: req.user, comment: reason,
+      });
+      const r = await client.query(
+        `UPDATE material_requests
+            SET status = 'REJECTED', rejected_by = $2, rejected_at = now(), rejection_reason = $3
+          WHERE id = $1 AND tenant_id = $4 AND status = $5
+          RETURNING *`,
+        [current.id, req.user.id, reason, req.user.tenant_id, current.status],
+      );
+      if (!r.rows[0]) throw Object.assign(new Error('Bản ghi đã đổi trạng thái, tải lại rồi thử tiếp'), { status: 409, code: 'STALE_RECORD' });
+      return { value: r.rows[0], before: { status: current.status }, after: { status: 'REJECTED', reason }, resource_id: current.id };
+    });
+    res.json({ ...row, approval: await approvalSummary(dbQ(), req.user.tenant_id, 'material_request', current.id) });
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+for (const [action, to] of [['order', 'ORDERED'], ['close', 'CLOSED'], ['cancel', 'CANCELLED']]) {
+  mrRouter.post(`/:id/${action}`, async (req, res) => {
+    try {
+      const current = await loadHeader(req, res, 'material_requests', 'Material request');
+      if (!current) return;
+      const row = await transitionRow(req, res, {
+        table: 'material_requests', resource: 'material_request', resourceType: 'material_request',
+        current, to, note: `MR ${current.code}: ${current.status} → ${to}`,
+        before: { status: current.status }, after: { status: to },
+        afterUpdate: async (client) => {
+          if (to !== 'CANCELLED' && to !== 'CLOSED') return;
+          const q = clientQ(client);
+          const open = await openApproval(q, req.user.tenant_id, 'material_request', current.id);
+          if (open) await cancelApproval(q, open, {
+            userId: req.user.id,
+            reason: to === 'CANCELLED' ? 'MR bị huỷ' : 'MR đã đóng',
+          });
+        },
+      });
+      if (row) res.json(row);
+    } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+  });
+}
+
+// ── Resource-scoped: PO ─────────────────────────────────────────────────────
+const poRouter = Router();
+poRouter.use(requireAuth);
+poRouter.use('/:id', requireResourceProject({ table: 'purchase_orders' }));
+poRouter.use(permissionMiddleware);
+
+poRouter.get('/:id', async (req, res) => {
+  try {
+    const row = await detail('purchase_orders', Number(req.params.id), req.user.tenant_id, 'purchase_order_lines', 'purchase_order_id');
+    if (!row) return res.status(404).json({ error: 'Purchase order not found' });
+    res.json({ ...row, approval: await approvalSummary(dbQ(), req.user.tenant_id, 'purchase_order', row.id) });
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+poRouter.patch('/:id', async (req, res) => {
+  try {
+    const current = await loadHeader(req, res, 'purchase_orders', 'Purchase order');
+    if (!current) return;
+    if (current.status !== 'DRAFT') {
+      return res.status(409).json({ error: `Chỉ sửa được PO DRAFT (hiện tại ${current.status})`, code: 'PO_LOCKED' });
+    }
+    const b = req.body || {};
+    if (b.vendor_id !== undefined) {
+      const vendor = await getDb().prepare("SELECT id FROM vendors WHERE id = ? AND tenant_id = ? AND status = 'ACTIVE'")
+        .getAsync(Number(b.vendor_id), req.user.tenant_id);
+      if (!vendor) return res.status(404).json({ error: 'Vendor not found' });
+    }
+    if (b.order_date !== undefined && !isIsoDate(b.order_date)) return bad(res, 'order_date must be YYYY-MM-DD');
+    if (b.expected_date !== undefined && b.expected_date !== null && !isIsoDate(b.expected_date)) return bad(res, 'expected_date must be YYYY-MM-DD');
+    const orderDate = b.order_date === undefined ? dateKey(current.order_date) : b.order_date;
+    const expectedDate = b.expected_date === undefined ? dateKey(current.expected_date) : b.expected_date;
+    if (orderDate && expectedDate && expectedDate < orderDate) return bad(res, 'expected_date must be on/after order_date');
+    const lines = b.lines !== undefined ? validateLines(b.lines, 'PO') : null;
+    const fields = [];
+    const params = [];
+    const set = (column, value) => { fields.push(`${column} = $${params.length + 1}`); params.push(value); };
+    if (b.vendor_id !== undefined) set('vendor_id', Number(b.vendor_id));
+    if (b.order_date !== undefined) set('order_date', b.order_date);
+    if (b.expected_date !== undefined) set('expected_date', b.expected_date);
+    if (b.currency !== undefined) set('currency', String(b.currency).slice(0, 3));
+    if (b.note !== undefined) set('note', b.note || null);
+    if (fields.length === 0 && !lines) return bad(res, 'no updatable fields');
+    const row = await withAudit(req, {
+      action: 'UPDATE', resourceType: 'purchase_order', resourceId: current.id,
+      context: { project_id: current.project_id },
+      before: { vendor_id: current.vendor_id, expected_date: current.expected_date, status: current.status },
+      after: b,
+      note: `Sửa đơn đặt hàng ${current.code}`,
+    }, async (client) => {
+      const locked = (await client.query(
+        'SELECT status FROM purchase_orders WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+        [current.id, req.user.tenant_id],
+      )).rows[0];
+      if (!locked || locked.status !== 'DRAFT') {
+        throw Object.assign(new Error('PO không còn ở trạng thái DRAFT'), { status: 409, code: 'PO_LOCKED' });
+      }
+      if (fields.length > 0) {
+        params.push(current.id, req.user.tenant_id);
+        await client.query(
+          `UPDATE purchase_orders SET ${fields.join(', ')} WHERE id = $${params.length - 1} AND tenant_id = $${params.length}`,
+          params,
+        );
+      }
+      if (lines) {
+        for (const line of lines) {
+          if (!line.material_request_line_id) continue;
+          const mrLine = await client.query(
+            'SELECT id FROM material_request_lines WHERE id = $1 AND material_request_id = $2',
+            [line.material_request_line_id, current.material_request_id || -1],
+          );
+          if (!mrLine.rows[0]) {
+            throw Object.assign(new Error('material_request_line_id does not belong to the selected MR'), { status: 422 });
+          }
+        }
+        await client.query('DELETE FROM purchase_order_lines WHERE purchase_order_id = $1 AND tenant_id = $2', [current.id, req.user.tenant_id]);
+        for (const line of lines) {
+          if (line.unit_price === null || !Number.isFinite(line.unit_price) || line.unit_price < 0) {
+            const error = new Error('PO line unit_price must be >= 0');
+            error.status = 422;
+            throw error;
+          }
+          await client.query(
+            `INSERT INTO purchase_order_lines
+               (tenant_id, purchase_order_id, material_request_line_id, material_code, name_vi, unit, qty, unit_price, note)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+            [req.user.tenant_id, current.id, line.material_request_line_id, line.material_code, line.name_vi,
+              line.unit, line.qty, line.unit_price, line.note],
+          );
+        }
+      }
+      const updated = await client.query('SELECT * FROM purchase_orders WHERE id = $1', [current.id]);
+      return updated.rows[0];
+    });
+    res.json(await detail('purchase_orders', row.id, req.user.tenant_id, 'purchase_order_lines', 'purchase_order_id'));
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+poRouter.post('/:id/issue', async (req, res) => {
+  try {
+    const current = await loadHeader(req, res, 'purchase_orders', 'Purchase order');
+    if (!current) return;
+    const lines = await getDb().prepare('SELECT count(*)::int AS n FROM purchase_order_lines WHERE purchase_order_id = ?').getAsync(current.id);
+    if (!lines.n) return bad(res, 'PO phải có ít nhất một dòng', 'PO_EMPTY');
+    const check = checkTransition('purchase_order', current.status, 'ISSUED');
+    if (!check.ok) return res.status(422).json({ error: check.error, code: 'INVALID_TRANSITION' });
+    // Phát hành PO = cam kết chi, nên đi qua engine duyệt. Chain nhiều cấp thì
+    // PO còn DRAFT cho tới cấp cuối.
+    const row = await withAudit(req, {
+      action: 'APPROVE', resourceType: 'purchase_order', resourceId: current.id,
+      context: { project_id: current.project_id, code: current.code },
+      defer: true,
+      note: `Phát hành đơn đặt hàng ${current.code}`,
+    }, async (client) => {
+      const q = clientQ(client);
+      const { instance } = await startApproval(q, {
+        tenantId: req.user.tenant_id, projectId: current.project_id,
+        resourceType: 'purchase_order', resourceId: current.id,
+        createdBy: current.created_by, startedBy: current.created_by,
+      });
+      const decision = await recordDecision(q, instance, {
+        level: instance.current_level, decision: 'APPROVED', userId: req.user.id, user: req.user,
+        // Procurement lập và phát hành PO là một vai; ràng buộc bốn mắt của
+        // chuỗi mua hàng nằm ở MR (người lập MR không duyệt MR).
+        enforceFourEyes: false,
+      });
+      if (decision.status !== 'APPROVED') {
+        return {
+          value: current,
+          before: { status: current.status },
+          after: { status: current.status, approved_level: decision.instance.current_level - 1 },
+          resource_id: current.id,
+        };
+      }
+      const r = await client.query(
+        `UPDATE purchase_orders
+            SET status = 'ISSUED', issued_by = $2, issued_at = now()
+          WHERE id = $1 AND tenant_id = $3 AND status = $4
+          RETURNING *`,
+        [current.id, req.user.id, req.user.tenant_id, current.status],
+      );
+      if (!r.rows[0]) throw Object.assign(new Error('Bản ghi đã đổi trạng thái, tải lại rồi thử tiếp'), { status: 409, code: 'STALE_RECORD' });
+      return { value: r.rows[0], before: { status: current.status }, after: { status: 'ISSUED' }, resource_id: current.id };
+    });
+    res.json({ ...row, approval: await approvalSummary(dbQ(), req.user.tenant_id, 'purchase_order', current.id) });
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+poRouter.post('/:id/cancel', async (req, res) => {
+  try {
+    const current = await loadHeader(req, res, 'purchase_orders', 'Purchase order');
+    if (!current) return;
+    const row = await transitionRow(req, res, {
+      table: 'purchase_orders', resource: 'purchase_order', resourceType: 'purchase_order',
+      current, to: 'CANCELLED', note: `Huỷ đơn đặt hàng ${current.code}`,
+      before: { status: current.status }, after: { status: 'CANCELLED' },
+      afterUpdate: async (client) => {
+        const q = clientQ(client);
+        const open = await openApproval(q, req.user.tenant_id, 'purchase_order', current.id);
+        if (open) await cancelApproval(q, open, { userId: req.user.id, reason: 'PO bị huỷ' });
+      },
+    });
+    if (row) res.json(row);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+poRouter.post('/:id/goods-receipts', async (req, res) => {
+  try {
+    const po = await loadHeader(req, res, 'purchase_orders', 'Purchase order');
+    if (!po) return;
+    if (!['ISSUED', 'PARTIALLY_RECEIVED'].includes(po.status)) {
+      return bad(res, `Chỉ nhận hàng cho PO đã phát hành (hiện tại ${po.status})`, 'PO_NOT_OPEN');
+    }
+    const b = req.body || {};
+    const code = String(b.code || '').trim();
+    if (!code) return bad(res, 'code required', 'CODE_REQUIRED');
+    if (b.received_date && !isIsoDate(b.received_date)) return bad(res, 'received_date must be YYYY-MM-DD');
+    const warehouseId = Number(b.warehouse_id);
+    if (!warehouseId) return bad(res, 'warehouse_id required', 'WAREHOUSE_REQUIRED');
+    const warehouse = await getDb().prepare('SELECT * FROM warehouses WHERE id = ? AND tenant_id = ?')
+      .getAsync(warehouseId, req.user.tenant_id);
+    if (!warehouse || (warehouse.project_id != null && Number(warehouse.project_id) !== Number(po.project_id))) {
+      return res.status(404).json({ error: 'Warehouse not found' });
+    }
+    if (!Array.isArray(b.lines) || b.lines.length === 0) return bad(res, 'lines required', 'LINES_REQUIRED');
+    const poLines = await getDb().prepare('SELECT * FROM purchase_order_lines WHERE purchase_order_id = ?').allAsync(po.id);
+    const byId = new Map(poLines.map((line) => [Number(line.id), line]));
+    const posted = await getDb().prepare(
+      `SELECT gl.purchase_order_line_id, COALESCE(SUM(gl.qty_received), 0) AS received
+         FROM goods_receipt_lines gl JOIN goods_receipts g ON g.id = gl.goods_receipt_id
+        WHERE g.purchase_order_id = ? AND g.status = 'POSTED'
+        GROUP BY gl.purchase_order_line_id`,
+    ).allAsync(po.id);
+    const receivedByLine = new Map(posted.map((row) => [Number(row.purchase_order_line_id), Number(row.received)]));
+    const lines = b.lines.map((line) => {
+      const poLineId = Number(line.purchase_order_line_id);
+      const poLine = byId.get(poLineId);
+      if (!poLine) {
+        const error = new Error('purchase_order_line_id does not belong to this PO');
+        error.status = 422;
+        throw error;
+      }
+      const received = Number(line.qty_received || 0);
+      const rejected = Number(line.qty_rejected || 0);
+      if (!Number.isFinite(received) || received < 0 || !Number.isFinite(rejected) || rejected < 0 || received + rejected <= 0) {
+        const error = new Error('qty_received/qty_rejected invalid');
+        error.status = 422;
+        throw error;
+      }
+      const already = receivedByLine.get(poLineId) || 0;
+      if (already + received > Number(poLine.qty)) {
+        const error = new Error(`Nhận vượt khối lượng PO cho ${poLine.material_code}: đã nhận ${already}, còn ${Number(poLine.qty) - already}`);
+        error.status = 422;
+        error.code = 'OVER_RECEIPT';
+        throw error;
+      }
+      return { poLine, qty_received: received, qty_rejected: rejected, note: line.note || null };
+    });
+    const row = await withAudit(req, {
+      action: 'CREATE', resourceType: 'goods_receipt',
+      context: { project_id: po.project_id, purchase_order_id: po.id, code },
+      after: { code, purchase_order_id: po.id, warehouse_id: warehouseId, line_count: lines.length },
+      note: `Tạo biên nhận ${code} cho PO ${po.code}`,
+    }, async (client) => {
+      const ins = await client.query(
+        `INSERT INTO goods_receipts
+           (tenant_id, project_id, purchase_order_id, warehouse_id, code, received_date, received_by, note, created_by)
+         VALUES ($1,$2,$3,$4,$5,COALESCE($6, CURRENT_DATE),$7,$8,$9) RETURNING *`,
+        [req.user.tenant_id, po.project_id, po.id, warehouseId, code, b.received_date || null, req.user.id, b.note || null, req.user.id],
+      );
+      const header = ins.rows[0];
+      for (const line of lines) {
+        await client.query(
+          `INSERT INTO goods_receipt_lines (tenant_id, goods_receipt_id, purchase_order_line_id, qty_received, qty_rejected, note)
+           VALUES ($1,$2,$3,$4,$5,$6)`,
+          [req.user.tenant_id, header.id, line.poLine.id, line.qty_received, line.qty_rejected, line.note],
+        );
+      }
+      return header;
+    });
+    res.status(201).json(await detail('goods_receipts', row.id, req.user.tenant_id, 'goods_receipt_lines', 'goods_receipt_id'));
+  } catch (e) {
+    if (String(e.code) === '23505') return res.status(409).json({ error: `Mã biên nhận đã tồn tại: ${req.body?.code}`, code: 'DUPLICATE_GRN_CODE' });
+    res.status(e.status || 500).json(errorBody(e));
+  }
+});
+
+// ── Resource-scoped: GRN ────────────────────────────────────────────────────
+const grnRouter = Router();
+grnRouter.use(requireAuth);
+grnRouter.use('/:id', requireResourceProject({ table: 'goods_receipts' }));
+grnRouter.use(permissionMiddleware);
+
+grnRouter.get('/:id', async (req, res) => {
+  try {
+    const row = await detail('goods_receipts', Number(req.params.id), req.user.tenant_id, 'goods_receipt_lines', 'goods_receipt_id');
+    if (!row) return res.status(404).json({ error: 'Goods receipt not found' });
+    res.json(row);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+async function recomputePoStatus(client, poId, tenantId) {
+  const po = await client.query('SELECT * FROM purchase_orders WHERE id = $1 AND tenant_id = $2 FOR UPDATE', [poId, tenantId]);
+  if (!po.rows[0]) return;
+  const totals = await client.query(
+    `SELECT (SELECT COALESCE(SUM(qty), 0) FROM purchase_order_lines WHERE purchase_order_id = $1) AS ordered,
+            (SELECT COALESCE(SUM(gl.qty_received), 0)
+               FROM goods_receipt_lines gl JOIN goods_receipts g ON g.id = gl.goods_receipt_id
+              WHERE g.purchase_order_id = $1 AND g.status = 'POSTED') AS received`,
+    [poId],
+  );
+  const ordered = Number(totals.rows[0].ordered);
+  const received = Number(totals.rows[0].received);
+  const target = received >= ordered && ordered > 0 ? 'RECEIVED' : received > 0 ? 'PARTIALLY_RECEIVED' : 'ISSUED';
+  const current = po.rows[0].status;
+  if (current === target) return;
+  // Trạng thái nhận hàng là **dẫn xuất** từ biên nhận POSTED, nên được phép lùi
+  // (RECEIVED → ISSUED khi huỷ hết biên nhận). PO đã CLOSED/CANCELLED thì giữ nguyên.
+  if (['CLOSED', 'CANCELLED', 'DRAFT'].includes(current)) return;
+  await client.query('UPDATE purchase_orders SET status = $1 WHERE id = $2 AND tenant_id = $3', [target, poId, tenantId]);
+}
+
+grnRouter.post('/:id/post', async (req, res) => {
+  try {
+    const current = await loadHeader(req, res, 'goods_receipts', 'Goods receipt');
+    if (!current) return;
+    const check = checkTransition('goods_receipt', current.status, 'POSTED');
+    if (!check.ok) return res.status(422).json({ error: check.error, code: 'INVALID_TRANSITION' });
+    const row = await withAudit(req, {
+      action: 'APPROVE', resourceType: 'goods_receipt', resourceId: current.id,
+      context: { project_id: current.project_id, purchase_order_id: current.purchase_order_id },
+      before: { status: current.status }, after: { status: 'POSTED' },
+      note: `Ghi nhận biên nhận ${current.code} vào kho`,
+    }, async (client) => {
+      const locked = await client.query('SELECT * FROM goods_receipts WHERE id = $1 AND tenant_id = $2 FOR UPDATE', [current.id, req.user.tenant_id]);
+      if (!locked.rows[0] || locked.rows[0].status !== 'DRAFT') {
+        const error = new Error('Biên nhận đã được xử lý');
+        error.status = 409;
+        error.code = 'STALE_RECORD';
+        throw error;
+      }
+      // Khoá PO và kiểm lại trần nhận **tại thời điểm ghi sổ**: hai GRN tạo song
+      // song đều lọt bước kiểm lúc tạo, nên chỉ chỗ này mới là chốt thật.
+      const poLocked = await client.query(
+        'SELECT id, status FROM purchase_orders WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+        [current.purchase_order_id, req.user.tenant_id],
+      );
+      const po = poLocked.rows[0];
+      if (!po) {
+        const error = new Error('Purchase order not found');
+        error.status = 404;
+        throw error;
+      }
+      if (!['ISSUED', 'PARTIALLY_RECEIVED'].includes(po.status)) {
+        const error = new Error(`PO không còn mở (hiện tại ${po.status})`);
+        error.status = 422;
+        error.code = 'PO_NOT_OPEN';
+        throw error;
+      }
+      await client.query('SELECT id FROM warehouses WHERE id = $1 AND tenant_id = $2 FOR UPDATE', [current.warehouse_id, req.user.tenant_id]);
+      const lines = await client.query(
+        `SELECT gl.*, l.unit_price, l.material_code, l.name_vi, l.unit, l.qty AS ordered_qty
+           FROM goods_receipt_lines gl JOIN purchase_order_lines l ON l.id = gl.purchase_order_line_id
+          WHERE gl.goods_receipt_id = $1`,
+        [current.id],
+      );
+      const priorRows = await client.query(
+        `SELECT gl.purchase_order_line_id, COALESCE(SUM(gl.qty_received), 0) AS qty
+           FROM goods_receipt_lines gl
+           JOIN goods_receipts g ON g.id = gl.goods_receipt_id
+          WHERE g.purchase_order_id = $1 AND g.status = 'POSTED' AND g.id <> $2
+          GROUP BY gl.purchase_order_line_id`,
+        [current.purchase_order_id, current.id],
+      );
+      const priorByLine = new Map(priorRows.rows.map((row) => [Number(row.purchase_order_line_id), Number(row.qty)]));
+      for (const line of lines.rows) {
+        const prior = priorByLine.get(Number(line.purchase_order_line_id)) || 0;
+        if (prior + Number(line.qty_received) > Number(line.ordered_qty)) {
+          const error = new Error(
+            `Nhận vượt khối lượng PO cho ${line.material_code}: đặt ${line.ordered_qty}, đã nhận ${prior}, nhận thêm ${line.qty_received}`,
+          );
+          error.status = 422;
+          error.code = 'OVER_RECEIPT';
+          throw error;
+        }
+      }
+      for (const line of lines.rows) {
+        if (Number(line.qty_received) <= 0) continue;
+        await client.query(
+          `INSERT INTO inventory_transactions
+             (tenant_id, project_id, warehouse_id, material_code, name_vi, unit, txn_type, qty_delta, unit_cost, ref_type, ref_id, txn_date, note, created_by)
+           VALUES ($1,$2,$3,$4,$5,$6,'RECEIPT',$7,$8,'GRN',$9,$10,$11,$12)`,
+          [req.user.tenant_id, current.project_id, current.warehouse_id, line.material_code, line.name_vi, line.unit,
+            Number(line.qty_received), Number(line.unit_price), current.id, current.received_date,
+            `Nhập kho theo ${current.code}`, req.user.id],
+        );
+      }
+      const updated = await client.query(
+        `UPDATE goods_receipts SET status = 'POSTED', posted_by = $1, posted_at = now()
+          WHERE id = $2 AND tenant_id = $3 RETURNING *`,
+        [req.user.id, current.id, req.user.tenant_id],
+      );
+      await recomputePoStatus(client, current.purchase_order_id, req.user.tenant_id);
+      return updated.rows[0];
+    });
+    res.json(row);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+grnRouter.post('/:id/void', async (req, res) => {
+  try {
+    const current = await loadHeader(req, res, 'goods_receipts', 'Goods receipt');
+    if (!current) return;
+    const reason = String(req.body?.reason || '').trim();
+    if (!reason) return bad(res, 'reason required', 'REASON_REQUIRED');
+    const check = checkTransition('goods_receipt', current.status, 'VOIDED');
+    if (!check.ok) return res.status(422).json({ error: check.error, code: 'INVALID_TRANSITION' });
+    const row = await withAudit(req, {
+      action: 'VOID', resourceType: 'goods_receipt', resourceId: current.id,
+      context: { project_id: current.project_id, purchase_order_id: current.purchase_order_id },
+      before: { status: current.status }, after: { status: 'VOIDED' },
+      note: `Huỷ biên nhận ${current.code}: ${reason}`,
+    }, async (client) => {
+      const locked = await client.query('SELECT * FROM goods_receipts WHERE id = $1 AND tenant_id = $2 FOR UPDATE', [current.id, req.user.tenant_id]);
+      if (!locked.rows[0] || locked.rows[0].status !== current.status) {
+        const error = new Error('Bản ghi đã đổi trạng thái');
+        error.status = 409;
+        error.code = 'STALE_RECORD';
+        throw error;
+      }
+      // Same order as POST: GRN → PO → warehouse. ISSUE uses this warehouse
+      // lock too, so stock cannot be consumed between the balance and reversal.
+      await client.query('SELECT id FROM purchase_orders WHERE id = $1 AND tenant_id = $2 FOR UPDATE', [current.purchase_order_id, req.user.tenant_id]);
+      if (current.status === 'POSTED') {
+        await client.query('SELECT id FROM warehouses WHERE id = $1 AND tenant_id = $2 FOR UPDATE', [current.warehouse_id, req.user.tenant_id]);
+        const lines = await client.query(
+          `SELECT gl.*, l.material_code, l.name_vi, l.unit
+             FROM goods_receipt_lines gl JOIN purchase_order_lines l ON l.id = gl.purchase_order_line_id
+            WHERE gl.goods_receipt_id = $1`,
+          [current.id],
+        );
+        // Không cho huỷ biên nhận nếu hàng đã được xuất: tồn kho sẽ âm mà không
+        // còn chứng từ nào giải thích. Kiểm theo từng mã vật tư (một GRN có thể
+        // có nhiều dòng cùng mã).
+        const reversal = new Map();
+        for (const line of lines.rows) {
+          if (Number(line.qty_received) <= 0) continue;
+          const code = line.material_code;
+          reversal.set(code, (reversal.get(code) || 0) + Number(line.qty_received));
+        }
+        for (const [code, qty] of reversal) {
+          const balance = await client.query(
+            `SELECT COALESCE(SUM(qty_delta), 0) AS qty FROM inventory_transactions
+              WHERE tenant_id = $1 AND project_id = $2 AND warehouse_id = $3 AND material_code = $4`,
+            [req.user.tenant_id, current.project_id, current.warehouse_id, code],
+          );
+          if (Number(balance.rows[0].qty) - qty < 0) {
+            const error = new Error(`Không thể huỷ ${current.code}: ${code} đã xuất kho, tồn còn ${Number(balance.rows[0].qty)}`);
+            error.status = 422;
+            error.code = 'GRN_STOCK_CONSUMED';
+            throw error;
+          }
+        }
+        for (const line of lines.rows) {
+          if (Number(line.qty_received) <= 0) continue;
+          await client.query(
+            `INSERT INTO inventory_transactions
+               (tenant_id, project_id, warehouse_id, material_code, name_vi, unit, txn_type, qty_delta, ref_type, ref_id, txn_date, note, created_by)
+             VALUES ($1,$2,$3,$4,$5,$6,'ADJUSTMENT',$7,'GRN_VOID',$8,$9,$10,$11)`,
+            [req.user.tenant_id, current.project_id, current.warehouse_id, line.material_code, line.name_vi, line.unit,
+              -Number(line.qty_received), current.id, current.received_date,
+              `Đảo kho do huỷ ${current.code}: ${reason}`, req.user.id],
+          );
+        }
+      }
+      const updated = await client.query(
+        `UPDATE goods_receipts SET status = 'VOIDED', voided_by = $1, voided_at = now()
+          WHERE id = $2 AND tenant_id = $3 RETURNING *`,
+        [req.user.id, current.id, req.user.tenant_id],
+      );
+      await recomputePoStatus(client, current.purchase_order_id, req.user.tenant_id);
+      return updated.rows[0];
+    });
+    res.json(row);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+// ── Warehouse resource ──────────────────────────────────────────────────────
+const warehouseRouter = Router();
+warehouseRouter.use(requireAuth);
+warehouseRouter.use('/:id', requireResourceProject({ table: 'warehouses' }));
+warehouseRouter.use(permissionMiddleware);
+
+warehouseRouter.patch('/:id', async (req, res) => {
+  try {
+    const db = getDb();
+    const current = await db.prepare('SELECT * FROM warehouses WHERE id = ? AND tenant_id = ?')
+      .getAsync(Number(req.params.id), req.user.tenant_id);
+    if (!current) return res.status(404).json({ error: 'Warehouse not found' });
+    const b = req.body || {};
+    const fields = [];
+    const params = [];
+    const set = (column, value) => { fields.push(`${column} = $${params.length + 1}`); params.push(value); };
+    if (b.name_vi !== undefined) {
+      if (!String(b.name_vi).trim()) return bad(res, 'name_vi cannot be empty', 'NAME_REQUIRED');
+      set('name_vi', String(b.name_vi).trim());
+    }
+    if (b.type !== undefined) {
+      if (!['CENTRAL', 'SITE', 'SUB'].includes(b.type)) return bad(res, 'invalid warehouse type');
+      set('type', b.type);
+    }
+    if (b.active !== undefined) set('active', Boolean(b.active));
+    if (fields.length === 0) return bad(res, 'no updatable fields');
+    params.push(current.id, req.user.tenant_id);
+    const row = await withAudit(req, {
+      action: 'UPDATE', resourceType: 'warehouse', resourceId: current.id,
+      context: { project_id: current.project_id },
+      before: { name_vi: current.name_vi, type: current.type, active: current.active },
+      after: b,
+      note: `Sửa kho ${current.code}`,
+    }, async (client) => {
+      const updated = await client.query(
+        `UPDATE warehouses SET ${fields.join(', ')} WHERE id = $${params.length - 1} AND tenant_id = $${params.length} RETURNING *`,
+        params,
+      );
+      return updated.rows[0];
+    });
+    res.json(row);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
+export { mrRouter, poRouter, grnRouter, warehouseRouter };
