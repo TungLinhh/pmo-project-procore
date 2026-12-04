@@ -1,0 +1,22 @@
+.approval-trail { padding: 12px 14px; margin: 12px 0; }
+.approval-trail h3 { margin: 0 0 6px; font-size: 13px; }
+.approval-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.approval-step {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline;
+  padding: 6px 10px; border-radius: 6px;
+  border-left: 3px solid var(--c-border, #d7dbe0);
+  background: var(--c-surface-2, #f7f8fa);
+  font-size: 13px;
+}
+.approval-step.is-waiting { border-left-color: var(--c-warning, #d68b00); }
+.approval-step.is-approved,
+.approval-step.is-approved_with_comments { border-left-color: var(--c-success, #1a7f37); }
+.approval-step.is-rejected { border-left-color: var(--c-danger, #c62828); }
+.approval-step.is-todo { opacity: 0.65; }
+.approval-level { font-weight: 600; min-width: 52px; }
+.approval-role { color: var(--c-text-2, #5b6470); }
+.approval-result { flex: 1 1 200px; }
+.approval-when { color: var(--c-text-2, #5b6470); font-size: 12px; }
+@media (max-width: 520px) {
+  .approval-step { flex-direction: column; gap: 2px; }
+}

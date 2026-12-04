@@ -1,14 +1,18 @@
 // ChainConfig — cấu hình chain duyệt theo bộ phận + gán dept cho users.
 // Chains: 1 row per (department|default, resource_type). Xóa = về legacy.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { request } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
-import { useConfirm } from '../components/Confirm.jsx';
+import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
 import { ICON } from '../icons.jsx';
 import { t, th, useLang } from '../i18n/index.js';
 
-const RESOURCES = ['shop_drawing', 'material_submittal'];
-const ROLES = ['PM', 'PMO', 'SITE', 'PROCUREMENT', 'ACCOUNTING', 'ADMIN', 'CEO'];
+const RESOURCES = [
+  'submittal', 'material_request', 'purchase_order', 'ncr', 'hse_incident',
+  'shop_drawing', 'material_submittal',
+];
+const ROLES = ['PM', 'PMO', 'SITE', 'TECHNICAL', 'PROCUREMENT', 'ACCOUNTING', 'ADMIN', 'CEO'];
 // T44: CEO không phải role value (role='pmo' + is_ceo=1) nhưng backend
 // satisfiesLevel ánh is_ceo → 'CEO' nên nấc CEO vẫn tới được người giữ cờ.
 // Giữ nguyên semantics, không đổi nghĩa.
@@ -19,22 +23,20 @@ const roleLabel = (role) => t(`settings.role.${String(role || '').toLowerCase()}
 export default function ChainConfig() {
   useLang(); // re-render table headers on VI/EN toggle
   const confirm = useConfirm();
-  const [chains, setChains] = useState([]);
-  const [departments, setDepartments] = useState([]);
   const [form, setForm] = useState({ department_id: '', resource_type: 'shop_drawing', levels: [{ level: 1, role: 'PM', label: '' }] });
   const [busy, setBusy] = useState(false);
 
-  async function load() {
+  const { data, reload: load } = useAsyncResource('approval-chains', async () => {
     try {
       const [c, d] = await Promise.all([
         api('/approval-chains'),
         api('/master-data/departments'),
       ]);
-      setChains(Array.isArray(c) ? c : []);
-      setDepartments(Array.isArray(d) ? d : []);
-    } catch (e) { toast.error(t('cc.err_load') + e.message); }
-  }
-  useEffect(() => { load(); }, []);
+      return { chains: Array.isArray(c) ? c : [], departments: Array.isArray(d) ? d : [] };
+    } catch (e) { toast.error(t('cc.err_load') + e.message); throw e; }
+  });
+  const chains = data?.chains || [];
+  const departments = data?.departments || [];
 
   const setLevel = (i, k, v) => setForm(f => ({
     ...f, levels: f.levels.map((lv, j) => (j === i ? { ...lv, [k]: v } : lv)),

@@ -5,7 +5,12 @@ import { FULL_ACCESS_ROLES, PERMISSION_MATRIX } from './permissions.js';
 import { getUserRole } from './validation.js';
 
 export const MAX_CHAIN_LEVELS = 5;
-export const CHAINABLE_RESOURCES = ['shop_drawing', 'material_submittal'];
+// Legacy Wave-2 resources + các bản ghi dùng engine Pha 8. `approval_chains`
+// không có CHECK ở DB; danh sách này là nguồn duy nhất để cấu hình hợp lệ.
+export const CHAINABLE_RESOURCES = [
+  'shop_drawing', 'material_submittal',
+  'submittal', 'material_request', 'purchase_order', 'ncr', 'hse_incident',
+];
 const KNOWN_ROLES = new Set([...Object.keys(PERMISSION_MATRIX), ...FULL_ACCESS_ROLES]);
 
 export function validateLevels(levels) {

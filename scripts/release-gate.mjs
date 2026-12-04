@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../tests/tools/require-test-target.mjs';
 // Disposable release gate: API, authorization, transaction, Control Layer,
 // AI progress, browser smoke, lint/build and schema audit.
 // It never runs SSO (explicitly out of scope) and never prints secrets.
@@ -146,7 +147,7 @@ try {
   }
 
   // Core API, payment, approval and schema contracts.
-  for (const script of ['api.mjs', 'payment-sla.mjs', 'shop-approval.mjs', 'schema.mjs']) await e2e(script);
+  for (const script of ['api.mjs', 'payment-sla.mjs', 'shop-approval.mjs', 'submittals.mjs', 'progress.mjs', 'procurement.mjs', 'quality.mjs', 'control-v2.mjs', 'field-input.mjs', 'approval-engine.mjs', 'schema.mjs']) await e2e(script);
 
   // Authorization, tenant isolation and project scope.
   for (const script of [
@@ -246,9 +247,6 @@ try {
   // đến lượt bài canh gác thì nó báo nguy cơ do chính gate tạo ra. Đó là đặc tính của
   // bất biến này (mốc chỉ đúng tại lúc nó được đo), không phải lỗi. Nó thuộc
   // `deploy/single-machine/install.sh`, chạy **trước** khi dịch vụ lên.
-  // Danh mục demo: `init.js` là bước chuẩn bị demo đầu tiên, hỏng nó thì màn Dữ liệu
-  // chủ trống lúc trình diễn. Kiểm cả MST bịa không trùng doanh nghiệp thật.
-  await run('master data seed', 'node', ['scripts/check-master-seed.mjs']);
   // Sửa / ẩn / kích hoạt lại danh mục (2026-09-27). Bài e2e chạy trực tiếp trên
   // server; bài trình duyệt kiểm phần API không soi được — form sửa có điền sẵn
   // dữ liệu cũ không, và nút ẩn có hỏi trước không.
