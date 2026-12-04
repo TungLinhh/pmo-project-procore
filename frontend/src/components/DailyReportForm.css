@@ -105,6 +105,82 @@
   box-shadow: 0 2px 8px rgba(49,130,206,0.2);
 }
 
+/* ── Báo cáo ngày hiện trường: bốn bước, 390px ───────────────────────────── */
+.daily-report-form .status-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--c-surface-2);
+  color: var(--c-text);
+}
+.daily-report-form .status-badge.approved { background: #c6f6d5; color: #22543d; }
+.daily-report-form .status-badge.submitted { background: #bee3f8; color: #2a4365; }
+.daily-report-form .status-badge.rejected,
+.daily-report-form .status-badge.void { background: #fed7d7; color: #742a2a; }
+
+.daily-report-form .locked-banner {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fffaf0;
+  border: 1px solid #f6ad55;
+  color: #7b341e;
+  font-size: 13px;
+}
+
+.daily-report-form .field-step {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--c-border);
+}
+.daily-report-form .field-step h4 { margin: 0 0 10px; font-size: 15px; }
+.daily-report-form .field-step h5 { margin: 18px 0 8px; font-size: 14px; color: var(--c-text-2); }
+
+.daily-report-form .field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.daily-report-form .field-grid label { margin: 0; }
+.daily-report-form .field-inline {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.daily-report-form .line-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.daily-report-form .line-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--c-border);
+  font-size: 14px;
+}
+.daily-report-form .line-main { font-weight: 500; }
+.daily-report-form .line-sub { color: var(--c-text-2); font-size: 12px; }
+
+.daily-report-form .action-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.daily-report-form .action-row h4 { width: 100%; }
+.daily-report-form .action-row input { max-width: 320px; }
+
+@media (max-width: 600px) {
+  .daily-report-form .field-grid { grid-template-columns: 1fr; }
+  .daily-report-form .field-inline { flex-direction: column; align-items: stretch; }
+  .daily-report-form .field-inline input,
+  .daily-report-form .field-inline select,
+  .daily-report-form .field-inline button { width: 100%; }
+}
+
 /* ====== Dark mode ======
    File này từng hard-code nền trắng + màu chữ xám, nên trong dark mode nền
    vẫn trắng và chữ sáng trên nền sáng → tương phản ~1.2:1. Dùng token. */

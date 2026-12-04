@@ -1,6 +1,7 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field Home (mục 9)
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useNavigate } from 'react-router-dom';
 import { daily } from '../api/index.js';
 import { ICON } from '../icons.jsx';
@@ -10,21 +11,12 @@ import { formatApiDay } from '../utils/datetime.js';
 export default function FieldHome() {
   useLang(); // trang chủ field — đổi [VI|EN] phải thấy ngay
   const [selectedProject] = useProjectSelection();
-  const [recentReports, setRecentReports] = useState([]);
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
   const nav = useNavigate();
 
-  useEffect(() => {
-    if (!selectedProject) return undefined;
-    let live = true;
-    setLoading(true); setError(null); setRecentReports([]);
-    daily.reports(selectedProject).then(rows => { if (live) setRecentReports(rows); })
-      .catch(e => { if (live) setError(e.message); })
-      .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
-  }, [selectedProject, retry]);
+  const { data: recentReports, error: failure, loading } = useAsyncResource(
+    selectedProject ? `${selectedProject}:${retry}` : null, () => daily.reports(selectedProject), []);
+  const error = failure?.message;
 
   return (
     <div>

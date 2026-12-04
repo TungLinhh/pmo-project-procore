@@ -3,9 +3,9 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Updated: gọi API thật cho material_submittals, area_hierarchy, issues (mục 43.4/43.8)
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { projects, issues as issuesApi, materials, daily, getToken, request } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
-import { useConfirm } from '../components/Confirm.jsx';
+import { projects, issues as issuesApi, materials, daily, request } from '../api/index.js';
+import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
 import { ICON } from '../icons.jsx';
 import { t, useLang, getLang } from '../i18n/index.js';
 import { loadOutbox, flush, clearDead, wireAutoFlush } from './outbox.js';
@@ -349,11 +349,13 @@ export function FieldSync() {
       .then(d => { setItems(Array.isArray(d) ? d : []); setLoading(false); })
       .catch(() => setLoading(false));
   };
-  useEffect(() => { reload(); setOutbox(loadOutbox()); wireAutoFlush(getToken); }, []);
+  useEffect(() => { reload(); setOutbox(loadOutbox()); wireAutoFlush(); }, []);
   async function flushNow() {
     setBusy('flush');
     try {
-      await flush(getToken);
+      await flush();
+    } catch {
+      toast.error(t('toast.local_save_failed'));
     } finally {
       setOutbox(loadOutbox());
       reload();

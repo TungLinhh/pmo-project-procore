@@ -24,6 +24,82 @@ export const TRANSITIONS = {
     REJECTED: ['DRAFT'],
     APPROVED: [],
   },
+  submittal: {
+    DRAFT: ['INTERNAL_REVIEW', 'SUBMITTED', 'VOID'],
+    INTERNAL_REVIEW: ['DRAFT', 'SUBMITTED', 'VOID'],
+    SUBMITTED: ['REVIEWING', 'APPROVED', 'APPROVED_WITH_COMMENTS', 'REJECTED', 'VOID'],
+    REVIEWING: ['APPROVED', 'APPROVED_WITH_COMMENTS', 'REJECTED', 'VOID'],
+    REJECTED: ['SUBMITTED', 'VOID'],
+    APPROVED: ['IFC', 'AS_BUILT', 'VOID'],
+    APPROVED_WITH_COMMENTS: ['IFC', 'AS_BUILT', 'VOID'],
+    IFC: ['AS_BUILT', 'VOID'],
+    AS_BUILT: ['VOID'],
+    VOID: [],
+  },
+  // Báo cáo ngày hiện trường. DRAFT → SUBMITTED → APPROVED/REJECTED; huỷ bằng
+  // CLOSED (kèm `void_reason`) vì `workflow_status` không có VOIDED. Khi duyệt,
+  // các dòng khối lượng liên kết chuyển VERIFIED; khi huỷ, chúng chuyển VOIDED.
+  daily_report: {
+    DRAFT: ['SUBMITTED', 'CLOSED'],
+    PENDING: ['SUBMITTED', 'APPROVED', 'REJECTED', 'CLOSED'],
+    SUBMITTED: ['APPROVED', 'REJECTED', 'CLOSED'],
+    REVIEW: ['APPROVED', 'REJECTED', 'CLOSED'],
+    REJECTED: ['SUBMITTED', 'CLOSED'],
+    APPROVED: ['CLOSED'],
+    CLOSED: [],
+  },
+  // Khối lượng thi công: DRAFT → SUBMITTED → VERIFIED/REJECTED. VERIFIED chỉ
+  // được VOID (không sửa), để bảng tiến độ là append-only. Bản ghi bị từ chối
+  // được nộp lại sau khi sửa số liệu.
+  progress_entry: {
+    DRAFT: ['SUBMITTED', 'VOIDED'],
+    SUBMITTED: ['VERIFIED', 'REJECTED', 'VOIDED'],
+    REJECTED: ['SUBMITTED', 'VOIDED'],
+    VERIFIED: ['VOIDED'],
+    VOIDED: [],
+  },
+  // Mua hàng: yêu cầu vật tư → đơn đặt hàng → biên nhận. Huỷ chỉ từ trạng thái
+  // chưa phát sinh giao dịch kho; GRN đã POSTED chỉ được VOID (sinh bút toán đảo).
+  material_request: {
+    DRAFT: ['SUBMITTED', 'CANCELLED'],
+    SUBMITTED: ['APPROVED', 'REJECTED', 'CANCELLED'],
+    APPROVED: ['ORDERED', 'CLOSED', 'CANCELLED'],
+    REJECTED: ['DRAFT', 'SUBMITTED', 'CANCELLED'],
+    ORDERED: ['CLOSED'],
+    CLOSED: [],
+    CANCELLED: [],
+  },
+  purchase_order: {
+    DRAFT: ['ISSUED', 'CANCELLED'],
+    ISSUED: ['PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED'],
+    PARTIALLY_RECEIVED: ['RECEIVED', 'CLOSED'],
+    RECEIVED: ['CLOSED'],
+    CLOSED: [],
+    CANCELLED: [],
+  },
+  goods_receipt: {
+    DRAFT: ['POSTED', 'VOIDED'],
+    POSTED: ['VOIDED'],
+    VOIDED: [],
+  },
+  // QA/QC: phiếu không phù hợp. Không nhảy thẳng OPEN → CLOSED: phải có hành
+  // động khắc phục (ACTION) rồi mới kiểm tra lại (VERIFY). Kiểm tra lại hỏng
+  // thì quay về ACTION, không mở phiếu mới.
+  ncr: {
+    OPEN: ['ACTION', 'VOID'],
+    ACTION: ['VERIFY', 'VOID'],
+    VERIFY: ['CLOSED', 'ACTION', 'VOID'],
+    CLOSED: [],
+    VOID: [],
+  },
+  // AT/VS: sự cố. Đóng chỉ từ ACTION sau khi có nguyên nhân gốc + hành động xong.
+  hse_incident: {
+    REPORTED: ['INVESTIGATING', 'VOID'],
+    INVESTIGATING: ['ACTION', 'VOID'],
+    ACTION: ['CLOSED', 'INVESTIGATING', 'VOID'],
+    CLOSED: [],
+    VOID: [],
+  },
   project: {
     ACTIVE: ['CLOSED'],
     CLOSED: ['ACTIVE'],

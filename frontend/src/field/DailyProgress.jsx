@@ -2,8 +2,8 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field Daily Progress entry (mục 11)
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { construction, getToken } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
+import { construction } from '../api/index.js';
+import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { t, useLang } from '../i18n/index.js';
 import { enqueue, wireAutoFlush } from './outbox.js';
@@ -23,7 +23,7 @@ export default function DailyProgress() {
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    wireAutoFlush(getToken);
+    wireAutoFlush();
   }, []);
 
   useEffect(() => {
@@ -46,26 +46,32 @@ export default function DailyProgress() {
 
   async function save() {
     if (!selectedItem) return;
+    const percentage = Number(progress);
+    if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+      toast.error(t('mat.err_progress_range'));
+      return;
+    }
     setSaving(true);
-    // Send the raw 0-100 percentage and let the server normalise. Sending
-    // pct/100 here AND dividing again server-side stored 150% as 1.5%.
+    const payload = { progress_pct: percentage / 100, note: notes.trim() || undefined };
     try {
-      await construction.updateProgress(selectedProject, selectedItem, {
-        progress_pct: Number(progress),
-      });
+      await construction.updateProgress(selectedProject, selectedItem, payload);
       toast.success(`Đã lưu tiến độ: ${progress}%`);
       nav('/field/home');
     } catch (e) {
       // Offline (or flaky site network): queue progress locally, flush on reconnect.
       const offline = e instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(e.message || '');
       if (offline) {
-        enqueue({
-          resource_type: 'construction_schedule_item',
-          server_record_id: Number(selectedItem),
-          resource_json: { progress_pct: Number(progress) },
-        }, getToken);
-        toast.success(`Đã lưu offline ${progress}% — sẽ gửi khi có mạng (xem /field/sync)`);
-        nav('/field/home');
+        try {
+          enqueue({
+            resource_type: 'construction_schedule_item',
+            server_record_id: Number(selectedItem),
+            resource_json: payload,
+          });
+          toast.success(`Đã lưu offline ${progress}% — sẽ gửi khi có mạng (xem /field/sync)`);
+          nav('/field/home');
+        } catch {
+          toast.error(t('toast.local_save_failed'));
+        }
       } else {
         toast.error(t('dp.err_generic') + e.message);
       }
@@ -79,7 +85,9 @@ export default function DailyProgress() {
         <h2>{t('dp.btn_new')}</h2>
 
         <label className="field-label">{t('g.zone')}</label>
-        <select className="field-input" value={zone} onChange={e => setZone(e.target.value)}>
+        <select className="field-input" data-testid="field-progress-zone" value={zone} onChange={e => {
+          setZone(e.target.value); setSelectedItem(null); setProgress(0); setNotes('');
+        }}>
           <option value="">{t('dp.pick_zone')}</option>
           {zones.map(z => <option key={z} value={z}>{z}</option>)}
         </select>
@@ -87,7 +95,7 @@ export default function DailyProgress() {
         {zone && (
           <>
             <label className="field-label">{t('dp.lbl_zone')}</label>
-            <select className="field-input" value={selectedItem || ''} onChange={e => {
+            <select className="field-input" data-testid="field-progress-item" value={selectedItem || ''} onChange={e => {
               const id = e.target.value;
               setSelectedItem(id);
               const item = itemsForZone.find((row) => String(row.id) === String(id));
@@ -101,6 +109,7 @@ export default function DailyProgress() {
             <label className="field-label">{t('dp.lbl_progress')}</label>
             <input
               type="number"
+              data-testid="field-progress-value"
               className="field-input"
               min="0" max="100"
               value={progress}
@@ -113,6 +122,7 @@ export default function DailyProgress() {
 
             <label className="field-label">{t('dp.lbl_note')}</label>
             <textarea
+              data-testid="field-progress-note"
               className="field-input"
               style={{ minHeight: 80, fontSize: 14 }}
               value={notes}
@@ -123,7 +133,7 @@ export default function DailyProgress() {
         )}
 
         <div style={{ marginTop: 16 }}>
-          <button className="field-button" disabled={!selectedItem || saving} onClick={save}>
+          <button className="field-button" data-testid="field-progress-save" disabled={!selectedItem || saving} onClick={save}>
             <ICON.arrow size={14} /> {saving ? t('dp.busy_saving') : t('dp.btn_save')}
           </button>
           <div className="meta" style={{ marginTop: 6, textAlign: 'center' }}>{t('dp.note_inline')}</div>

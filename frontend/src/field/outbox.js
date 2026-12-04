@@ -1,11 +1,15 @@
 // Field offline outbox (Wave 2 B2): localStorage queue + background flush.
-import { authorizedFetch } from '../api/index.js';
+import { authorizedFetch, getUser } from '../api/index.js';
 import { t } from '../i18n/index.js';
-// Same shape the server enqueue endpoint validates — shape errors are programmed
-// out (validated before storing), network/5xx retry with backoff, 4xx marks dead.
+// The server validates queued edits. Network/401/429/5xx errors keep them queued;
+// other 4xx errors mark entries dead for review.
 // Photos are NOT queued here (online-only with retry — localStorage fits text).
 const KEY = 'pmo_outbox_v1';
 const DEVKEY = 'pmo_device_id';
+const storageKey = () => {
+  const user = getUser();
+  return user?.id != null && user?.tenant_id != null ? `${KEY}:${user.tenant_id}:${user.id}:` : null;
+};
 
 function uid() {
   return (crypto.randomUUID ? crypto.randomUUID() : `c-${Date.now()}-${Math.random().toString(16).slice(2)}`);
@@ -20,36 +24,65 @@ export function deviceId() {
   return id;
 }
 
-export function loadOutbox() {
+function readQueue(key) {
+  if (!key) return [];
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || '[]');
-    return Array.isArray(raw) ? raw : [];
+    const items = [];
+    for (let index = 0; index < localStorage.length; index++) {
+      const itemKey = localStorage.key(index);
+      if (!itemKey?.startsWith(key)) continue;
+      const item = JSON.parse(localStorage.getItem(itemKey));
+      if (item) items.push(item);
+    }
+    return items.sort((a, b) => String(a.client_timestamp).localeCompare(String(b.client_timestamp))
+      || a.client_id.localeCompare(b.client_id));
   } catch { return []; }
+}
+
+export const loadOutbox = () => readQueue(storageKey());
+// Old entries have no author metadata. Retain them for recovery without
+// assigning ownership to whichever account happens to sign in next.
+export function legacyOutboxCount() {
+  try {
+    const items = JSON.parse(localStorage.getItem(KEY) || '[]');
+    return Array.isArray(items) ? items.length : 0;
+  } catch { return 0; }
 }
 
 // Swallowing a localStorage quota error loses the queue with no trace: the
 // in-memory copy dies with this function and /field/sync then reports "all
 // synced" while the entries are gone. Surface it instead.
 let lastSaveError = null;
-function saveOutbox(items) {
+function persist(change) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(items));
+    change();
     lastSaveError = null;
   } catch (e) {
     lastSaveError = e;
     console.error(t('obbox.save_failed'), e);
+    throw e;
   }
   try { window.dispatchEvent(new Event('pmo:outbox')); } catch { /* non-browser */ }
 }
 
+function saveItem(item, key = storageKey()) {
+  persist(() => {
+    if (!key) throw new Error(t('toast.action_incomplete'));
+    // Each entry owns its key. Two tabs can enqueue independently without
+    // replacing a shared array or waiting for a network request to finish.
+    localStorage.setItem(`${key}${item.client_id}`, JSON.stringify(item));
+  });
+}
+
+const removeItem = (item, key) => persist(() => localStorage.removeItem(`${key}${item.client_id}`));
+
 export const outboxLastSaveError = () => lastSaveError;
 
-// enqueue(entry {resource_type, server_record_id, resource_json}, getToken):
+// enqueue(entry {resource_type, server_record_id, resource_json}):
 // stores + tries an immediate flush when online. Returns the stored item.
 //
 // Authentication and refresh use the shared transport; 401 stays queued.
-export function enqueue(entry, getToken) {
-  const items = loadOutbox();
+export function enqueue(entry) {
   const item = {
     client_id: uid(),
     device_id: deviceId(),
@@ -59,23 +92,23 @@ export function enqueue(entry, getToken) {
     last_error: null,
     ...entry,
   };
-  items.push(item);
-  saveOutbox(items);
-  if (navigator.onLine) flush(getToken).catch(() => {});
+  saveItem(item);
+  if (navigator.onLine) flush().catch(() => {});
   return item;
 }
 
-// flush(getToken): push every queued item to /api/sync/enqueue.
+// flush(): push every queued item to /api/sync/enqueue.
 // 2xx → dropped from outbox (server owns it now). 429/5xx/network → stays queued
-// with backoff count. Other 4xx → dead (shape the server rejects; retry is futile).
-export async function flush(getToken) {
-  let items = loadOutbox();
-  const pending = items.filter((i) => i.status === 'queued' || i.status === 'sending');
+// and record the attempt. Other 4xx → dead (shape the server rejects; retry is futile).
+async function drain(key) {
   const results = [];
-  for (const it of pending) {
+  for (;;) {
+    if (storageKey() !== key) break;
+    const it = readQueue(key).find((i) => i.status === 'queued' || i.status === 'sending');
+    if (!it) break;
     it.status = 'sending';
     it.attempts += 1;
-    saveOutbox(items);
+    saveItem(it, key);
     try {
       const r = await authorizedFetch('/api/sync/enqueue', {
         method: 'POST',
@@ -90,19 +123,30 @@ export async function flush(getToken) {
         }),
       });
       const body = await r.json().catch(() => ({}));
-      items = items.filter((x) => x.client_id !== it.client_id);
-      saveOutbox(items);
+      removeItem(it, key);
       results.push({ client_id: it.client_id, ok: true, deduped: !!body.deduped });
     } catch (e) {
       const retry = !e.status || e.status === 401 || e.status === 429 || e.status >= 500;
       it.status = retry ? 'queued' : 'dead';
       it.last_error = String(e.message || e).slice(0, 120);
-      saveOutbox(items);
+      saveItem(it, key);
       results.push({ client_id: it.client_id, ok: false, retry });
       if (retry) break; // offline: stop draining, wait for the next online event
     }
   }
   return results;
+}
+
+const flushing = new Map();
+export function flush() {
+  const key = storageKey();
+  if (!key) return Promise.resolve([]);
+  if (flushing.has(key)) return flushing.get(key);
+  const run = globalThis.navigator?.locks
+    ? navigator.locks.request(`pmo-outbox-flush:${key}`, () => drain(key)) : drain(key);
+  const pending = run.finally(() => { flushing.delete(key); });
+  flushing.set(key, pending);
+  return pending;
 }
 
 export function outboxStats() {
@@ -114,13 +158,16 @@ export function outboxStats() {
 }
 
 export function clearDead() {
-  saveOutbox(loadOutbox().filter((i) => i.status !== 'dead'));
+  const key = storageKey();
+  for (const item of readQueue(key).filter((i) => i.status === 'dead')) removeItem(item, key);
 }
 
 // Auto-flush on reconnect (registered once by field shells).
 let wired = false;
-export function wireAutoFlush(getToken) {
-  if (wired) return;
-  wired = true;
-  window.addEventListener('online', () => flush(getToken).catch(() => {}));
+export function wireAutoFlush() {
+  if (!wired) {
+    wired = true;
+    window.addEventListener('online', () => flush().catch(() => {}));
+  }
+  if (navigator.onLine) flush().catch(() => {});
 }

@@ -3,8 +3,8 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { t, useLang, setLang, getLang } from '../i18n/index.js';
 import { useState, useEffect } from 'react';
-import { getUser, setToken, setUser, auth, projects, request, preferDemoProject } from '../api/index.js';
-import { loadOutbox } from '../field/outbox.js';
+import { getUser, setToken, setUser, auth, projects, request, defaultProjectId } from '../api/index.js';
+import { loadOutbox, legacyOutboxCount, wireAutoFlush } from '../field/outbox.js';
 import { ICON } from '../icons.jsx';
 import ProjectPicker from './ProjectPicker.jsx';
 import '../styles/field.css';
@@ -19,7 +19,8 @@ function SyncStatusBar() {
       try {
         const pending = loadOutbox().filter((i) => i.status === 'queued' || i.status === 'sending').length;
         setQueued(pending);
-        setStatus(!navigator.onLine ? 'OFFLINE' : pending > 0 ? 'SAVED_LOCALLY' : 'SYNCED');
+        setStatus(!navigator.onLine ? 'OFFLINE' : pending > 0 ? 'SAVED_LOCALLY'
+          : legacyOutboxCount() > 0 ? 'LEGACY' : 'SYNCED');
       } catch { /* non-browser */ }
     };
     refresh();
@@ -40,6 +41,7 @@ function SyncStatusBar() {
     SAVED_LOCALLY: t('fsh.st_saved_local'),
     SYNCING: t('fsh.st_syncing'),
     SYNCED: t('fsh.st_synced_all'),
+    LEGACY: t('outbox.legacy_notice'),
   };
   return (
     <div className={`sync-bar ${status.toLowerCase().replace('_', '-')}`}>
@@ -58,7 +60,8 @@ export default function FieldShell() {
   const showBack = loc.pathname !== '/field' && loc.pathname !== '/field/home';
 
   useEffect(() => {
-    projects.list().then((list) => setProjectId((current) => current || preferDemoProject(list))).catch(() => {});
+    wireAutoFlush();
+    projects.list().then((list) => setProjectId((current) => current || defaultProjectId(list))).catch(() => {});
   }, []);
 
   function toggleLang() {
