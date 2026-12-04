@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Regression suite for the 2026-09-25/26 fix wave.
 //
 // Every check here corresponds to a defect that shipped and was fixed. They
@@ -59,7 +60,7 @@ try {
     const form = () => {
       const f = new FormData();
       f.append('file', new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'khong-nhan-dien.xlsx');
-      f.append('project_code', 'BTE-WP4-HBC');
+      f.append('project_code', 'TEST-PROJECT');
       return f;
     };
     const before = await db.prepare('SELECT count(*) c FROM construction_schedule_items WHERE source_sheet = $1').getAsync('S1');
@@ -136,7 +137,7 @@ try {
     const pid = p2.data?.id;
     if (pid) created.projects.push(pid);
     const name = `TĐ dup-${stamp}.xlsx`;
-    const first = await stage(admin, name, bytes, 'BTE-WP4-HBC');
+    const first = await stage(admin, name, bytes, 'TEST-PROJECT');
     ok(!!first.data?.upload_id, `tiền đề: lần nạp đầu thành công (HTTP ${first.status})`);
     if (first.data?.upload_id) created.uploads.push(first.data.upload_id);
     const second = await stage(admin, name, bytes, `REGRESS-${stamp}`);

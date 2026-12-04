@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // REAL-model demo: deadline replan + cited ask + SLA watcher, all against
 // OpenRouter (nvidia/nemotron-3-ultra-550b-a55b:free for chat, real embeddings).
 // Real-life roles: PM proposes (PATCH deadline), CEO approves (apply).

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P3-2: migration ledger — each drizzle/*.sql applies once, checksum-verified.
 // 1. scratch DB: init records every file in schema_migrations.
 // 2. re-run: exit 0, ledger unchanged (idempotent).

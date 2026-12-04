@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-04: HQ pillar links preserve the selected project (?project= everywhere).
 // Run: node tests/e2e/p1-04-project-param.mjs
 import { readFileSync } from 'node:fs';

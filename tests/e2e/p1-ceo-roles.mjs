@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // CEO reads/controls and closes projects but does not enter payment data.
 // PM approves an assigned payment request; an unassigned site user gets 404.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-ceo-roles.mjs

@@ -58,7 +58,7 @@ await owner.end();
 await check('demo-navigation xanh với fixture (badges exact + tooltip)', async () => {
   const r = await new Promise((resolve) => {
     try {
-      const out = execFileSync(process.execPath, ['tests/e2e/demo-navigation.mjs'], { encoding: 'utf8', timeout: 300000 });
+      const out = execFileSync(process.execPath, ['tests/e2e/demo-navigation.mjs'], { env: { ...process.env, NAV_PROJECT_ID: String(pid) }, encoding: 'utf8', timeout: 300000 });
       resolve({ status: 0, out });
     } catch (e) {
       resolve({ status: e.status ?? 1, out: String(e.stdout ?? '') + String(e.stderr ?? '') });

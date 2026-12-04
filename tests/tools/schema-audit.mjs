@@ -1,3 +1,4 @@
+import './require-test-target.mjs';
 // Schema-aware query audit. It is intentionally conservative: dynamic SQL,
 // aliases, CTEs, SQL functions and literals are excluded from column checks.
 import fs from 'node:fs';

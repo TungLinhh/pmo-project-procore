@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // S-curves E2E (SRS FR-1.7): KH vs TT lũy kế 4 trụ cột từ dates thật.
 // Env-driven, tự dọn rác.
 import { psqlQuery, apiBase } from '../tools/env.mjs';

@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { scratch } from './support/scratch.mjs';
 
-const s = await scratch({ prefix: 'dashboard_redesign', port: 3497, demo: true });
+const s = await scratch({ prefix: 'dashboard_redesign', port: 3497, fixture: true });
 const base = 'http://127.0.0.1:3497';
 let browser;
 const result = { status: 'FAIL', apiFailures: [], pageErrors: [], writesOnLoad: [], screenshots: [], observations: {} };
@@ -15,12 +15,15 @@ try {
     body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }),
   });
   const session = await login.json();
-  assert(session.token, 'demo scratch admin login succeeds');
+  assert(session.token, 'scratch admin login succeeds');
   const projectsResponse = await fetch(`${base}/api/projects`, { headers: { Authorization: `Bearer ${session.token}` } });
   assert.equal(projectsResponse.status, 200);
   const projects = await projectsResponse.json();
-  const project = projects.find((row) => row.code === 'BTE-WP4-HBC') || projects[0];
-  assert(project?.id, 'demo project is present');
+  const project = projects.find((row) => row.code === 'TEST-PROJECT') || projects[0];
+  assert(project?.id, 'fixture project is present');
+  // This scenario checks unknown delivery dates, independently of the generic
+  // fixture's overdue deliveries. Arrived material keeps its recorded dates.
+  await s.db.query('UPDATE materials SET expected_delivery_at=NULL WHERE project_id=$1 AND delivered_at IS NULL', [project.id]);
   const metricResponse = await fetch(`${base}/api/projects/${project.id}/metrics`, { headers: { Authorization: `Bearer ${session.token}` } });
   assert.equal(metricResponse.status, 200, 'dashboard metric snapshot is available');
   const metrics = await metricResponse.json();
@@ -88,11 +91,13 @@ try {
   assert(result.observations.desktop.pillarBounds.every((box) => box.visible), 'all four pillar cards fit in the first 900px viewport');
   assert.deepEqual(result.observations.desktop.secondaryCounts, [3, 3, 3, 3], 'each pillar shows three secondary measures');
   assert.equal(result.observations.desktop.attentionBeforePillars, false, 'pillar cards precede the attention queue');
-  assert.equal(result.observations.desktop.duplicateDigestTitles, 1, 'weekly summary appears once');
+  assert.equal(result.observations.desktop.duplicateDigestTitles, 0, 'weekly summary stays in the closed analysis section');
   const visibleVi = await page.locator('.workflow-frame').innerText();
   assert(!/\b(count|routing|embedding|provenance|SPI)\b|&amp;|\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/i.test(visibleVi), 'Vietnamese dashboard hides technical labels, double-escaped entities, and English dates');
   assert(!/\bInternal error\b/.test(visibleVi), 'dashboard does not expose an internal error message');
   assert.equal(await page.locator('[data-pillar="materials"] .dashboard-pillar-heading .badge').innerText(), 'Cần theo dõi', 'missing material dates are a warning, not a healthy green state');
+  assert.equal(await page.getByTestId('dashboard-more').evaluate(el => el.open), false, 'analysis starts collapsed');
+  await page.getByTestId('dashboard-more').locator(':scope > summary').click();
   assert.equal(await page.getByTestId('dashboard-model-off').isChecked(), true, 'computed-only mode is enabled by default');
   await page.getByTestId('dashboard-weekly').locator('details').click();
   await page.getByTestId('digest-source').waitFor();

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Upload chưa có project (`project_id IS NULL`) của tenant này có bị tenant kia
 // đọc được không?
 //
@@ -17,7 +18,7 @@ import { canAccessUpload } from '../../backend/src/lib/upload-access.js';
 const hbg = auth(await loginAs('admin@hbg.com'));
 const pilot = auth(await loginAs('admin@pilot.test'));
 
-const otherTenant = Number(psql('SELECT id FROM tenants WHERE id <> 1 ORDER BY id LIMIT 1'));
+const otherTenant = Number(psql("SELECT id FROM tenants WHERE code = 'PILOT'"));
 ok(Boolean(otherTenant), `có tenant thứ hai để thử rò (tenant=${otherTenant})`);
 
 const originalPlan = psql(`SELECT plan FROM tenants WHERE id = ${otherTenant}`);

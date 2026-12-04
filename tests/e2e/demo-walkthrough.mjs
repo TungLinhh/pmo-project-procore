@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Demo dry-run smoke test: replays the live walkthrough in a real browser.
 // Login → /upload bulk zip → /hq/uploads classify+confirm+commit → every tab.
 // Run: BASE_URL=http://localhost:3000 BTE_DATA_DIR=... node tests/e2e/demo-walkthrough.mjs
@@ -11,6 +12,12 @@ import { apiBase, psqlQuery } from '../tools/env.mjs';
 const BASE = apiBase();
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const BTE = process.env.BTE_DATA_DIR || join(root, 'reference_sheets/2019.04.28 HBG-HBC-BCTT');
+// The client workbook is not committed (repo is public). Skip instead of
+// throwing at import time when a clean checkout runs the whole suite.
+if (!existsSync(BTE)) {
+  console.log(`SKIP demo-walkthrough: missing ${BTE}`);
+  process.exit(0);
+}
 const results = [];
 const ok = (cond, msg, extra = '') => { results.push({ cond, msg }); console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}${extra ? ' ' + extra : ''}`); };
 
@@ -96,7 +103,7 @@ try {
     const projSelect = page.locator('select', { hasText: '-- project --' });
     if (await projSelect.count()) {
       const bteValue = await projSelect.first().evaluate(sel =>
-        Array.from(sel.options).find(o => o.text.includes('BTE-WP4-HBC'))?.value || '');
+        Array.from(sel.options).find(o => o.text.includes('TEST-PROJECT'))?.value || '');
       if (bteValue) await projSelect.first().selectOption(bteValue);
       else await projSelect.first().selectOption({ index: 1 });
       // Ô này thuộc form confirm của **ReviewQueue** (không phải UploadWizard), và

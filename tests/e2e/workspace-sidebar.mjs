@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { scratch } from './support/scratch.mjs';
+import { seedTestAccounts } from '../tools/fixture-data.mjs';
 
 const serverPort = 3493;
 const s = await scratch({ prefix: 'workspace_sidebar', port: serverPort });
@@ -10,6 +11,7 @@ let browser;
 let result = { status: 'FAIL' };
 
 try {
+  await seedTestAccounts(s.db);
   await s.start({ AI_MODEL_OFF: '1', AI_JOB_WORKER_DISABLED: '1' });
   const loginResponse = await fetch(`${base}/api/auth/login`, {
     method: 'POST',
@@ -56,8 +58,8 @@ try {
 
   await page.goto(`${base}/hq?project=${projectId}`, { waitUntil: 'domcontentloaded' });
   const navItems = page.getByTestId('workspace-nav-item');
-  await navItems.first().waitFor();
-  assert.equal(await navItems.count(), 10, 'sidebar must contain ten flat workspaces');
+  await page.locator('[data-workspace-id=decisions]').waitFor();
+  assert.equal(await navItems.count(), 10, 'sidebar must contain nine CEO-visible workspaces');
   assert.equal(await page.locator('.group-toggle').count(), 0, 'workspace sidebar must not have group headings');
   const sidebarNav = page.locator('.shell-menu');
   const navFits = await sidebarNav.evaluate((node) => node.scrollHeight <= node.clientHeight + 1);

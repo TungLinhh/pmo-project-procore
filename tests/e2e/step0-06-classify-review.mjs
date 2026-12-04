@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // STEP0-06: classify endpoint + review queue source (live, BTE-shaped paths).
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/step0-06-classify-review.mjs
 import { waitForServer } from './lib.mjs';

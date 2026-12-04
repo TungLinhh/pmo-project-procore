@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Self-contained scratch-only control regression suite. --root permits old-tree proof.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -6,6 +7,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { mkdirSync, writeFileSync,readFileSync } from 'node:fs';
 import pg from 'pg';
+import { seedTestAccounts } from '../tools/fixture-data.mjs';
 import { chromium } from 'playwright';
 const root = resolve(process.argv.find(x => x.startsWith('--root='))?.slice(7) || '.');
 const label = process.argv.find(x => x.startsWith('--label='))?.slice(8) || 'after';
@@ -16,7 +18,9 @@ const host=process.env.PGHOST || '127.0.0.1', pgPort=Number(process.env.PGPORT |
 const owner=process.env.PGUSER || 'pmo_user';
 const password=process.env.PGPASSWORD || 'pmo_dev_pwd';
 const url = `postgresql://${encodeURIComponent(owner)}:${encodeURIComponent(password)}@${host}:${pgPort}/${name}`;
-const env = { ...process.env, DATABASE_URL: url, APP_DB_USER: 'pmo_app', APP_DB_PASSWORD: 'pmo_app_dev_pwd', APP_DATABASE_URL: '', NODE_ENV: 'test', PORT: String(port), AI_MOCK: process.argv.includes('--live') ? '0' : '1', AI_RATE_MAX:'1000', LOGIN_RATE_MAX: '1000',  UPLOADS_DIR: `/tmp/${name}_uploads` };
+const appUrl = new URL(process.env.APP_DATABASE_URL);
+appUrl.pathname = `/${name}`;
+const env = { ...process.env, DATABASE_URL: url, PGDATABASE: name, BASE_URL: `http://127.0.0.1:${port}`, TEST_TARGET_ALLOWLIST: name, APP_DB_USER: decodeURIComponent(appUrl.username), APP_DB_PASSWORD: decodeURIComponent(appUrl.password), APP_DATABASE_URL: appUrl.toString(), NODE_ENV: 'test', PORT: String(port), AI_MOCK: process.argv.includes('--live') ? '0' : '1', AI_RATE_MAX:'1000', LOGIN_RATE_MAX: '1000',  UPLOADS_DIR: `/tmp/${name}_uploads` };
 assert.match(owner,/^[a-zA-Z_][a-zA-Z0-9_]*$/,'safe database owner identifier');
 const results = []; let srv; let db; let logs = '';
 let liveBlocked=null; let liveRoutes=[]; let telemetry=[];
@@ -41,6 +45,7 @@ try {
  const init = spawnSync(process.execPath, ['backend/src/db/init.js'], { cwd: root, env, encoding: 'utf8', timeout: 120000 });
  assert.equal(init.status, 0, init.stderr);
  db = new pg.Pool({ connectionString: url });
+ await seedTestAccounts(db);
  await q('GRANT USAGE ON SCHEMA public TO pmo_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO pmo_app; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO pmo_app');
  await q("UPDATE tenants SET plan = 'enterprise'");
  srv = spawn(process.execPath, ['backend/src/index.js'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -50,7 +55,8 @@ try {
  const author = (await q("SELECT id FROM users WHERE email = 'admin@hbg.com'"))[0].id;
  async function project() {
   const p = (await q("INSERT INTO projects (tenant_id,code,name_vi,start_date,end_date,status) VALUES (1,$1,'Phase0',$2,$3,'ACTIVE') RETURNING id", [`P0-${Math.random()}`,day(0),day(40)]))[0].id;
-  await q("INSERT INTO construction_schedule_items (project_id,zone_id,name_vi,plan_start_date,plan_end_date,plan_duration_days,progress_pct,status) VALUES ($1,(SELECT id FROM zones ORDER BY id LIMIT 1),'Phase0 activity',$2,$3,10,0,'NOT_STARTED')",[p,day(0),day(9)]);
+  const zone = (await q("INSERT INTO zones(project_id,code) VALUES($1,'SYNTHETIC') RETURNING id", [p]))[0].id;
+  await q("INSERT INTO construction_schedule_items (project_id,zone_id,name_vi,plan_start_date,plan_end_date,plan_duration_days,progress_pct,status) VALUES ($1,$4,'Phase0 activity',$2,$3,10,0,'NOT_STARTED')",[p,day(0),day(9),zone]);
   return p;
  }
  const p=await project();
@@ -113,10 +119,25 @@ try {
  await test('null-headcounts-no-productivity-imputation',async()=>{const m=await metrics();const write=await api(`/work-items/${works[0]}/productivity`,{period_start:day(-1),period_end:day(0),role_name_vi:'Synthetic missing attendance',actual_output:10,unit:'m2'});assert.equal(write.status,200,JSON.stringify(write.data));assert.equal(write.data.actual_headcount,null);const list=await get(`/work-items/${works[0]}/productivity`);assert.equal(list.find(r=>r.id===write.data.id).actual_headcount,null);assert.equal(value(m,'derived_productivity'),null);assert.equal(value(m,'headcount_recommendation'),null);assert(m.manual_norm_url.includes('/hq/manpower'));});
  await test('data-quality-current-and-phase0-demo-coverage',async()=>{const r=await get(`/projects/${p}/data-quality`);assert.deepEqual(r.manpower_reconciliation.counts,{unambiguous:5,ambiguous:0,unconvertible:28});assert.equal(r.dataset_scope,'DEMO_SNAPSHOT');assert.equal(r.phase0_reference.dataset_scope,'DEMO_SNAPSHOT');assert.equal(r.phase0_reference.full_client_data,false);assert.equal(r.phase0_reference.counts.unconvertible,28);await q('UPDATE work_items SET planned_qty=NULL,unit=NULL WHERE id=$1',[works[1]]);try{const v=await get(`/projects/${p}/data-quality`);assert(v.activities.some(row=>row.schedule_item_id===b && row.missing.includes('quantity') && row.missing.includes('unit')));}finally{await q("UPDATE work_items SET planned_qty=100,unit='m2' WHERE id=$1",[works[1]]);}});
  await test('norm-versioning-audit-owner-and-source',async()=>{const body={trade:'Synthetic trade',unit:'m2',output_per_worker_day:4,source_tag:'USER_ENTERED',confidence:'Medium',owner_id:author};const r=await api(`/projects/${p}/manual-norms`,body);assert.equal(r.status,201,JSON.stringify(r.data));const second=await api(`/projects/${p}/manual-norms`,{...body,output_per_worker_day:5});assert.equal(second.status,201);assert.equal(second.data.version,2);assert.equal((await q('SELECT count(*)::int AS n FROM manual_productivity_norms WHERE project_id=$1',[p]))[0].n,2);assert((await q("SELECT id FROM audit_log WHERE resource_type='manual_productivity_norm' AND context->>'project_id'=$1",[String(p)])).length>=2);});
- await test('norm-validation-and-tenant-isolation',async()=>{const bad=await api(`/projects/${p}/manual-norms`,{trade:'X',unit:'m2',output_per_worker_day:0,source_tag:'USER_ENTERED',confidence:'High',owner_id:author});assert.equal(bad.status,400);const tenant=(await q("INSERT INTO tenants(code,name,plan) VALUES('P1-FOREIGN','Synthetic foreign','enterprise') RETURNING id"))[0].id;await q("INSERT INTO users(tenant_id,email,name,role,password_hash) SELECT $1,'foreign@p1.test','Foreign','admin',password_hash FROM users WHERE id=$2",[tenant,author]);const login=await api('/auth/login',{email:'foreign@p1.test',password:'admin123'});const hidden=await api(`/projects/${p}/manual-norms`,undefined,'GET',login.data.token);assert.equal(hidden.status,404);const app=new pg.Client({connectionString:url.replace(`${encodeURIComponent(owner)}:${encodeURIComponent(password)}@`,'pmo_app:pmo_app_dev_pwd@')});await app.connect();try{await app.query('BEGIN');await app.query(`SET LOCAL app.current_tenant='${tenant}'`);assert.equal((await app.query('SELECT id FROM manual_productivity_norms WHERE project_id=$1',[p])).rowCount,0);await app.query('ROLLBACK');}finally{await app.end();}assert.equal((await q("SELECT has_table_privilege('pmo_backup','manual_productivity_norms','SELECT') AS ok"))[0].ok,true);});
+ await test('norm-validation-and-tenant-isolation',async()=>{const bad=await api(`/projects/${p}/manual-norms`,{trade:'X',unit:'m2',output_per_worker_day:0,source_tag:'USER_ENTERED',confidence:'High',owner_id:author});assert.equal(bad.status,400);const tenant=(await q("INSERT INTO tenants(code,name,plan) VALUES('P1-FOREIGN','Synthetic foreign','enterprise') RETURNING id"))[0].id;await q("INSERT INTO users(tenant_id,email,name,role,password_hash) SELECT $1,'foreign@p1.test','Foreign','admin',password_hash FROM users WHERE id=$2",[tenant,author]);const login=await api('/auth/login',{email:'foreign@p1.test',password:'admin123'});const hidden=await api(`/projects/${p}/manual-norms`,undefined,'GET',login.data.token);assert.equal(hidden.status,404);const app=new pg.Client({connectionString:env.APP_DATABASE_URL});await app.connect();try{await app.query('BEGIN');await app.query(`SET LOCAL app.current_tenant='${tenant}'`);assert.equal((await app.query('SELECT id FROM manual_productivity_norms WHERE project_id=$1',[p])).rowCount,0);await app.query('ROLLBACK');}finally{await app.end();}assert.equal((await q("SELECT has_table_privilege('pmo_backup','manual_productivity_norms','SELECT') AS ok"))[0].ok,true);});
  const loadQa=()=>import(pathToFileURL(`${root}/backend/src/lib/ai/metric-qa.js`));
  if(process.env.PHASE1_CAPTURE_PROMPT==='1'){const {composeMetricAnswer}=await loadQa();const bundle=await metrics();await composeMetricAnswer({bundle,intent:'weekly_digest',question:'Weekly digest',locale:'en',narratives:[{source_id:'issue:1',resource_type:'issue',resource_id:1,project_id:p,text:'Synthetic rain disrupted the workfront.'}],generate:async args=>{mkdirSync('artifacts/phase1-diagnostics',{recursive:true});writeFileSync('artifacts/phase1-diagnostics/realistic-prompt.json',JSON.stringify({system:args.system,user:args.user,maxTokens:args.maxTokens},null,2));return {text:JSON.stringify(JSON.parse(args.user).deterministic_answer),provider:'mock',model:'mock-1'};}});}
 
+ await test('workflow-evidence-cannot-be-invented-or-dropped',async()=>{
+  const {composeMetricAnswer}=await loadQa();const bundle=await metrics();
+  const question='Shopdrawing nào bị trả và cần xử lý downstream?';
+  const valid=await composeMetricAnswer({bundle,intent:'shop_workflow',question,generate:async args=>({text:JSON.stringify(JSON.parse(args.user).deterministic_answer),provider:'test',model:'test'})});
+  assert.equal(valid.answer_source,'model');assert(valid.structured_answer.narratives.length>0);assert(valid.citations.some(c=>c.resource_type==='shop_drawing'));
+  for(const mutate of [a=>{a.narratives=[];},a=>{a.narratives[0].text='Approved with no further review required';}]){
+   const bad=await composeMetricAnswer({bundle,intent:'shop_workflow',question,generate:async args=>{const a=JSON.parse(args.user).deterministic_answer;mutate(a);return {text:JSON.stringify(a),provider:'test',model:'test'};}});
+   assert.equal(bad.answer_source,'deterministic');assert.notEqual(bad.provider_status,'AVAILABLE');assert(bad.structured_answer.narratives.length>0);
+  }
+  const site=await q("SELECT id FROM users WHERE tenant_id=1 AND role='site' LIMIT 1");
+  await q('INSERT INTO project_members(project_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[p,site[0].id]);
+  const login=await api('/auth/login',{email:(await q('SELECT email FROM users WHERE id=$1',[site[0].id]))[0].email,password:'admin123'},'POST','');
+  const denied=await api('/ai/ask',{project_id:p,question:'Payment request và retention nào cần Kế toán theo dõi?'},'POST',login.data.token);
+  assert.equal(denied.status,200);assert(!denied.data.citations.some(c=>['payment_request','contract','invoice','payment'].includes(c.resource_type)));assert(/Không đủ dữ liệu/.test(denied.data.answer));
+ });
  await test('repaired-json-clears-fallback-and-rejects-prose-figures',async()=>{const {composeMetricAnswer,selectMetrics}=await loadQa();const bundle=await metrics();const claims=selectMetrics(bundle,'pillar_status','SPI').map(m=>({metric_id:m.id,value:m.value,source_ids:m.source_records.slice(0,1).map(s=>`${s.resource_type}:${s.resource_id}`)}));let n=0;const good={summary:'Recorded results.',claims,narratives:[]};const repaired=await composeMetricAnswer({bundle,intent:'pillar_status',question:'SPI',generate:async()=>({text:++n===1?'invalid':JSON.stringify(good),provider:'test',model:'test'})});assert.equal(n,2);assert.equal(repaired.answer_source,'model');assert.equal(repaired.fallback,false);for(const summary of ['Delay is 999 days','Trễ hai mươi ngày']){const r=await composeMetricAnswer({bundle,intent:'pillar_status',question:'SPI',generate:async()=>({text:JSON.stringify({...good,summary}),provider:'test',model:'test'})});assert.equal(r.answer_source,'deterministic');}const cited=await composeMetricAnswer({bundle,intent:'pillar_status',question:'SPI',generate:async()=>({text:JSON.stringify({...good,claims:claims.map(c=>({...c,source_ids:['issue:99999']}))}),provider:'test',model:'test'})});assert.equal(cited.answer_source,'deterministic');});
  await test('norm-concurrent-versions-and-invalid-owner',async()=>{const body={trade:'Concurrent synthetic',unit:'m2',output_per_worker_day:2,source_tag:'ASSUMED',confidence:'Low',owner_id:author};const rows=await Promise.all([api(`/projects/${p}/manual-norms`,body),api(`/projects/${p}/manual-norms`,body)]);assert(rows.every(r=>r.status===201));assert.deepEqual(rows.map(r=>r.data.version).sort(),[1,2]);const invalid=await api(`/projects/${p}/manual-norms`,{...body,owner_id:99999999});assert.equal(invalid.status,404);});
  await test('quality-all-missing-inputs-and-explicit-units',async()=>{await metrics();await q('UPDATE activity_metric_inputs SET weight=NULL,department_id=NULL WHERE schedule_item_id=$1',[b]);await q('UPDATE construction_schedule_items SET work_item_id=NULL WHERE id=$1',[b]);try{const quality=await get(`/projects/${p}/data-quality`);assert.deepEqual(quality.activities.find(r=>r.schedule_item_id===b).missing,['weight','work_item_mapping','quantity','unit','department']);}finally{await q('UPDATE activity_metric_inputs SET weight=1,department_id=$1 WHERE schedule_item_id=$2',[depts[1],b]);await q('UPDATE construction_schedule_items SET work_item_id=$1 WHERE id=$2',[works[1],b]);}const missing=await api(`/work-items/${works[0]}/productivity`,{period_start:day(-1),actual_output:1});assert.equal(missing.status,400);});
@@ -133,9 +154,27 @@ try {
  ['Shop drawing approval backlog','pillar_status','shop_approval_backlog'],['Bản vẽ shop chờ duyệt','pillar_status','shop_approval_backlog'],['Material arrival status','pillar_status','materials_overdue'],['Tình trạng vật tư giao hàng','pillar_status','materials_overdue'],
  ['Payment status versus progress','pillar_status','payment_cash_vs_progress_pp'],['Thanh toán so với tiến độ','pillar_status','payment_cash_vs_progress_pp'],['Productivity and headcount recommendations','pillar_status','headcount_recommendation'],['Năng suất và khuyến nghị nhân lực','pillar_status','headcount_recommendation']];
  const expected=await q(oracle,[a,b,p,day(0),day(-7)]);
+ const askQuestion=async(question,locale)=>{
+  if(!process.argv.includes('--browser-live'))return api('/ai/ask',{project_id:p,question,locale,since:day(-7)});
+  const browser=await chromium.launch();
+  try{
+   const page=await browser.newPage();
+   await page.addInitScript(session=>{localStorage.setItem('pmo_token',session.token);localStorage.setItem('pmo_user',JSON.stringify(session.user));localStorage.setItem('pmo_lang','en');},login.data);
+   await page.goto(`http://127.0.0.1:${port}/hq/assistant?project=${p}`,{waitUntil:'domcontentloaded'});
+   await page.getByTestId('ai-question').fill(question);
+   const responsePromise=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/ai/ask'&&r.request().method()==='POST',{timeout:45000});
+   await page.getByTestId('ai-ask').click();
+   const response=await responsePromise;const data=await response.json();
+   await page.getByTestId('assistant-result-source').waitFor();
+   mkdirSync('artifacts/role-workflows',{recursive:true});
+   await page.screenshot({path:`artifacts/role-workflows/live-browser-${label}.png`,fullPage:true});
+   writeFileSync(`artifacts/role-workflows/live-browser-${label}.json`,JSON.stringify({status:response.status(),answer_source:data.answer_source,model:data.model,request_id:response.headers()['x-request-id'],data},null,2));
+   return {status:response.status(),data};
+  }finally{await browser.close();}
+ };
  const evaluateQuestion=async(i,[question,intent,key])=>{
   if(process.argv.includes('--live') && liveBlocked && !process.argv.includes('--resumable'))return {status:'BLOCKED',question,reason:liveBlocked,numeric_correct:null,citation_valid:null,fallback_correct:null};
-  let r=await api('/ai/ask',{project_id:p,question,locale:i%2?'vi':'en',since:day(-7)});if(process.argv.includes('--live')&&r.data.fallback_reason==='AI_TENANT_LIMIT'){console.log('Waiting for tenant admission window; limits are unchanged');await new Promise(resolve=>setTimeout(resolve,61000));r=await api('/ai/ask',{project_id:p,question,locale:i%2?'vi':'en',since:day(-7)});}assert.equal(r.status,200,JSON.stringify(r.data));assert.equal(r.data.intent,intent);assert(['mock','model','deterministic'].includes(r.data.answer_source));assert(r.data.structured_answer);const claim=r.data.structured_answer.claims.find(c=>c.metric_id.endsWith(`:${key}`));assert(claim,`missing ${key}`);const wanted=expected[0][key];if(wanted==null)assert.equal(claim.value,null);else if(Array.isArray(wanted))assert.deepEqual(claim.value,wanted);else near(claim.value,Number(wanted));assert(claim.source_ids.length);assert(claim.source_ids.every(id=>r.data.citations.some(c=>`${c.resource_type}:${c.resource_id}`===id)));
+  let r=await askQuestion(question,i%2?'vi':'en');if(process.argv.includes('--live')&&r.data.fallback_reason==='AI_TENANT_LIMIT'){console.log('Waiting for tenant admission window; limits are unchanged');await new Promise(resolve=>setTimeout(resolve,61000));r=await askQuestion(question,i%2?'vi':'en');}assert.equal(r.status,200,JSON.stringify(r.data));assert.equal(r.data.intent,intent);assert(['mock','model','deterministic'].includes(r.data.answer_source));assert(r.data.structured_answer);const claim=r.data.structured_answer.claims.find(c=>c.metric_id.endsWith(`:${key}`));assert(claim,`missing ${key}`);const wanted=expected[0][key];if(wanted==null)assert.equal(claim.value,null);else if(Array.isArray(wanted))assert.deepEqual(claim.value,wanted);else near(claim.value,Number(wanted));assert(claim.source_ids.length);assert(claim.source_ids.every(id=>r.data.citations.some(c=>`${c.resource_type}:${c.resource_id}`===id)));
   if(intent==='causes')assert(r.data.citations.some(c=>['issue','daily_note'].includes(c.resource_type)));
   if(process.argv.includes('--live') && r.data.answer_source!=='model'){
    if(r.data.provider_status==='BLOCKED'){liveBlocked=r.data.fallback_reason || 'Provider blocked';return {status:'BLOCKED',question,reason:liveBlocked,numeric_correct:true,citation_valid:true,fallback_correct:r.data.fallback,answer_source:r.data.answer_source,latency_ms:r.data.latency_ms};}

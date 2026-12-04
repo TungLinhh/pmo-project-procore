@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Perf proof (SRS NFR: dashboard <3s với 20 dự án song song).
 // Seed 20 project PERF-* với dữ liệu thật (generate_series, nhanh), đo wall-time
 // các endpoint dashboard chính (5 runs, lấy max), assert <3000ms, dọn sạch.

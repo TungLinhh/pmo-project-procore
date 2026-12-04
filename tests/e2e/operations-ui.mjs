@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Browser acceptance for the operations console. No business writes or inference.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -18,7 +19,7 @@ try {
     localStorage.setItem('pmo_lang', 'en');
   }, login);
   const projects = await (await context.request.get(`${base}/api/projects`, { headers: { Authorization: `Bearer ${login.token}` } })).json();
-  const project = projects.find(p => p.code === 'BTE-WP4-HBC') || projects[0];
+  const project = projects.find(p => p.code === 'TEST-PROJECT') || projects[0];
   assert.ok(project);
   for (const route of ['hq', 'hq/attention', 'hq/progress', 'hq/shop', 'hq/materials', 'hq/manpower', 'hq/payment', 'hq/assistant', 'hq/ai-config']) {
     await page.goto(`${base}/${route}?project=${project.id}`);
@@ -37,12 +38,12 @@ try {
   await page.goto(`${base}/hq/materials?project=${project.id}`); await page.waitForLoadState('networkidle');
   await page.locator('.shell-menu a[href*="/hq/payment"]').click(); await page.waitForLoadState('networkidle');
   assert.equal(new URL(page.url()).searchParams.get('project'), String(project.id), 'navigation keeps project scope');
-  await page.route('**/api/projects/*/materials*', route => route.fulfill({ status: 503, json: { error: 'Acceptance test outage' } }));
+  await page.route('**/api/materials*', route => route.fulfill({ status: 503, json: { error: 'Acceptance test outage' } }));
   await page.goto(`${base}/hq/materials?project=${project.id}`); await page.waitForLoadState('networkidle');
   await page.getByRole('alert').waitFor();
   assert.equal(await page.locator('.kpi-strip').count(), 0, 'failed loads do not render zero KPIs');
-  await page.unroute('**/api/projects/*/materials*');
-  const recovered=page.waitForResponse(r=>new URL(r.url()).pathname===`/api/projects/${project.id}/materials`&&r.status()===200);
+  await page.unroute('**/api/materials*');
+  const recovered=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/materials'&&r.status()===200);
   await page.getByRole('button', { name: 'Retry', exact: true }).click(); await recovered;await page.getByRole('alert').waitFor({state:'hidden'});
   assert.equal(await page.getByRole('alert').count(), 0, 'retry recovers materials');
   await page.goto(`${base}/hq/assistant?project=${project.id}`); await page.waitForLoadState('networkidle');

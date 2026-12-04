@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P0-01: directives table survives init.js restarts; migrations are fatal on error.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p0-01-directives-init.mjs
 // Uses the psql binary (no extra npm deps) + node:child_process only.

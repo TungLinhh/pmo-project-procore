@@ -1,3 +1,0 @@
-import assert from 'node:assert/strict';
-import {readFileSync,existsSync,writeFileSync} from 'node:fs';
-const r={};try{assert(existsSync('docs/DEMO_GUIDE.md'),'Missing guided demo guide');const s=readFileSync('scripts/package-handover.py','utf8');assert(s.includes("'.demo'"),'Private demo runtime must be excluded');assert(s.includes('DEMO_GUIDE.md'));assert(s.includes('ZIP_ENTRIES.json'));const guide=readFileSync('docs/DEMO_GUIDE.md','utf8');for(const command of ['demo:setup','demo:start','demo:reset','demo-guided.mjs'])assert(guide.includes(command));r.status='PASS';}catch(e){r.status='FAIL';r.error=e.message;process.exitCode=1;}writeFileSync(`artifacts/demo/package-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(r,null,2));console.log(r);

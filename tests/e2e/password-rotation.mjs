@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Password rotation e2e (Wave 2 A2): self-change, wrong-old 401, weak 400,
 // admin reset → gate → change → login works, version bump kills old token.
 // Scratch HBG user, fully cleaned in finally.

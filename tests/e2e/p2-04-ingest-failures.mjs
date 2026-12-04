@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P2-04: ingest failures are structured {sheet,row,field,message,ref} — real bad rows, real PG.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p2-04-ingest-failures.mjs
 import { cleanupProjectsOnExit } from './lib-cleanup.mjs';

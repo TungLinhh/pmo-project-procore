@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Payment AR: parse + commit '1. Bãi Tràm.xlsx' (real file) → ar_contracts/ar_lines,
 // isolated from AP tables. Idempotent re-commit. Encrypted AR file must throw cleanly.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/payment-ar.mjs

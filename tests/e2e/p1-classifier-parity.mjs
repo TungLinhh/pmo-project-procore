@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-8: single-file detectDocType agrees with bulk classifyFile (no more divergent
 // routes), + POST /api/notifications requires admin/ceo. Real PG + server.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-classifier-parity.mjs

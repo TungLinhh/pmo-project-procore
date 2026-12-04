@@ -50,11 +50,16 @@ const freePort = () => new Promise((resolve, reject) => {
   tryOne();
 });
 const s = await scratch({ port: await freePort(), prefix: 't34_pay' });
+const { seedTestAccounts } = await import('../tools/fixture-data.mjs');
+await seedTestAccounts(s.db);
+const fixtureTenant = (await s.db.query("SELECT id FROM tenants WHERE code='hbg'")).rows[0].id;
+const fixtureProject = (await s.db.query("INSERT INTO projects(tenant_id,code,name_vi) VALUES($1,'TEST-PROJECT','Synthetic payment workspace') RETURNING id", [fixtureTenant])).rows[0].id;
+await s.db.query('INSERT INTO project_members(project_id,user_id) SELECT $1,id FROM users WHERE tenant_id=$2', [fixtureProject, fixtureTenant]);
 await s.start({ ERP_SFTP_MOCK: '1', T34_FAKE_SECRET: 'mock-only-fake-value' });
 const BASE = s.base;
 const owner = s.db;
 const tenant1 = (await owner.query("SELECT id FROM tenants WHERE code='hbg'")).rows[0].id;
-const pid = (await owner.query("SELECT id FROM projects WHERE code = 'BTE-WP4-HBC'")).rows[0].id;
+const pid = (await owner.query("SELECT id FROM projects WHERE code = 'TEST-PROJECT'")).rows[0].id;
 const tag = `T34-${Date.now().toString(36).toUpperCase()}`;
 const contract = (await owner.query('INSERT INTO contracts (project_id, contract_no) VALUES ($1,$2) RETURNING id', [pid, `${tag}-C1`])).rows[0].id;
 const invoice = (await owner.query('INSERT INTO invoices (contract_id, invoice_no) VALUES ($1,$2) RETURNING id', [contract, `${tag}-I1`])).rows[0].id;
@@ -105,7 +110,6 @@ await check('ERP cùng project, mock không chạm mạng', async () => {
   assert.equal(csv.status, 200, `csv cùng project: got ${csv.status}`);
 });
 await s.close();
-await owner.end().catch(() => {});
 
 await check('frontend build ra tmp xanh', () => {
   const out = mkdtempSync(join(tmpdir(), 't34-dist-'));

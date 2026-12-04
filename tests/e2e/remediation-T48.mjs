@@ -28,13 +28,16 @@ check('mở trang không chạy job; ghi sau nút tường minh', () => {
   assert.ok(!/method:\s*'(POST|PUT|PATCH|DELETE)'/.test(mount), 'mount có ghi');
   assert.ok(backup.includes('useConfirm') && backup.includes('bk.confirm_msg'), 'backup tay phải confirm');
   const codeOnly = backup.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-  const stripped = codeOnly.replace('Chưa xác minh khả năng khôi phục', '').replace('Restore from this backup', '').replace('backup-restore-unverified', '');
-  assert.ok(!/restore|khôi phục/i.test(stripped), 'không có luồng restore để hủy');
+  assert.ok(!/\b(?:api|request)\(\s*['"][^'"]*restore/i.test(codeOnly), 'không gọi API restore từ trang sao lưu');
+  assert.ok(!/onClick=\{[^}]*restore/i.test(codeOnly), 'không có nút restore chưa được hỗ trợ');
 });
 
 check('không nhận đã verify khi chưa có; lỗi có mã yêu cầu', () => {
   assert.ok(backup.includes('backup-restore-unverified'), 'thiếu trạng thái chưa-verify');
-  assert.ok(backup.includes('Chưa xác minh khả năng khôi phục') && backup.includes('not verified yet'), 'thiếu song ngữ unverified');
+  assert.ok(backup.includes("t('bak.restore_unverified')"), 'trạng thái unverified dùng nhãn dịch');
+  for (const locale of ['vi', 'en']) {
+    assert.match(readFileSync(join(ROOT, `frontend/src/i18n/${locale}.js`), 'utf8'), /['"]bak\.restore_unverified['"]\s*:\s*['"][^'"]+['"]/, `${locale} thiếu nhãn unverified`);
+  }
   assert.ok(backup.includes('e.requestId'), 'lỗi phải kèm mã yêu cầu');
 });
 

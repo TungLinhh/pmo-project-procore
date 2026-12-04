@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // SSO OIDC E2E (task 10, SRS 6): mock IdP in-process (discovery/token/userinfo),
 // config/tenant qua admin API, start->callback, subject doi, auto-provision,
 // SSO+MFA (pending token), xoa config. Can server chay voi

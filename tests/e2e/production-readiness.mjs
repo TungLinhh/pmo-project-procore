@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 import { evaluateProductionEnv, uploadsDirProblem } from '../../backend/src/lib/production-readiness.js';
 
 const good = {

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Audit read is project-scoped (P0-3 / G10).
 // Before: GET /api/audit had no project segment, so canAccess() short-circuited
 // to true and SITE/PROCUREMENT/ACCOUNTING read the whole tenant's before/after

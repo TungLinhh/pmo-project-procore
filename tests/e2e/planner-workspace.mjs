@@ -1,12 +1,14 @@
+import '../tools/require-test-target.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { seedScenario } from '../tools/guided-scenario.mjs';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { scratch } from './support/scratch.mjs';
 
-const db = await scratch({ prefix: 'guided_ui_step7', port: 3520, demo: true });
+const db = await scratch({ prefix: 'guided_ui_step7', port: 3520, fixture: true });
 const base = 'http://127.0.0.1:3520';
 const web = 'http://127.0.0.1:3521';
 const red = process.argv.includes('--red');
@@ -17,9 +19,8 @@ let vite;
 let browser;
 
 try {
-  db.env.PMO_DEMO_SEED = '1';
-  db.run(['scripts/demo-scenario.mjs']);
-  await db.start({ AI_MODEL_OFF: '1', AI_JOB_WORKER_DISABLED: '1', DEMO_MODE: '1' });
+  await seedScenario(db.db);
+  await db.start({ AI_MODEL_OFF: '1', AI_JOB_WORKER_DISABLED: '1' });
   vite = spawn(process.execPath, [resolve('node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', '3521', '--strictPort'], {
     cwd: resolve('frontend'), env: { ...process.env, VITE_API_PROXY_TARGET: base }, stdio: 'ignore',
   });
@@ -35,8 +36,8 @@ try {
     body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }),
   });
   const session = await login.json();
-  assert(session.token, 'scratch demo admin is available');
-  const project = (await db.db.query("SELECT id FROM projects WHERE code='DEMO-GUIDED'")).rows[0];
+  assert(session.token, 'scratch admin is available');
+  const project = (await db.db.query("SELECT id FROM projects WHERE code='TEST-GUIDED'")).rows[0];
   assert(project?.id, 'synthetic guided project exists');
 
   browser = await chromium.launch();
@@ -128,7 +129,7 @@ try {
     const created = await createResponse;
     assert.equal(created.status(), 201, `option set was calculated in scratch: ${await created.text()}`);
     const set = await created.json();
-    assert(set.drafts.length >= 3, `DEMO-GUIDED produces at least three feasible alternatives: ${JSON.stringify(set.unavailable)}`);
+    assert(set.drafts.length >= 3, `TEST-GUIDED produces at least three feasible alternatives: ${JSON.stringify(set.unavailable)}`);
     report.createdSet = { id: set.id, project_id: project.id, draft_count: set.drafts.length, db_rows: (await db.db.query('SELECT count(*)::int AS n FROM planner_drafts WHERE decision_set_id=$1 AND status=\'DRAFT\'', [set.id])).rows[0].n };
     const queueProbe = await fetch(`${base}/api/planner/approval-queue?limit=25&offset=0`, { headers: { Authorization: `Bearer ${session.token}` } });
     report.queueProbe = { status: queueProbe.status, total: queueProbe.headers.get('X-Total-Count'), rows: (await queueProbe.json()).map((row) => ({ id: row.id, project_id: row.project_id, drafts: row.drafts?.length })) };
@@ -151,7 +152,7 @@ try {
     await page.getByTestId('planner-approval-queue').waitFor();
     await page.getByTestId('approval-decision-set').first().waitFor({ timeout: 10000 });
     assert.equal(await page.getByTestId('approval-decision-set').count(), 1, 'the central queue groups pending drafts by their decision set');
-    assert.equal(await page.getByTestId('approval-decision-set').locator('h3').first().innerText().then((value) => value.includes('DEMO-GUIDED')), true, 'the grouped item carries its project identity');
+    assert.equal(await page.getByTestId('approval-decision-set').locator('h3').first().innerText().then((value) => value.includes('TEST-GUIDED')), true, 'the grouped item carries its project identity');
     await page.getByTestId(`approval-open-set-${set.id}`).click();
     await page.getByTestId('approval-set-review').waitFor();
     assert.equal(await page.getByTestId('decision-alternative').count(), set.drafts.length, 'the approval center shows the whole option set together');

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-08: ProjectPicker matches string URL ids to numeric API ids.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-08-picker-ids.mjs
 import { waitForServer } from './lib.mjs';

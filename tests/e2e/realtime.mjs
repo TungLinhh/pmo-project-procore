@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Realtime SSE e2e (Wave D3): stream hello + fan-out to the right user only,
 // cross-tenant nothing, approval.decided on submittal decision, unauth 401.
 // Raw HTTP (EventSource semantics verified separately in the browser suite).
@@ -127,7 +128,7 @@ try {
   const { getDb } = await import('../../backend/src/db/index.js');
   const db = getDb();
   const siteUser = await db.prepare(`SELECT id FROM users WHERE email = 'site@hbg.com'`).getAsync();
-  const hbgProj = await db.prepare(`SELECT id FROM projects WHERE code = 'BTE-WP4-HBC'`).getAsync();
+  const hbgProj = await db.prepare(`SELECT id FROM projects WHERE code = 'TEST-PROJECT'`).getAsync();
   const Hadmin = { 'Content-Type': 'application/json', Authorization: `Bearer ${adminT}` };
   const dir = await fetch(BASE + '/api/directives', {
     method: 'POST', headers: Hadmin,
@@ -149,7 +150,7 @@ try {
   const l2 = listen(adminT, (e) => adminEvents2.push(e), 20000,
     () => adminEvents2.some((e) => e.type === 'approval.decided'));
   await new Promise(r => setTimeout(r, 800));
-  const hbg = await db.prepare(`SELECT id FROM projects WHERE code = 'BTE-WP4-HBC'`).getAsync();
+  const hbg = await db.prepare(`SELECT id FROM projects WHERE code = 'TEST-PROJECT'`).getAsync();
   const sub = await db.prepare(
     `INSERT INTO material_submittals (project_id, submittal_code, status, physical_sample_status) VALUES (?, 'RT-DECIDE-1', 'SUBMITTED', 'ACCEPTED') RETURNING id`
   ).runAsync(hbg.id);

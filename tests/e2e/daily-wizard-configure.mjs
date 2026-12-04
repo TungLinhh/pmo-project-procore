@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Daily wizard crash: POST /api/upload/:id/configure with doc_type=daily_report used to
 // 500 "Cannot read properties of undefined (reading 'length')" because daily sheets carry
 // {work_items, materials, manpower, acceptance} instead of {rows}. Full flow: stage →

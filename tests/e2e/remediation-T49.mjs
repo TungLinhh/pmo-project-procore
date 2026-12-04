@@ -44,6 +44,10 @@ const pid = (await owner.query('SELECT id FROM projects WHERE code = $1', [`TEST
 assert.ok(pid, 'thiếu marker project');
 const zone = (await owner.query('INSERT INTO zones (project_id, code, name_en) VALUES ($1,$2,$3) RETURNING id', [pid, `T49-${nonce.slice(0, 6)}`, 'T49 zone'])).rows[0].id;
 await owner.query(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, level_roman, level_arabic, sublevel, ordinal, name_vi, plan_start_date, plan_end_date, progress_pct, status) VALUES ($1,$2,'T49','I',1,0,1,'T49 A','2026-01-05','2026-02-05',0.5,'IN_PROGRESS')`, [pid, zone]);
+const issueId = (await owner.query(
+  `INSERT INTO issues(tenant_id,project_id,title,status,severity,category)
+   SELECT tenant_id,id,'T49 recorded issue','OPEN','MEDIUM','PROGRESS' FROM projects WHERE id=$1 RETURNING id`, [pid],
+)).rows[0].id;
 await owner.end();
 const login = async (email) => (await (await fetch(`${BASE}/api/auth/login`, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }),
@@ -58,16 +62,39 @@ const ask = async (question) => {
 };
 
 await check('3 chips mỗi câu một lần, metrics SQL đúng, citations đúng project', async () => {
+  const expectedIntents = new Map([
+    ['Việc nào cần xử lý trước?', 'gate_workflow'],
+    ['Trụ cột nào đang chậm?', 'pillar_status'],
+    ['Có phương án điều chỉnh nào?', 'unsupported'],
+  ]);
   for (const chip of askNowChips()) {
     const { status, body } = await ask(chip.text);
     assert.equal(status, 200, `${chip.text}: got ${status} ${JSON.stringify(body).slice(0, 120)}`);
     assert.equal(body.provider, null, 'model_off không gọi provider');
     assert.equal(body.model, null, 'model_off không gọi model');
-    assert.ok(Array.isArray(body.metrics) && body.metrics.length > 0, 'thiếu metrics tính toán');
+    assert.ok(Array.isArray(body.metrics), 'metrics phải giữ shape mảng');
+    const expectedIntent = expectedIntents.get(chip.text);
+    assert.equal(body.intent, expectedIntent, 'chip phải được phân tuyến theo hợp đồng câu hỏi');
+    if (expectedIntent === 'gate_workflow') {
+      assert.ok(body.citations?.length > 0 && body.structured_answer?.narratives?.length > 0, 'workflow phải có chứng cứ nghiệp vụ từ DB');
+    } else if (expectedIntent === 'unsupported') {
+      assert.equal(body.intent, 'unsupported');
+      assert.equal(body.answer_source, 'deterministic');
+      assert.deepEqual(body.metrics, [], 'câu chưa được hỗ trợ không được bịa số');
+      assert.deepEqual(body.structured_answer?.claims, [], 'không được bịa phương án hoặc số liệu');
+      assert.match(body.answer, /Không đủ dữ liệu/, 'phải nói rõ thiếu dữ liệu');
+    } else {
+      assert.ok(body.metrics.length > 0, `${chip.text}: thiếu metrics tính toán`);
+    }
     for (const c of body.citations || []) {
       assert.equal(c.project_id, pid, `citation lọt project khác: ${JSON.stringify(c).slice(0, 120)}`);
     }
   }
+  const numeric = await ask('Tình trạng dự án và vấn đề đang mở?');
+  assert.equal(numeric.status, 200);
+  const openIssues = numeric.body.metrics.find((metric) => metric.key === 'issues_open');
+  assert.equal(openIssues?.value, 1, 'metric số phải khớp đúng một issue OPEN đã dựng');
+  assert.ok(openIssues.source_records.some((source) => source.resource_type === 'issue' && source.resource_id === issueId), 'metric phải trỏ đúng dòng issue làm bằng chứng');
 });
 
 await check('frontend build ra tmp xanh', () => {

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Overdue digest must work from the CRON path, i.e. with no authenticated
 // request and therefore no app.current_tenant.
 //
@@ -40,14 +41,14 @@ try {
     `INSERT INTO attention_digest_runs (tenant_id, digest_date, user_id, project_id, item_count)
      SELECT p.tenant_id, ?, u.id, p.id, 0
        FROM projects p JOIN users u ON u.tenant_id = p.tenant_id AND u.role = 'admin'
-      WHERE p.code = 'BTE-WP4-HBC' ORDER BY p.id, u.id LIMIT 1
+      WHERE p.code = 'TEST-PROJECT' ORDER BY p.id, u.id LIMIT 1
      RETURNING id`
   ).getAsync('1990-01-01');
   ok(!!seed?.id, `ghi được dòng run khi không có tenant context (#${seed?.id})`);
 
   // 3. The digest function owns the tenant context, so a caller cannot forget.
   const { runOverdueDigest } = await import('../../backend/src/lib/attention-digest.js');
-  const hbg = await db.prepare("SELECT tenant_id FROM projects WHERE code = 'BTE-WP4-HBC'").getAsync();
+  const hbg = await db.prepare("SELECT tenant_id FROM projects WHERE code = 'TEST-PROJECT'").getAsync();
   const before = Number(psql(
     `SELECT count(*) FROM attention_digest_runs WHERE digest_date = '1990-01-02'`
   ));

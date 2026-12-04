@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Kiểm thử SONG SONG cho ba chỗ từng ghi đọc-rồi-ghi không khoá.
 //
 // Vì sao cần: mọi bài kiểm e2e hiện có chạy **tuần tự**, nên không bài nào
@@ -133,7 +134,7 @@ if (!parent) {
 const TODAY = psql('SELECT CURRENT_DATE') || '';
 const d = (days) => psql(`SELECT (CURRENT_DATE + (${days})::int)::date::text`);
 const startDay = await d(-10);
-const targetDay = await d(60);
+let targetDay = await d(60);
 
 const projId = psql(`
   INSERT INTO projects (tenant_id, code, name_vi, name_en, status, created_at)
@@ -169,10 +170,18 @@ if (!projId || !startDay || !targetDay) {
   }
   ok(itemIds.length === 5, `dựng 5 hạng mục nối tiếp cho dự án thử #${projId}`);
 
-  const pv = await api(`/api/projects/${projId}/schedule-compress/preview`, {
+  let pv = await api(`/api/projects/${projId}/schedule-compress/preview`, {
     method: 'POST', headers: H,
     body: JSON.stringify({ target_end_date: targetDay, name: `TST-CONC-A-${stamp}` }),
   });
+  if (pv.status === 201 && !pv.data.feasible && pv.data.earliest_feasible_target) {
+    madeScenarios.push(Number(pv.data.scenario_id));
+    targetDay = pv.data.earliest_feasible_target;
+    pv = await api(`/api/projects/${projId}/schedule-compress/preview`, {
+      method: 'POST', headers: H,
+      body: JSON.stringify({ target_end_date: targetDay, name: `TST-CONC-A-feasible-${stamp}` }),
+    });
+  }
   ok(pv.status === 201, `tạo scenario thử qua preview (HTTP ${pv.status}${pv.data?.error ? `: ${pv.data.error}` : ''})`);
   ok(pv.data?.feasible === true,
     `kịch bản nén khả thi trên dự án thử (feasible=${pv.data?.feasible}, tiết kiệm ${pv.data?.days_saved} ngày)`);

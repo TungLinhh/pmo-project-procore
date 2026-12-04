@@ -1,6 +1,8 @@
+import '../tools/require-test-target.mjs';
+import { databaseEnv } from '../tools/database-env.mjs';
 // Fresh-database verification: init.js on a genuinely empty DB.
 // Covers: 9999-before-9998 ordering (directives FK → issues), setval keeping
-// id 1 for the seeded tenant, dashboard/projects non-empty over HTTP,
+// id 1 for the seeded tenant, bootstrap leaves no business rows,
 // second init.js run idempotent.
 // Run: PGHOST/PGPORT/PGUSER/PGPASSWORD env (defaults local dev) —
 //   node tests/e2e/freshdb-init.mjs
@@ -22,8 +24,8 @@ const PSQL = `PGPASSWORD=${PG.password} psql -h ${PG.host} -p ${PG.port} -U ${PG
 const psqlDb = (db, sql) => execSync(`${PSQL} -d ${db} -t -A -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
 // DB create/drop needs a superuser: local socket peer auth as the OS user.
 // App traffic always uses pmo_user over TCP (same as CI/prod wiring).
-const SUPERUSER = process.env.PG_SUPERUSER || process.env.USER || userInfo().username;
-const SUPERHOST = process.env.PG_SUPERHOST || '/tmp';
+const SUPERUSER = process.env.PGUSER_ADMIN || process.env.PG_SUPERUSER || process.env.USER || userInfo().username;
+const SUPERHOST = process.env.PGHOST_ADMIN || process.env.PG_SUPERHOST || PG.host;
 const SUPERPSQL = `${process.env.PSQL_BIN || 'psql'} -h ${SUPERHOST} -p ${PG.port} -U ${SUPERUSER}`;
 const superpsql = (sql) => execSync(`${SUPERPSQL} -d postgres -c "${sql}"`, { encoding: 'utf8' });
 
@@ -34,20 +36,20 @@ ok(psqlDb(DBNAME, 'SELECT count(*) FROM information_schema.tables WHERE table_sc
 
 // 1. first init.js run must exit 0 (9998 FK needs 9999 applied first)
 try {
-  execSync('node backend/src/db/init.js', { encoding: 'utf8', env: { ...process.env, DATABASE_URL: FRESH_URL }, timeout: 120000 });
+  execSync('node backend/src/db/init.js', { encoding: 'utf8', env: { ...databaseEnv(DBNAME) }, timeout: 120000 });
   ok(true, 'init.js run #1 exit 0 on empty DB');
 } catch (e) {
   ok(false, `init.js run #1 exit 0: ${(e.stdout || '') + (e.stderr || '') + e.message}`.slice(0, 400));
 }
 
-// 2. seeded tenant is id 1 (setval must not skip it), admin + projects + zones exist
+// 2. seeded tenant is id 1 (setval must not skip it); only tenant + admin exist
 if (!failures) {
   ok(psqlDb(DBNAME, "SELECT id FROM tenants WHERE code = 'hbg';") === '1', 'seeded tenant has id = 1');
   ok(psqlDb(DBNAME, "SELECT count(*) FROM users WHERE email = 'admin@hbg.com';") === '1', 'admin user seeded');
-  ok(psqlDb(DBNAME, 'SELECT count(*) FROM projects;') === '1', 'one demo project seeded (BTE only)');
-  ok(Number(psqlDb(DBNAME, "SELECT count(*) FROM zones WHERE project_id = (SELECT id FROM projects WHERE code = 'BTE-WP4-HBC');")) >= 19, 'BTE zones seeded');
+  ok(psqlDb(DBNAME, 'SELECT count(*) FROM projects;') === '0', 'bootstrap seeds no project');
+  ok(psqlDb(DBNAME, 'SELECT count(*) FROM zones;') === '0', 'bootstrap seeds no zone');
   ok(psqlDb(DBNAME, 'SELECT count(*) FROM issues;') === '0', 'issues table exists (empty)');
-  ok(psqlDb(DBNAME, 'SELECT count(*) FROM ai_provider_configs;') === '3', 'demo AI routes seeded (primary + fallback + embed)');
+  ok(psqlDb(DBNAME, 'SELECT count(*) FROM ai_provider_configs;') === '0', 'bootstrap seeds no AI route');
 }
 
 // Cấp quyền cho **app role** trên database sạt — grant gắn theo database, nên role có
@@ -67,8 +69,8 @@ if (!failures) {
   ok(true, `app role ${appUser} được cấp quyền trên ${DBNAME}`);
 }
 
-// 3. boot backend on the fresh DB, verify real HTTP responses are non-empty
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: FRESH_URL, PORT: '3220' }, stdio: 'ignore' });
+// 3. boot backend on the fresh DB, verify the empty product answers correctly
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...databaseEnv(DBNAME), PORT: '3220' }, stdio: 'ignore' });
 await waitForServer('http://localhost:3220');
 try {
   const BASE = 'http://localhost:3220';
@@ -77,13 +79,13 @@ try {
   const { token } = await login.json();
   const H = { Authorization: `Bearer ${token}` };
   const projects = await fetch(BASE + '/api/projects', { headers: H }).then(r => r.json());
-  ok(Array.isArray(projects) && projects.length === 1, `GET /api/projects returns 1 seeded project (got ${projects.length})`);
+  ok(Array.isArray(projects) && projects.length === 0, `GET /api/projects is empty on a clean install (got ${projects.length})`);
   const dash = await fetch(BASE + '/api/dashboard', { headers: H }).then(r => r.json());
-  ok(dash && Number(dash.projects_active) === 1, `GET /api/dashboard shows 1 active project (got ${dash?.projects_active})`);
+  ok(dash && Number(dash.projects_active) === 0, `GET /api/dashboard shows 0 active projects (got ${dash?.projects_active})`);
 
   // 4. sequences still healthy: new insert gets next id without collisions
   const created = await fetch(BASE + '/api/projects', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: `FRESH-${Date.now()}` }) }).then(r => r.json());
-  ok(created.id > 1, `post-init insert gets fresh id (got ${created.id})`);
+  ok(created.id >= 1, `post-init insert gets a fresh id (got ${created.id})`);
   await fetch(BASE + `/api/projects/${created.id}/zones`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'Z1' }) });
 } finally {
   srv.kill('SIGTERM');
@@ -92,7 +94,7 @@ try {
 
 // 5. second init.js run: idempotent, tenant still 1, sequences not reset
 try {
-  execSync('node backend/src/db/init.js', { encoding: 'utf8', env: { ...process.env, DATABASE_URL: FRESH_URL }, timeout: 120000 });
+  execSync('node backend/src/db/init.js', { encoding: 'utf8', env: { ...databaseEnv(DBNAME) }, timeout: 120000 });
   ok(true, 'init.js run #2 exit 0 (idempotent)');
 } catch (e) {
   ok(false, `init.js run #2 exit 0: ${e.message}`.slice(0, 200));

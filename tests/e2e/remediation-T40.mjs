@@ -1,6 +1,7 @@
 // T40 — BIM states. Chạy dưới harness:
 //   node scripts/with-test-db.mjs --task T40 -- node tests/e2e/remediation-T40.mjs
 import assert from 'node:assert/strict';
+import { assertLocalized } from './support/localized-source.mjs';
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -30,7 +31,7 @@ check('invalid → DataState bản địa + back, không Download; phases phân 
   assert.ok(viewer.includes('<DataState kind="error"'), 'invalid phải DataState');
   assert.ok(viewer.includes('to="/hq/bim"'), 'thiếu back về thư viện');
   assert.ok(!viewer.includes('`Lỗi: ${'), 'còn nhãn lỗi cứng');
-  assert.ok(viewer.includes('drag to orbit, scroll to zoom') && viewer.includes('kéo để xoay'), 'thiếu hint song ngữ');
+  assertLocalized(viewer, 'bv.viewer_hint');
 });
 
 check('library chỉ tải file SUCCESS hợp lệ', () => {

@@ -1,6 +1,7 @@
 // T46 — Notifications/audit settings. Chạy dưới harness:
 //   node scripts/with-test-db.mjs --task T46 -- node tests/e2e/remediation-T46.mjs
 import assert from 'node:assert/strict';
+import { assertLocalized } from './support/localized-source.mjs';
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -36,7 +37,7 @@ check('entity-safe + bell labels + quick view duy nhất', () => {
 check('audit KPI server + export/empty bản địa, không ISO', () => {
   assert.ok(auditUi.includes('{total ??'), 'KPI phải server total');
   assert.ok(!auditUi.includes('<div className="value">{rows.length}</div>'), 'còn KPI page.length');
-  assert.ok(auditUi.includes('Xuất CSV') && auditUi.includes('Export CSV'), 'thiếu nhãn export song ngữ');
+  assertLocalized(auditUi, 'aud.export_csv');
   assert.ok(!auditUi.includes('>BEFORE<') && !auditUi.includes('>AFTER<') && !auditUi.includes('>Field changes:<'), 'còn EN cứng');
   assert.ok(auditUi.includes('formatApiDate(r.created_at)'), 'giờ phải localize');
   const vi = readFileSync(join(ROOT, 'frontend/src/i18n/vi.js'), 'utf8');

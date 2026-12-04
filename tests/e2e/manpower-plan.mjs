@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Manpower plan E2E (SRS FR-1.3): kế hoạch PMO vs. thực tế + loading %.
 // Env-driven, tự dọn rác.
 import { psqlQuery, apiBase } from '../tools/env.mjs';

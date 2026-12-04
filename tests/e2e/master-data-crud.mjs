@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Sửa + ẩn (xoá mềm) + kích hoạt lại danh mục chủ.
 //
 //   node tests/e2e/master-data-crud.mjs
@@ -20,6 +21,11 @@ import { api, loginAs, auth, J, ok, summary, psql } from './lib.mjs';
 const T = await loginAs('admin@hbg.com');
 const H = auth(T);
 const CODE = `TST-CRUD-${Date.now().toString(36).toUpperCase()}`;
+const teamFixture = await api('/api/master-data/teams', { method: 'POST', ...J(T, { code: CODE, name: 'Synthetic team' }) });
+const departmentFixture = await api('/api/master-data/departments', { method: 'POST', ...J(T, { code: CODE, name_vi: 'Synthetic department' }) });
+ok(teamFixture.status === 201 && departmentFixture.status === 201, 'tự dựng đội và phòng ban thử');
+const teamId = teamFixture.data?.id;
+const departmentId = departmentFixture.data?.id;
 
 const created = await api('/api/master-data/vendors', { method: 'POST', ...J(T, {
   code: CODE, name: 'NCC thử CRUD', category: 'Thiết bị', status: 'ACTIVE', contact: '090 000 00 99',
@@ -43,19 +49,15 @@ if (id) {
     `chặn sửa mã (khoá nghiệp vụ) — ${blockedCode.status} "${blockedCode.data?.error}"`);
 
   // Khoá ngoại đã qua kiểm tra ở route chuyên biệt; form chung không có.
-  const blockedFk = await api('/api/master-data/teams/1', { method: 'PATCH', headers: H, body: JSON.stringify({ lead_worker_id: 3 }) });
+  const blockedFk = await api(`/api/master-data/teams/${teamId}`, { method: 'PATCH', headers: H, body: JSON.stringify({ lead_worker_id: 3 }) });
   ok(blockedFk.status === 400 && /lead_worker_id/.test(blockedFk.data?.error || ''),
     `chặn sửa khoá ngoại qua form chung — ${blockedFk.status}`);
 
   // Route riêng của bộ phận phải còn chạy được, tức route generic không chặn trước.
-  const oldName = psql("SELECT name_vi FROM departments WHERE id = 1");
-  const dept = await api('/api/master-data/departments/1', { method: 'PATCH', headers: H, body: JSON.stringify({ name_vi: 'TST-CRUD' }) });
+  const dept = await api(`/api/master-data/departments/${departmentId}`, { method: 'PATCH', headers: H, body: JSON.stringify({ name_vi: 'TST-CRUD' }) });
   ok(dept.status === 200 && dept.data?.name_vi === 'TST-CRUD', `route riêng của bộ phận vẫn chạy — ${dept.status}`);
-  if (dept.status === 200 && oldName) {
-    await api('/api/master-data/departments/1', { method: 'PATCH', headers: H, body: JSON.stringify({ name_vi: oldName }) });
-  }
   // parent_id vẫn phải qua được kiểm tra chống vòng lặp.
-  const cycle = await api('/api/master-data/departments/1', { method: 'PATCH', headers: H, body: JSON.stringify({ parent_id: 1 }) });
+  const cycle = await api(`/api/master-data/departments/${departmentId}`, { method: 'PATCH', headers: H, body: JSON.stringify({ parent_id: departmentId }) });
   ok(cycle.status === 422, `parent_id tự tham chiếu vẫn bị chặn — ${cycle.status}`);
 
   ok((await patch({})).status === 400, 'sửa mà không gửi cột nào → 400');
@@ -96,5 +98,7 @@ if (id) {
   psql(`DELETE FROM audit_log WHERE note LIKE '%vendors#${id}%' OR note LIKE '%${CODE}%'`);
   ok(psql(`SELECT count(*) FROM vendors WHERE code = '${CODE}'`) === '0', 'đã dọn sạch bản ghi thử');
 }
+psql(`DELETE FROM teams WHERE code = '${CODE}'`);
+psql(`DELETE FROM departments WHERE code = '${CODE}'`);
 
 summary();

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // PDPL E2E (task 10, Luat BVDL ca nhan): consents, export, DSR ERASE,
 // admin duyet + an danh hoa, guard role, audit day du. Chay tren user rac
 // tu tao (copy hash admin123), finally xoa sach (audit -> requests ->

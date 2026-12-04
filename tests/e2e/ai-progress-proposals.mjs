@@ -1,8 +1,9 @@
 import { getDb, getOwnerDb, closeDb } from '../../backend/src/db/index.js';
 import { api, auth, loginAs, ok, summary } from './lib.mjs';
+import { progressProposalFixture } from './support/progress-proposal-fixture.mjs';
 
-const projectId = Number(process.env.AI_PROGRESS_PROJECT_ID || 1);
-const workItemId = Number(process.env.AI_PROGRESS_WORK_ITEM_ID || 424);
+const fixture = await progressProposalFixture();
+const { projectId, workItemId } = fixture;
 const created = { drafts: [], audits: [], projects: [] };
 let original = null;
 let originalSchedules = [];
@@ -121,5 +122,6 @@ try {
   for (const id of created.projects) await owner.prepare('DELETE FROM projects WHERE id = ?').runAsync(id).catch(() => {});
   for (const id of created.audits) await owner.prepare('DELETE FROM audit_log WHERE id = ?').runAsync(id).catch(() => {});
   await closeDb();
+  await fixture.close();
   summary();
 }

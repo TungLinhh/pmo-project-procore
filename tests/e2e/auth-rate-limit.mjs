@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Login rate limiting (v0.6.1): 10/min/IP → 429, legit login unaffected.
 // Spawns its own server (isolated in-memory counters). LOGIN_FAILED rows land
 // in audit_log (harmless, same as real brute-force traces).

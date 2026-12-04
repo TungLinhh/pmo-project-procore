@@ -1,87 +1,51 @@
-// P3-4: txAudit = business + audit_log in ONE transaction (proves atomicity).
-// 1. happy path: zone row + audit row both committed.
-// 2. business throws → no audit row (rolled back).
-// 3. audit INSERT fails (action > varchar(50)) → business row rolled back.
-// Run: node tests/e2e/p3-txaudit.mjs
-import { adminPsql } from '../tools/env.mjs';
-import { execSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { legacyFixture } from './support/legacy-fixture.mjs';
 
+// Business and audit writes must commit or roll back together.
+const { s, projectId, users } = await legacyFixture({ port: 3672, start: false });
+const admin = users.find(u => u.email === 'admin@hbg.com');
 let failures = 0;
-const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
-const PG = {
-  host: process.env.PGHOST || '127.0.0.1',
-  port: process.env.PGPORT || '5433',
-  user: process.env.PGUSER || 'pmo_user',
-  password: process.env.PGPASSWORD || 'pmo_dev_pwd',
-};
-const DBNAME = 'pmo_txatest';
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const FRESH_URL = `postgresql://${PG.user}:${PG.password}@${PG.host}:${PG.port}/${DBNAME}`;
-const PSQL = `PGPASSWORD=${PG.password} psql -h ${PG.host} -p ${PG.port} -U ${PG.user}`;
-const psqlDb = (db, sql) => execSync(`${PSQL} -d ${db} -t -A -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
-const superpsql = (sql) => execSync(`${SUPERPSQL} -d postgres -c "${sql}"`, { encoding: 'utf8' });
-const nodeEval = (js) => execSync(`node --input-type=module -e "${js.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/`/g, '\\`')}"`,
-  { encoding: 'utf8', cwd: ROOT, env: { ...process.env, DATABASE_URL: FRESH_URL }, timeout: 60000 });
-
-adminPsql(`DROP DATABASE IF EXISTS ${DBNAME};`);
-adminPsql(`CREATE DATABASE ${DBNAME} OWNER ${PG.user};`);
-execSync('node backend/src/db/init.js', { encoding: 'utf8', cwd: ROOT, env: { ...process.env, DATABASE_URL: FRESH_URL }, timeout: 180000 });
-
-const PRE = `
+const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${msg}`); if (!cond) failures++; };
+const scalar = async sql => Object.values((await s.db.query(sql)).rows[0])[0];
+const pre = `
+  import assert from 'node:assert/strict';
   import { txAudit } from './backend/src/lib/with-audit.js';
-  import { getDb, closeDb } from './backend/src/db/index.js';
-  const db = getDb();
-  const req = { user: { id: 1, name: 'TxProbe', role: 'admin', tenant_id: 1 } };
-  const bte = await db.prepare("SELECT id FROM projects WHERE code = 'BTE-WP4-HBC'").getAsync();
+  import { closeDb } from './backend/src/db/index.js';
+  const req = { user: { id: ${admin.id}, name:'TxProbe', role:'admin', tenant_id:${admin.tenant_id} } };
 `;
+const nodeEval = js => s.run(['--input-type=module', '-e', pre + js]);
+try {
+  nodeEval(`
+    await txAudit(req,{action:'CREATE',resourceType:'zone',note:'tx-probe-ok'},
+      async c => (await c.query("INSERT INTO zones(project_id,code) VALUES($1,'TX-OK') RETURNING *",[${projectId}])).rows[0]);
+    await closeDb();
+  `);
+  ok(Number(await scalar("SELECT COUNT(*) FROM zones WHERE code='TX-OK'")) === 1, 'business row committed');
+  ok(Number(await scalar("SELECT COUNT(*) FROM audit_log WHERE note='tx-probe-ok'")) === 1, 'audit row committed with it');
 
-// 1. happy path
-nodeEval(PRE + `
-  const z = await txAudit(req, { action: 'CREATE', resourceType: 'zone', resourceId: 0, note: 'tx-probe-ok' },
-    async (c) => (await c.query("INSERT INTO zones (project_id, code) VALUES ($1, 'TX-OK') RETURNING *", [bte.id])).rows[0]);
-  console.log(JSON.stringify({ zoneId: z.id }));
-  await closeDb();
-`);
-ok(psqlDb(DBNAME, "SELECT COUNT(*) FROM zones WHERE code = 'TX-OK';") === '1', 'business row committed');
-ok(psqlDb(DBNAME, "SELECT COUNT(*) FROM audit_log WHERE note = 'tx-probe-ok';") === '1', 'audit row committed with it');
+  nodeEval(`
+    await assert.rejects(txAudit(req,{action:'CREATE',resourceType:'zone',note:'tx-probe-bizfail'},async()=>{throw new Error('boom');}), /boom/);
+    await closeDb();
+  `);
+  ok(Number(await scalar("SELECT COUNT(*) FROM audit_log WHERE note='tx-probe-bizfail'")) === 0, 'no audit row when business fails');
 
-// 2. business throws → audit rolled back
-nodeEval(PRE + `
-  try {
-    await txAudit(req, { action: 'CREATE', resourceType: 'zone', resourceId: 0, note: 'tx-probe-bizfail' },
-      async () => { throw new Error('boom'); });
-  } catch {}
-  await closeDb();
-`);
-ok(psqlDb(DBNAME, "SELECT COUNT(*) FROM audit_log WHERE note = 'tx-probe-bizfail';") === '0', 'no audit row when business fails');
+  nodeEval(`
+    await assert.rejects(txAudit(req,{action:'${'X'.repeat(100)}',resourceType:'zone',note:'tx-probe-auditfail'},
+      async c => (await c.query("INSERT INTO zones(project_id,code) VALUES($1,'TX-AUDITFAIL') RETURNING *",[${projectId}])).rows[0]),
+      e=>e.code==='22001');
+    await closeDb();
+  `);
+  ok(Number(await scalar("SELECT COUNT(*) FROM zones WHERE code='TX-AUDITFAIL'")) === 0, 'business row rolled back when audit fails');
 
-// 3. audit fails (action overflows varchar(50)) → business rolled back
-nodeEval(PRE + `
-  try {
-    await txAudit(req, { action: '${'X'.repeat(100)}', resourceType: 'zone', resourceId: 0, note: 'tx-probe-auditfail' },
-      async (c) => (await c.query("INSERT INTO zones (project_id, code) VALUES ($1, 'TX-AUDITFAIL') RETURNING *", [bte.id])).rows[0]);
-  } catch {}
-  await closeDb();
-`);
-ok(psqlDb(DBNAME, "SELECT COUNT(*) FROM zones WHERE code = 'TX-AUDITFAIL';") === '0', 'business row rolled back when audit fails');
-
-// 4. defer:true — business returns { value, before, after } and those fill
-// the audit row (the sync CLIENT apply path). Atomicity still holds.
-nodeEval(PRE + `
-  const out = await txAudit(req, { action: 'SYNC_APPLY', resourceType: 'zone', resourceId: 0, defer: true, note: 'tx-probe-defer' },
-    async (c) => {
-      const before = await c.query("SELECT COUNT(*) AS n FROM zones WHERE project_id = $1", [bte.id]);
-      const z = (await c.query("INSERT INTO zones (project_id, code) VALUES ($1, 'TX-DEFER') RETURNING *", [bte.id])).rows[0];
-      return { value: z, before: before.rows[0], after: z };
+  nodeEval(`
+    const out = await txAudit(req,{action:'SYNC_APPLY',resourceType:'zone',defer:true,note:'tx-probe-defer'},async c=>{
+      const before=(await c.query('SELECT COUNT(*) AS n FROM zones WHERE project_id=$1',[${projectId}])).rows[0];
+      const zone=(await c.query("INSERT INTO zones(project_id,code) VALUES($1,'TX-DEFER') RETURNING *",[${projectId}])).rows[0];
+      return {value:zone,before,after:zone};
     });
-  console.log(JSON.stringify({ zoneId: out.id }));
-  await closeDb();
-`);
-ok(psqlDb(DBNAME, "SELECT before IS NOT NULL AND after IS NOT NULL FROM audit_log WHERE note = 'tx-probe-defer';") === 't', 'deferred before/after land in audit row');
-
-adminPsql(`DROP DATABASE IF EXISTS ${DBNAME};`);
-ok(true, 'scratch database dropped');
-
-console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');
-process.exit(failures ? 1 : 0);
+    assert.ok(out.id);
+    await closeDb();
+  `);
+  ok(await scalar("SELECT before IS NOT NULL AND after IS NOT NULL FROM audit_log WHERE note='tx-probe-defer'"), 'deferred before and after land in audit');
+} finally { await s.close(); }
+console.log(failures ? `${failures} FAILURE(S)` : 'ALL PASS');
+process.exitCode = failures ? 1 : 0;

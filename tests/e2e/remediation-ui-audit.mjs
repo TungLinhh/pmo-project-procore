@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // T61 — Full-page/text/scroll gate: route inventory × 8 variants (VI/EN × desktop/mobile × admin/site).
 // Chạy dưới harness: node scripts/with-test-db.mjs --task T61 -- node tests/e2e/remediation-ui-audit.mjs
 // Mỗi combo: console errors, tràn ngang native, EN-months ở chế độ VI, rò ISO datetime,
@@ -10,13 +11,13 @@ import pg from 'pg';
 const BASE = process.env.BASE_URL;
 const nonce = process.env.TEST_NONCE;
 const TAG = `T61-${nonce.slice(0, 6).toUpperCase()}`;
-const SHOT_DIR = 'artifacts/ui-audit';
+const SHOT_DIR = process.argv.find(a=>a.startsWith('--screenshots-dir='))?.slice(18) || 'artifacts/ui-audit';
 mkdirSync(SHOT_DIR, { recursive: true });
 
 const results = [];
 const ok = (cond, msg, extra = '') => {
   results.push({ cond, msg });
-  console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}${extra ? ' ' + String(extra).slice(0, 200) : ''}`);
+  console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}${extra ? ' ' + String(extra).slice(0, 2500) : ''}`);
 };
 
 const owner = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -69,9 +70,20 @@ try {
         await ctx.addInitScript((j) => {
           localStorage.setItem('pmo_token', j.token);
           localStorage.setItem('pmo_user', JSON.stringify(j.user));
-        }, role.j);
+          localStorage.setItem('pmo_lang', j.locale);
+        }, { ...role.j, locale: lang });
         const page = await ctx.newPage();
+        const pending = new Set();
+        const responseTracker = response => pending.delete(response.request());
+        page.on('request', request => {
+          const referrer = request.headers().referer;
+          if (referrer && new URL(referrer).pathname !== new URL(page.url()).pathname) return;
+          if (request.url().includes('/api/') && !request.url().includes('/api/stream')) pending.add(request);
+        });
+        page.on('response', responseTracker);
+        for (const event of ['requestfinished', 'requestfailed']) page.on(event, request => pending.delete(request));
         for (const route of ROUTES) {
+          pending.clear(); // Ignore requests cancelled when the previous route unmounted.
           const id = `${route} × ${variant}`;
           try {
             const errs = [];
@@ -81,20 +93,29 @@ try {
             // riêng, không crash) — chỉ lỗi JS và 5xx mới tính. Ghi nhận mã để audit.
             page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource.*40[134]/.test(m.text())) errs.push(m.text().slice(0, 120)); });
             page.on('response', (r) => { if (r.status() >= 500) badStatus.push(`${r.status()} ${r.url().slice(-60)}`); });
-            await page.goto(`${BASE}${withPid(route)}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-            await page.evaluate((l) => localStorage.setItem('pmo_lang', l), lang);
-            await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-            await page.waitForTimeout(1800);
+            await page.goto(`${BASE}${withPid(route)}`, { waitUntil: 'load', timeout: 30000 });
+            await page.waitForSelector('.shell-content, .field-shell', {timeout:10000});
+            const deadline = Date.now() + 8000;
+            while (pending.size && Date.now() < deadline) await page.waitForTimeout(50);
+            ok(pending.size === 0, `${id} API requests settled`, [...pending].map(request => request.url()).join('|'));
+            await page.evaluate(() => document.fonts.ready);
+            await page.waitForTimeout(100);
             const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
             // Scroll đáy: lazy/bottom controls phải tới được, không kẹt nested scroll.
-            await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-            await page.waitForTimeout(600);
-            const bottomOk = await page.evaluate(() => (window.innerHeight + window.scrollY) >= document.body.scrollHeight - 2);
+            const bottomOk = await page.waitForFunction(() => {
+              const content = document.querySelector('.shell-content');
+              const scrolls = [document.scrollingElement, content].filter(Boolean);
+              for (const e of scrolls) e.scrollTop = e.scrollHeight;
+              const signature = scrolls.map(e=>[e.scrollHeight,e.clientHeight].join(':')).join('|');
+              const prior = window.__auditScroll;
+              if (!prior || prior.signature !== signature) window.__auditScroll = {signature, since:performance.now()};
+              return performance.now()-window.__auditScroll.since >= 250 && scrolls.every(e=>Math.ceil(e.scrollTop+e.clientHeight)>=e.scrollHeight-2);
+            }, null, {timeout:5000}).then(()=>true,()=>false);
             const text = await page.innerText('body').catch(() => '');
             ok(errs.length === 0, `${id} zero page/console errors`, errs.slice(0, 2).join('|'));
             ok(badStatus.length === 0, `${id} không 5xx`, badStatus.slice(0, 2).join('|'));
             ok(!overflow, `${id} không tràn ngang native`);
-            ok(bottomOk, `${id} scroll tới đáy`);
+            ok(bottomOk, `${id} scroll tới đáy`, bottomOk ? '' : JSON.stringify(await page.evaluate(() => [document.scrollingElement, ...document.querySelectorAll('.shell,.shell-main,.shell-content')].map(e=>({tag:e.className,top:e.scrollTop,height:e.clientHeight,total:e.scrollHeight,overflow:getComputedStyle(e).overflowY,rect:e.getBoundingClientRect().toJSON()})))));
             if (lang === 'vi') {
               ok(!EN_MONTHS.test(text), `${id} không tháng tiếng Anh ở chế độ VI`);
               ok(/[à-ỹ]/.test(text), `${id} VI có dấu (đúng locale)`);
@@ -111,6 +132,7 @@ try {
             page.removeAllListeners('pageerror');
             page.removeAllListeners('console');
             page.removeAllListeners('response');
+            page.on('response', responseTracker);
           } catch (e) {
             ok(false, `${id} threw`, e.message.slice(0, 160));
           }

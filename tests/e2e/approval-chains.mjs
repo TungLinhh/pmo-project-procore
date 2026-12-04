@@ -1,118 +1,105 @@
-// Wave 2: departments + per-department approval chains.
-// Admin users list (no hash) → default 2-level chain (L1 PM, L2 ADMIN) →
-// direct APPROVED blocked (422) → PM passes L1, PM blocked at L2 (403) →
-// ADMIN passes L2 → APPROVED → approval-state shows chain → cleanup.
-// Run: BASE_URL=http://localhost:3000 node tests/e2e/approval-chains.mjs
-import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
-const BASE = process.env.BASE_URL || 'http://localhost:3000';
+import '../tools/require-test-target.mjs';
+// Approval-chain configuration and role order on fixtures owned by this test.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import pg from 'pg';
 
-
-// Dọn dự án thử nghiệm nếu bài dừng giữa chừng — xem `lib-cleanup.mjs`.
-cleanupProjectsOnExit(['CH-TEST-%', 'CH-DEPT-%'], { label: 'approval-chains' });
-let pass = 0, fail = 0;
-const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); cond ? pass++ : fail++; };
-async function api(path, opts = {}) {
-  const r = await fetch(BASE + path, opts);
-  let data = null;
-  try { data = await r.json(); } catch {}
-  return { status: r.status, data };
+const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const stamp = randomUUID();
+const password = 'approval-chain-password';
+let tenantId;
+let failures = 0;
+const ok = (condition, message) => {
+  console.log(`${condition ? 'PASS' : 'FAIL'} ${message}`);
+  if (!condition) failures++;
+};
+async function api(path, { token, method = 'GET', body } = {}) {
+  const res = await fetch(process.env.BASE_URL + path, {
+    method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(15000),
+  });
+  return { status: res.status, data: await res.json() };
 }
-const loginAs = async (email) => (await api('/api/auth/login', {
-  method: 'POST', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ email, password: 'admin123' }),
-})).data?.token;
+try {
+  tenantId = (await db.query("INSERT INTO tenants(code,name,plan) VALUES($1,'Approval chain test','enterprise') RETURNING id", [`CH-TEST-${stamp}`])).rows[0].id;
+  const accounts = {};
+  const hash = await bcrypt.hash(password, 4);
+  for (const role of ['admin', 'pm', 'site']) {
+    accounts[role] = (await db.query(
+      'INSERT INTO users(tenant_id,email,name,role,password_hash) VALUES($1,$2,$3,$4,$5) RETURNING id,email',
+      [tenantId, `${role}-${stamp}@example.test`, role, role, hash],
+    )).rows[0];
+    const login = await api('/api/auth/login', { method: 'POST', body: { email: accounts[role].email, password } });
+    assert.equal(login.status, 200);
+    accounts[role].token = login.data.token;
+  }
+  const admin = accounts.admin.token, pm = accounts.pm.token, site = accounts.site.token;
+  const project = (await db.query("INSERT INTO projects(tenant_id,code,name_vi,pm_user_id) VALUES($1,$2,'Approval test',$3) RETURNING id", [tenantId, `CH-TEST-${stamp}`, accounts.pm.id])).rows[0].id;
+  await db.query('INSERT INTO project_members(project_id,user_id) VALUES($1,$2),($1,$3)', [project, accounts.pm.id, accounts.site.id]);
+  const zone = (await db.query("INSERT INTO zones(project_id,code) VALUES($1,'CH-ZONE') RETURNING id", [project])).rows[0].id;
+  const department = (await db.query("INSERT INTO departments(tenant_id,code,name_vi) VALUES($1,'KT','Test department') RETURNING id", [tenantId])).rows[0].id;
+  const post = (path, body, token = admin) => api(path, { method: 'POST', body, token });
 
-const adminT = await loginAs('admin@hbg.com');
-const pmT = await loginAs('pm@hbg.com');
-const siteT = await loginAs('site@hbg.com');
-ok(!!adminT && !!pmT && !!siteT, 'login admin + pm + site');
-const AH = { Authorization: `Bearer ${adminT}`, 'Content-Type': 'application/json' };
-const PH = { Authorization: `Bearer ${pmT}`, 'Content-Type': 'application/json' };
-const J = (H, b) => ({ headers: H, body: JSON.stringify(b) });
+  const users = await api('/api/admin/users', { token: admin });
+  ok(users.status === 200 && users.data.length === 3, 'admin sees exactly the three owned accounts');
+  ok(users.data.every(u => !('password_hash' in u)), 'no password_hash leaked');
+  ok((await api('/api/admin/users', { token: pm })).status === 403, 'PM cannot read admin user list');
+  ok((await api('/api/approval-chains', { token: site })).status === 403, 'site cannot configure approval chains');
+  for (const [body, expected, label] of [
+    [{ resource_type: 'shop_drawing', levels: [{ level: 1, role: 'KING' }] }, 400, 'unknown role'],
+    [{ resource_type: 'teleport', levels: [{ level: 1, role: 'PM' }] }, 400, 'unknown resource'],
+    [{ department_id: 2147483647, resource_type: 'shop_drawing', levels: [{ level: 1, role: 'PM' }] }, 404, 'unknown department'],
+    [{ resource_type: 'shop_drawing', levels: [1,2,3,4,5,6].map(level => ({ level, role: 'PM' })) }, 400, 'six levels'],
+  ]) ok((await post('/api/approval-chains', body)).status === expected, `${label} rejected with ${expected}`);
+  const chainBody = { resource_type: 'shop_drawing', levels: [{ level: 1, role: 'PM' }, { level: 2, role: 'ADMIN' }] };
+  ok((await post('/api/approval-chains', chainBody, pm)).status === 403, 'PM cannot write approval chains');
+  const chain = await post('/api/approval-chains', chainBody);
+  assert.equal(chain.status, 200);
+  ok(chain.data.levels.length === 2, 'default two-level chain saved');
 
-// 1. users list has no secret
-const users = await api('/api/admin/users', { headers: AH });
-ok(Array.isArray(users.data) && users.data.length >= 7, `admin users list (${users.data?.length})`);
-ok(users.data.every(u => !('password_hash' in u)), 'no password_hash leaked');
-const pmDenied = await api('/api/admin/users', { headers: PH });
-ok(pmDenied.status === 403, `pm blocked from /admin (${pmDenied.status})`);
-const siteChains = await api('/api/approval-chains', { headers: { Authorization: `Bearer ${siteT}` } });
-ok(siteChains.status === 403, `site blocked from approval chain config (${siteChains.status})`);
+  const makeDrawing = async (code) => {
+    const row = await post('/api/shop-drawings', { project_id: project, zone_id: zone, drawing_code: code });
+    assert.equal(row.status, 200, JSON.stringify(row.data));
+    assert.ok(row.data.id);
+    assert.equal((await post(`/api/shop-drawings/${row.data.id}/transition`, { to_status: 'SUBMITTED' })).status, 200);
+    return row.data.id;
+  };
+  const drawing = await makeDrawing('CH-TEST-DEFAULT');
+  ok((await post(`/api/shop-drawings/${drawing}/transition`, { to_status: 'APPROVED' })).status === 422, 'default chain blocks direct approval');
+  ok((await post(`/api/shop-drawings/${drawing}/approve-level`, { level: 2, response: 'P' })).status === 422, 'L2 cannot precede L1');
+  const l1 = await post(`/api/shop-drawings/${drawing}/approve-level`, { level: 1, response: 'P' }, pm);
+  ok(l1.status === 200 && l1.data.status === 'SUBMITTED', 'PM passes L1 and drawing remains submitted');
+  ok((await post(`/api/shop-drawings/${drawing}/approve-level`, { level: 2, response: 'P' }, pm)).status === 403, 'PM cannot approve the admin level');
+  const l2 = await post(`/api/shop-drawings/${drawing}/approve-level`, { level: 2, response: 'P' });
+  ok(l2.status === 200 && l2.data.status === 'APPROVED', 'admin completes L2');
+  const state = await api(`/api/shop-drawings/${drawing}/approval-state`, { token: admin });
+  ok(state.data.chain.length === 2 && state.data.is_fully_approved === true, 'approval state reports the completed chain');
+  ok((await api(`/api/approval-chains/${chain.data.id}`, { token: admin, method: 'DELETE' })).status === 200, 'default chain can be deleted');
 
-// 2. invalid chain rejected
-const badChain = await api('/api/approval-chains', { method: 'POST', ...J(AH, {
-  resource_type: 'shop_drawing', levels: [{ level: 1, role: 'KING' }],
-}) });
-ok(badChain.status === 400, `bad role rejected 400 (got ${badChain.status})`);
-const badRes = await api('/api/approval-chains', { method: 'POST', ...J(AH, {
-  resource_type: 'teleport', levels: [{ level: 1, role: 'PM' }],
-}) });
-ok(badRes.status === 400, `bad resource rejected 400 (got ${badRes.status})`);
-const badDept = await api('/api/approval-chains', { method: 'POST', ...J(AH, {
-  department_id: 999999999, resource_type: 'shop_drawing', levels: [{ level: 1, role: 'PM' }],
-}) });
-ok(badDept.status === 404, `unknown dept rejected 404 (got ${badDept.status})`);
-const tooMany = await api('/api/approval-chains', { method: 'POST', ...J(AH, {
-  resource_type: 'shop_drawing', levels: [1, 2, 3, 4, 5, 6].map(i => ({ level: i, role: 'PM' })),
-}) });
-ok(tooMany.status === 400, `6 levels rejected 400 (got ${tooMany.status})`);
-const pmWrite = await api('/api/approval-chains', { method: 'POST', ...J(PH, {
-  resource_type: 'shop_drawing', levels: [{ level: 1, role: 'PM' }],
-}) });
-ok(pmWrite.status === 403, `pm cannot write chains 403 (got ${pmWrite.status})`);
-
-// 3. default 2-level chain
-const chain = await api('/api/approval-chains', { method: 'POST', ...J(AH, {
-  resource_type: 'shop_drawing',
-  levels: [{ level: 1, role: 'PM', label: 'Trưởng dự án' }, { level: 2, role: 'ADMIN', label: 'Ban TGĐ' }],
-}) });
-ok(chain.status === 200 && chain.data?.levels?.length === 2, 'default 2-level chain saved');
-const chainId = chain.data?.id;
-
-// 4. drawing under chain: shortcut blocked, level flow works with roles
-const sd = await api('/api/shop-drawings', { method: 'POST', ...J(AH, { project_id: 1, zone_id: 1, drawing_code: 'CH-TEST-' + Date.now() }) });
-const sdId = sd.data?.id;
-await api(`/api/shop-drawings/${sdId}/transition`, { method: 'POST', ...J(AH, { to_status: 'SUBMITTED' }) });
-const shortcut = await api(`/api/shop-drawings/${sdId}/transition`, { method: 'POST', ...J(AH, { to_status: 'APPROVED' }) });
-ok(shortcut.status === 422, `direct APPROVED blocked under chain (${shortcut.status})`);
-const l2early = await api(`/api/shop-drawings/${sdId}/approve-level`, { method: 'POST', ...J(AH, { level: 2, response: 'P' }) });
-ok(l2early.status === 422, `L2 before L1 blocked 422 (${l2early.status})`);
-const l1pm = await api(`/api/shop-drawings/${sdId}/approve-level`, { method: 'POST', ...J(PH, { level: 1, response: 'P', comment: 'PM ok' }) });
-ok(l1pm.status === 200 && l1pm.data?.status === 'SUBMITTED', 'PM passes L1 (stays SUBMITTED)');
-const l2pm = await api(`/api/shop-drawings/${sdId}/approve-level`, { method: 'POST', ...J(PH, { level: 2, response: 'P' }) });
-ok(l2pm.status === 403, `PM blocked at L2 ADMIN (403, got ${l2pm.status})`);
-const l2admin = await api(`/api/shop-drawings/${sdId}/approve-level`, { method: 'POST', ...J(AH, { level: 2, response: 'P' }) });
-ok(l2admin.status === 200 && l2admin.data?.status === 'APPROVED', 'ADMIN passes L2 → APPROVED');
-const state = await api(`/api/shop-drawings/${sdId}/approval-state`, { headers: AH });
-ok(state.data?.chain?.length === 2 && state.data?.is_fully_approved === true, 'approval-state shows chain + fully approved');
-
-// 5. cleanup: drawing + chain (back to legacy)
-const { execSync } = await import('node:child_process');
-execSync(`bash backend/scripts/pg-ctl.sh psql -c "DELETE FROM shop_drawings WHERE id = ${sdId};" > /dev/null`, { encoding: 'utf8', cwd: new URL('../..', import.meta.url).pathname });
-const del = await api(`/api/approval-chains/${chainId}`, { method: 'DELETE', headers: AH });
-ok(del.status === 200, 'chain deleted (legacy restored)');
-
-// 6. department override: project → KT, 1-level KT chain → shortcut allowed
-const depts = await api('/api/master-data/departments', { headers: AH });
-const kt = (depts.data || []).find(d => d.code === 'KT');
-ok(!!kt, `KT department seeded (id=${kt?.id})`);
-if (kt) {
-  const pj = await api('/api/projects/1', { method: 'PATCH', ...J(AH, { department_id: kt.id }) });
-  ok(pj.status === 200 && pj.data?.department_id === kt.id, 'project assigned to KT');
-  const ktChain = await api('/api/approval-chains', { method: 'POST', ...J(AH, {
-    department_id: kt.id, resource_type: 'shop_drawing',
-    levels: [{ level: 1, role: 'PM', label: 'Trưởng BP' }],
-  }) });
-  ok(ktChain.status === 200, 'KT 1-level chain saved');
-  const sd2 = await api('/api/shop-drawings', { method: 'POST', ...J(AH, { project_id: 1, zone_id: 1, drawing_code: 'CH-DEPT-' + Date.now() }) });
-  await api(`/api/shop-drawings/${sd2.data?.id}/transition`, { method: 'POST', ...J(AH, { to_status: 'SUBMITTED' }) });
-  const cut = await api(`/api/shop-drawings/${sd2.data?.id}/transition`, { method: 'POST', ...J(AH, { to_status: 'APPROVED' }) });
-  ok(cut.status === 200, `1-level dept chain allows shortcut (${cut.status})`);
-  await api('/api/projects/1', { method: 'PATCH', ...J(AH, { department_id: null }) });
-  await api(`/api/approval-chains/${ktChain.data?.id}`, { method: 'DELETE', headers: AH });
-  execSync(`bash backend/scripts/pg-ctl.sh psql -c "DELETE FROM shop_drawings WHERE id = ${sd2.data?.id};" > /dev/null`, { encoding: 'utf8', cwd: new URL('../..', import.meta.url).pathname });
-  ok(true, 'dept override cleaned');
+  const assignment = await api(`/api/projects/${project}`, { token: admin, method: 'PATCH', body: { department_id: department } });
+  assert.equal(assignment.status, 200);
+  const override = await post('/api/approval-chains', { department_id: department, resource_type: 'shop_drawing', levels: [{ level: 1, role: 'PM' }] });
+  assert.equal(override.status, 200);
+  const departmentDrawing = await makeDrawing('CH-TEST-DEPARTMENT');
+  const direct = await post(`/api/shop-drawings/${departmentDrawing}/transition`, { to_status: 'APPROVED' });
+  ok(direct.status === 200 && direct.data.status === 'APPROVED', 'single-level department chain permits direct approval');
+} finally {
+  if (tenantId) {
+    await db.query('DELETE FROM audit_log WHERE tenant_id=$1', [tenantId]);
+    await db.query('DELETE FROM auth_refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE tenant_id=$1)', [tenantId]);
+    await db.query('DELETE FROM shop_drawings WHERE project_id IN (SELECT id FROM projects WHERE tenant_id=$1)', [tenantId]);
+    await db.query('DELETE FROM project_members WHERE project_id IN (SELECT id FROM projects WHERE tenant_id=$1)', [tenantId]);
+    await db.query('DELETE FROM zones WHERE project_id IN (SELECT id FROM projects WHERE tenant_id=$1)', [tenantId]);
+    await db.query('DELETE FROM projects WHERE tenant_id=$1', [tenantId]);
+    await db.query('DELETE FROM approval_chains WHERE tenant_id=$1', [tenantId]);
+    await db.query('DELETE FROM users WHERE tenant_id=$1', [tenantId]);
+    await db.query('DELETE FROM departments WHERE tenant_id=$1', [tenantId]);
+    await db.query('DELETE FROM tenants WHERE id=$1', [tenantId]);
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM tenants WHERE code=$1', [`CH-TEST-${stamp}`])).rows[0].n, 0);
+  }
+  await db.end();
 }
-
-console.log(pass && !fail ? '\nALL PASS' : `\n${fail} FAILURE(S)`);
-process.exit(fail ? 1 : 0);
+if (failures) throw new Error(`${failures} approval-chain failure(s)`);
+console.log('ALL PASS');

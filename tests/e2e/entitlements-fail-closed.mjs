@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Fail-open trong `lib/entitlements.js` = mất kiểm soát tính năng theo gói.
 //
 // Trước đây có **hai** đường mở khoá toàn bộ tính năng khi dữ liệu lỗi:

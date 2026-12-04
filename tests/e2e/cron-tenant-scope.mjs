@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Cron chạy KHÔNG có ngữ cảnh tenant ⇒ RLS mở hatch `app_tenant_unset()`.
 //
 // Hệ quả: mọi truy vấn trong cron trả về dữ liệu của **mọi tenant**. Chỗ nguy

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Reproduce Phase 1 migrate-only installs missing backup sequence grants.
 import assert from 'node:assert/strict';import {resolve} from 'node:path';import {spawnSync} from 'node:child_process';import {mkdirSync,writeFileSync} from 'node:fs';import {scratch} from './support/scratch.mjs';
 const root=resolve(process.argv.find(a=>a.startsWith('--root='))?.slice(7)||'.'),label=process.argv.find(a=>a.startsWith('--label='))?.slice(8)||'after';

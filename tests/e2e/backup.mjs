@@ -1,6 +1,7 @@
+import '../tools/require-test-target.mjs';
 // Daily backup E2E (SRS NFR): chạy tay, archive hợp lệ, giữ N bản, RBAC.
 // Env-driven. Không đụng dữ liệu nghiệp vụ (chỉ đọc + 2 file dump test).
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { psqlQuery, apiBase } from '../tools/env.mjs';
 import bcrypt from 'bcryptjs';
 import { selectVictims, connectionArgs } from '../../backend/src/lib/backup.js';
@@ -113,7 +114,7 @@ try {
   // lỗi nằm ở `pg_restore` thay vì ở nguyên nhân thật đã in ở dòng trên.
   if (run.status === 201 && run.data?.file) {
     try {
-      const out = execSync(`pg_restore -l "${full}" | head -n 5`, { encoding: 'utf8', timeout: 60000 });
+      const out = execFileSync(process.env.PG_RESTORE_BIN || 'pg_restore', ['-l', full], { encoding: 'utf8', timeout: 60000 });
       (out.includes('DATABASE') || out.length > 0 ? ok : ng)('archive valid (pg_restore)', out.split('\n')[0].slice(0, 60));
     } catch (e) {
       ng('archive valid (pg_restore)', /not found/i.test(e.message) ? 'pg_restore missing' : e.message.slice(0, 100));
@@ -139,7 +140,7 @@ try {
   // 4. Guards: không token 401; role PM 403.
   const b401 = await api('/api/admin/backups/run', J({}));
   (b401.status === 401 ? ok : ng)('no token 401', `status=${b401.status}`);
-  const hash = (await bcrypt.hash('pmtest1234', 10)).replace(/\$/g, '\\$'); // $ shell-expand trong psql -c "..."
+  const hash = await bcrypt.hash('pmtest1234', 10); // psqlQuery passes argv directly; no shell escapes.
   const pmEmail = `pm-bak-${Date.now()}@hbg.com`;
   const pmId = exec(`INSERT INTO users (tenant_id, email, name, role, password_hash) VALUES (1, '${pmEmail}', 'PM Bak', 'pm', '${hash}') RETURNING id`);
   const pmLogin = await api('/api/auth/login', J({ email: pmEmail, password: 'pmtest1234' }));

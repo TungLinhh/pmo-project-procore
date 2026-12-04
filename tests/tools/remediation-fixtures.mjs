@@ -4,6 +4,7 @@
 import pg from 'pg';
 import bcrypt from 'bcryptjs';
 import { TestTargetError } from './test-target.mjs';
+import { seedTestAccounts } from './fixture-data.mjs';
 
 const DEV_PORTS = new Set(['5432', '5433']);
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '::ffff:127.0.0.1']);
@@ -46,9 +47,11 @@ export async function seedRemediationFixtures({ ownerUrl, nonce }) {
 
   const pool = new pg.Pool({ connectionString: ownerUrl });
   try {
-    const hbg = (await pool.query("SELECT id FROM tenants WHERE code = 'hbg'")).rows[0];
-    if (!hbg) throw new TestTargetError('MISSING_CONFIG', 'thiếu tenant hbg — init.js chưa chạy trên scratch?');
-    const tenant1 = hbg.id;
+    // Bootstrap chỉ tạo một tenant; fixture dựng persona test trên tenant đó.
+    await seedTestAccounts(pool);
+    const tenantRow = (await pool.query('SELECT id FROM tenants ORDER BY id LIMIT 1')).rows[0];
+    if (!tenantRow) throw new TestTargetError('MISSING_CONFIG', 'thiếu tenant — init.js chưa chạy trên scratch?');
+    const tenant1 = tenantRow.id;
 
     const markerCode = `TEST-NONCE-${nonce}`;
     const emptyCode = `TEST-EMPTY-${nonce}`;

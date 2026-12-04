@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Pillar what-if E2E (SRS Mục 4.2: CTL-01 → CTL-06, preview + DRAFT, không
 // ghi đè baseline). Env-driven, tự dọn rác.
 import { psqlQuery, apiBase } from '../tools/env.mjs';
@@ -30,8 +31,10 @@ const PM = pmLogin.data?.token;
 ok('login', 'admin@hbg.com');
 ok('pm login', 'pm@hbg.com');
 
+const fixtureAnchor = Date.now();
+const relativeDay = (offset) => new Date(fixtureAnchor + offset * 86400000).toISOString().slice(0, 10);
 const code = `SIM-${Date.now()}`;
-const proj = await api(T, '/api/projects', { method: 'POST', body: JSON.stringify({ code, name_vi: 'Sim test', end_date: '2026-12-31' }) });
+const proj = await api(T, '/api/projects', { method: 'POST', body: JSON.stringify({ code, name_vi: 'Sim test', end_date: relativeDay(91) }) });
 const PID = proj.data?.id;
 if (!PID) { ng('create project', JSON.stringify(proj.data).slice(0, 160)); process.exit(1); }
 ok('create project', `id=${PID}`);
@@ -42,9 +45,9 @@ await api(T, `/api/projects/${PID}/members`, { method: 'POST', body: JSON.string
 // + chuỗi contract→invoice→PR chưa PAID (outstanding > 0).
 const zone = await api(T, `/api/projects/${PID}/zones`, { method: 'POST', body: JSON.stringify({ code: 'Z1', name_en: 'Zone 1' }) });
 const ZID = zone.data?.id || JSON.parse(exec(`SELECT id FROM zones WHERE project_id = ${PID} AND code = 'Z1'`) || '0');
-exec(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, ordinal, name_vi, progress_pct, status, plan_start_date, plan_end_date) VALUES (${PID}, ${ZID}, 'seed', 1, 'Viec A', 0.5, 'IN_PROGRESS', '2026-09-01', '2026-11-30')`);
-exec(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, ordinal, name_vi, progress_pct, status, plan_start_date, plan_end_date) VALUES (${PID}, ${ZID}, 'seed', 2, 'Viec B', 1, 'DONE', '2026-09-01', '2026-10-15')`);
-exec(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, ordinal, name_vi, progress_pct, status, plan_start_date, plan_end_date) VALUES (${PID}, ${ZID}, 'seed', 3, 'Viec C', 0.2, 'IN_PROGRESS', '2026-09-01', '2026-11-20')`);
+exec(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, ordinal, name_vi, progress_pct, status, plan_start_date, plan_end_date) VALUES (${PID}, ${ZID}, 'seed', 1, 'Viec A', 0.5, 'IN_PROGRESS', '${relativeDay(-30)}', '${relativeDay(60)}')`);
+exec(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, ordinal, name_vi, progress_pct, status, plan_start_date, plan_end_date) VALUES (${PID}, ${ZID}, 'seed', 2, 'Viec B', 1, 'DONE', '${relativeDay(-30)}', '${relativeDay(14)}')`);
+exec(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, ordinal, name_vi, progress_pct, status, plan_start_date, plan_end_date) VALUES (${PID}, ${ZID}, 'seed', 3, 'Viec C', 0.2, 'IN_PROGRESS', '${relativeDay(-30)}', '${relativeDay(50)}')`);
 const priorityId = exec(`SELECT id FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 1`);
 const downstreamId = exec(`SELECT id FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 3`);
 const dependency = await api(T, `/api/projects/${PID}/schedule-links`, { method: 'POST', body: JSON.stringify({ predecessor_id: Number(priorityId), successor_id: Number(downstreamId), link_type: 'FS', lag_days: 0 }) });
@@ -89,13 +92,13 @@ try {
     return s.type === 'CTL-03' && Number(result?.deltas?.completion_slip_days) === 10;
   });
   const res3 = typeof c3?.result === 'string' ? JSON.parse(c3.result) : c3?.result;
-  (res3?.before?.completion === '2026-11-30' && res3?.after?.completion === '2026-12-10' ? ok : ng)(
+  (res3?.before?.completion === relativeDay(60) && res3?.after?.completion === relativeDay(70) ? ok : ng)(
     'CTL-03 propagation', `before=${res3?.before?.completion} after=${res3?.after?.completion}`);
 
   // CTL-01: gia hạn 14 ngày → 2026-11-30 → 2026-12-14, dàn mỏng nhân lực.
   const c1 = (Array.isArray(list.data) ? list.data : []).find((s) => s.type === 'CTL-01');
   const res1 = typeof c1?.result === 'string' ? JSON.parse(c1.result) : c1?.result;
-  (res1?.after?.completion === '2026-12-14' && res1?.deltas?.extension_days === 14 ? ok : ng)(
+  (res1?.after?.completion === relativeDay(74) && res1?.deltas?.extension_days === 14 ? ok : ng)(
     'CTL-01 propagation', `after=${res1?.after?.completion} respread=${res1?.after?.manpower_rate_respread}`);
   const bad0 = await sim('CTL-01', { extend_days: 0 });
   (bad0.status === 400 ? ok : ng)('extend_days=0 → 400', `status=${bad0.status}`);
@@ -104,7 +107,7 @@ try {
   const c2 = (Array.isArray(list.data) ? list.data : []).find((s) => s.type === 'CTL-02');
   const res2 = typeof c2?.result === 'string' ? JSON.parse(c2.result) : c2?.result;
   const shrink = (res2?.before?.remaining_days ?? 0) - (res2?.after?.remaining_days ?? 0);
-  (res2?.before?.completion === '2026-11-30' && shrink === 7 && Number(res2?.after?.required_extra_pct) > 0 && Number(res2?.after?.affected_items) >= 1 ? ok : ng)(
+  (res2?.before?.completion === relativeDay(60) && shrink === 7 && Number(res2?.after?.required_extra_pct) > 0 && Number(res2?.after?.affected_items) >= 1 ? ok : ng)(
     'CTL-02 compression + priority scope', `shrink=${shrink} extra=${res2?.after?.required_extra_pct}% affected=${res2?.after?.affected_items}`);
   (Number(res2?.after?.estimated_cost_vnd) === Number(res2?.after?.extra_head_days) * 500000 ? ok : ng)(
     'CTL-02 cost estimate', `cost=${res2?.after?.estimated_cost_vnd}`);
@@ -140,17 +143,17 @@ try {
 
   // A schedule edit after preview must block apply with 409.
   const stale = await sim('CTL-03', { delay_days: 1 });
-  exec(`UPDATE construction_schedule_items SET plan_end_date = '2026-12-01' WHERE project_id = ${PID} AND ordinal = 1`);
+  exec(`UPDATE construction_schedule_items SET plan_end_date = '${relativeDay(61)}' WHERE project_id = ${PID} AND ordinal = 1`);
   const staleApply = await api(T, `/api/pillar-scenarios/${stale.data?.id}/apply`, { method: 'POST' });
   ok(staleApply.status === 409, `stale scenario apply → 409 (${staleApply.status})`);
-  exec(`UPDATE construction_schedule_items SET plan_end_date = '2026-11-30' WHERE project_id = ${PID} AND ordinal = 1`);
+  exec(`UPDATE construction_schedule_items SET plan_end_date = '${relativeDay(60)}' WHERE project_id = ${PID} AND ordinal = 1`);
 
   // Apply CTL-03 → plan_end 2026-11-30 +10 = 2026-12-10, status APPLIED.
   const c3id = (await sim('CTL-03', { delay_days: 10 })).data.id;
   const ap = await api(T, `/api/pillar-scenarios/${c3id}/apply`, { method: 'POST' });
   (ap.status === 200 && ap.data?.scenario?.status === 'APPLIED' ? ok : ng)('apply CTL-03', `status=${ap.status} changed=${ap.data?.changed}`);
   const endAfter = exec(`SELECT plan_end_date FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 1`);
-  (endAfter === '2026-12-10' ? ok : ng)('dates shifted +10', `got ${endAfter}`);
+  (endAfter === relativeDay(70) ? ok : ng)('dates shifted +10', `got ${endAfter}`);
   const ap2 = await api(T, `/api/pillar-scenarios/${c3id}/apply`, { method: 'POST' });
   (ap2.status === 409 ? ok : ng)('re-apply → 409', `status=${ap2.status}`);
 
@@ -158,7 +161,7 @@ try {
   const rb = await api(T, `/api/pillar-scenarios/${c3id}/rollback`, { method: 'POST' });
   (rb.status === 200 && Number(rb.data?.restored) === 3 ? ok : ng)('rollback CTL-03', `restored=${rb.data?.restored}`);
   const endBack = exec(`SELECT plan_end_date FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 1`);
-  (endBack === '2026-11-30' ? ok : ng)('dates restored', `got ${endBack}`);
+  (endBack === relativeDay(60) ? ok : ng)('dates restored', `got ${endBack}`);
   const rb2 = await api(T, `/api/pillar-scenarios/${c3id}/rollback`, { method: 'POST' });
   (rb2.status === 409 ? ok : ng)('re-rollback → 409', `status=${rb2.status}`);
 
@@ -167,22 +170,22 @@ try {
   const ap1 = await api(T, `/api/pillar-scenarios/${c1id}/apply`, { method: 'POST' });
   (ap1.status === 200 && ap1.data?.scenario?.status === 'APPLIED' ? ok : ng)('apply CTL-01', `status=${ap1.status} shift=${ap1.data?.shift_days}`);
   const endExt = exec(`SELECT plan_end_date FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 1`);
-  (endExt === '2026-12-14' ? ok : ng)('dates extended +14', `got ${endExt}`);
+  (endExt === relativeDay(74) ? ok : ng)('dates extended +14', `got ${endExt}`);
   const rb1 = await api(T, `/api/pillar-scenarios/${c1id}/rollback`, { method: 'POST' });
   const endBack1 = exec(`SELECT plan_end_date FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 1`);
-  (rb1.status === 200 && Number(rb1.data?.restored) === 3 && endBack1 === '2026-11-30' ? ok : ng)('rollback CTL-01', `restored=${rb1.data?.restored} date=${endBack1}`);
+  (rb1.status === 200 && Number(rb1.data?.restored) === 3 && endBack1 === relativeDay(60) ? ok : ng)('rollback CTL-01', `restored=${rb1.data?.restored} date=${endBack1}`);
 
   // Apply CTL-02 (-7) rồi rollback → về mốc gốc (dịch âm qua đường apply chung).
   const c2id = (await sim('CTL-02', { cut_days: 7, priority_item_ids: [Number(priorityId)], cost_per_head_day: 500000 })).data.id;
   const ap2x = await api(T, `/api/pillar-scenarios/${c2id}/apply`, { method: 'POST' });
   (ap2x.status === 200 && ap2x.data?.shift_days === -7 ? ok : ng)('apply CTL-02', `status=${ap2x.status} shift=${ap2x.data?.shift_days}`);
   const endCut = exec(`SELECT plan_end_date FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 1`);
-  (endCut === '2026-11-23' ? ok : ng)('dates compressed -7', `got ${endCut}`);
+  (endCut === relativeDay(53) ? ok : ng)('dates compressed -7', `got ${endCut}`);
   const untouched = exec(`SELECT plan_end_date FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 3`);
-  (untouched === '2026-11-20' ? ok : ng)('non-priority item unchanged', `got ${untouched}`);
+  (untouched === relativeDay(50) ? ok : ng)('non-priority item unchanged', `got ${untouched}`);
   const rb2x = await api(T, `/api/pillar-scenarios/${c2id}/rollback`, { method: 'POST' });
   const endBack2 = exec(`SELECT plan_end_date FROM construction_schedule_items WHERE project_id = ${PID} AND ordinal = 1`);
-  (rb2x.status === 200 && Number(rb2x.data?.restored) === 3 && endBack2 === '2026-11-30' ? ok : ng)('rollback CTL-02', `restored=${rb2x.data?.restored} date=${endBack2}`);
+  (rb2x.status === 200 && Number(rb2x.data?.restored) === 3 && endBack2 === relativeDay(60) ? ok : ng)('rollback CTL-02', `restored=${rb2x.data?.restored} date=${endBack2}`);
 
   // Apply CTL-04 (không dịch ngày) → APPLIED + advance = outstanding.
   const c4id = (await sim('CTL-04', { late_days: 15 })).data.id;

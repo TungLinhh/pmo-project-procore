@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P2-9: real password check — bcrypt hashes, no plaintext, no hardcode.
 // Demo logins keep working with admin123 (hashed); wrong passwords 401.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p2-password-auth.mjs

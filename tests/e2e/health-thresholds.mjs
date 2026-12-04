@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Health thresholds E2E (SRS FR-1.6): đèn theo ngưỡng cấu hình được.
 // Env-driven, tự dọn rác.
 import { psqlQuery, apiBase } from '../tools/env.mjs';
@@ -44,9 +45,9 @@ try {
     (['green', 'yellow', 'red'].includes(h0.data?.overall) ? ok : ng)('overall', h0.data?.overall);
   }
 
-  // 2. Ngưỡng hiệu lực mặc định scope=default, đủ 4 metrics.
+  // 2. Ngưỡng hiệu lực mặc định scope=default, đủ 5 metrics.
   const t0 = await api(T, `/api/projects/${PID}/health-thresholds`);
-  (t0.status === 200 && t0.data?.length === 4 && t0.data.every((t) => t.scope === 'default') ? ok : ng)(
+  (t0.status === 200 && t0.data?.length === 5 && t0.data.every((t) => t.scope === 'default') ? ok : ng)(
     'effective defaults', `rows=${t0.data?.length}`);
 
   // 3. PUT override project: approval {yellow 90, red 0} → red thành yellow.

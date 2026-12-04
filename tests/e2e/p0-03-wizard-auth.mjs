@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P0-03: wizard endpoints require auth; authed demo login still passes auth layer.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p0-03-wizard-auth.mjs
 import { execSync, spawn } from 'node:child_process';
@@ -65,7 +66,7 @@ try {
 } finally {
   // Dự án thử phải được xoá. Bài này tạo `WIZ-AUTH-<timestamp>` rồi bỏ lại, và dự án
   // đó **làm đỏ một golden test khác**: `p5-golden.mjs` kiểm tập dự án ACTIVE của
-  // tenant demo đúng bằng `BTE-WP4-HBC,HBG-LVK-BCTH,HBG-MCR` (mục tiêu của nó là
+  // tenant demo đúng bằng `TEST-PROJECT,HBG-LVK-BCTH,HBG-MCR` (mục tiêu của nó là
   // "không có dữ liệu rác của test lọt vào demo"). `AGENTS.md` yêu cầu mọi bài kiểm
   // tự dọn dòng của mình.
   try { psql(`DELETE FROM zones WHERE project_id IN (SELECT id FROM projects WHERE code LIKE 'WIZ-AUTH-%')`); } catch {}

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // STEP1-03: TĐ TỔNG cross-check — rollup % vs ingested zone-detail aggregates.
 // Needs the real BTE folder (BTE_DATA_DIR); skips cleanly when absent (CI).
 // Run: BTE_DATA_DIR=/path/to/BTE-source DATABASE_URL=... node tests/e2e/step1-03-crosscheck.mjs

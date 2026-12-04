@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // p4-docker-verify.mjs — Verify PMO Docker container end-to-end
 // Tests: health, login, projects, shop, material, payment, OTD, audit, upload, notifications
 // Run: node tests/e2e/p4-docker-verify.mjs
@@ -7,16 +8,23 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { legacyFixture } from './support/legacy-fixture.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const BASE = process.env.BASE_URL || 'http://localhost:3000';
+const { s, projectId } = await legacyFixture({ port: 3679 });
+const BASE = s.base;
+// Make the numeric OTD assertion independent of the day this test runs.
+await s.db.query(`UPDATE construction_schedule_items
+  SET plan_end_date=(date_trunc('month',CURRENT_DATE)-interval '1 month'+interval '14 days')::date,
+      actual_end_date=(date_trunc('month',CURRENT_DATE)-interval '1 month'+interval '14 days')::date
+  WHERE id=(SELECT min(id) FROM construction_schedule_items WHERE project_id=$1)`, [projectId]);
 const PSQL = process.env.PSQL_BIN || process.env.PSQL || 'psql';
 const PG = {
-  host: process.env.PGHOST || '127.0.0.1',
-  port: Number(process.env.PGPORT || 5433),
-  user: process.env.PGUSER || 'pmo_user',
-  pass: process.env.PGPASSWORD || 'pmo_dev_pwd',
-  db: process.env.PGDATABASE || 'pmo',
+  host: s.env.PGHOST,
+  port: Number(s.env.PGPORT),
+  user: s.env.PGUSER,
+  pass: s.env.PGPASSWORD,
+  db: s.env.PGDATABASE,
 };
 
 let pass = 0, fail = 0;
@@ -54,6 +62,7 @@ function pg(query) {
 }
 
 // ===== Test 1: Health =====
+try {
 console.log('\n=== 1. Health ===');
 const health = curl('/api/health');
 ok('health returns 200', health.status === 'ok');
@@ -69,14 +78,14 @@ ok('login returns token', !!login.token);
 ok('login returns user', !!login.user);
 const token = login.token;
 
-// ===== Test 3: Projects (include_closed=1 to see BTE-WP4-HBC which is CLOSED) =====
+// ===== Test 3: Projects (include_closed=1 to see TEST-PROJECT which is CLOSED) =====
 console.log('\n=== 3. Projects ===');
 const projects = curl('/api/projects?include_closed=1', {
   headers: { Authorization: `Bearer ${token}` },
 });
 ok('projects returns array', Array.isArray(projects));
-ok('projects has BTE-WP4-HBC', projects.some(p => p.code === 'BTE-WP4-HBC'));
-const bte = projects.find(p => p.code === 'BTE-WP4-HBC');
+ok('projects has TEST-PROJECT', projects.some(p => p.code === 'TEST-PROJECT'));
+const bte = projects.find(p => p.code === 'TEST-PROJECT');
 ok('BTE project has id', !!bte?.id);
 
 // ===== Test 4: Shop Drawings =====
@@ -112,11 +121,13 @@ ok('OTD has trend', Array.isArray(otd.trend));
 
 // ===== Test 8: Audit Log =====
 console.log('\n=== 8. Audit Log ===');
+const auditFixture = curl('/api/issues', {method:'POST',headers:{Authorization:`Bearer ${token}`},body:{project_id:bte.id,title:`DOCKER-AUDIT-${process.pid}`,body:'Synthetic audit verification'}});
+ok('audited fixture created', Number.isSafeInteger(auditFixture.id));
 const audit = curl('/api/audit', {
   headers: { Authorization: `Bearer ${token}` },
 });
 ok('audit returns array', Array.isArray(audit));
-ok('audit has entries', audit.length > 0);
+ok('audit includes the fixture transaction', audit.some(row=>row.resource_type==='issue' && Number(row.resource_id)===auditFixture.id));
 
 // ===== Test 9: Notifications =====
 console.log('\n=== 9. Notifications ===');
@@ -144,7 +155,7 @@ ok('DB has shop_drawings', shopCount !== '__error' && parseInt(shopCount) > 0);
 
 // ===== Test 12: Frontend =====
 console.log('\n=== 12. Frontend ===');
-const frontendExists = existsSync(join(ROOT, 'frontend', 'dist', 'index.html'));
+const frontendExists = existsSync(join(s.env.FRONTEND_DIST_DIR || join(ROOT, 'frontend', 'dist'), 'index.html'));
 ok('frontend dist exists', frontendExists);
 
 // ===== Test 13: lệnh HEALTHCHECK của Dockerfile chạy thật =====
@@ -164,12 +175,12 @@ if (hc) {
   // trong container dù chạy được trên máy dev.
   ok('HEALTHCHECK không dùng wget/curl (image không cài)', !/^\s*(wget|curl)\b/.test(cmd));
   let code = null;
-  try { execFileSync('sh', ['-c', cmd], { stdio: 'ignore', timeout: 15000 }); code = 0; }
+  try { execFileSync('sh', ['-c', cmd], { env:{...process.env,PORT:new URL(BASE).port}, stdio: 'pipe', timeout: 15000 }); code = 0; }
   catch (e) { code = e.status ?? 1; }
   ok(`HEALTHCHECK trả 0 khi server khoẻ (exit ${code})`, code === 0);
   // Cổng đóng: cùng lệnh đó phải báo bệnh, nếu không thì healthcheck là vô nghĩa.
   let downCode = null;
-  try { execFileSync('sh', ['-c', cmd.replace(/localhost:\d+/, 'localhost:9')], { stdio: 'ignore', timeout: 15000 }); downCode = 0; }
+  try { execFileSync('sh', ['-c', cmd], { env:{...process.env,PORT:'9'}, stdio: 'pipe', timeout: 15000 }); downCode = 0; }
   catch (e) { downCode = e.status ?? 1; }
   ok(`HEALTHCHECK báo bệnh khi server chết (exit ${downCode})`, downCode !== 0);
 }
@@ -178,4 +189,5 @@ if (hc) {
 console.log('\n========================================');
 console.log(`  Results: ${pass} passed, ${fail} failed`);
 console.log('========================================');
-process.exit(fail > 0 ? 1 : 0);
+} finally { await s.close(); }
+process.exitCode = fail > 0 ? 1 : 0;

@@ -3,6 +3,7 @@
 // UI queue là assertion tĩnh trên source đã sửa (đỏ trên HEAD: union overdue +
 // fallback legacy im lặng); API chứng minh predicate/total/header exact.
 import assert from 'node:assert/strict';
+import { assertLocalized } from './support/localized-source.mjs';
 import pg from 'pg';
 import { readFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -35,7 +36,8 @@ await check('queue SUBMITTED không union overdue ngoài trang', () => {
   assert.ok(/subAll\?\.rows/.test(src), 'queue phải render đúng trang SUBMITTED');
 });
 await check('heading/label theo đúng status đã query', () => {
-  assert.ok(src.includes('SUBMITTED → APPROVE/REJECT'), 'heading phải map SUBMITTED');
+  for (const key of ['ap.shop_review', 'ap.material_submittal', 'g.approve', 'g.reject']) assertLocalized(src, key);
+  assert.ok(src.includes('status=SUBMITTED'), 'heading actions must use the submitted queue');
   assert.ok(!/\? 'REVIEW'/.test(src), 'fallback REVIEW khác query SUBMITTED');
 });
 await check('chain-state lỗi hiện lỗi, không fallback legacy im lặng', () => {

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // QA/QC extension pillar: create, legal transitions, summary, cleanup.
 import { spawn } from 'node:child_process';
 import { cleanupProjectsOnExit } from './lib-cleanup.mjs';

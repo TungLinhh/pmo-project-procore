@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P2-13: jobs escalate locked to admin/ceo (+NULL deadlines never match),
 // master-data writes validated per resource with server-side tenant. Real PG + server.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p2-jobs-masterdata.mjs

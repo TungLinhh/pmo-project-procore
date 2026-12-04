@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Behavior checks for the canonical work-item key and material lifecycle.
 import { spawn } from 'node:child_process';
 import { getDb, closeDb } from '../../backend/src/db/index.js';
@@ -129,7 +130,7 @@ try {
   lifecycle = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'ACCEPTED', acceptance_result: 'PASS' }));
   ok(lifecycle.status === 200 && lifecycle.body?.procurement_status === 'ACCEPTED' && lifecycle.body?.accepted_at, 'material DELIVERED → ACCEPTED');
 
-  const stale = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'PO_ISSUED', expected_status: 'REQUESTED' }));
+  const stale = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'PO_ISSUED', expected_status: 'REQUESTED', po_number: 'SYNTHETIC-STALE-PO' }));
   ok(stale.status === 409, `stale material transition → 409 (${stale.status})`);
   const invalid = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'DELIVERED' }));
   ok(invalid.status === 422, `invalid material transition → 422 (${invalid.status})`);

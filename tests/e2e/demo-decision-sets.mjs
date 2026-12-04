@@ -3,6 +3,7 @@ const results=[];const test=async(name,fn)=>{try{await fn();results.push({name,s
 const s=await scratch({prefix:'decision_sets',port:3452});
 try{await s.start({AI_MODEL_OFF:'1',AI_JOB_WORKER_DISABLED:'1'});const base='http://127.0.0.1:3452';const login=await(await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@hbg.com',password:'admin123'})})).json();const owner=login.user.id;
 const pid=(await s.db.query("INSERT INTO projects(tenant_id,code,name_vi) VALUES(1,'SYNTHETIC-SETS','SYNTHETIC decision set') RETURNING id")).rows[0].id;
+await s.db.query("INSERT INTO zones(project_id,code) VALUES($1,'SYNTHETIC-SETS')",[pid]);
 await s.db.query("INSERT INTO project_metric_policies(project_id,tenant_id,working_weekdays,calendar_source,owner_id) VALUES($1,1,ARRAY[1,2,3,4,5,6,7],'SYNTHETIC calendar',$2)",[pid,owner]);
 const a=(await s.db.query("INSERT INTO construction_schedule_items(project_id,zone_id,name_vi,plan_start_date,plan_end_date,plan_duration_days,progress_pct) VALUES($1,(SELECT min(id) FROM zones),'SYNTHETIC slab','2026-01-05','2026-01-15',10,0) RETURNING id",[pid])).rows[0].id;
 const b=(await s.db.query("INSERT INTO construction_schedule_items(project_id,zone_id,name_vi,plan_start_date,plan_end_date,plan_duration_days,progress_pct) VALUES($1,(SELECT min(id) FROM zones),'SYNTHETIC finish','2026-01-05','2026-01-15',10,0) RETURNING id",[pid])).rows[0].id;

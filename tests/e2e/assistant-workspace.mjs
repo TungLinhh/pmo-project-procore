@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -6,7 +7,7 @@ import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { scratch } from './support/scratch.mjs';
 
-const scratchDb = await scratch({ prefix: 'assistant_workspace', port: 3510, demo: true });
+const scratchDb = await scratch({ prefix: 'assistant_workspace', port: 3510, fixture: true });
 const base = 'http://127.0.0.1:3510';
 const webBase = 'http://127.0.0.1:3511';
 const red = process.argv.includes('--red');
@@ -34,9 +35,9 @@ try {
     body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }),
   });
   const session = await login.json();
-  assert(session.token, 'scratch demo admin session is available');
-  const project = (await scratchDb.db.query("SELECT id FROM projects WHERE code='BTE-WP4-HBC'")).rows[0];
-  assert(project?.id, 'BTE demo project exists in scratch database');
+  assert(session.token, 'scratch admin session is available');
+  const project = (await scratchDb.db.query("SELECT id FROM projects WHERE code='TEST-PROJECT'")).rows[0];
+  assert(project?.id, 'fixture project exists in scratch database');
 
   browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

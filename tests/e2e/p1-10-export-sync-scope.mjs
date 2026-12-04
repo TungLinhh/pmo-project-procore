@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-10: scope call — xlsx export HIDDEN (no dead downloads), offline-sync VISIBLE (works).
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-10-export-sync-scope.mjs
 import { waitForServer } from './lib.mjs';

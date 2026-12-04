@@ -1,10 +1,12 @@
+import '../tools/require-test-target.mjs';
 // STEP1-06: full BTE zone-detail ingest → dashboard verification (capstone).
 // Ingests every SHD-*/CSP-* zone file + MSA-01 + S&P through the real wizard
 // API, then asserts dashboard/OTD/payment/shop surfaces reflect the data.
 // Needs the real BTE folder; skips cleanly when absent (CI).
 // Run: BTE_DATA_DIR=... DATABASE_URL=... node tests/e2e/step1-06-bte-dashboard.mjs
 import { waitForServer } from './lib.mjs';
-import { spawn, execSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { psqlQuery } from '../tools/env.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const SP = process.env.SP_FILE || '';
@@ -19,15 +21,14 @@ const CSP_DIR = `${BTE}/TIẾN ĐỘ THI CÔNG`;
 // T58: synthetic-first. Thiếu corpus/S&P thật thì seed số liệu đã biết (42 lịch /
 // 4 shop duyệt / 3 thanh toán) và kiểm bề mặt dashboard bằng oracle độc lập —
 // KHÔNG SKIP. Nhánh corpus thật là optional, ghi NOT_RUN riêng.
-const SYNTHETIC = !existsSync(btePath('TIẾN ĐỘ SHOP', 'MEP-BTE-SHD-BOH.xlsx', { optional: true }) || '') || !existsSync(SP);
+const SYNTHETIC = !process.env.BTE_DATA_DIR || !existsSync(btePath('TIẾN ĐỘ SHOP', 'MEP-BTE-SHD-BOH.xlsx', { optional: true }) || '') || !existsSync(SP);
 if (SYNTHETIC) console.log('NOT_RUN — real BTE corpus/S&P absent; synthetic 42/4/3 oracle with independent expected cells');
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 const BASE = 'http://localhost:3217';
-const PSQL = `PGPASSWORD=${process.env.PGPASSWORD || 'pmo_dev_pwd'} ${process.env.PSQL_BIN || 'psql'} -h ${process.env.PGHOST || '127.0.0.1'} -p ${process.env.PGPORT || '5433'} -U ${process.env.PGUSER || 'pmo_user'} -d ${process.env.PGDATABASE || 'pmo'} -t -A`;
-const psql = (sql) => execSync(`${PSQL} -c "${sql}"`).toString().trim();
+const psql = psqlQuery;
 
 const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3217' }, stdio: 'ignore' });
 await waitForServer(BASE);
@@ -229,7 +230,7 @@ try {
 } finally {
   if (pid.value) {
     try {
-      execSync(`${PSQL} -c "DELETE FROM file_uploads WHERE project_id=${pid.value}; DELETE FROM payments WHERE project_id=${pid.value}; DELETE FROM payment_requests WHERE invoice_id IN (SELECT i.id FROM invoices i JOIN contracts c ON c.id=i.contract_id WHERE c.project_id=${pid.value}); DELETE FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id=${pid.value}); DELETE FROM contracts WHERE project_id=${pid.value}; DELETE FROM materials WHERE project_id=${pid.value}; DELETE FROM shop_drawings WHERE project_id=${pid.value}; DELETE FROM construction_schedule_items WHERE project_id=${pid.value}; DELETE FROM zones WHERE project_id=${pid.value}; DELETE FROM work_items WHERE project_id=${pid.value}; DELETE FROM work_item_productivity WHERE project_id=${pid.value}; DELETE FROM projects WHERE id=${pid.value};"`);
+      psql(`DELETE FROM file_uploads WHERE project_id=${pid.value}; DELETE FROM payments WHERE project_id=${pid.value}; DELETE FROM payment_requests WHERE invoice_id IN (SELECT i.id FROM invoices i JOIN contracts c ON c.id=i.contract_id WHERE c.project_id=${pid.value}); DELETE FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id=${pid.value}); DELETE FROM contracts WHERE project_id=${pid.value}; DELETE FROM materials WHERE project_id=${pid.value}; DELETE FROM shop_drawings WHERE project_id=${pid.value}; DELETE FROM construction_schedule_items WHERE project_id=${pid.value}; DELETE FROM zones WHERE project_id=${pid.value}; DELETE FROM work_items WHERE project_id=${pid.value}; DELETE FROM work_item_productivity WHERE project_id=${pid.value}; DELETE FROM projects WHERE id=${pid.value};`);
     } catch (e) { console.log('cleanup warning:', e.message.slice(0, 120)); }
   }
   srv.kill('SIGTERM');

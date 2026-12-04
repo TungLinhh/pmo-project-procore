@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // STEP0-02: staged-only upload (no project_code) + work_breakdown reference stub.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/step0-02-stage-only.mjs
 import { waitForServer } from './lib.mjs';

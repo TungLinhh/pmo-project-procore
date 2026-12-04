@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Thông báo có bị gửi chéo khách hàng không?
 //
 // `user_ids` / `notify_to_user_ids` đi thẳng từ body của client, còn `tenantId` lấy

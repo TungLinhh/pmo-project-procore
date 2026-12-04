@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P4-2: deploy surface is correct (no docker daemon here — static + unit checks).
 // 1. entrypoint bash syntax ok; runs init-db before exec; no *** password bug.
 // 2. Dockerfile: node-based HEALTHCHECK (no wget), entrypoint copied, frontend built.

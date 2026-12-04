@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Project-level file authorization regression.
 // A same-tenant user who is not a project member must receive 404 for every
 // project-scoped file route. This test fails on the old tenant-only handlers.

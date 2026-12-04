@@ -1,6 +1,7 @@
 // T36 — OTD six completed months. Chạy dưới harness:
 //   node scripts/with-test-db.mjs --task T36 -- node tests/e2e/remediation-T36.mjs
 import assert from 'node:assert/strict';
+import { assertLocalized } from './support/localized-source.mjs';
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -35,7 +36,8 @@ await check('Jan cross-year: 6 completed months đúng', () => {
 await check('breadcrumb Progress + null-pct lý do + tháng locale', () => {
   assert.ok(ui.includes('otd-breadcrumb'), 'thiếu breadcrumb');
   assert.ok(ui.includes('/hq/progress'), 'breadcrumb phải về Progress');
-  assert.ok(ui.includes('On-time performance') && ui.includes('Hiệu suất đúng hạn'), 'thiếu nhãn đúng hạn song ngữ');
+  assertLocalized(ui, 'otd.breadcrumb_otd');
+  assertLocalized(ui, 'otd.subtitle');
   assert.ok(ui.includes('otd-no-data'), 'pct null phải hiện lý do');
   assert.ok(!/\.toLocaleDateString\('vi-VN'/.test(ui), 'tháng cứng vi-VN');
   assert.ok(ui.includes('otd-window') && ui.includes('window_end_exclusive'), 'thiếu window hiện rõ');
@@ -45,19 +47,24 @@ const owner = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const pid = (await owner.query('SELECT id FROM projects WHERE code = $1', [`TEST-NONCE-${process.env.TEST_NONCE}`])).rows[0]?.id;
 assert.ok(pid, 'thiếu marker project');
 const zone = (await owner.query('INSERT INTO zones (project_id, code, name_en) VALUES ($1,$2,$3) RETURNING id', [pid, `T36-${process.env.TEST_NONCE.slice(0, 6)}`, 'T36 zone'])).rows[0].id;
-// Fixture: Apr–Sep mỗi tháng 2 hạng mục (1 đúng hạn, 1 trễ) + Oct 3 hạng mục tương lai/hiện tại (ngoài cửa sổ).
-const rows = [];
-for (let m = 3; m <= 8; m++) {
-  const mm = String(m + 1).padStart(2, '0');
-  rows.push([`2026-${mm}-05`, `2026-${mm}-04`, 'DONE']); // on-time
-  rows.push([`2026-${mm}-05`, `2026-${mm}-10`, 'DONE']); // late
-}
-rows.push(['2026-10-05', null, 'IN_PROGRESS'], ['2026-11-05', null, 'IN_PROGRESS'], ['2026-12-05', null, 'IN_PROGRESS']);
+// Six completed calendar months, two items each (one on time, one late),
+// plus three items in the current/future months outside the window.
+const monthEndExclusive = (await owner.query("SELECT date_trunc('month', CURRENT_DATE)::date::text AS d")).rows[0].d;
+const calendarMonth = (offset) => {
+  const [year, month] = monthEndExclusive.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 10);
+};
+const expectedMonths = Array.from({ length: 6 }, (_, i) => calendarMonth(i - 6));
+const rows = expectedMonths.flatMap((month) => [
+  [month.slice(0, 7) + '-05', month.slice(0, 7) + '-04', 'DONE'],
+  [month.slice(0, 7) + '-05', month.slice(0, 7) + '-10', 'DONE'],
+]);
+for (let i = 0; i < 3; i++) rows.push([calendarMonth(i).slice(0, 7) + '-05', null, 'IN_PROGRESS']);
 for (const [i, [plan, actual, status]] of rows.entries()) {
   await owner.query(
     `INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, level_roman, level_arabic, sublevel, ordinal, name_vi, plan_start_date, plan_end_date, actual_end_date, progress_pct, status)
      VALUES ($1,$2,'T36','I',1,0,$3,$4,$5,$6::date,$7::date,$8,$9)`,
-    [pid, zone, 300 + i, `T36-${i}`, `2026-${String(Number(String(plan).slice(5, 7)) - 1 || 12).padStart(2, '0')}-01`, plan, actual, actual ? 1 : 0.2, status],
+    [pid, zone, 300 + i, `T36-${i}`, plan.slice(0, 7) + '-01', plan, actual, actual ? 1 : 0.2, status],
   );
 }
 const login = async (email) => (await (await fetch(`${BASE}/api/auth/login`, {
@@ -65,13 +72,13 @@ const login = async (email) => (await (await fetch(`${BASE}/api/auth/login`, {
 })).json()).token;
 const pm = await login('pm@hbg.com');
 
-await check('trend đúng 6 tháng Apr–Sep, counts khớp SQL oracle', async () => {
+await check('trend đúng 6 tháng hoàn tất, counts khớp SQL oracle', async () => {
   const body = await (await fetch(`${BASE}/api/projects/${pid}/otd`, { headers: { Authorization: `Bearer ${pm}` } })).json();
-  assert.equal(body.window_start, '2026-04-01', `window_start sai: ${body.window_start}`);
-  assert.equal(body.window_end_exclusive, '2026-10-01', `window_end sai: ${body.window_end_exclusive}`);
+  assert.equal(body.window_start, expectedMonths[0], `window_start sai: ${body.window_start}`);
+  assert.equal(body.window_end_exclusive, monthEndExclusive, `window_end sai: ${body.window_end_exclusive}`);
   const months = body.trend.map((r) => r.month);
-  assert.deepEqual(months, ['2026-04-01', '2026-05-01', '2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01'], `trend sai: ${months}`);
-  assert.ok(!months.some((m) => m.startsWith('2026-10') || m.startsWith('2026-11') || m.startsWith('2026-12')), 'lọt tháng hiện tại/tương lai');
+  assert.deepEqual(months, expectedMonths, `trend sai: ${months}`);
+  assert.ok(months.every((m) => m < monthEndExclusive), 'lọt tháng hiện tại/tương lai');
   for (const row of body.trend) {
     const oracle = (await owner.query(
       `SELECT count(*)::int n, SUM(CASE WHEN actual_end_date <= plan_end_date THEN 1 ELSE 0 END)::int o

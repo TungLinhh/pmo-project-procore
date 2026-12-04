@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // E2E test L1-L5 (no process.exit) — env-driven (BASE_URL, PGHOST/PGPORT/…/PSQL_BIN)
 import { psqlQuery, apiBase } from '../tools/env.mjs';
 
@@ -27,10 +28,13 @@ if (!T) { console.log('NO TOKEN'); process.exit(1); }
 ok('login', 'admin@hbg.com');
 
 console.log('\n=== L1-L5 Shop Approval ===');
+// Throwaway project — không bao giờ dùng dự án thật hay dự án id=1.
+const pj = await api(T, '/api/projects', { method: 'POST', body: JSON.stringify({ code: `SHOP-APPROVAL-${Date.now()}` }) });
+if (!pj.data?.id) { ng('setup throwaway project', JSON.stringify(pj.data)); process.exit(1); }
+const projectId = pj.data.id;
+const zoneId = parseInt(exec(`INSERT INTO zones (project_id, code, name_vi) VALUES (${projectId}, 'E2E-Z', 'Khu E2E') RETURNING id`));
+ok('setup throwaway project', `id=${projectId} zone=${zoneId}`);
 try {
-  const projectId = 1; // project 1 có zones
-  const zoneId = parseInt(exec(`SELECT id FROM zones WHERE project_id = ${projectId} LIMIT 1`));
-  console.log('zoneId:', zoneId);
 
   const createSd = await api(T, `/api/shop-drawings`, { method: 'POST', body: JSON.stringify({
     project_id: projectId, zone_id: zoneId, drawing_code: `TEST-L5-${Date.now()}`, name_vi: 'Test L5'
@@ -62,7 +66,7 @@ try {
 }
 
 console.log('\n=== TVGS Escalation ===');
-try {  const projectId = 1;
+try {
   const yesterday = new Date(Date.now() - 86400000 * 5).toISOString().slice(0, 10);
 
   const msCreate = await api(T, `/api/material-submittals`, { method: 'POST', body: JSON.stringify({
@@ -93,11 +97,15 @@ try {  const projectId = 1;
 
 console.log(`\n=== Results: ${pass}/${pass + fail} PASS ===`);
 
-// Cleanup: throwaways live on real project 1 — remove by code pattern.
+// Cleanup: mọi dòng test + dự án throwaway do bài này tạo.
 try {
-  exec(`DELETE FROM notifications WHERE resource_type = 'material_submittal' AND resource_id IN (SELECT id FROM material_submittals WHERE submittal_code LIKE 'TEST-ESC-%');`);
-  exec(`DELETE FROM shop_drawings WHERE drawing_code LIKE 'TEST-L5-%';`);
-  exec(`DELETE FROM material_submittals WHERE submittal_code LIKE 'TEST-ESC-%';`);
-  console.log('cleanup: TEST-L5/TEST-ESC rows + escalation spam removed');
+  exec(`DELETE FROM notifications WHERE resource_type = 'material_submittal' AND resource_id IN (SELECT id FROM material_submittals WHERE project_id = ${projectId});`);
+  exec(`DELETE FROM shop_drawings WHERE project_id = ${projectId};`);
+  exec(`DELETE FROM material_submittals WHERE project_id = ${projectId};`);
+  exec(`DELETE FROM project_members WHERE project_id = ${projectId};`);
+  exec(`DELETE FROM zones WHERE project_id = ${projectId};`);
+  exec(`DELETE FROM audit_log WHERE resource_type = 'projects' AND resource_id = ${projectId};`);
+  exec(`DELETE FROM projects WHERE id = ${projectId};`);
+  console.log(`cleanup: project ${projectId} + rows removed`);
 } catch (e) { console.log('cleanup failed:', e.message.slice(0, 100)); }
 process.exit(fail === 0 ? 0 : 1);

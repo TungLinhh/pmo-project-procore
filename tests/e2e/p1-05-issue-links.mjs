@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-05: bell/center/progress deep-links land on the real detail route + detail loads.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-05-issue-links.mjs
 import { waitForServer } from './lib.mjs';

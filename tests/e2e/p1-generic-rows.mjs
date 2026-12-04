@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-6: generic_sheets readable — GET /api/uploads/:id/rows returns committed
 // generic rows; domain types answer 404 with a pointer. Real PG + server.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-generic-rows.mjs

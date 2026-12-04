@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Cross-tenant guard (Phase A+B verification): RLS + API 404s + plan gates.
 // - HBG admin ⇄ PILOT tenant are mutually invisible (404, no leak).
 // - PILOT (plan=small) lacks ar-read/chains/bulk-import/audit-export/portfolio;

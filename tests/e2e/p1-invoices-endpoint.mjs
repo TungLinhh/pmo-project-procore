@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-1: GET /api/contracts/:id/invoices exists (Payment tab loads invoices per
 // contract; used to 404 → invoices silently empty). Real PG + server.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-invoices-endpoint.mjs

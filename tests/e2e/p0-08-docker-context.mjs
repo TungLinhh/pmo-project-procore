@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P0-08: Docker build context — entrypoint not ignored, backend lockfile valid,
 // Dockerfile COPY sources exist. (No docker daemon here; the real `npm ci`
 // from backend/package*.json was validated manually during the fix.)

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // ERP round-trip e2e (Wave 3 C2): ledger export golden, vendor import
 // suggestions (suggest-only), confirm write, profiles CRUD (no secret leak),
 // mocked SFTP push + log. Self-cleaning (scratch vendor/profile/logs removed).
@@ -25,8 +26,9 @@ try {
 
   const { getDb } = await import('../../backend/src/db/index.js');
   const db = getDb();
-  const hbg = await db.prepare(`SELECT id FROM projects WHERE code = 'BTE-WP4-HBC'`).getAsync();
+  const hbg = await db.prepare(`SELECT id FROM projects WHERE code = 'TEST-PROJECT'`).getAsync();
   const pilot = await db.prepare(`SELECT id FROM projects WHERE code = 'PILOT-001'`).getAsync();
+  await db.prepare("INSERT INTO project_members(project_id,user_id) SELECT ?,id FROM users WHERE email='accounting@hbg.com' ON CONFLICT DO NOTHING").runAsync(hbg.id);
 
   // 1. Export golden: byte-stable header, BOM (raw bytes — fetch text() strips it), real rows.
   const exp = await fetch(BASE + `/api/export/ap-ledger.csv?project_id=${hbg.id}`, { headers: H(acctT) });
@@ -35,7 +37,8 @@ try {
   const lines = buf.toString('utf8').replace(/^\ufeff/, '').split('\n');
   const { AP_LEDGER_COLS } = await import('../../backend/src/routes/export.js');
   ok(exp.status === 200 && lines[0] === AP_LEDGER_COLS.join(','), `golden header (${lines[0].split(',').length} cols)`);
-  ok(lines.length > 2 && lines[1].includes('BTE'), `real ledger rows (got ${lines.length - 1})`);
+  const contract = await db.prepare('SELECT contract_no FROM contracts WHERE project_id=? ORDER BY id LIMIT 1').getAsync(hbg.id);
+  ok(lines.length > 2 && !!contract?.contract_no && lines.slice(1).some(line => line.includes(contract.contract_no)), `synthetic ledger rows match the project contract (got ${lines.length - 1})`);
   // 2. Gates: small 403, cross-tenant 404, missing param 400, anon 401.
   const g1 = await fetch(BASE + `/api/export/ap-ledger.csv?project_id=${pilot.id}`, { headers: H(pilotT) }).then(r => r.status);
   ok(g1 === 403, `small export → 403 (got ${g1})`);

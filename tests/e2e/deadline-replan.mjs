@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Deadline replan e2e: CEO/PM/PMO change projects.end_date → AI proposes
 // CPM timeline (scenario DRAFT + ai_drafts schedule_replan) → CEO/Admin
 // approves (apply) → rollback restores.

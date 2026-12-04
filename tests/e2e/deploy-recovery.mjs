@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Khôi phục sau sự cố — những lỗi mà bài kiểm tĩnh không bắt được.
 //
 // Vì sao cần bài riêng: đợt 18 triển khai thật, đợt 19 sửa 4 bài "Docker". Cả hai đều

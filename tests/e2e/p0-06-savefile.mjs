@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P0-06: saveFile shape — daily photos + /api/upload store real storage keys (no NULL).
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p0-06-savefile.mjs
 import { waitForServer } from './lib.mjs';
@@ -49,7 +50,7 @@ try {
   const xlsxBuf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
   const fd2 = new FormData();
   fd2.append('file', new Blob([xlsxBuf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'tien-do-p0-06.xlsx');
-  fd2.append('project_code', 'BTE-WP4-HBC');
+  fd2.append('project_code', 'TEST-PROJECT');
   const up2 = await fetch(`${BASE}/api/upload`, { method: 'POST', headers: { Authorization: AUTH }, body: fd2 }).then(r => r.json());
   ok(up2.upload_id && up2.result && typeof up2.total_rows === 'number',
     `upload returns upload_id + result + counts (got upload_id=${up2.upload_id} total=${up2.total_rows})`);

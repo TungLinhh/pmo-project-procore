@@ -1,10 +1,8 @@
-// T04 — khóa runner và demo HTTP/SQL. Chạy dưới harness:
+// T04 — khóa runner và kiểm target HTTP/SQL. Chạy dưới harness:
 //   node scripts/with-test-db.mjs --task T04 -- node tests/e2e/remediation-T04.mjs
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 let pass = 0, fail = 0;
 const check = async (name, fn) => {
@@ -70,61 +68,41 @@ await check('runner dry-run child envs coherent', async () => {
       assert.notEqual(u.port, '3000', `${t.file}: BASE_URL không 3000`);
     }
     const db = t.env.PGDATABASE || (t.env.DATABASE_URL ? new URL(t.env.DATABASE_URL).pathname.slice(1) : '');
-    if (db) assert.match(db, /^pmo_test_/, `${t.file}: DB scratch, got ${db}`);
+    if (db) assert.equal(db, new URL(process.env.DATABASE_URL).pathname.slice(1), `${t.file}: child must use the attested scratch database, got ${db}`);
   }
 });
 
-// 4. demo-guided external: HTTP trỏ DB khác (không có marker) bị reject trước POST.
-await check('demo-guided rejects HTTP pointing at another DB', async () => {
-  const stubPort = 34911;
-  const stub = spawn(process.execPath, ['-e', `
-    import('node:http').then(({default:http})=>{http.createServer((q,r)=>{r.setHeader('Content-Type','application/json');
-      if(q.url==='/api/auth/login'){r.end(JSON.stringify({token:'stub'}));return;}
-      if(q.url==='/api/projects'){r.end('[]');return;}
-      r.end('{}');}).listen(${stubPort},'127.0.0.1',()=>console.log('UP'));});
-    setTimeout(()=>process.exit(0),120000);`], { stdio: ['ignore', 'pipe', 'pipe'] });
-  const work = join(tmpdir(), `t04-guided-${process.pid}`);
+// 4. Supported harness target: SQL and HTTP must expose the same nonce marker.
+await check('owned harness SQL and HTTP share the attested nonce', async () => {
+  const { default: pg } = await import('pg');
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   try {
-    await new Promise((resolve, reject) => {
-      const t = setTimeout(() => reject(new Error('stub không lên')), 10000);
-      stub.stdout.on('data', (d) => { if (String(d).includes('UP')) { clearTimeout(t); resolve(); } });
+    const code = `TEST-NONCE-${process.env.TEST_NONCE}`;
+    const sql = (await pool.query('SELECT code,current_database() AS db FROM projects WHERE code=$1', [code])).rows[0];
+    assert.ok(sql, 'SQL marker must exist in the owned database');
+    assert.equal(sql.db, new URL(process.env.DATABASE_URL).pathname.slice(1));
+    const login = await fetch(`${process.env.BASE_URL}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }),
     });
-    mkdirSync(join(work, '.demo'), { recursive: true });
-    writeFileSync(join(work, '.demo', 'runtime.json'), JSON.stringify({ DATABASE_URL: process.env.DATABASE_URL }));
-    // Gieo DEMO-GUIDED vào scratch (chân SQL đủ) để buộc attestation phải kiểm
-    // CHÂN HTTP: stub trả projects rỗng → marker lệch → reject "HTTP trỏ DB khác".
-    const { default: pg } = await import('pg');
-    const setup = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-    const ten = (await setup.query("SELECT id FROM tenants WHERE code='hbg'")).rows[0];
-    await setup.query("INSERT INTO projects (tenant_id, code, name_vi, name_en) VALUES ($1,'DEMO-GUIDED','T04 probe','T04 probe') ON CONFLICT DO NOTHING", [ten.id]);
-    await setup.end();
-    const t0 = Date.now();
-    const guidedAbs = join(process.cwd(), 'tests/e2e/demo-guided.mjs');
-    const r = run(process.execPath, [guidedAbs], {
-      DEMO_GUIDED_EXTERNAL: '1', BASE_URL: `http://127.0.0.1:${stubPort}`,
-    }, { cwd: work, timeout: 120000 });
-    const cleaner = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-    await cleaner.query("DELETE FROM projects WHERE code='DEMO-GUIDED' AND name_vi='T04 probe'").catch(() => {});
-    await cleaner.end();
-    assert.notEqual(r.status, 0, 'phải fail khi HTTP không cùng DB');
-    assert.match(r.out, /HTTP trỏ DB khác/, `phải nêu đúng chân HTTP: ${r.out.slice(-600)}`);
-    assert.ok(Date.now() - t0 < 90000, 'reject trước luồng browser nặng');
-  } finally {
-    stub.kill('SIGTERM');
-    rmSync(work, { recursive: true, force: true });
-  }
+    assert.equal(login.status, 200);
+    const { token } = await login.json();
+    const response = await fetch(`${process.env.BASE_URL}/api/projects`, { headers: { Authorization: `Bearer ${token}` } });
+    assert.equal(response.status, 200);
+    const projects = await response.json();
+    assert.equal(projects.find((project) => project.code === code)?.code, sql.code, 'HTTP must expose the same SQL nonce marker');
+  } finally { await pool.end(); }
 });
 
-// 5. demo-guided từ chối DATABASE_URL pmo trước khi ghi.
-await check('demo-guided refuses DATABASE_URL pmo before writes', async () => {
+// 5. The supported workflow runner must reject an operational URL before seeding.
+await check('workflow runner refuses DATABASE_URL pmo before writes', async () => {
   const t0 = Date.now();
-  const guidedAbs = join(process.cwd(), 'tests/e2e/demo-guided.mjs');
-  const r = run(process.execPath, [guidedAbs], {
+  const r = run(process.execPath, ['scripts/verify-business-workflows.mjs', '--suites=zzz-no-such-test-t04'], {
     DATABASE_URL: 'postgresql://pmo_user:x@127.0.0.1:5433/pmo',
   }, { timeout: 60000 });
-  assert.notEqual(r.status, 0, 'phải fail');
-  assert.match(r.out, /refus|từ chối|operational/i, `phải nêu lý do: ${r.out.slice(-400)}`);
-  assert.ok(Date.now() - t0 < 60000, 'từ chối trước scratch/writes');
+  assert.notEqual(r.status, 0, 'must refuse the operational target');
+  assert.match(r.out, /refus|từ chối|operational|FORBIDDEN_DB/i, `must name target refusal: ${r.out.slice(-400)}`);
+  assert.ok(Date.now() - t0 < 60000, 'refuse before seeding or starting tests');
 });
 
 console.log(pass && !fail ? '\nALL PASS' : `\n${fail} FAILURE(S)`);

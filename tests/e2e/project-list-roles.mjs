@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Project list visibility follows SRS Mục 6: each role sees assigned
 // projects; admin/CEO have tenant-wide scope. Cross-tenant rows never leak.
 import { spawn } from 'node:child_process';

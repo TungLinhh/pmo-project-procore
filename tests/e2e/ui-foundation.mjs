@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { scratch } from './support/scratch.mjs';
+import { seedTestAccounts } from '../tools/fixture-data.mjs';
 
 const serverPort = 3492;
 const s = await scratch({ prefix: 'ui_foundation', port: serverPort });
@@ -10,6 +11,7 @@ let result;
 let browser;
 
 try {
+  await seedTestAccounts(s.db);
   await s.start({ AI_MODEL_OFF: '1', AI_JOB_WORKER_DISABLED: '1' });
   const loginResponse = await fetch(`${base}/api/auth/login`, {
     method: 'POST',

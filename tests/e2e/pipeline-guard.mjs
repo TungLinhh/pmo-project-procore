@@ -1,3 +1,5 @@
+import '../tools/require-test-target.mjs';
+import { databaseEnv } from '../tools/database-env.mjs';
 // PIPELINE GUARD: full upload→commit→pillar→approve→pay→sync on a SCRATCH DB.
 // Covers the linkage CI otherwise misses (wizard API → ingestors → pillars).
 // Synthetic workbooks only (shapes copied from step1-01/02 + daily-wizard) —
@@ -22,14 +24,14 @@ const ADMIN_PG = {
 const DBNAME = process.env.PIPELINE_DBNAME || 'pmo_pipeline';
 const FRESH_URL = `postgresql://${PG.user}:${PG.password}@${PG.host}:${PG.port}/${DBNAME}`;
 const PORT = Number(process.env.PIPELINE_PORT || 3244);
-const BASE = process.env.BASE_URL || `http://127.0.0.1:${PORT}`;
+const BASE = `http://127.0.0.1:${PORT}`;
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const sh = (cmd, env = {}) => execSync(cmd, { encoding: 'utf8', cwd: ROOT, env: { ...process.env, ...env }, timeout: 180000 });
 
 // --- scratch DB ---
 execSync(`${process.env.PSQL_BIN || 'psql'} -h ${ADMIN_PG.host} -p ${ADMIN_PG.port} -U ${ADMIN_PG.user} -d postgres -c "DROP DATABASE IF EXISTS ${DBNAME};"`, { encoding: 'utf8' });
 execSync(`psql -h ${ADMIN_PG.host} -p ${ADMIN_PG.port} -U ${ADMIN_PG.user} -d postgres -c "CREATE DATABASE ${DBNAME} OWNER ${PG.user};"`, { encoding: 'utf8' });
-sh('node backend/src/db/init.js', { DATABASE_URL: FRESH_URL });
+sh('node backend/src/db/init.js', databaseEnv(DBNAME));
 ok(true, 'scratch DB init ok');
 
 // Cấp quyền cho **app role** trên database sạt.
@@ -56,7 +58,7 @@ ok(true, 'scratch DB init ok');
   ok(true, `app role ${appUser} được cấp quyền trên ${DBNAME}`);
 }
 
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: FRESH_URL, PORT: String(PORT), LOGIN_RATE_MAX: '1000' }, stdio: 'ignore', cwd: ROOT });
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...databaseEnv(DBNAME), PORT: String(PORT), LOGIN_RATE_MAX: '1000' }, stdio: 'ignore', cwd: ROOT });
 await waitForServer(BASE);
 
 const qp = (db, sql) => execSync(`PGPASSWORD=${PG.password} ${process.env.PSQL_BIN || 'psql'} -h ${PG.host} -p ${PG.port} -U ${PG.user} -d ${db} -t -A -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim().split('\n')[0];
@@ -145,9 +147,10 @@ try {
 
   // 4. pillars reflect committed rows
   const dash = await get('/api/dashboard');
-  ok(Number(dash.projects_active) === 2, `dashboard counts scratch projects (got ${dash?.projects_active})`);
-  const otd = await get(`/api/projects/${PID}/otd`);
-  ok(typeof otd.otd_pct === 'number', `OTD computed (got ${otd?.otd_pct})`);
+  const activeProjects = Number(qp(DBNAME, "SELECT count(*) FROM projects WHERE status='ACTIVE'"));
+  ok(activeProjects === 1 && Number(dash.projects_active) === activeProjects, `dashboard counts exactly the project created on a clean install (got ${dash?.projects_active}, DB=${activeProjects})`);
+  const otd = await get(`/api/projects/${PID}/otd?from=2024-01-01&to=2024-12-31`);
+  ok(otd.total === 2 && otd.otd_pct === 50, `OTD for the fixture window is 50% of 2 rows (got ${otd?.otd_pct}/${otd.total})`);
 
   // 5. payment chain on scratch data
   const ct = await post(`/api/projects/${PID}/contracts`, { contract_no: 'PIPE-CT-1', total_value: 1000000 });

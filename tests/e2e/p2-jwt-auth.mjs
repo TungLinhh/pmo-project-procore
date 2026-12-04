@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P2-10: JWT sessions — access JWT shape, tamper rejection, refresh rotation
 // (single-use), logout kill, logout-all kill, short-TTL expiry. Real PG + server.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p2-jwt-auth.mjs

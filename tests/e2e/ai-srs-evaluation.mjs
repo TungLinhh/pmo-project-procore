@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // SRS AI evaluation: call the real /api/ai/ask path and score the answer
 // contract. It never changes business data. A missing provider or corpus is a
 // BLOCKED result, not a fabricated PASS.
@@ -93,6 +94,12 @@ for (const item of questions) {
     const refuses = /không đủ dữ liệu|chưa có dữ liệu/i.test(text);
     verdict = refuses ? 'BLOCKED' : 'FAIL';
     reason = refuses ? 'no accessible project corpus; refusal is correct but usefulness is not proven' : 'answer has no source citation';
+  } else if (!mock && answer.body?.answer_source !== 'model') {
+    verdict = 'BLOCKED'; reason = 'workflow usefulness has not been verified with a model response; deterministic fallback is not real AI acceptance';
+  } else if (!(answer.body?.structured_answer?.narratives?.length > 0)) {
+    verdict = 'FAIL'; reason = 'workflow answer has no record-level business evidence';
+  } else if (!answer.body.structured_answer.narratives.some(note => ({ceo_portfolio:['schedule_item','issue'],pm_gate:['schedule_item'],pmo_rollup:['schedule_item'],site_today:['issue','material'],procurement_material:['material_submittal'],technical_drawing:['shop_drawing'],accounting_payment:['payment_request']}[item.key] || []).includes(note.source_id.split(':')[0]) && citations.some(c => `${c.resource_type}:${c.resource_id}` === note.source_id))) {
+    verdict = 'FAIL'; reason = 'answer lacks a cited workflow record relevant to this role and question';
   } else if (item.expect && !item.expect.every((term) => hasExpectedTerm(text, term))) {
     verdict = 'FAIL';
     reason = `answer did not preserve expected business routing terms: ${item.expect.join(', ')}`;
@@ -101,9 +108,9 @@ for (const item of questions) {
     key: item.key, role: item.role, department: item.department, project_id: effectiveProjectId, status: verdict,
     http_status: answer.status, latency_ms: answer.latency_ms, provider: answer.body?.provider || null,
     model: answer.body?.model || null, route_status: answer.body?.route_status || null,
-    fallback: !!answer.body?.fallback, answer_source: answer.body?.answer_source || 'model',
+    fallback: !!answer.body?.fallback, fallback_reason: answer.body?.fallback_reason, validation_errors: answer.body?.validation_errors, attempts: answer.body?.attempts, answer_source: answer.body?.answer_source || 'model',
     cited_by_model: answer.body?.cited_by_model ?? null, citation_count: citations.length, reason,
-    answer_excerpt: text.slice(0, 500),
+    answer_excerpt: text.slice(0, 500), answer: text, structured_answer: answer.body?.structured_answer, citations,
   });
 }
 

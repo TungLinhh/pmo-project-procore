@@ -34,7 +34,12 @@ check('tải trang chỉ GET; ghi sau xác nhận tường minh', () => {
 });
 
 check('degraded có lý do riêng; 503 hiện guidance server', () => {
-  assert.ok(sys.includes('Degraded but serving') && sys.includes('Suy giảm nhưng vẫn phục vụ'), 'thiếu degraded riêng');
+  assert.match(sys, /degraded\s*\?\s*t\('settings\.system_degraded'\)/, 'degraded phải có nhãn riêng từ i18n');
+  for (const locale of ['vi', 'en']) {
+    const messages = readFileSync(join(ROOT, `frontend/src/i18n/${locale}.js`), 'utf8');
+    assert.match(messages, /['"]settings\.system_degraded['"]\s*:\s*['"][^'"]+['"]/, `${locale} thiếu nhãn degraded`);
+    assert.match(messages, /['"]settings\.system_degraded_desc['"]\s*:\s*['"][^'"]+['"]/, `${locale} thiếu lý do degraded`);
+  }
   assert.ok(sys.includes('latency_ms'), 'degraded phải nêu latency');
   assert.ok(sys.includes('data.guidance || data.db?.error'), 'phải hiện guidance server khi 503');
   assert.ok(sys.includes('opsui.request_id'), 'phải hiện mã yêu cầu');

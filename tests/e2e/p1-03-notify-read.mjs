@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-03: notification read-state contract — read_at + ?unread_only=1 end to end.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-03-notify-read.mjs
 import { waitForServer } from './lib.mjs';

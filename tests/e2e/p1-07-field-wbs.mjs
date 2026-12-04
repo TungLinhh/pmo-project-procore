@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-07: /field/wbs no longer crashes — component's data sources load end to end.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-07-field-wbs.mjs
 import { waitForServer } from './lib.mjs';

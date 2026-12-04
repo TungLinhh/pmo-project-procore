@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { scratch } from './support/scratch.mjs';
 
-const s = await scratch({ port: 3493, prefix: 'field_readonly' });
+const s = await scratch({ port: 3493, prefix: 'field_readonly', fixture: true });
 const base = 'http://127.0.0.1:3493';
 let browser;
 let report = { status: 'FAIL', writeAttempts: 0, apiFailures: 0 };

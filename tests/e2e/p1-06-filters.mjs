@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-06: list filters honored; business-processes list works; Approval queues hit real endpoints.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-06-filters.mjs
 import { waitForServer } from './lib.mjs';

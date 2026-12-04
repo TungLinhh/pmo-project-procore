@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // MFA TOTP E2E (SRS: cá nhân + MFA trước production).
 // Chạy trên admin@hbg.com, finally TẮT MFA để trả nguyên trạng.
 // Env-driven. Lưu ý loginLimiter 10 req/phút — test chỉ dùng 5 lượt login.

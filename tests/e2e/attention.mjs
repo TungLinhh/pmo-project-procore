@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Jobs attention E2E ("Cần xử lý"): gom quá hạn 4 trụ cột theo project.
 // Env-driven, tự dọn rác.
 import { psqlQuery, apiBase } from '../tools/env.mjs';
@@ -36,7 +37,7 @@ try {
   const ZID = zone.data?.id || Number(exec(`SELECT id FROM zones WHERE project_id = ${PID} AND code = 'Z1'`) || 0);
   // 1 schedule quá hạn + 1 shop chờ duyệt quá 3 ngày.
   exec(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, ordinal, name_vi, progress_pct, status, plan_start_date, plan_end_date) VALUES (${PID}, ${ZID}, 'seed', 1, 'Viec tre', 0.2, 'IN_PROGRESS', '2026-01-01', '2026-01-10')`);
-  exec(`INSERT INTO shop_drawings (project_id, zone_id, source_sheet, drawing_code, name_vi, planned_submit_date, actual_submit_date) VALUES (${PID}, ${ZID}, 'seed', 'ATTN-001', 'Ban ve tre', '2026-01-01', '2026-01-02')`);
+  exec(`INSERT INTO shop_drawings (project_id, zone_id, source_sheet, drawing_code, name_vi, planned_submit_date, actual_submit_date, status) VALUES (${PID}, ${ZID}, 'seed', 'ATTN-001', 'Ban ve tre', CURRENT_DATE-10, CURRENT_DATE-9, 'SUBMITTED')`);
 
   const bad = await api(T, '/api/jobs/attention');
   (bad.status === 400 ? ok : ng)('missing project_id → 400', `status=${bad.status}`);

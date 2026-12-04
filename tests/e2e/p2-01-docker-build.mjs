@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P2-01: Dockerfile structure is shippable (hermetic — no daemon, no /tmp).
 // Full container boot is verified on the deploy host (coolify) + p4-docker-verify.
 // Checks: multi-stage (frontend build → runtime), lockfile install, all COPYs,

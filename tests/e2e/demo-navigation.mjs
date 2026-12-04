@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';import{chromium}from'playwright';import{
 const base=process.env.BASE_URL;assert(base&&['127.0.0.1','localhost'].includes(new URL(base).hostname));const result={step:2,checks:[]};mkdirSync('artifacts/demo',{recursive:true});const b=await chromium.launch();
 const api=async(path,token)=>{const r=await fetch(base+path,{headers:{Authorization:`Bearer ${token}`}});return{status:r.status,body:await r.json().catch(()=>null),total:Number(r.headers.get('x-total-count'))};};
 try{const c=await b.newContext({viewport:{width:1440,height:900}});const j=await(await c.request.post(base+'/api/auth/login',{data:{email:'admin@hbg.com',password:'admin123'}})).json();await c.addInitScript(j=>{localStorage.setItem('pmo_token',j.token);localStorage.setItem('pmo_user',JSON.stringify(j.user));localStorage.setItem('pmo_lang','en');},j);const p=await c.newPage();
-const projs=await(await fetch(base+'/api/projects',{headers:{Authorization:`Bearer ${j.token}`}})).json();const pid=(Array.isArray(projs)?projs:[]).find(x=>/^TEST-NONCE-/.test(x.code))?.id??projs[0]?.id;assert(pid,'no visible project for badge totals');
+const projs=await(await fetch(base+'/api/projects',{headers:{Authorization:`Bearer ${j.token}`}})).json();const pid=Number(process.env.NAV_PROJECT_ID)||(Array.isArray(projs)?projs:[]).find(x=>x.code==='TEST-PROJECT')?.id||projs[0]?.id;assert(pid,'no visible project for badge totals');
 // T55/TEST01: exact 2 business badges + independent totals + icon + 99+ tooltip.
 // `.every` trên mảng rỗng luôn xanh — phải assert số lượng chính xác trước.
 const att=await api(`/api/jobs/attention?project_id=${pid}`,j.token);assert.equal(att.status,200);

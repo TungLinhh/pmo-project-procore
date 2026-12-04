@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // ERP push is project-scoped (P0-2).
 // /api/jobs/erp-push has no /projects/:id segment, so permissionMiddleware
 // resolved projectId=null and canAccess() returned true for any role holding
@@ -36,8 +37,10 @@ try {
   // Positive control: the accounting user keeps access to their own project.
   // The stub URL is dead on purpose, so the request must get past the access
   // check and fail at the transport layer — never 404.
-  const own = await api('/api/jobs/erp-push', { method: 'POST', ...J(accounting, { profile_id: profileId, project_id: 1 }) });
-  ok(own.status !== 404, `assigned project is not blocked by the access check (got ${own.status})`);
+  const ownProject = Number(psql("SELECT id FROM projects WHERE code='TEST-PROJECT'"));
+  psql(`INSERT INTO project_members(project_id,user_id) SELECT ${ownProject},id FROM users WHERE email='accounting@hbg.com' ON CONFLICT DO NOTHING`);
+  const own = await api('/api/jobs/erp-push', { method: 'POST', ...J(accounting, { profile_id: profileId, project_id: ownProject }) });
+  ok(own.status === 503, `assigned project reaches the unconfigured test connector (got ${own.status})`);
 
   // Negative: a project they are not a member of is a 404, and nothing is sent.
   const before = psql(`SELECT count(*) FROM erp_push_log WHERE profile_id = ${profileId}`);

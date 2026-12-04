@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // T60 — Registry hợp đồng API/button/link: mọi action chính × 4 vai × 2 tenant.
 // Chạy dưới harness (cần BASE_URL/TEST_NONCE/DATABASE_URL):
 //   node scripts/with-test-db.mjs --task T60 -- node tests/e2e/remediation-route-actions.mjs

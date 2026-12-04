@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Dashboard pillar fallback: khi chỉ số đầu null nhưng dữ liệu phụ có thật,
 // thẻ phải trình chiếu số thật (tiền đã chi, đường cong) + viz + deep link,
 // không để ô "trống" to. Chạy dưới harness:
@@ -84,7 +85,7 @@ try {
   ok(conLink?.includes(`?project=${pid}`) && conLink?.includes('group=schedule'), 'construction deep-link tới hàng đợi quá hạn', conLink);
   const matHead = await page.locator('[data-pillar="materials"] [data-testid="pillar-primary-value"]').innerText().catch(() => '');
   ok(/203/.test(matHead), 'materials headline số thiếu ngày giao (như bảng cũ)', matHead.slice(0, 40));
-  ok(await page.getByTestId('shop-draft-hint').count() === 1, 'shop ghi rõ 200 bản vẽ đang nháp');
+  ok(await page.getByTestId('shop-draft-hint').count() === 0, 'mixed DRAFT/REJECTED drawings are not described as all drafts');
   ok((await page.locator('[data-pillar="payments"] .dashboard-pillar-heading .badge').innerText().catch(() => '')) === 'Có việc quá hạn', 'payments badge trễ (78 quá hạn, không Chưa-có-dữ-liệu)');
   const payHead = await page.locator('[data-pillar="payments"] [data-testid="pillar-primary-value"]').innerText().catch(() => '');
   ok(/10\.391/.test(payHead), 'payment headline fallback tiền đã chi (không ô trống)', payHead.slice(0, 60));
@@ -98,6 +99,10 @@ try {
   ok(hrefs?.includes(`?project=${pid}`), 'deep link giữ project', hrefs);
   const svgTitles = await page.locator('[data-testid="s-curve"] title').count();
   ok(svgTitles >= 1, 'S-curve có tooltip hover');
+  stubMetrics.dashboard.shop.statuses = [{ status: 'DRAFT', count: 205 }];
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByTestId('shop-draft-hint').waitFor();
+  ok((await page.getByTestId('shop-draft-hint').innerText()).includes('205'), 'all-draft hint uses the actual complete draft total');
   ok(errs.length === 0, 'zero page/console errors', errs.slice(0, 2).join('|'));
   await ctx.close();
 } finally {

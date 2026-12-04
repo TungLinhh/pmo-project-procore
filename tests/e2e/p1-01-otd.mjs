@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-01: OTD endpoint uses real schema columns (plan_end_date/actual_end_date), no 500, math correct.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-01-otd.mjs
 import { waitForServer } from './lib.mjs';

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Project report export E2E (SRS FR-1.9): workbook xlsx thật, không rỗng.
 // Env-driven, tự dọn rác.
 import { psqlQuery, apiBase } from '../tools/env.mjs';

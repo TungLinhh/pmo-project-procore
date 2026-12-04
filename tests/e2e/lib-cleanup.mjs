@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Dọn dữ liệu thật mà một bài kiểm e2e để lại — đăng ký ở `process.on('exit')`.
 //
 // Vì sao ở `exit` chứ không trong `finally`: phần lớn bài e2e kết thúc bằng

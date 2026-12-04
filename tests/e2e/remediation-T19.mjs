@@ -66,7 +66,12 @@ check('mobile drawer riêng: trap focus/Esc/trả focus/đóng sau navigate, t�
   assert.ok(/e\.key === 'Escape'\) \{ setDrawerOpen\(false\)/.test(shell) || shell.includes("e.key === 'Escape') { setDrawerOpen(false);"), 'drawer thiếu Esc');
   assert.ok(/prev\.focus/.test(shell), 'thiếu trả focus');
   assert.ok(/Tab/.test(shell) && shell.includes('querySelectorAll'), 'thiếu trap Tab');
-  assert.ok(/max-width:\s*768px[\s\S]{0,500}\.hovering[\s\S]{0,200}position:\s*static/.test(css), 'mobile phải tắt hover-phủ');
+  // Mobile is a fixed drawer (hq.css uses !important), so position:static
+  // never proved that desktop hover was disabled. Verify its mobile geometry.
+  const mobile = [...css.matchAll(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/g)]
+    .map((match) => match[1]).find((block) => block.includes('.sidebar-hovering')) || '';
+  assert.ok(/\.sidebar-hovering \.shell-sidebar\.hovering\s*\{\s*width:\s*min\(280px, calc\(100vw - 48px\)\)/.test(mobile), 'drawer mobile phải chừa vùng backdrop trong khung nhìn');
+  assert.ok(/\.shell-sidebar\.open \.drawer-close\s*\{\s*display:\s*flex/.test(mobile), 'drawer mobile phải có nút đóng');
 });
 check('desktop pin không lọt sang mobile drawer', () => {
   const drawerBlock = shell.slice(shell.indexOf('const [drawerOpen'), shell.indexOf('const [lastTabs'));

@@ -26,7 +26,7 @@ const po = readFileSync(join(ROOT, 'frontend/src/hq/ProjectOverview.jsx'), 'utf8
 const cp = readFileSync(join(ROOT, 'frontend/src/components/CompressPanel.jsx'), 'utf8');
 
 check('healthOf canonical: date-only + DONE + HEALTH const, không raw', () => {
-  assert.ok(pd.includes('HEALTH.OVERDUE'), 'phải dùng HEALTH.OVERDUE');
+  assert.ok(/const OVERDUE = 'OVERDUE'/.test(pd), 'overdue must use its named local status');
   assert.ok(!/return 'OVERDUE'/.test(pd), 'còn literal OVERDUE thô');
   assert.ok(!/new Date\(item\.plan_end_date\)/.test(pd), 'còn so datetime');
   assert.ok(pd.includes("=== 'DONE'"), 'thiếu loại DONE');

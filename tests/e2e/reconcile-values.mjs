@@ -10,8 +10,11 @@ import { readFileSync } from 'node:fs';
 import { getDb, closeDb } from '../../backend/src/db/index.js';
 import { ok, summary } from './lib.mjs';
 import { compareRow, normDate, normNumber, normText, FIELDS } from '../../scripts/lib/value-compare.mjs';
+import { reconciliationWorkbook } from './support/synthetic-workbooks.mjs';
+import { join } from 'node:path';
 
 const db = getDb();
+const fixture = reconciliationWorkbook();
 try {
   // ---- 1. Normalisation: representation, not meaning ----------------------
   ok(normNumber('12.5') === 12.5 && normNumber(' 1.234,5 ') === null,
@@ -79,14 +82,16 @@ try {
   ok(!specError, `mọi cột trong bản đồ so sánh đều tồn tại thật${specError ? ` — ${specError}` : ''}`);
 
   // ---- 5. The wiring: run the real reconciliation -------------------------
-  const out = '/tmp/opencode/reconcile-values-e2e.json';
+  const out = join(fixture.dir, 'report.json');
   const { execFileSync } = await import('node:child_process');
-  let summaryOut = '';
-  try {
-    summaryOut = execFileSync('node', ['scripts/reconcile-pilot-data.mjs', `--output=${out}`], {
+  const run = (apply = false) => execFileSync(process.execPath, ['scripts/reconcile-pilot-data.mjs', `--source-root=${fixture.dir}`, `--output=${out}`, ...(apply ? ['--apply'] : [])], {
       cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8', timeout: 900000, stdio: ['ignore', 'pipe', 'pipe'],
     });
-  } catch (e) { summaryOut = String(e.stdout || '') + String(e.stderr || ''); }
+  run(true);
+  // Simulate an existing approval trail that an idempotent importer preserves.
+  // Advisory differences must remain visible without becoming value failures.
+  await db.prepare("UPDATE shop_drawings SET approval_date = NULL, bql_l1_response = NULL WHERE drawing_code = 'SYN-RECON-001'").runAsync();
+  const summaryOut = run();
   const report = JSON.parse(readFileSync(out, 'utf8'));
   const s = report.summary;
   ok(s.error_files === 0, `không file nào lỗi khi đối soát (${s.error_files})`);
@@ -110,9 +115,19 @@ try {
     .every((m) => m.table && m.key && m.diffs?.length && m.diffs.every((d) => d.field)));
   ok(everyMismatchIsActionable, 'mọi dòng báo lệch đều chỉ rõ file/bảng/khoá/cột');
   ok(summaryOut.length > 0, 'script in ra tổng kết');
+  ok(s.unique_source_rows === 2 && s.duplicate_source_rows === 1,
+    'oracle synthetic: 2 mã duy nhất và 1 dòng nguồn trùng');
+  await db.prepare("UPDATE shop_drawings SET name_vi = 'Synthetic changed value' WHERE drawing_code = 'SYN-RECON-001'").runAsync();
+  run();
+  const changed = JSON.parse(readFileSync(out, 'utf8'));
+  ok(changed.summary.value_rows_mismatched === 1 && changed.summary.value_rows_matched === 1,
+    'thay giá trị DB có chủ ý phải báo đúng 1 dòng lệch và 1 dòng khớp');
 } catch (e) {
   ok(false, e.message);
 } finally {
+  await db.prepare("DELETE FROM shop_drawings WHERE drawing_code IN ('SYN-RECON-001','SYN-RECON-002')").runAsync();
+  await db.prepare('DELETE FROM file_uploads WHERE original_filename = ?').runAsync('Shop synthetic.xlsx');
+  fixture.close();
   await closeDb();
   summary();
 }

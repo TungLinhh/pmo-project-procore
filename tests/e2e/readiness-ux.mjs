@@ -1,5 +1,5 @@
 import assert from'node:assert/strict';import{randomBytes}from'node:crypto';import{writeFileSync,mkdirSync}from'node:fs';import{chromium}from'playwright';import{scratch}from'./support/scratch.mjs';
-const s=await scratch({prefix:'readiness_ux',port:3423,demo:true}),base='http://127.0.0.1:3423',results=[];let browser,closeAppDb;const encryptionKey=randomBytes(32).toString('hex');const test=async(id,fn)=>{if(process.env.PMO_UX_ONLY&&!new RegExp(process.env.PMO_UX_ONLY).test(id))return;try{await fn();results.push({id,status:'PASS'});}catch(e){results.push({id,status:'FAIL',error:e.message});}console.log(JSON.stringify(results.at(-1)));};
+const s=await scratch({prefix:'readiness_ux',port:3423,fixture:true}),base='http://127.0.0.1:3423',results=[];let browser,closeAppDb;const encryptionKey=randomBytes(32).toString('hex');const test=async(id,fn)=>{if(process.env.PMO_UX_ONLY&&!new RegExp(process.env.PMO_UX_ONLY).test(id))return;try{await fn();results.push({id,status:'PASS'});}catch(e){results.push({id,status:'FAIL',error:e.message});}console.log(JSON.stringify(results.at(-1)));};
 try{
  await s.start({DATA_ENC_KEY:encryptionKey,AI_JOB_WORKER_DISABLED:'1'});
  const call=async(path,body,method='GET',token)=>{const r=await fetch(base+'/api'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})});return{status:r.status,data:await r.json()};};
@@ -20,6 +20,7 @@ try{
   const grants=(await s.db.query("SELECT relrowsecurity,relforcerowsecurity,has_table_privilege('pmo_backup',oid,'SELECT') backup FROM pg_class WHERE relname='ai_provider_credentials'")).rows[0];assert.deepEqual(grants,{relrowsecurity:true,relforcerowsecurity:true,backup:true});
  });
  await test('credential-resolution-encryption-failure-and-audit-rollback',async()=>{
+  await s.db.query("INSERT INTO ai_provider_configs(tenant_id,purpose,provider,model,api_key_env,priority,enabled) VALUES(1,'chat','openrouter','synthetic/test-chat','OPENROUTER_API_KEY',0,true) ON CONFLICT DO NOTHING");
   Object.assign(process.env,s.env,{AI_MOCK:'0',DATA_ENC_KEY:encryptionKey});
   const {providerCredential}=await import('../../backend/src/lib/ai/credentials.js');closeAppDb=(await import('../../backend/src/db/index.js')).closeDb;
   assert.equal(await providerCredential(1,'openrouter','OPENROUTER_API_KEY'),fakeKey);

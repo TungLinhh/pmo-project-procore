@@ -1,6 +1,7 @@
 // T39 — Uploads/review/readiness (ONE configure→preview→commit). Chạy dưới harness:
 //   node scripts/with-test-db.mjs --task T39 -- node tests/e2e/remediation-T39.mjs
 import assert from 'node:assert/strict';
+import { assertLocalized } from './support/localized-source.mjs';
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,9 +36,7 @@ check('ONE flow: bulk Finish không POST; commit khóa khi thiếu dòng', () =>
 
 check('review labels song ngữ; lỗi giữ mã yêu cầu + retry; có tải nguồn', () => {
   // Mọi chuỗi cứng cũ phải đi qua L(vi,en) — kiểm dương từng cái.
-  for (const tagged of ['L(`Đã phân loại', 'L(`Đã cấu hình', 'L(`Đã ghi', "L('chưa có loại'", "L('chưa có dự án'", "L('Bỏ qua: '", "L('Dự đoán: '"]) {
-    assert.ok(review.includes(tagged), `thiếu bọc song ngữ ${tagged}`);
-  }
+  for (const key of ['rq.toast_classified', 'rq.toast_configured', 'rq.toast_committed', 'rq.no_doc_type', 'rq.no_project', 'rq.skipped_prefix', 'rq.predicted_prefix']) assertLocalized(review, key);
   assert.ok(review.includes('download-source'), 'thiếu nút tải nguồn');
   assert.ok(review.includes('requestId') && review.includes('rq.btn_refresh'), 'lỗi phải có mã yêu cầu + retry');
 });

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // FAST + webhooks e2e (Wave D4): connector profiles, FAST push/pull against a
 // local HTTP stub (asserts Bearer auth + body), webhook ping with HMAC verify,
 // retry-then-log on dead endpoint, event fan-out on payment approval.
@@ -56,7 +57,8 @@ try {
 
   const { getDb } = await import('../../backend/src/db/index.js');
   const db = getDb();
-  const hbg = await db.prepare(`SELECT id FROM projects WHERE code = 'BTE-WP4-HBC'`).getAsync();
+  const hbg = await db.prepare(`SELECT id FROM projects WHERE code = 'TEST-PROJECT'`).getAsync();
+  await db.prepare("INSERT INTO project_members(project_id,user_id) SELECT ?,id FROM users WHERE email='accounting@hbg.com' ON CONFLICT DO NOTHING").runAsync(hbg.id);
 
   const mkProfile = async (body) => fetch(BASE + '/api/erp/profiles', { method: 'POST', headers: JH(adminT), body: JSON.stringify(body) }).then(async r => ({ s: r.status, j: await r.json() }));
 

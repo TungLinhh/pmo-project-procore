@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Schedule compression full loop (v0.6.0 Phase 2): plan gate, preview honesty,
 // apply writes, double-apply 409, rollback restores, infeasible preview.
 // Scratch HBG project, fully cleaned in finally (goldens never see it).
@@ -34,7 +35,8 @@ try {
   // 1. Gates: Small plan and SITE role both 403.
   const g1 = await call(pilotT, 'POST', `/api/projects/${pilot.id}/schedule-compress/preview`, { target_end_date: todayPlus(30) });
   ok(g1.s === 403, `small plan preview → 403 (got ${g1.s})`);
-  const hbg = await db.prepare(`SELECT id FROM projects WHERE code = 'BTE-WP4-HBC'`).getAsync();
+  const hbg = await db.prepare(`SELECT id FROM projects WHERE code = 'TEST-PROJECT'`).getAsync();
+  await db.prepare("INSERT INTO project_members(project_id,user_id) SELECT ?,id FROM users WHERE email='site@hbg.com' ON CONFLICT DO NOTHING").runAsync(hbg.id);
   const g2 = await call(siteT, 'POST', `/api/projects/${hbg.id}/schedule-compress/preview`, { target_end_date: todayPlus(30) });
   ok(g2.s === 403, `site role preview → 403 (got ${g2.s})`);
   // 2. Bad input → 400.

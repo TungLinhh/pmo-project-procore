@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P2-11: tenant + project isolation — membership gate, cross-tenant 404 (not 403,
 // no existence leak), creator auto-member. Real PG + server.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p2-tenant-access.mjs

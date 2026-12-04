@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Portfolio and dashboard roll-ups must follow project assignment, not tenant only.
 import { spawn } from 'node:child_process';
 import { getDb, closeDb } from '../../backend/src/db/index.js';

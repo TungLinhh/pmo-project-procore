@@ -2,7 +2,7 @@
 // Quy ước đỏ-xanh: lượt đỏ phải là assertion "target scratch hợp lệ được phân
 // tích đúng" (giá trị thật), không phải MODULE_NOT_FOUND hay setup/port/fixture.
 import assert from 'node:assert/strict';
-import { resolveTestTarget, buildPsqlArgv, TestTargetError } from '../tools/test-target.mjs';
+import { resolveTestTarget, buildPsqlArgv, TestTargetError, assertWatchdogTarget } from '../tools/test-target.mjs';
 
 let pass = 0, fail = 0;
 const check = (name, fn) => {
@@ -53,6 +53,13 @@ const validEnv = () => ({
 
 // 1. Thiếu cấu hình: không DATABASE_URL/PGDATABASE, không BASE_URL.
 expectThrowBeforeIo('missing config throws before any I/O', {}, NASTY_SQL, 'MISSING_CONFIG');
+
+expectThrowBeforeIo('operational DB cannot be allowlisted', {
+  ...validEnv(), DATABASE_URL: validEnv().DATABASE_URL.replace('/pmo_test_abc123','/pmo'), PGDATABASE:'pmo', TEST_TARGET_ALLOWLIST:'pmo',
+}, 'SELECT 1', 'FORBIDDEN_DB');
+expectThrowBeforeIo('operational Postgres port rejected', {
+  ...validEnv(), DATABASE_URL: validEnv().DATABASE_URL.replace(':54329',':5433'), PGPORT:'5433', PGPORT_ADMIN:'5433',
+}, 'SELECT 1', 'FORBIDDEN_DB');
 
 // 2. Database vận hành `pmo` bị từ chối dù explicit.
 expectThrowBeforeIo('database pmo rejected', {
@@ -105,6 +112,12 @@ check('dollar/backtick SQL preserved verbatim in argv (no shell)', () => {
 check('valid target is frozen', () => {
   const t = resolveTestTarget(validEnv());
   assert.ok(Object.isFrozen(t), 'target must be frozen');
+});
+
+check('watchdog separates managed operation from scratch tests',()=>{
+  assert.throws(()=>assertWatchdogTarget({}),/MISSING_CONFIG/);
+  assert.doesNotThrow(()=>assertWatchdogTarget({INVOCATION_ID:'synthetic-managed-invocation'}));
+  assert.throws(()=>assertWatchdogTarget({...validEnv(),TEST_NONCE:'synthetic',BASE_URL:'http://127.0.0.1:3000',INVOCATION_ID:'synthetic-managed-invocation'}),/FORBIDDEN_HTTP/);
 });
 
 console.log(pass && !fail ? '\nALL PASS' : `\n${fail} FAILURE(S)`);

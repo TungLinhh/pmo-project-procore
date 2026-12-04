@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Self-contained scratch-only control regression suite. --root permits old-tree proof.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -6,6 +7,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import pg from 'pg';
+import { seedTestAccounts } from '../tools/fixture-data.mjs';
 import { chromium } from 'playwright';
 const root = resolve(process.argv.find(x => x.startsWith('--root='))?.slice(7) || '.');
 const label = process.argv.find(x => x.startsWith('--label='))?.slice(8) || 'after';
@@ -16,7 +18,9 @@ const host=process.env.PGHOST || '127.0.0.1', pgPort=Number(process.env.PGPORT |
 const owner=process.env.PGUSER || 'pmo_user';
 const password=process.env.PGPASSWORD || 'pmo_dev_pwd';
 const url = `postgresql://${encodeURIComponent(owner)}:${encodeURIComponent(password)}@${host}:${pgPort}/${name}`;
-const env = { ...process.env, DATABASE_URL: url, APP_DB_USER: 'pmo_app', APP_DB_PASSWORD: 'pmo_app_dev_pwd', APP_DATABASE_URL: '', NODE_ENV: 'test', PORT: String(port), AI_MOCK: '1', LOGIN_RATE_MAX: '1000', OPENROUTER_API_KEY: '', UPLOADS_DIR: `/tmp/${name}_uploads` };
+const appUrl = new URL(process.env.APP_DATABASE_URL);
+appUrl.pathname = `/${name}`;
+const env = { ...process.env, DATABASE_URL: url, PGDATABASE: name, BASE_URL: `http://127.0.0.1:${port}`, TEST_TARGET_ALLOWLIST: name, APP_DB_USER: decodeURIComponent(appUrl.username), APP_DB_PASSWORD: decodeURIComponent(appUrl.password), APP_DATABASE_URL: appUrl.toString(), NODE_ENV: 'test', PORT: String(port), AI_MOCK: '1', LOGIN_RATE_MAX: '1000', OPENROUTER_API_KEY: '', UPLOADS_DIR: `/tmp/${name}_uploads` };
 assert.match(owner,/^[a-zA-Z_][a-zA-Z0-9_]*$/,'safe database owner identifier');
 const results = []; let srv; let db; let logs = '';
 const test = async (id, fn) => { try { await fn(); results.push({ id, status: 'PASS' }); } catch (e) { results.push({ id, status: 'FAIL', error: e.message }); } console.log(JSON.stringify(results.at(-1))); };
@@ -32,6 +36,7 @@ try {
  const init = spawnSync(process.execPath, ['backend/src/db/init.js'], { cwd: root, env, encoding: 'utf8', timeout: 120000 });
  assert.equal(init.status, 0, init.stderr);
  db = new pg.Pool({ connectionString: url });
+ await seedTestAccounts(db);
  await q('GRANT USAGE ON SCHEMA public TO pmo_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO pmo_app; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO pmo_app');
  await q("UPDATE tenants SET plan = 'enterprise'");
  srv = spawn(process.execPath, ['backend/src/index.js'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -41,7 +46,8 @@ try {
  const author = (await q("SELECT id FROM users WHERE email = 'admin@hbg.com'"))[0].id;
  async function project() {
   const p = (await q("INSERT INTO projects (tenant_id,code,name_vi,start_date,end_date,status) VALUES (1,$1,'Phase0',$2,$3,'ACTIVE') RETURNING id", [`P0-${Math.random()}`,day(0),day(40)]))[0].id;
-  await q("INSERT INTO construction_schedule_items (project_id,zone_id,name_vi,plan_start_date,plan_end_date,plan_duration_days,progress_pct,status) VALUES ($1,(SELECT id FROM zones ORDER BY id LIMIT 1),'Phase0 activity',$2,$3,10,0,'NOT_STARTED')",[p,day(0),day(9)]);
+  const zone = (await q("INSERT INTO zones(project_id,code) VALUES($1,'SYNTHETIC') RETURNING id", [p]))[0].id;
+  await q("INSERT INTO construction_schedule_items (project_id,zone_id,name_vi,plan_start_date,plan_end_date,plan_duration_days,progress_pct,status) VALUES ($1,$4,'Phase0 activity',$2,$3,10,0,'NOT_STARTED')",[p,day(0),day(9),zone]);
   return p;
  }
  const preview = p => api(`/projects/${p}/schedule-compress/preview`, { target_end_date: day(25) });
@@ -197,7 +203,7 @@ try {
  });
  await test('new-plan-tenant-isolation-and-backup-grants',async()=>{
   const p=await project();await q("INSERT INTO manpower_plans(project_id,role_name_vi,week_start,planned_headcount) VALUES($1,'Tenant check','2026-10-05',1)",[p]);
-  const app=new pg.Client({connectionString:url.replace(`${encodeURIComponent(owner)}:${encodeURIComponent(password)}@`,'pmo_app:pmo_app_dev_pwd@')});await app.connect();
+  const app=new pg.Client({connectionString:env.APP_DATABASE_URL});await app.connect();
   try {await app.query('BEGIN');await app.query("SET LOCAL app.current_tenant='999999'");const hidden=await app.query('SELECT id FROM manpower_plans WHERE project_id=$1',[p]);assert.equal(hidden.rowCount,0);await app.query('ROLLBACK');}finally{await app.end();}
   assert.equal((await q("SELECT has_table_privilege('pmo_backup','manpower_plans','SELECT') AS allowed"))[0].allowed,true);
   const tenant=(await q('SELECT tenant_id FROM manpower_plans WHERE project_id=$1',[p]))[0].tenant_id;assert.equal(tenant,1);

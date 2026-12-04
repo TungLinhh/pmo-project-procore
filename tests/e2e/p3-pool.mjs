@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P3-1: one shared pg Pool for db.prepare()/exec/upsert/tx + graceful shutdown.
 // 1. db.getPool() and tx.getPool() are the SAME object.
 // 2. tx() + db.prepare() run concurrently through it.

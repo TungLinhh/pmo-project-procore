@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // BIM viewer boot e2e (Wave D5): lazy chunk split (three/web-ifc OUT of main),
 // viewer route boots on the fixture model without page errors, graceful empty
 // state (fixture has metadata, geometry optional), Small plan gated.

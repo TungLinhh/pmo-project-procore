@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Schedule links (v0.6.0 Phase 0): CRUD validation, cycle rejection,
 // cross-project 404, auto-chain preview + confirm. Self-cleaning (PILOT only).
 // Run: node tests/e2e/schedule-links.mjs (spawns its own server, needs dev DB)
@@ -21,7 +22,7 @@ try {
   const { getDb } = await import('../../backend/src/db/index.js');
   const db = getDb();
   const pilot = await db.prepare(`SELECT id FROM projects WHERE code = 'PILOT-001'`).getAsync();
-  const hbgItem = await db.prepare(`SELECT id FROM construction_schedule_items WHERE project_id = 1 ORDER BY id LIMIT 1`).getAsync();
+  const hbgItem = await db.prepare(`SELECT id FROM construction_schedule_items WHERE project_id = (SELECT id FROM projects WHERE code='TEST-PROJECT') ORDER BY id LIMIT 1`).getAsync();
   // Clean slate: remove pilot links created by earlier runs/manual probes.
   await db.prepare('DELETE FROM schedule_links WHERE project_id = ?').runAsync(pilot.id);
 

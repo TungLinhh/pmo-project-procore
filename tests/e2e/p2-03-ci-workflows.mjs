@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P2-03: deploy shares one migration path (ordered init.js), no literal secrets,
 // no raw migration-file execution, no half-restored CI workflows.
 // History: .github/workflows/ci.yml+deploy.yml were deliberately removed

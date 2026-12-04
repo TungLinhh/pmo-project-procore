@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Nested departments e2e (Wave D2): parent assignment, bottom-up chain
 // resolution, child override wins, cycle 422, cross-tenant parent 404.
 // Scratch HBG departments, fully cleaned in finally.
@@ -58,7 +59,7 @@ try {
   created.chains.push(ch1.j.id);
   const { resolveChain } = await import('../../backend/src/lib/approval.js');
   // Simulate: project in child dept resolves parent chain (direct lib call).
-  const proj = await db.prepare(`SELECT id FROM projects WHERE code = 'BTE-WP4-HBC'`).getAsync();
+  const proj = await db.prepare(`SELECT id FROM projects WHERE code = 'TEST-PROJECT'`).getAsync();
   const origDept = await db.prepare('SELECT department_id FROM projects WHERE id = ?').getAsync(proj.id);
   await db.prepare('UPDATE projects SET department_id = ? WHERE id = ?').runAsync(chi.j.id, proj.id);
   const got = await resolveChain(db, 1, proj.id, 'shop_drawing');

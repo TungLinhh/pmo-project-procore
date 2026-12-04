@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Secret hygiene (G1). A live-looking OPENROUTER_API_KEY once sat in
 // backend/.env, which .dockerignore did not exclude (bare patterns are matched
 // against the build-context root), so `COPY backend/ ./backend/` baked it into

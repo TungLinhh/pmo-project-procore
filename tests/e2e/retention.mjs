@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Retention sweeper: prunes expired operational logs, never business data.
 //
 // The dangerous failure mode is deleting something that still matters, so the
@@ -17,7 +18,7 @@ const setEnv = (k, v) => { if (v === undefined) delete process.env[k]; else proc
 
 try {
   // Scratch rows: one already expired, one still valid.
-  const hbg = await db.prepare("SELECT tenant_id FROM projects WHERE code = 'BTE-WP4-HBC'").getAsync();
+  const hbg = await db.prepare("SELECT tenant_id FROM projects WHERE code = 'TEST-PROJECT'").getAsync();
   const admin = await db.prepare("SELECT id FROM users WHERE email = 'admin@hbg.com'").getAsync();
   const mk = await db.prepare(
     `INSERT INTO auth_refresh_tokens (user_id, token_hash, family_id, expires_at)

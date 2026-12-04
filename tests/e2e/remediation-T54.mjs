@@ -2,7 +2,7 @@
 //   node scripts/with-test-db.mjs --task T54 -- node tests/e2e/remediation-T54.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync, cpSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -40,7 +40,7 @@ await check('synthetic consumer làm guard fail (import/HTML/doc)', async () => 
   };
   const work = mkRepo();
   const track = () => execSync('git add -A', { cwd: work });
-  writeFileSync(join(work, 'src-evil.jsx'), `import '../frontend/src/App.css';\n`);
+  writeFileSync(join(work, 'src-evil.jsx'), ['import', "'../frontend/src/App.css';\n"].join(' '));
   track();
   let r = guard(['--json'], work);
   assert.notEqual(r.status, 0, 'import giả phải fail');
@@ -95,12 +95,28 @@ await check('10 workspaces computed styles không đổi (browser trước/sau)'
     setTimeout(() => reject(new Error('no port')), 15000);
     tryOne();
   });
-  // Build TRƯỚC từ cây đã stash (CSS còn) — untracked (test/guard) không bị stash.
+  // Compare the current source with/without the removed CSS in an owned copy.
+  // Stashing the shared worktree would discard concurrent edits during builds.
+  const removedCss = new Map();
+  for (const file of ['frontend/src/index.css', 'frontend/src/App.css']) {
+    try {
+      removedCss.set(file, execFileSync('git', ['show', `HEAD:${file}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }));
+    } catch {
+      throw new Error(`NOT_ACCEPTED: historical CSS baseline ${file} is absent from HEAD; before/after comparison needs its original artifact`);
+    }
+  }
   const beforeDir = mkdtempSync(join(tmpdir(), 't54-before-'));
-  execSync(`git stash -q && npm run build --workspace=frontend -- --outDir ${beforeDir} --emptyOutDir=false >/dev/null 2>&1; code=$?; git stash pop -q; exit $code`, { cwd: ROOT, timeout: 300000 });
+  const sourceRoot = mkdtempSync(join(tmpdir(), 't54-source-'));
+  const sourceFrontend = join(sourceRoot, 'frontend');
+  cpSync(join(ROOT, 'frontend'), sourceFrontend, { recursive: true,
+    filter: (path) => !/(?:^|\/)(?:node_modules|dist|\.env[^/]*)$/.test(path) });
+  symlinkSync(join(ROOT, 'node_modules'), join(sourceRoot, 'node_modules'), 'dir');
+  if (existsSync(join(ROOT, 'frontend/node_modules'))) symlinkSync(join(ROOT, 'frontend/node_modules'), join(sourceFrontend, 'node_modules'), 'dir');
+  for (const [file, content] of removedCss) writeFileSync(join(sourceRoot, file), content);
+  execFileSync('npm', ['run', 'build', '--', '--outDir', beforeDir, '--emptyOutDir=false'], { cwd: sourceFrontend, timeout: 300000, stdio: 'pipe' });
   assert.ok(existsSync(join(beforeDir, 'index.html')), 'thiếu build trước');
   for (const f of ['frontend/src/index.css', 'frontend/src/App.css']) {
-    assert.ok(!existsSync(join(ROOT, f)), 'stash pop phải trả lại trạng thái đã xóa');
+    assert.ok(!existsSync(join(ROOT, f)), 'probe must leave the original worktree unchanged');
   }
   const afterDir = mkdtempSync(join(tmpdir(), 't54-after-'));
   execFileSync('npm', ['run', 'build', '--workspace=frontend', '--', '--outDir', afterDir, '--emptyOutDir=false'], { cwd: ROOT, encoding: 'utf8', timeout: 300000, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -155,6 +171,7 @@ await check('10 workspaces computed styles không đổi (browser trước/sau)'
     sB.proc.kill('SIGKILL');
     rmSync(beforeDir, { recursive: true, force: true });
     rmSync(afterDir, { recursive: true, force: true });
+    rmSync(sourceRoot, { recursive: true, force: true });
   }
 });
 

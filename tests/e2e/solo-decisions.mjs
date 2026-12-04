@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Quyet dinh solo 2026-10-11 (DATA_DECISIONS_REQUIRED muc 1 + 12).
 // Chay duoi harness:
 //   node scripts/with-test-db.mjs --task SOLO -- node tests/e2e/solo-decisions.mjs

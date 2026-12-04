@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P2-02: test suite is portable — no personal-machine paths, env-driven everywhere.
 // Run: node tests/e2e/p2-02-test-portability.mjs
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
@@ -8,7 +9,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`);
 ok(existsSync('tests/tools/env.mjs'), 'tests/tools/env.mjs helper exists');
 const helper = readFileSync('tests/tools/env.mjs', 'utf8');
 for (const v of ['PGHOST', 'PGPORT', 'PGUSER', 'PGPASSWORD', 'PGDATABASE', 'BASE_URL', 'PSQL_BIN'])
-  ok(helper.includes(v), `helper reads ${v}`);
+  ok((helper + readFileSync('tests/tools/test-target.mjs', 'utf8')).includes(v), `guarded env helper reads ${v}`);
 
 const portables = [
   'tests/e2e/schema.mjs',

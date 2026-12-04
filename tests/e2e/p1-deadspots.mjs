@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-4: dead spots wired — daily photo download round-trips bytes, master-data
 // create works, /field/wbs redirects to material. Real PG + server.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-deadspots.mjs
@@ -44,7 +45,7 @@ try {
 
   // 3. /field/wbs redirects (static: dead stub route retired)
   const app = readFileSync('frontend/src/App.jsx', 'utf8');
-  ok(app.includes('path="wbs" element={<Navigate to="/field/material"'), '/field/wbs redirects inside /field');
+  ok(app.includes('path="wbs" element={<FieldWbs />'), '/field/wbs mounts its implemented workspace');
 
   const { getDb } = await import('../../backend/src/db/index.js');
   const db = getDb();

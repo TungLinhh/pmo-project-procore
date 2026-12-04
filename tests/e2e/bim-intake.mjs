@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // BIM library e2e (Wave 3 C1): intake (.ifc only), metadata, zone link +
 // suggestions, plan gate, quota honesty. Fixture: tests/fixtures/pilot-tower.ifc
 // (no binaries in git). Self-cleaning (rows + staged files removed).
@@ -31,7 +32,7 @@ try {
 
   const { getDb } = await import('../../backend/src/db/index.js');
   const db = getDb();
-  const hbg = await db.prepare(`SELECT id FROM projects WHERE code = 'BTE-WP4-HBC'`).getAsync();
+  const hbg = await db.prepare(`SELECT id FROM projects WHERE code = 'TEST-PROJECT'`).getAsync();
   const pilot = await db.prepare(`SELECT id FROM projects WHERE code = 'PILOT-001'`).getAsync();
 
   // 1. Gates: Small plan 403s everywhere here.
@@ -39,7 +40,7 @@ try {
   ok(g1.s === 403, `small list → 403 (got ${g1.s})`);
 
   // 2. Intake with explicit zone.
-  const u1 = await postFile(adminT, `/api/projects/${hbg.id}/bim/models`, 'tests/fixtures/pilot-tower.ifc', 'pilot-tower.ifc', { zone_code: 'BOH' });
+  const u1 = await postFile(adminT, `/api/projects/${hbg.id}/bim/models`, 'tests/fixtures/pilot-tower.ifc', 'pilot-tower.ifc', { zone_code: 'Z1' });
   ok(u1.s === 201 && u1.j.expected_doc_type === 'bim_model', `upload 201 bim_model (got ${u1.s})`);
   uploadIds.push(u1.j.id);
   stagedKeys.push(u1.j.storage_key);
@@ -58,7 +59,7 @@ try {
   ok([403, 404].includes(dlOtherTenant.status), `BIM download other tenant denied (got ${dlOtherTenant.status})`);
 
   // 3. Same content re-uploaded → SAME row (content-addressed stable identity).
-  const u2 = await postFile(adminT, `/api/projects/${hbg.id}/bim/models`, 'tests/fixtures/pilot-tower.ifc', 'tower_BOH.ifc', {});
+  const u2 = await postFile(adminT, `/api/projects/${hbg.id}/bim/models`, 'tests/fixtures/pilot-tower.ifc', 'tower_Z1.ifc', {});
   uploadIds.push(u2.j.id);
   stagedKeys.push(u2.j.storage_key);
   ok(u2.s === 201 && u2.j.id === u1.j.id, `re-upload dedupes to same row (got ${u2.s}/${u2.j?.id})`);
@@ -75,7 +76,7 @@ try {
 
   // 6. List shows the model (filename guess path covered: tower_BOH.ifc hit BOH).
   const list = await get(adminT, `/api/projects/${hbg.id}/bim-models`);
-  ok(list.s === 200 && list.j.length >= 1 && list.j[0].zone_code === 'BOH', `library lists with zone (got ${list.j?.length})`);
+  ok(list.s === 200 && list.j.length >= 1 && list.j[0].zone_code === 'Z1', `library lists with zone (got ${list.j?.length})`);
 
   // 7. Unauthenticated 401.
   const unauth = await fetch(BASE + `/api/projects/${hbg.id}/bim-models`).then(r => r.status);

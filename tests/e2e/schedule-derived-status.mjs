@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Schedule derived status: status comes from progress_pct/actual_end_date, never from
 // the raw source "Tình trạng" text (which mapped stray 'x'/'1' marks to DONE — 160 bogus rows on BTE).
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/schedule-derived-status.mjs

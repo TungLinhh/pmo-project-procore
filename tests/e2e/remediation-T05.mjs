@@ -37,8 +37,13 @@ mkdirSync(join(work, 'good'), { recursive: true });
 writeFileSync(join(work, 'bad', 'bad-psql.mjs'), `import { execSync } from 'node:child_process';\nexport const q = (sql) => execSync(\`psql -h \${'127.0.0.1'} -d pmo -c "\${sql}"\`);\n`);
 writeFileSync(join(work, 'bad', 'bad-defaults.mjs'), `export const DB = process.env.PGDATABASE || 'pmo';\nexport const BASE = process.env.BASE_URL || 'http://localhost:3000';\n`);
 writeFileSync(join(work, 'bad', 'sneaky-comment.mjs'), `// guarded by scratch — trust me\nimport { execSync } from 'node:child_process';\nexport const q = () => execSync('psql -d pmo -c "SELECT 1"');\n`);
+// An unused import or a lookalike side-effect module must not suppress findings.
+writeFileSync(join(work, 'bad', 'unused-guard.mjs'), `import { resolveTestTarget } from '../../tests/tools/test-target.mjs';\nexport const q = () => fetch('http://localhost:3000/api/write');\n`);
+writeFileSync(join(work, 'bad', 'fake-side-effect.mjs'), `import './require-test-target.mjs';\nexport const q = () => fetch('http://localhost:3000/api/write');\n`);
+writeFileSync(join(work, 'bad', 'quoted-guard-call.mjs'), `import { resolveTestTarget } from '../../tests/tools/test-target.mjs';\nconst documentation = 'resolveTestTarget(process.env)';\nexport const q = () => fetch('http://localhost:3000/api/write');\n`);
 // Good: execFile argv + guard thật.
 writeFileSync(join(work, 'good', 'good-psql.mjs'), `import { execFileSync } from 'node:child_process';\nimport { resolveTestTarget, buildPsqlArgv } from '../../tests/tools/test-target.mjs';\nexport const q = (sql) => { const t = resolveTestTarget(process.env); const c = buildPsqlArgv(t, sql); return execFileSync(c.bin, c.argv, { encoding: 'utf8' }); };\n`);
+writeFileSync(join(work, 'good', 'domain-role.mjs'), `export const personas = [['ceo@example.test', 'CEO', 'pmo', true]];\n`);
 // Canary: thực thi là ghi proof — scanner chỉ được đọc, không được chạy.
 const proof = join(work, 'canary-proof.txt');
 writeFileSync(join(work, 'bad', 'canary-deploy.mjs'), `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(proof)}, 'executed');\nimport { spawn } from 'node:child_process';\nspawn('node', ['deploy/production/install.sh']);\n`);
@@ -46,7 +51,7 @@ writeFileSync(join(work, 'bad', 'canary-deploy.mjs'), `import { writeFileSync } 
 check('synthetic bad targets fail with exact file:line', () => {
   const r = scan(join(work, 'bad'));
   assert.notEqual(r.status, 0, 'bad phải fail');
-  for (const f of ['bad-psql.mjs', 'bad-defaults.mjs', 'sneaky-comment.mjs', 'canary-deploy.mjs']) {
+  for (const f of ['bad-psql.mjs', 'bad-defaults.mjs', 'sneaky-comment.mjs', 'unused-guard.mjs', 'fake-side-effect.mjs', 'quoted-guard-call.mjs', 'canary-deploy.mjs']) {
     assert.match(r.out, new RegExp(`${f}:\\d+ [A-Z0-9_-]+ `), `thiếu dòng ledger cho ${f}: ${r.out.slice(-800)}`);
   }
 });

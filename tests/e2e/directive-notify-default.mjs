@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Directive default notify: POST /api/directives without notify_to_user_ids notifies
 // every PM/PMO user (used to notify NOBODY — the form hardcoded []). Real PG + server.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/directive-notify-default.mjs

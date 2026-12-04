@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {scratch} from './support/scratch.mjs';
@@ -7,9 +8,10 @@ try{
  const login=await(await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@hbg.com',password:'admin123'})})).json();assert(login.token);
  const headers={Authorization:`Bearer ${login.token}`,'Content-Type':'application/json'};
  const pid=(await s.db.query("INSERT INTO projects(tenant_id,code,name_vi) VALUES(1,'SYNTHETIC-P3-DRAFT','Synthetic draft') RETURNING id")).rows[0].id;
+ await s.db.query("INSERT INTO zones(project_id,code) VALUES($1,'SYNTHETIC-PLANNER')",[pid]);
  const owner=(await s.db.query("SELECT id FROM users WHERE email='admin@hbg.com' AND tenant_id=1")).rows[0].id;
  await s.db.query("INSERT INTO project_metric_policies(project_id,tenant_id,working_weekdays,calendar_source,owner_id) VALUES($1,1,ARRAY[1,2,3,4,5,6,7],'SYNTHETIC', $2)",[pid,owner]);
- const aid=(await s.db.query("INSERT INTO construction_schedule_items(project_id,zone_id,name_vi,plan_start_date,plan_end_date,plan_duration_days) VALUES($1,(SELECT min(id) FROM zones),'Synthetic','2026-01-05','2026-01-07',2) RETURNING id",[pid])).rows[0].id;
+ const aid=(await s.db.query("INSERT INTO construction_schedule_items(project_id,zone_id,name_vi,plan_start_date,plan_end_date,plan_duration_days) VALUES($1,(SELECT id FROM zones WHERE project_id=$1 ORDER BY id LIMIT 1),'Synthetic','2026-01-05','2026-01-07',2) RETURNING id",[pid])).rows[0].id;
  const call=async(path,method='GET',body,extra={})=>{const r=await fetch(`${base}/api/projects/${pid}/planner-drafts${path}`,{method,headers:{...headers,...extra},body:body?JSON.stringify(body):undefined});return {status:r.status,body:await r.json()};};
  const test=async(name,fn)=>{try{await fn();results.push({test:name,status:'PASS'});}catch(e){results.push({test:name,status:'FAIL',reason:e.message});}};
  const request={delay_event:{activity_id:aid,duration_working_days:3,reason:'Synthetic rain'}};let draft;

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P5-2: BTE demo-data golden numbers (integrity proof after every wave).
 // Locks in: 77 AP contracts / 248 PRs / 6 AR contracts / 72 AR lines /
 // MPM Oct dossier sum / 0 bogus-DONE schedule items / 3 projects / bell empty.
@@ -38,7 +39,7 @@ const HBG = `tenant_id = (SELECT id FROM tenants WHERE code = 'hbg')`;
 // The demo tenant legitimately holds three ACTIVE projects (BTE, LVK, MCR).
 // The point of this golden is "no throwaway/placeholder seed leaks into the
 // demo tenant", so pin the exact canonical set instead of a count.
-const CANONICAL_HBG = 'BTE-WP4-HBC,HBG-LVK-BCTH,HBG-MCR';
+const CANONICAL_HBG = 'TEST-PROJECT,HBG-LVK-BCTH,HBG-MCR';
 ok(psql(`SELECT string_agg(code, ',' ORDER BY id) FROM projects WHERE status = 'ACTIVE' AND ${HBG};`) === CANONICAL_HBG, 'exact HBG project set (BTE + LVK + MCR, no placeholder seeds)');
 ok(psql(`SELECT count(*) FROM projects WHERE code LIKE '%-%-%' AND code ~ '^[A-Z0-9]+-[A-Z0-9]+-[A-Z]+-[0-9]+$' AND status = 'ACTIVE';`) === '0', 'no E2E throwaway project left ACTIVE');
 // The admin's bell is not required to be empty on a running system: the daily

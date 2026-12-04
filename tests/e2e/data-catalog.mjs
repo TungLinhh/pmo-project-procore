@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { scratch } from './support/scratch.mjs';
 import { DATASETS } from '../../frontend/src/hq/data-catalog-definitions.js';
 
-const s = await scratch({ prefix: 'data_catalog', port: 3495, demo: true });
+const s = await scratch({ prefix: 'data_catalog', port: 3495, fixture: true });
 const base = 'http://127.0.0.1:3495';
 let browser;
 const result = { status: 'FAIL', tables: [], apiFailures: [], pageErrors: [], writesOnLoad: [], missingHeadcountRows: null, mobileOverflow: false };
@@ -16,7 +16,7 @@ try {
     body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }),
   });
   const session = await login.json();
-  assert(session.token, 'demo scratch admin login succeeds');
+  assert(session.token, 'scratch admin login succeeds');
   const request = async (path, options = {}) => fetch(`${base}${path}`, {
     ...options,
     headers: { Authorization: `Bearer ${session.token}`, ...(options.headers || {}) },
@@ -24,8 +24,8 @@ try {
   const projectResponse = await request('/api/projects');
   assert.equal(projectResponse.status, 200, 'project list API responds');
   const projects = await projectResponse.json();
-  const project = projects.find((row) => row.code === 'BTE-WP4-HBC') || projects[0];
-  assert(project?.id, 'demo project is present');
+  const project = projects.find((row) => row.code === 'TEST-PROJECT') || projects[0];
+  assert(project?.id, 'fixture project is present');
 
   const noProjectSummary = await request('/api/data-catalog');
   assert.equal(noProjectSummary.status, 200, 'hub can load without a selected project');
@@ -37,7 +37,7 @@ try {
   assert.equal(summaryResponse.status, 200, 'selected project summary loads');
   const summary = await summaryResponse.json();
   assert.deepEqual(summary.datasets.map((row) => row.id), DATASETS.map((row) => row.id), 'every data card has a matching server dataset');
-  assert(summary.datasets.every((row) => row.available), 'demo plan makes each catalog table available');
+  assert(summary.datasets.every((row) => row.available), 'fixture makes each catalog table available');
   for (const dataset of DATASETS) {
     const params = new URLSearchParams({ limit: '7', offset: '7', sort: 'id', direction: 'asc' });
     if (dataset.id !== 'projects' && dataset.id !== 'departments') params.set('project_id', String(project.id));
@@ -50,7 +50,7 @@ try {
     assert(total === 0 || rows.length > 0 || total <= 7, `${dataset.id} offset page is consistent with its total`);
     result.tables.push({ id: dataset.id, total, pageRows: rows.length });
   }
-  const projectSearch = await request(`/api/data-catalog/tables/projects?search=BTE-WP4-HBC&limit=25&offset=0&sort=code&direction=asc`);
+  const projectSearch = await request(`/api/data-catalog/tables/projects?search=TEST-PROJECT&limit=25&offset=0&sort=code&direction=asc`);
   assert.equal(projectSearch.status, 200);
   assert.equal(Number(projectSearch.headers.get('X-Total-Count')), 1, 'server search narrows the exact project total');
   const filteredShop = await request(`/api/data-catalog/tables/shop-drawings?project_id=${project.id}&status=SUBMITTED&limit=7&offset=0`);

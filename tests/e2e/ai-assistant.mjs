@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // AI assistant e2e (v0.7.0): pgvector guard, config switching, backfill,
 // scoped ask with citations, cross-tenant invisibility, drafts approve/dismiss,
 // SLA watcher drafts + dedupe. Runs in AI_MOCK=1 (zero spend, no network).
@@ -85,7 +86,7 @@ try {
   ok(g0b.s === 403, `small ask → 403 (got ${g0b.s})`);
 
   // 2. Seed 2 distinctive HBG issues + 1 pilot decoy embedding (direct SQL).
-  const hbg = await db.prepare(`SELECT id, tenant_id FROM projects WHERE code = 'BTE-WP4-HBC'`).getAsync();
+  const hbg = await db.prepare(`SELECT id, tenant_id FROM projects WHERE code = 'TEST-PROJECT'`).getAsync();
   const pilot = await db.prepare(`SELECT id, tenant_id FROM projects WHERE code = 'PILOT-001'`).getAsync();
   for (const [title, body] of [['ZXYQVT Alpha boiler', 'ZXYQVT Alpha áp suất van xả cần kiểm tra'], ['ZXYQVT Bravo pump', 'ZXYQVT Bravo máy bơm rung bất thường']]) {
     const r = await db.prepare(

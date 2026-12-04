@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Refresh-token reuse detection (SRS security / OAuth BCP).
 //
 // Before: a refresh token that was already rotated returned null and the stolen

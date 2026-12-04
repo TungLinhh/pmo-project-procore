@@ -1,6 +1,7 @@
 // T42 — AI config effective free/key. Chạy dưới harness:
 //   node scripts/with-test-db.mjs --task T42 -- node tests/e2e/remediation-T42.mjs
 import assert from 'node:assert/strict';
+import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,6 +21,9 @@ const check = async (name, fn) => {
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 const BASE = process.env.BASE_URL;
 const ui = readFileSync(join(ROOT, 'frontend/src/governance/AiConfig.jsx'), 'utf8');
+const owner = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const seededLegacy = (await owner.query(`INSERT INTO ai_provider_configs(tenant_id,purpose,provider,model,api_key_env,priority)
+  SELECT id,'chat','openrouter','nvidia/synthetic-legacy','SYNTHETIC_UNUSED_KEY',99 FROM tenants WHERE code='hbg' RETURNING id`)).rows[0].id;
 
 check('thứ tự hiệu lực + lịch sử tuyến cũ riêng, không xóa', () => {
   assert.ok(ui.includes('data-testid="effective-order"'), 'thiếu effective order');
@@ -91,4 +95,6 @@ await check('frontend build ra tmp xanh', () => {
 
 console.log('UNVERIFIED — pixel key trống sau tải + screenshot (cần --ui)');
 console.log(pass && !fail ? '\nALL PASS' : `\n${fail} FAILURE(S)`);
+await owner.query('DELETE FROM ai_provider_configs WHERE id=$1', [seededLegacy]);
+await owner.end();
 process.exit(fail ? 1 : 0);

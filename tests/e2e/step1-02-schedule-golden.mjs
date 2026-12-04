@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // STEP1-02: schedule parser golden file (BTE CSP shape) → parse + commit.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/step1-02-schedule-golden.mjs
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';

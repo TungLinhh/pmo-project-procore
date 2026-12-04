@@ -10,17 +10,17 @@ const check = async (name, fn) => {
   catch (e) { fail++; console.log(`FAIL — ${name}: ${String(e.message).split('\n')[0]}`); }
 };
 
-await check('3 delivery docs + DEMO_GUIDE byte-identical', async () => {
+await check('3 delivery docs + current install guide byte-identical', async () => {
   for (const f of ['1_API_EVENT_CONTRACT.md', '2_ARCHITECTURE_WORKFLOW.md', '3_ENVIRONMENT_SETUP.md']) {
     const a = readFileSync(`delivery/PMO_HANDOVER_2026-10-09/${f}`, 'utf8');
     const b = readFileSync(`docs/delivery/${f}`, 'utf8');
     assert.equal(a, b, `${f} lệch canonical`);
   }
-  assert.equal(readFileSync('delivery/PMO_HANDOVER_2026-10-09/DEMO_GUIDE.md', 'utf8'), readFileSync('docs/DEMO_GUIDE.md', 'utf8'), 'DEMO_GUIDE lệch');
+  assert.equal(readFileSync('delivery/PMO_HANDOVER_2026-10-09/GUIDE_VI.md', 'utf8'), readFileSync('docs/GUIDE_VI.md', 'utf8'), 'GUIDE_VI lệch');
 });
 
 await check('không lệnh nguy hiểm (drop pmo/pkill/3000-test-default)', async () => {
-  const all = ['docs/DEMO_GUIDE.md', 'docs/delivery/1_API_EVENT_CONTRACT.md', 'docs/delivery/2_ARCHITECTURE_WORKFLOW.md', 'docs/delivery/3_ENVIRONMENT_SETUP.md'].map((f) => readFileSync(f, 'utf8')).join('\n');
+  const all = ['docs/delivery/1_API_EVENT_CONTRACT.md', 'docs/delivery/2_ARCHITECTURE_WORKFLOW.md', 'docs/delivery/3_ENVIRONMENT_SETUP.md'].map((f) => readFileSync(f, 'utf8')).join('\n');
   assert.ok(!/drop\s+(database\s+)?pmo\b/i.test(all), 'lệnh drop pmo');
   assert.ok(!/pkill|kill\s+-9/i.test(all), 'lệnh pkill/kill');
   const ports = [...all.matchAll(/:3000/g)];
@@ -28,26 +28,16 @@ await check('không lệnh nguy hiểm (drop pmo/pkill/3000-test-default)', asyn
   if (ports.length) assert.ok(all.includes('systemctl') && all.includes('/api/ready'), ':3000 ngoài ngữ cảnh ops ready-check');
 });
 
-await check('8 ảnh guided resolve + demo8 testids tồn tại trong UI', async () => {
-  for (let i = 1; i <= 8; i++) {
-    const n = String(i).padStart(2, '0');
-    const hit = ['dashboard', 'assistant', 'delay', 'approved', 'infeasible', 'scoped-hold', 'resume', 'model-off-mobile'].map((s) => `artifacts/ui/v2-after/demo-guided/guided-${n}-${s}.png`).find((p) => existsSync(p));
-    assert.ok(hit, `thiếu ảnh guided-${n}-*`);
+await check('supported smoke suites and install commands exist in source', async () => {
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+  for (const name of ['setup', 'build', 'start']) assert.equal(typeof pkg.scripts[name], 'string');
+  for (const suite of ['freshdb-init.mjs', 'api.mjs', 'browser.mjs']) {
+    assert.ok(existsSync('tests/e2e/' + suite), 'missing supported smoke ' + suite);
+    assert.ok(readFileSync('scripts/verify-handover.mjs', 'utf8').includes(suite), 'verifier does not execute ' + suite);
   }
-  const guided = readFileSync('tests/e2e/demo-guided.mjs', 'utf8');
-  const ids = [...new Set([...guided.matchAll(/getByTestId\('([^']+)'\)/g)].map((m) => m[1]))];
-  assert.ok(ids.length >= 25, `demo8 ít testid (${ids.length})`);
-  const ui = execSync('grep -rho \'data-testid="[^"]*"\' frontend/src --include=*.jsx', { encoding: 'utf8' })
-    + execSync('grep -rho \'data-testid={`[^`]*`}\' frontend/src --include=*.jsx', { encoding: 'utf8' });
-  for (const id of ids) {
-    if (id.startsWith('planner-choose-')) continue; // dynamic option suffix, kiểm riêng dưới
-    if (id.startsWith('planner-step-')) {
-      assert.ok(ui.includes('planner-step-${step}'), 'thiếu họ planner-step-${step}');
-      continue;
-    }
-    assert.ok(ui.includes(`data-testid="${id}"`), `testid ${id} không có trong UI`);
-  }
-  assert.ok(ui.includes('planner-choose-'), 'thiếu họ planner-choose-');
+  const guide = readFileSync('docs/delivery/3_ENVIRONMENT_SETUP.md', 'utf8');
+  assert.ok(guide.includes('npm run setup') && guide.includes('npm run build') && guide.includes('/api/ready'));
+  assert.ok(!/npm run demo:/.test(guide), 'active guide references a removed demo command');
 });
 
 await check('route/API trong doc tồn tại thật (mount-aware)', async () => {

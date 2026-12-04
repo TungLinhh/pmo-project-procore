@@ -81,7 +81,9 @@ await check('13 cards totals === SQL trực tiếp === header bảng', async () 
     assert.equal(t.status, 200, `${id} table: got ${t.status}`);
     assert.equal(Number(t.total), n, `${id}: header ${t.total} ≠ SQL ${n}`);
   }
-  assert.ok(byId.projects.total >= 2, 'projects card phải đếm được');
+  assert.equal(byId.projects.total, 1, 'project-scoped catalog must contain the selected project exactly once');
+  const projectsTable = await get(pm, `/api/data-catalog/tables/projects?project_id=${pid}`);
+  assert.equal(Number(projectsTable.total), byId.projects.total, 'project card matches its table header');
   assert.ok(byId.departments.total >= 1, 'departments card phải đếm được');
   const q = await get(pm, `/api/data-catalog/tables/data-quality?project_id=${pid}`);
   assert.equal(Number(q.total), byId['data-quality'].total, 'data-quality card phải = header bảng gaps');
@@ -89,8 +91,9 @@ await check('13 cards totals === SQL trực tiếp === header bảng', async () 
 
 await check('vai trò ẩn không rò totals; tenant khác 404', async () => {
   const s = await get(site, `/api/data-catalog?project_id=${pid}`);
-  assert.equal(s.status, 403, `site summary phải 403 fail-closed, got ${s.status}`);
-  assert.ok(!JSON.stringify(s.body).includes('"total":'), '403 không được rò totals');
+  assert.equal(s.status, 200, `site can read the scoped catalog summary, got ${s.status}`);
+  assert.equal(s.body.datasets.find(d => d.id === 'payments')?.total, null, 'payment total stays hidden');
+  assert.equal(s.body.datasets.find(d => d.id === 'departments')?.total, null, 'department total stays hidden');
   const p = await get(site, `/api/data-catalog/tables/payments?project_id=${pid}`);
   assert.equal(p.status, 403, `site payments phải 403, got ${p.status}`);
   const x = await get(outsider, `/api/data-catalog/tables/schedule?project_id=${pid}`);

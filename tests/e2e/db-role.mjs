@@ -37,9 +37,10 @@ try {
   const { getPool } = await import('../../backend/src/db/index.js');
   const c = await getPool().connect();
   try {
-    await c.query(`SET app.current_tenant = '2'`);
+    const pilot = await db.prepare(`SELECT id, tenant_id FROM projects WHERE code = 'PILOT-001'`).getAsync();
+    if (!pilot) throw Error('Synthetic PILOT project prerequisite missing');
+    await c.query("SELECT set_config('app.current_tenant', $1, false)", [String(pilot.tenant_id)]);
     const rows = await c.query('SELECT id FROM projects').then((r) => r.rows.map((r) => r.id));
-    const pilot = await db.prepare(`SELECT id FROM projects WHERE code = 'PILOT-001'`).getAsync();
     ok(rows.length === 1 && rows[0] === pilot.id, `RLS filters as pmo_app (saw ${JSON.stringify(rows)})`);
   } finally {
     try { await c.query('RESET app.current_tenant'); } catch {}

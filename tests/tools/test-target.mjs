@@ -14,7 +14,7 @@
 // psql chỉ được gọi qua execFile argv (buildPsqlArgv) — không bao giờ shell.
 export class TestTargetError extends Error {
   constructor(code, message) {
-    super(message);
+    super(`Test target refused (${code}): ${message}`);
     this.name = 'TestTargetError';
     this.code = code;
   }
@@ -54,6 +54,7 @@ function checkDbName(database) {
 }
 
 function checkAllowedDb(database, allowlist) {
+  if (database === 'pmo') throw new TestTargetError('FORBIDDEN_DB', 'Operational database pmo cannot be allowlisted');
   if (DB_NAME_RE.test(database)) return;
   const allowed = String(allowlist || '').split(',').map((s) => s.trim()).filter(Boolean);
   if (allowed.includes(database)) return;
@@ -117,6 +118,7 @@ export function resolveTestTarget(env = process.env) {
     throw new TestTargetError('REMOTE_HOST', `host "${host}" không phải loopback — test chỉ chạy trên loopback/socket cục bộ`);
   }
   checkAllowedDb(database, env.TEST_TARGET_ALLOWLIST);
+  if (['5432','5433'].includes(String(port))) throw new TestTargetError('FORBIDDEN_DB', 'Operational Postgres ports cannot be used by tests');
 
   // HTTP channel: loopback + cổng tường minh, cấm 3000.
   let http;
@@ -233,4 +235,34 @@ export function scratchDbName(nonce, kind = 'test') {
 export function nonceOfMarker(code) {
   const m = /^TEST(?:2)?-NONCE-([a-z0-9]+)$/.exec(String(code || ''));
   return m ? m[1] : '';
+}
+
+// Dedicated demo/bootstrap entrypoints do not have a database until creation.
+// Validate their planned destination before package install, spawn or SQL.
+export function assertGuidedTarget(env = process.env) {
+  const name = env.PMO_DEMO_NAME || 'pmo_guided_demo';
+  const port = Number(env.PMO_DEMO_PORT || 3455);
+  if (!/^pmo_guided_[a-z0-9_]+$/.test(name) || !Number.isInteger(port) || port < 1024 || port > 65535 || port === 3000) throw new TestTargetError('FORBIDDEN_DB', 'Dedicated pmo_guided_* database and separate HTTP port required');  if (env.TEST_NONCE) {
+    const target = resolveTestTarget(env);
+    if (String(env.PMO_DEMO_DB_PORT) !== target.port || env.PMO_DEMO_DB_HOST !== target.host) throw new TestTargetError('MISMATCH', 'Guided child must use its private parent cluster');
+  }
+
+}
+export function assertDemoDatabase(raw) {
+  const u = new URL(raw);
+  if (!/^postgres(ql)?:$/.test(u.protocol) || !isLoopbackHost(u.hostname) || !u.port || !/^\/pmo_guided_[a-z0-9_]+$/.test(u.pathname)) throw new TestTargetError('FORBIDDEN_DB', 'An explicit dedicated demo database on loopback is required');
+  if(process.env.TEST_NONCE){const target=resolveTestTarget(process.env);if(u.hostname!==target.host || u.port!==target.port || u.pathname.slice(1)!==target.database)throw new TestTargetError('MISMATCH','Demo SQL target differs from private harness');}
+}
+export function assertPrivateClusterPort(port, env = process.env) {
+  if (env.TEST_NONCE) resolveTestTarget(env);
+  if (!Number.isInteger(Number(port)) || Number(port) < 1024 || Number(port) > 65535 || ['5432','5433'].includes(String(port))) throw new TestTargetError('FORBIDDEN_DB', 'Bootstrap requires a private Postgres port');
+}
+
+// Watchdog does not open SQL connections. Managed systemd invocations retain
+// the installed local-service default; ad hoc calls must select BASE_URL.
+export function assertWatchdogTarget(env = process.env) {
+  if(env.TEST_NONCE || env.NODE_ENV==='test')return resolveTestTarget(env);
+  if(!env.BASE_URL && !env.INVOCATION_ID)throw new TestTargetError('MISSING_CONFIG','Watchdog requires explicit BASE_URL outside a managed systemd invocation');
+  const u=new URL(env.BASE_URL || 'http://127.0.0.1:3000');
+  if(!['http:','https:'].includes(u.protocol) || !isLoopbackHost(u.hostname) || !u.port)throw new TestTargetError('REMOTE_HOST','Watchdog requires an explicit loopback HTTP endpoint');
 }

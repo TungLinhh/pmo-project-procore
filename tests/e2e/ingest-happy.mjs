@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Ingestor happy-paths: the 6 commit()s that only had failure/classify coverage.
 // Direct commit() calls (p2-04 pattern) on dev DB with unique names + cleanup.
 // If any of these 400/500 on a valid row, the wizard commit for that doc type

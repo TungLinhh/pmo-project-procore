@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P4-1: storage interface — local driver hardened, S3 deferred-loud.
 // 1. roundtrip: save → exists → path readable → remove → gone.
 // 2. content-addressed: same bytes twice → same key (no Date.now pile-up).

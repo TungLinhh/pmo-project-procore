@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';import {resolve} from 'node:path';import
 const root=resolve(process.argv.find(a=>a.startsWith('--root='))?.slice(7)||'.'),label=process.argv.find(a=>a.startsWith('--label='))?.slice(8)||'after';
 mkdirSync('artifacts/phase2',{recursive:true});const queryFile=resolve(`artifacts/phase2/${label}-queries.jsonl`);writeFileSync(queryFile,'');
 execFileSync('npm',['run','build'],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:120000});
-const s=await scratch({root,demo:true,port:3371,prefix:'profile'});let browser;const results=[];
+const s=await scratch({root,fixture:true,port:3371,prefix:'profile'});let browser;const results=[];
 try{
  await s.start(process.env.PROFILE_PG==='1'?{NODE_OPTIONS:`--import=${resolve('scripts/lib/profile-pg.mjs')}`,PMO_PROFILE_FILE:queryFile}:{PMO_PROFILE_FILE:queryFile}); const zoneRow=(await s.db.query(`SELECT id FROM zones WHERE project_id=1 ORDER BY id LIMIT 1`)).rows[0];if(zoneRow)await s.db.query(`INSERT INTO construction_schedule_items(project_id,zone_id,source_sheet,level_roman,level_arabic,sublevel,ordinal,name_vi,plan_start_date,plan_end_date,progress_pct,status) SELECT 1,$1,'T55BIG','I',1,0,gs,'T55 bulk '||gs,'2026-01-05','2026-02-05',0.5,'IN_PROGRESS' FROM generate_series(1,500) gs`,[zoneRow.id]);
  const base='http://127.0.0.1:3371';const login=await(await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@hbg.com',password:'admin123'})})).json();assert(login.token);

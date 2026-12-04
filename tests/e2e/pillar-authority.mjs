@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Owner policy supersedes former delegated caps. API composition is tested by phase0-controls.
 import assert from 'node:assert/strict';
 import { evaluateApplyAuthority } from '../../backend/src/lib/pillar-authority.js';

@@ -1,21 +1,20 @@
+import '../tools/require-test-target.mjs';
 // Field site actions as site@hbg.com: schedule progress PATCH, today's report +
 // manpower + photo upload + material usage. Real PG + server.
-// Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/field-site-actions.mjs
-import { waitForServer } from './lib.mjs';
-import { spawn } from 'node:child_process';
-import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
+// Run under with-test-db; owns a fresh fixture database and server.
+import { scratch } from './support/scratch.mjs';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
-const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
-const BASE = 'http://localhost:3107';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3107' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const s = await scratch({ port: 3107, prefix: 'field_site', fixture: true });
+const BASE = s.base;
 
 
-// Dọn dự án thử nghiệm nếu bài dừng giữa chừng — xem `lib-cleanup.mjs`.
-cleanupProjectsOnExit(['SITE-MAT-%'], { label: 'field-site-actions' });
 try {
+  await s.start();
+  const projectId = (await s.db.query("SELECT id FROM projects WHERE code='TEST-PROJECT'")).rows[0].id;
+  await s.db.query(`INSERT INTO project_members(project_id,user_id)
+    SELECT $1,id FROM users WHERE email='site@hbg.com' ON CONFLICT DO NOTHING`, [projectId]);
   const login = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'site@hbg.com', password: 'admin123' }) });
   const { token } = await login.json();
   ok(!!token, 'site login');
@@ -26,21 +25,19 @@ try {
 
   // 1. schedule progress PATCH (site updates %) — pick an item without actual_end_date
   // so the derived-status assertion is unambiguous
-  const sched = await get('/api/projects/1/construction-schedule?limit=2000');
+  const sched = await get(`/api/projects/${projectId}/construction-schedule?limit=2000`);
   const item = (sched.j || []).find(i => !i.actual_end_date);
   ok(!!item, `schedule item without actual_end found (id=${item?.id})`);
-  const oldPct = item.progress_pct;
-  const patched = await fetch(BASE + `/api/projects/1/construction-schedule/${item.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({ progress_pct: 0.5, note: 'test site update' }) }).then(async r => ({ s: r.status, j: await r.json() }));
+  if (!item) throw new Error('Synthetic schedule fixture is missing');
+  const patched = await fetch(BASE + `/api/projects/${projectId}/construction-schedule/${item.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({ progress_pct: 0.5, note: 'test site update' }) }).then(async r => ({ s: r.status, j: await r.json() }));
   ok(patched.s === 200 && Number(patched.j.progress_pct) === 0.5 && patched.j.status === 'IN_PROGRESS', `PATCH progress → IN_PROGRESS (got ${patched.s}/${patched.j.progress_pct}/${patched.j.status})`);
-  const bad = await fetch(BASE + `/api/projects/1/construction-schedule/${item.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({}) }).then(r => r.status);
+  const bad = await fetch(BASE + `/api/projects/${projectId}/construction-schedule/${item.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({}) }).then(r => r.status);
   ok(bad === 400, 'PATCH without progress_pct → 400');
-  // restore
-  await fetch(BASE + `/api/projects/1/construction-schedule/${item.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({ progress_pct: oldPct ?? 0 }) });
 
   // 2. ensure-today report + manpower
-  const reps = await get('/api/projects/1/daily-reports');
+  const reps = await get(`/api/projects/${projectId}/daily-reports`);
   let rep = (Array.isArray(reps.j) ? reps.j : []).find(r => (r.report_date || '').slice(0, 10) === today);
-  if (!rep) rep = (await post('/api/projects/1/daily-reports', { report_date: today })).j;
+  if (!rep) rep = (await post(`/api/projects/${projectId}/daily-reports`, { report_date: today })).j;
   ok(!!rep?.id, `today report (id=${rep?.id})`);
   const mp = await post(`/api/daily-reports/${rep.id}/manpower`, { role_name_vi: 'SITE-TEST-TEAM', headcount: 7 });
   ok(mp.s === 201 && mp.j.headcount === 7, 'manpower added by site');
@@ -54,27 +51,11 @@ try {
 
   // 4. material usage
   const code = `SITE-MAT-${Date.now()}`;
-  const mat = await post('/api/materials', { project_id: 1, code, name_vi: 'Site test material', notes: 'SL dùng: 5' });
+  const mat = await post('/api/materials', { project_id: projectId, code, name_vi: 'Site test material', notes: 'SL dùng: 5' });
   ok(mat.s === 201 && mat.j.material_code === code, 'material usage recorded by site');
 
-  // cleanup (only test rows; today's shared report row stays if pre-existing)
-  const { getDb } = await import('../../backend/src/db/index.js');
-  const db = getDb();
-  await db.prepare(`DELETE FROM daily_manpower WHERE daily_report_id = ? AND role_name_vi = 'SITE-TEST-TEAM'`).runAsync(rep.id);
-  await db.prepare(`DELETE FROM daily_photos WHERE daily_report_id = ? AND file_name = 'site-test.png'`).runAsync(rep.id);
-  await db.prepare('DELETE FROM materials WHERE material_code = ?').runAsync(code);
-  const stillRef = await db.prepare('SELECT COUNT(*) as c FROM daily_manpower WHERE daily_report_id = ?').getAsync(rep.id);
-  const repCreated = (await db.prepare('SELECT created_at FROM daily_reports WHERE id = ?').getAsync(rep.id));
-  const fresh = repCreated && (Date.now() - new Date(repCreated.created_at).getTime()) < 10 * 60 * 1000 && Number(stillRef.c) === 0;
-  if (fresh) {
-    await db.prepare('DELETE FROM daily_reports WHERE id = ?').runAsync(rep.id);
-    ok(true, 'throwaway today-report removed');
-  } else {
-    ok(true, 'shared today-report kept (pre-existing data)');
-  }
 } finally {
-  srv.kill('SIGTERM');
-  await new Promise(r => setTimeout(r, 1000));
+  await s.close();
 }
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

@@ -32,6 +32,13 @@ try {
   await assert.rejects(runChat([candidate('slow', async ({ timeoutMs }) => { assert.ok(timeoutMs <= 20); throw aiError('wait', 429, 'AI_RATE_LIMITED', { retryable: true, retryAfterMs: 100 }); })],
     { user: 'u' }, { budgetMs: 20 }), e => e.code === 'AI_RATE_LIMITED');
   const aborted = new AbortController(); aborted.abort();
+  const truncatedAttempts = [];
+  const truncated = await runChat([
+    candidate('truncated', async () => ({ text: '{"claims":[]}', finishReason: 'length', outTokens: 1600 })),
+    candidate('complete', async () => ({ text: '{"claims":[]}', finishReason: 'stop' })),
+  ], { user: 'u', metricJson: true }, { retryDelayMs: 0, onAttempt: (route, outcome) => truncatedAttempts.push({ model: route.model, status: outcome.status, code: outcome.error?.code }) });
+  assert.equal(truncated.model, 'complete', 'token-limited output must never count as a completed model answer');
+  assert.deepEqual(truncatedAttempts[0], { model: 'truncated', status: 'error', code: 'AI_OUTPUT_TRUNCATED' });
   await assert.rejects(runChat([candidate('cancel', async () => ({ text: 'bad' }))], { signal: aborted.signal }), e => e.code === 'AI_CANCELLED');
   globalThis.fetch = async (url, opts) => ({ ok: true, status: 200, headers: new Headers(),
     json: () => new Promise((resolve, reject) => {

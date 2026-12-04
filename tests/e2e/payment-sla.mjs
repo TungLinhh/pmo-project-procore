@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // E2E test cho payment chain 4 step + material submittal SLA — env-driven
 import { psqlQuery, apiBase } from '../tools/env.mjs';
 

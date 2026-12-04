@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { scratch } from './support/scratch.mjs';
 
-const s = await scratch({ prefix: 'alerts_incidents_workspace', port: 3508, demo: true });
+const s = await scratch({ prefix: 'alerts_incidents_workspace', port: 3508, fixture: true });
 const base = 'http://127.0.0.1:3508';
 let browser;
 const captureBeforeOnly = process.argv.includes('--capture-before-only');
@@ -17,8 +17,8 @@ try {
   });
   const session = await loginResponse.json();
   assert(session.token, 'scratch admin login succeeds');
-  const project = (await s.db.query("SELECT id,tenant_id FROM projects WHERE code='BTE-WP4-HBC'")).rows[0];
-  assert(project?.id, 'BTE demo project exists only in scratch DB');
+  const project = (await s.db.query("SELECT id,tenant_id FROM projects WHERE code='TEST-PROJECT'")).rows[0];
+  assert(project?.id, 'fixture project exists only in scratch DB');
   browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.addInitScript(({ token, user }) => {
@@ -88,6 +88,14 @@ try {
       CASE WHEN n % 3 = 0 THEN 'IN_PROGRESS' ELSE 'OPEN' END,$3,now() - make_interval(days => n)
     FROM generate_series(1,31) n
   `, [project.tenant_id, project.id, session.user.id]);
+  // Group switching needs its own overdue shop rows. Legacy demo DRAFT rows
+  // deliberately do not belong to the official submitted/review queue.
+  await s.db.query(`INSERT INTO shop_drawings(project_id,zone_id,drawing_code,name_vi,status,actual_submit_date)
+    SELECT $1,(SELECT min(id) FROM zones WHERE project_id=$1),'UI5-SHOP-'||n,'Synthetic overdue drawing '||n,'SUBMITTED',CURRENT_DATE-20
+    FROM generate_series(1,31)n`, [project.id]);
+  await s.db.query(`INSERT INTO construction_schedule_items(project_id,zone_id,name_vi,plan_end_date,progress_pct)
+    SELECT $1,(SELECT min(id) FROM zones WHERE project_id=$1),'UI5-SCHEDULE-'||n,CURRENT_DATE-20,0.2
+    FROM generate_series(1,51)n`, [project.id]);
 
   const attentionResponse = await fetch(`${base}/api/jobs/attention?project_id=${project.id}&group=schedule&limit=25&offset=25`, {
     headers: { Authorization: `Bearer ${session.token}` },

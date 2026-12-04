@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // STEP0-04: bulk picker contract — relative_path staged per file, visible for review.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/step0-04-bulk-picker.mjs
 import { waitForServer } from './lib.mjs';

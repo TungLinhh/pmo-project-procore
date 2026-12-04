@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Pillar gates E2E (SRS Mục 2.5 + 5): GET trạng thái liên thông + PUT cấu hình
 // PMO + audit. Env-driven (BASE_URL, PGHOST/PGPORT/…/PSQL_BIN), tự dọn rác.
 import { psqlQuery, apiBase } from '../tools/env.mjs';

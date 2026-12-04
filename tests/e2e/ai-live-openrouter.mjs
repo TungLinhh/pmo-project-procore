@@ -1,11 +1,13 @@
 // Opt-in real provider acceptance. Business data is a synthetic, self-cleaning fixture.
 // Run only on a scratch database with AI_MOCK=0 and a matching live BASE_URL.
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { resolveTestTarget } from '../tools/test-target.mjs';
 import { getDb, closeDb } from '../../backend/src/db/index.js';
 import { callEmbed, callChat } from '../../backend/src/lib/ai/providers.js';
 assert.notEqual(process.env.AI_MOCK, '1');
 assert.ok(process.env.OPENROUTER_API_KEY, 'backend key must be configured');
-assert.match(process.env.DATABASE_URL || '', /pmo_operations_/, 'scratch database required');
+resolveTestTarget(process.env);
 const base = process.env.BASE_URL || 'http://127.0.0.1:3302';
 const db = getDb(); let issueId; let tenantId; let fallbackTenant;
 const tag = `AI-LIVE-${Date.now()}`;
@@ -16,7 +18,7 @@ try {
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` };
   const config = await fetch(base + '/api/ai/config', { headers }).then(r => r.json());
   assert.equal(config.mock, false); assert.equal(config.free_only, true);
-  const project = await db.prepare("SELECT id, tenant_id FROM projects WHERE code = 'BTE-WP4-HBC'").getAsync();
+  const project = process.env.AI_LIVE_PROJECT_ID ? await db.prepare('SELECT id,tenant_id FROM projects WHERE id=?').getAsync(Number(process.env.AI_LIVE_PROJECT_ID)) : await db.prepare("SELECT id, tenant_id FROM projects WHERE code = 'TEST-PROJECT'").getAsync();
   tenantId = project.tenant_id;
   const title = `${tag} van xả tầng 5 rò rỉ`;
   const body = `${tag}: van xả tầng 5 rò rỉ. Cần TVGS kiểm tra trước khi đổ bê tông. Đây là dữ liệu thử tổng hợp.`;
@@ -31,10 +33,12 @@ try {
   const response = await fetch(base + '/api/ai/ask', { method: 'POST', headers,
     body: JSON.stringify({ question: `${tag}: van xả tầng 5 bị gì và cần ai kiểm tra? Trích dẫn nguồn.`, project_id: project.id, k: 4 }) });
   const answer = await response.json();
+  if (process.env.AI_LIVE_OUTPUT) writeFileSync(process.env.AI_LIVE_OUTPUT, JSON.stringify(answer, null, 2));
   assert.equal(response.status, 200, JSON.stringify(answer));
   assert.equal(answer.provider, 'openrouter'); assert.match(answer.model, /:free$/);
-  assert.notEqual(answer.answer_source, 'deterministic_evidence_fallback', 'must be a real model-cited answer');
-  assert.ok(answer.cited_by_model > 0, 'model must cite a retrieved record');
+  assert.equal(answer.answer_source, 'model', 'must be a real model-cited answer; deterministic fallback is not acceptance');
+  const modeledSources = new Set([...(answer.structured_answer?.claims || []).flatMap(claim => claim.source_ids || []), ...(answer.structured_answer?.narratives || []).map(record => record.source_id)]);
+  assert.ok(modeledSources.has(`issue:${issueId}`), 'validated model output must cite the typed synthetic issue source');
   assert.ok(answer.citations.some(c => c.resource_type === 'issue' && c.resource_id === issueId));
   const calls = await db.prepare('SELECT model, purpose, generation_id, actual_cost_usd, request_id FROM ai_calls WHERE tenant_id = ? AND request_id IN (?, ?) ORDER BY id')
     .allAsync(tenantId, tag, response.headers.get('X-Request-ID'));
@@ -47,10 +51,10 @@ try {
       VALUES (?, 'chat', 'openrouter', ?, 'OPENROUTER_API_KEY', ?)`).runAsync(fallbackTenant, model, priority);
   }
   const fallback = await callChat(fallbackTenant, { system: 'Reply with exactly OK.', user: 'ping', requestId: tag });
-  assert.equal(fallback.provider, 'openrouter'); assert.equal(fallback.model, 'nvidia/nemotron-3.5-lightning:free');
+  assert.equal(fallback.provider, 'openrouter'); assert.match(fallback.model, /:free$/);
   assert.equal(fallback.route_status, 'fallback'); assert.equal(fallback.fallback, true);
   console.log(JSON.stringify({ status: 'PASS', inference: 'real OpenRouter', business_data: 'synthetic fixture',
-    chat_model: answer.model, live_fallback_model: fallback.model, embed_model: embed.model, dimensions: 2048, cited_by_model: answer.cited_by_model,
+    chat_model: answer.model, live_fallback_model: fallback.model, embed_model: embed.model, dimensions: 2048, cited_source_count: modeledSources.size,
     attempts: calls.length, zero_cost: true, request_id: response.headers.get('X-Request-ID') }));
 } finally {
   if (fallbackTenant) await db.prepare('DELETE FROM tenants WHERE id = ?').runAsync(fallbackTenant);

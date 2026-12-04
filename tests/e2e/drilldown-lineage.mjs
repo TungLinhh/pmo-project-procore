@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Drill-down lineage: commit stamps upload_id → item API exposes it → single
 // upload lookup + original-file download serve the modal's source link.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/drilldown-lineage.mjs

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // P1-09: site role routes to /field regardless of role casing.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-09-login-routing.mjs
 import { waitForServer } from './lib.mjs';

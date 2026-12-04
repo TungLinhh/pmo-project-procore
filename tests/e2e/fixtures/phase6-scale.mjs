@@ -1,8 +1,10 @@
 // SYNTHETIC scratch-only facts. Never use this fixture on the local client DB.
 export async function seedScale(db,{projects=3,activities=5001}={}){
- const user=(await db.query("SELECT id FROM users WHERE email='admin@hbg.com' AND tenant_id=1")).rows[0].id,zone=(await db.query('SELECT min(id) id FROM zones')).rows[0].id,department=(await db.query('SELECT min(id) id FROM departments WHERE tenant_id=1')).rows[0].id;const result=[];
+ const user=(await db.query("SELECT id FROM users WHERE email='admin@hbg.com' AND tenant_id=1")).rows[0].id;
+ const department=(await db.query("INSERT INTO departments(tenant_id,code,name_vi) VALUES(1,'SYNTHETIC-SCALE','Synthetic scale department') RETURNING id")).rows[0].id;const result=[];
  for(let i=0;i<projects;i++){
  const project=(await db.query("INSERT INTO projects(tenant_id,code,name_vi,start_date,end_date) VALUES(1,$1,$2,'2026-01-01','2046-01-01') RETURNING id",[`SYNTHETIC-SCALE-${i}`,`Synthetic scale ${i}`])).rows[0].id;
+ const zone=(await db.query("INSERT INTO zones(project_id,code) VALUES($1,'SYNTHETIC-SCALE') RETURNING id",[project])).rows[0].id;
  await db.query("INSERT INTO construction_schedule_items(project_id,zone_id,name_vi,plan_start_date,plan_end_date,plan_duration_days,progress_pct) SELECT $1,$2,'Synthetic activity '||g,'2026-01-01','2026-01-02',1,.5 FROM generate_series(1,$3) g",[project,zone,activities]);
  await db.query("INSERT INTO work_items(project_id,code,name_vi,planned_qty,unit,item_type,source_schedule_item_id) SELECT $1,'SYNTHETIC-'||id,name_vi,100,'m3','TASK',id FROM construction_schedule_items WHERE project_id=$1",[project]);await db.query('UPDATE construction_schedule_items s SET work_item_id=w.id FROM work_items w WHERE w.source_schedule_item_id=s.id AND s.project_id=$1 AND w.project_id=$1',[project]);
  await db.query("INSERT INTO activity_metric_inputs(tenant_id,project_id,schedule_item_id,department_id,is_leaf,weight,weight_status,weight_signed_by,quantity,unit,trade) SELECT 1,$1,id,$2,true,1,'APPROVED',$3,100,'m3','SYNTHETIC' FROM construction_schedule_items WHERE project_id=$1",[project,department,user]);

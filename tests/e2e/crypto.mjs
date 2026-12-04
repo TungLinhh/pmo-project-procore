@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // Column encryption E2E (task 10, SRS NFR Bao mat: ma hoa khi luu tru).
 // Thu Pour 2 tang: lib AES-256-GCM thuan (round-trip, sai key, chong gia mao)
 // + hanh vi server (mfa_secret/workers.phone/vendors.contact: GHI -> doc

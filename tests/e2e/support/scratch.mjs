@@ -4,8 +4,8 @@
 import pg from 'pg';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { resolve } from 'node:path';
 import { TestTargetError, resolveTestTarget, createNonce, scratchDbName } from '../../tools/test-target.mjs';
+import { seedTestProject, seedTestAccounts } from '../../tools/fixture-data.mjs';
 
 const FORBIDDEN_PG_PORTS = new Set(['5432', '5433']);
 const FORBIDDEN_HTTP_PORTS = new Set(['3000']);
@@ -22,14 +22,16 @@ const TARGET_KEYS = new Set([
 
 const safeBaseEnv = () => {
   const out = {};
-  for (const k of ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'CI', 'PGBIN', 'PSQL_BIN', 'NO_COLOR', 'TERM']) {
+  for (const k of ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'CI', 'PGBIN', 'PSQL_BIN', 'NO_COLOR', 'TERM', 'FRONTEND_DIST_DIR']) {
     if (process.env[k] !== undefined) out[k] = process.env[k];
   }
   return out;
 };
 
-export async function scratch({ root = process.cwd(), demo = false, port, prefix = 't', init = true } = {}) {
+export async function scratch({ root = process.cwd(), fixture = false, demo = false, port, prefix = 't', init = true } = {}) {
   void prefix;
+  // `demo` là tên cũ; giữ alias để bài chưa đổi kịp không âm thầm chạy trên DB rỗng.
+  const withFixture = fixture || demo;
   if (port === undefined || !/^\d+$/.test(String(port)) || FORBIDDEN_HTTP_PORTS.has(String(port))) {
     throw new TestTargetError('MISSING_CONFIG', `scratch cần port HTTP tường minh (không 3000), got: ${port}`);
   }
@@ -45,7 +47,7 @@ export async function scratch({ root = process.cwd(), demo = false, port, prefix
     throw new TestTargetError('FORBIDDEN_DB', `scratch từ chối cluster dev ${clusterPort} (chỉ cluster scratch riêng)`);
   }
   const nonce = createNonce();
-  const name = scratchDbName(nonce);
+  const name = scratchDbName(nonce, withFixture ? 'guided' : 'test');
   const ownerUrl = `postgresql://${encodeURIComponent(clusterUser)}:${encodeURIComponent(clusterPassword || '')}@${clusterHost}:${clusterPort}/${name}`;
   // App/backup URL: đổi database trên đúng cluster đang dùng (giữ credentials
   // sẵn có, không bịa secret mới). Kênh nào trỏ cluster khác là lệch → ném.
@@ -154,14 +156,11 @@ export async function scratch({ root = process.cwd(), demo = false, port, prefix
         throw Error(`init.js thất bại: ${String(e.stderr || e.stdout || e.message).slice(-1500)}`);
       }
     }
-    if (demo) {
-      const seed = resolve(root, 'backend/src/db/seed/demo/demo-project.sql');
-      execFileSync(process.env.PSQL_BIN || 'psql', ['-h', target.host, '-p', target.port, '-U', target.user, '-d', name, '-v', 'ON_ERROR_STOP=1', '-q', '-f', seed], { env: { ...env, PGPASSWORD: target.password }, stdio: ['ignore', 'ignore', 'pipe'] });
-      execFileSync(process.execPath, ['backend/src/db/init.js'], {
-        cwd: root,
-        env: { ...env, APP_DB_USER: 'pmo_app', APP_DB_PASSWORD: appPasswordThrough, OPENROUTER_API_KEY: '' },
-        encoding: 'utf8', timeout: 300000, stdio: ['ignore', 'pipe', 'pipe'],
-      });
+    if (withFixture) {
+      // Fixture tổng hợp sinh bằng code — không đọc file seed, không phụ thuộc
+      // dữ liệu khách hàng. `db` là pool owner nên ghi được cả bảng RLS.
+      await seedTestAccounts(db);
+      await seedTestProject(db);
     }
     await db.query('GRANT USAGE ON SCHEMA public TO pmo_app');
     if (init) await db.query("UPDATE tenants SET plan='enterprise'");
