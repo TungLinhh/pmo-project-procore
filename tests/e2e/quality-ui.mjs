@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { scratch } from './support/scratch.mjs';
+
+// UI chất lượng & AT/VS: nghiệm thu → checklist FAIL → NCR → hành động → đóng,
+// và sự cố AT/VS → điều tra → hành động → đóng. Scratch DB riêng.
+const s = await scratch({ prefix: 'quality_ui', port: 3521, fixture: true });
+const base = 'http://127.0.0.1:3521';
+const result = { status: 'FAIL', pageErrors: [], apiFailures: [], writesOnLoad: [] };
+const gate = { allowWrites: false };
+let browser;
+
+try {
+  await s.start({ AI_MODEL_OFF: '1', AI_JOB_WORKER_DISABLED: '1' });
+  const session = await (await fetch(`${base}/api/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }),
+  })).json();
+  assert(session.token, 'scratch admin login succeeds');
+  const project = (await s.db.query("SELECT id FROM projects WHERE code='TEST-PROJECT'")).rows[0];
+  assert(project?.id, 'fixture project exists');
+
+  browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(({ token, user }) => {
+    localStorage.setItem('pmo_token', token);
+    localStorage.setItem('pmo_user', JSON.stringify(user));
+    localStorage.setItem('pmo_lang', 'vi');
+    window.EventSource = class { addEventListener() {} removeEventListener() {} close() {} };
+  }, { token: session.token, user: session.user });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => result.pageErrors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') result.pageErrors.push(`console: ${message.text()}`); });
+  page.on('response', (response) => { if (response.url().includes('/api/') && response.status() >= 400) result.apiFailures.push(`${response.status()} ${response.url()}`); });
+  page.on('dialog', (dialog) => dialog.type() === 'prompt' ? dialog.accept('Nguyên nhân gốc kiểm thử') : dialog.accept());
+  await page.route('**/api/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === 'GET' || request.method() === 'HEAD') return route.continue();
+    if (url.pathname === '/api/stream/ticket') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ticket":"scratch-only"}' });
+    if (url.pathname === '/api/me/locale') return route.continue();
+    if (gate.allowWrites) return route.continue();
+    result.writesOnLoad.push(`${request.method()} ${url.pathname}`);
+    return route.abort('blockedbyclient');
+  });
+
+  await page.goto(`${base}/hq/quality?project=${project.id}`);
+  await page.getByTestId('quality-summary').waitFor();
+  gate.allowWrites = true;
+
+  // ── Nghiệm thu + checklist ─────────────────────────────────────────────
+  const insCode = `UI-INS-${Date.now()}`;
+  await page.getByTestId('qual-new-inspection').click();
+  const insForm = page.getByTestId('qual-inspection-form');
+  await insForm.getByLabel('Mã').fill(insCode);
+  await insForm.getByLabel('Nội dung').fill('Nghiệm thu cốt thép giao diện');
+  await page.getByTestId('qual-submit-inspection').click();
+  await page.getByTestId('qual-inspection-table').getByText(insCode, { exact: true }).waitFor();
+
+  const insRow = page.getByTestId('qual-inspection-row').filter({ hasText: insCode });
+  await insRow.getByTestId('qual-open-inspection').click();
+  await page.getByTestId('qual-checklist').waitFor();
+  await page.getByPlaceholder('Yêu cầu kiểm tra').fill('Đúng đường kính thiết kế');
+  await page.getByTestId('qual-item-form').getByRole('button', { name: 'Thêm dòng' }).click();
+  await page.getByTestId('qual-checklist-row').first().waitFor();
+  const resultSelect = page.getByTestId('qual-checklist-row').first().getByTestId('qual-item-result');
+  await resultSelect.selectOption('FAIL');
+  await page.waitForFunction(() => document.querySelector('[data-testid="qual-checklist-row"] select')?.value === 'FAIL');
+  await page.keyboard.press('Escape');
+
+  await insRow.getByTestId('qual-fail').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="qual-inspection-row"]')?.textContent.includes('Không đạt'));
+
+  // ── NCR từ nghiệm thu ──────────────────────────────────────────────────
+  await page.getByTestId('qual-tab-ncr').click();
+  const ncrCode = `UI-NCR-${Date.now()}`;
+  await page.getByTestId('qual-new-ncr').click();
+  const ncrForm = page.getByTestId('qual-ncr-form');
+  await ncrForm.getByLabel('Mã').fill(ncrCode);
+  await ncrForm.getByLabel('Nội dung').fill('Thiếu thanh thép');
+  await ncrForm.getByLabel('Mức độ').selectOption('MAJOR');
+  const insId = (await s.db.query('SELECT id FROM qa_inspections WHERE code=$1', [insCode])).rows[0].id;
+  await ncrForm.getByLabel('Nghiệm thu liên quan').selectOption(String(insId));
+  await page.getByTestId('qual-submit-ncr').click();
+  const ncrRow = page.getByTestId('qual-ncr-row').filter({ hasText: ncrCode });
+  await ncrRow.waitFor();
+
+  async function openNcrDetail() {
+    await ncrRow.getByTestId('qual-open-ncr').click();
+    await page.getByRole('dialog').waitFor();
+  }
+  await openNcrDetail();
+  await page.getByPlaceholder('Hành động').fill('Bổ sung 2 thanh và kiểm tra lại');
+  await page.getByTestId('qual-ncr-action-form').getByRole('button', { name: 'Thêm hành động' }).click();
+  await page.getByTestId('qual-ncr-action-row').first().waitFor();
+  await page.getByTestId('qual-ncr-action-row').first().getByTestId('qual-toggle-action').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="qual-ncr-action-row"]')?.textContent.includes('Đã xong'));
+
+  await page.getByRole('dialog').getByRole('button', { name: 'Chuyển sang khắc phục' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await openNcrDetail();
+  await page.getByRole('dialog').getByRole('button', { name: 'Chuyển sang kiểm tra lại' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await openNcrDetail();
+  await page.getByTestId('qual-close-ncr').click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="qual-ncr-row"]')].some((row) => row.textContent.includes('Đã đóng')));
+
+  // ── Sự cố AT/VS ────────────────────────────────────────────────────────
+  await page.getByTestId('qual-tab-incident').click();
+  const hseCode = `UI-HSE-${Date.now()}`;
+  await page.getByTestId('qual-new-incident').click();
+  const incidentForm = page.getByTestId('qual-incident-form');
+  await incidentForm.getByLabel('Mã').fill(hseCode);
+  await incidentForm.getByLabel('Nội dung').fill('Ngã giàn giáo giao diện');
+  await incidentForm.getByLabel('Loại').selectOption('INJURY');
+  await incidentForm.getByLabel('Mức độ').selectOption('HIGH');
+  await incidentForm.getByLabel('Ngày nghỉ').fill('2');
+  await page.getByTestId('qual-submit-incident').click();
+  const incidentRow = page.getByTestId('qual-incident-row').filter({ hasText: hseCode });
+  await incidentRow.waitFor();
+
+  await incidentRow.getByTestId('qual-open-incident').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Chuyển sang điều tra' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await incidentRow.getByTestId('qual-open-incident').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Chuyển sang khắc phục' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await incidentRow.getByTestId('qual-open-incident').click();
+  await page.getByPlaceholder('Hành động').fill('Huấn luyện lại và khoá chân giàn giáo');
+  await page.getByTestId('qual-incident-action-form').getByRole('button', { name: 'Thêm hành động' }).click();
+  await page.getByTestId('qual-incident-action-row').first().getByTestId('qual-toggle-action').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="qual-incident-action-row"]')?.textContent.includes('Đã xong'));
+  await page.getByTestId('qual-close-incident').click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="qual-incident-row"]')].some((row) => row.textContent.includes('Đã đóng')));
+
+  // ── DB xác nhận ────────────────────────────────────────────────────────
+  const ncr = (await s.db.query('SELECT status, root_cause FROM ncrs WHERE code=$1', [ncrCode])).rows[0];
+  assert.equal(ncr?.status, 'CLOSED', 'NCR closed');
+  const incident = (await s.db.query('SELECT status FROM hse_incidents WHERE code=$1', [hseCode])).rows[0];
+  assert.equal(incident?.status, 'CLOSED', 'incident closed');
+  const item = (await s.db.query(
+    'SELECT result FROM qa_inspection_items i JOIN qa_inspections h ON h.id=i.inspection_id WHERE h.code=$1',
+    [insCode],
+  )).rows[0];
+  assert.equal(item?.result, 'FAIL', 'checklist line kept FAIL result');
+
+  assert.deepEqual(result.writesOnLoad, [], 'no writes during initial load');
+  assert.deepEqual(result.pageErrors, [], 'no page errors');
+  assert.deepEqual(result.apiFailures, [], 'no API failures');
+  result.status = 'PASS';
+} finally {
+  if (browser) await browser.close();
+  await s.close();
+}
+
+console.log(JSON.stringify(result, null, 2));
+if (result.status !== 'PASS') process.exit(1);

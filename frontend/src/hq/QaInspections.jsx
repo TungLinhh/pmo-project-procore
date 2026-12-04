@@ -1,7 +1,7 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { useEffect, useState } from 'react';
-import { projects, qa, getUser, preferDemoProject } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
+import { projects, qa, getUser, defaultProjectId } from '../api/index.js';
+import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { usePagination } from '../hooks/usePagination.js';
 import TablePagination from '../components/TablePagination.jsx';
@@ -32,7 +32,7 @@ export default function QaInspections() {
   const canWrite = ['ADMIN', 'PM', 'SITE', 'TECHNICAL'].includes(meRole);
 
   useEffect(() => {
-    projects.list().then((list) => setProjectId((current) => current || preferDemoProject(list))).catch((e) => toast.error(e.message));
+    projects.list().then((list) => setProjectId((current) => current || defaultProjectId(list))).catch((e) => toast.error(e.message));
   }, []);
   // The zone picker needs the project's zones; without them the Zone column
   // could never be filled from this screen.
@@ -114,7 +114,7 @@ export default function QaInspections() {
         <div className="kpi-card on-track"><div className="label">{t('qa.st_pass')}</div><div className="value">{counts.PASSED || 0}</div></div>
       </div>
       <div className="section">
-        <div className="section-title">{t('qa.btn_create')}</div>
+        <div className="section-title">{t('g.filter')}</div>
         <div className="filter-bar" data-testid="qa-filters">
           <label>{th('Khu vực')}<select data-testid="qa-zone-filter" value={filter.zone} onChange={(e) => setFilter({ ...filter, zone: e.target.value })} style={{ maxWidth: 160 }}>
             <option value="">{t('g.all')}</option>
@@ -155,7 +155,7 @@ export default function QaInspections() {
               <td><span className={`badge ${status.cls}`}>{status.label}</span></td>
               <td><div style={{ display: 'flex', gap: 6 }}>
                 {canWrite && row.status !== 'PASSED' && <button className="btn btn-sm" data-testid="qa-pass" disabled={busy === row.id} onClick={() => transition(row, 'PASSED')}>{t('qa.st_pass')}</button>}
-                {canWrite && row.status !== 'FAILED' && <button className="btn btn-secondary" data-testid="qa-fail" disabled={busy === row.id} onClick={() => transition(row, 'FAILED')}>{t('qa.st_fail')}</button>}
+                {canWrite && row.status === 'OPEN' && <button className="btn btn-secondary" data-testid="qa-fail" disabled={busy === row.id} onClick={() => transition(row, 'FAILED')}>{t('qa.st_fail')}</button>}
                 {canWrite && row.status !== 'OPEN' && <button className="btn btn-secondary" data-testid="qa-reopen" disabled={busy === row.id} onClick={() => transition(row, 'OPEN')}>{t('qa.btn_reopen')}</button>}
               </div></td>
             </tr>;
