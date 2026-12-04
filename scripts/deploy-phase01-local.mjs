@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Explicit operator action: back up, restore-prove, migrate scratch clone, migrate local.
 import pg from 'pg';
 import dotenv from 'dotenv';
@@ -6,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 process.umask(0o077);
-const cfg=dotenv.parse(readFileSync('deploy/single-machine/pmo.env'));
+const cfg=process.env;
 const configured=new URL(cfg.DATABASE_URL||`postgresql://${cfg.DB_USER||'pmo_user'}:${cfg.DB_PASSWORD||'pmo_dev_pwd'}@${cfg.DB_HOST||'127.0.0.1'}:${cfg.DB_PORT||5433}/${cfg.DB_NAME||'pmo'}`);
 if(!['127.0.0.1','localhost'].includes(configured.hostname)||configured.pathname!=='/pmo')throw Error('Refusing a target other than configured local pmo');
 const port=String(configured.port||5433),user=process.env.PGUSER_ADMIN||process.env.USER,host=process.env.PGHOST_ADMIN||'/tmp';

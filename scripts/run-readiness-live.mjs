@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // A fresh state is mandatory for this final-code acceptance, never a historical resume.
 import assert from 'node:assert/strict';import{existsSync,mkdirSync}from'node:fs';import{resolve}from'node:path';import{spawn,execFileSync}from'node:child_process';
 const folder=process.env.PMO_READINESS_OUTPUT_DIR||'artifacts/readiness';mkdirSync(folder,{recursive:true});const state=process.env.PHASE1_EVAL_STATE||`${folder}/fresh-live-state.json`;assert(!existsSync(state),'Fresh evaluation requires a new state path');

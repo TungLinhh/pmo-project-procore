@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Vòng 6 verify - chỉ dark mode + mobile nav (skip tooltip timeout)
 import { chromium } from 'playwright';
 import fs from 'node:fs';

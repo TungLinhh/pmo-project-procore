@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Schema audit follow-up, plus a deliberately invalid query negative control.
 import assert from 'node:assert/strict';
 import {writeFileSync,unlinkSync} from 'node:fs';

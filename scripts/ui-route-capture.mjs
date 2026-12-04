@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Read-only desktop/mobile route capture for the operations and demo databases.
 // Browser mutations are fulfilled locally and never reach either API.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -22,7 +23,7 @@ const outputArg = process.argv.find((arg) => arg.startsWith('--output='))?.slice
 const output = resolve(outputArg || `artifacts/ui/v2-${phase}/${surface}`);
 mkdirSync(output, { recursive: true });
 
-const privateConfig = dotenv.parse(await import('node:fs').then(({ readFileSync }) => readFileSync('deploy/single-machine/pmo.env')));
+const privateConfig = process.env;
 const opsUrl = privateConfig.DATABASE_URL || `postgresql://${privateConfig.DB_USER || 'pmo_user'}:${privateConfig.DB_PASSWORD || 'pmo_dev_pwd'}@${privateConfig.DB_HOST || '127.0.0.1'}:${privateConfig.DB_PORT || 5433}/${privateConfig.DB_NAME || 'pmo'}`;
 let testDb;
 let apiBase;
@@ -44,8 +45,8 @@ try {
     await db.query('BEGIN READ ONLY');
   }
 
-  const project = (await db.query("SELECT id,tenant_id FROM projects WHERE code='BTE-WP4-HBC' ORDER BY id LIMIT 1")).rows[0];
-  if (!project) throw new Error('BTE-WP4-HBC is missing from the selected database');
+  const project = (await db.query("SELECT id,tenant_id FROM projects WHERE code='TEST-PROJECT' ORDER BY id LIMIT 1")).rows[0];
+  if (!project) throw new Error('TEST-PROJECT is missing from the selected database');
   const user = (await db.query('SELECT id,tenant_id,role,is_ceo,token_version FROM users WHERE is_ceo=true AND tenant_id=$1 ORDER BY id LIMIT 1', [project.tenant_id])).rows[0];
   if (!user) throw new Error('CEO test identity is missing from the selected database');
   const frontendPort = surface === 'demo' ? 3387 : 3388;

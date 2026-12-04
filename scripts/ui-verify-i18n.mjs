@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Thanh phân trang phải dịch hết, kể cả đơn vị tính.
 //
 // Lý do có bài kiểm này: lần đầu chỉ dịch khung (`Hiển thị` → `Showing`) và bỏ sót

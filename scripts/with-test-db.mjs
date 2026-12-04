@@ -20,6 +20,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const { resolveTestTarget, createNonce, scratchDbName, nonceOfMarker } = await import('../tests/tools/test-target.mjs');
 const { seedRemediationFixtures } = await import('../tests/tools/remediation-fixtures.mjs');
+const { seedTestProject } = await import('../tests/tools/fixture-data.mjs');
 const pg = (await import('pg')).default;
 
 // ---- args ----
@@ -74,7 +75,7 @@ function findBin(name) {
       return p;
     } catch {}
   }
-  for (const p of ['/home/linuxbrew/.linuxbrew/bin', '/usr/lib/postgresql/16/bin', '/usr/bin']) {
+  for (const p of [...(process.env.HOMEBREW_PREFIX ? [join(process.env.HOMEBREW_PREFIX, 'bin')] : []), '/usr/lib/postgresql/16/bin', '/usr/bin']) {
     try {
       const c = join(p, name);
       accessSync(c, constants.X_OK);
@@ -90,7 +91,9 @@ const isFree = (port) => new Promise((resolveFree) => {
 });
 async function pickPort(exclude) {
   for (let i = 0; i < 60; i++) {
-    const p = 34000 + Math.floor(Math.random() * 15000);
+    // Stay below Linux's default ephemeral range (32768+) so outbound test
+    // connections cannot claim the probed port before PostgreSQL/HTTP binds it.
+    const p = 20000 + Math.floor(Math.random() * 12000);
     if (exclude.has(String(p))) continue;
     if (await isFree(p)) return String(p);
   }
@@ -139,6 +142,10 @@ const appUrl = `postgresql://pmo_app:${appPwd}@127.0.0.1:${pgPort}/${dbName}`;
 const backupUrl = `postgresql://pmo_backup:${backupPwd}@127.0.0.1:${pgPort}/${dbName}`;
 
 let serverProc = null;
+let commandProc = null;
+const stopOwnedCommand = () => {
+  if (commandProc?.pid) { try { process.kill(-commandProc.pid, 'SIGKILL'); } catch {} }
+};
 let cleaned = false;
 const pgCtl = findBin('pg_ctl');
 const pgIsReady = findBin('pg_isready');
@@ -146,6 +153,7 @@ const pgIsReady = findBin('pg_isready');
 function syncCleanup() {
   if (cleaned) return;
   cleaned = true;
+  stopOwnedCommand();
   try {
     if (serverProc && serverProc.exitCode === null) serverProc.kill('SIGKILL');
   } catch {}
@@ -182,11 +190,15 @@ try {
   }
   if (!up) fail('postgres scratch không lên (xem pg.log trong runRoot)');
 
+  // The owning bootstrap has just created and probed this private cluster.
+  // A nested harness inherits the parent's Node I/O boundary; bind that boundary
+  // to this process's new owned cluster before opening its bootstrap client.
+  process.env.PGPORT = String(pgPort);
   // Roles + database (superuser cluster tạm, trust).
   const admin = new pg.Pool({ connectionString: `postgresql://${osUser}@127.0.0.1:${pgPort}/postgres` });
   try {
     await admin.query(`CREATE ROLE pmo_user SUPERUSER LOGIN PASSWORD '${ownerPwd}'`);
-    await admin.query(`CREATE ROLE pmo_backup LOGIN PASSWORD '${backupPwd}'`);
+    await admin.query(`CREATE ROLE pmo_backup BYPASSRLS LOGIN PASSWORD '${backupPwd}'`);
     await admin.query(`CREATE DATABASE "${dbName}" OWNER pmo_user`);
   } finally {
     await admin.end();
@@ -200,6 +212,7 @@ try {
   }
   const scrubbed = Object.keys(process.env).filter((k) => /KEY|SECRET|TOKEN|PASSWORD/.test(k) && !(k in filtered)).length;
   const harnessEnv = {
+    NODE_OPTIONS: `--require=${join(ROOT,'tests/tools/test-io-boundary.cjs')}`,
     ...filtered,
     NODE_ENV: 'test',
     AI_MOCK: '1',
@@ -217,6 +230,8 @@ try {
     BASE_URL: base,
     TEST_TARGET_ALLOWLIST: dbName,
     TEST_NONCE: nonce,
+    PSQL_BIN: findBin('psql'),
+    PG_RESTORE_BIN: findBin('pg_restore'),
   };
   // Chứng minh coherence mọi kênh TRƯỚC khi boot (guard T01).
   const target = resolveTestTarget(harnessEnv);
@@ -230,9 +245,14 @@ try {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
-  // Fixture remediation (marker nonce + tenant hai + project trống).
+  // Fixture remediation (marker nonce + tenant hai + project trống) + dự án
+  // tổng hợp cho các bài cần dashboard/gantt/history. Không nạp file seed demo.
   const fix = await seedRemediationFixtures({ ownerUrl, nonce });
   const markerCode = fix.markerCode;
+  {
+    const fx = new pg.Pool({ connectionString: ownerUrl });
+    try { await seedTestProject(fx); } finally { await fx.end(); }
+  }
 
   // Build frontend ra tmpdist (chỉ --build-only/--ui; API test không cần).
   let distOk = null;
@@ -243,6 +263,7 @@ try {
     });
     if (!existsSync(join(dist, 'index.html'))) fail('vite build xong nhưng thiếu dist/index.html');
     distOk = true;
+    harnessEnv.FRONTEND_DIST_DIR = dist;
   }
 
   // Không attach server cũ: cổng HTTP đã bận là fail ngay.
@@ -263,7 +284,9 @@ try {
     UPLOADS_DIR: uploads,
     BACKUP_DIR: backups,
     DATA_ENC_KEY: randomBytes(32).toString('hex'),
-    ...(ui ? { DEMO_MODE: '1', DEMO_FRONTEND_DIST: dist } : {}),
+    PGBIN: findBin('pg_dump'),
+    ALLOW_SSO_INLINE_SECRET: '1',
+
   };
   delete serverEnv.TEST_NONCE;
   log(`server ${base} db=${dbName}`);
@@ -330,7 +353,7 @@ try {
   // Lệnh task (stdio kế thừa để xem trực tiếp).
   let childStatus = 0;
   if (!buildOnly) {
-    const child = spawn(command[0], command.slice(1), { cwd: ROOT, env: { ...harnessEnv, PORT: httpPort }, stdio: 'inherit' });
+    const child = commandProc = spawn(command[0], command.slice(1), { detached: true, cwd: ROOT, env: { ...harnessEnv, PORT: httpPort }, stdio: 'inherit' });
     childStatus = await new Promise((resolveChild) => child.on('exit', (code, sig) => resolveChild(sig ? 128 : (code ?? 1))));
   }
 
@@ -359,6 +382,7 @@ try {
   console.error(`with-test-db: ${e.message}`);
   process.exitCode = 1;
 } finally {
+  stopOwnedCommand();
   try {
     if (serverProc && serverProc.exitCode === null) {
       serverProc.kill('SIGTERM');

@@ -1,7 +1,7 @@
 #!/bin/bash
-# PMO Docker entrypoint — wait for PG, ensure schema+seed, then exec CMD.
-# Idempotent: init-db skips if tenants table already exists.
-# The demo app runs init as a safety net. Production sets SKIP_DB_INIT=1 after
+# PMO Docker entrypoint — wait for PG, ensure schema + bootstrap, then exec CMD.
+# Idempotent: init skips what already exists. It creates ONE tenant and ONE admin;
+# it does not seed projects or master data. Production sets SKIP_DB_INIT=1 after
 # the dedicated one-shot init service has completed.
 set -e
 

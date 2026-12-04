@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Khoá lại việc gom 10 hộp thoại về <Modal>.
 //
 // Trước đó mỗi hộp thoại tự viết `modal-backdrop`, hệ quả đo được trên UI:

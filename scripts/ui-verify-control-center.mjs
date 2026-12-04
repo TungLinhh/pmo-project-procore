@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Control Center compactness check: 4 pillars must sit side by side, the
 // metric rows must not stretch across the card, and nothing may overflow the
 // viewport. Fails if the layout regresses to a full-width vertical stack.

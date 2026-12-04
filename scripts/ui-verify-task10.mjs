@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // One-off UI verify: task 10 (i18n + SSO + PDPL + ma hoa).
 // Static: dict parity VI/EN cho moi t('key') trong file da dich.
 // Browser: login (SSO btn + toggle EN), /hq/security 4 sections,

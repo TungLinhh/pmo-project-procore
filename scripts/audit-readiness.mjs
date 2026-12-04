@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Read-only business evidence; authentication/logout only. Private correction data stays ignored.
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync,statSync,existsSync} from 'node:fs';
@@ -6,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import pg from 'pg';import dotenv from 'dotenv';
 process.umask(0o077);
 const folder='artifacts/readiness',privateDir='data/backups/readiness';mkdirSync(folder,{recursive:true});mkdirSync(privateDir,{recursive:true});
-const cfg=dotenv.parse(readFileSync('deploy/single-machine/pmo.env'));const base='http://127.0.0.1:3000';
+const cfg=process.env;const base=process.env.BASE_URL;
 const report={captured_at:new Date().toISOString(),dataset:'LOCAL_SNAPSHOT_NOT_CERTIFIED_FULL_CLIENT',business_writes:0,projects:[]};
 const login=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:process.env.PMO_SMOKE_EMAIL||'admin@hbg.com',password:process.env.PMO_SMOKE_PASSWORD||'admin123'})});assert(login.ok);const{token}=await login.json();const headers={Authorization:`Bearer ${token}`};
 const get=async path=>{const r=await fetch(base+'/api'+path,{headers});assert(r.ok,path);return r.json();};

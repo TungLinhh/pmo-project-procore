@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../tests/tools/require-test-target.mjs';
 // Đo tải thật, không suy đoán.
 //
 // Trước đợt này "chưa đo tải" nằm trong danh sách chưa làm. Đo thì dễ, nhưng

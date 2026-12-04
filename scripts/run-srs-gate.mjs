@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../tests/tools/require-test-target.mjs';
 // Run the SRS-focused code gate against one disposable local server.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

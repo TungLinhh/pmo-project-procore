@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // V7 dashboard + approval
 import { chromium } from 'playwright';
 import path from 'node:path';

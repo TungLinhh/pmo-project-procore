@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Deep UI test: verify modal content + actual API call
 import { chromium } from 'playwright';
 import fs from 'node:fs';

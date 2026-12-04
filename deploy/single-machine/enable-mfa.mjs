@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:3000';
-const PASSWORD = process.env.DEMO_PASSWORD || 'admin123';
+const PASSWORD = process.env.MFA_PASSWORD || process.env.DEMO_PASSWORD || 'admin123';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), 'logs', 'mfa-secrets.txt');
 
 const { totp } = await import('../../backend/src/lib/mfa.js');
@@ -29,7 +29,7 @@ async function call(path, token, method = 'POST', body) {
   return { status: r.status, json: await r.json().catch(() => ({})) };
 }
 
-const accounts = (process.env.MFA_ACCOUNTS || 'admin@hbg.com,ceo@hbg.com').split(',').map((s) => s.trim());
+const accounts = (process.env.MFA_ACCOUNTS || 'admin@hbg.com').split(',').map((s) => s.trim());
 const lines = [
   '# Secret MFA — TẠO MỘT LẦN, XOÁ NGAY SAU KHI NHẬP VÀO ỨNG DỤNG XÁC THỰC',
   '#',

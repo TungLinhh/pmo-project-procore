@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Tooltip test riêng
 import { chromium } from 'playwright';
 import { join } from 'node:path';

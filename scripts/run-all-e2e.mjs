@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../tests/tools/require-test-target.mjs';
 import {selectTest,demoExclusion} from './lib/e2e-selection.mjs';
 // Chạy TẤT CẢ bài e2e, kể cả những bài `release-gate.mjs` không gọi.
 //
@@ -12,7 +13,7 @@ import {selectTest,demoExclusion} from './lib/e2e-selection.mjs';
 //
 // Tuần tự là bắt buộc: các bài dùng chung một database demo, chạy song song sẽ
 // đụng dữ liệu của nhau và làm hỏng đúng những bài đang kiểm.
-import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { spawn, execSync, execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -68,7 +69,7 @@ const SHARED_PORT = await (async () => {
   }
   const net = await import('node:net');
   for (let i = 0; i < 60; i++) {
-    const p = 34100 + Math.floor(Math.random() * 10000);
+    const p = 20000 + Math.floor(Math.random() * 12000);
     const free = await new Promise((resolveFree) => {
       const s = net.connect({ host: '127.0.0.1', port: p }, () => { s.destroy(); resolveFree(false); });
       s.on('error', () => resolveFree(true));
@@ -84,7 +85,7 @@ let sharedPid = null;
 const ALL = readdirSync(E2E).filter((f) => f.endsWith('.mjs'));
 
 // Không phải bài kiểm.
-const NOT_A_TEST = new Set(['lib.mjs', 'lib-cleanup.mjs', 'cleanup-demo.mjs','bte-files.mjs']);
+const NOT_A_TEST = new Set(['lib.mjs', 'lib-cleanup.mjs']);
 
 // Bài **đo** thì phải chạy một mình: chúng dùng server dùng chung `:3000` và khẳng
 // định ngưỡng độ trễ. Chạy chung với 130 bài còn lại thì phép đo bị nhiễu và bài đỏ
@@ -147,11 +148,32 @@ const NEEDS_EXTERNAL = {
 // Chạy: `RUN_AI=1 node scripts/run-all-e2e.mjs`. Cần `OPENROUTER_API_KEY` đặt tường
 // minh trong môi trường chạy bộ (runner không đọc backend/.env).
 const RUN_AI = ['demo-real-ai.mjs', 'ai-srs-evaluation.mjs', 'ai-live-openrouter.mjs'];
+// These composite browser suites own a full synthetic project and assume a
+// fresh harness. Keep their fixtures out of the shared demo database.
+const OWN_HARNESS = ['admin-role-workflows.mjs', 'role-state-continuation.mjs'];
 
 const args = process.argv.slice(2);
 const exact = (args.find((a) => a.startsWith('--exact=')) || '').slice(8).split(',').map((name) => name.trim()).filter(Boolean);
+// T67: --rerun-failed=<report.json> chỉ chạy lại bài FAIL trong report (full suite
+// chạy đúng một lần; mỗi file exec_count=1 trong report chính).
+const rerunFailedPath = (args.find((a) => a.startsWith('--rerun-failed=')) || '').slice('--rerun-failed='.length);
+let rerunOnly = null;
+if (rerunFailedPath) {
+  const prev = JSON.parse(readFileSync(rerunFailedPath, 'utf8'));
+  const rows = Array.isArray(prev) ? prev : prev.report || [];
+  rerunOnly = new Set(rows.filter((r) => r.status === 'FAIL').map((r) => r.file));
+  console.log(`  RERUN-ONLY ${rerunOnly.size} bài FAIL từ ${rerunFailedPath} (không chạy lại bài xanh)`);
+}
 const filter = exact.length ? '' : (args.find((a) => a.startsWith('--filter=')) || '').slice(9);
-const selected = (file) => selectTest(file, { exact, filter });
+// T67: --exclude=PAT1,PAT2 (hoặc E2E_EXCLUDE) loại test harness-task khỏi suite DB
+// chung. Lý do: remediation-T*.mjs/remediation-final-gate cần scratch RIÊNG
+// theo T02 (target tường minh, nonce-tagged fixtures); chạy trong suite dùng
+// chung một DB sẽ đụng fixture và vi phạm cô lập. Chúng đã xanh riêng lẻ dưới
+// harness (biên nhận progress.log) và gate kiểm riêng. Không dùng để né bài đỏ.
+const excludes = (args.find((a) => a.startsWith('--exclude=')) || '').slice(10).split(',').map((s) => s.trim()).filter(Boolean)
+  .concat(String(process.env.E2E_EXCLUDE || '').split(',').map((s) => s.trim()).filter(Boolean));
+const excludedByRule = (file) => excludes.some((pat) => file.includes(pat));
+const selected = (file) => !excludedByRule(file) && selectTest(file, { exact, filter });
 const perTestMs = Number((args.find((a) => a.startsWith('--timeout=')) || '').slice(10)) || 180000;
 const onlyExternal = args.includes('--only-external');
 
@@ -186,11 +208,17 @@ const SP_ENV = (() => {
 function childEnvFor(file, envOverride = {}) {
   const src = readFileSync(join(E2E, file), 'utf8');
   const spawns = /\bspawn\s*\(/.test(src);
+  // T67: bài spawn server riêng cần BASE_URL tường minh cho guard T04 (lib.mjs
+  // resolveTestTarget throw khi thiếu). Bài nào đọc process.env.BASE_URL thì cho
+  // dùng server dùng chung/harness (external-capable); bài chỉ dùng BASE cứng
+  // của mình thì cho URL giả hợp lệ (loopback, khác 3000) — guard qua, runtime
+  // không bao giờ chạm tới. Chỉ T04-strip trần mới làm 55 bài chết ở import.
+  const usesEnvBase = /process\.env\.BASE_URL/.test(src);
   return {
     ...process.env, LOGIN_RATE_MAX: '1000', ...SHARED_SERVER_ENV,
     ...(!process.env.BASE_URL && !spawns ? { BASE_URL: SHARED_BASE } : {}),
     ...envOverride, ...SP_ENV,
-    ...(spawns ? { BASE_URL: undefined } : {}),
+    ...(spawns ? (usesEnvBase ? {} : { BASE_URL: 'http://127.0.0.1:9' }) : {}),
   };
 }
 
@@ -203,23 +231,25 @@ function run(file, envOverride = {}) {
     // `p2-jobs-masterdata`, `p1-project-close`… (đo 2026-09-28: 9 bài đỏ, tất cả vì
     // một nguyên nhân). Bài `auth-rate-limit.mjs` **tự kiểm hạn mức này** nên nó nằm
     // trong `NEEDS_EXTERNAL` và không bị ảnh hưởng.
-    const child = spawn('node', [join(E2E, file)], {
+    const childArgs = OWN_HARNESS.includes(file)
+      ? ['scripts/with-test-db.mjs', '--task', `T${900 + OWN_HARNESS.indexOf(file)}`, '--ui', '--', process.execPath, join(E2E, file)]
+      : [join(E2E, file)];
+    const child = spawn('node', childArgs, {
       env: childEnvFor(file, envOverride),
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    let out = '';
-    const cap = (b) => { if (out.length < 200000) out += b; };
+    const logDir = process.env.E2E_LOG_DIR || '/tmp/pmo-e2e-details';
+    mkdirSync(logDir, { recursive: true });
+    const logPath = join(logDir, file + '.log');
+    writeFileSync(logPath, '');
+    const cap = b => appendFileSync(logPath, b);
     child.stdout.on('data', cap);
     child.stderr.on('data', cap);
     const timer = setTimeout(() => child.kill('SIGKILL'), perTestMs);
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      if(process.env.E2E_LOG_DIR){mkdirSync(process.env.E2E_LOG_DIR,{recursive:true});writeFileSync(join(process.env.E2E_LOG_DIR,file+'.log'),out);}
       if (!['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants','phase3-empty-departments','phase3-engine','phase3-recovery','phase3-source','phase3-drafts','phase3-explain','phase3-ui','phase4-schema','phase4-suspend','phase4-review','phase4-resume','phase4-resume-approval','phase4-overlap','phase4-explain','phase4-ui','phase4-kpi','phase5-mapping','phase5-mapping-approval','phase5-mapping-ui','phase5-quality','phase5-quality-upload','phase5-digest','phase5-dashboard','phase5-pillars','phase5-field','phase6-eval-only','phase6-cache','phase6-queue','phase6-scale','phase6-metric-profile','phase6-tenant','phase6-model-preference','phase6-operations','phase6-invalid-model-fallback'].includes(filter)) sweepStrayServers();
-      const logDir = process.env.E2E_LOG_DIR || '/tmp/pmo-e2e-details';
-      mkdirSync(logDir, { recursive: true });
-      writeFileSync(join(logDir, file + '.log'), out);
-      resolve({ code, signal, out, ms: Date.now() - started });
+      resolve({ code, signal, out: readFileSync(logPath, 'utf8'), ms: Date.now() - started });
     });
   });
 }
@@ -301,7 +331,7 @@ if (args.includes('--dry-run')) {
     const env = childEnvFor(f);
     return { file: f, spawns: /\bspawn\s*\(/.test(readFileSync(join(E2E, f), 'utf8')), env: pick(env, ['BASE_URL', 'DATABASE_URL', 'PGHOST', 'PGPORT', 'PGUSER', 'PGDATABASE', 'APP_DATABASE_URL', 'BACKUP_DATABASE_URL', 'AI_MOCK', 'LOGIN_RATE_MAX', 'SP_FILE']) };
   });
-  console.log(`DRYRUN ${JSON.stringify({ shared: { port: SHARED_PORT, base: SHARED_BASE, uploadsDir: process.env.UPLOADS_DIR }, tests })}`);
+  await new Promise((resolve, reject) => process.stdout.write(`DRYRUN ${JSON.stringify({ shared: { port: SHARED_PORT, base: SHARED_BASE, uploadsDir: process.env.UPLOADS_DIR }, tests })}\n`, error => error ? reject(error) : resolve()));
   process.exit(0);
 }
 
@@ -341,12 +371,13 @@ if (['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard'
 // Bước 1: các bài đo, chạy một mình, **trước** khi bộ còn lại làm tải hệ thống.
 for (const file of ALL.filter((f) => RUN_ALONE.includes(f) && selected(f))) {
   if (NOT_A_TEST.has(file)) continue;
+  if (rerunOnly && !rerunOnly.has(file)) { skip += 1; report.push({ file, status: 'RERUN-SKIPPED', why: 'xanh ở lượt full', exec_count: 0 }); continue; }
   process.stdout.write(`  … ${file} (chạy một mình)`);
   const r = await run(file);
   const lines = r.out.split('\n').filter((l) => /^FAIL|Error|error:/.test(l)).slice(0, 3);
   const status = r.code === 0 ? 'PASS' : 'FAIL';
   if (status === 'PASS') pass += 1; else fail += 1;
-  report.push({ file, status, code: r.code, ms: r.ms, lines });
+  report.push({ file, status, code: r.code, ms: r.ms, lines, exec_count: 1 });
   console.log(`\r  ${status === 'PASS' ? '✓' : '✗'} ${file} (đơn)  ${Math.round(r.ms / 1000)}s   `);
   if (lines.length) for (const l of lines) console.log(`       ${l.slice(0, 140)}`);
 }
@@ -354,39 +385,40 @@ for (const file of ALL.filter((f) => RUN_ALONE.includes(f) && selected(f))) {
 // Bước 2: toàn bộ bài còn lại (trừ nhóm đo và nhóm chạy cuối).
 for (const file of ALL) {
   if (RUN_ALONE.includes(file) || RUN_LAST.includes(file)) continue;
-  if (NOT_A_TEST.has(file)) { skip += 1; report.push({ file, status: 'HELPER' }); continue; }
+  if (NOT_A_TEST.has(file)) { skip += 1; report.push({ file, status: 'HELPER', exec_count: 0 }); continue; }
   if (!selected(file)) continue;
+  if (rerunOnly && !rerunOnly.has(file)) { skip += 1; report.push({ file, status: 'RERUN-SKIPPED', why: 'xanh ở lượt full — T67 chỉ chạy lại bài lỗi', exec_count: 0 }); continue; }
   const demoReason=demoExclusion(file,{demoOnly:process.env.DEMO_ONLY==='1'});
-  if(demoReason){skip++;report.push({file,status:'SKIP',why:demoReason});continue;}
+  if(demoReason){skip++;report.push({file,status:'SKIP',why:demoReason,exec_count:0});continue;}
   if (RUN_AI.includes(file) && !process.env.RUN_AI && !onlyExternal) {
     skip += 1;
-    report.push({ file, status: 'SKIP', why: 'gọi AI thật — bật bằng RUN_AI=1' });
+    report.push({ file, status: 'SKIP', why: 'gọi AI thật — bật bằng RUN_AI=1', exec_count: 0 });
     continue;
   }
   if (NEEDS_EXTERNAL[file] && !onlyExternal) {
     skip += 1;
-    report.push({ file, status: 'SKIP', why: NEEDS_EXTERNAL[file] });
+    report.push({ file, status: 'SKIP', why: NEEDS_EXTERNAL[file], exec_count: 0 });
     continue;
   }
   process.stdout.write(`  … ${file}`);
   const r = await run(file);
   const fails = (r.out.match(/^FAIL/gm) || []).length;
-  const status = r.code === 0 ? (/^SKIP\b/m.test(r.out)&&!/^PASS\b/m.test(r.out)?'SKIP':'PASS') : 'FAIL';
+  const status = r.code === 0 ? (/^(?:SKIP|NOT_RUN)\b/m.test(r.out)&&!/^\s*PASS\b/m.test(r.out)?'SKIP':fails ? 'FAIL' : 'PASS') : 'FAIL';
   if (status === 'PASS') pass += 1; else if(status==='SKIP')skip++;else fail += 1;
   const lines = r.out.split('\n').filter((l) => /^FAIL|Error|error:|AssertionError/.test(l)).slice(0, 4);
-  report.push({ file, status, code: r.code, signal: r.signal, ms: r.ms, fails, lines,...(status==='SKIP'?{why:r.out.split('\n').find(l=>/^SKIP\b/.test(l))}: {}) });
+  report.push({ file, status, code: r.code, signal: r.signal, ms: r.ms, fails, lines, exec_count: status==='SKIP'?0:1,...(status==='SKIP'?{why:r.out.split('\n').find(l=>/^SKIP\b/.test(l))}: {}) });
   console.log(`\r  ${status === 'PASS' ? '✓' : status==='SKIP'?'–':'✗'} ${file.padEnd(34)} ${String(Math.round(r.ms / 1000)).padStart(4)}s${fails ? ` · ${fails} FAIL` : ''}${r.signal ? ` · ${r.signal}` : ''}   `);
   if (status === 'FAIL' && lines.length) for (const l of lines) console.log(`       ${l.slice(0, 150)}`);
 }
 
 // Bước 3: nhóm chạy cuối, với hạn mức đăng nhập mặc định.
-for (const file of ALL.filter((f) => RUN_LAST.includes(f) && selected(f))) {
+for (const file of ALL.filter((f) => (RUN_LAST.includes(f) && selected(f)) && (!rerunOnly || rerunOnly.has(f)))) {
   process.stdout.write(`  … ${file} (chạy cuối, hạn mức mặc định)`);
   const r = await run(file, { LOGIN_RATE_MAX: '' });
   const lines = r.out.split('\n').filter((l) => /^FAIL|Error|error:/.test(l)).slice(0, 3);
   const status = r.code === 0 ? 'PASS' : 'FAIL';
   if (status === 'PASS') pass += 1; else fail += 1;
-  report.push({ file, status, code: r.code, ms: r.ms, lines });
+  report.push({ file, status, code: r.code, ms: r.ms, lines, exec_count: 1 });
   console.log(`\r  ${status === 'PASS' ? '✓' : '✗'} ${file} (cuối)  ${Math.round(r.ms / 1000)}s   `);
   if (lines.length) for (const l of lines) console.log(`       ${l.slice(0, 140)}`);
 }

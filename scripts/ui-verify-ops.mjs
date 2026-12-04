@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // One-off UI verify: task 9 Ops page + ControlCenter summary-first.
 // Checks: /hq/ops renders (measure, portfolio, job cards), measure fills PASS
 // badges, /hq loads 4 pillars via 1 gộp request, sidebar Vận hành group tidy.

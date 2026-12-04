@@ -1,7 +1,8 @@
+import '../tests/tools/require-test-target.mjs';
 // Authorized read-only business smoke; login/Q&A evidence/locale/logout are the only writes.
 import assert from 'node:assert/strict';import {chromium} from 'playwright';import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 process.umask(0o077);
-const folder='artifacts/phase4',screenshots='data/backups/phase4-smoke',base='http://127.0.0.1:3000';mkdirSync(screenshots,{recursive:true});
+const folder='artifacts/phase4',screenshots='data/backups/phase4-smoke',base=process.env.BASE_URL;mkdirSync(screenshots,{recursive:true});
 const results=[],metricsRequests=[];let token,browser,page,project,summary;
 const test=async(id,fn)=>{try{results.push({id,status:'PASS',...await fn()});}catch(e){results.push({id,status:'FAIL',error:e.message});}console.log(JSON.stringify(results.at(-1)));};
 const get=async path=>{const r=await fetch(base+'/api'+path,{headers:{Authorization:`Bearer ${token}`}});assert.equal(r.status,200,path);return r.json();};

@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // One-off: screenshot S-curves on seeded BTE data.
 import { chromium } from 'playwright';
 const BASE = process.env.BASE_URL || 'http://localhost:3000';

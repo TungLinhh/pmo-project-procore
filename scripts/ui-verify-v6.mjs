@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Vòng 6 verify: mobile nav + tooltip + dark mode audit
 import { chromium } from 'playwright';
 import fs from 'node:fs';

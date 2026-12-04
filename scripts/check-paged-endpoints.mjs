@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../tests/tools/require-test-target.mjs';
 // Gọi thật mọi endpoint vừa thêm phân trang, đủ các biến thể lọc.
 //
 // Vì sao cần: lỗi ở các route này là loại **im lặng** — body trả về thành object

@@ -12,4 +12,4 @@ try{
   const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({model:model.id,messages:[{role:'system',content:args.system},{role:'user',content:args.user}],max_tokens:1400,...(model.supported_parameters?.includes('reasoning')?{reasoning:{enabled:false}}:{})}),signal:args.signal});receipt.http_status=response.status;const body=await response.json();receipt.usage=body.usage;if(!response.ok)throw Object.assign(Error(body.error?.message||`HTTP ${response.status}`),{status:response.status});return {text:body.choices?.[0]?.message?.content||'',provider:'openrouter',model:model.id};
  }});Object.assign(receipt,r,{status:r.answer_source==='model'&&!r.fallback?'PASS':'BLOCKED'});
 }catch(e){receipt.cause=e.message;}
-writeFileSync('artifacts/phase3/explain-live.json',JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));
+writeFileSync(process.argv.find(arg=>arg.startsWith('--output='))?.slice(9)||'artifacts/phase3/explain-live.json',JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));

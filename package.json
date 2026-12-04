@@ -9,17 +9,15 @@
     "frontend"
   ],
   "scripts": {
-    "setup": "node scripts/setup-demo.mjs",
+    "setup": "node scripts/setup.mjs",
     "setup:postgres": "bash backend/scripts/db-bootstrap.sh",
-    "demo:seed": "node scripts/load-demo-seed.mjs",
-    "demo:export": "node scripts/export-demo-seed.mjs",
-    "demo:dates": "node scripts/rebase-demo-dates.mjs",
+    "db:init": "node backend/src/db/init.js",
     "dev": "concurrently \"npm:dev:backend\" \"npm:dev:frontend\"",
     "dev:backend": "npm run dev --workspace=backend",
     "dev:frontend": "npm run dev --workspace=frontend",
     "build": "npm run build --workspace=frontend",
     "start": "npm run start --workspace=backend",
-    "test": "node tests/e2e/api.mjs && node tests/e2e/payment-sla.mjs && node tests/e2e/shop-approval.mjs && node tests/e2e/schema.mjs",
+    "test": "node scripts/with-test-db.mjs --task T99 -- node scripts/run-ci-suites.mjs",
     "test:api": "node tests/e2e/api.mjs",
     "test:payment": "node tests/e2e/payment-sla.mjs",
     "test:shop": "node tests/e2e/shop-approval.mjs",
@@ -38,12 +36,7 @@
     "test:reconcile": "node tests/e2e/reconcile-values.mjs",
     "storage:gc": "node scripts/storage-gc.mjs",
     "lint": "npm run lint --workspaces --if-present",
-    "audit:schema": "node tests/tools/schema-audit.mjs",
-    "sp-ap:sample": "node scripts/build-sp-ap-sample.mjs",
-    "test:step1": "node scripts/build-sp-ap-sample.mjs && SP_FILE=data/samples/sp-ap-from-demo.xlsx node tests/e2e/step1-05-sp-ap.mjs && SP_FILE=data/samples/sp-ap-from-demo.xlsx node tests/e2e/step1-06-bte-dashboard.mjs",
-    "demo:setup": "node scripts/guided-demo.mjs setup",
-    "demo:start": "node scripts/guided-demo.mjs start",
-    "demo:reset": "node scripts/guided-demo.mjs reset"
+    "audit:schema": "node tests/tools/schema-audit.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

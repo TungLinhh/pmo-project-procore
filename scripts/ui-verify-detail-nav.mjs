@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Test Detail navigation: A→A, B→B
 // P5-3: this script used to drive the removed English headings and a
 // `.filter-bar select` for the project. The app now renders Vietnamese pillar

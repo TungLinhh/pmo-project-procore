@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Back up the local operational database, verify a full restore, rehearse the
 // one approved planner migration on that restore, then apply only that migration.
 // All rehearsal writes are confined to a temporary verification database.
@@ -14,7 +15,7 @@ process.umask(0o077);
 const root = process.cwd();
 const cfg = process.env.DATABASE_URL
   ? process.env
-  : { ...dotenv.parse(readFileSync('deploy/single-machine/pmo.env')), ...process.env };
+  : { ...process.env, ...process.env };
 const sourceUrl = new URL(cfg.DATABASE_URL || `postgresql://${cfg.DB_USER || 'pmo_user'}:${cfg.DB_PASSWORD || 'pmo_dev_pwd'}@${cfg.DB_HOST || '127.0.0.1'}:${cfg.DB_PORT || 5433}/${cfg.DB_NAME || 'pmo'}`);
 assert(['127.0.0.1', 'localhost'].includes(sourceUrl.hostname), 'Operational migration gate only permits local PostgreSQL');
 assert.equal(decodeURIComponent(sourceUrl.pathname.slice(1)), 'pmo', 'Operational migration gate is restricted to database pmo');

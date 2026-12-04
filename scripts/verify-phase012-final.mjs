@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // One complete, sequential final-code regression pass. Every DB suite owns a scratch DB.
 import assert from 'node:assert/strict';import {spawnSync,execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,copyFileSync,mkdirSync} from 'node:fs';

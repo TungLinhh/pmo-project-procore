@@ -1,9 +1,10 @@
+import '../tests/tools/require-test-target.mjs';
 // Step 0: browser reads only. Login/logout change session records, never project data.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdirSync,writeFileSync} from 'node:fs';
 const activityOnly=process.argv.includes('--activity-only');
-const base='http://127.0.0.1:3000',folder='artifacts/phase3';mkdirSync(folder,{recursive:true});
+const base=process.env.BASE_URL,folder='artifacts/phase3';mkdirSync(folder,{recursive:true});
 const browser=await chromium.launch();let token;const results=[];
 async function check(name,fn){try{const detail=await fn();results.push({check:name,status:'PASS',...detail});console.log(JSON.stringify(results.at(-1)));}catch(error){results.push({check:name,status:'FAIL',error:error.message});console.log(JSON.stringify(results.at(-1)));throw error;}}
 try{

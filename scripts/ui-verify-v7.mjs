@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Vòng 7 full verify: mobile 20 screens + dashboard data + detail nav + approval UX
 import { chromium } from 'playwright';
 import path from 'node:path';

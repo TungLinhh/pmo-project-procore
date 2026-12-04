@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Reproduce the immediately preceding global-citation bug without editing the checkout.
 import assert from 'node:assert/strict';
 import {mkdtempSync,cpSync,symlinkSync,readFileSync,writeFileSync,rmSync} from 'node:fs';

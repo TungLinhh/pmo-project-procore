@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Verify pie % bằng cách navigate trực tiếp + wait fetch
 //
 // Thư mục ảnh chụp dẫn theo **gốc repo**, không cứng đường dẫn máy cá nhân.

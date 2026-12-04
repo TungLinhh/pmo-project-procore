@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // V7 mobile screens - 13 HQ only
 import { chromium } from 'playwright';
 import path from 'node:path';

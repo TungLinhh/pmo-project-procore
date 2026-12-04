@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../tests/tools/require-test-target.mjs';
 // Kiểm trên trình duyệt thật: sửa / ẩn / kích hoạt lại danh mục chủ.
 //
 //   node scripts/ui-verify-master-data.mjs      (BASE_URL mặc định :3000)

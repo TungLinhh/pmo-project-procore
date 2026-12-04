@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../tests/tools/require-test-target.mjs';
 // Dark-mode contrast audit.
 //
 // Reports every visible text element whose colour is too close to its effective

@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // One sequential phase gate. Every database suite uses its own scratch database.
 import {spawnSync,execFileSync} from 'node:child_process';import {readFileSync,writeFileSync} from 'node:fs';
 const folder='artifacts/phase5';execFileSync(process.execPath,['scripts/record-code-version.mjs',`${folder}/final-code-version.json`]);const version=JSON.parse(readFileSync(`${folder}/final-code-version.json`));

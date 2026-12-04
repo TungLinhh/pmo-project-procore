@@ -1,9 +1,10 @@
 #!/usr/bin/env node
+import './lib/require-operation-target.mjs';
 // Inventory, optional idempotent ingest, and reconciliation for the two pilot
 // projects represented by reference_sheets/. Default is dry-run.
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join, relative, dirname } from 'node:path';
+import { join, relative, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDb, closeDb } from '../backend/src/db/index.js';
 import * as construction from '../backend/src/services/ingest/construction_schedule.js';
@@ -13,7 +14,8 @@ import * as payment from '../backend/src/services/ingest/payment_ar.js';
 import { compareRow, NOT_COMPARED } from './lib/value-compare.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const sourceRoot = join(root, 'reference_sheets');
+const sourceArg = process.argv.find((arg) => arg.startsWith('--source-root='))?.slice(14);
+const sourceRoot = sourceArg ? resolve(sourceArg) : join(root, 'reference_sheets');
 const apply = process.argv.includes('--apply');
 const output = process.argv.find((arg) => arg.startsWith('--output='))?.slice(9) || '/tmp/opencode/pilot-reconciliation.json';
 
@@ -36,7 +38,7 @@ function classify(file) {
 function targetProject(file) {
   const name = file.toLowerCase();
   if (name.includes('hbg-mcr')) return 'HBG-MCR';
-  if (name.includes('bte') || name.includes('tđ ') || name.includes('tiến độ thi công') || name.includes('shop ') || name.includes('vật tư ') || name.includes('tiến độ thanh toán')) return 'BTE-WP4-HBC';
+  if (name.includes('bte') || name.includes('tđ ') || name.includes('tiến độ thi công') || name.includes('shop ') || name.includes('vật tư ') || name.includes('tiến độ thanh toán')) return 'TEST-PROJECT';
   return null;
 }
 // The reconciliation key MUST use the same normalisation as the upsert, or the

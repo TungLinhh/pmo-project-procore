@@ -77,7 +77,7 @@ const assistantPicker = admin.locator('.project-picker-input');
 check((await assistantPicker.count()) === 1, 'Assistant progress tab has project picker');
 await assistantPicker.click();
 await assistantPicker.fill('BTE');
-check((await admin.locator('.project-picker-item').filter({ hasText: 'BTE-WP4-HBC' }).count()) === 1, 'Assistant progress picker resolves demo project');
+check((await admin.locator('.project-picker-item').filter({ hasText: 'TEST-PROJECT' }).count()) === 1, 'Assistant progress picker resolves demo project');
 
 const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'vi-VN' });
 const mobile = await mobileContext.newPage();

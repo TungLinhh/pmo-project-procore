@@ -18,7 +18,7 @@ const RULES = [
   { id: 'DIRECT_PSQL', re: /psql|PSQL_BIN/ },
   { id: 'DIRECT_PG', re: /new\s+pg\.Pool\s*\(/ },
   { id: 'SPAWN', re: /\bspawnSync\s*\(|\bspawn\s*\(/ },
-  { id: 'DEFAULT_PMO', re: /['"]pmo['"]|\/pmo(['"?/]|$)/ },
+  { id: 'DEFAULT_PMO', re: /(?:\b(?:database|PGDATABASE|DB_NAME)\b\s*(?::|=|\|\|)|['"](?:-d|--dbname)['"]\s*,)\s*['"]pmo['"]|(?:-d|--dbname(?:=|\s))\s*pmo\b|\/pmo(['"?/]|$)/ },
   { id: 'DEFAULT_3000', re: /localhost:3000|127\.0\.0\.1:3000|\[::1\]:3000/ },
   { id: 'DEFAULT_5433', re: /['"]543[23]['"]|[^0-9a-zA-Z_]543[23]\b/ },
 ];
@@ -28,7 +28,9 @@ const CORE = new Set([
   'scripts/with-test-db.mjs',
   'scripts/check-test-targets.mjs',
   'tests/tools/test-target.mjs',
+  'tests/tools/test-io-boundary.cjs', // Runtime boundary, exercised by db-io-boundary.mjs.
   'tests/tools/remediation-fixtures.mjs',
+  'scripts/lib/offline-process.mjs',
 ]);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'artifacts', 'data', 'uploads', 'reference_sheets', '.demo']);
 // Test guard chứa pattern xấu làm dữ liệu phủ định — allowlist theo tên rõ lý do.
@@ -65,6 +67,19 @@ function codeParts(source) {
   return out;
 }
 
+// Guard calls inside documentation strings are not executable validation.
+function maskLiterals(code) {
+  let quote=null, result='';
+  for(let i=0;i<code.length;i++) {
+    const c=code[i];
+    if(quote) {
+      result+=c==='\n'?'\n':' ';
+      if(c==='\\'){i++;result+=' ';}else if(c===quote)quote=null;
+    }else if(c==='"'||c==="'"||c==='`'){quote=c;result+=' ';}else result+=c;
+  }
+  return result;
+}
+
 function walk(dir, files = []) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (e.isDirectory()) {
@@ -81,7 +96,13 @@ function scanFile(abs, root) {
   const rel = relative(root, abs).replace(/\\/g, '/');
   if (CORE.has(rel) || allowlistedTest(rel)) return [];
   const src = readFileSync(abs, 'utf8');
-  if (GUARD_IMPORT_RE.test(src)) return [];
+  const code = codeParts(src).join('\n');
+  const sideEffectGuard = [...code.matchAll(/import\s+['"]([^'"]*(?:require-test-target|require-operation-target)\.mjs)['"]\s*;/g)].some(match => {
+    const path = relative(root, resolve(abs, '..', match[1])).replaceAll('\\','/');
+    return ['tests/tools/require-test-target.mjs','scripts/lib/require-operation-target.mjs'].includes(path);
+  });
+  const invokedGuard = GUARD_IMPORT_RE.test(code) && /\b(?:resolveTestTarget|assertTestTarget|assertGuidedTarget|assertDemoDatabase|assertPrivateClusterPort|assertWatchdogTarget)\s*\(/.test(maskLiterals(code));
+  if (sideEffectGuard || invokedGuard) return [];
   const found = [];
   codeParts(src).forEach((code, idx) => {
     if (!code.trim()) return;
@@ -109,11 +130,12 @@ const byRule = {};
 for (const v of violations) byRule[v.rule] = (byRule[v.rule] || 0) + 1;
 
 if (asJson) {
-  console.log(JSON.stringify({ root, files: files.length, violations, summary: { files: files.length, violations: violations.length, byRule } }, null, 2));
+  await new Promise(resolve => process.stdout.write(JSON.stringify({ root, files: files.length, violations, summary: { files: files.length, violations: violations.length, byRule } }, null, 2)+'\n', resolve));
 } else if (violations.length) {
   for (const v of violations) console.log(`${v.file}:${v.line} ${v.rule} ${v.snippet}`);
   console.log(`SUMMARY files=${files.length} violations=${violations.length} byRule=${JSON.stringify(byRule)}`);
 } else {
   console.log(`OK files=${files.length} no violations`);
+  console.log(`SUMMARY files=${files.length} violations=0 byRule={}`);
 }
 process.exit(violations.length ? 1 : 0);

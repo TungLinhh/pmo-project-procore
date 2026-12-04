@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Full acceptance: one fresh shared scratch DB plus isolated suite-owned scratch DBs.
 import assert from'node:assert/strict';import{spawn,execFileSync}from'node:child_process';import{once}from'node:events';import{writeFileSync,mkdirSync,readFileSync,createWriteStream}from'node:fs';import{scratch}from'../tests/e2e/support/scratch.mjs';
 const folder='artifacts/phase6';mkdirSync(folder,{recursive:true});let s,stopped=false;const report={started_at:new Date().toISOString(),dataset:'SYNTHETIC_SCRATCH',checks:[]};

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../tests/tools/require-test-target.mjs';
 // Turn reconciliation output into a decision-ready document.
 //
 // The pilot has three unresolved data questions that block UAT sign-off:
@@ -172,7 +173,7 @@ w();
 w(`- Cột cố ý **không so** (${(vs.value_not_compared || []).length}): ${(vs.value_not_compared || []).join('; ')}.`);
 w(`- Cột advisory, báo ra nhưng không tính lỗi: ${vs.value_advisory_rows ?? 0} dòng.`);
 const ingestMatchesSource = (recon.files || []).some((f) => f.value_reconciliation?.scoped_to_upload);
-w(`- Dữ liệu hiện tại của \`BTE-WP4-HBC\` **${ingestMatchesSource ? 'có' : 'KHÔNG'}** bắt nguồn từ \`reference_sheets/\` `
+w(`- Dữ liệu hiện tại của \`TEST-PROJECT\` **${ingestMatchesSource ? 'có' : 'KHÔNG'}** bắt nguồn từ \`reference_sheets/\` `
   + '(file_uploads không chứa hash của các file đó; sheet trong DB là `MEP-BTE-CSP-*`, `TĐ .BOH`, `TĐ INF`).');
 w();
 w('Nếu dữ liệu không đến từ `reference_sheets/` thì các dòng lệch là khác biệt giữa hai nguồn, không phải lỗi ingest.');

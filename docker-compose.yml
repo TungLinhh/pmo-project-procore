@@ -1,10 +1,11 @@
-# PMO demo stack — PostgreSQL + backend (single-port 3000)
+# PMO local stack — PostgreSQL + backend (single-port 3000)
 # Usage: docker compose up
-#   - First run: init profile applies migrations + seeds, then exits 0.
+#   - First run: init applies migrations and bootstraps ONE tenant + ONE admin.
+#   - No sample projects, zones or master data are created.
 #   - Subsequent runs: init is idempotent (skips if tenants table exists).
 #   - After init, the app service starts normally.
 #
-# One-command demo from a fresh clone + .env file:
+# One command from a fresh clone + .env file:
 #   docker compose up --build
 
 services:

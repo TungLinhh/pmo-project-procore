@@ -18,7 +18,7 @@
 //
 // Đọc output dạng JSON chứ không parse text: oxlint đổi cách in giữa các bản, còn
 // JSON thì ổn định và cho đúng số dòng/dấu ngay.
-import { spawnSync } from 'node:child_process';
+import { runOfflineAnalysis } from './lib/offline-process.mjs';
 
 // `react/jsx-no-undef` → oxlint báo mã `react(jsx-no-undef)`.
 const DENY_CODES = new Set([
@@ -31,7 +31,7 @@ const DENY_CODES = new Set([
   'react(immutability)',
 ]);
 
-const res = spawnSync('npx', ['oxlint', '--format=json', 'src'], {
+const res = runOfflineAnalysis('lint', [], {
   encoding: 'utf8', cwd: 'frontend', maxBuffer: 32 * 1024 * 1024,
 });
 

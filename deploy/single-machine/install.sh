@@ -69,7 +69,6 @@ REFRESH_TTL_DAYS=30
 AUDIT_RETENTION_DAYS=365
 RETENTION_MIN_ROWS=10000
 BACKUP_KEEP_COUNT=7
-CLEANUP_DEMO=0
 
 # ── Ngoại lệ ĐÃ BIẾT cho phạm vi demo (xem README.md) ──────────────────────
 # Giữ mật khẩu demo admin123 để người trình diễn đăng nhập được ngay. Sản phẩm ở
@@ -105,7 +104,7 @@ fi
 
 # ── 1b. Căn chỉnh id trước khi mở cửa cho người dùng ──────────────────────────
 # Vì sao: `audit_log` cố ý **không** có khoá ngoại tới bảng nghiệp vụ, nên khi một dòng bị
-# xoá (bài kiểm dọn dữ liệu thử, `cleanup-demo.mjs`, …) thì dòng audit của nó vẫn còn và
+# xoá (bài kiểm dọn dữ liệu thử, …) thì dòng audit của nó vẫn còn và
 # vẫn trỏ tới `id` đó. Nếu sequence bị cuộn về dưới mốc đó thì `nextval` cấp lại đúng
 # `id` ấy và lịch sử kiểm toán mất khả năng truy vết (xem `CODEBASE_BUG_AUDIT.md` 11.27.9).
 #

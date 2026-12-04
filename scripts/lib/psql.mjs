@@ -1,3 +1,4 @@
+import './require-operation-target.mjs';
 // Chạy `psql` với **đúng** cấu hình kết nối mà ứng dụng đang dùng.
 //
 // ── Vì sao không ghim `-h/-p/-U/-d` trong từng script ───────────────────────────────

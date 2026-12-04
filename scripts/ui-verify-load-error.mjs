@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Chứng minh lỗi tải dữ liệu không còn im lặng.
 //
 // Trước đợt 7, `projects.list().then(…)` ở 6 màn không có `.catch`. Khi API hỏng,

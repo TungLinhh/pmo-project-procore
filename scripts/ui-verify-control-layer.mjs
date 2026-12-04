@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // One-off UI verify: control layer overlay on /hq (desktop + mobile).
 import { chromium } from 'playwright';
 const BASE = process.env.BASE_URL || 'http://localhost:3000';

@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Playwright UI verification helper
 // Usage: node scripts/ui-verify.mjs <bug-id>
 // Ví dụ: node scripts/ui-verify.mjs upload-excel

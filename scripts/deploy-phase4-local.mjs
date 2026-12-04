@@ -1,3 +1,4 @@
+import '../tests/tools/require-test-target.mjs';
 // Explicitly authorized local deployment. No seeds, password resets, or business fixtures.
 import assert from 'node:assert/strict';
 import pg from 'pg';import dotenv from 'dotenv';
@@ -6,7 +7,7 @@ import {execFileSync,spawn} from 'node:child_process';
 import {once} from 'node:events';import {createHash} from 'node:crypto';import {resolve} from 'node:path';
 process.umask(0o077);
 const folder='artifacts/phase4';mkdirSync(folder,{recursive:true});mkdirSync('data/backups',{recursive:true});
-const cfg=dotenv.parse(readFileSync('deploy/single-machine/pmo.env'));
+const cfg=process.env;
 const url=new URL(cfg.DATABASE_URL||`postgresql://${cfg.DB_USER||'pmo_user'}:${cfg.DB_PASSWORD||'pmo_dev_pwd'}@${cfg.DB_HOST||'127.0.0.1'}:${cfg.DB_PORT||5433}/${cfg.DB_NAME||'pmo'}`);
 assert(['localhost','127.0.0.1'].includes(url.hostname)&&url.pathname==='/pmo','Only configured local pmo is authorized');
 const host=process.env.PGHOST_ADMIN||'/tmp',port=String(url.port||5433),user=process.env.PGUSER_ADMIN||process.env.USER;

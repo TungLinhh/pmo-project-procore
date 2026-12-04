@@ -1,3 +1,5 @@
+import { assertWatchdogTarget } from '../tests/tools/test-target.mjs';
+assertWatchdogTarget(process.env);
 // Canh gác cơ sở dữ liệu cho bản triển khai không dùng Docker.
 //
 // Vì sao cần: trên container, compose healthcheck gọi /api/ready mỗi 30 giây. Chạy

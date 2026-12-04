@@ -1,9 +1,10 @@
+import '../tests/tools/require-test-target.mjs';
 // Authorized local deployment smoke: real login, read-only business screens, Q&A.
 // No fixtures, norm writes, weights, calendars or schedule approvals are created here.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdirSync,writeFileSync} from 'node:fs';
-const base='http://127.0.0.1:3000';const folder='artifacts/phase1-diagnostics';
+const base=process.env.BASE_URL;const folder='artifacts/phase1-diagnostics';
 const screenshots='data/backups/phase01-smoke';mkdirSync(screenshots,{recursive:true});
 const results=[];let token;let page;let browser;
 async function test(id,fn){try{const detail=await fn();results.push({id,status:'PASS',...detail});}catch(e){results.push({id,status:'FAIL',error:e.message});}console.log(JSON.stringify(results.at(-1)));}
