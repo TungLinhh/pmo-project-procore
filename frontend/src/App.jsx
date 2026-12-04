@@ -1,6 +1,6 @@
 // Router root - 2 shells (HQ + Field) + Login
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { useEffect, useState, lazy, Suspense } from 'react';
+import { lazy, Suspense } from 'react';
 import Login from './components/Login.jsx';
 import SsoCallback from './components/SsoCallback.jsx';
 import HqShell from './components/HqShell.jsx';
@@ -14,7 +14,11 @@ import Issues from './hq/Issues.jsx';
 import IssueDetail from './hq/IssueDetail.jsx';
 import ReviewQueue from './hq/ReviewQueue.jsx';
 import ShopList from './hq/ShopList.jsx';
+import Submittals from './hq/Submittals.jsx';
+import Progress from './hq/Progress.jsx';
 import Materials from './hq/Materials.jsx';
+import Procurement from './hq/Procurement.jsx';
+import Quality from './hq/Quality.jsx';
 import Manpower from './hq/Manpower.jsx';
 import QaInspections from './hq/QaInspections.jsx';
 import Attention from './hq/Attention.jsx';
@@ -91,10 +95,14 @@ export default function App() {
           <Route path="projects" element={<ProjectsList />} />
           <Route path="projects/:id" element={<ProjectOverview />} />
           <Route path="progress" element={<ProgressDetail />} />
+          <Route path="construction" element={<Progress />} />
           <Route path="shop" element={<ShopList />} />
+          <Route path="submittals" element={<Submittals />} />
           <Route path="materials" element={<Materials />} />
+          <Route path="procurement" element={<Procurement />} />
           <Route path="manpower" element={<Manpower />} />
           <Route path="qa" element={<QaInspections />} />
+          <Route path="quality" element={<Quality />} />
           <Route path="payment" element={<Payment />} />
           <Route path="issues" element={<Issues />} />
           <Route path="attention" element={<Attention />} />

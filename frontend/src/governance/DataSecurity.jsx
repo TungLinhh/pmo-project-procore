@@ -4,8 +4,8 @@
 import { useEffect, useState } from 'react';
 import { trustAdmin, getUser } from '../api/index.js';
 import { t, useLang } from '../i18n/index.js';
-import { toast } from '../components/Toast.jsx';
-import { useConfirm } from '../components/Confirm.jsx';
+import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
 
 export default function DataSecurity() {
   useLang();

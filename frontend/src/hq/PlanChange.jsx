@@ -1,3 +1,4 @@
+import { usePermissions } from '../hooks/usePermission.js';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import DecisionSetPanel from '../components/DecisionSetPanel.jsx';
@@ -5,7 +6,7 @@ import PageShell from '../components/PageShell.jsx';
 import PageState from '../components/PageState.jsx';
 import SourceBadge from '../components/SourceBadge.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
-import { useConfirm } from '../components/Confirm.jsx';
+import { useConfirm } from '../components/confirm-context.js';
 import { request, requestPage, getUser } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { t, useLang, getLang } from '../i18n/index.js';
@@ -27,6 +28,8 @@ export default function PlanChange() {
   const confirm = useConfirm();
   const [params, setParams] = useSearchParams();
   const [projectId] = useProjectSelection();
+  const access=usePermissions();
+  const canRead=access.can('control','read'), canWrite=access.can('control','write');
   const [stage, setStageState] = useState(() => FLOW.includes(params.get('step')) ? params.get('step') : 'input');
   const [mode, setMode] = useState('delay');
   const [activity, setActivity] = useState('');
@@ -53,7 +56,7 @@ export default function PlanChange() {
   // T51: nút Làm mới ép tải lại ngay cả khi offset đang 0 (mỗi bấm = +1 request).
   const [listReload, setListReload] = useState(0);
   const user = getUser();
-  const mayApprove = user?.role === 'admin' || (user?.role === 'pmo' && user?.is_ceo);
+  const mayApprove = canWrite && (user?.role === 'admin' || (user?.role === 'pmo' && user?.is_ceo));
   const base = `/projects/${projectId}/planner-drafts`;
   const draftQueryId = Number(params.get('draft') || 0);
 
@@ -64,7 +67,7 @@ export default function PlanChange() {
     setParams(query, { replace: true });
   }
   function fail(value) {
-    setError(value.message);
+    setError(value);
     setRequestId(value.requestId || null);
   }
   async function act(fn) {
@@ -105,26 +108,26 @@ export default function PlanChange() {
 
   useEffect(() => {
     let live = true;
-    if (!projectId || stage !== 'decision') return () => { live = false; };
+    if (!canRead || !projectId || stage !== 'decision') return () => { live = false; };
     setListLoading(true);
     requestPage(`${base}?limit=25&offset=${listOffset}`)
       .then((page) => { if (live) { setList(page.rows); setListTotal(page.total || 0); } })
       .catch((value) => { if (live) fail(value); })
       .finally(() => { if (live) setListLoading(false); });
     return () => { live = false; };
-  }, [base, projectId, listOffset, listReload, stage, draft?.status]);
+  }, [canRead, base, projectId, listOffset, listReload, stage, draft?.status]);
 
   useEffect(() => {
     let live = true;
-    if (!projectId || !draft || stage !== 'review') return () => { live = false; };
+    if (!canRead || !projectId || !draft || stage !== 'review') return () => { live = false; };
     requestPage(`${base}/${draft.id}/activities?limit=25&offset=${offset}`)
       .then((page) => { if (live) { setRows(page.rows); setTotal(page.total || 0); } })
       .catch((value) => { if (live) fail(value); });
     return () => { live = false; };
-  }, [base, draft, offset, projectId, stage]);
+  }, [canRead, base, draft, offset, projectId, stage]);
 
   useEffect(() => {
-    if (!projectId || draftQueryId <= 0) return;
+    if (!canRead || !projectId || draftQueryId <= 0) return;
     const gen = projectGen.current;
     request(`${base}/${draftQueryId}`).then((value) => {
       if (!sameProject(gen)) return;
@@ -134,7 +137,7 @@ export default function PlanChange() {
     }).catch(fail);
   // A deep-linked draft is loaded once per id; step changes only update presentation.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, projectId, draftQueryId]);
+  }, [canRead, base, projectId, draftQueryId]);
 
   async function create(event) {
     event.preventDefault();
@@ -187,6 +190,7 @@ export default function PlanChange() {
     });
   }
 
+  useEffect(()=>{if(canRead && !canWrite)setStage('decision');},[canRead,canWrite]); // eslint-disable-line
   const activeIndex = Math.max(0, FLOW.indexOf(stage));
   const stepAvailable = (index) => index === 0 || (index === 1 && !!decisionSet) || (index === 2 && !!draft) || (index === 3 && (!!decisionSet || !!draft));
   const plan = draft?.result.plan;
@@ -198,14 +202,18 @@ export default function PlanChange() {
     </li>
   ))}</ol>;
 
+  if (access.loading) return <PageState kind="loading" />;
+  if (access.error) return <PageState error={access.error} retry={access.retry} />;
+  if (!canRead) return <PageState kind="forbidden" />;
+  if (error?.status===403 || error?.status===404) return <PageState error={error} />;
   if (!projectId) return <PageShell title={t('planner.title')} description={t('planner.draft_only')}><PageState kind="empty" reason={t('planner.select_project')} /></PageShell>;
 
   return <div data-testid="plan-change">
     <PageShell className="planner-page" title={t('planner.title')} description={t('planner.draft_only')}>
-      {stepNav}
-      {error && <PageState kind="error" reason={error} requestId={requestId} />}
+      {canWrite ? stepNav : <PageState reason={t('access.read_only')} />}
+      {error && <PageState kind="error" error={typeof error==='object'?error:undefined} reason={typeof error==='string'?error:undefined} requestId={requestId} />}
       <section className="planner-step-panel" data-testid="planner-step-panel" data-step={stage}>
-        {stage === 'input' && <form onSubmit={create} className="pillar-card" data-testid="planner-input-step">
+        {stage === 'input' && canWrite && <form onSubmit={create} className="pillar-card" data-testid="planner-input-step">
           <h2>{t('planner.input_title')}</h2>
           <label>{t('planner.mode')} <select data-testid="planner-mode" value={mode} onChange={(event) => setMode(event.target.value)}><option value="delay">{t('planner.delay')}</option><option value="target">{t('planner.target')}</option></select></label>
           {mode === 'delay' ? <>

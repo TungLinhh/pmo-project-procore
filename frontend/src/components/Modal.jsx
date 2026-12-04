@@ -12,14 +12,18 @@
 // Component này gom bốn việc đó vào một chỗ. Chỉ còn `Confirm.jsx` là đã tự làm
 // đúng từ trước; nó cũng chuyển sang dùng Modal để không còn hai cơ chế cạnh
 // tranh nhau trên cùng một phím.
-import { useEffect, useRef } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useId, useRef } from 'react';
 import { useEscape } from '../hooks/useEscape.js';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export default function Modal({ onClose, maxWidth = 480, labelledBy, describedBy, initialFocusRef, children }) {
+export default function Modal({ onClose, maxWidth = 480, labelledBy, describedBy, initialFocusRef, className = '', backdropClassName = '', children }) {
   const boxRef = useRef(null);
   const openerRef = useRef(null);
+  const generatedTitleId = useId();
+  const content = Children.toArray(children);
+  const heading = content.find(child => isValidElement(child) && /^h[1-6]$/.test(child.type));
+  const titleId = labelledBy || heading?.props.id || (heading ? generatedTitleId : undefined);
 
   // Lấy focus vào hộp thoại và trả lại về nút đã mở nó khi đóng. `null` ref sau
   // khi đóng là hợp lệ (component cha đã bị unmount cùng lúc).
@@ -57,19 +61,20 @@ export default function Modal({ onClose, maxWidth = 480, labelledBy, describedBy
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className={`modal-backdrop ${backdropClassName}`.trim()} onClick={onClose}>
       <div
         ref={boxRef}
-        className="modal"
+        className={`modal ${className}`.trim()}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={labelledBy}
+        aria-labelledby={titleId}
         aria-describedby={describedBy}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={trapTab}
         style={{ maxWidth }}
+        tabIndex={-1}
       >
-        {children}
+        {content.map(child => child === heading && !labelledBy ? cloneElement(child, { id: titleId }) : child)}
       </div>
     </div>
   );

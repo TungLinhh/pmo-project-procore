@@ -1,14 +1,16 @@
+import { usePermissions } from '../hooks/usePermission.js';
+import PageState from '../components/PageState.jsx';
 import LoadFailure from '../components/LoadFailure.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Payment page (Mục 6.4) — contract → invoice → payment_request → payment.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { authorizedFetch, projects, getToken, getUser, preferDemoProject, request, requestPage } from '../api/index.js';
+import { authorizedFetch, projects, getToken, getUser, defaultProjectId, request, requestPage } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import PieChart from '../components/PieChart.jsx';
 import PieTooltip from '../components/PieTooltip.jsx';
-import { toast } from '../components/Toast.jsx';
-import { useConfirm } from '../components/Confirm.jsx';
+import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
 import TablePagination from '../components/TablePagination.jsx';
 import { formatApiDate, formatApiNumber, isLegacyDateText, todayLocal } from '../utils/datetime.js';
 import { t, th, useLang } from '../i18n/index.js';
@@ -28,8 +30,10 @@ export default function Payment() {
   useLang(); // re-render table headers on VI/EN toggle
   const confirm = useConfirm();
   const me = getUser() || {};
-  const canPay = me.role === 'admin' || me.role === 'accounting';
-  const canManageRequest = ['admin', 'accounting', 'pm', 'pmo'].includes(String(me.role || '').toLowerCase());
+  const access=usePermissions();
+  const canRead=access.can('payment','read');
+  const canPay = access.can('payment','write') && (me.role === 'admin' || me.role === 'accounting');
+  const canManageRequest = access.can('payment','write') && ['admin', 'accounting', 'pm', 'pmo'].includes(String(me.role || '').toLowerCase());
   const [, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
   const [contracts, setContracts] = useState([]);
@@ -79,12 +83,12 @@ export default function Payment() {
   useEffect(() => {
     projects.list().then(list => {
       setAllProjects(list);
-      if (!selectedProject) setSelectedProject(preferDemoProject(list));
-    }).catch(e => setLoadError(e.message));
+      if (!selectedProject) setSelectedProject(defaultProjectId(list));
+    }).catch(e => setLoadError(e));
   }, [reloadTick]);
 
   useEffect(() => {
-    if (!selectedProject) return undefined;
+    if (!canRead || !selectedProject) return undefined;
     const controller = new AbortController();
     const options = { signal: controller.signal };
     setLoading(true); setLoadError('');
@@ -108,15 +112,15 @@ export default function Payment() {
         setInvoices(invs); setPayments(Array.isArray(paymentRows) ? paymentRows : []);
         setCanAR(okAR); setCanERP(ent.features.includes('erp-export'));
         setArContracts(arcs || []); setArLines(lines || []); setArSheet('');
-      } catch (e) { if (!controller.signal.aborted) setLoadError(e.message); }
+      } catch (e) { if (!controller.signal.aborted) setLoadError(e); }
       finally { if (!controller.signal.aborted) setLoading(false); }
     })();
     return () => controller.abort();
-  }, [selectedProject, reloadTick]);
+  }, [canRead, selectedProject, reloadTick]);
 
   // T34: hàng đợi phẳng — filter status + phân trang ở server, tổng từ header.
   useEffect(() => {
-    if (!selectedProject) return undefined;
+    if (!canRead || !selectedProject) return undefined;
     const controller = new AbortController();
     setQueueLoading(true);
     (async () => {
@@ -127,11 +131,11 @@ export default function Payment() {
         if (controller.signal.aborted) return;
         setQueueItems(Array.isArray(rows) ? rows : []);
         setQueueTotal(total);
-      } catch { if (!controller.signal.aborted) { setQueueItems([]); setQueueTotal(null); } }
+      } catch (error) { if (!controller.signal.aborted) { setQueueItems([]); setQueueTotal(null); setLoadError(error); } }
       finally { if (!controller.signal.aborted) setQueueLoading(false); }
     })();
     return () => controller.abort();
-  }, [selectedProject, reloadTick, requestStatus, queuePage]);
+  }, [canRead, selectedProject, reloadTick, requestStatus, queuePage]);
 
   // KPI — amounts arrive as NUMERIC strings from PG; coerce (string + would concatenate).
   const num = (v) => Number(v) || 0;
@@ -360,6 +364,9 @@ export default function Payment() {
   const arSum = (k) => arContracts.reduce((s, r) => s + (Number(r[k]) || 0), 0);
   const availableInvoices = Object.entries(invoices).flatMap(([cid, invs]) => invs.filter(inv => String(inv.contract_id) === String(addForm.contract_id)).map(inv => ({ ...inv, contract_id: cid })));
 
+  if(access.loading)return <PageState kind="loading" />;
+  if(access.error)return <PageState error={access.error} retry={access.retry} />;
+  if(!canRead)return <PageState kind="forbidden" />;
   if (loadError) return <LoadFailure title={t('pay.lbl_payment')} error={loadError} retry={() => setReloadTick(n => n + 1)} />;
 
   return (
@@ -414,13 +421,13 @@ export default function Payment() {
 
       {/* AR — phải thu từ CĐT (Mid/Enterprise only; Small AP-only hides it) */}
       {!loading && canAR && (arContracts.length > 0 || arLines.length > 0) && (
-        <div className="section">
-          <div className="section-title">
+        <details className="section payment-receivables" data-testid="pay-receivables">
+          <summary className="section-title">
             <span>{t('pay.sec_ar')}</span>
             <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
               {t('pay.ar_summary', { total: totalFmt(arSum('contract_value')), paid: totalFmt(arSum('paid_value')), left: totalFmt(arSum('remaining_value')) })}
             </span>
-          </div>
+          </summary>
           <div className="data-table">
             <div className="data-table-body">
               <table>
@@ -490,7 +497,7 @@ export default function Payment() {
               </div>
             </div>
           )}
-        </div>
+        </details>
       )}
 
       {/* T34: ONE flat queue — code/hợp đồng/tiền/hạn/trạng thái/thao tác,

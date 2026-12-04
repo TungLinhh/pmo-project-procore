@@ -1,3 +1,4 @@
+import { usePermissions } from '../hooks/usePermission.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { request, requestPage, getUser } from '../api/index.js';
@@ -27,6 +28,8 @@ function rate(value) {
 export default function Suspensions() {
   useLang();
   const [projectId] = useProjectSelection();
+  const access=usePermissions();
+  const canRead=access.can('control','read'), canWrite=access.can('control','write');
   const [rows, setRows] = useState([]);
   const [offset, setOffset] = useState(0);
   const [total, setTotal] = useState(0);
@@ -48,7 +51,7 @@ export default function Suspensions() {
   const [requestId, setRequestId] = useState(null);
   const [busy, setBusy] = useState(false);
   const user = getUser();
-  const mayApprove = user?.role === 'admin' || (user?.role === 'pmo' && user?.is_ceo);
+  const mayApprove = canWrite && (user?.role === 'admin' || (user?.role === 'pmo' && user?.is_ceo));
   const base = `/projects/${projectId}/suspensions`;
   const steps = flow === 'hold' ? HOLD_STEPS : RESUME_STEPS;
 
@@ -59,19 +62,19 @@ export default function Suspensions() {
   }
   useEffect(() => {
     let live = true;
-    if (!projectId) return () => { live = false; };
+    if (!canRead || !projectId) return () => { live = false; };
     requestPage(`${base}?limit=25&offset=${offset}`).then((page) => {
       if (live) { setRows(page.rows); setTotal(page.total || 0); }
-    }).catch((value) => { if (live) { setError(value.message); setRequestId(value.requestId || null); } });
+    }).catch((value) => { if (live) { setError(value); setRequestId(value.requestId || null); } });
     return () => { live = false; };
-  }, [base, projectId, offset]);
+  }, [canRead, base, projectId, offset]);
 
   async function act(fn) {
     setBusy(true);
     setError('');
     setRequestId(null);
     try { await fn(); await refresh(); }
-    catch (value) { setError(value.message); setRequestId(value.requestId || null); }
+    catch (value) { setError(value); setRequestId(value.requestId || null); }
     finally { setBusy(false); }
   }
 
@@ -195,6 +198,10 @@ export default function Suspensions() {
     });
   }
 
+  if (access.loading) return <PageState kind="loading" />;
+  if (access.error) return <PageState error={access.error} retry={access.retry} />;
+  if (!canRead) return <PageState kind="forbidden" />;
+  if (error?.status===403 || error?.status===404) return <PageState error={error} />;
   if (!projectId) return <PageShell title={t('susp.title')} description={t('susp.draft_only')}><PageState kind="empty" reason={t('planner.select_project')} /></PageShell>;
 
   const activeIndex = Math.max(0, steps.indexOf(step));
@@ -205,18 +212,18 @@ export default function Suspensions() {
   const checklist = review?.checklist || [];
 
   return <div data-testid="suspensions-screen">
-    <PageShell title={t('susp.title')} description={t('susp.draft_only')} actions={<button className="btn btn-secondary" onClick={resetHoldFlow}>{t('susp.new_hold')}</button>}>
-      {error && <PageState kind="error" reason={error} requestId={requestId} />}
+    <PageShell title={t('susp.title')} description={t('susp.draft_only')} actions={canWrite && <button className="btn btn-secondary" onClick={resetHoldFlow}>{t('susp.new_hold')}</button>}>
+      {error && <PageState kind="error" error={typeof error==='object'?error:undefined} reason={typeof error==='string'?error:undefined} requestId={requestId} />}
       <section className="planner-step-panel" data-testid="planner-step-panel" data-flow={flow} data-step={step}>
-        {stepNav}
-        {flow === 'hold' && step === 'scope' && <section className="pillar-card" data-testid="hold-scope-step">
+        {canWrite ? stepNav : <PageState reason={t('access.read_only')} />}
+        {canWrite && flow === 'hold' && step === 'scope' && <section className="pillar-card" data-testid="hold-scope-step">
           <h2>{t('susp.step.scope')}</h2>
           <label>{t('susp.scope')} <select data-testid="hold-scope-mode" value={scope} onChange={(event) => setScope(event.target.value)}>{['project', 'zone', 'package'].map((value) => <option key={value} value={value}>{t(`susp.${value}`)}</option>)}</select></label>
           {scope !== 'project' && <label>{t(scope === 'zone' ? 'susp.zone_ids' : 'susp.package_ids')} <input data-testid="hold-scope-ids" value={ids} onChange={(event) => setIds(event.target.value)} placeholder={t('susp.scope_ids_example')} /></label>}
           <div className="planner-action-row"><button className="btn" data-testid="hold-scope-next" disabled={busy} onClick={continueScope}>{t('history.next')}</button></div>
         </section>}
 
-        {flow === 'hold' && step === 'reason' && <form className="pillar-card" onSubmit={createHold} data-testid="hold-reason-step">
+        {canWrite && flow === 'hold' && step === 'reason' && <form className="pillar-card" onSubmit={createHold} data-testid="hold-reason-step">
           <button className="link-button" type="button" onClick={() => setStep('scope')}>{t('history.previous')}</button>
           <h2>{t('susp.step.reason')}</h2>
           <p className="meta">{t(`susp.${scope}`)}{scope !== 'project' && ids ? ` · ${ids}` : ''}</p>
@@ -247,7 +254,7 @@ export default function Suspensions() {
             <label>{t('planner.approval_reason')} <textarea data-testid="hold-decision-reason" maxLength={2000} value={decisionReason} onChange={(event) => setDecisionReason(event.target.value)} /></label>
             <div className="planner-action-row"><button className="btn" data-testid="hold-approve" disabled={busy || !decisionReason.trim()} onClick={approveHold}>{t('planner.approve')}</button><button className="btn btn-secondary" disabled={busy || !decisionReason.trim()} onClick={() => act(async () => setHold(await request(`${base}/${hold.id}/reject`, { method: 'POST', body: { reason: decisionReason } })))}>{t('planner.reject')}</button></div>
           </> : <PageState kind="empty" reason={t('planner.awaiting_ceo_admin')} />)}
-          {hold.status === 'ACTIVE' && <div className="planner-action-row"><button className="btn" data-testid="resume-review" disabled={busy} onClick={beginResume}>{t('susp.review')}</button>{mayApprove && <button className="btn btn-secondary" disabled={busy || !decisionReason.trim()} onClick={() => act(async () => setHold(await request(`${base}/${hold.id}/release-covered`, { method: 'POST', body: { reason: decisionReason } })))}>{t('susp.release_covered')}</button>}</div>}
+          {canWrite && hold.status === 'ACTIVE' && <div className="planner-action-row"><button className="btn" data-testid="resume-review" disabled={busy} onClick={beginResume}>{t('susp.review')}</button>{mayApprove && <button className="btn btn-secondary" disabled={busy || !decisionReason.trim()} onClick={() => act(async () => setHold(await request(`${base}/${hold.id}/release-covered`, { method: 'POST', body: { reason: decisionReason } })))}>{t('susp.release_covered')}</button>}</div>}
           {hold.status === 'ACTIVE' && mayApprove && <label>{t('planner.approval_reason')} <textarea value={decisionReason} maxLength={2000} onChange={(event) => setDecisionReason(event.target.value)} /></label>}
           {hold.status === 'RELEASED' && <PageState kind="empty" reason={t('susp.already_resumed')} />}
         </section>}

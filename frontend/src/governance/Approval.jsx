@@ -1,14 +1,15 @@
+import { usePermissions } from '../hooks/usePermission.js';
 // UI-019: Approval Center - inline expand + confirm + same API/logic
 // - Reject ở View Details dùng cùng transition API với Reject ở list
 // - Approve/Reject đều có confirm trước khi gọi API
 // - View Details = inline expand ngay dưới dòng được chọn
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { t, useLang } from '../i18n/index.js';
 import { shopApi, materials, request, requestPage, getUser } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
-import { useConfirm } from '../components/Confirm.jsx';
+import { useConfirm } from '../components/confirm-context.js';
 import TablePagination from '../components/TablePagination.jsx';
 import Modal from '../components/Modal.jsx';
 import PageShell from '../components/PageShell.jsx';
@@ -16,7 +17,7 @@ import PageState from '../components/PageState.jsx';
 import PlannerApprovalQueue from './PlannerApprovalQueue.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 
-function ShopApprovalContent() {
+function ShopApprovalContent({ access }) {
   useLang(); // tiêu đề trang đổi theo nút [VI|EN]
   const [shopItems, setShopItems] = useState([]);
   const [submittalItems, setSubmittalItems] = useState([]);
@@ -29,6 +30,7 @@ function ShopApprovalContent() {
   const [pages, setPages] = useState({ shop: 1, submittal: 1, payment: 1 });
   const [selectedProject] = useProjectSelection();
   const [loading, setLoading] = useState(true);
+  const [loadError,setLoadError]=useState(null);
   const [rejectModal, setRejectModal] = useState(null); // { type, id, label, reason, onSubmit }
   const [rejectReason, setRejectReason] = useState('');
   const [busyId, setBusyId] = useState(null);
@@ -40,11 +42,13 @@ function ShopApprovalContent() {
   const [detailCache, setDetailCache] = useState({});  // cache fetch details
   const [detailLoading, setDetailLoading] = useState(false);
   const confirm = useConfirm();
+  const loadGeneration=useRef(0);
 
   async function load(projectId) {
     const pid = projectId ?? selectedProject;
     if (!pid) return;
-    setLoading(true);
+    const generation=++loadGeneration.current;
+    setLoading(true); setLoadError(null);
     try {
       // Shop drawings awaiting approval (SUBMITTED = sent for approval in this workflow)
       const PAGE = 20;
@@ -56,6 +60,7 @@ function ShopApprovalContent() {
         requestPage(`/material-submittals?project_id=${pid}&status=SUBMITTED&limit=${PAGE}&offset=${off(pages.submittal)}`),
         requestPage(`/projects/${pid}/payment-requests?status=PENDING&limit=${PAGE}&offset=${off(pages.payment)}`),
       ]);
+      if(generation!==loadGeneration.current)return;
       setShopItems(shopPage.rows);
       // T14: queue duyệt = ĐÚNG trang SUBMITTED đã query (rows + total cùng
       // predicate). Vật tư quá hạn (kể cả DRAFT) không union vào đây — chúng ở
@@ -69,9 +74,10 @@ function ShopApprovalContent() {
         payment: payPage.total,
       });
     } catch (e) {
-      toast.error(t('ap.err_load') + e.message);
+      if(generation!==loadGeneration.current)return;
+      setLoadError(e); setShopItems([]); setSubmittalItems([]); setPaymentItems([]); setCounts({shop:null,submittal:null,payment:null}); setRejectModal(null);
     } finally {
-      setLoading(false);
+      if(generation===loadGeneration.current)setLoading(false);
     }
   }
   // Đổi trang thì tải lại. `pages` là object nên so theo từng khoá, nếu không
@@ -79,6 +85,7 @@ function ShopApprovalContent() {
   useEffect(() => {
     if (selectedProject) load(selectedProject);
     else setLoading(false);
+    return ()=>{loadGeneration.current++;};
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProject, pages.shop, pages.submittal, pages.payment]);
 
@@ -100,7 +107,7 @@ function ShopApprovalContent() {
     try {
       state = await shopApi.approvalState(id);
     } catch (e) {
-      toast.error(t('ap.err_approve') + (e.message || e));
+      setLoadError(e); setRejectModal(null);
       setBusyId(null);
       return;
     }
@@ -117,7 +124,7 @@ function ShopApprovalContent() {
       }
       setExpandedId(null);
     } catch (e) {
-      toast.error(t('ap.err_approve') + e.message);
+      setLoadError(e); setRejectModal(null);
     } finally { setBusyId(null); }
   }
   // Refresh the expanded detail after a mid-chain level approval.
@@ -141,7 +148,7 @@ function ShopApprovalContent() {
       setSubmittalItems(arr => arr.filter(x => x.id !== id));
       setExpandedId(null);
     } catch (e) {
-      toast.error(t('ap.err_approve') + e.message);
+      setLoadError(e); setRejectModal(null);
     } finally { setBusyId(null); }
   }
   async function updatePhysicalSample(id, status) {
@@ -150,7 +157,7 @@ function ShopApprovalContent() {
       const updated = await materials.physicalSample(id, status, status === 'REJECTED' ? t('ap.sample_fail_site') : t('ap.sample_pass'));
       setSubmittalItems((rows) => rows.map((row) => row.id === id ? updated : row));
       toast.success(status === 'ACCEPTED' ? t('ap.toast_sample_pass') : t('ap.toast_sample_fail'));
-    } catch (e) { toast.error(t('ap.err_sample') + e.message); }
+    } catch (e) { setLoadError(e); setRejectModal(null); }
     finally { setBusyId(null); }
   }
 
@@ -169,7 +176,7 @@ function ShopApprovalContent() {
       setPaymentItems(arr => arr.filter(x => x.id !== id));
       setExpandedId(null);
     } catch (e) {
-      toast.error(t('ap.err_approve') + e.message);
+      setLoadError(e); setRejectModal(null);
     } finally { setBusyId(null); }
   }
 
@@ -203,7 +210,7 @@ function ShopApprovalContent() {
       setRejectModal(null);
       setExpandedId(null);
     } catch (e) {
-      toast.error(t('ap.err_reject') + e.message);
+      setLoadError(e); setRejectModal(null);
     } finally { setBusyId(null); }
   }
 
@@ -241,6 +248,10 @@ function ShopApprovalContent() {
     ? Object.values(counts).reduce((sum, count) => sum + count, 0)
     : shopItems.length + submittalItems.length + paymentItems.length;
 
+  if(loadError)return <PageState error={loadError} retry={()=>load()} />;
+
+  const canDecide=type=>access.can(type==='shop'?'shop':type==='submittal'?'material':'payment','approve');
+
   // Render helper cho 1 item
   function renderItem(type, i) {
     const isExpanded = expandedId && expandedId.type === type && expandedId.id === i.id;
@@ -267,17 +278,17 @@ function ShopApprovalContent() {
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {type === 'submittal' && i.physical_sample_status !== 'ACCEPTED' && <>
+            {access.can('material','write') && type === 'submittal' && i.physical_sample_status !== 'ACCEPTED' && <>
               <button className="btn btn-secondary" onClick={() => updatePhysicalSample(i.id, 'ACCEPTED')} disabled={busyId === busyKey('sample', i.id)}>{t('ap.sample_pass')}</button>
               <button className="btn btn-secondary" onClick={() => updatePhysicalSample(i.id, 'REJECTED')} disabled={busyId === busyKey('sample', i.id)}>{t('ap.sample_fail')}</button>
             </>}
-            <button className="btn" onClick={() => type === 'shop' ? approveShop(i.id) : type === 'submittal' ? approveSubmittal(i.id) : approvePayment(i.id)}
+            {canDecide(type) && <button className="btn" onClick={() => type === 'shop' ? approveShop(i.id) : type === 'submittal' ? approveSubmittal(i.id) : approvePayment(i.id)}
               disabled={busyId === busyKey(type, i.id) || (type === 'submittal' && i.physical_sample_status !== 'ACCEPTED')}>
               <ICON.check size={12} />{busyId === busyKey(type, i.id) ? '…' : t('g.approve')}
-            </button>
-            <button className="btn btn-secondary" onClick={() => openReject(type, i.id, label)}>
+            </button>}
+            {canDecide(type) && <button className="btn btn-secondary" onClick={() => openReject(type, i.id, label)}>
               <ICON.x size={12} />{t('g.reject')}
-            </button>
+            </button>}
             <button className="btn btn-secondary" onClick={() => toggleExpand(type, i.id)}>
               <ICON.eye size={12} />{isExpanded ? t('g.hide') : t('g.view_details')}
             </button>
@@ -296,12 +307,12 @@ function ShopApprovalContent() {
             </div>
             {/* Actions in expanded view - gọi cùng logic với list */}
             <div style={{ display: 'flex', gap: 6, paddingBottom: 12, borderTop: '1px dashed var(--c-border)', paddingTop: 10 }}>
-              <button className="btn" onClick={() => type === 'shop' ? approveShop(i.id) : type === 'submittal' ? approveSubmittal(i.id) : approvePayment(i.id)}
+              {canDecide(type) && <button className="btn" onClick={() => type === 'shop' ? approveShop(i.id) : type === 'submittal' ? approveSubmittal(i.id) : approvePayment(i.id)}
                 disabled={busyId === busyKey(type, i.id) || (type === 'submittal' && i.physical_sample_status !== 'ACCEPTED')}>
                 <ICON.check size={12} />{busyId === busyKey(type, i.id) ? '...' : t('ap.btn_approve_detail')}
-              </button>
-              <button className="btn btn-secondary" onClick={() => rejectFromDetail(type, i.id, label)}>
-                <ICON.x size={12} />{t('ap.btn_reject_detail')}</button>
+              </button>}
+              {canDecide(type) && <button className="btn btn-secondary" onClick={() => rejectFromDetail(type, i.id, label)}>
+                <ICON.x size={12} />{t('ap.btn_reject_detail')}</button>}
             </div>
           </div>
         )}
@@ -326,7 +337,7 @@ function ShopApprovalContent() {
       </div>
 
       {/* Section: Shop drawings */}
-      <h2 style={{ fontSize: 14, marginTop: 20, marginBottom: 8 }}>Shop Drawing (REVIEW → APPROVE/REJECT)</h2>
+      <h2 style={{ fontSize: 14, marginTop: 20, marginBottom: 8 }}>{t('ap.shop_review')} · {t('g.approve')} / {t('g.reject')}</h2>
       {(counts.shop ?? 0) > 0 && (
         <TablePagination
           page={pages.shop} pageCount={Math.max(1, Math.ceil(counts.shop / 20))} total={counts.shop}
@@ -341,7 +352,7 @@ function ShopApprovalContent() {
       </div>
 
       {/* Section: Material submittals */}
-      <h2 style={{ fontSize: 14, marginTop: 20, marginBottom: 8 }}>Material Submittal (SUBMITTED → APPROVE/REJECT)</h2>
+      <h2 style={{ fontSize: 14, marginTop: 20, marginBottom: 8 }}>{t('ap.material_submittal')} · {t('g.approve')} / {t('g.reject')}</h2>
       {(counts.submittal ?? 0) > 0 && (
         <TablePagination
           page={pages.submittal} pageCount={Math.max(1, Math.ceil(counts.submittal / 20))} total={counts.submittal}
@@ -356,7 +367,7 @@ function ShopApprovalContent() {
       </div>
 
       {/* Section: Payment requests */}
-      <h2 style={{ fontSize: 14, marginTop: 20, marginBottom: 8 }}>Payment Request (PENDING → APPROVE/REJECT)</h2>
+      <h2 style={{ fontSize: 14, marginTop: 20, marginBottom: 8 }}>{t('ap.payment_request')} · {t('g.approve')} / {t('g.reject')}</h2>
       {(counts.payment ?? 0) > 0 && (
         <TablePagination
           page={pages.payment} pageCount={Math.max(1, Math.ceil(counts.payment / 20))} total={counts.payment}
@@ -377,7 +388,7 @@ function ShopApprovalContent() {
       {/* Reject modal (vẫn dùng modal vì cần nhập reason) */}
       {rejectModal && (
         <Modal onClose={() => setRejectModal(null)} maxWidth={520}>
-          <h3>Reject: {rejectModal.label}</h3>
+          <h3>{t('g.reject')}: {rejectModal.label}</h3>
           <p className="meta">{t('ap.reject_reason_hint')}</p>
           <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} rows={4} style={{ width: '100%', padding: 8, border: '1px solid var(--c-border)', borderRadius: 6, fontFamily: 'inherit' }} placeholder={t('ap.reject_ph')} />
           <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
@@ -396,6 +407,7 @@ export default function Approval() {
   useLang();
   const [params, setParams] = useSearchParams();
   const user = getUser();
+  const access=usePermissions();
   const mayApprovePlanner = user?.role === 'admin' || (user?.role === 'pmo' && user?.is_ceo);
   const active = params.get('tab') === 'planner' ? 'planner' : 'business';
   function selectTab(tab) {
@@ -404,11 +416,14 @@ export default function Approval() {
     else next.delete('tab');
     setParams(next);
   }
+  if(access.loading)return <PageState kind="loading" />;
+  if(access.error)return <PageState error={access.error} retry={access.retry} />;
+  if(!access.can('approval','read'))return <PageState kind="forbidden" />;
   return <PageShell title={t('nav.approval')} description={t('planner.approval_center_description')}>
     <nav className="approval-tabs" role="tablist" aria-label={t('workspace.tabs')} data-testid="approval-tabs">
       <button type="button" role="tab" aria-selected={active === 'business'} data-testid="approval-business-tab" onClick={() => selectTab('business')}>{t('planner.operational_approvals')}</button>
       {mayApprovePlanner && <button type="button" role="tab" aria-selected={active === 'planner'} data-testid="approval-planner-tab" onClick={() => selectTab('planner')}>{t('planner.planner_approvals')}</button>}
     </nav>
-    {active === 'planner' && mayApprovePlanner ? <PlannerApprovalQueue /> : active === 'planner' ? <PageState kind="empty" reason={t('planner.awaiting_ceo_admin')} /> : <ShopApprovalContent />}
+    {active === 'planner' && mayApprovePlanner ? <PlannerApprovalQueue /> : active === 'planner' ? <PageState kind="empty" reason={t('planner.awaiting_ceo_admin')} /> : <ShopApprovalContent access={access} />}
   </PageShell>;
 }

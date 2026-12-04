@@ -2,7 +2,7 @@
 // trụ cột (SRS 3.1). Backend requireRole admin/ceo/pmo + audit. scope=project
 // override riêng từng dự án; scope=tenant làm default cho mọi project.
 import { useEffect, useState } from 'react';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { projects as projectsApi } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { t, th, useLang, getLang } from '../i18n/index.js';

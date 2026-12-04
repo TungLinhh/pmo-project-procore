@@ -50,5 +50,19 @@ export default {
     'Cập nhật hạng mục ROW-3863-3863 lên 65%, đang vướng MSB, PM cần xử lý trước.',
     'hạng mục MEP-01 hoàn thành 80% ngày 2026-09-30',
     'mã BOH-102 lên 45,5%',
+    // Câu hỏi mẫu hiển thị trên thẻ gợi ý (cùng lý do: gửi nguyên văn vào AI).
+    'Việc nào cần xử lý trước?',
+    'Trụ cột nào đang chậm?',
+    'Có phương án điều chỉnh nào?',
+  ],
+
+  // Đích thay thế của `formatSmartText()` trong `utils/datetime.js`: hàm này chỉ
+  // chạy nhánh VI khi locale là `vi-VN`, và thay các dấu hiệu tiếng Anh trong văn
+  // bản nhập (ESCALATE, CEO, PM, critical, warning) bằng từ Việt để hiển thị. Đây
+  // là **giá trị đầu ra của bộ định dạng**, không phải nhãn tĩnh — bọc `t()` sẽ
+  // khiến chuỗi bị dịch hai lần và mất nhánh EN vốn giữ nguyên bản gốc.
+  'display-replacement-target': [
+    '[CẦN XỬ LÝ]', '[LÃNH ĐẠO]', 'hồ sơ trình duyệt', 'quản lý dự án',
+    'nghiêm trọng', 'cảnh báo',
   ],
 };

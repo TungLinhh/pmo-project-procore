@@ -5,8 +5,8 @@ import { MetricRows } from '../components/MetricsPanel.jsx';
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { request, getUser } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
-import { useConfirm } from '../components/Confirm.jsx';
+import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
 import { ICON } from '../icons.jsx';
 import { t, useLang, getLang } from '../i18n/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
@@ -81,11 +81,11 @@ function missingFieldLabel(field) {
 
 export default function Assistant() {
   useLang();
-  const [projectId, setProjectId] = useProjectSelection();
-  return <AssistantWorkspace key={projectId || 'all'} projectId={projectId} setProjectId={setProjectId} />;
+  const [projectId] = useProjectSelection();
+  return <AssistantWorkspace key={projectId || 'all'} projectId={projectId} />;
 }
 
-function AssistantWorkspace({ projectId, setProjectId }) {
+function AssistantWorkspace({ projectId }) {
   const nav = useNavigate();
   const confirm = useConfirm();
   const [params, setParams] = useSearchParams();
@@ -110,6 +110,7 @@ function AssistantWorkspace({ projectId, setProjectId }) {
   const [progressText, setProgressText] = useState('');
   const [progressProposal, setProgressProposal] = useState(null);
   const [progressRows, setProgressRows] = useState([]);
+  const [progressFilter, setProgressFilter] = useState('pending');
   const [progressLoading, setProgressLoading] = useState(false);
   const [progressError, setProgressError] = useState(null);
   const [progressBusy, setProgressBusy] = useState(false);
@@ -144,13 +145,13 @@ function AssistantWorkspace({ projectId, setProjectId }) {
     setProgressLoading(true);
     setProgressError(null);
     try {
-      const rows = await request(`/ai/progress-proposals?project_id=${projectId}&status=pending`);
+      const rows = await request(`/ai/progress-proposals?project_id=${projectId}&status=${progressFilter}`);
       setProgressRows(Array.isArray(rows) ? rows : []);
     } catch (e) { setProgressError(e); }
     finally { setProgressLoading(false); }
   }
 
-  useEffect(() => { if (allowed && tab === 'progress') loadProgressProposals(); }, [allowed, tab, projectId]); // eslint-disable-line
+  useEffect(() => { if (allowed && tab === 'progress') loadProgressProposals(); }, [allowed, tab, projectId, progressFilter]); // eslint-disable-line
 
   // T50: đổi dự án xóa kết quả/đề xuất cũ — không hiện answer/proposal của
   // project 1 dưới project 2. Danh sách tải lại theo effect riêng.
@@ -254,15 +255,18 @@ function AssistantWorkspace({ projectId, setProjectId }) {
     } finally { if (!controller.signal.aborted) setBusy(false); }
   }
 
-  async function decide(id, how) {
+  async function decide(draft, how) {
+    const id = draft.id;
+    const appliesProgress = how === 'approve' && draft.kind === 'progress_update';
+    const appliesSchedule = how === 'approve' && draft.kind === 'schedule_replan';
     // U6: approve gửi thông báo ra ngoài — bắt xác nhận, chống click nhầm.
     const ok = await confirm({
       requireReason: how === 'approve',
-      title: how === 'approve' ? t('ai.c_approve_title') : t('ai.c_dismiss_title'),
-      message: how === 'approve'
+      title: appliesProgress ? t('ai.c_apply_title') : appliesSchedule ? t('ai.c_schedule_apply_title') : how === 'approve' ? t('ai.c_approve_title') : t('ai.c_dismiss_title'),
+      message: appliesProgress ? t('ai.c_apply_msg') : appliesSchedule ? t('ai.c_schedule_apply_msg') : how === 'approve'
         ? t('ai.c_approve_msg')
         : t('ai.c_dismiss_msg'),
-      confirmText: how === 'approve' ? t('ai.approve_btn') : t('ai.dismiss_btn'),
+      confirmText: appliesProgress ? t('ai.c_apply_btn') : appliesSchedule ? t('ai.schedule_apply') : how === 'approve' ? t('ai.approve_btn') : t('ai.dismiss_btn'),
       confirmStyle: how === 'approve' ? 'danger' : 'primary',
     });
     if (!ok) return;
@@ -427,7 +431,10 @@ function AssistantWorkspace({ projectId, setProjectId }) {
             </div>;
           })()}
           <div className="section">
-            <div className="section-title">{t('ai.progress_pending_title')}</div>
+            <div className="section-title">{t('ai.progress_history_title')}</div>
+            <label>{t('g.status')} <select data-testid="progress-status-filter" value={progressFilter} onChange={event => setProgressFilter(event.target.value)}>
+              {['pending', 'approved', 'dismissed'].map(status => <option key={status} value={status}>{t(`ai.filter.${status}`)}</option>)}
+            </select></label>
             {progressError ? <DataState kind="error" reason={t('ai.err_proposals')} requestId={progressError.requestId} retry={loadProgressProposals} /> :
               progressLoading ? <DataState kind="loading" reason={t('ai.busy_loading_proposals')} /> :
               !projectId ? <DataState kind="empty" reason={t('ai.pick_project')} /> :
@@ -496,13 +503,13 @@ function AssistantWorkspace({ projectId, setProjectId }) {
                 })()}
                 {d.status === 'pending' && (
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    {canApproveDraft(viewer) ? (
-                      <button className="btn" data-testid="assistant-draft-approve" disabled={deciding === d.id} onClick={() => decide(d.id, 'approve')}><ICON.check size={12} />{t('ai.act_approve_send2')}</button>
-                    ) : (
+                    {canApproveDraft(viewer) && (d.kind !== 'progress_update' || safePayload(d.payload).lifecycle === 'proposed') ? (
+                      <button className="btn" data-testid="assistant-draft-approve" disabled={deciding === d.id} onClick={() => decide(d, 'approve')}><ICON.check size={12} />{t(d.kind === 'progress_update' ? 'ai.act_apply_progress' : d.kind === 'schedule_replan' ? 'ai.schedule_apply' : 'ai.act_approve_send2')}</button>
+                    ) : !canApproveDraft(viewer) ? (
                       <span className="meta" data-testid="assistant-draft-gate-note" style={{ alignSelf: 'center' }}>{t('ai.progress_admin_gate')}</span>
-                    )}
+                    ) : <span className="meta">{t('ai.missing_fields')}: {(safePayload(d.payload).missing_fields || []).map(missingFieldLabel).join(', ')}</span>}
                     {canDismissDraft(viewer, d.kind) && (
-                      <button className="btn btn-secondary" data-testid="assistant-draft-dismiss" disabled={deciding === d.id} onClick={() => decide(d.id, 'dismiss')}><ICON.x size={12} />{t('ai.dismiss_btn')}</button>
+                      <button className="btn btn-secondary" data-testid="assistant-draft-dismiss" disabled={deciding === d.id} onClick={() => decide(d, 'dismiss')}><ICON.x size={12} />{t('ai.dismiss_btn')}</button>
                     )}
                   </div>
                 )}

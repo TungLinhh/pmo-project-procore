@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { issues, directives, audit, getUser } from '../api/index.js';
 import { ICON } from '../icons.jsx';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { relativeTimeVi } from '../utils/datetime.js';
 import { t, th, useLang } from '../i18n/index.js';
 import DataState from '../components/PageState.jsx';
+import { usePermission } from '../hooks/usePermission.js';
 
 const DETAIL_STATUS_KEY = {
   OPEN: 'g.open', ACK: 'g.ack', IN_PROGRESS: 'g.in_progress',
@@ -38,6 +39,7 @@ const STATUS_COLORS = {
 };
 
 export default function IssueDetail() {
+  const canSendDirective = usePermission('directive', 'write');
   useLang(); // re-render table headers on VI/EN toggle
   const [params] = useSearchParams();
   const itemId = params.get('item') || params.get('issue');
@@ -82,6 +84,7 @@ export default function IssueDetail() {
   useEffect(() => { load(); }, [itemId]);
 
   useEffect(() => {
+    if (!canSendDirective) return;
     directives.recipients()
       .then(list => {
         const arr = Array.isArray(list) ? list : [];
@@ -90,7 +93,7 @@ export default function IssueDetail() {
         setNotifyIds(arr.filter(u => ['pm', 'pmo'].includes(String(u.role || '').toLowerCase())).map(u => u.id));
       })
       .catch(() => {});
-  }, []);
+  }, [canSendDirective]);
 
   async function sendDirective() {
     if (!directiveText.trim() || !issue) return;
@@ -194,7 +197,7 @@ export default function IssueDetail() {
       </div>
 
       {/* Form gửi chỉ thị */}
-      <div className="directive-form">
+      {canSendDirective && <div className="directive-form" data-testid="directive-compose">
         <textarea
           placeholder={t('id.example_ph')}
           value={directiveText}
@@ -228,6 +231,7 @@ export default function IssueDetail() {
         </div>
       </div>
 
+      }
       {/* Audit log cho issue */}
       <div className="issue-section-title">
         <ICON.audit size={13} />

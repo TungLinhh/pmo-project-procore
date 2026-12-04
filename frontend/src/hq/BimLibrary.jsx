@@ -1,11 +1,12 @@
+import PageState from '../components/PageState.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // BIM model library (Wave 3 C1): upload .ifc, version table
 // with parsed storeys/spaces, zone link + suggestions, project quota display.
 // BIM library + lightweight browser viewer.
 // Enterprise-only ('bim-library'): backend 403s below Enterprise.
-import { useEffect, useState } from 'react';
-import { authorizedFetch, projects, bim, getToken, request, preferDemoProject } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { authorizedFetch, projects, bim, getToken, request, defaultProjectId } from '../api/index.js';
+import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { usePagination } from '../hooks/usePagination.js';
 import TablePagination from '../components/TablePagination.jsx';
@@ -17,10 +18,13 @@ const fmtMB = (b) => `${(Number(b) / 1048576).toFixed(1)} MB`;
 export default function BimLibrary() {
   useLang(); // re-render table headers on VI/EN toggle
   const [allowed, setAllowed] = useState(null);
+  const [loadError,setLoadError]=useState(null);
+  const [reload,setReload]=useState(0);
   const [, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
   const [models, setModels] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const loadGeneration=useRef(0);
   const [file, setFile] = useState(null);
   const [zoneCode, setZoneCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,27 +35,30 @@ export default function BimLibrary() {
   useEffect(() => {
     request('/me/entitlements')
       .then((j) => setAllowed(Array.isArray(j?.features) && j.features.includes('bim-library')))
-      .catch(() => setAllowed(false));
+      .catch(e => setLoadError(e));
     projects.list().then(list => {
       setAllProjects(list);
-      setSelectedProject((current) => current || preferDemoProject(list));
+      setSelectedProject((current) => current || defaultProjectId(list));
     }).catch(() => {});
-  }, []);
+  }, [reload]);
 
   async function load(pid) {
     if (!pid) return;
-    setLoading(true);
+    const generation=++loadGeneration.current;
+    setLoading(true); setLoadError(null);
     try {
       const { rows, total } = await bim.listPage(pid);
+      if(generation!==loadGeneration.current)return;
       setModels(rows);
       setServerTotal(total);
     } catch (e) {
+      if(generation!==loadGeneration.current)return;
       setModels([]);
       setServerTotal(null);
-      toast.error(t('bim.err_load') + e.message);
-    } finally { setLoading(false); }
+      setLoadError(e);
+    } finally { if(generation===loadGeneration.current)setLoading(false); }
   }
-  useEffect(() => { if (allowed) load(selectedProject); }, [allowed, selectedProject]); // eslint-disable-line
+  useEffect(() => { if (allowed) load(selectedProject); return ()=>{loadGeneration.current++;}; }, [allowed, selectedProject, reload]); // eslint-disable-line
 
   const page = usePagination(models);
   const truncated = serverTotal != null && serverTotal > models.length;
@@ -67,7 +74,7 @@ export default function BimLibrary() {
       setFile(null);
       setZoneCode('');
       load(selectedProject);
-    } catch (e) { toast.error(t('bim.err_upload') + e.message); } finally { setBusy(false); }
+    } catch (e) { e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('bim.err_upload') + e.message); } finally { setBusy(false); }
   }
 
   async function downloadModel(m) {
@@ -85,7 +92,7 @@ export default function BimLibrary() {
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (e) {
-      toast.error(t('bim.err_download') + e.message);
+      e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('bim.err_download') + e.message);
     } finally {
       setDownloading(null);
     }
@@ -96,7 +103,7 @@ export default function BimLibrary() {
       const r = await bim.suggestions(m.id);
       if (r.error) throw new Error(r.error);
       setSuggest(prev => ({ ...prev, [m.id]: r.suggestions || [] }));
-    } catch (e) { toast.error(t('bim.err_zone_suggest') + e.message); }
+    } catch (e) { e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('bim.err_zone_suggest') + e.message); }
   }
 
   async function linkZone(m, zid) {
@@ -105,9 +112,11 @@ export default function BimLibrary() {
       if (r.error) throw new Error(r.error);
       toast.success(t('bim.toast_zone_set'));
       load(selectedProject);
-    } catch (e) { toast.error(t('bim.err_set_zone') + e.message); }
+    } catch (e) { e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('bim.err_set_zone') + e.message); }
   }
 
+  if(loadError)return <PageState error={loadError} retry={()=>setReload(n=>n+1)} />;
+  if(allowed===null || loading)return <PageState kind="loading" />;
   if (allowed === false) {
     return <div><div className="page-header"><h1>{t('bim.h1')}</h1></div>
       <div className="empty">{t('bim.enterprise_only')}</div></div>;

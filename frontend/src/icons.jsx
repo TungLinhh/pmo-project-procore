@@ -1,15 +1,7 @@
 // Icon đơn sắc inline SVG - giới hạn, dùng ở menu + KPI. 1.5px stroke, 16x16.
 // Thêm icon mới: chỉ khi thực sự cần.
 
-const I = (path, viewBox = '0 0 16 16') => function Icon({ size = 16, strokeWidth = 1.5, className = '' }) {
-  return (
-    <svg width={size} height={size} viewBox={viewBox} fill="none"
-      stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"
-      className={className} aria-hidden="true">
-      {path}
-    </svg>
-  );
-};
+import { createIcon as I } from './create-icon.js';
 
 // Sidebar / menu
 export const ICON = {

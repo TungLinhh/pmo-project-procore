@@ -1,17 +1,17 @@
 // Security — bao mat ca nhan: doi mat khau + MFA TOTP (SRS: ca nhan + MFA
 // truoc production) + SSO lien ket + Quyen rieng tu PDPL (task 10).
 // Moi role deu dung duoc (server tu kiem tra).
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { mfa, sso, privacy, getUser } from '../api/index.js';
 import { t, useLang } from '../i18n/index.js';
-import { toast } from '../components/Toast.jsx';
-import { useConfirm } from '../components/Confirm.jsx';
+import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
 
 export default function Security() {
   useLang();
   const confirm = useConfirm();
   const user = getUser() || {};
-  const [mfaOn, setMfaOn] = useState(null);
   const [secret, setSecret] = useState(null);
   const [otpUrl, setOtpUrl] = useState('');
   const [code, setCode] = useState('');
@@ -21,30 +21,25 @@ export default function Security() {
   const [newPw2, setNewPw2] = useState('');
   const [busy, setBusy] = useState(false);
   // SSO lien ket
-  const [ssoLinked, setSsoLinked] = useState(null);
-  const [ssoIssuer, setSsoIssuer] = useState('');
   const [ssoEmail, setSsoEmail] = useState(user.email || '');
   // PDPL
-  const [pdpl, setPdpl] = useState(null);
   const [eraseReason, setEraseReason] = useState('');
   const [myName, setMyName] = useState(user.full_name || user.name || '');
 
-  async function load() {
-    try {
-      const s = await mfa.status();
-      setMfaOn(!!s.mfa_enabled);
-    } catch (e) { toast.error(t('sec.mfa_load_fail') + e.message); }
-    try {
-      const g = await sso.mine();
-      setSsoLinked(!!g.linked);
-      setSsoIssuer(g.issuer || '');
-    } catch { setSsoLinked(false); }
-    try {
-      const p = await privacy.get();
-      setPdpl(p);
-    } catch (e) { toast.error(t('sec.pdpl_load_fail') + e.message); }
-  }
-  useEffect(() => { load(); }, []);
+  const security = useAsyncResource(`security:${user.id}`, async () => {
+    const [factor, linked, privacyState] = await Promise.allSettled([mfa.status(), sso.mine(), privacy.get()]);
+    if (factor.status === 'rejected') toast.error(t('sec.mfa_load_fail') + factor.reason.message);
+    if (privacyState.status === 'rejected') toast.error(t('sec.pdpl_load_fail') + privacyState.reason.message);
+    return {
+      mfaOn: factor.status === 'fulfilled' ? !!factor.value.mfa_enabled : security.data?.mfaOn ?? null,
+      ssoLinked: linked.status === 'fulfilled' ? !!linked.value.linked : false,
+      ssoIssuer: linked.status === 'fulfilled' ? linked.value.issuer || '' : security.data?.ssoIssuer || '',
+      pdpl: privacyState.status === 'fulfilled' ? privacyState.value : security.data?.pdpl ?? null,
+    };
+  });
+  const { mfaOn = null, ssoLinked = null, ssoIssuer = '', pdpl = null } = security.data || {};
+  const load = security.reload;
+  const setPdpl = (next) => security.setData((current) => ({ ...current, pdpl: next }));
 
   async function setup() {
     setBusy(true);

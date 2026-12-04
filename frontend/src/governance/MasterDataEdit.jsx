@@ -15,9 +15,11 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { masterData } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { t, useLang } from '../i18n/index.js';
+import { usePermissions } from '../hooks/usePermission.js';
+import DataState from '../components/DataState.jsx';
 
 // Tên nghiệp vụ cho tiêu đề (tránh mã thô) — cùng keys md.res_* với List.
 const RESOURCE_LABEL_KEY = {
@@ -52,6 +54,8 @@ const NO_STATUS = new Set(['business-processes']);
 
 export default function MasterDataEdit() {
   useLang(); // nhãn trong form đổi theo nút [VI|EN] khi đang mở
+  const access=usePermissions();
+  const canWrite=access.can('master_data','write');
   const [params] = useSearchParams();
   const nav = useNavigate();
   const resource = params.get('r') || 'subcontractors';
@@ -71,6 +75,7 @@ export default function MasterDataEdit() {
   // Sửa: nạp bản ghi để điền sẵn. Không có bước này thì bấm "Sửa" ra form rỗng
   // rồi Lưu sẽ xoá sạch dữ liệu — nên lỗi tải phải hiện ra, không nuốt.
   useEffect(() => {
+    if(!canWrite)return;
     if (!isEdit) { setForm({}); setRow(null); setLoading(false); return; }
     let live = true;
     setLoading(true);
@@ -83,12 +88,12 @@ export default function MasterDataEdit() {
         setRow(found);
         setForm(Object.fromEntries(fields.map(([k]) => [k, found[k] ?? ''])));
       })
-      .catch((e) => { if (live) setLoadError(e.message); })
+      .catch((e) => { if (live) setLoadError(e); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
     // `fields` suy ra từ `resource`+`isEdit`, không cần trong deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resource, id]);
+  }, [resource, id, canWrite]);
 
   async function save() {
     const body = {};
@@ -123,6 +128,7 @@ export default function MasterDataEdit() {
       // lệ thay vì chỉ báo "giá trị không hợp lệ" khiến người dùng không biết
       // phải chọn cái gì. 409 khi tạo mới hầu hết là trùng mã (unique một phần
       // theo quyết định solo 2026-10-11, mục 12) — nói thẳng cách gỡ.
+      if(e.status===403 || e.status===404){setLoadError(e);return;}
       const allowed = e.response?.allowed_status;
       toast.error(allowed
         ? `${e.message} — ${allowed.join(' · ')}`
@@ -134,6 +140,10 @@ export default function MasterDataEdit() {
 
   // T45: dữ liệu không hợp lệ thì khóa Lưu (không đợi server 400 mới báo).
   const invalid = fields.some(([k, , required]) => required && !String(form[k] ?? '').trim());
+  if(access.loading)return <DataState kind="loading" />;
+  if(access.error)return <DataState error={access.error} retry={access.retry} />;
+  if(!canWrite)return <DataState kind="forbidden" />;
+  if(loadError && typeof loadError==='object')return <DataState error={loadError} />;
   return (
     <div>
       <div className="page-header">

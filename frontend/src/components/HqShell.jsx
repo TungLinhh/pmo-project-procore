@@ -1,5 +1,5 @@
 // App Shell (UI-002) - role-based sidebar, icon đơn sắc
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { getUser, setToken, setUser, request, requestPage, auth } from '../api/index.js';
 import { t, useLang, setLang, getLang } from '../i18n/index.js';
@@ -10,6 +10,7 @@ import '../styles/operations.css';
 import { ROLE_HIDE } from './navigation-access.js';
 import ProjectPicker from './ProjectPicker.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import { usePermission } from '../hooks/usePermission.js';
 import DatabaseReadinessNotice from './DatabaseReadinessNotice.jsx';
 import { formatApiTime } from '../utils/datetime.js';
 import WorkspaceTabs from './WorkspaceTabs.jsx';
@@ -22,14 +23,24 @@ const WORKSPACES = [
     { to: '/hq/attention', labelKey: 'nav.attention' },
     { to: '/hq/issues', labelKey: 'nav.issues' },
   ] },
-  { id: 'progress', to: '/hq/progress', labelKey: 'workspace.progress', icon: ICON.progress, routes: ['/hq/progress', '/hq/manpower', '/hq/qa', '/field/daily-report'], tabs: [
+  { id: 'progress', to: '/hq/construction', labelKey: 'workspace.progress', icon: ICON.progress, routes: ['/hq/progress', '/hq/construction', '/hq/manpower', '/hq/qa', '/hq/quality', '/hq/daily-report'], tabs: [
+    // Màn mới đứng trước: người dùng mới vào thẳng khối lượng thi công, màn
+    // legacy (lịch thi công) vẫn còn nhưng nằm sau và ghi rõ nguồn cũ.
+    { to: '/hq/construction', labelKey: 'nav.construction' },
     { to: '/hq/progress', labelKey: 'workspace.schedule' },
     { to: '/hq/manpower', labelKey: 'nav.manpower' },
-    { to: '/field/daily-report', labelKey: 'workspace.daily_log' },
-    { to: '/hq/qa', labelKey: 'nav.qa' },
+    { to: '/hq/daily-report', labelKey: 'workspace.daily_log' },
+    { to: '/hq/quality', labelKey: 'nav.quality' },
+    { to: '/hq/qa', labelKey: 'nav.qa_legacy' },
   ] },
-  { id: 'shop', to: '/hq/shop', labelKey: 'nav.shop', icon: ICON.shop, routes: ['/hq/shop'] },
-  { id: 'materials', to: '/hq/materials', labelKey: 'nav.materials', icon: ICON.materials, routes: ['/hq/materials'] },
+  { id: 'shop', to: '/hq/submittals', labelKey: 'nav.shop', icon: ICON.shop, routes: ['/hq/shop', '/hq/submittals'], tabs: [
+    { to: '/hq/submittals', labelKey: 'nav.submittals' },
+    { to: '/hq/shop', labelKey: 'nav.shop_legacy' },
+  ] },
+  { id: 'materials', to: '/hq/procurement', labelKey: 'nav.materials', icon: ICON.materials, routes: ['/hq/procurement', '/hq/materials'], tabs: [
+    { to: '/hq/procurement', labelKey: 'nav.procurement' },
+    { to: '/hq/materials', labelKey: 'nav.material_list' },
+  ] },
   { id: 'payment', to: '/hq/payment', labelKey: 'nav.payment', icon: ICON.payment, routes: ['/hq/payment'] },
   { id: 'assistant', to: '/hq/assistant', labelKey: 'nav.assistant', icon: ICON.search, flag: 'ai-assistant', routes: ['/hq/assistant'] },
   { id: 'decisions', to: '/hq/plan-change', labelKey: 'workspace.decisions', icon: ICON.calendar, badge: 'approvals', routes: ['/hq/plan-change', '/hq/suspensions', '/hq/approval'], tabs: [
@@ -38,7 +49,7 @@ const WORKSPACES = [
     { to: '/hq/approval', labelKey: 'nav.approval' },
   ] },
   { id: 'data', to: '/hq/data', labelKey: 'workspace.data', icon: ICON.database, pinned: true, routes: ['/hq/data', '/hq/projects', '/hq/uploads', '/hq/data-readiness', '/hq/bim', '/hq/otd'] },
-  { id: 'settings', to: '/hq/settings/ai-models', labelKey: 'ux.settings', icon: ICON.settings, pinned: true,
+  { id: 'settings', to: '/hq/settings', labelKey: 'ux.settings', icon: ICON.settings, pinned: true,
     routes: ['/hq/settings', '/hq/notifications', '/hq/audit', '/hq/ai-config', '/hq/health-config', '/hq/approval-chains', '/hq/master-data', '/hq/security', '/hq/data-security', '/hq/ops', '/hq/backups'] },
 ];
 
@@ -52,6 +63,8 @@ const tabForPath = (workspace, path) => workspace?.tabs?.find((tab) => pathMatch
 
 
 export default function HqShell() {
+  const canReadControl = usePermission('control', 'read');
+  const canReadPayments = usePermission('payment', 'read');
   const user = getUser() || { full_name: 'Guest', role: 'PMO' };
   const role = (user.is_ceo ? 'CEO' : (user.role || 'PMO')).toUpperCase();
   const hide = ROLE_HIDE[role] || [];
@@ -64,8 +77,6 @@ export default function HqShell() {
   // Plan entitlements (Small/Mid/Enterprise): hide enterprise-only nav items for
   // lower plans. Backend requireFeature() still enforces — this is UX only.
   // Default: show everything until entitlements load (no flicker-deny).
-  const [isDemo,setIsDemo]=useState(false);
-  useEffect(()=>{request('/demo-info').then(r=>setIsDemo(r.is_demo===true)).catch(()=>{});},[]);
   const [counts,setCounts]=useState({});
   useEffect(() => {
     let live = true;
@@ -78,7 +89,7 @@ export default function HqShell() {
           requestPage(`/projects/${projectId}/issues?status=OPEN&limit=1`),
           requestPage(`/shop-drawings?project_id=${projectId}&status=SUBMITTED&limit=1`),
           requestPage(`/material-submittals?project_id=${projectId}&status=SUBMITTED&limit=1`),
-          requestPage(`/projects/${projectId}/payment-requests?status=PENDING&limit=1`),
+          canReadPayments ? requestPage(`/projects/${projectId}/payment-requests?status=PENDING&limit=1`) : Promise.resolve({ total: null }),
         ]);
         const groupCounts = Array.isArray(attention?.groups) ? attention.groups.map((group) => group.count) : null;
         const alertCount = groupCounts?.every(Number.isFinite) && Number.isFinite(issues.total)
@@ -94,7 +105,7 @@ export default function HqShell() {
     load();
     const timer = setInterval(load, 30000);
     return () => { live = false; clearInterval(timer); };
-  }, [projectId]);
+  }, [projectId, canReadPayments]);
   const [features, setFeatures] = useState(null);
   const [plan, setPlan] = useState('');
   const [accessError, setAccessError] = useState('');
@@ -264,6 +275,7 @@ export default function HqShell() {
     return (!tab.hidden || !hide.includes(tab.hidden)) && !hide.includes(segment) && (!tab.flag || features === null || features.includes(tab.flag));
   };
   const visibleWorkspaces = WORKSPACES.filter((workspace) => (
+    (workspace.id !== 'decisions' || canReadControl) &&
     (!workspace.flag || features === null || features?.includes(workspace.flag)) &&
     (workspace.tabs ? workspace.tabs.some((tab) => isPathAvailable(tab.to, tab)) : workspace.routes.some((path) => isPathAvailable(path)))
   ));
@@ -300,7 +312,7 @@ export default function HqShell() {
       {drawerOpen && <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} />}
 
       <aside ref={asideRef} className={`shell-sidebar${drawerOpen ? ' open' : ''}${pinned ? ' expanded' : ''}${hovering ? ' hovering' : ''}`}
-        data-expanded={labelsVisible ? 'true' : 'false'}
+        data-expanded={labelsVisible || drawerOpen ? 'true' : 'false'}
         onMouseEnter={openSoon} onMouseLeave={closeSoon}
         onFocus={onAsideFocus} onBlur={onAsideBlur} onKeyDown={onAsideKeyDown}>
         <div className="shell-brand">
@@ -340,13 +352,14 @@ export default function HqShell() {
               const badgeHint = workspace.badge === 'alerts' ? t('workspace.badge_alerts') : t('workspace.badge_approvals');
               const badgeTitle = count == null ? t(workspace.labelKey) : `${count} ${t('workspace.badge_items')}. ${badgeHint}`;
               return (
-                <NavLink key={workspace.id} to={navTarget(workspace)} end={workspace.id === 'control'} data-testid="workspace-nav-item" data-workspace-id={workspace.id}
+                <Link key={workspace.id} to={navTarget(workspace)} className={activeWorkspace?.id === workspace.id ? 'active' : undefined}
+                  aria-current={activeWorkspace?.id === workspace.id ? 'page' : undefined} data-testid="workspace-nav-item" data-workspace-id={workspace.id}
                   title={badgeTitle} aria-label={count == null ? t(workspace.labelKey) : `${t(workspace.labelKey)}, ${count} ${t('workspace.badge_items')}`}>
                   <span className="workspace-nav-icon"><Icon size={17} />
                     {count != null && count > 0 && <small className="workspace-nav-badge" data-testid="workspace-nav-badge" title={badgeTitle} aria-label={badgeTitle}>{count > 99 ? '99+' : count}</small>}
                   </span>
                   <span className="workspace-nav-label">{t(workspace.labelKey)}</span>
-                </NavLink>
+                </Link>
               );
             })}
           </div>
@@ -354,22 +367,23 @@ export default function HqShell() {
             {visibleWorkspaces.filter((workspace) => workspace.pinned).map((workspace) => {
               const Icon = workspace.icon;
               return (
-                <NavLink key={workspace.id} to={navTarget(workspace)} end={workspace.id === 'control'} data-testid="workspace-nav-item" data-workspace-id={workspace.id}
+                <Link key={workspace.id} to={navTarget(workspace)} className={activeWorkspace?.id === workspace.id ? 'active' : undefined}
+                  aria-current={activeWorkspace?.id === workspace.id ? 'page' : undefined} data-testid="workspace-nav-item" data-workspace-id={workspace.id}
                   title={t(workspace.labelKey)} aria-label={t(workspace.labelKey)}>
                   <span className="workspace-nav-icon"><Icon size={17} /></span>
                   <span className="workspace-nav-label">{t(workspace.labelKey)}</span>
-                </NavLink>
+                </Link>
               );
             })}
           </div>
         </nav>
         <div className="shell-footer">
-          <div className="shell-avatar">{initials}</div>
+          <div className="shell-avatar" aria-hidden="true">{initials}</div>
           <div className="shell-user">
             <div className="shell-user-name">{user.full_name || user.email}</div>
             <div className="shell-user-role">{user.is_ceo ? 'CEO' : user.role}{plan ? ` · ${plan}` : ''}</div>
           </div>
-          <button className="field-icon-btn" style={{ padding: '4px 8px', minHeight: 28, fontSize: 11 }} onClick={logout} title={t('shell.logout')}>
+          <button className="field-icon-btn" style={{ padding: '4px 8px', minHeight: 28, fontSize: 11 }} onClick={logout} title={t('shell.logout')} aria-label={t('shell.logout')}>
             <ICON.logout size={13} />
           </button>
         </div>
@@ -384,7 +398,7 @@ export default function HqShell() {
             {!activeTab && activeDataPageLabel && <><ICON.chevron size={13} /><span aria-current="page">{t(activeDataPageLabel)}</span></>}
           </nav>
           <div className="workspace-project"><ProjectPicker value={projectId} onChange={setProjectId} allowAll={location.pathname === '/hq/assistant'} placeholder={t('opsui.project_context')} /></div>
-          <div className="shell-header-right">{isDemo&&<span data-testid="demo-badge" className="badge" title="DEMO/SYNTHETIC">{t('demo.data_badge')}</span>}
+          <div className="shell-header-right">
             {dataAtStr && <span className="shell-freshness"><span className="dot" />{t('shell.synced')} {dataAtStr}</span>}
             <button
               className="field-icon-btn"

@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 // i18n + song ngu bao cao E2E (task 10, SRS Ngon ngu: VI chinh, EN cho chrome
 // + bao cao doi tac). Locale API + workbook xlsx 2 dong tieu de VI/EN.
 // Tu don rac.

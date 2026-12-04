@@ -179,7 +179,7 @@ export default function BimViewer() {
           <h1>{t('bv.h1')}</h1>
           <div className="meta">
             {state.phase === 'loading' && t('bv.busy_loading')}
-            {state.phase === 'ready' && `${state.meshes} meshes · ${getLang() === 'vi' ? 'kéo để xoay, cuộn để zoom' : 'drag to orbit, scroll to zoom'}`}
+            {state.phase === 'ready' && `${state.meshes} meshes · ${t('bv.viewer_hint')}`}
             {state.phase === 'empty' && t('bv.err_no_geometry')}
             {state.phase === 'error' && `${t('fld.err_generic')}${state.error}`}
           </div>

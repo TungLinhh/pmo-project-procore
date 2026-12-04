@@ -20,9 +20,11 @@
 //   node scripts/check-i18n-keys.mjs
 import { readdirSync, statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import viDict from '../frontend/src/i18n/vi.js';
+import enDict from '../frontend/src/i18n/en.js';
+import thDict from '../frontend/src/i18n/th.js';
 
 const SRC = 'frontend/src';
-const I18N = join(SRC, 'i18n');
 
 // Quét **mọi** chuỗi nguyên văn, không giới hạn theo hình dạng khoá: quy ước của
 // repo là truyền chữ Việt làm khoá cho `th()`, nên mẫu `^[a-z0-9_.]+$` bỏ sót 231 chỗ.
@@ -50,19 +52,21 @@ function walk(dir) {
   });
 }
 
-// Đọc khoá ở cấp đỉnh của từ điển: `  'khoá': …`.
-function dictKeys(file) {
-  const keys = new Set();
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
-    const m = line.match(/^\s{2}'([^']+)':/);
-    if (m) keys.add(m[1]);
-  }
-  return keys;
-}
+// Đọc khoá bằng cách **nạp chính từ điển**, không quét chữ.
+//
+// Bản trước quét `(?:^|[{,])\s*'([^']+)':` và chỉ hiểu khoá đặt trong nháy đơn:
+// 2000+ khoá viết bằng nháy kép ở nửa đầu `vi.js` bị coi là "thiếu" (đo 2026-12:
+// báo 852 lời gọi hỏng trong khi thật ra chỉ có 2 tiền tố động). Nạp module là
+// nguồn duy nhất đúng — không phụ thuộc dấu nháy, xuống dòng hay cách gói.
+const vi = new Set(Object.keys(viDict));
+const en = new Set(Object.keys(enDict));
+const thEn = new Set(Object.keys(thDict));
 
-const vi = dictKeys(join(I18N, 'vi.js'));
-const en = dictKeys(join(I18N, 'en.js'));
-const thEn = dictKeys(join(I18N, 'th.js'));
+// Tiền tố động: `t('cons.reason.' + reason)` chỉ truyền phần đầu. Chấp nhận khi
+// từ điển có ít nhất một khoá bắt đầu bằng tiền tố đó; nếu không, đó là lỗi thật
+// (đổi tên nhóm khoá mà quên cập nhật chỗ gọi).
+const isPrefix = (key) => key.endsWith('.') || key.endsWith('_');
+const prefixHas = (dict, key) => [...dict].some((k) => k.startsWith(key));
 
 const problems = [];
 const usedT = new Set();
@@ -76,6 +80,12 @@ for (const file of walk(SRC)) {
   const src = readFileSync(file, 'utf8');
   for (const m of src.matchAll(CALL_T)) {
     const key = m[2];
+    if (isPrefix(key)) {
+      usedT.add(key);
+      if (!prefixHas(vi, key)) note('t', key, file, 'không có khoá nào bắt đầu bằng tiền tố này ở vi.js');
+      if (!prefixHas(en, key)) note('t', key, file, 'không có khoá nào bắt đầu bằng tiền tố này ở en.js');
+      continue;
+    }
     usedT.add(key);
     if (!vi.has(key)) note('t', key, file, 'thiếu ở vi.js');
     if (!en.has(key)) note('t', key, file, 'thiếu ở en.js');
@@ -85,7 +95,8 @@ for (const file of walk(SRC)) {
     usedTh.add(key);
     // Mã/ký hiệu (`ID`, `#`, `L1`, `OTD %`, `KH`, `TT`) viết giống nhau ở cả hai
     // ngôn ngữ nên không cần khoá trong th.js. Mọi thứ khác thì phải có.
-    if (!thEn.has(key) && !CODE_OK.has(key)) {
+    const present = isPrefix(key) ? prefixHas(thEn, key) : thEn.has(key);
+    if (!present && !CODE_OK.has(key)) {
       note('th', key, file, VIETNAMESE.test(key) || CODE_OK.has(key)
         ? 'thiếu trong th.js — chế độ EN sẽ hiện nguyên tiếng Việt'
         : 'KHÔNG có dấu tiếng Việt — chế độ VI hiện chữ Anh; đổi đối số sang tiếng Việt');

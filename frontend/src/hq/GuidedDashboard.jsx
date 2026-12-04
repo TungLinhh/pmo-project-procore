@@ -1,4 +1,5 @@
-import { useEffect, useState, lazy, Suspense } from 'react';
+import { useState, lazy, Suspense } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { Link } from 'react-router-dom';
 import { request } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
@@ -12,23 +13,11 @@ const Legacy = lazy(() => import('./ControlCenter.jsx'));
 export default function GuidedDashboard() {
   useLang();
   const [projectId] = useProjectSelection();
-  const [project, setProject] = useState(null);
-  const [error, setError] = useState('');
   const [legacy, setLegacy] = useState(false);
   const [reload, setReload] = useState(0);
 
-  useEffect(() => {
-    let live = true;
-    setProject(null);
-    setError('');
-    if (!projectId) return () => { live = false; };
-    request('/projects')
-      .then((projects) => {
-        if (live) setProject(projects.find((item) => item.id === Number(projectId)) || null);
-      })
-      .catch((failure) => { if (live) setError(failure); });
-    return () => { live = false; };
-  }, [projectId, reload]);
+  const { data: project, error } = useAsyncResource(projectId ? `${projectId}:${reload}` : null,
+    async () => (await request('/projects')).find((item) => item.id === Number(projectId)) || null);
 
   return (
     <PageShell
@@ -39,11 +28,12 @@ export default function GuidedDashboard() {
     >
       {error && <DataState kind="error" reason={error.message} requestId={error.requestId} retry={() => setReload((n) => n + 1)} />}
       {!projectId && <DataState kind="empty" reason={t('planner.select_project')} />}
-      {projectId && <MetricsPanel projectId={projectId} project={project} reloadKey={reload} onRefresh={() => setReload((n) => n + 1)} />}
+      {projectId && <MetricsPanel projectId={projectId} project={project} reloadKey={reload} onRefresh={() => setReload((n) => n + 1)}>
       <details data-testid="legacy-dashboard-reports" onToggle={(event) => { if (event.target === event.currentTarget) setLegacy(event.currentTarget.open); }}>
         <summary>{t('demo.legacy_reports')}</summary>
         {legacy && <Suspense fallback={<DataState kind="loading" />}><Legacy /></Suspense>}
       </details>
+      </MetricsPanel>}
     </PageShell>
   );
 }

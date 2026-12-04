@@ -3,9 +3,9 @@
 // only ('schedule-compress' flag) — hidden below Enterprise, backend 403s anyway.
 import { useEffect, useState } from 'react';
 import { getUser, request } from '../api/index.js';
-import { toast } from './Toast.jsx';
+import { toast } from './toast.js';
 import { ICON } from '../icons.jsx';
-import { useConfirm } from './Confirm.jsx';
+import { useConfirm } from './confirm-context.js';
 import { t, th, useLang } from '../i18n/index.js';
 
 // AI proposal bodies can be long — show a 2-line gist, full text in <details>.
@@ -266,13 +266,13 @@ export default function CompressPanel({ projectId, onApplied }) {
 
   if (!projectId) return null;
   return (
-    <div className="section" style={{ marginTop: 16 }}>
-      <div className="section-title">
+    <details className="section schedule-tools" style={{ marginTop: 16 }} data-testid="schedule-tools">
+      <summary className="section-title">
         <span><ICON.progress size={13} />{t('cmp.tab_link2')}</span>
         <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
           {linkCount === null ? '' : `${linkCount} links`}
         </span>
-      </div>
+      </summary>
       {/* Deadline propose (CEO/PM/PMO): PATCH end_date → AI auto-proposes scenario+draft. */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
         <label style={{ fontSize: 12 }}>{deadline ? t('cmp.deadline_current', { d: deadline }) : t('cmp.deadline_plain')}</label>
@@ -309,7 +309,7 @@ export default function CompressPanel({ projectId, onApplied }) {
       {/* Manual links (P1): create + delete — server shipped in v0.6.0, UI only auto-chain. */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
         <input value={newPred} onChange={e => setNewPred(e.target.value)} placeholder="pred_id" inputMode="numeric" list="dep-activity-ids" style={{ width: 80, padding: 6 }} />
-        <select value={newType} onChange={e => setNewType(e.target.value)} style={{ padding: 6 }} title="FS: trước xong mới sau bắt đầu · SS: cùng bắt đầu · FF: cùng kết thúc">
+        <select value={newType} onChange={e => setNewType(e.target.value)} style={{ padding: 6 }} title={t('cmp.dep_type_hint')}>
           <option value="FS">FS</option>
           <option value="SS">SS</option>
           <option value="FF">FF</option>
@@ -468,6 +468,6 @@ export default function CompressPanel({ projectId, onApplied }) {
           </table></div></div>
         </div>
       )}
-    </div>
+    </details>
   );
 }

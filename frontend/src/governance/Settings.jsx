@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getUser, request } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { ROLE_HIDE } from '../components/navigation-access.js';
 import PageShell from '../components/PageShell.jsx';
 import DataState from '../components/DataState.jsx';
@@ -68,9 +69,11 @@ export default function Settings() {
   const location = useLocation();
   const navigate = useNavigate();
   const [projectId] = useProjectSelection();
-  const [features, setFeatures] = useState(null);
-  const [accessError, setAccessError] = useState('');
   const [retry, setRetry] = useState(0);
+  const { data: features, error: accessError } = useAsyncResource(`${location.pathname}:${retry}`, async () => {
+    const response = await request('/me/entitlements');
+    return Array.isArray(response.features) ? response.features : [];
+  });
   const user = getUser() || {};
   const role = user.is_ceo ? 'CEO' : String(user.role || '').toUpperCase();
   const hidden = ROLE_HIDE[role] || [];
@@ -80,21 +83,13 @@ export default function Settings() {
     .filter((page) => page && roleCanSee(page, role, hidden) && (!page.feature || features === null || features.includes(page.feature)));
   const systemPages = SETTINGS_PAGES
     .filter((page) => page.path.startsWith('system/') && roleCanSee(page, role, hidden));
-
-  useEffect(() => {
-    let live = true;
-    setAccessError('');
-    setFeatures(null);
-    request('/me/entitlements')
-      .then((response) => { if (live) setFeatures(Array.isArray(response.features) ? response.features : []); })
-      .catch((error) => { if (live) setAccessError(error.message || t('opsui.access_failed')); });
-    return () => { live = false; };
-  }, [retry, location.pathname]);
+  const landingPath = primaryPages[0]?.path || 'system';
 
   useEffect(() => {
     if (currentPage) return;
+    if (features === null) return;
     if (location.pathname !== '/hq/settings') {
-      navigate('/hq/settings/ai-models', { replace: true });
+      navigate(`/hq/settings/${landingPath}${location.search}`, { replace: true });
       return;
     }
     const section = new URLSearchParams(location.search).get('section');
@@ -104,9 +99,9 @@ export default function Settings() {
       ops: 'system/operations', security: 'system/security',
       'data-security': 'system/privacy', backups: 'system/backups',
     };
-    const target = legacyMap[section] || (SETTINGS_PRIMARY_PATHS.includes(section) ? section : 'ai-models');
+    const target = legacyMap[section] || (SETTINGS_PRIMARY_PATHS.includes(section) ? section : landingPath);
     navigate(`/hq/settings/${target}${location.search.replace(/([?&])section=[^&]*&?/, '$1').replace(/[?&]$/, '')}`, { replace: true });
-  }, [currentPage, location.pathname, location.search, navigate]);
+  }, [currentPage, features, landingPath, location.pathname, location.search, navigate]);
 
   const targetFor = (path) => {
     const params = new URLSearchParams();
@@ -119,7 +114,9 @@ export default function Settings() {
     return `/hq/settings/${path}${query ? `?${query}` : ''}`;
   };
 
-  if (!currentPage) return <div data-testid="settings-redirect" />;
+  if (!currentPage) return accessError
+    ? <DataState kind="error" error={accessError} retry={() => setRetry(value => value + 1)} />
+    : <DataState kind="loading" />;
   const allowed = roleCanSee(currentPage, role, hidden)
     && (!currentPage.feature || features === null || features.includes(currentPage.feature));
   const Page = PAGE_COMPONENTS[currentPage.path];
@@ -170,11 +167,11 @@ export default function Settings() {
       <div className="settings-content">
         <PageShell title={t(currentPage.titleKey)} description={t(currentPage.descriptionKey)} className="settings-page-shell">
           <div className="settings-page-content">
-            {accessError ? <DataState kind="error" reason={accessError} retry={() => setRetry((value) => value + 1)} />
+            {accessError ? <DataState kind="error" error={accessError} retry={() => setRetry((value) => value + 1)} />
               : !isReady ? <DataState kind="loading" />
-                : !allowed ? <DataState kind="error" reason={t('settings.unavailable')} />
+                : !allowed ? <DataState kind="forbidden" />
                   : Page ? <Page {...(currentPage.path === 'productivity' ? { projectId } : {})} />
-                    : <DataState kind="error" reason={t('settings.unavailable')} />}
+                    : <DataState kind="forbidden" />}
           </div>
         </PageShell>
       </div>

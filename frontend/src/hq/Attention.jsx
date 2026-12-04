@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
-import { projects, attention, preferDemoProject } from '../api/index.js';
+import { projects, attention, defaultProjectId } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { t, useLang } from '../i18n/index.js';
 import PageShell from '../components/PageShell.jsx';
@@ -38,7 +38,7 @@ export default function Attention() {
   const [breakdown, setBreakdown] = useState(null);
 
   useEffect(() => {
-    projects.list().then((list) => setProjectId((current) => current || preferDemoProject(list)))
+    projects.list().then((list) => setProjectId((current) => current || defaultProjectId(list)))
       .catch((e) => setError(e));
   }, []);
 

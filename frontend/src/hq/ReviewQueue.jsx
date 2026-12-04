@@ -3,19 +3,18 @@
 // get one-click confirm that delegates to the existing wizard configure flow.
 import { useEffect, useState } from 'react';
 import { authorizedFetch, uploads, projects as apiProjects, getToken } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
-import { t, th, getLang } from '../i18n/index.js';
-
+import { toast } from '../components/toast.js';
+import { t, th } from '../i18n/index.js';
 const BASE = '/api';
 function req(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
-  const t = getToken();
-  if (t) headers.Authorization = `Bearer ${t}`;
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
   return authorizedFetch(`${BASE}${path}`, { ...opts, headers }).then(async r => {
     const j = await r.json().catch(() => ({ error: r.statusText }));
     if (!r.ok) {
       // T39: giữ mã yêu cầu + trạng thái trên lỗi để UI hiện retry đúng.
-      const err = new Error(j.error || 'Request failed');
+      const err = new Error(j.error || t('rq.error_request_failed'));
       err.status = r.status;
       err.requestId = r.headers.get('X-Request-ID') || j.request_id;
       throw err;
@@ -23,8 +22,6 @@ function req(path, opts = {}) {
     return j;
   });
 }
-// T39: nhãn review song ngữ (i18n ngoài phạm vi nên dùng getLang tại chỗ).
-const L = (vi, en) => (getLang() === 'vi' ? vi : en);
 
 const reviewApi = {
   list: () => req('/uploads/review'),
@@ -79,7 +76,7 @@ export default function ReviewQueue() {
     try {
       const staged = rows.filter(r => r.status === 'STAGED').map(r => r.id);
       const r = await reviewApi.classify(staged.length ? staged : undefined);
-      toast.success(L(`Đã phân loại ${r.classified} file`, `Classified ${r.classified} files`));
+      toast.success(t('rq.toast_classified', { n: r.classified }));
       load();
     } catch (e) { toast.error(t('rq.err_classify') + e.message); }
     finally { setBusy(false); }
@@ -104,7 +101,7 @@ export default function ReviewQueue() {
     try {
       const r = await uploads.wizard.configure(id, { project_id: Number(confirmForm.project_id), doc_type: confirmForm.doc_type });
       if (r.error) throw new Error(r.error);
-      toast.success(L(`Đã cấu hình: xem trước ${r.total_rows} dòng`, `Configured: ${r.total_rows} rows preview`));
+      toast.success(t('rq.toast_configured', { n: r.total_rows }));
       setConfirmId(null);
       load();
     } catch (e) { toast.error(t('rq.err_confirm') + e.message); }
@@ -130,7 +127,7 @@ export default function ReviewQueue() {
     try {
       const r = await uploads.wizard.commit(id);
       if (r.error) throw new Error(r.error);
-      toast.success(L(`Đã ghi: ${r.status}`, `Committed: ${r.status}`));
+      toast.success(t('rq.toast_committed', { status: r.status }));
       load();
     } catch (e) { toast.error(t('rq.err_commit') + e.message); }
     finally { setBusy(false); }
@@ -192,10 +189,10 @@ export default function ReviewQueue() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 13 }}>{r.relative_path || r.original_filename}</div>
                     <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>
-                      {c.family || '—'}{c.zone ? ` · zone ${c.zone}` : ''}{c.summary ? ' · rollup' : ''} · {r.expected_doc_type || L('chưa có loại', 'no type')} · {r.project_code || L('chưa có dự án', 'no project')}
+                      {c.family || '—'}{c.zone ? ` · zone ${c.zone}` : ''}{c.summary ? ' · rollup' : ''} · {r.expected_doc_type || t('rq.no_doc_type')} · {r.project_code || t('rq.no_project')}
                     </div>
-                    {r.skip_reason && <div style={{ fontSize: 11, color: 'var(--c-watch)' }}>{L('Bỏ qua: ', 'Skipped: ')}{r.skip_reason}</div>}
-                    {c.reason && <div style={{ fontSize: 11, color: 'var(--c-text-3)' }}>{L('Dự đoán: ', 'Guess: ')}{c.reason} ({c.confidence})</div>}
+                    {r.skip_reason && <div style={{ fontSize: 11, color: 'var(--c-watch)' }}>{t('rq.skipped_prefix')}{r.skip_reason}</div>}
+                    {c.reason && <div style={{ fontSize: 11, color: 'var(--c-text-3)' }}>{t('rq.predicted_prefix')}{c.reason} ({c.confidence})</div>}
                   </div>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span className="badge">{r.status}</span>
@@ -205,7 +202,7 @@ export default function ReviewQueue() {
                     {r.status === 'CONFIGURED' && (
                       <button className="btn" onClick={() => commitRow(r.id)} disabled={busy}>{t('g.commit')}</button>
                     )}
-                    <button className="btn btn-secondary" data-testid="download-source" onClick={() => downloadSource(r.id, r.original_filename)} title={L('Tải file nguồn gốc', 'Download source file')}>{L('Tải nguồn', 'Source')}</button>
+                    <button className="btn btn-secondary" data-testid="download-source" onClick={() => downloadSource(r.id, r.original_filename)} title={t('rq.download_source_title')}>{t('rq.download_source')}</button>
                     {['SUCCESS', 'PARTIAL'].includes(r.status) && (
                       <button className="btn btn-secondary" onClick={() => toggleRows(r.id)} disabled={!!rowsView[r.id]?.loading}>
                         {rowsView[r.id]?.rows ? t('rq.hide_rows') : t('rq.view_rows')}
@@ -225,7 +222,7 @@ export default function ReviewQueue() {
                       </>
                     ) : (
                       <>
-                        <input placeholder="Code (vd: HBG-LVK-BCTH)" value={newProj.code} onChange={e => setNewProj({ ...newProj, code: e.target.value })} style={{ width: 200 }} />
+                        <input placeholder="Code (vd: CT-2026-01)" value={newProj.code} onChange={e => setNewProj({ ...newProj, code: e.target.value })} style={{ width: 200 }} />
                         <input placeholder={t('rq.name_optional')} value={newProj.name_vi} onChange={e => setNewProj({ ...newProj, name_vi: e.target.value })} style={{ width: 200 }} />
                         <button className="btn" onClick={createProjectInline} disabled={busy}>{t('g.create')}</button>
                         <button className="btn-text" onClick={() => setNewProjOpen(false)}>{t('g.cancel')}</button>

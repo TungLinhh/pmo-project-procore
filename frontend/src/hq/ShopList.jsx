@@ -1,14 +1,16 @@
 import LoadFailure from '../components/LoadFailure.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import { useDebouncedValue } from '../hooks/useDebouncedValue.js';
+import { usePermission } from '../hooks/usePermission.js';
 // Shopdrawing List (mục 6.2) — T32: server search/filter/sort/page + summary.
 import { Link, useSearchParams } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { authorizedFetch, projects, request, requestPage, shop as shopApi, exportApi, preferDemoProject } from '../api/index.js';
+import { authorizedFetch, projects, request, requestPage, shop as shopApi, exportApi, defaultProjectId } from '../api/index.js';
 import { getToken } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import PieChart from '../components/PieChart.jsx';
 import TablePagination from '../components/TablePagination.jsx';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
 
@@ -29,11 +31,13 @@ function classifyRow(item) {
 }
 
 export default function ShopList() {
+  const canRecordAsBuilt = usePermission('shop', 'write');
   useLang(); // re-render table headers on VI/EN toggle
   const [params] = useSearchParams();
   const [, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
   const [search, setSearch] = useState('');
+  const searchQuery = useDebouncedValue(search);
   const [zone, setZone] = useState('');
   const [stateFilter, setStateFilter] = useState('');
   const [zoneOptions, setZoneOptions] = useState([]);
@@ -56,10 +60,10 @@ export default function ShopList() {
   useEffect(() => {
     projects.list().then(list => {
       setAllProjects(list);
-      if (!selectedProject) setSelectedProject(preferDemoProject(list));
+      if (!selectedProject) setSelectedProject(defaultProjectId(list));
     }).catch(e => setLoadError(e.message));
   }, [reloadTick]);
-  useEffect(() => { setPage(1); }, [selectedProject, search, zone, stateFilter]);
+  useEffect(() => { setPage(1); }, [selectedProject, searchQuery, zone, stateFilter]);
 
   useEffect(() => {
     if (!selectedProject) return;
@@ -67,7 +71,7 @@ export default function ShopList() {
     setLoading(true); setLoadError('');
     // T32: list mở rộng ở /shop-drawings (search/zone/status/sort/page server).
     const listQuery = new URLSearchParams({ project_id: String(selectedProject), limit: String(pageSize), offset: String((page - 1) * pageSize) });
-    if (search.trim()) listQuery.set('search', search.trim());
+    if (searchQuery.trim()) listQuery.set('search', searchQuery.trim());
     if (zone) listQuery.set('zone', zone);
     if (stateFilter) listQuery.set('status', stateFilter);
     Promise.all([
@@ -83,7 +87,7 @@ export default function ShopList() {
     }).catch((e) => { if (live) { setLoadError(e.message); } })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [selectedProject, reloadTick, search, zone, stateFilter, page, pageSize]);
+  }, [selectedProject, reloadTick, searchQuery, zone, stateFilter, page, pageSize]);
 
   async function saveAsBuilt() {
     if (!asBuiltTarget || savingAsBuilt) return;
@@ -198,7 +202,7 @@ export default function ShopList() {
                       <td>{item.bql_l2_response || '—'}</td>
                       <td>{item.as_built_status === 'RECORDED'
                         ? <span className="badge workflow-APPROVED">{String(item.as_built_at || '').slice(0, 10)}</span>
-                        : item.status === 'APPROVED'
+                        : item.status === 'APPROVED' && canRecordAsBuilt
                           ? <button className="btn btn-secondary btn-sm" onClick={() => setAsBuiltTarget(item)}>{t('shop.btn_record')}</button>
                           : '—'}</td>
                     </tr>

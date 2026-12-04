@@ -5,7 +5,7 @@ import { ICON } from '../icons.jsx';
 import { notifications } from '../api/index.js';
 import { formatNotificationText, notificationPreview, relativeTimeVi } from '../utils/datetime.js';
 import { t, useLang } from '../i18n/index.js';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 
 function navFor(n) {
   if (n.resource_type === 'issue' && n.resource_id) return `/hq/issues/item?item=${n.resource_id}`;

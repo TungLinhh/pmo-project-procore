@@ -1,4 +1,4 @@
-// UI-001: Login (HQ + Field) - với 7 demo accounts cho mục 43.2
+// UI-001: Login (HQ + Field). Không hiển thị tài khoản mẫu; đăng nhập bằng tài khoản do admin tạo.
 // Task 10: song ngu VI/EN + nut SSO (IdP ngoai) + nhan sso_pending tu /sso/callback.
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -6,26 +6,14 @@ import { auth, sso, request, setToken, setRefreshToken, setUser } from '../api/i
 import { t, useLang, setLang, getLang } from '../i18n/index.js';
 import '../styles/login.css';
 
-// Demo credentials exist only in a Vite dev build. Production starts blank and
-// never renders one-click accounts.
-const SHOW_DEMO = import.meta.env.DEV;
-const DEV_PASS = 'admin123';
-const DEMO_ACCOUNTS = SHOW_DEMO ? [
-  { email: 'admin@hbg.com',     pass: DEV_PASS,  role: 'PMO (Admin)',     desc: t('lg.role_ceo') },
-  { email: 'ceo@hbg.com',       pass: DEV_PASS,  role: 'CEO',             desc: t('lg.role_ceo_note') },
-  { email: 'pm@hbg.com',        pass: DEV_PASS,  role: 'PM',              desc: t('lg.role_pmo') },
-  { email: 'pmo@hbg.com',       pass: DEV_PASS,  role: 'PMO',             desc: t('lg.role_pmo_note') },
-  { email: 'site@hbg.com',      pass: DEV_PASS,  role: 'Site',            desc: t('lg.role_field') },
-  { email: 'procurement@hbg.com', pass: DEV_PASS, role: 'Procurement',     desc: t('lg.role_procurement') },
-  { email: 'accounting@hbg.com',  pass: DEV_PASS, role: 'Accounting',      desc: 'Thanh toán' },
-] : [];
-
+// Không có tài khoản mẫu, không prefill. Người dùng nhập tài khoản do quản trị
+// viên cấp sau khi cài đặt (`npm run setup` in ra email admin bootstrap).
 export default function Login() {
   const nav = useNavigate();
   const loc = useLocation();
   useLang();
-  const [email, setEmail] = useState(SHOW_DEMO ? 'admin@hbg.com' : '');
-  const [password, setPassword] = useState(SHOW_DEMO ? DEV_PASS : '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [tenant, setTenant] = useState('');
@@ -49,11 +37,6 @@ export default function Login() {
     // Site → /field, các role khác → /hq (DB seeds lowercase, constants uppercase)
     const isSiteRole = String(user.role || '').toLowerCase() === 'site';
     nav(isField || isSiteRole ? '/field' : '/hq', { replace: true });
-  }
-
-  function fillAccount(acc) {
-    setEmail(acc.email);
-    setPassword(acc.pass);
   }
 
   async function submit(e) {
@@ -263,17 +246,6 @@ export default function Login() {
                 link that did nothing. Say who can actually reset it. */}
             {t('login.forgot')}
           </div>
-          {SHOW_DEMO && <div className="login-info">
-            <strong>{t('login.demo_title')}</strong>
-            <div className="demo-grid">
-              {DEMO_ACCOUNTS.map((a) => (
-                <button key={a.email} type="button" className="demo-chip" onClick={() => fillAccount(a)} title={a.desc}>
-                  <span className="demo-role">{a.role}</span>
-                  <span className="demo-email">{a.email}</span>
-                </button>
-              ))}
-            </div>
-          </div>}
         </form>
         )}
       </div>

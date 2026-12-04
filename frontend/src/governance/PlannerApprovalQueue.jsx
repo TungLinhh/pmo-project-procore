@@ -7,7 +7,7 @@ import DecisionSetPanel from '../components/DecisionSetPanel.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
 import SourceBadge from '../components/SourceBadge.jsx';
 import { formatApiDate, formatApiNumber } from '../utils/datetime.js';
-import { useConfirm } from '../components/Confirm.jsx';
+import { useConfirm } from '../components/confirm-context.js';
 
 export default function PlannerApprovalQueue() {
   useLang();
@@ -34,7 +34,7 @@ export default function PlannerApprovalQueue() {
       setTotal(page.total || 0);
       if (selected && !page.rows.some((row) => row.id === selected.id)) setSelected(null);
     } catch (value) {
-      setError(value.message);
+      setError(value);
       setRequestId(value.requestId || null);
     } finally { setLoading(false); }
   }
@@ -57,7 +57,7 @@ export default function PlannerApprovalQueue() {
       await load();
       setReason('');
     } catch (value) {
-      setError(value.message);
+      setError(value);
       setRequestId(value.requestId || null);
     } finally { setBusy(false); }
   }
@@ -71,13 +71,14 @@ export default function PlannerApprovalQueue() {
     return <PageState kind="empty" reason={t('planner.awaiting_ceo_admin')} />;
   }
 
+  if(error)return <PageState error={error} retry={load} />;
   return <section className="planner-approval-queue" data-testid="planner-approval-queue">
     <header className="approval-queue-heading">
       {/* T53: totals đặt tên riêng sets/drafts — không gọi lẫn số payment/planner. */}
       <div><h2>{t('planner.pending_sets')}</h2><p className="meta" data-testid="approval-queue-totals">{total > 0 ? `${formatApiNumber(total)} ${t('planner.option_sets')} · ${formatApiNumber(rows.reduce((n, r) => n + Number(r.pending_count || 0), 0))} ${t('planner.alternatives_pending')}` : t('planner.queue_help')}</p></div>
       <button className="btn btn-secondary" disabled={loading} onClick={load}>{t('g.refresh')}</button>
     </header>
-    {error && <PageState kind="error" reason={error} requestId={requestId} />}
+    {error && <PageState kind="error" error={error} requestId={requestId} />}
     {loading ? <PageState kind="loading" /> : total === 0 ? <PageState kind="empty" reason={t('planner.no_pending_sets')} /> : <>
       <div className="approval-set-list">{rows.map((row) => <article key={row.id} className={`approval-set-item${selected?.id === row.id ? ' is-selected' : ''}`} data-testid="approval-decision-set">
         <div className="approval-set-summary">

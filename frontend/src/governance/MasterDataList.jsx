@@ -1,16 +1,18 @@
+import DataState from '../components/DataState.jsx';
 // UI-017: Master Data List - fix auth header + add 2 resources (workers, materials)
 import { useEffect, useState } from 'react';
 import { t, useLang } from '../i18n/index.js';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { ICON } from '../icons.jsx';
 import { projects, masterData, businessProcess } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
-import { useConfirm } from '../components/Confirm.jsx';
+import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
 import HolidaysPanel from '../components/HolidaysPanel.jsx';
 import { visibleColumns, cellValue } from './master-data-columns.js';
 import { usePagination } from '../hooks/usePagination.js';
 import TablePagination from '../components/TablePagination.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import { usePermissions } from '../hooks/usePermission.js';
 
 // Must mirror the keys of TABLES in backend/src/routes/master-data.js.
 const CREATEABLE = ['vendors', 'workers', 'teams', 'subcontractors', 'suppliers', 'business-processes', 'departments'];
@@ -58,6 +60,10 @@ export default function MasterDataList() {
   const [showInactive, setShowInactive] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const confirm = useConfirm();
+  const access=usePermissions();
+  const canWrite=access.can('master_data','write');
+  const [loadError,setLoadError]=useState(null);
+  const [reload,setReload]=useState(0);
 
   // Ẩn = xoá mềm. Hỏi lại trước vì người dùng có thể tưởng đây là xoá hẳn; nói
   // rõ dữ liệu vẫn còn và có thể kích hoạt lại.
@@ -74,7 +80,7 @@ export default function MasterDataList() {
       toast.success(hiding ? t('md.hidden_toast') : t('md.restored_toast'));
       await load();
     } catch (e) {
-      toast.error(`${t('md.action_failed')}: ${e.message}`);
+      if(e.status===403 || e.status===404)setLoadError(e);else toast.error(`${t('md.action_failed')}: ${e.message}`);
     } finally { setBusyId(null); }
   }
 
@@ -83,7 +89,7 @@ export default function MasterDataList() {
     setBpLoading(true);
     try {
       setBpDetail(await businessProcess.get(code));
-    } catch (e) { toast.error(`${t('md.err_process')}: ${e.message}`); }
+    } catch (e) { setLoadError(e); }
     finally { setBpLoading(false); }
   }
 
@@ -97,7 +103,7 @@ export default function MasterDataList() {
   }, []);
 
   async function load() {
-    setLoading(true);
+    setLoading(true); setLoadError(null);
     setBpDetail(null);
     try {
       const r = RESOURCES.find(x => x.key === resource);
@@ -106,29 +112,34 @@ export default function MasterDataList() {
       const data = await r.fetch(kpiProject);
       setItems(Array.isArray(data) ? data : []);
     } catch (e) {
-      toast.error(`${t('md.err_load', { r: resource })}: ${e.message}`);
+      setLoadError(e);
       setItems([]);
     } finally {
       setLoading(false);
     }
   }
-  useEffect(() => { load(); }, [resource, kpiProject]);
+  useEffect(() => { if(!access.loading && !access.error && access.can('master_data','read'))load(); }, [resource, kpiProject, access.loading, access.error, reload]); // eslint-disable-line
 
   // Ẩn bản ghi INACTIVE trừ khi người dùng bật công tắc — mặc định chỉ hiện cái
   // đang dùng được. Số bị ẩn hiện ngay cạnh ô tìm, không biến mất im lặng.
-  const canToggle = EDITABLE.includes(resource) && !NO_STATUS.has(resource);
+  const hasStatus = EDITABLE.includes(resource) && !NO_STATUS.has(resource);
+  const canToggle = canWrite && hasStatus;
   const searched = items.filter(i => JSON.stringify(i).toLowerCase().includes(search.toLowerCase()));
-  const hiddenCount = canToggle ? searched.filter(i => i.status === 'INACTIVE').length : 0;
-  const filtered = canToggle && !showInactive ? searched.filter(i => i.status !== 'INACTIVE') : searched;
+  const hiddenCount = hasStatus ? searched.filter(i => i.status === 'INACTIVE').length : 0;
+  const filtered = hasStatus && !showInactive ? searched.filter(i => i.status !== 'INACTIVE') : searched;
   const cols = visibleColumns(resource, filtered[0]);
   // Trước đây `filtered.slice(0, 200)` — cắt bớt không báo, cùng lớp lỗi với các
   // màn bảng khác. API lấy tối đa 500, nên phần bị cắt là do chính màn này.
   // T45: trang 20 dòng (31 rows → 20/11).
   const page = usePagination(filtered, { initialSize: 20 });
-  const showActions = EDITABLE.includes(resource);
+  const showActions = canWrite && EDITABLE.includes(resource);
   // T45: empty nêu tên nghiệp vụ, không mã thô (trừ resource lạ ngoài danh sách).
   const resourceLabel = (RESOURCES.find((x) => x.key === resource)?.label() || resource);
 
+  if(access.loading)return <DataState kind="loading" />;
+  if(access.error)return <DataState error={access.error} retry={access.retry} />;
+  if(!access.can('master_data','read'))return <DataState kind="forbidden" />;
+  if(loadError)return <DataState error={loadError} retry={()=>setReload(n=>n+1)} />;
   return (
     <div>
       <div className="page-header">
@@ -142,7 +153,7 @@ export default function MasterDataList() {
               `projects` and `kpi-targets` are readable here but created elsewhere
               (POST /api/projects, and the per-project KPI endpoint), so the button
               used to post to a non-existent path and always 404. */}
-          {CREATEABLE.includes(resource) && (
+          {canWrite && CREATEABLE.includes(resource) && (
             <button className="btn" onClick={() => nav(`/hq/settings/catalogs/edit?r=${resource}${kpiProject ? `&project=${kpiProject}` : ''}`)}>
               <ICON.plus size={13} />{t('md.add_new')}
             </button>
@@ -189,7 +200,7 @@ export default function MasterDataList() {
           onChange={e => setSearch(e.target.value)}
           style={{ flex: 1, minWidth: 200 }}
         />
-        {canToggle && hiddenCount > 0 && (
+        {hasStatus && hiddenCount > 0 && (
           <label style={{ fontSize: 11, color: 'var(--c-text-2)', display: 'flex', alignItems: 'center', gap: 4 }}>
             <input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} />
             {t('md.show_inactive', { n: hiddenCount })}

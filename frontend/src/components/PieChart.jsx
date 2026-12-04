@@ -34,6 +34,16 @@ export default function PieChart({ data, size = 88, thickness = 16, centerText, 
     const y3 = cy + innerRadius * Math.sin(endAngle);
     const x4 = cx + innerRadius * Math.cos(startAngle);
     const y4 = cy + innerRadius * Math.sin(startAngle);
+    // A single SVG arc cannot draw 360 degrees: identical endpoints collapse.
+    // Two half arcs preserve a full donut when every record has one status.
+    if (endAngle - startAngle >= fullCircle - 1e-10) {
+      const mid = startAngle + Math.PI;
+      const outerX = cx + radius * Math.cos(mid);
+      const outerY = cy + radius * Math.sin(mid);
+      const innerX = cx + innerRadius * Math.cos(mid);
+      const innerY = cy + innerRadius * Math.sin(mid);
+      return `M ${x1} ${y1} A ${radius} ${radius} 0 0 1 ${outerX} ${outerY} A ${radius} ${radius} 0 0 1 ${x1} ${y1} L ${x4} ${y4} A ${innerRadius} ${innerRadius} 0 0 0 ${innerX} ${innerY} A ${innerRadius} ${innerRadius} 0 0 0 ${x4} ${y4} Z`;
+    }
     const large = endAngle - startAngle > Math.PI ? 1 : 0;
     return `M ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${innerRadius} ${innerRadius} 0 ${large} 0 ${x4} ${y4} Z`;
   }
@@ -58,7 +68,7 @@ export default function PieChart({ data, size = 88, thickness = 16, centerText, 
               key={i}
               d={path}
               fill={d.color}
-              stroke="white"
+              stroke="var(--c-surface)"
               strokeWidth={1.5}
               opacity={hoverIdx == null || isHover ? 1 : 0.6}
               style={{ cursor: 'pointer', transition: 'opacity 0.15s' }}

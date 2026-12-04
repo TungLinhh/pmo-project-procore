@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import DataState from '../components/DataState.jsx';
-import { t, useLang, getLang } from '../i18n/index.js';
+import { t, useLang } from '../i18n/index.js';
 
 export default function SystemOverview() {
   useLang();
@@ -26,12 +26,10 @@ export default function SystemOverview() {
   const drift = data.status === 'migration_drift';
   // T47: degraded (200, DB chậm) hiện lý do riêng — không gộp vào "sẵn sàng".
   const statusText = data.status === 'ok' ? t('settings.system_ready')
-    : degraded ? (getLang() === 'vi' ? 'Suy giảm nhưng vẫn phục vụ' : 'Degraded but serving')
+    : degraded ? t('settings.system_degraded')
     : pending ? t('db.pending_title') : drift ? t('db.drift_title') : t('db.unavailable_title');
   const guidance = data.status === 'ok' ? t('settings.system_ready_desc')
-    : degraded ? (getLang() === 'vi'
-      ? `Cơ sở dữ liệu trả lời chậm (${data.db?.latency_ms ?? '?'} ms, ngưỡng 2000 ms) — vẫn phục vụ, không khởi động lại.`
-      : `Database is slow (${data.db?.latency_ms ?? '?'} ms over the 2000 ms budget) — still serving, no restart.`)
+    : degraded ? t('settings.system_degraded_desc', { ms: data.db?.latency_ms ?? '?' })
     : pending ? t('db.pending_message') : drift ? t('db.drift_message') : !['ok', 'degraded'].includes(data.status) ? (data.guidance || data.db?.error || t('db.unavailable_message')) : t('settings.system_ready_desc');
 
   return <div className="settings-system-overview" data-testid="settings-system-overview">

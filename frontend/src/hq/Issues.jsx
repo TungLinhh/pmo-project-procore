@@ -1,9 +1,10 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import { usePermission } from '../hooks/usePermission.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { projects, issues as issuesApi, request, preferDemoProject } from '../api/index.js';
+import { projects, issues as issuesApi, request, defaultProjectId } from '../api/index.js';
 import { ICON } from '../icons.jsx';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import Modal from '../components/Modal.jsx';
 import { t, useLang } from '../i18n/index.js';
 import { useServerPage } from '../hooks/usePagination.js';
@@ -34,6 +35,7 @@ const issueAge = (value) => {
 };
 
 export default function Issues() {
+  const canCreate = usePermission('issue', 'write');
   useLang();
   const [selectedProject, setSelectedProject] = useProjectSelection();
   // T27: filter/page/focus qua URL — back từ detail giữ nguyên (không reset).
@@ -61,7 +63,7 @@ export default function Issues() {
   const [addBusy, setAddBusy] = useState(false);
 
   useEffect(() => {
-    projects.list().then((list) => { if (!selectedProject) setSelectedProject(preferDemoProject(list)); })
+    projects.list().then((list) => { if (!selectedProject) setSelectedProject(defaultProjectId(list)); })
       .catch((e) => setError(e));
   }, []);
 
@@ -131,7 +133,7 @@ export default function Issues() {
     className="incident-page"
     title={t('nav.issues')}
     description={t('iss.workspace_description')}
-    actions={<button type="button" className="btn" onClick={() => setShowAddModal(true)}><ICON.plus size={13} />{t('iss.btn_create')}</button>}
+    actions={canCreate && <button type="button" className="btn" onClick={() => setShowAddModal(true)}><ICON.plus size={13} />{t('iss.btn_create')}</button>}
     kpis={kpis}
   >
     <div className="filter-bar incident-filter-bar" aria-label={t('g.filter')}>

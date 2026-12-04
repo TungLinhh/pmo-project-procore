@@ -4,8 +4,8 @@
 // (human-in-the-loop, SRS 4.2.3). Enterprise flag 'pillar-sim'.
 import { useEffect, useState } from 'react';
 import { request, getUser } from '../api/index.js';
-import { toast } from './Toast.jsx';
-import { useConfirm } from './Confirm.jsx';
+import { toast } from './toast.js';
+import { useConfirm } from './confirm-context.js';
 import { t, th, useLang } from '../i18n/index.js';
 
 function typeList() {

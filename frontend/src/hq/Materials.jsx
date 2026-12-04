@@ -1,13 +1,14 @@
 import LoadFailure from '../components/LoadFailure.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import { usePermission } from '../hooks/usePermission.js';
 // Material list page (Mục 6.3) — T33: server search/filter/sort/page + summary.
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
-import { projects, materials, getUser, preferDemoProject, request, requestPage } from '../api/index.js';
+import { projects, materials, getUser, defaultProjectId, request, requestPage } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import PieChart from '../components/PieChart.jsx';
 import TablePagination from '../components/TablePagination.jsx';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
 
@@ -31,6 +32,7 @@ const PAGE_SIZE = 20;
 const STATUSES = ['REQUESTED', 'MSB_PREPARING', 'MSB_APPROVED', 'PO_ISSUED', 'PRODUCTION', 'IN_TRANSIT', 'DELIVERED', 'ACCEPTED'];
 
 export default function Materials() {
+  const canCreate = usePermission('material', 'write');
   useLang(); // re-render table headers on VI/EN toggle
   const [, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
@@ -60,7 +62,7 @@ export default function Materials() {
   useEffect(() => {
     projects.list().then(list => {
       setAllProjects(list);
-      if (!selectedProject) setSelectedProject(preferDemoProject(list));
+      if (!selectedProject) setSelectedProject(defaultProjectId(list));
     }).catch(e => setLoadError(e.message));
   }, [reloadTick]);
   useEffect(() => { setPage(1); }, [selectedProject, search, statusFilter, zone]);
@@ -168,7 +170,7 @@ export default function Materials() {
         </div>
         <div className="page-header-right">
           <Link className="btn btn-secondary" to={`/hq/data/tables/materials?project=${selectedProject}`}>{t('dashboard.table_open')}</Link>
-          <button className="btn" onClick={() => setShowAddModal(true)}><ICON.plus size={13} />{t('mat.btn_add')}</button>
+          {canCreate && <button className="btn" onClick={() => setShowAddModal(true)}><ICON.plus size={13} />{t('mat.btn_add')}</button>}
         </div>
       </div>
 
@@ -305,7 +307,7 @@ export default function Materials() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }}>
             <label style={{ gridColumn: 'span 1' }}>
               <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('mat.f_code')}</div>
-              <input value={addForm.material_code} onChange={e => setAddForm({...addForm, material_code: e.target.value})} required style={{ width: '100%', padding: 6 }} placeholder="Vd: MEP-PLB-001" />
+              <input data-testid="material-code" value={addForm.material_code} onChange={e => setAddForm({...addForm, material_code: e.target.value})} required style={{ width: '100%', padding: 6 }} placeholder="Vd: MEP-PLB-001" />
             </label>
             <label>
               <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('mat.lbl_zone')}</div>
@@ -313,7 +315,7 @@ export default function Materials() {
             </label>
             <label style={{ gridColumn: 'span 2' }}>
               <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('mat.f_name_vi')}</div>
-              <input value={addForm.name_vi} onChange={e => setAddForm({...addForm, name_vi: e.target.value})} style={{ width: '100%', padding: 6 }} />
+              <input data-testid="material-name" value={addForm.name_vi} onChange={e => setAddForm({...addForm, name_vi: e.target.value})} style={{ width: '100%', padding: 6 }} />
             </label>
             <label style={{ gridColumn: 'span 2' }}>
               <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('mat.f_name_en')}</div>

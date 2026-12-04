@@ -4,16 +4,18 @@
 //   4. Commit: insert vào DB (POST /api/upload/:id/commit)
 //
 // Props: open, onClose, onDone (callback khi commit xong), defaultProjectId (optional)
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useId, useRef } from 'react';
+import Modal from './Modal.jsx';
 import { uploads, projects as apiProjects } from '../api/index.js';
-import { toast } from './Toast.jsx';
-import { t, useLang, getLang } from '../i18n/index.js';
+import { toast } from './toast.js';
+import { t, useLang } from '../i18n/index.js';
 
 function steps() {
   return ['Upload', t('up.step_configure'), t('up.preview'), t('up.done')];
 }
 
 export default function UploadWizard({ open, onClose, onDone, defaultProjectId, startBulk }) {
+  const titleId = useId();
   useLang(); // nhãn trong wizard phải đổi theo nút [VI|EN] khi đang mở
   const [step, setStep] = useState(0);
   const [file, setFile] = useState(null);
@@ -255,11 +257,10 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   if (!open) return null;
 
   return (
-    <div className="wizard-overlay" onClick={onClose}>
-      <div className="wizard-modal" onClick={e => e.stopPropagation()}>
+    <Modal onClose={onClose} maxWidth={720} className="wizard-modal" backdropClassName="wizard-overlay" labelledBy={titleId}>
         <div className="wizard-header">
-          <h2>{t('up.btn_excel')}</h2>
-          <button className="wizard-close" onClick={onClose}>✕</button>
+          <h2 id={titleId}>{t('up.btn_excel')}</h2>
+          <button className="wizard-close" onClick={onClose} aria-label={t('up.close')}>✕</button>
         </div>
 
         <div className="wizard-steps">
@@ -281,6 +282,10 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
               {!bulkMode ? (
               <div
                 className={`wizard-dropzone ${file ? 'has-file' : ''}`}
+                role="button"
+                tabIndex={0}
+                aria-label={t('up.drag_drop')}
+                onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); fileInputRef.current?.click(); } }}
                 onDragOver={e => { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }}
                 onDragLeave={e => e.currentTarget.classList.remove('drag-over')}
                 onDrop={e => {
@@ -364,7 +369,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   </div>
                 ) : (
                   <div className="wizard-inline-form">
-                    <input placeholder="Code (vd: BTE-WP5-HBC)" value={newProject.code} onChange={e => setNewProject({ ...newProject, code: e.target.value })} />
+                    <input placeholder="Code (vd: CT-2026-01)" value={newProject.code} onChange={e => setNewProject({ ...newProject, code: e.target.value })} />
                     <input placeholder={t('up.zone_new_name')} value={newProject.name_vi} onChange={e => setNewProject({ ...newProject, name_vi: e.target.value })} />
                     <button className="btn-primary-sm" onClick={handleCreateProject}>{t('up.create')}</button>
                     <button className="btn-text" onClick={() => setNewProjectOpen(false)}>{t('up.btn_cancel')}</button>
@@ -458,11 +463,10 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
           {step === 0 && bulkMode && <button className="btn-primary" onClick={onClose}>Xong — sang review queue</button>}
           {step === 1 && <button data-testid="wizard-configure" className="btn-primary" onClick={handleConfigure} disabled={!projectId || !docType || configuring}>{configuring ? t('up.busy_parsing') : t('up.preview_next')}</button>}
           {/* T39: khóa Hoàn tất khi thiếu dữ liệu — không POST commit 0 dòng. */}
-          {step === 2 && <button data-testid="wizard-commit" className="btn-primary" onClick={handleCommit} disabled={committing || !(preview?.total_rows > 0)} title={preview?.total_rows > 0 ? undefined : (getLang() === 'vi' ? 'Cần có dòng preview trước khi hoàn tất' : 'Preview rows required before finish')}>{committing ? t('up.busy_inserting') : t('up.confirm_insert')}</button>}
+          {step === 2 && <button data-testid="wizard-commit" className="btn-primary" onClick={handleCommit} disabled={committing || !(preview?.total_rows > 0)} title={preview?.total_rows > 0 ? undefined : t('up.preview_required')}>{committing ? t('up.busy_inserting') : t('up.confirm_insert')}</button>}
           {step === 3 && <button className="btn-primary" onClick={onClose}>{t('up.close')}</button>}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

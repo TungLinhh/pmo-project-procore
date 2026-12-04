@@ -5,9 +5,9 @@
 import ProjectHistory from '../components/ProjectHistory.jsx';
 import { useEffect, useState, Fragment } from 'react';
 import { authorizedFetch, getToken, audit as auditApi } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { formatApiDate, parseApiDate } from '../utils/datetime.js';
-import { t, th, useLang, getLang } from '../i18n/index.js';
+import { t, th, useLang } from '../i18n/index.js';
 import { useServerPage } from '../hooks/usePagination.js';
 import TablePagination from '../components/TablePagination.jsx';
 
@@ -16,7 +16,7 @@ function authHeaders() {
   return t ? { Authorization: `Bearer ${t}` } : {};
 }
 
-// Nhật ký demo có gần 7.000 dòng. Trước đây màn này tải một lần 200 dòng rồi
+// Nhật ký có thể rất lớn. Trước đây màn này tải một lần 200 dòng rồi
 // hiện, nên 97% nhật ký không bao giờ xuất hiện mà không có dấu hiệu gì — người
 // dùng tưởng hệ thống chỉ ghi bấy nhiêu đó. Nay phân trang thật ở server.
 async function fetchAudit(filters, pageParams) {
@@ -62,30 +62,27 @@ export default function AuditLog() {
   const [total, setTotal] = useState(null);
   const page = useServerPage(total, { initialSize: 50 });
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const { rows: r, total: t } = await fetchAudit(filters, page.params);
-      setRows(r);
-      setTotal(t);
-      setLoadError('');
-    } catch (e) {
-      setRows([]);
-      setTotal(null);
-      setLoadError(e.message || t('aud.load_failed'));
-      toast.error(t('aud.err_load_short') + e.message);
-    }
-    setLoading(false);
-  };
-
   // Một effect duy nhất cho cả lần đầu lẫn khi đổi trang/bộ lọc — tách làm hai
-  // thì lúc mở trang sẽ bắn hai request trùng nhau.
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [page.page, page.pageSize, filters]);
+  // thì lúc mở trang sẽ bắn hai request trùng nhau. Nút "Lọc"/"Thử lại" chỉ tăng
+  // `reloadTick` để đi qua đúng một đường tải này, không gọi fetch riêng.
+  const [reloadTick, setReloadTick] = useState(0);
+  const load = () => setReloadTick((n) => n + 1);
+  useEffect(() => {
+    let live = true;
+    fetchAudit(filters, { limit: page.pageSize, offset: (page.page - 1) * page.pageSize })
+      .then(({ rows: values, total: count }) => {
+        if (!live) return;
+        setRows(values); setTotal(count); setLoadError(''); setLoading(false);
+      }).catch((e) => {
+        if (!live) return;
+        setRows([]); setTotal(null); setLoadError(e.message || t('aud.load_failed')); setLoading(false);
+        toast.error(t('aud.err_load_short') + e.message);
+      });
+    return () => { live = false; };
+  }, [page.page, page.pageSize, filters, reloadTick]);
   // Bộ lọc mới thì tổng thay đổi theo → về trang 1, không thì trang 40 sẽ trống.
-  useEffect(() => { page.setPage(1); /* eslint-disable-next-line */ }, [filters]);
-
-  const setF = (k, v) => setFilters(f => ({ ...f, [k]: v }));
-  const clearF = () => setFilters({ project_id: '', resource_type: '', action: '', user_id: '', search: '', from: '', to: '' });
+  const setF = (k, v) => { page.setPage(1); setLoading(true); setFilters(f => ({ ...f, [k]: v })); };
+  const clearF = () => { page.setPage(1); setLoading(true); setFilters({ project_id: '', resource_type: '', action: '', user_id: '', search: '', from: '', to: '' }); };
 
   const todayKey = new Date().toDateString();
   const today = rows.filter((r) => parseApiDate(r.created_at)?.toDateString() === todayKey).length;
@@ -101,8 +98,8 @@ export default function AuditLog() {
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {/* T46: nhãn Xuất CSV/JSON song ngữ tại chỗ (i18n ngoài phạm vi). */}
-          <button className="btn-secondary" onClick={() => exportAudit('csv', filters)}>📥 {getLang() === 'vi' ? 'Xuất CSV' : 'Export CSV'}</button>
-          <button className="btn-secondary" onClick={() => exportAudit('json', filters)}>📥 {getLang() === 'vi' ? 'Xuất JSON' : 'Export JSON'}</button>
+          <button className="btn-secondary" onClick={() => exportAudit('csv', filters)}>📥 {t('aud.export_csv')}</button>
+          <button className="btn-secondary" onClick={() => exportAudit('json', filters)}>📥 {t('aud.export_json')}</button>
         </div>
       </div>
 
@@ -183,13 +180,13 @@ export default function AuditLog() {
                     <td colSpan="7" style={{ background: '#f9fafb', padding: 16 }}>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                         <div>
-                          <h4 style={{ margin: '0 0 4px 0', fontSize: 12 }}>{getLang() === 'vi' ? 'TRƯỚC' : 'BEFORE'}</h4>
+                          <h4 style={{ margin: '0 0 4px 0', fontSize: 12 }}>{t('aud.before')}</h4>
                           <pre style={{ background: '#fee2e2', padding: 8, borderRadius: 4, fontSize: 11, overflow: 'auto', maxHeight: 300 }}>
                             {JSON.stringify(r.before, null, 2)}
                           </pre>
                         </div>
                         <div>
-                          <h4 style={{ margin: '0 0 4px 0', fontSize: 12 }}>{getLang() === 'vi' ? 'SAU' : 'AFTER'}</h4>
+                          <h4 style={{ margin: '0 0 4px 0', fontSize: 12 }}>{t('aud.after')}</h4>
                           <pre style={{ background: '#d1fae5', padding: 8, borderRadius: 4, fontSize: 11, overflow: 'auto', maxHeight: 300 }}>
                             {JSON.stringify(r.after, null, 2)}
                           </pre>
@@ -197,7 +194,7 @@ export default function AuditLog() {
                       </div>
                       {r.field_changes && (
                         <div style={{ marginTop: 8 }}>
-                          <strong>{getLang() === 'vi' ? 'Thay đổi trường:' : 'Field changes:'}</strong>
+                          <strong>{t('aud.field_changes')}</strong>
                           <pre style={{ background: '#fef3c7', padding: 8, borderRadius: 4, fontSize: 11, margin: '4px 0 0 0' }}>
                             {JSON.stringify(r.field_changes, null, 2)}
                           </pre>
@@ -217,8 +214,8 @@ export default function AuditLog() {
           pageCount={page.pageCount}
           total={page.total || 0}
           pageSize={page.pageSize}
-          onPageChange={page.setPage}
-          onPageSizeChange={page.changePageSize}
+          onPageChange={(value) => { setLoading(true); page.setPage(value); }}
+          onPageSizeChange={(value) => { setLoading(true); page.changePageSize(value); }}
           unitKey="unit.log"
         />
       )}

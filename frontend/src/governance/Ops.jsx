@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authorizedFetch, getToken, getUser, request, dashboard, ops, projects as projectsApi } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { t, th, useLang, getLang } from '../i18n/index.js';
 
 const LIMIT_MS = 3000;

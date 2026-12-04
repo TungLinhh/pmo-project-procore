@@ -2,15 +2,18 @@
 // Tenant-global calendar (global VN rows are read-only seed data).
 // Mounted as the 'holidays' tab inside MasterDataList.
 import { useEffect, useState } from 'react';
-import { request } from '../api/index.js';
-import { toast } from './Toast.jsx';
+import { request, getUser } from '../api/index.js';
+import { toast } from './toast.js';
 import { ICON } from '../icons.jsx';
-import { useConfirm } from './Confirm.jsx';
+import { useConfirm } from './confirm-context.js';
 import { t, th, useLang, getLang } from '../i18n/index.js';
+import { usePermission } from '../hooks/usePermission.js';
 
 export default function HolidaysPanel() {
   useLang(); // re-render table headers on VI/EN toggle
   const confirm = useConfirm();
+  const user = getUser() || {};
+  const canWrite = usePermission('schedule', 'write') && ['admin', 'pm'].includes(user.role) && !user.is_ceo;
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [date, setDate] = useState('');
@@ -50,12 +53,12 @@ export default function HolidaysPanel() {
   }
 
   return (
-    <div>
+    <div data-testid="holiday-panel">
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-        <input type="date" value={date} onChange={e => setDate(e.target.value)} style={{ padding: 6 }} />
-        <input value={name} onChange={e => setName(e.target.value)} placeholder={t('hol.name_ph')} style={{ flex: 1, minWidth: 200, padding: 6 }} />
-        <button className="btn" onClick={create} disabled={busy}><ICON.plus size={13} />{t('hol.btn_add')}</button>
-        <button className="btn btn-secondary" onClick={load}><ICON.refresh size={12} />{t('g.refresh')}</button>
+        {canWrite && <><input data-testid="holiday-date" type="date" value={date} onChange={e => setDate(e.target.value)} style={{ padding: 6 }} />
+        <input data-testid="holiday-name" value={name} onChange={e => setName(e.target.value)} placeholder={t('hol.name_ph')} style={{ flex: 1, minWidth: 200, padding: 6 }} />
+        <button className="btn" onClick={create} disabled={busy}><ICON.plus size={13} />{t('hol.btn_add')}</button></>}
+        <button data-testid="holiday-refresh" className="btn btn-secondary" onClick={load}><ICON.refresh size={12} />{t('g.refresh')}</button>
       </div>
       <div className="data-table"><div className="data-table-body">
         {loading ? <div className="empty">{t('g.loading')}</div> :
@@ -68,7 +71,7 @@ export default function HolidaysPanel() {
                 <td><code>{String(h.holiday_date).slice(0, 10)}</code></td>
                 <td>{h.name}</td>
                 <td><span className="badge">{h.scope}</span></td>
-                <td>{h.scope === 'tenant' && (
+                <td>{canWrite && h.scope === 'tenant' && (
                   <button className="btn btn-secondary btn-sm" onClick={() => remove(h.id, h.name)} disabled={busy}>×</button>
                 )}</td>
               </tr>

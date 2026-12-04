@@ -1,10 +1,11 @@
 // Backup — sao lưu dữ liệu hàng ngày (SRS NFR). Admin/CEO (server giữ chuẩn).
 // Hiển thị lịch chạy, chính sách giữ bản, danh sách file + nút chạy tay.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { request } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
-import { useConfirm } from '../components/Confirm.jsx';
-import { t, th, useLang, getLang } from '../i18n/index.js';
+import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
+import { t, th, useLang } from '../i18n/index.js';
 import { formatApiDate, formatApiNumber } from '../utils/datetime.js';
 
 const api = request;
@@ -15,14 +16,11 @@ const fmtTime = (value) => formatApiDate(value);
 export default function Backup() {
   useLang(); // re-render table headers on VI/EN toggle
   const confirm = useConfirm();
-  const [info, setInfo] = useState(null);
   const [busy, setBusy] = useState(false);
-
-  async function load() {
-    try { setInfo(await api('/admin/backups')); }
-    catch (e) { toast.error(t('bk.err_load') + e.message); }
-  }
-  useEffect(() => { load(); }, []);
+  const { data: info, reload: load } = useAsyncResource('backups', async () => {
+    try { return await api('/admin/backups'); }
+    catch (e) { toast.error(t('bk.err_load') + e.message); throw e; }
+  });
 
   async function runNow() {
     const ok = await confirm({
@@ -59,7 +57,7 @@ export default function Backup() {
           {/* T48: file tạo xong ≠ đã xác minh khôi phục — không nhận đã verify khi chưa có. */}
           {info?.last_run && !info.last_run.error && (
             <div className="sub" data-testid="backup-restore-unverified" style={{ color: 'var(--c-text-2)' }}>
-              {getLang() === 'vi' ? 'Chưa xác minh khả năng khôi phục từ bản này.' : 'Restore from this backup is not verified yet.'}
+              {t('bak.restore_unverified')}
             </div>
           )}
         </div>

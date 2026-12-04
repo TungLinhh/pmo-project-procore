@@ -4,8 +4,8 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { projects, otd, preferDemoProject } from '../api/index.js';
-import { toast } from '../components/Toast.jsx';
+import { projects, otd, defaultProjectId } from '../api/index.js';
+import { toast } from '../components/toast.js';
 import { t, th, useLang, getLang } from '../i18n/index.js';
 
 export default function OTDPage() {
@@ -19,7 +19,7 @@ export default function OTDPage() {
   useEffect(() => {
     projects.list().then(list => {
       setAllProjects(list);
-      if (!selectedProject) setSelectedProject(preferDemoProject(list));
+      if (!selectedProject) setSelectedProject(defaultProjectId(list));
     }).catch((e) => toast.error(t('otd.err_projects') + e.message));
   }, []);
 
@@ -45,7 +45,7 @@ export default function OTDPage() {
       <nav className="meta" aria-label="breadcrumb" data-testid="otd-breadcrumb">
         <Link to={selectedProject ? `/hq/progress?project=${selectedProject}` : '/hq/progress'}>{t('nav.progress')}</Link>
         {' › '}
-        <span aria-current="page">{getLang() === 'vi' ? 'Hiệu suất đúng hạn' : 'On-time performance'}</span>
+        <span aria-current="page">{t('otd.breadcrumb_otd')}</span>
       </nav>
       <h2>OTD — On-Time Delivery</h2>
       <p className="muted">{t('otd.subtitle')}</p>
@@ -69,7 +69,7 @@ export default function OTDPage() {
           {/* T36: cửa sổ 6 tháng hoàn tất hiện rõ; pct null (thiếu dữ liệu) hiện
               lý do, không 0% giả. */}
           <p className="muted" data-testid="otd-window">
-            {t('g.from')} {data.window_start || data.from} → {data.window_end_exclusive ? `${data.window_end_exclusive} (${getLang() === 'vi' ? '6 tháng hoàn tất' : '6 completed months'})` : data.to}
+            {t('g.from')} {data.window_start || data.from} → {data.window_end_exclusive ? `${data.window_end_exclusive} (${t('otd.completed_months')})` : data.to}
           </p>
           {data.otd_pct == null ? (
             <p role="status" data-testid="otd-no-data">{getLang() === 'vi' ? data.reason_vi : data.reason_en}</p>

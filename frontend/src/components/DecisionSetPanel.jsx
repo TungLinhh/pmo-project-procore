@@ -112,7 +112,7 @@ export default function DecisionSetPanel({ set, onSelect, busy, selectedId }) {
               {/* T53: một lựa chọn duy nhất (radio) — onSelect giữ một draft. */}
               <label className="decision-choice">
                 <input type="radio" name={`decision-set-${set.id}`} data-testid={`planner-choose-${draft.result.option}`}
-                  checked={selectedId != null ? selectedId === draft.id : undefined}
+                  checked={selectedId === draft.id}
                   disabled={busy || draft.status !== 'DRAFT'} onChange={() => onSelect(draft)} />
                 {t('planner.review_option')}
               </label>

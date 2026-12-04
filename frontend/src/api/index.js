@@ -5,7 +5,6 @@ const BASE = '/api';
 export const API_BASE = ''; // full URL base (use '' to go via Vite proxy or same-origin)
 
 let _token = localStorage.getItem('pmo_token');
-let _user = (() => { try { return JSON.parse(localStorage.getItem('pmo_user')); } catch { return null; } })();
 
 function authHeaders() {
   return _token ? { Authorization: `Bearer ${_token}` } : {};
@@ -30,7 +29,6 @@ export function getUser() {
 }
 
 export function setUser(u) {
-  _user = u;
   if (u) localStorage.setItem('pmo_user', JSON.stringify(u));
   else localStorage.removeItem('pmo_user');
 }
@@ -58,6 +56,17 @@ async function rotateRefresh() {
 
   const rt = getRefreshToken();
   if (!rt) return false;
+  const userId = getUser()?.id;
+  const tenantId = getUser()?.tenant_id;
+  const sameUser = () => getUser()?.id === userId && getUser()?.tenant_id === tenantId;
+  const storeRotation = (result, usedRefresh) => {
+    // Logout or a new login can complete while the refresh response is in flight.
+    // That response belongs to the earlier session and must not replace it.
+    if (!sameUser() || !getToken() || getRefreshToken() !== usedRefresh) return false;
+    setToken(result.token);
+    if (result.refresh_token) setRefreshToken(result.refresh_token);
+    return true;
+  };
   try {
     const j = await send(rt);
     if (!j) {
@@ -71,16 +80,12 @@ async function rotateRefresh() {
       // If the stored token changed while we were in flight, another context
       // already rotated it. Retry once with the newer one before giving up.
       const latest = getRefreshToken();
-      if (!latest || latest === rt) return false;
+      if (!sameUser() || !getToken() || !latest || latest === rt) return false;
       const again = await send(latest);
       if (!again) return false;
-      setToken(again.token);
-      if (again.refresh_token) setRefreshToken(again.refresh_token);
-      return true;
+      return storeRotation(again, latest);
     }
-    setToken(j.token);
-    if (j.refresh_token) setRefreshToken(j.refresh_token);
-    return true;
+    return storeRotation(j, rt);
   } catch { return false; }
 }
 
@@ -123,10 +128,13 @@ async function buildRequest(path, opts) {
 export async function authorizedFetch(url, opts = {}) {
   if (!String(url).startsWith('/api/') || String(url).startsWith('//')) throw new Error('API URL required');
   const path = String(url).slice(BASE.length);
+  const user = getUser();
+  const sameUser = () => getUser()?.id === user?.id && getUser()?.tenant_id === user?.tenant_id;
   const options = await buildRequest(path, opts);
   const sentToken = options.headers.Authorization?.slice(7) || null;
   let r = await fetch(url, options);
-  if (r.status === 401 && !opts.authToken && !path.startsWith('/auth/') && await tryRefresh(sentToken)) {
+  if (r.status === 401 && !opts.authToken && !path.startsWith('/auth/') && sameUser()
+    && await tryRefresh(sentToken) && sameUser()) {
     r = await fetch(url, await buildRequest(path, opts));
   }
   if (!r.ok) {
@@ -155,11 +163,12 @@ export async function requestPage(path, opts = {}) {
   return { rows: Array.isArray(rows) ? rows : [], total: Number.isFinite(total) ? total : null };
 }
 
-// Demo default project: the loaded BTE project when present, else first.
-// Keeps every tab's fallback selection on the project that actually has data.
-export function preferDemoProject(list, code = 'BTE-WP4-HBC') {
+// Chọn dự án mặc định: dự án đầu tiên người dùng thấy. Không ưu tiên mã cụ thể
+// nào — sản phẩm không còn dữ liệu mẫu, và một mã cứng sẽ làm màn hình mở sai
+// dự án khi khách hàng đặt mã khác.
+export function defaultProjectId(list) {
   if (!Array.isArray(list) || !list.length) return null;
-  return list.find(p => p.code === code)?.id ?? list[0].id;
+  return list[0].id;
 }
 // (Raw `new URLSearchParams({search: undefined})` serializes the literal
 // string "undefined", which the backend then filters on — empty tables.)
@@ -327,6 +336,93 @@ export const shopApi = {
 // Alias for backward compat
 export const shop = shopApi;
 
+// Thi công v2 — BOQ, hoạt động, khối lượng đã duyệt.
+export const constructionProgress = {
+  listBoq: (projectId, params) => requestPage(`/projects/${projectId}/construction/boq-items${qs(params)}`),
+  createBoq: (projectId, body) => request(`/projects/${projectId}/construction/boq-items`, { method: 'POST', body }),
+  updateBoq: (id, body) => request(`/boq-items/${id}`, { method: 'PATCH', body }),
+  listActivities: (projectId, params) => requestPage(`/projects/${projectId}/construction/activities${qs(params)}`),
+  createActivity: (projectId, body) => request(`/projects/${projectId}/construction/activities`, { method: 'POST', body }),
+  listEntries: (projectId, params) => requestPage(`/projects/${projectId}/construction/progress-entries${qs(params)}`),
+  createEntry: (projectId, body) => request(`/projects/${projectId}/construction/progress-entries`, { method: 'POST', body }),
+  updateEntry: (id, body) => request(`/progress-entries/${id}`, { method: 'PATCH', body }),
+  submit: (id) => request(`/progress-entries/${id}/submit`, { method: 'POST' }),
+  verify: (id) => request(`/progress-entries/${id}/verify`, { method: 'POST' }),
+  reject: (id, reason) => request(`/progress-entries/${id}/reject`, { method: 'POST', body: { reason } }),
+  voidEntry: (id) => request(`/progress-entries/${id}/void`, { method: 'POST' }),
+  summary: (projectId) => request(`/projects/${projectId}/construction/progress-summary`),
+};
+
+// Mua hàng & kho v2 — MR → PO → GRN → tồn kho.
+export const procurement = {
+  summary: (projectId) => request(`/projects/${projectId}/procurement/summary`),
+  listWarehouses: (projectId) => request(`/projects/${projectId}/procurement/warehouses`),
+  createWarehouse: (projectId, body) => request(`/projects/${projectId}/procurement/warehouses`, { method: 'POST', body }),
+  updateWarehouse: (id, body) => request(`/warehouses/${id}`, { method: 'PATCH', body }),
+
+  listMaterialRequests: (projectId, params) => requestPage(`/projects/${projectId}/procurement/material-requests${qs(params)}`),
+  createMaterialRequest: (projectId, body) => request(`/projects/${projectId}/procurement/material-requests`, { method: 'POST', body }),
+  getMaterialRequest: (id) => request(`/material-requests/${id}`),
+  updateMaterialRequest: (id, body) => request(`/material-requests/${id}`, { method: 'PATCH', body }),
+  submitMaterialRequest: (id) => request(`/material-requests/${id}/submit`, { method: 'POST' }),
+  approveMaterialRequest: (id) => request(`/material-requests/${id}/approve`, { method: 'POST' }),
+  rejectMaterialRequest: (id, reason) => request(`/material-requests/${id}/reject`, { method: 'POST', body: { reason } }),
+  closeMaterialRequest: (id) => request(`/material-requests/${id}/close`, { method: 'POST' }),
+  cancelMaterialRequest: (id) => request(`/material-requests/${id}/cancel`, { method: 'POST' }),
+
+  listPurchaseOrders: (projectId, params) => requestPage(`/projects/${projectId}/procurement/purchase-orders${qs(params)}`),
+  createPurchaseOrder: (projectId, body) => request(`/projects/${projectId}/procurement/purchase-orders`, { method: 'POST', body }),
+  getPurchaseOrder: (id) => request(`/purchase-orders/${id}`),
+  updatePurchaseOrder: (id, body) => request(`/purchase-orders/${id}`, { method: 'PATCH', body }),
+  issuePurchaseOrder: (id) => request(`/purchase-orders/${id}/issue`, { method: 'POST' }),
+  cancelPurchaseOrder: (id) => request(`/purchase-orders/${id}/cancel`, { method: 'POST' }),
+  createGoodsReceipt: (poId, body) => request(`/purchase-orders/${poId}/goods-receipts`, { method: 'POST', body }),
+
+  listGoodsReceipts: (projectId, params) => requestPage(`/projects/${projectId}/procurement/goods-receipts${qs(params)}`),
+  getGoodsReceipt: (id) => request(`/goods-receipts/${id}`),
+  postGoodsReceipt: (id) => request(`/goods-receipts/${id}/post`, { method: 'POST' }),
+  voidGoodsReceipt: (id, reason) => request(`/goods-receipts/${id}/void`, { method: 'POST', body: { reason } }),
+
+  listStock: (projectId, params) => request(`/projects/${projectId}/procurement/stock${qs(params)}`),
+  listTransactions: (projectId, params) => requestPage(`/projects/${projectId}/procurement/inventory-transactions${qs(params)}`),
+  createTransaction: (projectId, body) => request(`/projects/${projectId}/procurement/inventory-transactions`, { method: 'POST', body }),
+};
+
+export const quality = {
+  summary: (projectId) => request(`/projects/${projectId}/quality/summary`),
+  inspectionItems: (projectId, inspectionId) => request(`/projects/${projectId}/quality/qa-inspections/${inspectionId}/items`),
+  addInspectionItems: (projectId, inspectionId, items) => request(`/projects/${projectId}/quality/qa-inspections/${inspectionId}/items`, { method: 'POST', body: { items } }),
+  updateInspectionItem: (id, body) => request(`/qa-inspection-items/${id}`, { method: 'PATCH', body }),
+  deleteInspectionItem: (id) => request(`/qa-inspection-items/${id}`, { method: 'DELETE' }),
+
+  listNcrs: (projectId, params) => requestPage(`/projects/${projectId}/quality/ncrs${qs(params)}`),
+  getNcr: (id) => request(`/ncrs/${id}`),
+  createNcr: (projectId, body) => request(`/projects/${projectId}/quality/ncrs`, { method: 'POST', body }),
+  updateNcr: (id, body) => request(`/ncrs/${id}`, { method: 'PATCH', body }),
+  transitionNcr: (id, to, extra = {}) => request(`/ncrs/${id}/transition`, { method: 'POST', body: { to, ...extra } }),
+  addNcrAction: (id, body) => request(`/ncrs/${id}/actions`, { method: 'POST', body }),
+  updateNcrAction: (id, body) => request(`/ncr-actions/${id}`, { method: 'PATCH', body }),
+
+  listIncidents: (projectId, params) => requestPage(`/projects/${projectId}/quality/hse-incidents${qs(params)}`),
+  getIncident: (id) => request(`/hse-incidents/${id}`),
+  createIncident: (projectId, body) => request(`/projects/${projectId}/quality/hse-incidents`, { method: 'POST', body }),
+  updateIncident: (id, body) => request(`/hse-incidents/${id}`, { method: 'PATCH', body }),
+  transitionIncident: (id, to, extra = {}) => request(`/hse-incidents/${id}/transition`, { method: 'POST', body: { to, ...extra } }),
+  addIncidentAction: (id, body) => request(`/hse-incidents/${id}/actions`, { method: 'POST', body }),
+  updateIncidentAction: (id, body) => request(`/hse-actions/${id}`, { method: 'PATCH', body }),
+};
+
+export const submittals = {
+  list: (projectId, params) => requestPage(`/projects/${projectId}/submittals${qs(params)}`),
+  create: (projectId, body) => request(`/projects/${projectId}/submittals`, { method: 'POST', body }),
+  get: (id) => request(`/submittals/${id}`),
+  update: (id, body) => request(`/submittals/${id}`, { method: 'PATCH', body }),
+  transition: (id, toStatus) => request(`/submittals/${id}/transition`, { method: 'POST', body: { to_status: toStatus } }),
+  addRevision: (id, body = {}) => request(`/submittals/${id}/revisions`, { method: 'POST', body }),
+  addReview: (id, body) => request(`/submittals/${id}/reviews`, { method: 'POST', body }),
+  addTransmittal: (id, body) => request(`/submittals/${id}/transmittals`, { method: 'POST', body }),
+};
+
 // Material (submittal workflow 43.4)
 export const materials = {
   list: (projectId, limit = 50) => request(`/projects/${projectId}/materials?limit=${limit}`),
@@ -392,6 +488,28 @@ export const daily = {
     return daily.create(projectId, { report_date: today });
   },
   addManpower: (id, data) => request(`/daily-reports/${id}/manpower`, { method: 'POST', body: data }),
+  updateManpower: (id, logId, data) => request(`/daily-reports/${id}/manpower/${logId}`, { method: 'PATCH', body: data }),
+  deleteManpower: (id, logId) => request(`/daily-reports/${id}/manpower/${logId}`, { method: 'DELETE' }),
+  update: (id, data) => request(`/daily-reports/${id}`, { method: 'PATCH', body: data }),
+  addWorkItem: (id, data) => request(`/daily-reports/${id}/work-items`, { method: 'POST', body: data }),
+  updateWorkItem: (id, itemId, data) => request(`/daily-reports/${id}/work-items/${itemId}`, { method: 'PATCH', body: data }),
+  deleteWorkItem: (id, itemId) => request(`/daily-reports/${id}/work-items/${itemId}`, { method: 'DELETE' }),
+  addMaterial: (id, data) => request(`/daily-reports/${id}/materials`, { method: 'POST', body: data }),
+  updateMaterial: (id, itemId, data) => request(`/daily-reports/${id}/materials/${itemId}`, { method: 'PATCH', body: data }),
+  deleteMaterial: (id, itemId) => request(`/daily-reports/${id}/materials/${itemId}`, { method: 'DELETE' }),
+  addSafety: (id, data) => request(`/daily-reports/${id}/safety`, { method: 'POST', body: data }),
+  updateSafety: (id, itemId, data) => request(`/daily-reports/${id}/safety/${itemId}`, { method: 'PATCH', body: data }),
+  deleteSafety: (id, itemId) => request(`/daily-reports/${id}/safety/${itemId}`, { method: 'DELETE' }),
+  addInfo: (id, data) => request(`/daily-reports/${id}/infos`, { method: 'POST', body: data }),
+  updateInfo: (id, itemId, data) => request(`/daily-reports/${id}/infos/${itemId}`, { method: 'PATCH', body: data }),
+  deleteInfo: (id, itemId) => request(`/daily-reports/${id}/infos/${itemId}`, { method: 'DELETE' }),
+  addRecommendation: (id, data) => request(`/daily-reports/${id}/recommendations`, { method: 'POST', body: data }),
+  updateRecommendation: (id, itemId, data) => request(`/daily-reports/${id}/recommendations/${itemId}`, { method: 'PATCH', body: data }),
+  deleteRecommendation: (id, itemId) => request(`/daily-reports/${id}/recommendations/${itemId}`, { method: 'DELETE' }),
+  submit: (id) => request(`/daily-reports/${id}/submit`, { method: 'POST' }),
+  approve: (id) => request(`/daily-reports/${id}/approve`, { method: 'POST' }),
+  reject: (id, reason) => request(`/daily-reports/${id}/reject`, { method: 'POST', body: { reason } }),
+  void: (id, reason) => request(`/daily-reports/${id}/void`, { method: 'POST', body: { reason } }),
   listPhotos: (id) => request(`/daily-reports/${id}/photos`),
   photoUrl: (photoId) => `/api/daily-reports/photos/${photoId}/download`,
   photoBlob: async (photoId) => {

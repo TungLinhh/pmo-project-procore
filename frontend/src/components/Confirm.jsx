@@ -3,15 +3,10 @@
 //   const confirm = useConfirm();
 //   const ok = await confirm({ title: '...', message: '...', confirmText: 'Duyệt' });
 //   if (!ok) return;
-import { createContext, useContext, useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import Modal from './Modal.jsx';
 import { t } from '../i18n/index.js';
-
-const Ctx = createContext(null);
-
-export function useConfirm() {
-  return useContext(Ctx);
-}
+import { ConfirmContext } from './confirm-context.js';
 
 export function ConfirmProvider({ children }) {
   const [state, setState] = useState(null); // { title, message, confirmText, cancelText, confirmStyle, resolve }
@@ -41,7 +36,7 @@ export function ConfirmProvider({ children }) {
   }
 
   return (
-    <Ctx.Provider value={confirm}>
+    <ConfirmContext.Provider value={confirm}>
       {children}
       {state && (
         // Focus khởi đầu rơi vào Hủy: một lần Enter phản xạ không bao giờ chạy
@@ -73,6 +68,6 @@ export function ConfirmProvider({ children }) {
           </div>
         </Modal>
       )}
-    </Ctx.Provider>
+    </ConfirmContext.Provider>
   );
 }

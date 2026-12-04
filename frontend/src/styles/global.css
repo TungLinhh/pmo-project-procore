@@ -847,6 +847,14 @@ body .shell.rail .shell-sidebar .shell-user {
   opacity: 0;
   transition: opacity 0.18s ease 0.05s;
 }
+/* The account mark belongs to the expanded account row, not the icon rail. */
+body .shell.rail .shell-sidebar .shell-avatar {
+  display: none;
+}
+body .shell.rail.sidebar-pinned .shell-sidebar .shell-avatar,
+body .shell.rail .shell-sidebar.hovering .shell-avatar {
+  display: flex;
+}
 body .shell.rail.sidebar-pinned .shell-sidebar .workspace-nav-label,
 body .shell.rail.sidebar-pinned .shell-sidebar .shell-brand .text,
 body .shell.rail.sidebar-pinned .shell-sidebar .shell-user,
@@ -914,12 +922,26 @@ body .shell.rail .shell-sidebar.hovering .shell-brand .text {
   }
 }
 @media (max-width: 768px) {
+  body .shell.rail .shell-sidebar,
+  body .shell.rail.sidebar-pinned .shell-sidebar,
   body .shell.rail.sidebar-hovering .shell-sidebar.hovering {
-    position: static;
-    width: 100%;
-    box-shadow: none;
+    width: min(280px, calc(100vw - 48px));
+    z-index: 80;
+    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.15);
+  }
+  body .shell.rail .shell-sidebar.open .drawer-close {
+    display: flex;
+    margin-left: auto;
   }
   /* Drawer mobile luôn hiện nhãn đầy đủ (không theo trạng thái ghim/hover). */
+  body .shell.rail .shell-sidebar.open .shell-avatar {
+    display: flex;
+  }
+  body .shell.rail .shell-sidebar.open .shell-footer {
+    flex-direction: row;
+    padding: 10px 12px;
+    gap: 8px;
+  }
   body .shell.rail .shell-sidebar.open .workspace-nav-label,
   body .shell.rail .shell-sidebar.open .shell-brand .text,
   body .shell.rail .shell-sidebar.open .shell-user {

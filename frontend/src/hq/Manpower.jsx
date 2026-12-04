@@ -1,3 +1,5 @@
+import { usePermissions } from '../hooks/usePermission.js';
+import PageState from '../components/PageState.jsx';
 import ManualNorms from '../components/ManualNorms.jsx';
 import LoadFailure from '../components/LoadFailure.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
@@ -5,9 +7,9 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // MVP scope: show data from subcontractors + suppliers + (future: workers/machinery tables)
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { projects, getUser, masterData, manpower, workItems, preferDemoProject } from '../api/index.js';
+import { projects, getUser, masterData, manpower, workItems, defaultProjectId } from '../api/index.js';
 import { ICON } from '../icons.jsx';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { todayLocal, mondayLocal } from '../utils/datetime.js';
 import { t, th, useLang } from '../i18n/index.js';
 
@@ -45,6 +47,9 @@ export default function Manpower() {
   const [newKind, setNewKind] = useState('labor'); // labor | equipment (SRS 2.3)
   const [saving, setSaving] = useState(false);
   const me = getUser() || {};
+  const access=usePermissions();
+  const canMaster=access.can('master_data','read');
+  const [masterError,setMasterError]=useState(null);
   const canPlan = me.role === 'admin' || !!me.is_ceo || String(me.role || '').toUpperCase() === 'PMO';
   // CEO was in this list, but the matrix sets CEO.work_item.write = false and
   // the route requires admin/pm/pmo/technical/site — so the button rendered and
@@ -56,15 +61,16 @@ export default function Manpower() {
   useEffect(() => {
     projects.list().then(list => {
       setAllProjects(list);
-      if (!selectedProject) setSelectedProject(preferDemoProject(list));
-    }).catch(e => setLoadError(e.message));
+      if (!selectedProject) setSelectedProject(defaultProjectId(list));
+    }).catch(e => setLoadError(e));
   }, [reloadTick]);
 
   useEffect(() => {
     let live = true;
-    setLoading(true); setLoadError('');
+    setLoading(true); setLoadError(''); setMasterError(null);
+    if(access.loading || access.error)return ()=>{live=false;};
     Promise.all([
-      masterData.subcontractors(), masterData.suppliers(),
+      canMaster ? masterData.subcontractors().catch(e=>{if(live)setMasterError(e);return [];}) : [], canMaster ? masterData.suppliers().catch(e=>{if(live)setMasterError(e);return [];}) : [],
       selectedProject ? manpower.plan(selectedProject) : [],
       selectedProject ? manpower.loading(selectedProject, 8) : { weeks: [], equipment_weeks: [] },
       selectedProject ? workItems.list(selectedProject) : [],
@@ -75,10 +81,10 @@ export default function Manpower() {
       setPlanRows(plan || []); setCurve(curveData); setItemRows(rows || []);
       setProdItemId(rows?.[0]?.id ? String(rows[0].id) : '');
       setProductivityRows(productivity || []);
-    }).catch(e => { if (live) setLoadError(e.message); })
+    }).catch(e => { if (live) setLoadError(e); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [selectedProject, reloadTick]);
+  }, [selectedProject, reloadTick, access.loading, access.error, canMaster]);
 
   const thisWeek = mondayLocal();
   const currentWeek = curve.weeks.find(r => r.week_start === thisWeek);
@@ -113,7 +119,7 @@ export default function Manpower() {
       ]);
       setPlanRows(Array.isArray(p) ? p : []);
       setCurve(c?.weeks ? c : { weeks: [], total: null, equipment_weeks: [], equipment_total: null });
-    } catch (e) { toast.error(t('mp.err_save') + e.message); } finally { setSaving(false); }
+    } catch (e) { e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('mp.err_save') + e.message); } finally { setSaving(false); }
   }
 
   async function saveProductivity() {
@@ -131,11 +137,13 @@ export default function Manpower() {
       setProdPlanned(''); setProdActual(''); setProdPlannedHeads(''); setProdActualHeads('');
       const rows = await workItems.productivity(selectedProject);
       setProductivityRows(Array.isArray(rows) ? rows : []);
-    } catch (e) { toast.error(t('mp.err_prod_save') + e.message); } finally { setSaving(false); }
+    } catch (e) { e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('mp.err_prod_save') + e.message); } finally { setSaving(false); }
   }
 
   // Machinery giờ theo dõi trong tab Kế hoạch (kind=equipment) — không rail riêng.
 
+  if(access.loading)return <PageState kind="loading" />;
+  if(access.error)return <PageState error={access.error} retry={access.retry} />;
   if (loadError) return <LoadFailure title={t('mp.h1')} error={loadError} retry={() => setReloadTick(n => n + 1)} />;
 
   return (
@@ -144,6 +152,10 @@ export default function Manpower() {
         <div>
           <h1>{t('nav.manpower')}</h1>
           <div className="meta">{t('mp.h1')}</div>
+        </div>
+        <div className="page-header-right">
+          <button className="btn btn-secondary" data-testid="manpower-norms" aria-pressed={tab === 'norms'} onClick={() => setTab('norms')}>{t('norms.title')}</button>
+          {canMaster && !masterError && <Link className="btn btn-secondary" to={`/hq/settings/catalogs?project=${selectedProject}`}>{t('settings.catalogs')}</Link>}
         </div>
       </div>
 
@@ -165,7 +177,7 @@ export default function Manpower() {
         </div>
         <div className="kpi-card watch">
           <div className="label">{t('g.teams')}</div>
-          <div className="value">{subs.length}</div>
+          <div className="value">{canMaster && !masterError ? subs.length : t('mp.unavailable')}</div>
           <div className="sub">{t('mp.lbl_sub')}</div>
         </div>
       </div>
@@ -176,10 +188,10 @@ export default function Manpower() {
           <ICON.manpower size={13} />{t('g.workers')} ({totalWorkers ?? t('mp.unavailable')})
         </button>
         <button className={tab === 'teams' ? 'btn' : 'btn btn-secondary'} onClick={() => setTab('teams')}>
-          <ICON.audit size={13} />{t('g.subcontractors')} ({subs.length})
+          <ICON.audit size={13} />{t('g.subcontractors')} ({canMaster && !masterError ? subs.length : t('mp.unavailable')})
         </button>
         <button className={tab === 'suppliers' ? 'btn' : 'btn btn-secondary'} onClick={() => setTab('suppliers')}>
-          <ICON.database size={13} />{t('g.suppliers')} ({suppliers.length})
+          <ICON.database size={13} />{t('g.suppliers')} ({canMaster && !masterError ? suppliers.length : t('mp.unavailable')})
         </button>
         <button className={tab === 'plan' ? 'btn' : 'btn btn-secondary'} onClick={() => setTab('plan')}>
           <ICON.progress size={13} />{t('mp.tab_plan')}</button>
@@ -187,8 +199,6 @@ export default function Manpower() {
           <ICON.progress size={13} />{t('mp.sec_productivity')}</button>
       </div>
 
-      <button className="btn btn-secondary" onClick={()=>setTab('norms')}>{t('norms.title')}</button>
-      <Link className="btn btn-secondary" to="/hq/settings/catalogs">{t('settings.catalogs')}</Link>
       {tab==='norms' && <ManualNorms projectId={selectedProject}/>}
       {/* Workers tab */}
       {tab === 'workers' && (
@@ -382,7 +392,8 @@ export default function Manpower() {
       )}
 
       {/* Subcontractors tab */}
-      {tab === 'teams' && (
+      {['teams','suppliers'].includes(tab) && (!canMaster || masterError) && <PageState kind={canMaster?'error':'forbidden'} error={masterError} retry={()=>setReloadTick(n=>n+1)} />}
+      {tab === 'teams' && canMaster && !masterError && (
         <div className="data-table">
           <div className="data-table-body">
             <table>
@@ -410,7 +421,7 @@ export default function Manpower() {
       )}
 
       {/* Suppliers tab */}
-      {tab === 'suppliers' && (
+      {tab === 'suppliers' && canMaster && !masterError && (
         <div className="data-table">
           <div className="data-table-body">
             <table>

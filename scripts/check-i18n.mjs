@@ -47,6 +47,8 @@ function walk(dir) {
 // được miễn trừ. Bản đầu chỉ chứa toàn chữ thường nên lỗi này ẩn; phải thêm một
 // mục có hoa thường mới thấy.
 import ALLOW from './i18n-allow.mjs';
+import viDict from '../frontend/src/i18n/vi.js';
+import enDict from '../frontend/src/i18n/en.js';
 const ALLOWED = new Set(Object.values(ALLOW).flat().map((x) => x.toLowerCase()));
 
 // Loại dương tính giả. Mẫu `>([^<>\n{]*…)` không biết mình đang ở trong JSX hay
@@ -90,7 +92,9 @@ function countHardcoded(file) {
   //
   // Không đếm trùng với nháy: thuộc tính luôn có `=` hoặc `{` ngay trước giá trị
   // nên không có `>` sát chữ, và thẻ con làm `>` … `<` không thành một đoạn liền.
-  for (const m of s.matchAll(/>[ \t]*\n?[ \t]{0,24}([^<>\n][^<>{}]*?)[ \t]{0,24}\n?[ \t]*</g)) {
+  // Ký tự đầu cũng phải **không** phải `{`: JSX expression `>{cond && /chậm|trễ/i.test(x) && …}<`
+  // từng bị đếm là nhãn vì `[^<>\n]` cho phép `{` ở vị trí đầu.
+  for (const m of s.matchAll(/>[ \t]*\n?[ \t]{0,24}([^<>\n{][^<>{}]*?)[ \t]{0,24}\n?[ \t]*</g)) {
     const text = (m[1] || '').replace(/\s+/g, ' ').trim();
     if (text && VIETNAMESE.test(text) && !ALLOWED.has(text.toLowerCase())) n += 1;
   }
@@ -120,10 +124,10 @@ for (const f of walk(SRC)) {
 }
 
 // --- parity VI/EN ---
-const keySet = (file) => new Set(Object.keys((readFileSync(join(SRC, 'i18n', file), 'utf8').match(/^\s*'([^']+)':/gm) || [])
-  .map((m) => m.match(/'([^']+)':/)[1])));
-const viKeys = keySet('vi.js');
-const enKeys = keySet('en.js');
+// Nạp từ điển thay vì quét chữ: nửa đầu hai file dùng nháy kép, mẫu neo `^\s*'`
+// chỉ thấy phần nháy đơn nên parity luôn "cân" một cách giả tạo.
+const viKeys = new Set(Object.keys(viDict));
+const enKeys = new Set(Object.keys(enDict));
 const missingEn = [...viKeys].filter((k) => !enKeys.has(k));
 const missingVi = [...enKeys].filter((k) => !viKeys.has(k));
 

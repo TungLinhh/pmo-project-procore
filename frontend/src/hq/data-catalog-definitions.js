@@ -20,7 +20,7 @@ export const DATASETS = [
   { id: 'manpower', title: 'data.manpower', description: 'data.manpower_desc', icon: 'manpower', action: '/hq/manpower', statusFilter: true, columns: [
     ['report_date', 'data.report_date', 'date', 'date'], ['role_name_vi', 'data.role', 'role'], ['headcount', 'data.headcount', 'headcount', 'number'], ['report_status', 'data.status', 'status'], ['notes', 'data.notes'],
   ] },
-  { id: 'daily-reports', title: 'data.daily_reports', description: 'data.daily_reports_desc', icon: 'audit', action: '/field/daily-report', statusFilter: true, columns: [
+  { id: 'daily-reports', title: 'data.daily_reports', description: 'data.daily_reports_desc', icon: 'audit', action: '/hq/daily-report', statusFilter: true, columns: [
     ['report_date', 'data.report_date', 'date', 'date'], ['source_sheet_name', 'data.source', null], ['status', 'data.status', 'status'], ['prepared_by', 'data.prepared_by'], ['work_items_count', 'data.work_items', null, 'number'], ['manpower_count', 'data.manpower', null, 'number'], ['materials_count', 'data.materials_count', null, 'number'], ['acceptance_count', 'data.acceptances', null, 'number'],
   ] },
   { id: 'departments', title: 'data.departments', description: 'data.departments_desc', icon: 'building', action: '/hq/settings/catalogs', columns: [

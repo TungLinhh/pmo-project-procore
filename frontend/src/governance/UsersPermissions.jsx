@@ -1,31 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { request } from '../api/index.js';
 import DataState from '../components/DataState.jsx';
-import { toast } from '../components/Toast.jsx';
+import { toast } from '../components/toast.js';
 import { t, th, useLang } from '../i18n/index.js';
 
 const roleLabel = (user) => t(user.is_ceo ? 'settings.role.ceo' : `settings.role.${String(user.role || '').toLowerCase()}`);
 
 export default function UsersPermissions() {
   useLang();
-  const [users, setUsers] = useState(null);
-  const [departments, setDepartments] = useState([]);
-  const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [retry, setRetry] = useState(0);
-
-  useEffect(() => {
-    let live = true;
-    setError('');
-    Promise.all([request('/admin/users'), request('/master-data/departments')])
-      .then(([userRows, deptRows]) => {
-        if (!live) return;
-        setUsers(Array.isArray(userRows) ? userRows : []);
-        setDepartments(Array.isArray(deptRows) ? deptRows : []);
-      })
-      .catch((e) => { if (live) { setUsers(null); setError(e.message || t('settings.users_load_failed')); } });
-    return () => { live = false; };
-  }, [retry]);
+  const { data, error: failure, loading, setData } = useAsyncResource(retry, async () => {
+    const [userRows, deptRows] = await Promise.all([request('/admin/users'), request('/master-data/departments')]);
+    return { users: Array.isArray(userRows) ? userRows : [], departments: Array.isArray(deptRows) ? deptRows : [] };
+  });
+  const users = data?.users;
+  const departments = data?.departments || [];
+  const error = failure && (failure.message || t('settings.users_load_failed'));
 
   async function changeDepartment(userId, departmentId) {
     setBusyId(userId);
@@ -34,16 +26,15 @@ export default function UsersPermissions() {
         method: 'PATCH',
         body: { department_id: departmentId ? Number(departmentId) : null },
       });
-      setUsers((rows) => rows.map((user) => user.id === userId
-        ? { ...user, department_id: departmentId ? Number(departmentId) : null }
-        : user));
+      setData((current) => ({ ...current, users: current.users.map((user) => user.id === userId
+        ? { ...user, department_id: departmentId ? Number(departmentId) : null } : user) }));
     } catch (e) {
       toast.error(`${t('settings.users_save_failed')}: ${e.message}`);
     } finally { setBusyId(null); }
   }
 
   if (error) return <DataState kind="error" reason={error} retry={() => setRetry((n) => n + 1)} />;
-  if (users === null) return <DataState kind="loading" />;
+  if (loading || !users) return <DataState kind="loading" />;
 
   return <section className="section" data-testid="settings-users-table">
     <p className="meta">{t('settings.users_scope')}</p>
