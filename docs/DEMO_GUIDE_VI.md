@@ -1,5 +1,9 @@
 # Hướng dẫn demo PMO từ đầu đến cuối
 
+> **TÀI LIỆU LỊCH SỬ — KHÔNG DÙNG ĐỂ CÀI ĐẶT.** Bộ dữ liệu demo và các lệnh
+> `demo:*` đã bị xoá khỏi repo. Hướng dẫn cài hiện hành: [`GUIDE_VI.md`](GUIDE_VI.md).
+> Thiết kế miền đích: [`REDESIGN_CORE.md`](REDESIGN_CORE.md).
+
 File này là kịch bản chính cho presenter. Làm theo từng bước, không cần biết trước mã nguồn.
 
 **Mục tiêu buổi demo:** khách thấy dữ liệu bốn trụ cột, AI trả lời có nguồn, PM mô phỏng thay đổi, CEO quyết định và rollback.

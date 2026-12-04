@@ -1,4 +1,4 @@
-# DOCKER.md — PMO local demo and production container
+# DOCKER.md — PMO container (local stack + production)
 
 > **Phạm vi đã chốt (2026-09-26): triển khai nội bộ, KHÔNG dùng Docker.**
 > Tài liệu đường đã chọn là `docs/DEPLOY_INTERNAL_RUNBOOK.md` (Node + PostgreSQL
@@ -11,17 +11,17 @@
 | File | Purpose |
 |------|---------|
 | `Dockerfile` | Multi-stage build: `node:22-slim` → frontend build → backend runtime |
-| `docker-compose.yml` | Local demo stack with PostgreSQL, MinIO and shared demo credentials |
+| `docker-compose.yml` | Local stack with PostgreSQL and MinIO; no sample business data |
 | `docker-compose.prod.yml` | Production stack with required secrets, private S3, one-shot init and no owner credentials in the app process |
 | `deploy/production/00-backup-role.sh` | Creates the dedicated `pmo_backup` role used by `pg_dump` |
-| `docker-entrypoint.sh` | Waits for PG and initializes in demo mode; production uses `SKIP_DB_INIT=1` after the init job |
+| `docker-entrypoint.sh` | Waits for PG, runs migrations and bootstrap (one tenant + one admin); production uses `SKIP_DB_INIT=1` after the init job |
 | `.dockerignore` | Excludes `data/`, `node_modules`, `.git`, `tests/`, `docs/`, `/tmp`, `reference_sheets/` |
 
 ## Runtime modes
 
 The image contains no database password. Compose supplies configuration at runtime.
 
-- Local demo uses `docker-compose.yml`. The compose file explicitly sets `ALLOW_DEV_PASSWORD=1` for the local-only demo; do not copy that override into `docker-compose.prod.yml`.
+- The local stack uses `docker-compose.yml`. It sets `ALLOW_DEV_PASSWORD=1` so the bootstrap admin can use the dev password; do not copy that override into `docker-compose.prod.yml`. The stack ships **no sample projects, zones, vendors or drawings** — every screen starts empty and real staff enter data.
 - Production uses `docker-compose.prod.yml`. A one-shot `init` container receives the owner connection, applies migrations, creates `pmo_app`, and exits. The long-running app receives only `APP_DB_*`, so it cannot own schema or bypass RLS.
 - The image runs as the unprivileged `node` user. Production also enables a read-only root filesystem, dropped Linux capabilities, and separate upload/backup volumes.
 
@@ -36,9 +36,9 @@ node --input-type=module -e "import { runBackup } from './backend/src/lib/backup
 node backend/scripts/verify-backup.js /tmp/pmo-backups/<archive>.dump
 ```
 
-Restore rehearsal must target a disposable database, never the demo database. The local check in `docs/SRS_ACCEPTANCE_EXECUTION_PLAN.md` used a temporary `BYPASSRLS` role and a scratch database.
+Restore rehearsal must target a disposable database, never the local dev database. The local check in `docs/SRS_ACCEPTANCE_EXECUTION_PLAN.md` used a temporary `BYPASSRLS` role and a scratch database.
 
-## Local demo quick start
+## Local stack quick start
 
 ```bash
 # From the repo root:
@@ -55,12 +55,14 @@ curl -s -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@hbg.com","password":"admin123"}' | jq -r '.token'
 
-# Projects (should return BTE-WP4-HBC):
+# Projects (empty on a fresh install — that is the expected result):
 TOKEN=$(curl -s -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@hbg.com","password":"admin123"}' | jq -r '.token')
-curl -s http://localhost:3000/api/projects -H "Authorization: Bearer $TOKEN" | jq '.[0].code'
-# → "BTE-WP4-HBC"
+curl -s http://localhost:3000/api/projects -H "Authorization: Bearer $TOKEN" | jq 'length'
+# → 0
+
+# Then open the app and create the first project. Nothing is pre-seeded.
 ```
 
 ## Service Lifecycle
@@ -75,7 +77,7 @@ docker compose up --build
   │   └─ node backend/src/db/init.js
   │       ├─ orderedMigrationFiles(): 9999 before 9998
   │       ├─ applies drizzle/*.sql (idempotent IF NOT EXISTS)
-  │       └─ seeds tenant 1, admin@hbg.com, role users and demo data outside production
+  │       └─ bootstraps ONE tenant and ONE admin from env (no project/master data)
   │       └─ exits 0
   │
   └─ app
@@ -105,7 +107,7 @@ docker compose up --build
 
 - `backend/.env` — secrets stay on host, read from env at runtime
 - `data/pgdata/` — PG data volume (`pgdata:` named volume)
-- `data/test-fixtures/` — BTE Excels ingested via UI at runtime
+- `data/test-fixtures/` — synthetic Excels used by tests, never shipped to clients
 - `reference_sheets/` — large PDFs, not needed in image
 - `tests/` — dev-only, not needed at runtime
 - `node_modules/` — built fresh in each `docker compose build`
@@ -210,7 +212,7 @@ khi triển khai là cài Docker và chạy `docker compose -f docker-compose.pr
 | `app_db_user` / `app_db_password` | tạo `pmo_app`, để app chạy bằng role **không** bypass RLS | kỹ thuật |
 | `backup_url` | tạo role `pmo_backup` (`BYPASSRLS`) bằng `deploy/production/00-backup-role.sh` | kỹ thuật |
 | `uploads_volume` | `UPLOADS_DIR` phải là **volume riêng**, không chung filesystem với cây ứng dụng | kỹ thuật |
-| `shared_password_users` | 8/8 tài khoản demo dùng chung `admin123` | **PMO/CEO** |
+| `shared_password_users` | không còn tài khoản mẫu; chỉ admin bootstrap dùng mật khẩu dev ngoài production | **PMO/CEO** |
 | `strong_auth` | 2 tài khoản còn `must_change_password` | **PMO/CEO** |
 | `mfa_others` | 6 tài khoản chưa bật MFA | **PMO/CEO** |
 

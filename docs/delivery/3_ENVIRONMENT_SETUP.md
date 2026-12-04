@@ -7,11 +7,18 @@ Yêu cầu Node.js 22+, npm, PostgreSQL 16 với pgvector, công cụ `psql/pg_d
 ```bash
 cd pmo_project_procore
 npm ci
-npm run demo:setup
-npm run demo:start
+# Đặt DATABASE_URL owner/migrate tường minh trong môi trường private.
+# Đặt TENANT_CODE, TENANT_NAME, ADMIN_EMAIL, ADMIN_INITIAL_PASSWORD.
+npm run setup
+npm run build
+npm start
 ```
 
-`demo:setup` tạo DB pmo_guided_demo và frontend build riêng, migrate, nạp demo cũ rồi thêm DEMO-GUIDED. Mở cổng 3455, tài khoản admin@hbg.com/admin123; xem DEMO_GUIDE.md để chạy tám bước và reset. Không chạy setup truyền thống khi chỉ muốn demo tách biệt. Bootstrap cần quyền superuser để tạo pgvector. Không coi demo seed là source client được chứng nhận. App không có demo seed vẫn mở nhưng màn nghiệp vụ trống. Không trỏ `demo:setup`, test hay import thử nghiệm vào DB vận hành ở cổng 3000; kiểm tra giao diện production chỉ dùng GET và transaction DB `READ ONLY`.
+DATABASE_URL phải chỉ rõ host, port, user và database do người vận hành chọn. Không đưa URL có mật khẩu thật vào lịch sử shell, tài liệu, Git hoặc chat. Bootstrap cần quyền superuser để tạo pgvector; request pool dùng role pmo_app không phải superuser.
+
+Setup là idempotent và chỉ tạo một tenant cùng một tài khoản admin từ cấu hình. DB sạch có 0 dự án, 0 zone và 0 hợp đồng. Nhập dữ liệu qua UI/API sau khi đăng nhập và đổi mật khẩu nếu được yêu cầu. Không có seed demo hoặc hồ sơ khách hàng trong gói. Các tài liệu DEMO_GUIDE cũ chỉ giữ để tra cứu lịch sử.
+
+Kiểm tra readiness ở origin được chọn bằng /api/ready. /api/health chỉ kiểm tra tiến trình, không chứng minh PostgreSQL đang phục vụ.
 
 Production build một origin:
 
@@ -64,10 +71,14 @@ Business tests chỉ chạy scratch DB. `npm test` chỉ chạy một nhóm nh�
 
 `node scripts/verify-clean-install.mjs` dựng PostgreSQL tạm riêng, chạy migrations, demo seed và kiểm tra API rồi xoá cluster thử. Không dùng DB local nghiệp vụ. Bootstrap tạo role `pmo_backup` NOLOGIN nếu thiếu; người vận hành tự cấu hình quyền đăng nhập và secret cho backup, không có mật khẩu được tự tạo. Cài đặt chuẩn dùng owner `pmo_user`.
 
-## Runtime demo tách biệt
+## Kiểm tra bản giải nén
 
-`npm run demo:reset` yêu cầu dừng server trước, chỉ drop/reseed DB có tiền tố pmo_guided_*. `PMO_DEMO_NAME`, `PMO_DEMO_PORT` dùng nhất quán ở cả ba lệnh; cổng 3000 bị từ chối. `.demo/` chứa runtime 0600, build và uploads, bị loại khỏi ZIP. Nếu chưa có Postgres local, setup dùng `.demo/pgdata`; cần PostgreSQL 16/pgvector cài sẵn. Existing roles trong shared cluster không bị ALTER.
+Cài Chromium bằng `npx playwright install chromium` nếu máy chưa có. Chạy `npm test` để tạo cluster riêng và chạy các suite CI. Chạy trình duyệt trên build riêng bằng harness:
 
-Mặc định AI_MODEL_OFF=1; để dùng key nhập từ Settings chạy `PMO_DEMO_MODEL_OFF=0 npm run demo:start`. Để truyền key từ environment riêng demo dùng PMO_DEMO_OPENROUTER_API_KEY, không truyền bằng CLI argument và không lưu key trong source.
+```bash
+node scripts/with-test-db.mjs --task T900 --ui -- node tests/e2e/browser.mjs
+```
 
-Kiểm tra bản giải nén: npm ci → demo:setup → demo:start → `DEMO_GUIDED_EXTERNAL=1 BASE_URL=http://127.0.0.1:3455 node tests/e2e/demo-guided.mjs`. Cài Chromium bằng `npx playwright install chromium`. ZIP kèm DEMO_GUIDE.md và ZIP_ENTRIES.json/SHA-256 receipt.
+Harness dựng dữ liệu test tổng hợp trên DB có nonce, chọn cổng riêng, kiểm tra /api/ready và dọn tài nguyên do nó tạo. Không đặt DATABASE_URL hoặc BASE_URL vận hành khi chạy kiểm thử.
+
+Người đóng gói chạy `scripts/verify-handover.mjs` dưới harness để giải nén ZIP vào thư mục tạm, chạy npm ci, kiểm bootstrap rỗng, API và đăng nhập thật trên Chromium. PACKAGE_VERIFICATION.json ghi SHA-256 của đúng ZIP đã kiểm. Artifact kiểm toán và ảnh kết quả được bàn giao riêng, không nằm trong gói source.

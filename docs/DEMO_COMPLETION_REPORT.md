@@ -1,5 +1,9 @@
 # Báo cáo hoàn tất guided DEMO — 2026-10-09
 
+> **TÀI LIỆU LỊCH SỬ — KHÔNG DÙNG ĐỂ CÀI ĐẶT.** Bộ dữ liệu demo và các lệnh
+> `demo:*` đã bị xoá khỏi repo. Hướng dẫn cài hiện hành: [`GUIDE_VI.md`](GUIDE_VI.md).
+> Thiết kế miền đích: [`REDESIGN_CORE.md`](REDESIGN_CORE.md).
+
 Phạm vi: seed demo đã commit và fixture synthetic trên DB riêng/scratch. Không ghi/migrate DB vận hành `pmo`. Đây là bản demo cho dev, không phải nghiệm thu dữ liệu khách hàng hay chứng nhận production. Thiếu dữ liệu vẫn hiển thị unavailable; chứng nhận/owner synthetic chỉ thuộc DEMO-GUIDED.
 
 ## Kiểm thử và phiên bản

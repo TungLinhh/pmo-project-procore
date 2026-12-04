@@ -1303,10 +1303,9 @@ PGPASSWORD=pmo_dev_pwd psql -h 127.0.0.1 -p 5433 -U pmo_user -d pmo
 | `approval-chains.mjs` | Chain enforce + roles + department override + negatives |
 | `p4-*.mjs` | Storage interface, deploy surface, CLIENT apply, container smoke |
 | `api/payment-sla/shop-approval/schema/browser` | Legacy CI chain (also in `npm test`) |
-| `cleanup-demo.mjs` | Removes test junk from dev DB (not a test) |
 | `lib.mjs` | Shared helpers (login/api/psql, no absolute paths) |
 
-Rule: every suite cleans up what it creates; `cleanup-demo.mjs` sweeps leftovers.
+Rule: every suite creates its own fixture and cleans up what it creates; there is no shared sweeper.
 
 ### 13.2 Commands
 
@@ -1314,7 +1313,6 @@ Rule: every suite cleans up what it creates; `cleanup-demo.mjs` sweeps leftovers
 npm test                    # CI chain: api + payment-sla + shop-approval + schema
 node tests/e2e/pipeline-guard.mjs   # full pipeline on scratch DB (see 13.1)
 node tests/e2e/demo-walkthrough.mjs # 28 demo checks (needs dev DB + :3000)
-node tests/e2e/cleanup-demo.mjs     # sweep test junk from dev DB
 BASE_URL=http://localhost:3000 node tests/e2e/<name>.mjs  # any single suite
 ```
 

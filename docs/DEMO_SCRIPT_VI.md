@@ -1,5 +1,9 @@
 # Kịch bản thuyết trình demo
 
+> **TÀI LIỆU LỊCH SỬ — KHÔNG DÙNG ĐỂ CÀI ĐẶT.** Bộ dữ liệu demo và các lệnh
+> `demo:*` đã bị xoá khỏi repo. Hướng dẫn cài hiện hành: [`GUIDE_VI.md`](GUIDE_VI.md).
+> Thiết kế miền đích: [`REDESIGN_CORE.md`](REDESIGN_CORE.md).
+
 Dành cho người **đứng trình bày**. Mỗi mục có: bấm gì → nói gì → **câu hỏi khách sẽ hỏi** → **làm gì nếu hỏng**.
 
 Toàn bộ số liệu trong tài liệu này lấy từ dữ liệu demo thật (đo 2026-10-03). Không có con số nào ước lượng.

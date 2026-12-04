@@ -1,5 +1,9 @@
 # Demo có hướng dẫn — PMO
 
+> **TÀI LIỆU LỊCH SỬ — KHÔNG DÙNG ĐỂ CÀI ĐẶT.** Bộ dữ liệu demo và các lệnh
+> `demo:*` đã bị xoá khỏi repo. Hướng dẫn cài hiện hành: [`GUIDE_VI.md`](GUIDE_VI.md).
+> Thiết kế miền đích: [`REDESIGN_CORE.md`](REDESIGN_CORE.md).
+
 Bản này dành cho dev chạy và đánh giá luồng nghiệp vụ. Dữ liệu có nhãn **DEMO / SYNTHETIC**, không phải kế hoạch thi công được chứng nhận. Không cần API key để hoàn thành kịch bản.
 
 ## Cài và chạy

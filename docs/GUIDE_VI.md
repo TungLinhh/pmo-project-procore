@@ -39,57 +39,58 @@ npm run dev
 
 Bốn lệnh, xong là mở trình duyệt vào **http://localhost:5173**.
 
-`npm run setup` mất khoảng **3 giây**. Nó tự làm bốn việc:
+`npm run setup` mất khoảng **3 giây**. Nó tự làm ba việc:
 
 1. Bật PostgreSQL
 2. Tạo user và database cho hệ thống
-3. Tạo bảng dữ liệu
-4. Nạp dữ liệu dự án mẫu
+3. Tạo bảng dữ liệu, **một** tenant và **một** tài khoản admin
 
-Bạn **không cần** làm gì thêm. `npm run setup` chạy lại bao nhiêu lần cũng được, không
-làm hỏng dữ liệu.
+Hệ thống **không nạp dữ liệu mẫu**. Sau khi cài, mọi màn nghiệp vụ đều trống — đó là
+hành vi đúng. `npm run setup` chạy lại bao nhiêu lần cũng được, không làm hỏng dữ liệu.
 
 ---
 
 ## 3. Đăng nhập
 
-Mọi tài khoản mẫu đều dùng chung mật khẩu: **`admin123`**
+Tài khoản đầu tiên do `npm run setup` tạo:
 
-| Email | Bạn sẽ thấy được gì |
+| Email | Mật khẩu |
 |---|---|
-| `admin@hbg.com` | Toàn quyền — nên dùng tài khoản này để xem hết |
-| `ceo@hbg.com` | Gói nhìn sếp: nhiều dự án, duyệt, đóng dự án |
-| `pm@hbg.com` | Quản lý dự án: duyệt bản vẽ, vật tư |
-| `pmo@hbg.com` | Giám sát: xem nhiều dự án, số liệu KPI |
-| `site@hbg.com` | Công trường: báo cáo hằng ngày, ảnh, nhân lực (dùng trên điện thoại) |
-| `procurement@hbg.com` | Mua sắm: vật tư, hợp đồng |
-| `accounting@hbg.com` | Kế toán: chuỗi thanh toán |
-| `technical@hbg.com` | Kỹ thuật: bản vẽ và hạng mục được giao |
+| `admin@hbg.com` | `admin123` (mặc định) |
 
-**Nên bắt đầu với `admin@hbg.com`** để xem toàn bộ chức năng.
+Đổi bằng biến môi trường trước khi chạy `npm run setup` nếu muốn khác:
 
-Dữ liệu mẫu là một dự án tên **BTE-WP4-HBC** — công trình xây dựng nhiều khu vực (32
-khu), có lịch trình, hồ sơ bản vẽ, danh sách vật tư, hợp đồng và thanh toán đã nhập sẵn.
-Ngày trong lịch được đặt **tương đối với hôm nay**, nên bạn luôn thấy một dự án đang
-chạy, không phải dữ liệu cũ.
+```bash
+ADMIN_EMAIL=quantri@congty.vn ADMIN_INITIAL_PASSWORD='mat-khau-manh' npm run setup
+```
+
+Không còn tài khoản mẫu `ceo@`, `pm@`, `site@`… Tạo thêm người dùng ở
+**Cài đặt → Người dùng** (hoặc `POST /api/admin/users`) rồi gán vào dự án.
+
+### Bắt đầu với dự án đầu tiên
+
+Sau khi đăng nhập, hệ thống chưa có dự án nào. Vào **Dữ liệu → Dự án** để tạo dự án
+đầu tiên, sau đó thêm khu vực, hạng mục và hồ sơ. Mọi số liệu KPI, tiến độ và cảnh báo
+chỉ xuất hiện khi có dữ liệu thật được nhập vào.
 
 ---
 
 ## 4. Nên xem thử những gì
 
-Theo thứ tự dễ hiểu nhất:
+Sau khi đã tạo dự án và nhập dữ liệu:
 
 | Bước | Vào đâu | Xem gì |
 |---|---|---|
 | 1 | Trang chủ | Tổng quan: dự án nào đang chạy, tiến độ bao nhiêu, hồ sơ gì đang trễ hạn |
-| 2 | Tiến độ thi công | Lịch Gantt 864 hạng mục theo 32 khu vực, biểu đồ S-curve tiến độ |
-| 3 | Bản vẽ thi công | 200 hồ sơ bản vẽ chờ duyệt, thấy quy trình duyệt nhiều bước |
+| 2 | Tiến độ thi công | Lịch Gantt theo khu vực, biểu đồ S-curve tiến độ |
+| 3 | Hồ sơ trình duyệt | Tạo hồ sơ → trình → duyệt nhiều cấp → bản sửa → IFC/as-built |
 | 4 | Vật tư | Danh sách vật tư, hồ sơ đề nghị, hạn bàn giao và cảnh báo trễ |
-| 5 | Hợp đồng & Thanh toán | 77 hợp đồng nối thành chuỗi: hợp đồng → hoá đơn → đề nghị thanh toán → chi |
+| 5 | Hợp đồng & Thanh toán | Chuỗi hợp đồng → hoá đơn → đề nghị thanh toán → chi |
 | 6 | Nhân lực | Kế hoạch và thực tế nhân lực, máy theo từng tháng |
 | 7 | Cổng "Cần xử lý" | Danh sách việc quá hạn, bấm vào là nhảy thẳng tới nơi cần sửa |
 
 Muốn hiểu nghiệp vụ chi tiết từng màn: **docs/USER_GUIDE_VI.md**
+Thiết kế miền đích và lộ trình: **docs/REDESIGN_CORE.md**
 
 ---
 
@@ -147,14 +148,12 @@ PORT=3100 npm run dev
 **`relation "..." does not exist`** khi nạp dữ liệu → bảng chưa tạo xong. Chạy lại:
 
 ```bash
-node backend/src/db/init.js && npm run demo:seed
+node backend/src/db/init.js
 ```
 
-**Mọi màn hình đều trống** → thiếu bước nạp dữ liệu mẫu:
-
-```bash
-npm run demo:seed
-```
+**Mọi màn hình đều trống** → đúng, vì hệ thống không nạp dữ liệu mẫu. Tạo dự án đầu
+tiên ở **Dữ liệu → Dự án**, rồi nhập khu vực, hạng mục và hồ sơ. Không có lệnh nào
+sinh dữ liệu mẫu.
 
 ---
 
@@ -165,7 +164,7 @@ psql -U pmo_user -d postgres -c "DROP DATABASE IF EXISTS pmo"
 npm run setup
 ```
 
-Lệnh này **xoá hết dữ liệu** trong database mẫu, kể cả thay đổi bạn đã tự thử. Chỉ
+Lệnh này **xoá hết dữ liệu** trong database, kể cả thay đổi bạn đã tự thử. Chỉ
 làm khi bạn muốn bắt đầu sạch.
 
 ---

@@ -10,9 +10,9 @@ npm install && npm run setup
 npm run dev     # http://localhost:5173 — đăng nhập admin@hbg.com / admin123
 ```
 
-> **Dữ liệu mẫu:** `npm run setup` nạp sẵn một dự án mẫu (864 hạng mục lịch, 200 hồ sơ bản vẽ,
-> 77 hợp đồng) và **tự chỉnh ngày về hôm nay** nên luôn thấy dự án đang chạy. Tên công ty
-> trong dữ liệu mẫu đã được che — hồ sơ gốc của khách hàng không nằm trong repo này.
+> **Không có dữ liệu mẫu.** `npm run setup` tạo schema, **một** tenant và **một** tài khoản
+> admin. Sau khi cài, mọi màn nghiệp vụ đều trống — đó là hành vi đúng. Tạo dự án đầu tiên
+> ở **Dữ liệu → Dự án** rồi nhập khu vực, hạng mục và hồ sơ. Repo không kèm hồ sơ khách hàng.
 
 ---
 
@@ -25,33 +25,28 @@ npm run dev     # http://localhost:5173 — đăng nhập admin@hbg.com / admin1
 ```bash
 git clone <repo-url> && cd pmo_project
 npm install
-npm run setup      # Postgres → vai trò+database → schema → dữ liệu demo
+npm run setup      # Postgres → vai trò+database → schema + tenant/admin
 npm run dev        # http://localhost:5173
 ```
 
-Đăng nhập: **`admin@hbg.com`** / **`admin123`** (bảng vai trò ở mục 2).
+Đăng nhập: **`admin@hbg.com`** / **`admin123`** (đổi bằng `ADMIN_EMAIL` + `ADMIN_INITIAL_PASSWORD` trước khi chạy setup).
 
-`npm run setup` làm đúng bốn việc, **mỗi việc chạy lại được** (nên cài nửa vời rồi chạy lại vẫn an toàn):
+`npm run setup` làm đúng ba việc, **mỗi việc chạy lại được** (nên cài nửa vời rồi chạy lại vẫn an toàn):
 
 | Bước | Việc | Ghi chú |
 |---|---|---|
 | 1 | Bật Postgres ở `127.0.0.1:5433` | Tự gọi `pg-ctl.sh` (Linux/WSL). macOS/Windows: bật Postgres sẵn có rồi chạy lại |
 | 2 | Tạo vai trò `pmo_user` + database `pmo` | Cần Postgres superuser — xem [1.3](#13-khi-npm-run-setup-báo-lỗi) |
-| 3 | Chạy migration + seed danh mục | `backend/src/db/init.js`, idempotent |
-| 4 | Nạp dữ liệu dự án demo + neo lịch về ngày chạy | 864 hạng mục lịch · 200 shop drawing · 77 hợp đồng |
+| 3 | Chạy migration + tạo tenant/admin | `backend/src/db/init.js`, idempotent; đọc `TENANT_CODE`, `TENANT_NAME`, `ADMIN_EMAIL`, `ADMIN_INITIAL_PASSWORD` |
 
-Bước 4 **bắt buộc** để thấy dữ liệu: `init.js` chỉ seed tenant/user/vai trò/zone, còn hạng mục
-lịch, shop drawing, vật tư, hợp đồng, thanh toán nằm trong
-`backend/src/db/seed/demo/demo-project.sql`. Thiếu nó thì app vẫn chạy nhưng **mọi màn
-nghiệp vụ đều trống**.
+Hệ thống **không nạp dữ liệu mẫu**. Sau khi cài, mọi màn nghiệp vụ đều trống — đó là hành vi
+đúng, không phải lỗi cài đặt.
 
 ### 1.2 Chạy từng bước (khi cần soi lỗi)
 
 ```bash
 npm run setup:postgres   # hoặc: bash backend/scripts/db-bootstrap.sh
 node backend/src/db/init.js
-npm run demo:seed        # hoặc: node scripts/load-demo-seed.mjs
-npm run demo:dates       # neo lịch về hôm nay (tự bỏ qua nếu dữ liệu chưa cũ)
 ```
 
 Sau đó chạy app ở hai cổng (backend `:3000`, Vite `:5173` — Vite tự proxy `/api`):
@@ -89,28 +84,26 @@ sudo -u <user-postgres> npm run setup:postgres
 **`Postgres không chạy ở 127.0.0.1:5433`** → khởi động Postgres rồi chạy lại
 `npm run setup`. Muốn dùng cổng khác: `DB_PORT=5432 npm run setup`.
 
-**`relation "..." does not exist` khi nạp seed** → schema lệch. Chạy lại
-`node backend/src/db/init.js` rồi `npm run demo:seed`.
+**`relation "..." does not exist`** → schema lệch hoặc migration dừng giữa chừng. Chạy lại
+`node backend/src/db/init.js`; lệnh này idempotent và áp các migration còn thiếu.
 
 **`EADDRINUSE :::3000`** → cổng 3000 đã bị chiếm (thường là service cũ còn chạy).
 `PORT=3100 npm run dev`.
 
-### 1.4 Dữ liệu demo trong repo
+### 1.4 Không có dữ liệu mẫu trong repo
 
-`backend/src/db/seed/demo/demo-project.sql` (8228 dòng, ~770 KB) là **kết quả đã nạp**
-từ hồ sơ dự án BTE — mã hạng mục, số lượng, giá trị hợp đồng. Hồ sơ gốc
-(`reference_sheets/`) **không** commit vì là tài liệu khách hàng.
+Repo **không** kèm `.sql` seed, không kèm hồ sơ khách hàng và không có script `demo:*`.
+Fixture dùng cho test được sinh bằng code trong `tests/tools/fixture-data.mjs` và chỉ chạy
+trên database scratch của bộ test.
 
-- Sửa dữ liệu demo trong DB rồi cập nhật lại file: `npm run demo:export`
-- Muốn repo không kèm dữ liệu mẫu: xoá thư mục đó; app vẫn chạy, chỉ trống.
-- Cột `upload_id` xuất thành `NULL` vì file upload không có trong repo (giữ id sẽ tạo
-  nút tải file trả 404).
+Muốn có dữ liệu để xem: tạo dự án qua giao diện, hoặc nhập qua API. Không có lệnh nào sinh
+dự án mẫu.
 
 ### 1.5 Docker
 
 ```bash
 git clone <repo-url> && cd pmo_project
-docker compose up --build     # http://localhost:3000 — Postgres ở 5433, tự migrate + seed
+docker compose up --build     # http://localhost:3000 — Postgres ở 5433, tự migrate + tạo admin
 ```
 
 Image build từ `Dockerfile` (multi-stage, `node:22-slim`). Biến môi trường cho Coolify/VPS:
@@ -121,26 +114,29 @@ JWT_SECRET=chuoi-bi-mat-32-ky-tu-tro-len            # BẮT BUỘC ở productio
 UPLOADS_DIR=/app/backend/uploads                    # mount volume bền vững
 ```
 
-Xem mẫu đầy đủ: `.env.example`. Entrypoint tự chờ Postgres → migrate → seed rồi mới boot.
+Xem mẫu đầy đủ: `.env.example`. Entrypoint tự chờ Postgres → migrate → bootstrap tenant/admin rồi mới boot.
 
 ---
 
-## 2. Đăng nhập demo
+## 2. Đăng nhập
 
-Tất cả tài khoản dùng chung mật khẩu dev: **`admin123`**.
+`npm run setup` tạo đúng một tài khoản admin:
 
-| Email | Vai trò |
-|-------|---------|
-| `admin@hbg.com` | Admin — toàn quyền |
-| `ceo@hbg.com` | CEO — xem portfolio, duyệt, đóng dự án |
-| `pm@hbg.com` | PM — quản lý dự án được giao, duyệt shop/vật tư |
-| `pmo@hbg.com` | PMO — giám sát đa dự án, master data, KPI |
-| `site@hbg.com` | Site — báo cáo ngày, ảnh, vật tư, nhân lực (mobile) |
-| `procurement@hbg.com` | Procurement — vật tư, hợp đồng |
-| `accounting@hbg.com` | Accounting — chuỗi thanh toán |
-| `technical@hbg.com` | Technical — shopdrawing và hạng mục được giao |
+| Email | Mật khẩu | Vai trò |
+|-------|----------|---------|
+| `admin@hbg.com` (mặc định) | `admin123` (mặc định) | Admin — toàn quyền |
 
-Tenant pilot (gói Small, để kiểm chứng đa tenant) được tạo khi cần bằng lệnh `node backend/scripts/provision-tenant.mjs --code PILOT --plan small --admin-email admin@pilot.test --project PILOT-001`. Tài khoản **`admin@pilot.test`** / **`admin123`** chỉ thấy project `PILOT-001`, không có AR, không cấu hình chain, không bulk import.
+Đổi trước khi cài bằng biến môi trường:
+
+```bash
+TENANT_CODE=cty TENANT_NAME='Công ty Xây dựng ABC' \
+ADMIN_EMAIL=quantri@congty.vn ADMIN_INITIAL_PASSWORD='mat-khau-manh' \
+npm run setup
+```
+
+Không còn tài khoản mẫu `ceo@`, `pm@`, `site@`… Tạo thêm người dùng ở **Cài đặt → Người dùng**
+(hoặc `POST /api/admin/users`) rồi gán vào dự án. Ở production, mật khẩu `admin123` bị chặn
+trừ khi đặt `ALLOW_DEV_PASSWORD=1`.
 
 ## 2b. Gói Small / Mid / Enterprise (4 trụ cột)
 
@@ -190,6 +186,17 @@ Phân quyền thực thi ở server (`permissionMiddleware` + membership dự á
 3. **Vật tư** — submittal + SLA 7 ngày, TVGS 3 ngày, tự escalate quá hạn (chống spam theo ngày).
 4. **Thanh toán** — chuỗi hợp đồng → invoice → payment request → chi tiền; giữ lại retention, VAT; công nợ phải thu (AR) từ file HSTT/MPM theo đợt.
 
+### Module nhập liệu thay mô hình dẹt
+- **Submittal v2** — `submittals` + bản sửa tuyến tính + nhiều lượt duyệt + chuyển giao;
+  không còn giới hạn 5 cấp, không sửa bản sửa đã duyệt (từ chối → revision mới).
+  UI `/hq/submittals`; trạng thái suy ra từ lượt duyệt của bản sửa hiện tại.
+- **Thi công v2** — nhập **khối lượng** theo ngày thay vì gõ `%`; chỉ dòng đã `VERIFIED`
+  vào tiến độ; trọng số = `contract_qty × unit_rate`, thiếu dữ liệu trả `unavailable`
+  chứ không chia đều. UI `/hq/construction`.
+- **Mua hàng & kho** — MR → PO → GRN → sổ giao dịch kho; mỗi đợt yêu cầu/giao là một
+  dòng, không giới hạn 4; tồn kho là tổng `qty_delta`, không có ô tồn gõ tay.
+  UI `/hq/procurement`.
+
 ### Vận hành công trường (mobile-first, offline-tolerant)
 - Báo cáo ngày: hạng mục, vật tư, nhân lực, nghiệm thu, ảnh (lưu content-addressed).
 - Hàng đợi offline: xem + resolve (giữ server / apply bản offline có kiểm soát allowlist).
@@ -198,7 +205,7 @@ Phân quyền thực thi ở server (`permissionMiddleware` + membership dự á
 - Audit log mọi hành động (ai/lúc nào/trước–sau).
 - Master data: vendors, subcontractors, teams, departments, chains…
 - Migration có ledger + checksum (sai lệch schema → từ chối boot).
-- Test: `npm test` chạy 4 suite CI; `npm run test:srs` chạy các suite trọng tâm; các suite E2E khác nằm trong `tests/e2e/`.
+- Test: `npm test` chạy 11 suite CI; `npm run test:srs` chạy các suite trọng tâm; các suite E2E khác nằm trong `tests/e2e/`.
 
 ---
 
@@ -211,15 +218,15 @@ pmo_project/
 │   ├── lib/                # auth, permissions, transitions, audit, storage và các module SRS
 │   ├── routes/             # router theo domain
 │   ├── services/ingest/    # các parser Excel
-│   └── db/                 # pool PG duy nhất, migrate ledger, seed
+│   └── db/                 # pool PG duy nhất, migrate ledger, bootstrap
 ├── backend/drizzle/        # migration ledger hiện tại
 ├── frontend/src/
 │   ├── hq/                 # các màn hình nghiệp vụ (Control Center, Payment, Shop…)
 │   ├── field/              # App công trường
 │   ├── governance/         # Approval, Audit, Cấu hình duyệt, Master data
 │   └── api/                # client (tự refresh JWT, FormData upload)
-├── tests/e2e/              # các suite E2E dùng chung + cleanup-demo.mjs
-├── scripts/                # công cụ vận hành: setup, nạp/xuất seed, neo lịch demo
+├── tests/e2e/              # các suite E2E + support/scratch.mjs
+├── scripts/                # công cụ vận hành: setup, kiểm tra schema, chạy test
 ├── docs/                   # tài liệu kỹ thuật + SRS (xem dưới)
 ├── Dockerfile · docker-compose.yml · docker-entrypoint.sh · .env.example
 ```
@@ -229,17 +236,16 @@ pmo_project/
 ## 6. Kiểm thử
 
 ```bash
-npm test                    # 4 suites CI: api, payment-sla, shop-approval, schema
+npm test                    # 11 suite CI: api, payment-sla, shop-approval, submittals, progress, procurement, quality, control-v2, field-input, approval-engine, schema
 npm run test:all            # + browser + schema audit
-npm run test:release        # release gate (75 mục)
-node scripts/run-all-e2e.mjs # TOÀN BỘ 141 bài e2e — tự bật server riêng ở :3000
-node tests/e2e/cleanup-demo.mjs     # dọn rác test khỏi DB dev
+npm run test:release        # release gate
+node scripts/run-all-e2e.mjs # toàn bộ bài e2e — tự dựng scratch DB + server riêng
 ```
 
 `run-all-e2e.mjs` tự bật/tắt server, nên **dừng service đang giữ cổng 3000 trước**. Nếu đặt
 `BASE_URL` thì bộ chạy không tự bật server và dùng luôn `LOGIN_RATE_MAX` của máy.
 
-Backend dev chạy ở `:3000`, Postgres `127.0.0.1:5433`. Mỗi suite tự dọn rác nó tạo; `cleanup-demo.mjs` dọn phần còn sót.
+Backend dev chạy ở `:3000`, Postgres `127.0.0.1:5433`. Mỗi suite tự dựng dữ liệu và tự dọn phần nó tạo; không có script dọn rác dùng chung.
 
 ---
 

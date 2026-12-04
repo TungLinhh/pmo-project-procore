@@ -1,5 +1,9 @@
 # Kịch bản demo ngắn cho CEO và khách hàng
 
+> **TÀI LIỆU LỊCH SỬ — KHÔNG DÙNG ĐỂ CÀI ĐẶT.** Bộ dữ liệu demo và các lệnh
+> `demo:*` đã bị xoá khỏi repo. Hướng dẫn cài hiện hành: [`GUIDE_VI.md`](GUIDE_VI.md).
+> Thiết kế miền đích: [`REDESIGN_CORE.md`](REDESIGN_CORE.md).
+
 Tài liệu này là bản đọc nhanh trước buổi demo. Khi cần bấm từng nút, mở [DEMO_GUIDE_VI.md](DEMO_GUIDE_VI.md).
 
 ## Chuẩn bị 15 phút

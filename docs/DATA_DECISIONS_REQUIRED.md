@@ -6,6 +6,11 @@ Chạy lại: `node scripts/reconcile-pilot-data.mjs --output=/tmp/opencode/reco
 > Tài liệu này **không** tự quyết. Nó gom bằng chứng để quyết định mất vài phút
 > thay vì phải dựng lại từ báo cáo thô.
 
+> **Cập nhật 2026-12-03 — dữ liệu mẫu đã bị xoá khỏi sản phẩm.** Các mục bàn về
+> "demo seed", lịch demo hay danh mục bịa (**mục 6, 10, 13**) chỉ còn giá trị lịch sử:
+> `npm run setup` giờ chỉ tạo schema + một tenant + một admin, không có dự án/zone/
+> NCC/công nhân mẫu. Dữ liệu thật do nhân viên nhập qua UI/API.
+
 ## QUYẾT ĐỊNH CỦA CHỦ DỰ ÁN (solo — 2026-10-11, không cần ký)
 
 > Phần này do chủ dự án (làm solo) viết tay và là chuẩn cuối. Chạy lại
@@ -19,14 +24,14 @@ Chạy lại: `node scripts/reconcile-pilot-data.mjs --output=/tmp/opencode/reco
 | 3. Dòng DB lệch | **B**: giữ nguyên, ghi nhận là số liệu bổ sung ngoài workbook; không xoá | — |
 | 4. Tài chính/retention | **Defer**: không thêm cờ `reconciled`; số dashboard là giao dịch thực tế | — |
 | 5. Ngày duyệt advisory | **A**: giữ (ngày duyệt là sự kiện của app) | — |
-| 6. Nguồn chuẩn | **B**: DB/demo seed là chuẩn; `reference_sheets/` là tư liệu tham khảo | — |
+| 6. Nguồn chuẩn | ~~**B**: DB/demo seed là chuẩn~~ → **không còn demo seed**; DB vận hành là chuẩn, `reference_sheets/` là tư liệu tham khảo | — |
 | 7. Xung đột offline | **A**: chỉ admin + CEO | đã đúng, không code |
 | 8. Quyền ghi CEO | **A**: CEO chỉ xem + directive | đã đúng, không code |
 | 9. DATA_ADMIN/EDITOR/VIEWER | Giữ enum, **zero grants** (reserved, fail-closed); ghi rõ trong đặc tả | `PRODUCT_TECHNICAL_DOCUMENTATION.md` |
-| 10. Vendors/Workers/Teams | Giữ demo seed; dữ liệu thật nhập qua UI (đã có tạo/sửa/ẩn) | — |
+| 10. Vendors/Workers/Teams | ~~Giữ demo seed~~ → **không seed**; dữ liệu thật nhập qua UI (đã có tạo/sửa/ẩn) | — |
 | 11. Sửa/xoá danh mục | **C đã đạt**: PATCH + xoá mềm + restore + audit; thêm message 409 thân thiện | `MasterDataEdit.jsx`, `i18n/md.code_exists` |
 | 12. Trùng mã | **C**: partial unique `WHERE status='ACTIVE'` | `9999bi` (rank 62), test §5–6 |
-| 13. Lịch demo | Đã quyết 2026-09-30 | — |
+| 13. Lịch demo | ~~Đã quyết 2026-09-30~~ → không còn dự án demo; lịch do người dùng nhập | — |
 | 14. Revision submittal | **A**: chuỗi tuyến tính + 409 | đã đúng, không code |
 | 15. CEO schedule-links | Giữ nguyên (proposal-level, middleware hạ về `schedule/read` có comment) | `permission-middleware.js:257-261` |
 | 16. Ma trận 16/25 | **A**: ghi rõ phạm vi; tool đếm đã sửa cho trung thực (9 route không gate đều là login public) | `permissions.js` header, `list-unmatrixed-writes.mjs` |

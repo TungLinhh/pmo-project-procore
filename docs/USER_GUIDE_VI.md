@@ -24,7 +24,7 @@ cột bảng và khung giao diện; nội dung các trang vẫn tiếng Việt.
 ### 1.1 Bước thông thường
 
 1. Mở `http://<địa-chỉ-máy-chủ>:3000` → trang **Đăng nhập**.
-2. Ô `Email / Username` → gõ email, ví dụ `pm@hbg.com`.
+2. Ô `Email / Username` → gõ email của bạn.
 3. Ô `Mật khẩu` → gõ mật khẩu.
 4. → `ĐĂNG NHẬP`.
 
@@ -33,21 +33,18 @@ Sau khi đăng nhập thành công:
 - Tài khoản `site@hbg.com` → vào thẳng màn **Công trường** (`/field`).
 - Các vai trò khác → vào **Project Control Center** (`/hq`).
 
-ⓘ Bản demo (chạy bằng `npm run dev`) có sẵn 7 nút tài khoản, bấm vào để điền sẵn email
-+ mật khẩu. Bản production **không** có các nút này và các ô để trống.
+ⓘ Màn đăng nhập không điền sẵn tài khoản. Hệ thống chỉ tạo **một** tài khoản admin khi cài
+(`admin@hbg.com` / `admin123` nếu không đổi biến môi trường). Các tài khoản khác do admin
+tạo ở **Cài đặt → Người dùng** rồi gán vai trò và dự án.
 
-### 1.2 Tài khoản demo (mật khẩu chung: `admin123`)
+### 1.2 Tài khoản đầu tiên
 
-| Vai trò | Email | Dùng để làm gì |
+| Vai trò | Email mặc định | Dùng để làm gì |
 |---|---|---|
-| Quản trị | `admin@hbg.com` | Toàn quyền, cấu hình hệ thống |
-| CEO | `ceo@hbg.com` | Xem toàn bộ, ra chỉ thị, duyệt cấp cao |
-| PM | `pm@hbg.com` | Quản lý dự án được gán |
-| PMO | `pmo@hbg.com` | Vận hành, duyệt, kiểm soát |
-| Hiện trường | `site@hbg.com` | Cập nhật tiến độ, báo cáo ngày, ảnh |
-| Kỹ thuật | `technical@hbg.com` | Tiến độ, báo cáo ngày, hồ sơ bản vẽ |
-| Mua sắm | `procurement@hbg.com` | Vật tư, thầu phụ, nhà cung cấp |
-| Kế toán | `accounting@hbg.com` | Hợp đồng, hóa đơn, thanh toán |
+| Quản trị | `admin@hbg.com` | Toàn quyền, tạo người dùng, cấu hình hệ thống |
+
+ⓘ Đổi `ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD` trước khi chạy `npm run setup` nếu muốn tài
+khoản khác. Không có tài khoản mẫu `ceo@`, `pm@`, `site@`…
 
 ### 1.3 Khi hệ thống yêu cầu xác thực 2 bước (MFA)
 
@@ -1375,18 +1372,11 @@ Nay đã có, xem 18.3 và 18.4.
 trong DB. Trước đây bảng lấy 7 khoá đầu của dữ liệu thô nên `id` và `tenant_id` chiếm
 mất 2 chỗ, và cột quan trọng ở bảng nhiều cột bị đẩy ra ngoài.
 
-**Dữ liệu demo trong ba tab này là dữ liệu GIẢ**, do `init.js` tạo:
+**Ba tab này rỗng sau khi cài.** Không còn danh mục bịa do `init.js` tạo. Nhập nhà cung
+cấp, tổ đội và công nhân thật của đơn vị trước khi dùng cho báo cáo hay nghiệm thu.
 
-| Danh mục | Mã | Quy ước |
-|---|---|---|
-| `Vendors (NCC)` | `NCC-DEMO-01`…`05` | tên công ty bịa, MST `0000000001`…`05` |
-| `Teams` | `TỔ-TC-01`, `TỔ-TC-02`, `TỔ-KT-01`, `TỔ-AT-01` | trùng mã bộ phận `TC`/`KT`/`AT` đã có |
-| `Workers` | `NV-001`…`NV-008` | 8 công nhân, mỗi tổ có 1 đội trưởng |
-
-ⓘ MST để số `0` hết: mã số thuế thật gắn với một doanh nghiệp có thật, bịa số trùng
-thì nguy hiểm hơn bịa một số vô nghĩa.
-ⓘ Không dùng dữ liệu này làm căn cứ nghiệm thu nghiệp vụ. Xem
-`docs/DATA_DECISIONS_REQUIRED.md` mục 10.
+ⓘ Mã số thuế chỉ nhập khi có chứng từ thật. Xem `docs/DATA_DECISIONS_REQUIRED.md` mục 10
+(quyết định cũ đã hết hiệu lực vì seed demo bị xoá).
 
 ### 18.3 Ngày nghỉ
 
@@ -1475,7 +1465,7 @@ chưa chọn.
 
 Vai trò vào được: Quản trị, CEO, PM, PMO.
 
-### 21.0 Bản demo trên máy này chạy như một dịch vụ
+### 21.0 Hệ thống trên máy này chạy như một dịch vụ
 
 ⓘ Nếu mở `http://127.0.0.1:3000` mà không lên, đừng tự khởi động lại bằng tay — dịch vụ
 đã được cài sẵn và tự khởi động lại khi chết. Xem `deploy/single-machine/README.md`.
@@ -1497,7 +1487,7 @@ Phân biệt hai triệu chứng, vì chúng khác nhau và dễ nhầm:
 
 ⓘ `pmo-watchdog.timer` gọi `/api/ready` mỗi 30 giây. Phải canh `ready` chứ không phải
 `health`: `health` cố ý **không** chạm cơ sở dữ liệu, nên nó vẫn trả 200 khi Postgres đã
-chết — đúng tình huống đã xảy ra, demo hỏng im lặng gần 12 giờ.
+chết — đúng tình huống đã xảy ra, hệ thống hỏng im lặng gần 12 giờ.
 
 ### 21.1 Đo hiệu năng
 
@@ -1512,16 +1502,15 @@ Banner `Đủ điều kiện phát hành` / `Chưa đủ điều kiện phát h�
 `{n} đạt / {n} lỗi / {n} cảnh báo`.
 
 Bảng `Kiểm tra` · `Kết quả` · `Chi tiết` với 13 mục: biến môi trường, khoá mã hoá,
-mật khẩu demo, tài khoản SSO, tài khoản DB, cấu hình sao lưu, thư mục upload, và bắt
+mật khẩu mặc định, tài khoản SSO, tài khoản DB, cấu hình sao lưu, thư mục upload, và bắt
 buộc bật MFA.
 
 ⓘ Nếu vai trò của bạn không đủ quyền đọc, hiện `Không đọc được checklist: Forbidden`.
 
-ⓘ **Bản demo trên máy này: 8/13 mục đạt, 4 mục lỗi và 1 cảnh báo — và điều đó là cố ý.**
-Xem bảng "Sai lệch đã chấp nhận" trong `deploy/single-machine/README.md` để biết mục nào
-cần sửa thật và mục nào được mở có chủ đích (giữ mật khẩu `admin123` để trình diễn, và
-`UPLOADS_DIR` chưa tách được vì máy chỉ có một filesystem nên cần `sudo`). Đừng tưởng rằng
-checklist đỏ là hỏng: nó đang đúng báo trạng thái thật.
+ⓘ Trên máy dev này checklist có thể đỏ ở vài mục có chủ đích (giữ mật khẩu `admin123`,
+`UPLOADS_DIR` dùng chung filesystem). Đọc bảng "Sai lệch đã chấp nhận" trong
+`deploy/single-machine/README.md` trước khi sửa. Checklist đỏ là báo trạng thái thật, không
+phải lỗi hiển thị.
 
 ### 21.3 Tác vụ nền chạy tay
 
