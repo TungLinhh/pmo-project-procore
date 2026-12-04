@@ -82,254 +82,70 @@ console.log(`✓ Ensured ${requiredIndexes.length} unique indexes for upsert()`)
 await db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS offline_sync_queue_user_client_uq
   ON offline_sync_queue (user_id, client_id) WHERE status = 'PENDING'`);
 
-// Seed default tenant + project for demo
-const tenantExists = await db.prepare('SELECT id FROM tenants WHERE code = ?').getAsync('hbg');
-let tenantId;
-if (!tenantExists) {
-  const result = await db.prepare('INSERT INTO tenants (code, name) VALUES (?, ?)').runAsync('hbg', 'HBG Construction');
-  tenantId = Number(result.lastInsertRowid);
-  console.log(`✓ Created tenant 'hbg' (id=${tenantId})`);
-} else {
-  tenantId = tenantExists.id;
-  console.log(`✓ Tenant 'hbg' exists (id=${tenantId})`);
-}
-
-// Seed admin user
-const userExists = await db.prepare('SELECT id FROM users WHERE tenant_id = ? AND email = ?').getAsync(tenantId, 'admin@hbg.com');
-if (!userExists) {
-  await db.prepare('INSERT INTO users (tenant_id, email, name, role) VALUES (?, ?, ?, ?)').runAsync(tenantId, 'admin@hbg.com', 'Admin HBG', 'admin');
-  console.log('✓ Created admin user admin@hbg.com');
-}
-
-// Demo personas are seeded only outside production (or with an explicit test
-// hatch). Production operators must provision real credentials and MFA/SSO.
-const allowDemoAccounts = process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEV_PASSWORD === '1';
-if (allowDemoAccounts) {
-  const demoUsers = [
-    ['ceo@hbg.com', 'CEO HBG', 'pmo', true],
-    ['pm@hbg.com', 'PM HBG', 'pm', false],
-    ['pmo@hbg.com', 'PMO HBG', 'pmo', false],
-    ['site@hbg.com', 'Site HBG', 'site', false],
-    ['technical@hbg.com', 'Technical HBG', 'technical', false],
-    ['procurement@hbg.com', 'Procurement HBG', 'procurement', false],
-    ['accounting@hbg.com', 'Accounting HBG', 'accounting', false],
-  ];
-  for (const [email, name, role, isCeo] of demoUsers) {
-    const exists = await db.prepare('SELECT id FROM users WHERE tenant_id = ? AND email = ?').getAsync(tenantId, email);
-    if (!exists) {
-      await db.prepare('INSERT INTO users (tenant_id, email, name, role, is_ceo) VALUES (?, ?, ?, ?, ?)')
-        .runAsync(tenantId, email, name, role, isCeo);
-      console.log(`✓ Created demo user ${email}`);
-    }
-  }
-} else {
-  console.log('✓ Demo accounts skipped in production');
-}
-
-// Every login requires a bcrypt password_hash. Development seeds demo users
-// with the documented shared password. Production sets the first admin password
-// once, then removes ADMIN_INITIAL_PASSWORD from the runtime environment.
-const { default: bcrypt } = await import('bcryptjs');
-const unsetHashes = await db.prepare(
-  'SELECT id, email FROM users WHERE tenant_id = ? AND password_hash IS NULL ORDER BY id'
-).allAsync(tenantId);
-if (allowDemoAccounts) {
-  for (const u of unsetHashes) {
-    const hash = await bcrypt.hash('admin123', 10);
-    await db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').runAsync(hash, u.id);
-    console.log(`✓ Set dev password hash for ${u.email}`);
-  }
-} else {
-  const adminWithoutPassword = unsetHashes.find((user) => user.email === 'admin@hbg.com');
-  if (adminWithoutPassword) {
-    const initialPassword = String(process.env.ADMIN_INITIAL_PASSWORD || '');
-    if (initialPassword.length < 12) {
-      throw new Error('ADMIN_INITIAL_PASSWORD (>=12 characters) is required for the first production admin login');
-    }
-    const hash = await bcrypt.hash(initialPassword, 12);
-    await db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').runAsync(hash, adminWithoutPassword.id);
-    console.log('✓ Initial production admin password set');
-  }
-  const remaining = unsetHashes.filter((user) => user.email !== 'admin@hbg.com').length;
-  if (remaining) {
-    console.warn(`⚠ ${remaining} production user(s) have no password_hash; provision credentials before login`);
-  }
-}
-
-// Demo project data never enters a production database.
-if (allowDemoAccounts) {
-  const projects = [
-    { code: 'BTE-WP4-HBC', name_vi: 'Khu du lịch sinh thái Bãi Tràm', name_en: 'Bãi Tràm Estates', package: 'MEP', rev_prefix: 'BTE-HBG' },
-  ];
-  for (const p of projects) {
-    const exists = await db.prepare('SELECT id FROM projects WHERE tenant_id = ? AND code = ?').getAsync(tenantId, p.code);
-    if (!exists) {
-      await db.prepare('INSERT INTO projects (tenant_id, code, name_vi, name_en, package, rev_prefix) VALUES (?, ?, ?, ?, ?, ?)').runAsync(tenantId, p.code, p.name_vi, p.name_en, p.package, p.rev_prefix);
-      console.log(`✓ Created project ${p.code}`);
-    }
-  }
-
-  const bteProject = await db.prepare('SELECT id FROM projects WHERE tenant_id = ? AND code = ?').getAsync(tenantId, 'BTE-WP4-HBC');
-  if (bteProject) {
-    const zones = [
-      { code: 'BOH', name_en: 'Back of House' },
-      { code: 'BPV', name_en: 'Beach Pool Villa' },
-      { code: 'BPV-1BR', name_en: 'Beach Pool Villa 1BR' },
-      { code: 'BPV-2BR', name_en: 'Beach Pool Villa 2BR' },
-      { code: 'BSN', name_en: 'Business' },
-      { code: 'BUT', name_en: 'Butler' },
-      { code: 'BZONE', name_en: 'Zone B' },
-      { code: 'CLU', name_en: 'Cluster Villa' },
-      { code: 'GEN', name_en: 'General' },
-      { code: 'HPV', name_en: 'HPV' },
-      { code: 'HPV-1BR', name_en: 'HPV 1BR' },
-      { code: 'HPV-2BR', name_en: 'HPV 2BR' },
-      { code: 'INF', name_en: 'Infrastructure' },
-      { code: 'KID', name_en: 'Kid Club' },
-      { code: 'LOB-SPA', name_en: 'Lobby & Spa' },
-      { code: 'RES', name_en: 'Resort' },
-      { code: 'RES-3BR', name_en: 'Resort 3BR' },
-      { code: 'RES-4BR', name_en: 'Resort 4BR' },
-      { code: 'VNR', name_en: 'Vietnam Residences' },
-    ];
-    let added = 0;
-    for (const z of zones) {
-      const exists = await db.prepare('SELECT id FROM zones WHERE project_id = ? AND code = ?').getAsync(bteProject.id, z.code);
-      if (!exists) {
-        await db.prepare('INSERT INTO zones (project_id, code, name_en) VALUES (?, ?, ?)').runAsync(bteProject.id, z.code, z.name_en);
-        added++;
-      }
-    }
-    // Báo **số thật**, không phải `zones.length`: chạy lại trên DB đã có zone thì `added = 0`,
-    // mà in "Seeded 19 zones" là thông báo nói dối (loại lỗi tệ nhất: không hỏng, chỉ gây tin sai).
-    console.log(`✓ Zones BTE: ${added}/${zones.length} mới`);
-
-    // Demo tenant only: give each seeded persona explicit access to the demo
-    // project. Production and new projects still require explicit membership.
-    const demoEmails = ['pm@hbg.com', 'pmo@hbg.com', 'site@hbg.com', 'technical@hbg.com', 'procurement@hbg.com', 'accounting@hbg.com'];
-    for (const email of demoEmails) {
-      const member = await db.prepare('SELECT id FROM users WHERE tenant_id = ? AND email = ?').getAsync(tenantId, email);
-      if (member?.id) {
-        await db.prepare('INSERT INTO project_members (project_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING').runAsync(bteProject.id, member.id);
-      }
-    }
-    console.log('✓ Seeded explicit demo memberships for BTE project');
-  }
-} else {
-  console.log('✓ Demo project and zone data skipped in production');
-}
-
-// A fresh local demo has no provider rows yet. Seed the real OpenRouter
-// routes as names only; the key is still read from backend/.env at runtime.
-// Production skips this block and must provision providers explicitly.
-if (allowDemoAccounts) {
-  const aiCount = await db.prepare('SELECT COUNT(*) AS c FROM ai_provider_configs WHERE tenant_id = ?').getAsync(tenantId);
-  if (Number(aiCount?.c || 0) === 0) {
-    const demoRoutes = [
-      ['chat', 'nvidia/nemotron-3-ultra-550b-a55b:free', 0],
-      ['chat', 'nvidia/nemotron-3.5-lightning:free', 1],
-      ['embed', 'nvidia/nemotron-3-embed-1b:free', 1],
-    ];
-    for (const [purpose, model, priority] of demoRoutes) {
-      await db.prepare(
-        `INSERT INTO ai_provider_configs
-          (tenant_id, purpose, provider, model, api_key_env, priority, enabled)
-         VALUES (?, ?, 'openrouter', ?, 'OPENROUTER_API_KEY', ?, true)`,
-      ).runAsync(tenantId, purpose, model, priority);
-    }
-    console.log('✓ Seeded OpenRouter demo routes (Nemotron Ultra → Lightning)');
-  }
-}
-
-// Seed departments (Wave 2 approval chains). Idempotent; codes are stable
-// so approval_chains can reference them. Rename freely via master-data.
-const departments = [
-  { code: 'KT', name_vi: 'Kỹ thuật' },
-  { code: 'TC', name_vi: 'Thi công' },
-  { code: 'AT', name_vi: 'An toàn' },
-  { code: 'VP', name_vi: 'Văn phòng' },
-];
-for (const d of departments) {
-  const exists = await db.prepare('SELECT id FROM departments WHERE tenant_id = ? AND code = ?').getAsync(tenantId, d.code);
-  if (!exists) {
-    await db.prepare('INSERT INTO departments (tenant_id, code, name_vi) VALUES (?, ?, ?)').runAsync(tenantId, d.code, d.name_vi);
-    console.log(`✓ Created department ${d.code}`);
-  }
-}
-// Danh mục demo: Vendors / Teams / Workers.
-// `workers.team_id` trỏ tới `teams`, nên phải tạo tổ trước rồi mới tạo công nhân.
-// Thứ tự trong mảng là thứ tự chạy.
-const { VENDOR_SEED, TEAM_SEED, WORKER_SEED } = await import('./master-data-seed.js');
-// `fillBlanks` lấp các ô còn TRỐNG của bản ghi đã có, không ghi đè giá trị người
-// dùng sửa. Cần vì tương tác này đã xảy ra thật: lần chạy đầu chạy trước khi seed
-// có trường `tax_id`, nên 5 dòng NCC được chèn với `tax_id = NULL`; các lần chạy
-// sau thấy "đã tồn tại" nên bỏ qua, và MST vĩnh viễn trống.
+// ── Bootstrap: một tenant + một admin, KHÔNG dữ liệu mẫu ─────────────────────
+// Sản phẩm không ship dự án/lịch/bản vẽ/nhà thầu/công nhân mẫu. Sau bước này app
+// mở ra trạng thái rỗng và mời người dùng tạo dự án đầu tiên. Mọi dữ liệu nghiệp
+// vụ do nhân viên nhập qua UI/API.
 //
-// Không dùng cách xoá rồi chép lại: `vendors.id` được nhiều bảng khác tham chiếu.
-const fillBlanks = async (table, id, values) => {
-  const sets = [];
-  const params = [];
-  let n = 0;
-  for (const [col, val] of Object.entries(values)) {
-    if (val === null || val === undefined || val === '') continue;
-    // COALESCE trong chính câu UPDATE: chỉ ghi khi cột hiện đang NULL/rỗng.
-    // Dùng `$N` cho cả hai vì `db.prepare()` từ chối trộn `?` với `$N`.
-    n += 1;
-    sets.push(`${col} = COALESCE(NULLIF(${col}, ''), $${n})`);
-    params.push(val);
-  }
-  if (!sets.length) return;
-  params.push(id);
-  await db.prepare(`UPDATE ${table} SET ${sets.join(', ')} WHERE id = $${params.length}`).runAsync(...params);
-};
+// Cấu hình:
+//   TENANT_CODE / TENANT_NAME  — mặc định 'hbg' / 'Công ty Xây dựng'
+//   ADMIN_EMAIL / ADMIN_NAME   — mặc định 'admin@hbg.com' / 'Quản trị viên'
+//   ADMIN_INITIAL_PASSWORD     — bắt buộc khi NODE_ENV=production (>=12 ký tự)
+//   ALLOW_DEV_PASSWORD=1       — cho phép mật khẩu dev ngoài production
+//
+// Idempotent: chạy lại chỉ tạo phần còn thiếu; không ghi đè mật khẩu đã đổi.
+const tenantCode = String(process.env.TENANT_CODE || 'hbg').trim();
+const tenantName = String(process.env.TENANT_NAME || 'Công ty Xây dựng').trim();
+const adminEmail = String(process.env.ADMIN_EMAIL || 'admin@hbg.com').trim().toLowerCase();
+const adminName = String(process.env.ADMIN_NAME || 'Quản trị viên').trim();
 
-for (const v of VENDOR_SEED) {
-  const found = await db.prepare('SELECT id FROM vendors WHERE tenant_id = ? AND code = ?').getAsync(tenantId, v.code);
-  if (found) {
-    await fillBlanks('vendors', found.id, { tax_id: v.tax_id, category: v.category, contact: v.contact, name: v.name });
-    continue;
-  }
-  await db.prepare(
-    'INSERT INTO vendors (tenant_id, code, name, tax_id, category, contact, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
-  ).runAsync(tenantId, v.code, v.name, v.tax_id, v.category, v.contact, 'ACTIVE');
+const tenantRow = await db.prepare('SELECT id FROM tenants WHERE code = ?').getAsync(tenantCode);
+let tenantId;
+if (!tenantRow) {
+  const result = await db.prepare('INSERT INTO tenants (code, name) VALUES (?, ?)').runAsync(tenantCode, tenantName);
+  tenantId = Number(result.lastInsertRowid);
+  console.log(`✓ Tenant '${tenantCode}' created (id=${tenantId})`);
+} else {
+  tenantId = tenantRow.id;
+  console.log(`✓ Tenant '${tenantCode}' exists (id=${tenantId})`);
 }
-for (const t of TEAM_SEED) {
-  const found = await db.prepare('SELECT id FROM teams WHERE tenant_id = ? AND code = ?').getAsync(tenantId, t.code);
-  if (found) { await fillBlanks('teams', found.id, { name: t.name }); continue; }
-  await db.prepare('INSERT INTO teams (tenant_id, code, name, status) VALUES (?, ?, ?, ?)').runAsync(tenantId, t.code, t.name, 'ACTIVE');
-}
-// Đội trưởng: worker đầu tiên của mỗi tổ. `lead_worker_id` là khóa ngoại nên phải
-// tạo hết worker trước rồi mới trỏ ngược.
-for (const w of WORKER_SEED) {
-  const exists = await db.prepare('SELECT id FROM workers WHERE tenant_id = ? AND code = ?').getAsync(tenantId, w.code);
-  if (exists) continue;
-  const team = await db.prepare('SELECT id FROM teams WHERE tenant_id = ? AND code = ?').getAsync(tenantId, w.team);
-  await db.prepare(
-    'INSERT INTO workers (tenant_id, code, full_name, role, team_id, status) VALUES (?, ?, ?, ?, ?, ?)',
-  ).runAsync(tenantId, w.code, w.full_name, w.role, team?.id ?? null, 'ACTIVE');
-}
-for (const w of WORKER_SEED.filter((x) => x.team)) {
-  const team = await db.prepare('SELECT id FROM teams WHERE tenant_id = ? AND code = ?').getAsync(tenantId, w.team);
-  if (!team) continue;
-  const alreadyLeads = await db.prepare('SELECT 1 FROM teams WHERE id = ? AND lead_worker_id IS NOT NULL').getAsync(team.id);
-  if (alreadyLeads) continue;
-  const first = await db.prepare('SELECT id FROM workers WHERE tenant_id = ? AND team_id = ? ORDER BY id LIMIT 1').getAsync(tenantId, team.id);
-  if (first) await db.prepare('UPDATE teams SET lead_worker_id = ? WHERE id = ?').runAsync(first.id, team.id);
-}
-const masterCounts = await db.prepare(
-  `SELECT (SELECT count(*) FROM vendors WHERE tenant_id = $1) AS vendors,
-          (SELECT count(*) FROM teams WHERE tenant_id = $1) AS teams,
-          (SELECT count(*) FROM workers WHERE tenant_id = $1) AS workers`,
-).getAsync(tenantId);
-console.log(`✓ Master data: ${masterCounts.vendors} vendors · ${masterCounts.teams} teams · ${masterCounts.workers} workers`);
 
-// Explicit membership (Phase A, 2026-09-15): the old HBG-only backfill that made
-// every user a member of every project in their tenant is GONE. Existing
-// project_members rows are kept as seed data; new users/projects get membership
-// only via POST /api/projects/:id/members (admin/CEO/PM) or the auto-member on
-// project creation (wizard POST /api/projects). Least-privilege by default —
-// the pilot-tenant guard test proves a fresh user sees nothing until added.
-console.log('✓ Memberships are explicit (no auto backfill; existing rows kept)');
+const adminRow = await db.prepare('SELECT id FROM users WHERE tenant_id = ? AND email = ?').getAsync(tenantId, adminEmail);
+if (!adminRow) {
+  await db.prepare('INSERT INTO users (tenant_id, email, name, role, is_ceo) VALUES (?, ?, ?, ?, ?)')
+    .runAsync(tenantId, adminEmail, adminName, 'admin', false);
+  console.log(`✓ Admin '${adminEmail}' created`);
+}
+
+// Mật khẩu đầu tiên: production bắt buộc ADMIN_INITIAL_PASSWORD >= 12 ký tự.
+// Dev/test dùng 'admin123' để `npm run dev` và bộ e2e chạy được; đây là mật khẩu
+// của **một** tài khoản bootstrap, không phải persona dùng chung.
+const { default: bcrypt } = await import('bcryptjs');
+const adminUnset = await db.prepare(
+  'SELECT id FROM users WHERE tenant_id = ? AND email = ? AND password_hash IS NULL'
+).getAsync(tenantId, adminEmail);
+if (adminUnset) {
+  const isProd = process.env.NODE_ENV === 'production' && process.env.ALLOW_DEV_PASSWORD !== '1';
+  const initialPassword = String(process.env.ADMIN_INITIAL_PASSWORD || (isProd ? '' : 'admin123'));
+  if (isProd && initialPassword.length < 12) {
+    throw new Error('ADMIN_INITIAL_PASSWORD (>=12 characters) is required for the first production admin login');
+  }
+  const hash = await bcrypt.hash(initialPassword, isProd ? 12 : 10);
+  await db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').runAsync(hash, adminUnset.id);
+  console.log(isProd ? '✓ Initial production admin password set' : '✓ Dev admin password set');
+}
+
+const unsetOthers = await db.prepare(
+  'SELECT COUNT(*) AS c FROM users WHERE tenant_id = ? AND password_hash IS NULL AND email <> ?'
+).getAsync(tenantId, adminEmail);
+if (Number(unsetOthers?.c || 0) > 0) {
+  console.warn(`⚠ ${unsetOthers.c} user(s) have no password_hash; provision credentials before login`);
+}
+
+// Không seed dự án, zone, nhà thầu, tổ, công nhân, phòng ban hay route AI.
+// Người dùng tạo dự án đầu tiên qua UI/API; admin cấu hình phòng ban, nhà thầu và
+// nhà cung cấp sau khi đăng nhập. Không có dữ liệu mẫu nào được tạo.
+console.log('✓ No project/master data seeded (empty tenant ready for real input)');
 
 // One-time sequence resync: external imports with explicit ids can leave
 // `<table>_id_seq` **behind** `MAX(id)`. Chỉ vậy thì `setval(MAX(id))` là đúng.

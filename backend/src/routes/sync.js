@@ -104,11 +104,12 @@ router.post('/resolve', async (req, res) => {
   const conflictResolution = winner === 'CLIENT' ? 'CLIENT_NEWER' : 'SERVER_NEWER';
   try {
     if (winner === 'CLIENT') {
+      const { note } = validateSyncPayload(item.resource_type, item.resource_json);
       const applied = await withAudit(req, {
         action: 'SYNC_APPLY', resourceType: item.resource_type, resourceId: item.server_record_id,
         context: { queue_id, winner, comparison: comparison.winner },
         defer: true, // before/after come from the apply result, same tx
-        note: `Apply offline client payload (queue #${queue_id})`,
+        note: note || `Apply offline client payload (queue #${queue_id})`,
       }, async (client) => {
         const claim = (await client.query(
           `UPDATE offline_sync_queue

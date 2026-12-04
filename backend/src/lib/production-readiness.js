@@ -16,7 +16,7 @@ export const DEFAULT_UPLOADS_DIR = join(appRoot, 'uploads');
 // tree is NOT the problem — production compose mounts a volume at
 // /app/backend/uploads on purpose — so the test is whether the directory is a
 // mount point of its own. A same-filesystem directory means every upload, and
-// every byte e2e runs and demos leave behind, rides in the image and in any
+// every byte e2e runs leave behind, rides in the image and in any
 // snapshot taken of it.
 function uploadFacts(env = process.env) {
   const dir = env.UPLOADS_DIR || DEFAULT_UPLOADS_DIR;

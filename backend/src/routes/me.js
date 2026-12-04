@@ -42,7 +42,7 @@ router.get('/entitlements', async (req, res) => {
 });
 
 router.get('/permissions', (req, res) => {
-  res.json({ role: req.user.role, permissions: getPermissions(req.user.role) });
+  res.json({ role: req.user.role, permissions: getPermissions(req.user.is_ceo ? 'CEO' : req.user.role) });
 });
 
 router.get('/notification-prefs', async (req, res) => {
@@ -139,7 +139,12 @@ router.post('/mfa/setup', async (req, res) => {
   const db = getDb();
   const secret = newSecret();
   // mfa_secret ma hoa cot (task 10) — lo DB khong lo seed TOTP.
-  await db.prepare('UPDATE users SET mfa_secret = ?, mfa_enabled = false WHERE id = ?').runAsync(enc(secret), req.user.id);
+  // Replacing an enabled factor must go through /mfa/disable, which verifies
+  // the password. The conditional write also covers concurrent enable/setup.
+  const updated = await db.prepare(
+    'UPDATE users SET mfa_secret = ? WHERE id = ? AND mfa_enabled = false RETURNING id'
+  ).getAsync(enc(secret), req.user.id);
+  if (!updated) return res.status(409).json({ error: 'MFA đang bật. Tắt MFA bằng mật khẩu trước khi thiết lập lại.' });
   res.json({ secret, otpauth_url: otpauthUrl({ secret, email: req.user.email }) });
 });
 
@@ -157,7 +162,11 @@ router.post('/mfa/enable', async (req, res) => {
     fieldChanges: [{ field: 'mfa_enabled', from: false, to: true }],
     note: 'Bật MFA',
   }, async (client) => {
-    await client.query('UPDATE users SET mfa_enabled = true WHERE id = $1', [req.user.id]);
+    const enabled = await client.query(
+      'UPDATE users SET mfa_enabled = true WHERE id = $1 AND mfa_secret = $2 RETURNING id',
+      [req.user.id, u.mfa_secret],
+    );
+    if (enabled.rowCount !== 1) throw Object.assign(new Error('MFA đã được thiết lập lại. Xác thực mã của secret mới.'), { status: 409 });
     return { ok: true };
   });
   res.json({ ok: true, mfa_enabled: true });

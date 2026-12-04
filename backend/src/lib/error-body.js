@@ -10,7 +10,13 @@
 // forgetting) the rule.
 export function errorBody(err) {
   const status = err?.status || 500;
-  const details = /^AI_[A-Z_]+$/.test(err?.code || '') ? { code: err.code, ...(err.retryAfterMs ? { retry_after_ms: err.retryAfterMs } : {}) } : {};
+  // `code` do route tự đặt (OVER_RECEIPT, INSUFFICIENT_STOCK…) là hợp đồng API,
+  // không phải chi tiết Postgres — trả cả ở 4xx. Mã lỗi Postgres thuần số
+  // (23505…) vẫn bị bỏ vì đó là chi tiết nội bộ.
+  const appCode = status < 500 && /^[A-Z][A-Z0-9_]+$/.test(err?.code || '');
+  const details = /^AI_[A-Z_]+$/.test(err?.code || '') || appCode
+    ? { code: err.code, ...(err.retryAfterMs ? { retry_after_ms: err.retryAfterMs } : {}) }
+    : {};
   if (status < 500 || process.env.NODE_ENV !== 'production') {
     return { error: err?.message || 'Internal error', ...details };
   }

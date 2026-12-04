@@ -29,7 +29,14 @@ export function locateMaterialHeader(rows, maxScan = 40) {
     const descCol = texts.findIndex(t => /description|dien giai|ten vat tu|ten hang/.test(t));
     if (descCol < 0) continue;
     const band = [row];
-    for (let k = 1; k <= 2 && r + k < rows.length; k++) band.push(rows[r + k] || []);
+    for (let k = 1; k <= 2 && r + k < rows.length; k++) {
+      const candidate = rows[r + k] || [];
+      // A material reference containing a number is a parent data row, as in
+      // parse(). Its supplier/description can contain header words too.
+      const ref = toText(candidate[refCol]);
+      if (ref && /\d/.test(ref)) break;
+      band.push(candidate);
+    }
     const at = (rr, c) => N((band[rr] || [])[c]);
     const findCol = (re, fromCol = 0) => {
       for (let rr = 0; rr < band.length; rr++) {

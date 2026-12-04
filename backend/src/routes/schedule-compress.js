@@ -13,7 +13,7 @@ import { requireFeature } from '../lib/entitlements.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { lockProject, readScheduleRows, scheduleFingerprint, ensureCurrentBaseline, createBaselineVersion } from '../lib/baseline.js';
-import { computeCpm, compressSchedule, mapToCalendar, rowDurationDays, dateDiffDays, normalizeGaps, detectSummaryRows } from '../lib/cpm.js';
+import { computeCpm, compressSchedule, mapToCalendar, rowDurationDays, dateDiffDays, normalizeGaps, detectSummaryRows, workingDayBudget } from '../lib/cpm.js';
 import { errorBody } from '../lib/error-body.js';
 import { proposalFingerprint, requireFreshProposal } from '../lib/schedule-proposal.js';
 import { evaluateProposalAuthority } from '../lib/proposal-approval.js';
@@ -80,7 +80,9 @@ const addDays = (d, n) => {
   return t.toISOString().slice(0, 10);
 };
 // pg returns DATE columns as JS Date (or string via some paths) — normalize.
-const asDateStr = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+const asDateStr = (v) => v instanceof Date
+  ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`
+  : String(v).slice(0, 10);
 
 async function loadSchedule(projectId) {
   const db = getDb();
@@ -130,7 +132,7 @@ async function runCompression(db, tenantId, rows, links, targetEnd, policy) {
   if (dateDiffDays(anchor, targetEnd) == null) {
     throw Object.assign(new Error('target_end_date must be YYYY-MM-DD'), { status: 400 });
   }
-  const asStr = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+  const asStr = asDateStr;
   // Cửa sổ nạp ngày nghỉ **rộng** (`SEARCH_HORIZON_DAYS`), không phải tới `targetEnd`.
   // Vì phần tìm ngày đích khả thi sẽ thử nhiều mục tiêu, và mỗi lần thử cần đúng bộ ngày
   // nghỉ phủ tới mục tiêu đó. Nạp hẹp rồi thử rộng thì các vòng sau dùng thiếu ngày nghỉ
@@ -140,8 +142,8 @@ async function runCompression(db, tenantId, rows, links, targetEnd, policy) {
      WHERE (tenant_id IS NULL OR tenant_id = ?) AND holiday_date BETWEEN ? AND ?`
   ).allAsync(tenantId, anchor, addDays(anchor, SEARCH_HORIZON_DAYS)).catch(() => []);
   const holidayDates = new Set(hols.map((h) => asStr(h.d)));
-  // `gaps` chỉ gồm ngày nghỉ **trong cửa sổ tới mục tiêu** — `mapToCalendar` cần đúng
-  // phần đó, và mục tiêu khác thì phần lấy khác. Nên nó được tính bên trong `calc`.
+  // Keep the whole known calendar when mapping a schedule, including tails
+  // beyond the requested date. The budget itself only counts up to that date.
   const names = new Map(rows.map((r) => [r.id, r.name_vi]));
   const suspends = normalizeGaps(policy.suspensions || []);
 
@@ -150,13 +152,13 @@ async function runCompression(db, tenantId, rows, links, targetEnd, policy) {
    * tìm ngày đích khả thi bằng cách thử nhiều mục tiêu là rẻ.
    */
   const calc = (tEnd) => {
-    const tDays = dateDiffDays(anchor, tEnd);
-    const c = compressSchedule(items, liveLinks, tDays, policy);
-    const f = computeCpm(items.map((i) => ({ id: i.id, duration_days: c.durations[i.id] ?? i.duration_days })), liveLinks);
     const g = normalizeGaps([
       ...suspends,
-      ...[...hols].map((h) => ({ from: asStr(h.d), to: asStr(h.d) })).filter((x) => x.from <= tEnd),
+      ...hols.map((h) => ({ from: asStr(h.d), to: asStr(h.d) })),
     ]);
+    const tDays = workingDayBudget(anchor, tEnd, g);
+    const c = compressSchedule(items, liveLinks, tDays, policy);
+    const f = computeCpm(items.map((i) => ({ id: i.id, duration_days: c.durations[i.id] ?? i.duration_days })), liveLinks);
     const calendar = mapToCalendar(live, c.durations, f.es, anchor, todayStr(), g);
     // Excluded rows pass through untouched (never moved, never shortened).
     for (const r of rows) {

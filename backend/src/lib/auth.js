@@ -7,6 +7,7 @@
 import jwt from 'jsonwebtoken';
 import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import { getDb } from '../db/index.js';
+import { tx } from './tx.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-change-me';
 if (!process.env.JWT_SECRET) {
@@ -29,16 +30,23 @@ export function issueAccess(user) {
   );
 }
 
-export async function createRefreshToken(userId, familyId = null) {
+export async function createRefreshToken(userId, familyId = null, client = null) {
   const db = getDb();
   const raw = randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + REFRESH_TTL_MS);
   // A rotated token inherits its chain's family so a later replay can revoke
   // the whole chain. A login starts a new family.
   const family = familyId || randomUUID();
-  await db.prepare(
-    'INSERT INTO auth_refresh_tokens (user_id, token_hash, family_id, expires_at) VALUES (?, ?, ?, ?)'
-  ).runAsync(userId, sha256(raw), family, expiresAt.toISOString().slice(0, 19).replace('T', ' '));
+  const values = [userId, sha256(raw), family, expiresAt.toISOString().slice(0, 19).replace('T', ' ')];
+  if (client) {
+    await client.query(
+      'INSERT INTO auth_refresh_tokens (user_id, token_hash, family_id, expires_at) VALUES ($1, $2, $3, $4)', values,
+    );
+  } else {
+    await db.prepare(
+      'INSERT INTO auth_refresh_tokens (user_id, token_hash, family_id, expires_at) VALUES (?, ?, ?, ?)'
+    ).runAsync(...values);
+  }
   return raw;
 }
 
@@ -48,29 +56,33 @@ const REFRESH_REUSE_GRACE_MS = Math.max(0, Number(process.env.REFRESH_REUSE_GRAC
 
 // Single-use rotation: consumes `raw`, returns { user, refresh } or null.
 export async function rotateRefresh(raw) {
-  if (!raw) return null;
-  const db = getDb();
-  // Claim the refresh row atomically. Two concurrent requests can both pass a
-  // prior SELECT, but only one can win this conditional UPDATE.
-  const claim = await db.prepare(
-    `UPDATE auth_refresh_tokens
-     SET revoked_at = now()
-     WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > now()
-     RETURNING id, user_id, family_id`
-  ).getAsync(sha256(raw));
-  if (!claim) {
-    await detectRefreshReuse(raw);
-    return null;
-  }
-  const user = await db.prepare(
-    'SELECT id, email, name, role, is_ceo, tenant_id, token_version FROM users WHERE id = ?'
-  ).getAsync(claim.user_id);
-  if (!user) return null;
-  const refresh = await createRefreshToken(user.id, claim.family_id);
-  return {
-    user: { id: user.id, email: user.email, name: user.name, role: user.role, is_ceo: !!user.is_ceo, tenant_id: user.tenant_id, token_version: user.token_version ?? 0 },
-    refresh,
-  };
+  if (typeof raw !== 'string' || !raw) return null;
+  const hash = sha256(raw);
+  const rotated = await tx(async (client) => {
+    const candidate = (await client.query(
+      'SELECT user_id FROM auth_refresh_tokens WHERE token_hash = $1', [hash],
+    )).rows[0];
+    if (!candidate) return null;
+    // Account first, token second, matching logout-all/password changes. Keep
+    // consumption and replacement under this lock so revocation cannot miss
+    // an in-flight replacement token.
+    const user = (await client.query(
+      `SELECT id, email, name, role, is_ceo, tenant_id, token_version,
+              must_change_password, mfa_enabled, locale FROM users WHERE id = $1 FOR UPDATE`,
+      [candidate.user_id],
+    )).rows[0];
+    if (!user) return null;
+    const claim = (await client.query(
+      `UPDATE auth_refresh_tokens SET revoked_at = now()
+       WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now()
+       RETURNING family_id`, [hash],
+    )).rows[0];
+    if (!claim) return null;
+    const refresh = await createRefreshToken(user.id, claim.family_id, client);
+    return { user: { ...user, is_ceo: !!user.is_ceo, token_version: user.token_version ?? 0 }, refresh };
+  });
+  if (!rotated) await detectRefreshReuse(raw);
+  return rotated;
 }
 
 // Reuse detection: a token that was already consumed is either a race (within
@@ -84,24 +96,24 @@ async function detectRefreshReuse(raw) {
   if (!row || !row.revoked_at) return null;
   const ageMs = Date.now() - new Date(row.revoked_at).getTime();
   if (ageMs < REFRESH_REUSE_GRACE_MS) return null;   // benign race
-  const revoked = await db.prepare(
-    `UPDATE auth_refresh_tokens SET revoked_at = now()
-     WHERE user_id = ? AND family_id = ? AND revoked_at IS NULL`
-  ).runAsync(row.user_id, row.family_id);
-  const user = await db.prepare('SELECT tenant_id, name, email FROM users WHERE id = ?').getAsync(row.user_id);
-  if (user) {
+  return tx(async (client) => {
+    const user = (await client.query('SELECT tenant_id, name, email FROM users WHERE id = $1 FOR UPDATE', [row.user_id])).rows[0];
+    if (!user) return null;
+    const revoked = await client.query(
+      `UPDATE auth_refresh_tokens SET revoked_at = now()
+       WHERE user_id = $1 AND family_id = $2 AND revoked_at IS NULL`, [row.user_id, row.family_id],
+    );
     // token_version invalidates outstanding access tokens for this user.
-    await db.prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ?').runAsync(row.user_id);
-    await db.prepare(
+    await client.query('UPDATE users SET token_version = token_version + 1 WHERE id = $1', [row.user_id]);
+    await client.query(
       `INSERT INTO audit_log (tenant_id, user_id, user_name, action, resource_type, resource_id, context, actor_role, note)
-       VALUES (?, ?, ?, 'REFRESH_TOKEN_REUSE', 'user', ?, ?::jsonb, 'system', ?)`
-    ).runAsync(
+       VALUES ($1, $2, $3, 'REFRESH_TOKEN_REUSE', 'user', $4, $5::jsonb, 'system', $6)`, [
       user.tenant_id, row.user_id, user.name, row.user_id,
-      JSON.stringify({ family_id: row.family_id, revoked_sessions: revoked.changes ?? 0, age_ms: Math.round(ageMs) }),
+      JSON.stringify({ family_id: row.family_id, revoked_sessions: revoked.rowCount, age_ms: Math.round(ageMs) }),
       'Refresh token tái sử dụng sau khi đã xoay — đã thu hồi toàn bộ phiên của tài khoản',
-    ).catch(() => {});
-  }
-  return { userId: row.user_id, familyId: row.family_id, revokedSessions: revoked.changes ?? 0 };
+    ]);
+    return { userId: row.user_id, familyId: row.family_id, revokedSessions: revoked.rowCount };
+  });
 }
 
 export async function revokeRefresh(raw) {
@@ -124,9 +136,10 @@ export async function revokeAccess(jti, expSec) {
 
 // Logout everywhere: bumps version (all access tokens die) + revokes refresh rows.
 export async function revokeAllSessions(userId) {
-  const db = getDb();
-  await db.prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ?').runAsync(userId);
-  await db.prepare('UPDATE auth_refresh_tokens SET revoked_at = now() WHERE user_id = ? AND revoked_at IS NULL').runAsync(userId);
+  await tx(async (client) => {
+    await client.query('UPDATE users SET token_version = token_version + 1 WHERE id = $1', [userId]);
+    await client.query('UPDATE auth_refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+  });
 }
 
 // The session lookup shared by access tokens and stream tickets: fresh row,

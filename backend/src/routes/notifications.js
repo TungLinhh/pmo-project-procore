@@ -15,13 +15,13 @@ router.get('/', async (req, res) => {
   const db = getDb();
   const { unread_only } = req.query;
   // `?limit=-1` trước đây thành `LIMIT -1` ⇒ Postgres trả 500.
-  const { limit: lim } = readPage(req.query, { defaultLimit: 50, maxLimit: 200 });
+  const { limit: lim, offset } = readPage(req.query, { defaultLimit: 50, maxLimit: 200 });
   const where = ['user_id = ?'];
   const params = [req.user.id];
   if (unread_only === '1') where.push("read_at IS NULL");
-  params.push(lim);
+  params.push(lim, offset);
   res.json(await db.prepare(
-    `SELECT * FROM notifications WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT ?`
+    `SELECT * FROM notifications WHERE ${where.join(' AND ')} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
   ).allAsync(...params));
 });
 

@@ -2,7 +2,7 @@
 //
 // Vì sao phải ở server: các route trước đây cắt cứng `LIMIT 200` / `100` và trả
 // về một mảng, nên **người dùng không có cách nào biết còn dữ liệu phía sau**.
-// Dự án BTE-WP4-HBC có đúng 200 bản vẽ — tức đang nằm ngay trên ngưỡng, thêm một
+// Một dự án từng có đúng 200 bản vẽ — tức đang nằm ngay trên ngưỡng, thêm một
 // bản nữa là dòng mới biến mất mà màn hình vẫn trông bình thường. Cắt ở trình
 // duyệt không sửa được điều đó: chỉ server mới biết tổng số hàng thật.
 //

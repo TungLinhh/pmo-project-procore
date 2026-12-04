@@ -1,4 +1,4 @@
-// Ingestion: RFA Log (file: HBG-MCR-MM-01.xlsx, etc.)
+// Ingestion: RFA Log (workbook nhật ký trình duyệt của dự án).
 // PG-only. Mô hình A wizard: parse() returns rows, commit() inserts them.
 import { getDb } from '../../db/index.js';
 import { recordFailure } from './failures.js';

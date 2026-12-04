@@ -250,7 +250,7 @@ export function detectSummaryRows(rows) {
 export function normalizeGaps(gaps) {
   if (!Array.isArray(gaps)) return [];
   const out = [];
-  for (const g of gaps.slice(0, 10)) {
+  for (const g of gaps) {
     if (!g || typeof g.from !== 'string' || typeof g.to !== 'string') continue;
     const f = g.from.slice(0, 10), t = g.to.slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(t) || f > t) continue;
@@ -262,6 +262,18 @@ export function normalizeGaps(gaps) {
 export function isSuspended(dateStr, gaps) {
   const d = dateStr.slice(0, 10);
   return gaps.some((g) => d >= g.from && d <= g.to);
+}
+
+// Inverse of addWorkingDays for the inclusive calendar used by mapToCalendar.
+// Count overlapping closures once, including an anchor that must snap forward.
+export function workingDayBudget(start, end, gaps = []) {
+  const days = dateDiffDays(start, end);
+  if (days == null || days < 0) return days;
+  let available = days;
+  for (let date = start; date <= end; date = shiftDate(date, 1)) {
+    if (isSuspended(date, gaps)) available--;
+  }
+  return available;
 }
 
 // Add n working (non-suspended) days to a date. n=0 snaps FORWARD out of a gap.

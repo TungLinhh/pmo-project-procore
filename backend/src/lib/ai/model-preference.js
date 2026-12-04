@@ -1,8 +1,13 @@
-// User-approved free candidates. Catalog/pricing validation remains mandatory at call time.
-export const PREFERRED_FREE_MODELS=Object.freeze(['thinkingmachines/inkling-small:free','inclusionai/ling-3.0-flash-sante:free','dots-studio/dots-3-note-preview:free','liquid/lfm-2.5-2.6b:free']);
-export function preferFreeModels(rows,models=PREFERRED_FREE_MODELS){
- const route=rows.find(row=>row.provider==='openrouter');
- if(!route)return rows;
- const preferred=models.filter(id=>id.endsWith(':free')).map(model=>({...route,model}));
- return [...preferred,...rows.filter(row=>row.provider!=='openrouter'||!models.includes(row.model))];
+// Explicit operator policy. Never synthesize another model from a configured key.
+export const CHAT_MODEL = 'nvidia/nemotron-3.5-lightning:free';
+export const EMBED_MODEL = 'nvidia/nemotron-3-embed-1b:free';
+export const PREFERRED_FREE_MODELS = Object.freeze([CHAT_MODEL]);
+export function allowedModel(purpose) {
+  return purpose === 'chat' ? CHAT_MODEL : purpose === 'embed' ? EMBED_MODEL : null;
+}
+export function isAllowedRoute(route) {
+  return route.provider === 'openrouter' && route.model === allowedModel(route.purpose);
+}
+export function preferFreeModels(rows) {
+  return rows.filter(row => row.provider === 'mock' || row.provider === 'openrouter' && row.model === CHAT_MODEL);
 }

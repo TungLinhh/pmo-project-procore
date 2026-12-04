@@ -11,7 +11,7 @@
 //   AUDIT_RETENTION_DAYS     0    audit_log — 0 means KEEP (off by default,
 //                                  deleting an audit trail is a policy call)
 //   RETENTION_MIN_ROWS   10000   never prune a table smaller than this, so a
-//                                demo/UAT database keeps its evidence
+//                                test/UAT database keeps its evidence
 import { getDb } from '../db/index.js';
 
 const days = (name, fallback) => {
@@ -86,7 +86,7 @@ export async function runRetention() {
     const counted = await db.prepare(`SELECT count(*)::int AS n FROM ${target.table}`).getAsync();
     const total = counted?.n ?? 0;
     if (total < floor) {
-      results.push({ table: target.table, deleted: 0, total, skipped: `dưới ngưỡng ${floor} dòng (giữ nguyên cho demo/UAT)` });
+      results.push({ table: target.table, deleted: 0, total, skipped: `dưới ngưỡng ${floor} dòng (giữ nguyên cho dữ liệu thử nghiệm/UAT)` });
       continue;
     }
     // One statement: DELETE inside a CTE so the count and the delete cannot

@@ -134,6 +134,10 @@ let _pgPool = null;
 let _ownerPool = null;
 
 function makePool(url) {
+  if(process.env.TEST_NONCE) {
+    const target=new URL(url);
+    if(['5432','5433'].includes(target.port) || target.pathname==='/pmo' || !['localhost','127.0.0.1','[::1]'].includes(target.hostname))throw new Error('Test DB connection refused: private loopback database required');
+  }
   const pool = new Pool({
     connectionString: url,
     max: Number(process.env.PG_POOL_MAX) || 10,

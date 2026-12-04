@@ -25,18 +25,12 @@ async function findLoginUser(db, email, tenant) {
      WHERE u.email = ? ORDER BY u.tenant_id`
   ).allAsync(email);
   if (!rows.length) return { user: null };
-  if (rows.length === 1) return { user: rows[0] };
   if (tenant !== undefined && tenant !== null && tenant !== '') {
-    const hit = rows.find((u) => String(u.tenant_id) === String(tenant));
-    if (hit) return { user: hit };
-    const codes = await db.prepare(
-      `SELECT id FROM tenants WHERE code = ?`
-    ).getAsync(String(tenant)).catch(() => null);
-    if (codes) {
-      const byTenant = rows.find((u) => Number(u.tenant_id) === Number(codes.id));
-      if (byTenant) return { user: byTenant };
-    }
+    const hit = rows.find((u) => String(u.tenant_id) === String(tenant))
+      || rows.find((u) => u.tenant_code === String(tenant));
+    return { user: hit || null };
   }
+  if (rows.length === 1) return { user: rows[0] };
   return {
     user: null,
     ambiguous: true,
@@ -56,7 +50,7 @@ async function passwordOk(db, user, password) {
     console.warn(`[auth] blocked dev-password login for ${user.email} (production)`);
     await db.prepare(
       `INSERT INTO audit_log (tenant_id, user_id, user_name, action, resource_type, context, actor_role, note)
-       VALUES (?, ?, ?, 'LOGIN_BLOCKED', 'user', ?, ?, 'Mật khẩu demo bị chặn ở production')`
+       VALUES (?, ?, ?, 'LOGIN_BLOCKED', 'user', ?, ?, 'Mật khẩu mặc định bị chặn ở production')`
     ).runAsync(user.tenant_id, user.id, user.name, JSON.stringify({ email: user.email }), user.role)
       // A lost auth audit row is invisible afterwards; surface it instead of swallowing.
       .catch((e) => console.error('[auth] LOGIN_BLOCKED audit failed', e.message));
@@ -85,7 +79,7 @@ router.post('/login', loginLimiter, async (req, res) => {
   }
   const user = found.user;
   if (!user) return res.status(401).json({ error: 'Sai email hoặc mật khẩu' });
-  // Phase 2: real password check (demo users share hashed 'admin123', set by init.js).
+  // Phase 2: real password check (bootstrap admin gets a hashed password from env).
   const okPass = await passwordOk(db, user, password);
   if (!okPass) {
     // Failed attempt is auditable (same tx not needed — login has no session yet).

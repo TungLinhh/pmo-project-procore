@@ -1,4 +1,4 @@
-import {preferFreeModels} from './model-preference.js';
+import { allowedModel } from './model-preference.js';
 // AI provider abstraction (v0.7.0 §1): switchable chat/embed routing per tenant.
 // Keys live ONLY in env; the DB stores the env var NAME (ai_provider_configs).
 // Zero new npm deps — native fetch against the three REST APIs.
@@ -68,7 +68,7 @@ const adapters = {
         { Authorization: `Bearer ${key}` },
         { model, max_tokens: maxTokens, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }, timeoutMs, signal);
       const text = j.choices?.[0]?.message?.content || '';
-      return { text, generationId: j.id || null, actualCost: j.usage?.cost ?? null, inTokens: j.usage?.prompt_tokens ?? estTokens(system + user), outTokens: j.usage?.completion_tokens ?? estTokens(text) };
+      return { text, finishReason: j.choices?.[0]?.finish_reason, generationId: j.id || null, actualCost: j.usage?.cost ?? null, inTokens: j.usage?.prompt_tokens ?? estTokens(system + user), outTokens: j.usage?.completion_tokens ?? estTokens(text) };
     },
     async embed({ key, model, texts, timeoutMs = 15000, signal }) {
       const j = await postJson('https://api.openai.com/v1/embeddings',
@@ -82,7 +82,7 @@ const adapters = {
         { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
         { model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }, timeoutMs, signal);
       const text = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-      return { text, inTokens: j.usage?.input_tokens ?? estTokens(system + user), outTokens: j.usage?.output_tokens ?? estTokens(text) };
+      return { text, finishReason: j.stop_reason, inTokens: j.usage?.input_tokens ?? estTokens(system + user), outTokens: j.usage?.output_tokens ?? estTokens(text) };
     },
     async embed() { throw Object.assign(new Error('anthropic has no embeddings API — route embed purpose to openai/google'), { status: 500 }); },
   },
@@ -91,7 +91,7 @@ const adapters = {
       const j = await postJson(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {},
         { system_instruction: { parts: [{ text: system }] }, contents: [{ parts: [{ text: user }] }], generationConfig: { maxOutputTokens: maxTokens } }, timeoutMs, signal);
       const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
-      return { text, inTokens: j.usageMetadata?.promptTokenCount ?? estTokens(system + user), outTokens: j.usageMetadata?.candidatesTokenCount ?? estTokens(text) };
+      return { text, finishReason: j.candidates?.[0]?.finishReason, inTokens: j.usageMetadata?.promptTokenCount ?? estTokens(system + user), outTokens: j.usageMetadata?.candidatesTokenCount ?? estTokens(text) };
     },
     async embed({ key, model, texts, timeoutMs = 15000, signal }) {
       const vectors = [];
@@ -126,7 +126,7 @@ const adapters = {
         timeoutMs || timeoutFor(model), signal);
       const msg = j.choices?.[0]?.message || {};
       const text = msg.content || '';
-      return { text, generationId: j.id || null, actualCost: j.usage?.cost ?? null, inTokens: j.usage?.prompt_tokens ?? estTokens(system + user), outTokens: j.usage?.completion_tokens ?? estTokens(text) };
+      return { text, finishReason: j.choices?.[0]?.finish_reason, generationId: j.id || null, actualCost: j.usage?.cost ?? null, inTokens: j.usage?.prompt_tokens ?? estTokens(system + user), outTokens: j.usage?.completion_tokens ?? estTokens(text) };
     },
     async embed({ key, model, texts, timeoutMs = 15000, signal }) {
       const j = await postJson('https://openrouter.ai/api/v1/embeddings',
@@ -186,8 +186,9 @@ export async function resolveAdapters(tenantId, purpose) {
   const db = getDb();
   const rows = await db.prepare(
     `SELECT provider, model, api_key_env FROM ai_provider_configs
-     WHERE tenant_id = ? AND purpose = ? AND enabled ORDER BY priority, id`
-  ).allAsync(tenantId, purpose);
+     WHERE tenant_id = ? AND purpose = ? AND enabled
+       AND provider = 'openrouter' AND model = ? ORDER BY priority, id`
+  ).allAsync(tenantId, purpose, allowedModel(purpose));
   if (!rows.length) {
     throw Object.assign(new Error(`no ${purpose} provider configured for this tenant (see /hq/ai-config)`), { status: 503 });
   }
@@ -203,21 +204,7 @@ export async function resolveAdapters(tenantId, purpose) {
   if (!resolved.length) {
     throw Object.assign(new Error(`AI key missing: set ${rows[0].api_key_env} in env (tenant routes ${purpose} → ${rows[0].provider}/${rows[0].model})`), { status: 503 });
   }
-  // A tenant may keep one provider key while routing a second model as a
-  // transient fallback. It is opt-in so an unconfigured deployment never
-  // silently changes model or spend policy.
-  if (purpose === 'chat' && process.env.AI_CHAT_FALLBACK_MODEL) {
-    const primary = resolved[0];
-    const fallbackProvider = process.env.AI_CHAT_FALLBACK_PROVIDER || primary.provider;
-    const fallbackKeyEnv = process.env.AI_CHAT_FALLBACK_API_KEY_ENV;
-    const fallbackAdapter = adapters[fallbackProvider];
-    const fallbackKey = fallbackKeyEnv ? (allowedKeys.has(fallbackKeyEnv) ? process.env[fallbackKeyEnv] : null)
-      : (fallbackProvider === primary.provider ? primary.key : null);
-    if (fallbackAdapter && fallbackKey && !resolved.some((row) => row.provider === fallbackProvider && row.model === process.env.AI_CHAT_FALLBACK_MODEL)) {
-      resolved.push({ provider: fallbackProvider, model: process.env.AI_CHAT_FALLBACK_MODEL, key: fallbackKey, adapter: fallbackAdapter });
-    }
-  }
-  return purpose==='chat' ? preferFreeModels(resolved) : resolved;
+  return resolved;
 }
 
 export async function resolveAdapter(tenantId, purpose) {

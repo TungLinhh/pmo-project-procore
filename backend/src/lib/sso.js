@@ -1,4 +1,4 @@
-// SSO OIDC generic qua IdP ngoai (SRS 6: bo mat khau demo dung chung, chuyen
+// SSO OIDC generic qua IdP ngoai (SRS 6: bo mat khau mac dinh dung chung, chuyen
 // sang dang nhap ca nhan SSO/email cong ty + MFA truoc production).
 // Zero-dep: discovery (.well-known) + PKCE S256 + code exchange + userinfo
 // qua fetch. Khong verify id_token signature — lay email tu userinfo endpoint

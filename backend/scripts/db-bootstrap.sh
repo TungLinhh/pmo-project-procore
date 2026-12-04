@@ -97,7 +97,6 @@ fi
 echo
 echo "✅ Sẵn sàng. Tiếp theo:"
 echo "   npm install"
-echo "   node backend/src/db/init.js"
-echo "   node scripts/load-demo-seed.mjs        # nạp dữ liệu dự án demo"
+echo "   node backend/src/db/init.js           # migrate + tạo tenant/admin (không dữ liệu mẫu)"
 echo
 echo "   Kết nối: postgresql://$DB_USER@$DB_HOST:$DB_PORT/$DB_NAME"

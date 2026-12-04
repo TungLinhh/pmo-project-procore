@@ -9,7 +9,7 @@ import { requireFeature } from '../lib/entitlements.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { CHAT_PROVIDERS } from '../lib/ai/providers.js';
-import { PREFERRED_FREE_MODELS } from '../lib/ai/model-preference.js';
+import { PREFERRED_FREE_MODELS, isAllowedRoute, allowedModel } from '../lib/ai/model-preference.js';
 import { credentialStatus } from '../lib/ai/credentials.js';
 import { enc,encConfigured } from '../lib/crypto.js';
 import { errorBody } from '../lib/error-body.js';
@@ -71,17 +71,9 @@ router.get('/config', ...ADMIN_ONLY, async (req, res) => {
   ).allAsync(req.user.tenant_id);
   const cap = await db.prepare('SELECT ai_monthly_cap_usd FROM tenants WHERE id = ?').getAsync(req.user.tenant_id);
   const presented = await present(rows,req.user.tenant_id);
-  // T42: thứ tự hiệu lực + tuyến cũ riêng. Seed demo cũ còn nvidia enabled —
-  // chúng KHÔNG còn trong thứ tự miễn phí hiệu lực nên liệt kê riêng làm lịch
-  // sử (giữ hàng để tra cứu, không xóa model retrieval còn dùng).
-  const effectiveOrder = freeOnly() ? [...PREFERRED_FREE_MODELS] : rows
-    .filter((r) => r.purpose === 'chat' && r.enabled !== false)
-    .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.id - b.id)
-    .map((r) => r.model);
-  const legacyRoutes = freeOnly()
-    ? presented.filter((r) => r.enabled && !PREFERRED_FREE_MODELS.includes(r.model))
-      .map((r) => ({ ...r, legacy_reason: 'superseded by effective free order' }))
-    : [];
+  const effectiveOrder = rows.filter(r => r.purpose === 'chat' && r.enabled && isAllowedRoute(r)).map(r => r.model);
+  const legacyRoutes = presented.filter(r => !isAllowedRoute(r))
+    .map(r => ({ ...r, legacy_reason: 'excluded by Nemotron-only policy' }));
   res.json({ free_only: freeOnly(), preferred_free_models: freeOnly() ? PREFERRED_FREE_MODELS : [], effective_order: effectiveOrder, legacy_routes: legacyRoutes, configs: presented, monthly_cap_usd: Number(cap?.ai_monthly_cap_usd ?? 20), mock: process.env.AI_MOCK === '1' && process.env.NODE_ENV !== 'production' });
 });
 
@@ -96,6 +88,7 @@ router.put('/config', ...ADMIN_ONLY, async (req, res) => {
     if (!c || !['chat', 'embed'].includes(c.purpose)) return res.status(400).json({ error: 'purpose must be chat|embed' });
     if (!VALID_PROVIDERS.includes(c.provider)) return res.status(400).json({ error: `provider must be ${VALID_PROVIDERS.join('|')}` });
     if (!c.model || typeof c.model !== 'string' || c.model.length > 200) return res.status(400).json({ error: 'model required' });
+    if (c.enabled !== false && !isAllowedRoute(c)) return res.status(400).json({ error: `Only ${allowedModel(c.purpose)} is allowed for ${c.purpose}`, code: 'AI_MODEL_NOT_ALLOWED' });
     if (c.purpose === 'embed' && c.provider === 'anthropic') {
       return res.status(400).json({ error: 'anthropic has no embeddings API — route embed to openai/google' });
     }
@@ -191,9 +184,9 @@ router.get('/models', ...ADMIN_ONLY, async (req, res) => {
   const purpose = req.query.purpose || 'chat';
   if (!['chat', 'embed'].includes(purpose)) return res.status(400).json({ error: 'purpose must be chat|embed' });
   const rows = await modelCatalog(purpose);
-  res.json({ free_only: freeOnly(), models: rows.filter(m => !freeOnly() ||
-    (m.id.endsWith(':free') && m.pricing && Object.hasOwn(m.pricing, 'prompt') &&
-    Object.values(m.pricing).every(p => Number.isFinite(Number(p)) && Number(p) === 0)))
+  res.json({ free_only: freeOnly(), models: rows.filter(m => m.id === allowedModel(purpose) &&
+    m.pricing && Object.hasOwn(m.pricing, 'prompt') &&
+    Object.values(m.pricing).every(p => Number.isFinite(Number(p)) && Number(p) === 0))
     .map(m => ({ id: m.id, name: m.name, context_length: m.context_length, supported_parameters: m.supported_parameters || [] })) });
 });
 router.get('/index-status', ...ADMIN_ONLY, async (req, res) => {

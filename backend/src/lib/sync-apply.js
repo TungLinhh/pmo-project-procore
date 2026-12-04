@@ -32,6 +32,10 @@ export function validateSyncPayload(resource_type, payload) {
     throw { status: 422, message: `resource_type '${resource_type}' is not enqueueable (allowlist: ${Object.keys(SYNC_APPLIERS).join(', ')})` };
   }
   const body = payload && typeof payload === 'object' ? payload : {};
+  const note = resource_type === 'construction_schedule_item' ? body.note : undefined;
+  if (note !== undefined && (typeof note !== 'string' || note.length > 2000)) {
+    throw { status: 422, message: 'note must be a string ≤ 2000 chars' };
+  }
   const patch = {};
   for (const [field, validate] of Object.entries(spec.fields)) {
     if (!(field in body)) continue;
@@ -42,7 +46,7 @@ export function validateSyncPayload(resource_type, payload) {
   if (!Object.keys(patch).length) {
     throw { status: 400, message: `payload has no appliable fields (allowed: ${Object.keys(spec.fields).join(', ')})` };
   }
-  return { patch };
+  return { patch, note };
 }
 
 // Apply item.resource_json onto item.server_record_id inside the caller's tx.
@@ -56,16 +60,7 @@ export async function applyClientPayload(client, checkAccess, item) {
     throw { status: 422, message: 'CLIENT winner needs server_record_id (nothing to apply onto)' };
   }
   const payload = item.resource_json && typeof item.resource_json === 'object' ? item.resource_json : {};
-  const patch = {};
-  for (const [field, validate] of Object.entries(spec.fields)) {
-    if (!(field in payload)) continue;
-    const err = validate(payload[field]);
-    if (err) throw { status: 422, message: err };
-    patch[field] = payload[field];
-  }
-  if (!Object.keys(patch).length) {
-    throw { status: 400, message: `resource_json has no appliable fields (allowed: ${Object.keys(spec.fields).join(', ')})` };
-  }
+  const { patch } = validateSyncPayload(item.resource_type, payload);
   const cur = await client.query(`SELECT * FROM ${spec.table} WHERE id = $1`, [item.server_record_id]);
   const before = cur.rows[0];
   if (!before) throw { status: 404, message: 'Server record not found' };

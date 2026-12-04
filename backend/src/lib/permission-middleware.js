@@ -11,7 +11,6 @@ const ROUTE_MODULE_MAP = [
   { method:'GET', pattern:/^\/api\/projects\/\d+\/(metrics|data-quality|manual-norms)$/, module:'schedule', action:'read' },
   // The catalog is read-only and applies tenant/project membership checks in
   // data-catalog.js. Keep the matrix gate explicit for each data domain.
-  { method:'GET', pattern:/^\/api\/data-catalog$/, module:'master_data', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/(projects|schedule|data-quality)$/, module:'schedule', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/work-items$/, module:'work_item', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/shop-drawings$/, module:'shop', action:'read' },
@@ -121,6 +120,56 @@ const ROUTE_MODULE_MAP = [
   { method: 'PATCH', pattern: /^\/api\/shop-drawings\/\d+/, module: 'shop', action: 'write' },
   { method: 'POST', pattern: /^\/api\/shop-drawings\/\d+\/as-built/, module: 'shop', action: 'write' },
   { method: 'POST', pattern: /^\/api\/shop-drawings\/\d+\/(transition|approve-level)/, module: 'shop', action: 'approve' },
+  // Submittals v2 — tài liệu (bản vẽ shop, vật tư, biện pháp, RFI, mẫu, as-built).
+  // `transition` là người trình tự chuyển trạng thái nên gate `write`; duyệt thật
+  // nằm ở `reviews` nên gate `approve`.
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/submittals(\/|$)/, module: 'shop', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/submittals$/, module: 'shop', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/submittals\/\d+(\/|$)/, module: 'shop', action: 'read' },
+  { method: 'PATCH', pattern: /^\/api\/submittals\/\d+$/, module: 'shop', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/submittals\/\d+\/revisions$/, module: 'shop', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/submittals\/\d+\/(transition|transmittals)$/, module: 'shop', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/submittals\/\d+\/reviews$/, module: 'shop', action: 'approve' },
+  // Thi công v2 — BOQ, hoạt động, khối lượng đã VERIFIED.
+  // Duyệt khối lượng dùng `daily_report.approve`: PM/PMO/CEO có, người nhập
+  // (SITE/TECHNICAL) không có. Route `verify` còn chặn tự duyệt bản ghi mình nộp.
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/construction\/boq-items$/, module: 'work_item', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/construction\/boq-items$/, module: 'work_item', action: 'write' },
+  { method: 'PATCH', pattern: /^\/api\/boq-items\/\d+$/, module: 'work_item', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/construction\/activities$/, module: 'schedule', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/construction\/activities$/, module: 'schedule', action: 'write' },
+  { method: 'PATCH', pattern: /^\/api\/activities\/\d+$/, module: 'schedule', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/construction\/progress-summary$/, module: 'schedule', action: 'read' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/construction\/progress-entries$/, module: 'daily_report', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/construction\/progress-entries$/, module: 'daily_report', action: 'write' },
+  { method: 'PATCH', pattern: /^\/api\/progress-entries\/\d+$/, module: 'daily_report', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/progress-entries\/\d+\/submit$/, module: 'daily_report', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/progress-entries\/\d+\/(verify|reject|void)$/, module: 'daily_report', action: 'approve' },
+  // Mua hàng & kho v2 — MR → PO → GRN → tồn kho.
+  // Kho là master data; MR/PO/GRN dùng module `material`; duyệt MR và phát hành
+  // PO là `approve` (cam kết chi), nhận hàng cũng `approve` vì ghi tồn kho.
+  // Đọc kho dùng module `material` để SITE (không có master_data) vẫn xem được
+  // tồn kho; tạo/sửa kho vẫn là master_data (PMO/PROCUREMENT).
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/procurement\/warehouses$/, module: 'material', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/procurement\/warehouses$/, module: 'master_data', action: 'write' },
+  { method: 'PATCH', pattern: /^\/api\/warehouses\/\d+$/, module: 'master_data', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/procurement\/material-requests$/, module: 'material', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/procurement\/material-requests$/, module: 'material', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/material-requests\/\d+$/, module: 'material', action: 'read' },
+  { method: 'PATCH', pattern: /^\/api\/material-requests\/\d+$/, module: 'material', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/material-requests\/\d+\/(submit|order|close|cancel)$/, module: 'material', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/material-requests\/\d+\/(approve|reject)$/, module: 'material', action: 'approve' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/procurement\/purchase-orders$/, module: 'material', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/procurement\/purchase-orders$/, module: 'material', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/purchase-orders\/\d+$/, module: 'material', action: 'read' },
+  { method: 'PATCH', pattern: /^\/api\/purchase-orders\/\d+$/, module: 'material', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/purchase-orders\/\d+\/(issue|cancel)$/, module: 'material', action: 'approve' },
+  { method: 'POST', pattern: /^\/api\/purchase-orders\/\d+\/goods-receipts$/, module: 'material', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/procurement\/goods-receipts$/, module: 'material', action: 'read' },
+  { method: 'GET', pattern: /^\/api\/goods-receipts\/\d+$/, module: 'material', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/goods-receipts\/\d+\/(post|void)$/, module: 'material', action: 'approve' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/procurement\/(stock|inventory-transactions|summary)$/, module: 'material', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/procurement\/inventory-transactions$/, module: 'material', action: 'write' },
   // P3 materials + submittals (submit/approve/reject are writes, not matrix-approve)
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/materials/, module: 'material', action: 'read' },
   // T33-correction: list/summary trực tiếp ở /api/materials (cùng module read
@@ -162,6 +211,12 @@ const ROUTE_MODULE_MAP = [
   { method: 'POST', pattern: /^\/api\/projects\/\d+\/daily-reports/, module: 'daily_report', action: 'write' },
   { method: 'GET', pattern: /^\/api\/daily-reports\//, module: 'daily_report', action: 'read' },
   { method: 'POST', pattern: /^\/api\/daily-reports\/\d+\/(manpower|photos)/, module: 'daily_report', action: 'write' },
+  // Nhập liệu hiện trường: sửa đầu báo cáo + các dòng con là quyền ghi; trình
+  // báo cáo cũng là ghi; duyệt/từ chối/huỷ là quyền duyệt (PM/PMO/CEO).
+  { method: 'PATCH', pattern: /^\/api\/daily-reports\/\d+$/, module: 'daily_report', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/daily-reports\/\d+\/submit$/, module: 'daily_report', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/daily-reports\/\d+\/(approve|reject|void)$/, module: 'daily_report', action: 'approve' },
+  { method: 'POST|PATCH|DELETE', pattern: /^\/api\/daily-reports\/\d+\/(work-items|materials|safety|infos|recommendations|manpower)(?:\/|$)/, module: 'daily_report', action: 'write' },
   { method: 'GET', pattern: /^\/api\/manpower\/rollup/, module: 'daily_report', action: 'read' },
   // Issues + directives
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/issues/, module: 'issue', action: 'read' },
@@ -170,6 +225,23 @@ const ROUTE_MODULE_MAP = [
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/qa-inspections/, module: 'issue', action: 'read' },
   { method: 'POST', pattern: /^\/api\/projects\/\d+\/qa-inspections/, module: 'issue', action: 'write' },
   { method: 'PATCH', pattern: /^\/api\/qa-inspections\//, module: 'issue', action: 'write' },
+  // QA/QC & AT/VS v2: checklist, NCR, sự cố. Cùng module `issue` như nghiệm thu.
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/quality\/summary$/, module: 'issue', action: 'read' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/quality\/qa-inspections\/\d+\/items$/, module: 'issue', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/quality\/qa-inspections\/\d+\/items$/, module: 'issue', action: 'write' },
+  { method: 'PATCH|DELETE', pattern: /^\/api\/qa-inspection-items\/\d+$/, module: 'issue', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/quality\/ncrs$/, module: 'issue', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/quality\/ncrs$/, module: 'issue', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/ncrs\/\d+$/, module: 'issue', action: 'read' },
+  { method: 'PATCH', pattern: /^\/api\/ncrs\/\d+$/, module: 'issue', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/ncrs\/\d+\/(transition|actions)$/, module: 'issue', action: 'write' },
+  { method: 'PATCH', pattern: /^\/api\/ncr-actions\/\d+$/, module: 'issue', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/quality\/hse-incidents$/, module: 'issue', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/quality\/hse-incidents$/, module: 'issue', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/hse-incidents\/\d+$/, module: 'issue', action: 'read' },
+  { method: 'PATCH', pattern: /^\/api\/hse-incidents\/\d+$/, module: 'issue', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/hse-incidents\/\d+\/(transition|actions)$/, module: 'issue', action: 'write' },
+  { method: 'PATCH', pattern: /^\/api\/hse-actions\/\d+$/, module: 'issue', action: 'write' },
   { method: 'GET', pattern: /^\/api\/issues/, module: 'issue', action: 'read' },
   { method: 'POST', pattern: /^\/api\/issues/, module: 'issue', action: 'write' },
   { method: 'GET', pattern: /^\/api\/directives/, module: 'directive', action: 'read' },
@@ -186,7 +258,7 @@ const ROUTE_MODULE_MAP = [
   { method: 'GET', pattern: /^\/api\/jobs\//, module: 'approval', action: 'read' },
   { method: 'POST', pattern: /^\/api\/jobs\//, module: 'approval', action: 'write' },
   { method: 'GET', pattern: /^\/api\/master-data\//, module: 'master_data', action: 'read' },
-  { method: 'POST|PATCH', pattern: /^\/api\/master-data\//, module: 'master_data', action: 'write' },
+  { method: 'POST|PATCH|DELETE', pattern: /^\/api\/master-data\//, module: 'master_data', action: 'write' },
   { method: 'GET', pattern: /^\/api\/business-process\//, module: 'master_data', action: 'read' },
   { method: 'GET', pattern: /^\/api\/kpi/, module: 'kpi', action: 'read' },
   { method: 'POST|PUT', pattern: /^\/api\/kpi/, module: 'kpi', action: 'write' },
@@ -224,6 +296,9 @@ export async function permissionMiddleware(req, res, next) {
 
   // Skip GET /api/projects (list) - everyone can see
   if (req.method === 'GET' && fullPath === '/api/projects') return next();
+  // The catalog summary applies tenant/project access and each dataset's matrix
+  // gate itself. A master-data gate here denied the whole hub to field users.
+  if (req.method === 'GET' && fullPath === '/api/data-catalog') return next();
 
   if (!req.session || !req.session.user_id) return next();  // requireAuth should have caught
 

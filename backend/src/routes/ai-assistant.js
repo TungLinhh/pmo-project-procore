@@ -66,6 +66,7 @@ router.post('/ask', qaLimiter, async (req,res)=>{
    bundle.project=selected;
    const activityIds=new Set(req.body.activity_id!=null?[activityId]:bundle.activities.filter(a=>a.scope.department_id===departmentId).map(a=>a.scope.activity_id));
    bundle.narrative_records=bundle.narrative_records.filter(n=>activityIds.has(n.activity_id));
+   bundle.workflow_records=bundle.workflow_records.filter(n=>activityIds.has(n.activity_id));
   }
   const answer=req.aiRateLimited&&req.body.model_off!==true?await composeMetricAnswer({bundle,intent:routeMetricIntent(question),question:question.trim(),locale:locale==='en'?'en':'vi',narratives:bundle.narrative_records,generate:async()=>{throw Object.assign(Error('AI request rate limited'),{status:429,code:'AI_REQUEST_RATE_LIMITED'});}}):await answerMetricQuestion({bundle,user:req.user,question:question.trim(),locale:locale==='en'?'en':'vi',signal,requestId:req.requestId,modelOff:req.body.model_off===true});
   if(isRateLimited(answer.fallback_reason)&&!signal.aborted)Object.assign(answer,await enqueueAnswer({user:req.user,projectId,modules:visibleModules,bundle,request:{question:question.trim(),locale:locale==='en'?'en':'vi',since:bundle.since,...(req.body.activity_id!=null?{activity_id:Number(req.body.activity_id)}:{}),...(req.body.department_id!=null?{department_id:Number(req.body.department_id)}:{})}}));

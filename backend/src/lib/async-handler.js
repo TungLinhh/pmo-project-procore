@@ -10,17 +10,25 @@ import express from 'express';
 
 export const ah = (fn) => {
   if (typeof fn !== 'function') return fn;
+  // A router dispatches internally and does not return its handlers' promises.
+  // Wrap its registered stack while preserving the router itself for nesting.
+  if (Array.isArray(fn.stack)) {
+    wrapRouterStack(fn);
+    return fn;
+  }
   // Skip Express error handlers (arity 4) — never wrap those.
-  if (fn.length === 4) return fn;
-  return function asyncWrapper(req, res, next) {
+  if (fn.length === 4 || fn[WRAPPED]) return fn;
+  const wrapped = function asyncWrapper(req, res, next) {
     try {
       const out = fn(req, res, next);
-      if (out && typeof out.catch === 'function') out.catch(next);
+      if (out && typeof out.catch === 'function') return out.catch(next);
       return out;
     } catch (e) {
       next(e);
     }
   };
+  wrapped[WRAPPED] = true;
+  return wrapped;
 };
 
 const PATCHED = Symbol.for('pmo.asyncSafetyNet');
@@ -37,7 +45,8 @@ export function installAsyncSafetyNet() {
       const orig = target[m];
       if (typeof orig !== 'function' || orig.__pmoOriginal) continue;
       const wrapped = function patched(...args) {
-        return orig.apply(this, args.map((a) => (typeof a === 'function' ? ah(a) : a)));
+        const protect = (a) => Array.isArray(a) ? a.map(protect) : typeof a === 'function' ? ah(a) : a;
+        return orig.apply(this, args.map(protect));
       };
       // Preserve original for tests/debug.
       wrapped.__pmoOriginal = orig;
@@ -92,13 +101,6 @@ export function wrapRouterStack(router) {
       n++;
     }
   }
-  return n;
-}
-
-export function wrapAllRouters(routers) {
-  let n = 0;
-  for (const r of routers) n += wrapRouterStack(r);
-  console.log(`[async-net] wrapped ${n} route-layer handlers`);
   return n;
 }
 

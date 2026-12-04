@@ -30,7 +30,7 @@ router.use((req, res, next) => {
 // là lãng phí. `X-Total-Count` để bên gọi biết còn bao nhiêu.
 router.get('/projects/:id/work-items', async (req, res) => {
   const db = getDb();
-  const { limit } = readPage(req.query, { defaultLimit: null, maxLimit: 2000 });
+  const { limit, offset } = readPage(req.query, { defaultLimit: null, maxLimit: 2000 });
   const rows = await db.prepare(
     `SELECT wi.*, w.code AS wbs_code, w.name_vi AS wbs_name,
             csi.id AS schedule_item_id
@@ -38,11 +38,10 @@ router.get('/projects/:id/work-items', async (req, res) => {
      LEFT JOIN wbs w ON w.id = wi.wbs_id
      LEFT JOIN construction_schedule_items csi ON csi.work_item_id = wi.id
      WHERE wi.project_id = ?
-     ORDER BY wi.code, wi.id${limit === null ? '' : ' LIMIT ?'}`,
-  ).allAsync(...(limit === null ? [req.params.id] : [req.params.id, limit]));
-  withTotal(res, limit === null ? rows.length : Number(await db.prepare(
-    'SELECT count(*) AS c FROM work_items WHERE project_id = ?'
-  ).getAsync(req.params.id))?.c || rows.length);
+     ORDER BY wi.code, wi.id LIMIT ? OFFSET ?`,
+  ).allAsync(req.params.id, limit, offset);
+  const total = await db.prepare('SELECT count(*)::int AS n FROM work_items WHERE project_id = ?').getAsync(req.params.id);
+  withTotal(res, total.n);
   res.json(rows);
 });
 

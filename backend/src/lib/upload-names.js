@@ -8,7 +8,7 @@
 // That is not cosmetic here: doc-type detection is driven entirely by the
 // filename ("shop" → shop_drawing, "TĐ" → construction_schedule, "báo cáo" →
 // daily_report). Every Vietnamese-named workbook — which is to say all of the
-// real demo sheets — classified as `unknown` and was rejected.
+// real-world sheets — classified as `unknown` and was rejected.
 //
 // multer 1.4.5 hardcodes `Busboy({ headers, limits, preservePath })` and
 // exposes no `defParamCharset`, so this cannot be configured away. Recover the

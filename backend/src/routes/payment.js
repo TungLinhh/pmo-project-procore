@@ -59,10 +59,10 @@ router.post('/projects/:id/contracts', async (req, res) => {
 // Contracts of one project for the Payment workspace.
 router.get('/projects/:id/contracts', async (req, res) => {
   const db = getDb();
-  const { limit } = readPage(req.query, { defaultLimit: 500, maxLimit: 1000 });
+  const { limit, offset } = readPage(req.query, { defaultLimit: 500, maxLimit: 1000 });
   res.json(await db.prepare(
-    'SELECT * FROM contracts WHERE project_id = ? ORDER BY signed_date DESC NULLS LAST, id DESC LIMIT ?'
-  ).allAsync(req.params.id, limit));
+    'SELECT * FROM contracts WHERE project_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?'
+  ).allAsync(req.params.id, limit, offset));
 });
 
 // Step 2: Create invoice in contract
@@ -183,11 +183,12 @@ router.get('/contracts/:id/invoices', async (req, res) => {
 // All invoices of a project in ONE query (Payment tab bulk load — replaces N+1 fan-out).
 router.get('/projects/:id/invoices', async (req, res) => {
   const db = getDb();
-  const params = [req.params.id, readPage(req.query, { defaultLimit: 500, maxLimit: 1000 }).limit];
+  const { limit, offset } = readPage(req.query, { defaultLimit: 500, maxLimit: 1000 });
+  const params = [req.params.id, limit, offset];
   res.json(await db.prepare(
     `SELECT i.*, c.contract_no FROM invoices i
      JOIN contracts c ON c.id = i.contract_id
-     WHERE c.project_id = $1 ORDER BY i.invoice_date ASC LIMIT $2`
+     WHERE c.project_id = $1 ORDER BY i.invoice_date ASC, i.id ASC LIMIT $2 OFFSET $3`
   ).allAsync(...params));
 });
 
@@ -308,10 +309,10 @@ router.get('/projects/:id/payment-requests/summary', async (req, res) => {
 // screen can show cumulative paid and retention amounts without N+1 requests.
 router.get('/projects/:id/payments', async (req, res) => {
   const db = getDb();
-  const { limit } = readPage(req.query, { defaultLimit: 1000, maxLimit: 2000 });
+  const { limit, offset } = readPage(req.query, { defaultLimit: 1000, maxLimit: 2000 });
   res.json(await db.prepare(
-    'SELECT * FROM payments WHERE project_id = ? ORDER BY paid_at DESC NULLS LAST, id DESC LIMIT ?'
-  ).allAsync(req.params.id, limit));
+    'SELECT * FROM payments WHERE project_id = ? ORDER BY id DESC LIMIT ? OFFSET ?'
+  ).allAsync(req.params.id, limit, offset));
 });
 
 // ---- AR (phải thu từ CĐT): Mid=read, Enterprise=full. Small gets 403. ----

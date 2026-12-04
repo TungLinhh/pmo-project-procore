@@ -59,6 +59,9 @@ export async function runChat(candidates, { system, user, maxTokens = 800, signa
           maxTokens: Math.min(4096, maxTokens * (retry + 1)),
           timeoutMs: Math.min(timeoutFor(candidate.model), index < candidates.length - 1 ? Math.floor(preferFallbackOverRetry ? remaining*0.7 : remaining / (4 - attempts)) : remaining), signal,
         });
+        if (['length', 'max_tokens', 'MAX_TOKENS'].includes(result.finishReason)) {
+          throw aiError('Model output reached its token limit', 502, 'AI_OUTPUT_TRUNCATED');
+        }
         if (typeof result.text !== 'string' || !result.text.trim()) {
           throw aiError('Model returned an empty completion', 502, 'AI_EMPTY_COMPLETION', { retryable: true });
         }

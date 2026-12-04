@@ -16,25 +16,12 @@ import cors from 'cors';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDb, closeDb } from './db/index.js';
-import { installAsyncSafetyNet, wrapAllRouters } from './lib/async-handler.js';
+import { installAsyncSafetyNet, wrapRouterStack } from './lib/async-handler.js';
 import { errorBody } from './lib/error-body.js';
 
 // P0-2 safety net FIRST: patches Router.METHOD/use so any bare async handler
 // rejection flows to the Express error handler instead of hanging.
 installAsyncSafetyNet();
-// Retroactive half of the net (P3): route modules above already registered
-// with the unpatched prototype (import hoisting) — wrap their stacks in place.
-wrapAllRouters([
-  authRouter, meRouter, privacyRouter, ssoRouter, projectsRouter, issuesRouter, auditRouter, kpiRouter,
-  kpiTargetsRouter, shopRouter, materialSubmittalsRouter, paymentRouter,
-  notificationsRouter, directivesRouter, materialsRouter, dailyRouter,
-  syncRouter, dashboardRouter, masterDataRouter, businessProcessRouter,
-  uploadRouter, batchRouter, classifyRouter, otdRouter, jobsRouter,
-  approvalChainsRouter, adminRouter, scheduleLinksRouter,
-  scheduleCompressRouter, holidaysRouter, aiRouter, aiAssistantRouter,
-  bimRouter, exportRouter, erpRouter, streamRouter, pillarScenariosRouter, qaRouter, workItemsRouter,
-  plannerApprovalQueueRouter,
-]);
 import { registerWizardRoutes } from './routes/wizard.js';
 
 import authRouter from './routes/auth.js';
@@ -48,6 +35,15 @@ import kpiRouter from './routes/kpi.js';
 import kpiTargetsRouter from './routes/kpi-targets.js';
 import shopRouter from './routes/shop.js';
 import materialSubmittalsRouter from './routes/material-submittals.js';
+import submittalsRouter, { projectSubmittalsRouter } from './routes/submittals.js';
+import { projectConstructionRouter, boqRouter, activityRouter, progressEntryRouter } from './routes/progress.js';
+import {
+  projectProcurementRouter,
+  mrRouter as materialRequestProcurementRouter,
+  poRouter as purchaseOrderProcurementRouter,
+  grnRouter as goodsReceiptProcurementRouter,
+  warehouseRouter as procurementWarehouseRouter,
+} from './routes/procurement.js';
 import paymentRouter from './routes/payment.js';
 import notificationsRouter from './routes/notifications.js';
 import directivesRouter from './routes/directives.js';
@@ -88,6 +84,7 @@ import exportRouter from './routes/export.js';
 import erpRouter from './routes/erp.js';
 import streamRouter from './routes/stream.js';
 import qaRouter from './routes/qa.js';
+import { projectQualityRouter, qualityRouter } from './routes/quality.js';
 import { evaluateProductionEnv } from './lib/production-readiness.js';
 
 if (process.env.NODE_ENV === 'production' && process.env.PRODUCTION_ENFORCE_READINESS === '1') {
@@ -150,9 +147,6 @@ app.use((req, res, next) => {
 //   /api/ready   readiness — the DB answers and the pool is not exhausted.
 // The old single endpoint returned a hardcoded `ok`, so a dead database still
 // looked healthy and nothing restarted or paged anyone.
-const demoMode=process.env.DEMO_MODE==='1';
-if(demoMode&&!/^pmo_guided(?:_|$)/.test(process.env.DATABASE_URL?new URL(process.env.DATABASE_URL).pathname.slice(1):process.env.DB_NAME||''))throw Error('DEMO_MODE requires a dedicated pmo_guided_* database');
-app.get('/api/demo-info',(_req,res)=>res.json({is_demo:demoMode,label:demoMode?'DEMO/SYNTHETIC':null}));
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
@@ -212,11 +206,23 @@ app.use('/api/auth', authRouter);
 app.use('/api/me', privacyRouter);                        // PDPL self-service (task 10, truoc meRouter)
 app.use('/api/me', meRouter);
 app.use('/api/projects/:id/kpi-targets', kpiRouter);          // /api/projects/:id/kpi-targets (GET list, POST, GET history)
+app.use('/api/projects/:id/construction', projectConstructionRouter); // thi công v2 (BOQ/hoạt động/khối lượng đã duyệt)
+app.use('/api/boq-items', boqRouter);
+app.use('/api/activities', activityRouter);
+app.use('/api/progress-entries', progressEntryRouter);
 app.use('/api', workItemsRouter);                              // canonical WBS/work-item links
+app.use('/api/projects/:id/procurement', projectProcurementRouter); // mua hàng & kho v2 (MR→PO→GRN→tồn)
+app.use('/api/material-requests', materialRequestProcurementRouter);
+app.use('/api/purchase-orders', purchaseOrderProcurementRouter);
+app.use('/api/goods-receipts', goodsReceiptProcurementRouter);
+app.use('/api/warehouses', procurementWarehouseRouter);
+app.use('/api/projects/:id/quality', projectQualityRouter); // checklist + NCR + AT/VS
 app.use('/api/projects', projectsRouter);                      // includes /:id/issues POST etc.
 app.use('/api/kpi-targets', kpiTargetsRouter);                // PUT /api/kpi-targets/:id
 app.use('/api/issues', issuesRouter);
 app.use('/api/audit', auditRouter);
+app.use('/api/projects/:id/submittals', projectSubmittalsRouter); // submittals v2 (project-scoped)
+app.use('/api/submittals', submittalsRouter);                      // submittals v2 (resource-scoped)
 app.use('/api/shop-drawings', shopRouter);
 app.use('/api/material-submittals', materialSubmittalsRouter);
 app.use('/api', paymentRouter);                                // /api/projects/:id/contracts (POST), /api/contracts/:id/invoices, /api/invoices/:id/payment-requests, /api/payment-requests/:id
@@ -278,6 +284,7 @@ app.use('/api/upload', uploadRouter);
 app.use('/api/uploads', classifyRouter); // GET /api/uploads/review (+alias POST /classify)
 app.use('/api/uploads', uploadRouter);                         // GET list
 
+app.use('/api', qualityRouter);                             // NCR / sự cố / checklist theo id
 // P0-2: unknown /api/* must be JSON 404, never the SPA HTML (the old
 // app.get('*') fallback swallowed missing API routes and SSE errors).
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
@@ -302,9 +309,12 @@ app.use((err, req, res, next) => {
 });
 
 // ============ Serve frontend (Vite build) ============
-app.use(express.static((process.env.DEMO_MODE==='1'&&process.env.DEMO_FRONTEND_DIST?path.resolve(process.env.DEMO_FRONTEND_DIST):path.join(__dirname, '../../frontend/dist'))));
+const frontendDist = process.env.FRONTEND_DIST_DIR
+  ? path.resolve(process.env.FRONTEND_DIST_DIR)
+  : path.join(__dirname, '../../frontend/dist');
+app.use(express.static(frontendDist));
 app.get('*', (req, res) => {
-  res.sendFile((process.env.DEMO_MODE==='1'&&process.env.DEMO_FRONTEND_DIST?path.resolve(process.env.DEMO_FRONTEND_DIST,'index.html'):path.join(__dirname, '../../frontend/dist/index.html')));
+  res.sendFile(path.join(frontendDist, 'index.html'));
 });
 
 // Final safety: any error escaping past static/fallback still becomes JSON.
@@ -314,6 +324,9 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json(errorBody(err));
 });
 
+// Traverse the mounted application rather than maintaining a list that can
+// omit newly added routers. Static imports registered before the patch above.
+wrapRouterStack(app._router);
 const server = app.listen(PORT, () => {
   startAnswerJobWorker();
   console.log(`🚀 PMO Backend running on http://localhost:${PORT}`);
