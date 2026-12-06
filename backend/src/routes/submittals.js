@@ -327,6 +327,10 @@ router.post('/:id/reviews', async (req, res) => {
         [s.id, s.current_revision_no],
       )).rows[0];
       if (!rev) throw Object.assign(new Error('Chưa có bản sửa để review'), { status: 422 });
+      const existing = (await client.query(
+        'SELECT id FROM submittal_reviews WHERE revision_id = $1 AND level = $2', [rev.id, level],
+      )).rows[0];
+      if (existing) throw Object.assign(new Error(`Cấp ${level} đã được review`), { status: 409, code: 'DUPLICATE_REVIEW_LEVEL' });
       const q = clientQ(client);
       // Engine giữ cấp đang chờ và quyết định trạng thái; `submittal_reviews`
       // vẫn là bản ghi chi tiết của từng lần review (UI và báo cáo đọc bảng này).

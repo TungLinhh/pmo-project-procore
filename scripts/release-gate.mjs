@@ -147,7 +147,7 @@ try {
   }
 
   // Core API, payment, approval and schema contracts.
-  for (const script of ['api.mjs', 'payment-sla.mjs', 'shop-approval.mjs', 'submittals.mjs', 'progress.mjs', 'procurement.mjs', 'quality.mjs', 'control-v2.mjs', 'field-input.mjs', 'approval-engine.mjs', 'schema.mjs']) await e2e(script);
+  for (const script of ['api.mjs', 'payment-sla.mjs', 'shop-approval.mjs', 'submittals.mjs', 'progress.mjs', 'procurement.mjs', 'quality.mjs', 'control-v2.mjs', 'field-input.mjs', 'approval-engine.mjs', 'legacy-retire.mjs', 'legacy-migration.mjs', 'schema.mjs']) await e2e(script);
 
   // Authorization, tenant isolation and project scope.
   for (const script of [

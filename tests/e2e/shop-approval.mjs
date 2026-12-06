@@ -1,111 +1,149 @@
 import '../tools/require-test-target.mjs';
-// E2E test L1-L5 (no process.exit) — env-driven (BASE_URL, PGHOST/PGPORT/…/PSQL_BIN)
+// Submittal v2 — duyệt 5 cấp (L1→L5).
+//
+// Bài legacy `shop-approval.mjs` từng chạy trên `shop_drawings` + bql_l1..l5.
+// Pha 9 nghỉ hưu mô hình đó: bản vẽ shop là `submittals` v2 (type =
+// SHOP_DRAWING), và mọi vòng duyệt đi qua approval engine chung
+// (`approval_instances`/`approval_steps`) thay vì cột `bql_lN_response`.
+// Bài này giữ nguyên mục tiêu cũ — chứng minh chuỗi 5 cấp chạy được — nhưng
+// đo trên đường v2. Dự án/phòng ban/chain đều throwaway và được dọn khi thoát.
 import { psqlQuery, apiBase } from '../tools/env.mjs';
 
 const BASE = apiBase();
-let pass = 0, fail = 0;
-function ok(name, detail) { pass++; console.log(`  ✅ ${name}: ${detail}`); }
-function ng(name, detail) { fail++; console.log(`  ❌ ${name}: ${detail}`); }
+const results = [];
+const ok = (name, cond, detail = '') => {
+  results.push({ name, ok: !!cond });
+  console.log(`  ${cond ? '✅' : '❌'} ${name}${detail ? `: ${detail}` : ''}`);
+};
 
 async function api(token, path, opts = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
-  if (token) headers.Authorization = 'Bearer ' + token;
-  const r = await fetch(BASE + path, { ...opts, headers });
-  const t = await r.text();
-  let data; try { data = JSON.parse(t); } catch { data = t; }
-  return { status: r.status, data };
+  const res = await fetch(`${BASE}${path}`, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opts.headers || {}) },
+  });
+  const text = await res.text();
+  let data; try { data = JSON.parse(text); } catch { data = text.slice(0, 300); }
+  return { status: res.status, data };
 }
 
-function exec(sql) {
-  return psqlQuery(sql);
-}
-
-console.log('=== Login ===');
-const login = await api(null, '/api/auth/login', { method: 'POST', body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }) });
-console.log('login status:', login.status, 'has token:', !!login.data?.token);
+const login = await api(null, '/api/auth/login', {
+  method: 'POST',
+  body: JSON.stringify({
+    email: process.env.ADMIN_EMAIL || 'admin@hbg.com',
+    password: process.env.ADMIN_PASSWORD || process.env.ADMIN_INITIAL_PASSWORD || 'admin123',
+  }),
+});
 const T = login.data?.token;
-if (!T) { console.log('NO TOKEN'); process.exit(1); }
-ok('login', 'admin@hbg.com');
+if (!T) { console.error('login failed', login.status, login.data); process.exit(1); }
+ok('login', login.status === 200 && !!T);
 
-console.log('\n=== L1-L5 Shop Approval ===');
-// Throwaway project — không bao giờ dùng dự án thật hay dự án id=1.
-const pj = await api(T, '/api/projects', { method: 'POST', body: JSON.stringify({ code: `SHOP-APPROVAL-${Date.now()}` }) });
-if (!pj.data?.id) { ng('setup throwaway project', JSON.stringify(pj.data)); process.exit(1); }
-const projectId = pj.data.id;
-const zoneId = parseInt(exec(`INSERT INTO zones (project_id, code, name_vi) VALUES (${projectId}, 'E2E-Z', 'Khu E2E') RETURNING id`));
-ok('setup throwaway project', `id=${projectId} zone=${zoneId}`);
-try {
+// ── Dựng dự án + phòng ban throwaway ────────────────────────────────────────
+const pj = await api(T, '/api/projects', {
+  method: 'POST',
+  body: JSON.stringify({ code: `SUB5-${Date.now()}`, name_vi: 'Dự án duyệt 5 cấp' }),
+});
+const PID = pj.data?.id;
+if (!PID) { console.error('project setup failed', pj.status, pj.data); process.exit(1); }
+ok('setup throwaway project', pj.status === 201, `id=${PID}`);
 
-  const createSd = await api(T, `/api/shop-drawings`, { method: 'POST', body: JSON.stringify({
-    project_id: projectId, zone_id: zoneId, drawing_code: `TEST-L5-${Date.now()}`, name_vi: 'Test L5'
-  }) });
-  console.log('create status:', createSd.status, 'data:', JSON.stringify(createSd.data).slice(0, 200));
-  ok('create', `id=${createSd.data?.id}`);
-  const sdId = createSd.data?.id;
-  if (!sdId) throw new Error('no sdId');
+const dept = await api(T, '/api/master-data/departments', {
+  method: 'POST',
+  body: JSON.stringify({ code: `D5-${Date.now()}`, name_vi: 'Phòng kỹ thuật 5 cấp' }),
+});
+const DID = dept.data?.id;
+ok('setup department', dept.status === 201 && !!DID, `id=${DID}`);
 
-  const submit = await api(T, `/api/shop-drawings/${sdId}/transition`, { method: 'POST', body: JSON.stringify({ to_status: 'SUBMITTED' }) });
-  console.log('submit status:', submit.status);
-  ok('submit', `status=${submit.data?.status}`);
+const assigned = await api(T, `/api/projects/${PID}`, {
+  method: 'PATCH', body: JSON.stringify({ department_id: DID }),
+});
+ok('gắn phòng ban cho dự án', assigned.status === 200 && assigned.data?.department_id === DID);
 
-  for (let lvl = 1; lvl <= 5; lvl++) {
-    const r = await api(T, `/api/shop-drawings/${sdId}/approve-level`, { method: 'POST', body: JSON.stringify({ level: lvl, response: 'P' }) });
-    console.log(`L${lvl} status:`, r.status, JSON.stringify(r.data).slice(0, 150));
-    if (lvl === 5 && r.data?.status === 'APPROVED') ok(`L${lvl} final`, `APPROVED`);
-    else if (r.status === 200) ok(`L${lvl}`, `pass`);
-    else ng(`L${lvl}`, JSON.stringify(r.data).slice(0, 100));
+const cleanup = () => {
+  try {
+    psqlQuery(`DELETE FROM approval_steps WHERE instance_id IN (SELECT id FROM approval_instances WHERE resource_type = 'submittal' AND resource_id IN (SELECT id FROM submittals WHERE project_id = ${PID}))`);
+    psqlQuery(`DELETE FROM approval_instances WHERE resource_type = 'submittal' AND resource_id IN (SELECT id FROM submittals WHERE project_id = ${PID})`);
+    psqlQuery(`DELETE FROM submittal_reviews WHERE revision_id IN (SELECT id FROM submittal_revisions WHERE submittal_id IN (SELECT id FROM submittals WHERE project_id = ${PID}))`);
+    psqlQuery(`DELETE FROM submittal_revisions WHERE submittal_id IN (SELECT id FROM submittals WHERE project_id = ${PID})`);
+    psqlQuery(`DELETE FROM submittals WHERE project_id = ${PID}`);
+    psqlQuery(`DELETE FROM approval_chains WHERE department_id = ${DID}`);
+    psqlQuery(`DELETE FROM project_members WHERE project_id = ${PID}`);
+    psqlQuery(`DELETE FROM audit_log WHERE resource_type = 'projects' AND resource_id = ${PID}`);
+    psqlQuery(`DELETE FROM projects WHERE id = ${PID}`);
+    psqlQuery(`DELETE FROM departments WHERE id = ${DID}`);
+    console.log(`cleanup: project ${PID} + department ${DID} removed`);
+  } catch (e) {
+    console.error('cleanup failed:', e.message);
   }
+};
+process.on('exit', cleanup);
 
-  const state = await api(T, `/api/shop-drawings/${sdId}/approval-state`);
-  console.log('state:', JSON.stringify(state.data).slice(0, 300));
-  const passedCount = state.data?.levels?.filter(l => l.response === 'P').length || 0;
-  ok('approval-state', `passed=${passedCount}/5 fully=${state.data?.is_fully_approved}`);
-} catch (e) {
-  ng('L1-L5 block', e.message);
-  console.error('Stack:', e.stack);
+// ── Chain 5 cấp cho submittal ───────────────────────────────────────────────
+const levels5 = [
+  { level: 1, role: 'PM', label: 'Trưởng bộ phận' },
+  { level: 2, role: 'PMO', label: 'PMO' },
+  { level: 3, role: 'TECHNICAL', label: 'Kỹ thuật' },
+  { level: 4, role: 'PROCUREMENT', label: 'Mua hàng' },
+  { level: 5, role: 'CEO', label: 'Ban giám đốc' },
+];
+const chain = await api(T, '/api/approval-chains', {
+  method: 'POST',
+  body: JSON.stringify({ department_id: DID, resource_type: 'submittal', levels: levels5 }),
+});
+ok('cấu hình chain submittal 5 cấp', chain.status === 200 && chain.data?.levels?.length === 5, `${chain.status}`);
+
+// ── Tạo → thêm bản sửa → trình → duyệt 5 cấp ───────────────────────────────
+const created = await api(T, `/api/projects/${PID}/submittals`, {
+  method: 'POST',
+  body: JSON.stringify({ type: 'SHOP_DRAWING', code: `SD5-${Date.now()}`, title_vi: 'Bản vẽ duyệt 5 cấp' }),
+});
+const SID = created.data?.id;
+ok('tạo submittal v2', created.status === 201 && !!SID, `id=${SID}`);
+
+const rev = await api(T, `/api/submittals/${SID}/revisions`, { method: 'POST', body: JSON.stringify({}) });
+ok('thêm bản sửa (trình)', rev.status === 201, `${rev.status}`);
+
+const detail0 = await api(T, `/api/submittals/${SID}`);
+ok('mở vòng duyệt 5 cấp',
+  detail0.data?.status === 'SUBMITTED'
+  && detail0.data?.approval?.total_levels === 5
+  && detail0.data?.approval?.current_level === 1,
+  `status=${detail0.data?.status} total=${detail0.data?.approval?.total_levels} current=${detail0.data?.approval?.current_level}`);
+
+for (let level = 1; level <= 5; level += 1) {
+  const r = await api(T, `/api/submittals/${SID}/reviews`, {
+    method: 'POST',
+    body: JSON.stringify({ level, result: 'APPROVED', comment: `Cấp ${level} đồng ý` }),
+  });
+  const d = await api(T, `/api/submittals/${SID}`);
+  const isFinal = level === 5;
+  ok(`duyệt cấp ${level}/5`,
+    r.status === 201
+    && d.data?.approval?.status === (isFinal ? 'APPROVED' : 'PENDING')
+    && (isFinal ? d.data?.status === 'APPROVED' : d.data?.status === 'REVIEWING'),
+    `review=${r.status} status=${d.data?.status} approval=${d.data?.approval?.status}`);
 }
 
-console.log('\n=== TVGS Escalation ===');
-try {
-  const yesterday = new Date(Date.now() - 86400000 * 5).toISOString().slice(0, 10);
+const final = await api(T, `/api/submittals/${SID}`);
+ok('lịch sử duyệt đủ 5 bước',
+  final.data?.approval?.steps?.length === 5
+  && final.data.approval.steps.every((s) => s.decision === 'APPROVED'),
+  `steps=${final.data?.approval?.steps?.length}`);
 
-  const msCreate = await api(T, `/api/material-submittals`, { method: 'POST', body: JSON.stringify({
-    project_id: projectId, submittal_code: `TEST-ESC-${Date.now()}`, sla_days: 7, supervisor_approval_days: 3
-  }) });
-  console.log('msCreate status:', msCreate.status, 'data:', JSON.stringify(msCreate.data).slice(0, 150));
-  const msId = msCreate.data?.id;
-  ok('create submittal', `id=${msId}`);
+// ── Duyệt lặp lại bị chặn ──────────────────────────────────────────────────
+const dup = await api(T, `/api/submittals/${SID}/reviews`, {
+  method: 'POST', body: JSON.stringify({ level: 5, result: 'APPROVED' }),
+});
+ok('duyệt lại sau khi đóng bị chặn', dup.status === 409 || dup.status === 422, `${dup.status} ${dup.data?.code || ''}`);
 
-  if (msId) {
-    await api(T, `/api/material-submittals/${msId}/submit`, { method: 'POST' });
-    exec(`UPDATE material_submittals SET supervisor_deadline = '${yesterday}', escalated_at = NULL WHERE id = ${msId}`);
+// ── Mô hình legacy đã nghỉ hưu ─────────────────────────────────────────────
+const legacy = await api(T, `/api/projects/${PID}/shop-drawings`);
+ok('shop_drawings legacy trả 410', legacy.status === 410 && legacy.data?.code === 'GONE', `${legacy.status}`);
+const legacyState = await api(T, `/api/shop-drawings/${SID}/approval-state`);
+ok('approval-state legacy trả 410', legacyState.status === 410 && legacyState.data?.code === 'GONE', `${legacyState.status}`);
 
-    const esc = await api(T, `/api/jobs/escalate-tvgs`, { method: 'POST' });
-    console.log('escalation:', JSON.stringify(esc.data).slice(0, 300));
-    ok('run escalation', `count=${esc.data?.escalated_count}`);
-
-    const isEsc = exec(`SELECT escalated_at IS NOT NULL FROM material_submittals WHERE id = ${msId}`) === 't';
-    ok('marked escalated', isEsc ? 'yes' : 'no');
-
-    const esc2 = await api(T, `/api/jobs/escalate-tvgs`, { method: 'POST' });
-    ok('idempotency', `2nd count=${esc2.data?.escalated_count}`);
-  }
-} catch (e) {
-  ng('escalation block', e.message);
-  console.error('Stack:', e.stack);
+const failed = results.filter((r) => !r.ok);
+console.log(`\n=== Results: ${results.length - failed.length}/${results.length} PASS ===`);
+if (failed.length) {
+  console.error('FAILED:', failed.map((r) => r.name).join(', '));
+  process.exit(1);
 }
-
-console.log(`\n=== Results: ${pass}/${pass + fail} PASS ===`);
-
-// Cleanup: mọi dòng test + dự án throwaway do bài này tạo.
-try {
-  exec(`DELETE FROM notifications WHERE resource_type = 'material_submittal' AND resource_id IN (SELECT id FROM material_submittals WHERE project_id = ${projectId});`);
-  exec(`DELETE FROM shop_drawings WHERE project_id = ${projectId};`);
-  exec(`DELETE FROM material_submittals WHERE project_id = ${projectId};`);
-  exec(`DELETE FROM project_members WHERE project_id = ${projectId};`);
-  exec(`DELETE FROM zones WHERE project_id = ${projectId};`);
-  exec(`DELETE FROM audit_log WHERE resource_type = 'projects' AND resource_id = ${projectId};`);
-  exec(`DELETE FROM projects WHERE id = ${projectId};`);
-  console.log(`cleanup: project ${projectId} + rows removed`);
-} catch (e) { console.log('cleanup failed:', e.message.slice(0, 100)); }
-process.exit(fail === 0 ? 0 : 1);

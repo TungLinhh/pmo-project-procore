@@ -49,9 +49,11 @@ router.get('/', async (req, res) => {
   const scope = 'project_id = ANY($1)';
   const [kpiActive, materialsPending, submittalsOverdue, sdPending, manpowerToday, issuesOpen, highIssues, healthRows] = await Promise.all([
     db.prepare(`SELECT COUNT(*) as c FROM kpi_targets WHERE ${scope} AND effective_to IS NULL`).getAsync(ids),
-    db.prepare(`SELECT COUNT(*) as c FROM material_submittals WHERE ${scope} AND status NOT IN ('APPROVED', 'CLOSED')`).getAsync(ids),
-    db.prepare(`SELECT COUNT(*) as c FROM material_submittals WHERE ${scope} AND status NOT IN ('APPROVED', 'CLOSED') AND (sla_deadline < CURRENT_DATE OR supervisor_deadline < CURRENT_DATE)`).getAsync(ids),
-    db.prepare(`SELECT COUNT(*) as c FROM shop_drawings WHERE ${scope} AND status IN ('SUBMITTED', 'DRAFT')`).getAsync(ids),
+    // Pha 9: đọc mô hình v2, không còn bảng legacy. `submittals_overdue` =
+    // hồ sơ chờ duyệt quá 14 ngày (quy tắc sản phẩm, không phải SLA cấu hình).
+    db.prepare(`SELECT COUNT(*) as c FROM material_requests WHERE ${scope} AND status NOT IN ('CLOSED', 'CANCELLED')`).getAsync(ids),
+    db.prepare(`SELECT COUNT(*) as c FROM submittals WHERE ${scope} AND status IN ('SUBMITTED', 'REVIEWING') AND submitted_at < now() - interval '14 days'`).getAsync(ids),
+    db.prepare(`SELECT COUNT(*) as c FROM submittals WHERE ${scope} AND type = 'SHOP_DRAWING' AND status IN ('DRAFT', 'SUBMITTED', 'REVIEWING')`).getAsync(ids),
     db.prepare(`SELECT COALESCE(SUM(dm.headcount), 0) as c FROM daily_manpower dm JOIN daily_reports dr ON dr.id = dm.daily_report_id WHERE dr.project_id = ANY($1) AND dr.report_date = CURRENT_DATE`).getAsync(ids),
     db.prepare(`SELECT COUNT(*) as c FROM issues WHERE ${scope} AND status NOT IN ('CLOSED', 'RESOLVED')`).getAsync(ids),
     db.prepare(`SELECT COUNT(*) as c FROM issues WHERE ${scope} AND severity = 'HIGH' AND status NOT IN ('CLOSED', 'RESOLVED')`).getAsync(ids),
@@ -117,21 +119,21 @@ router.get('/portfolio-kpi', requireAnyFeature('portfolio-read', 'portfolio'), a
        FROM kpi_targets WHERE project_id = ANY($1) GROUP BY project_id`
     ).allAsync(ids) : [],
     ids.length ? db.prepare(
-      `SELECT project_id, COUNT(*) AS total FROM materials
+      `SELECT project_id, COUNT(*) AS total FROM material_requests
        WHERE project_id = ANY($1) GROUP BY project_id`
     ).allAsync(ids) : [],
     ids.length ? db.prepare(
       `SELECT project_id, COUNT(*) AS total,
               COUNT(*) FILTER (WHERE status = 'SUBMITTED') AS pending,
-              COUNT(*) FILTER (WHERE status NOT IN ('APPROVED', 'CLOSED')) AS active,
-              COUNT(*) FILTER (WHERE status NOT IN ('APPROVED', 'CLOSED')
-                AND (sla_deadline < CURRENT_DATE OR supervisor_deadline < CURRENT_DATE)) AS overdue
-       FROM material_submittals WHERE project_id = ANY($1) GROUP BY project_id`
+              COUNT(*) FILTER (WHERE status NOT IN ('CLOSED', 'CANCELLED')) AS active,
+              COUNT(*) FILTER (WHERE status IN ('SUBMITTED', 'REVIEWING')
+                AND submitted_at < now() - interval '14 days') AS overdue
+       FROM submittals WHERE project_id = ANY($1) AND type = 'MATERIAL' GROUP BY project_id`
     ).allAsync(ids) : [],
     ids.length ? db.prepare(
       `SELECT project_id, COUNT(*) AS total,
-              COUNT(*) FILTER (WHERE status = 'APPROVED') AS approved
-       FROM shop_drawings WHERE project_id = ANY($1) GROUP BY project_id`
+              COUNT(*) FILTER (WHERE status IN ('APPROVED', 'APPROVED_WITH_COMMENTS')) AS approved
+       FROM submittals WHERE project_id = ANY($1) AND type = 'SHOP_DRAWING' GROUP BY project_id`
     ).allAsync(ids) : [],
     ids.length ? db.prepare(
       `SELECT dr.project_id AS project_id, COALESCE(SUM(dm.headcount), 0) AS c

@@ -8,6 +8,7 @@ import { getDb } from '../db/index.js';
 import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
+import { retiredRoute, projectPath } from '../lib/retired.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -247,21 +248,8 @@ router.get('/:id/area-hierarchy', async (req, res) => {
   res.json(rows);
 });
 
-router.get('/:id/materials', async (req, res) => {
-  const db = getDb();
-  // `readPage` kẹp limit trong [1, max]. Trước đây `Math.min(parseInt(limit) ||
-  // 200, 500)` với `?limit=-1` cho `-1` (truthy nên không rơi về mặc định) ⇒
-  // `LIMIT -1` ⇒ Postgres `ERROR: LIMIT must not be negative` ⇒ **500** thay vì
-  // 400. Mặc định giữ nguyên 200/500 để không đổi hành vi màn nào.
-  const { limit: lim } = readPage(req.query, { defaultLimit: 200, maxLimit: 500 });
-  res.json(await db.prepare(
-    `SELECT m.*, z.code AS zone_code, wi.code AS work_item_code
-     FROM materials m
-     LEFT JOIN zones z ON z.id = m.zone_id
-     LEFT JOIN work_items wi ON wi.id = m.work_item_id
-     WHERE m.project_id = ? ORDER BY m.id LIMIT ?`
-  ).allAsync(req.params.id, lim));
-});
+// Danh mục vật tư dẹt đã nghỉ hưu (Pha 9) — dùng yêu cầu vật tư v2.
+router.get('/:id/materials', retiredRoute(projectPath('material-requests')));
 
 // Project manpower: daily_manpower rows joined through daily_reports.
 // (The e2e suite + field UI expect a project-scoped list; the cross-project
@@ -359,132 +347,18 @@ router.get('/:id/construction-schedule', async (req, res) => {
   ).allAsync(...params));
 });
 
-// Field site: update progress % of one schedule item (kèm audit).
-// progress_pct accepts 0..1 (0..100 auto-scaled); status re-derived.
-router.patch('/:id/construction-schedule/:itemId', async (req, res) => {
-  const db = getDb();
-  const { deriveStatus } = await import('../services/ingest/construction_schedule.js');
-  let { progress_pct, note } = req.body || {};
-  progress_pct = Number(progress_pct);
-  if (!Number.isFinite(progress_pct)) return res.status(400).json({ error: 'progress_pct required' });
-  if (progress_pct > 1) progress_pct = progress_pct / 100;
-  if (progress_pct < 0 || progress_pct > 1) return res.status(400).json({ error: 'progress_pct must be 0..1 (or 0..100)' });
-  const old = await db.prepare(
-    'SELECT * FROM construction_schedule_items WHERE id = ? AND project_id = ?'
-  ).getAsync(req.params.itemId, req.params.id);
-  if (!old) return res.status(404).json({ error: 'Schedule item not found in this project' });
-  const status = deriveStatus(progress_pct, old.actual_end_date);
-  try {
-    const updated = await withAudit(req, {
-      action: 'UPDATE', resourceType: 'schedule_item', resourceId: Number(req.params.itemId),
-      context: { project_id: Number(req.params.id), zone_id: old.zone_id },
-      before: { progress_pct: old.progress_pct, status: old.status },
-      after: { progress_pct, status },
-      fieldChanges: [{ field: 'progress_pct', from: old.progress_pct, to: progress_pct }],
-      note: note || `Site cập nhật tiến độ ${old.name_vi || `#${old.id}`} → ${Math.round(progress_pct * 100)}%`,
-    }, async (client) => {
-      // Optimistic lock: field crews update the same rows from phones in
-      // parallel, and last-writer-win silently distorts OTD + the health light
-      // (lib/s-curves.js, lib/attention.js both read progress_pct/status).
-      // Every other status route already answers 409 on a stale predicate.
-      const guard = await client.query(
-        `SELECT progress_pct FROM construction_schedule_items
-          WHERE id = $1 AND project_id = $2 FOR UPDATE`,
-        [req.params.itemId, req.params.id]
-      );
-      if (!guard.rows[0]) throw Object.assign(new Error('Schedule item not found in this project'), { status: 404 });
-      const r = await client.query(
-        `UPDATE construction_schedule_items SET progress_pct = $1, status = $2 WHERE id = $3 RETURNING *`,
-        [progress_pct, status, req.params.itemId]
-      );
-      if (r.rows[0]?.work_item_id) {
-        // project_id predicate on the secondary write: a work_item_id that
-        // points outside this project (possible before ensureWorkItem's
-        // same-project check) would otherwise update another project's node.
-        await client.query(
-          'UPDATE work_items SET progress_pct = $1, updated_at = now() WHERE id = $2 AND project_id = $3',
-          [progress_pct, r.rows[0].work_item_id, req.params.id],
-        );
-      }
-      return r.rows[0];
-    });
-    res.json(updated);
-  } catch (e) {
-    res.status(e.status || 500).json(errorBody(e));
-  }
-});
+// Ghi tiến độ bằng phần trăm tự khai đã nghỉ hưu (Pha 9): tiến độ v2 chỉ đến
+// từ bản ghi khối lượng đã VERIFIED. Đọc lịch vẫn giữ cho bộ lập kế hoạch.
+router.patch('/:id/construction-schedule/:itemId', retiredRoute(projectPath('construction/progress-entries')));
 
-router.get('/:id/shop-drawings', async (req, res) => {
-  const db = getDb();
-  const { status, search } = req.query;
-  const where = ['sd.project_id = $1'];
-  const params = [req.params.id];
-  let i = 2;
-  if (status) { where.push(`sd.status = $${i++}`); params.push(status); }
-  if (search) { where.push(`(sd.drawing_code ILIKE $${i} OR sd.name_vi ILIKE $${i} OR sd.name_en ILIKE $${i})`); params.push(`%${search}%`); i++; }
-  const { limit, offset } = readPage(req.query, { maxLimit: 500 });
-  const clause = where.join(' AND ');
-  params.push(limit, offset);
-  // zone_code joined (same as GET /shop-drawings/:id) — the table itself has no zone_code column.
-  const rows = await db.prepare(
-    `SELECT sd.*, z.code AS zone_code, wi.code AS work_item_code\n     FROM shop_drawings sd\n     LEFT JOIN zones z ON z.id = sd.zone_id\n     LEFT JOIN work_items wi ON wi.id = sd.work_item_id\n     WHERE ${clause} ORDER BY sd.id DESC LIMIT $${i++} OFFSET $${i}`
-  ).allAsync(...params);
-  // Tổng khớp đúng bộ lọc, kể cả khi lọc theo status/search — không có nó thì
-  // người dùng không phân biệt được "hết dữ liệu" với "còn nữa ở trang sau".
-  const [{ total }] = await db.prepare(
-    `SELECT count(*)::int AS total FROM shop_drawings sd WHERE ${clause}`
-  ).allAsync(...params.slice(0, -2));
-  withTotal(res, total);
-  res.json(rows);
-});
+router.get('/:id/shop-drawings', retiredRoute(projectPath('submittals')));
 
-router.get('/:id/material-breakdown', async (req, res) => {
-  const db = getDb();
-  // materials schema không có category/quantity → breakdown theo zone_id
-  res.json(await db.prepare(
-    `SELECT zone_id, COUNT(*) as count FROM materials WHERE project_id = $1 GROUP BY zone_id ORDER BY count DESC`
-  ).allAsync(req.params.id));
-});
+router.get('/:id/material-breakdown', retiredRoute(projectPath('procurement/summary')));
 
-// Submittal overdue / pending
-router.get('/:id/material-submittals', async (req, res) => {
-  const db = getDb();
-  const { status } = req.query;
-  const where = ['project_id = $1'];
-  const params = [req.params.id];
-  let i = 2;
-  if (status) { where.push(`status = $${i++}`); params.push(status); }
-  params.push(readPage(req.query, { defaultLimit: 200, maxLimit: 500 }).limit);
-  res.json(await db.prepare(
-    `SELECT * FROM material_submittals WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT $${i}`
-  ).allAsync(...params));
-});
-
-router.get('/:id/material-submittals/overdue', async (req, res) => {
-  const db = getDb();
-  res.json(await db.prepare(`
-    SELECT * FROM material_submittals
-    WHERE project_id = ?
-      AND status NOT IN ('APPROVED', 'CLOSED')
-      AND (sla_deadline < CURRENT_DATE OR supervisor_deadline < CURRENT_DATE)
-  `).allAsync(req.params.id));
-});
-
-router.get('/:id/material-submittals/pending-supervisor', async (req, res) => {
-  const db = getDb();
-  // `within_days` thành `(CURRENT_DATE + (? || ' days')::INTERVAL)` nên âm không
-  // gây 500 — nhưng `?within_days=-5` lấy ngược cửa sổ về quá khứ và trả về
-  // những submittal **đã quá hạn**, tức trả sai danh sách "sắp đến hạn".
-  // Kẹp dưới ở 0 (hạn hôm nay vẫn có nghĩa), trên ở 30 như trước.
-  const withinRaw = Number.parseInt(req.query.within_days, 10);
-  const within = Math.min(Number.isFinite(withinRaw) ? Math.max(withinRaw, 0) : 3, 30);
-  res.json(await db.prepare(`
-    SELECT * FROM material_submittals
-    WHERE project_id = ? AND status = 'SUBMITTED'
-      AND supervisor_deadline <= (CURRENT_DATE + (? || ' days')::INTERVAL)
-    ORDER BY supervisor_deadline ASC
-  `).allAsync(req.params.id, String(within)));
-});
+// Hồ sơ vật tư và SLA thuộc `material_submittals` legacy — đã nghỉ hưu.
+router.get('/:id/material-submittals', retiredRoute(projectPath('submittals')));
+router.get('/:id/material-submittals/overdue', retiredRoute(projectPath('submittals')));
+router.get('/:id/material-submittals/pending-supervisor', retiredRoute(projectPath('submittals')));
 
 // Pillar gates (SRS Mục 2.5 + 5): trạng thái liên thông 4 trụ cột + cấu hình
 // ngưỡng. GET cho mọi member (schedule read); PUT chỉ admin/ceo/pmo (PMO là

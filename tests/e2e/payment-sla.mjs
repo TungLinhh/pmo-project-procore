@@ -39,6 +39,9 @@ const CLEANUP_SQL = [
   `DELETE FROM payment_requests WHERE invoice_id IN (SELECT i.id FROM invoices i JOIN contracts c ON c.id = i.contract_id WHERE c.project_id = ${PID})`,
   `DELETE FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id = ${PID})`,
   `DELETE FROM contracts WHERE project_id = ${PID}`,
+  `DELETE FROM submittal_reviews WHERE revision_id IN (SELECT id FROM submittal_revisions WHERE submittal_id IN (SELECT id FROM submittals WHERE project_id = ${PID}))`,
+  `DELETE FROM submittal_revisions WHERE submittal_id IN (SELECT id FROM submittals WHERE project_id = ${PID})`,
+  `DELETE FROM submittals WHERE project_id = ${PID}`,
   `DELETE FROM material_submittals WHERE project_id = ${PID}`,
   `DELETE FROM project_members WHERE project_id = ${PID}`,
   `DELETE FROM zones WHERE project_id = ${PID}`,
@@ -238,52 +241,29 @@ const directPaid = await api(T, `/api/payment-requests/${prId}`, { method: 'PUT'
 if (directPaid.status === 422) pass('Direct PAID transition blocked', 'status=422');
 else fail('Direct PAID transition blocked', `status=${directPaid.status}`);
 
-console.log('\n=== Material submittal SLA (TVGS 3 days) ===');
+console.log('\n=== Legacy material-submittal SLA đã nghỉ hưu (Pha 9) ===');
 
-// Create a submittal
-const m1 = await api(T, '/api/material-submittals', { method: 'POST', body: JSON.stringify({
-  project_id: PID,
-  submittal_code: `SUB-TEST-${Date.now()}`,
-  sla_days: 7,
-}) });
-if (m1.status === 201 && m1.data?.id) pass('Create material_submittal', `id=${m1.data.id} v=${m1.data.revision_number}`);
-else { fail('Create material_submittal', JSON.stringify(m1.data)); process.exit(1); }
-const msId = m1.data?.id || 1;
-
-// Submit → should compute both deadlines
-const m2 = await api(T, `/api/material-submittals/${msId}/submit`, { method: 'POST' });
-if (m2.status === 200 && m2.data?.supervisor_deadline && m2.data?.sla_deadline) {
-  pass('Submit → 2 deadlines', `sla=${m2.data.sla_deadline} supervisor=${m2.data.supervisor_deadline} (TVGS ${m2.data.supervisor_approval_days}d)`);
-} else {
-  fail('Submit → 2 deadlines', JSON.stringify(m2.data));
+// Material submittal legacy (sla_deadline/supervisor_deadline trên bảng riêng)
+// đã bị thay bằng `submittals` v2 + approval engine. Khẳng định đường cũ trả
+// 410 kèm đường thay thế, thay vì im lặng biến mất.
+const retired = [
+  [`/api/material-submittals`, 'POST', { project_id: PID, submittal_code: `SUB-TEST-${Date.now()}`, sla_days: 7 }],
+  [`/api/projects/${PID}/material-submittals`, 'GET'],
+  [`/api/projects/${PID}/material-submittals/pending-supervisor?within_days=5`, 'GET'],
+  [`/api/projects/${PID}/material-submittals/overdue`, 'GET'],
+];
+for (const [path, method, body] of retired) {
+  const r = await api(T, path, method === 'GET' ? undefined : { method, body: JSON.stringify(body) });
+  if (r.status === 410 && r.data?.code === 'GONE' && r.data?.replacement) pass(`410 ${path}`, `→ ${r.data.replacement}`);
+  else fail(`410 ${path}`, `${r.status} ${JSON.stringify(r.data).slice(0, 120)}`);
 }
 
-// Verify db row
-const verify = psqlQuery(
-  `SELECT supervisor_approval_days, supervisor_deadline, sla_deadline, sla_days, status FROM material_submittals WHERE id=${msId};`,
-  { tuplesOnly: false }
-);
-if (verify.includes('SUBMITTED') && verify.includes(' 3 ')) {
-  pass('DB verify: supervisor_approval_days=3, status=SUBMITTED', 'OK');
-} else {
-  fail('DB verify', verify);
-}
-
-// Pending supervisor endpoint
-const m3 = await api(T, `/api/projects/${PID}/material-submittals/pending-supervisor?within_days=5`);
-if (m3.status === 200 && Array.isArray(m3.data)) {
-  pass('pending-supervisor endpoint', `${m3.data.length} submittals due in 5 days`);
-} else {
-  fail('pending-supervisor endpoint', JSON.stringify(m3.data));
-}
-
-// Overdue endpoint (should include our submittal if we set date in past, or not)
-const m4 = await api(T, `/api/projects/${PID}/material-submittals/overdue`);
-if (m4.status === 200) {
-  pass('overdue endpoint', `${m4.data.length} overdue (SLA or TVGS)`);
-} else {
-  fail('overdue endpoint', JSON.stringify(m4.data));
-}
+const v2sub = await api(T, `/api/projects/${PID}/submittals`, {
+  method: 'POST',
+  body: JSON.stringify({ type: 'MATERIAL', code: `SUB-V2-${Date.now()}`, title_vi: 'Hồ sơ vật tư v2' }),
+});
+if (v2sub.status === 201 && v2sub.data?.id) pass('đường thay thế: tạo submittal v2', `id=${v2sub.data.id}`);
+else fail('đường thay thế: tạo submittal v2', `${v2sub.status} ${JSON.stringify(v2sub.data).slice(0, 120)}`);
 
 // Cleanup: everything lives under the throwaway project.
 try {

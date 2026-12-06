@@ -111,25 +111,31 @@ log('schedule baseline create', baseline.status === 200 && baseline.data?.versio
 const baselines = await api(T, `/api/projects/${PID}/schedule-baselines`);
 log('schedule baseline list', baselines.status === 200, `count=${baselines.data?.length}`);
 
-// 19. Shop drawing list (project-scoped)
-const sds = await api(T, `/api/projects/${PID}/shop-drawings`);
-log('shop drawings list', sds.status === 200 && Array.isArray(sds.data), `count=${sds.data?.length}`);
+// 19. Submittals v2 list (project-scoped)
+const sds = await api(T, `/api/projects/${PID}/submittals?limit=50`);
+log('submittals v2 list', sds.status === 200 && Array.isArray(sds.data), `count=${sds.data?.length}`);
 
-// 20. Shop PATCH (DRAFT/REJECTED only)
-const draftSd = sds.data?.find(s => s.status === 'DRAFT' || s.status === 'REJECTED');
-if (draftSd) {
-  const patch = await api(T, `/api/shop-drawings/${draftSd.id}`, { method: 'PATCH', body: JSON.stringify({ progress_pct: 80, name_vi: 'E2E patched' }) });
-  log('shop PATCH (DRAFT/REJECTED)', patch.status === 200, `status=${patch.status} pct=${patch.data?.progress_pct}`);
-  // 21. Shop history
-  const hist = await api(T, `/api/shop-drawings/${draftSd.id}/history`);
-  log('shop history', hist.status === 200, `count=${hist.data?.length}`);
+// 20. Submittal v2 create + PATCH (DRAFT only) + thêm bản sửa
+const newSub = await api(T, `/api/projects/${PID}/submittals`, {
+  method: 'POST',
+  body: JSON.stringify({ type: 'SHOP_DRAWING', code: `API-SUB-${Date.now()}`, title_vi: 'Hồ sơ E2E' }),
+});
+log('submittal v2 create', newSub.status === 201 && !!newSub.data?.id, `id=${newSub.data?.id}`);
+let createdSubId = newSub.data?.id || null;
+if (createdSubId) {
+  const patch = await api(T, `/api/submittals/${createdSubId}`, { method: 'PATCH', body: JSON.stringify({ title_vi: 'Hồ sơ E2E đã sửa' }) });
+  log('submittal v2 PATCH (DRAFT)', patch.status === 200 && patch.data?.title_vi === 'Hồ sơ E2E đã sửa', `status=${patch.status}`);
+  const rev = await api(T, `/api/submittals/${createdSubId}/revisions`, { method: 'POST', body: JSON.stringify({}) });
+  log('submittal v2 revision', rev.status === 201, `rev=${rev.data?.revision_no}`);
+  const detail = await api(T, `/api/submittals/${createdSubId}`);
+  log('submittal v2 detail', detail.status === 200 && Array.isArray(detail.data?.revisions), `revisions=${detail.data?.revisions?.length}`);
 } else {
-  log('shop PATCH', true, 'skipped (no DRAFT/REJECTED)');
+  log('submittal v2 PATCH', false, 'no submittal id');
 }
 
-// 22. Material submittal list
-const subs = await api(T, `/api/projects/${PID}/material-submittals`);
-log('material-submittals list', subs.status === 200, `count=${subs.data?.length}`);
+// 22. Material requests v2 list
+const subs = await api(T, `/api/projects/${PID}/procurement/material-requests?limit=50`);
+log('material-requests v2 list', subs.status === 200 && Array.isArray(subs.data), `count=${subs.data?.length}`);
 
 // 23. Notification prefs
 const prefs = await api(T, '/api/me/notification-prefs');
@@ -186,9 +192,13 @@ if (kpiNew.data?.id) {
     log('cleanup: delete E2E KPI', true, 'kpi_code=TEST_E2E');
   } catch { log('cleanup: delete E2E KPI', false, 'psql failed'); }
 }
-if (draftSd) {
-  const restore = await api(T, `/api/shop-drawings/${draftSd.id}`, { method: 'PATCH', body: JSON.stringify({ progress_pct: draftSd.progress_pct ?? 0, name_vi: draftSd.name_vi }) });
-  log('cleanup: restore shop PATCH', restore.status === 200, `status=${restore.status}`);
+if (createdSubId) {
+  try {
+    psqlQuery(`DELETE FROM submittal_reviews WHERE revision_id IN (SELECT id FROM submittal_revisions WHERE submittal_id = ${createdSubId});`);
+    psqlQuery(`DELETE FROM submittal_revisions WHERE submittal_id = ${createdSubId};`);
+    psqlQuery(`DELETE FROM submittals WHERE id = ${createdSubId};`);
+    log('cleanup: delete E2E submittal', true, `id=${createdSubId}`);
+  } catch { log('cleanup: delete E2E submittal', false, 'psql failed'); }
 }
 if (prefsBefore?.channels) {
   const rPrefs = await api(T, '/api/me/notification-prefs', { method: 'PUT', body: JSON.stringify({
