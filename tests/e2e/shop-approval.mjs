@@ -121,6 +121,18 @@ for (let level = 1; level <= 5; level += 1) {
     && d.data?.approval?.status === (isFinal ? 'APPROVED' : 'PENDING')
     && (isFinal ? d.data?.status === 'APPROVED' : d.data?.status === 'REVIEWING'),
     `review=${r.status} status=${d.data?.status} approval=${d.data?.approval?.status}`);
+  if (level === 1) {
+    // Sau cấp 1 hồ sơ là REVIEWING, không còn SUBMITTED. Approval Center phải
+    // dùng status_in, nếu chỉ lọc SUBMITTED thì món đang chờ cấp 2 biến mất.
+    const pendingPage = await api(T, `/api/projects/${PID}/submittals?type=SHOP_DRAWING&status_in=SUBMITTED,REVIEWING`);
+    const submittedOnly = await api(T, `/api/projects/${PID}/submittals?type=SHOP_DRAWING&status=SUBMITTED`);
+    ok('hồ sơ chờ cấp 2 vẫn hiện khi lọc status_in',
+      pendingPage.status === 200 && pendingPage.data?.length === 1,
+      `rows=${pendingPage.data?.length}`);
+    ok('lọc riêng SUBMITTED bỏ sót hồ sơ REVIEWING',
+      submittedOnly.status === 200 && submittedOnly.data?.length === 0,
+      `rows=${submittedOnly.data?.length}`);
+  }
 }
 
 const final = await api(T, `/api/submittals/${SID}`);

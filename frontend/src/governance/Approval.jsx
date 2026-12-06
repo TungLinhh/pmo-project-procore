@@ -50,8 +50,8 @@ function ApprovalContent({ access }) {
     setLoading(true); setLoadError(null);
     try {
       const [shopPage, subPage, payPage] = await Promise.all([
-        requestPage(`/projects/${pid}/submittals?type=SHOP_DRAWING&status=SUBMITTED&limit=${PAGE}&offset=${off(pages.shop)}`),
-        requestPage(`/projects/${pid}/submittals?type=MATERIAL&status=SUBMITTED&limit=${PAGE}&offset=${off(pages.submittal)}`),
+        requestPage(`/projects/${pid}/submittals?type=SHOP_DRAWING&status_in=SUBMITTED,REVIEWING&limit=${PAGE}&offset=${off(pages.shop)}`),
+        requestPage(`/projects/${pid}/submittals?type=MATERIAL&status_in=SUBMITTED,REVIEWING&limit=${PAGE}&offset=${off(pages.submittal)}`),
         requestPage(`/projects/${pid}/payment-requests?status=PENDING&limit=${PAGE}&offset=${off(pages.payment)}`),
       ]);
       if (generation !== loadGeneration.current) return;

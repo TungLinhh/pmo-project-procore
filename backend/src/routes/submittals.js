@@ -44,6 +44,15 @@ projectSubmittalsRouter.get('/', async (req, res) => {
     const where = ['s.tenant_id = ?', 's.project_id = ?'];
     const params = [req.user.tenant_id, projectId];
     if (req.query.status) { where.push('s.status = ?'); params.push(String(req.query.status)); }
+    // Nhiều trạng thái cho Approval Center: hồ sơ đang chờ có thể là SUBMITTED
+    // (chưa ai duyệt) hoặc REVIEWING (đã qua cấp 1 nhưng chưa xong).
+    if (req.query.status_in) {
+      const statuses = String(req.query.status_in).split(',').map((value) => value.trim()).filter(Boolean);
+      if (statuses.length) {
+        where.push(`s.status IN (${statuses.map(() => '?').join(', ')})`);
+        params.push(...statuses);
+      }
+    }
     if (req.query.type) { where.push('s.type = ?'); params.push(String(req.query.type)); }
     if (req.query.zone_id) { where.push('s.zone_id = ?'); params.push(Number(req.query.zone_id)); }
     if (req.query.search) {

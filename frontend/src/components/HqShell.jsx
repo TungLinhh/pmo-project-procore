@@ -81,8 +81,8 @@ export default function HqShell() {
         const [attention, issues, shop, materials, payments] = await Promise.all([
           request(`/jobs/attention?project_id=${projectId}`),
           requestPage(`/projects/${projectId}/issues?status=OPEN&limit=1`),
-          requestPage(`/projects/${projectId}/submittals?status=SUBMITTED&type=SHOP_DRAWING&limit=1`),
-          requestPage(`/projects/${projectId}/submittals?status=SUBMITTED&type=MATERIAL&limit=1`),
+          requestPage(`/projects/${projectId}/submittals?status_in=SUBMITTED,REVIEWING&type=SHOP_DRAWING&limit=1`),
+          requestPage(`/projects/${projectId}/submittals?status_in=SUBMITTED,REVIEWING&type=MATERIAL&limit=1`),
           canReadPayments ? requestPage(`/projects/${projectId}/payment-requests?status=PENDING&limit=1`) : Promise.resolve({ total: null }),
         ]);
         const groupCounts = Array.isArray(attention?.groups) ? attention.groups.map((group) => group.count) : null;
