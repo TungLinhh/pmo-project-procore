@@ -1,3 +1,4 @@
+import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { request } from '../api/index.js';
@@ -20,12 +21,12 @@ const PILLARS = [
   },
   {
     key: 'shop_drawings', metric: 'shop_approval_backlog', icon: 'shop',
-    workspace: '/hq/shop', dataset: 'shop-drawings',
+    workspace: '/hq/submittals', dataset: 'submittals',
     secondary: ['shop.total', 'shop.approved', 'shop.review'],
   },
   {
     key: 'materials', metric: 'materials_overdue', icon: 'materials',
-    workspace: '/hq/materials', dataset: 'materials',
+    workspace: '/hq/procurement', dataset: 'material-requests',
     secondary: ['materials.total', 'materials.arrived', 'materials.unknown'],
   },
   {
@@ -329,8 +330,7 @@ function StatusStrip({ project, asOf, onRefresh }) {
 }
 
 function DigestBody({ data }) {
-  const [answer, setAnswer] = useState(data);
-  useEffect(() => setAnswer(data), [data]);
+  const [answer, setAnswer] = useKeyedState(data, data);
   useEffect(() => {
     if (!answer.queue_url || !['QUEUED', 'RUNNING'].includes(answer.queue_status)) return undefined;
     let active = true;
@@ -348,7 +348,7 @@ function DigestBody({ data }) {
     }
     timer = setTimeout(poll, 5000);
     return () => { active = false; clearTimeout(timer); };
-  }, [answer.queue_url, answer.queue_status]);
+  }, [answer.queue_url, answer.queue_status, setAnswer]);
   const calculated = answer.answer_source === 'deterministic' || !answer.model;
   const featured = ['earned_progress_pct', 'shop_approval_backlog', 'materials_overdue', 'payment_cash_pct'];
   // T23 (B2): 3 bullets từ KẾT QUẢ TÍNH — summary + claim đầu. Không bịa nhãn
@@ -404,17 +404,9 @@ function eventHref(projectId, row) {
 // Xem lịch sử (full, gộp + phân trang máy chủ + lười). Actor chưa có ở API
 // timeline nên không bịa — followup backend.
 function RecentDecisions({ projectId, base }) {
-  const [events, setEvents] = useState(null);
-  const [error, setError] = useState(null);
-  const [retry, setRetry] = useState(0);
+  const { data: events, error, reload } = useAsyncResource(base, signal => request(`${base}/timeline?limit=5`, { signal }));
   const [expanded, setExpanded] = useState(false);
-  useEffect(() => {
-    let live = true;
-    setEvents(null); setError(null);
-    request(`${base}/timeline?limit=5`).then((r) => { if (live) setEvents(r); }).catch((e) => { if (live) setError(e); });
-    return () => { live = false; };
-  }, [base, retry]);
-  if (error) return <div className="dashboard-section-state"><DataState kind="error" reason={error.message} requestId={error.requestId} retry={() => setRetry((n) => n + 1)} /></div>;
+  if (error) return <div className="dashboard-section-state"><DataState kind="error" reason={error.message} requestId={error.requestId} retry={reload} /></div>;
   if (!events) return <p role="status">{t('g.loading')}</p>;
   const rows = (events.rows || []).slice(0, 5);
   return (
@@ -438,38 +430,21 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
   useLang();
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [modelOff, setModelOff] = useState(true);
-  const [attention, setAttention] = useState(null);
-  const [attentionError, setAttentionError] = useState(null);
-  const [attentionRetry, setAttentionRetry] = useState(0);
-  const [curves, setCurves] = useState(null);
-  const [curveError, setCurveError] = useState(null);
-  const [curveRetry, setCurveRetry] = useState(0);
+  const attentionResource = useAsyncResource(projectId ? `attention:${projectId}` : null, signal => request(`/jobs/attention?project_id=${projectId}`, { signal }));
+  const curveResource = useAsyncResource(projectId ? `curves:${projectId}` : null, signal => request(`/projects/${projectId}/s-curves`, { signal }));
+  const attention = attentionResource.data, attentionError = attentionResource.error;
+  const curves = curveResource.data, curveError = curveResource.error;
   const base = `/projects/${projectId}/executive`;
   const curve = curves?.construction;
   const curveLabels = useMemo(() => [...new Set([...(curve?.planned?.labels || []), ...(curve?.actual?.labels || [])])].sort(), [curve]);
 
-  useEffect(() => {
-    let live = true;
-    setAttention(null); setAttentionError(null);
-    request(`/jobs/attention?project_id=${projectId}`).then((result) => { if (live) setAttention(result); }).catch((error) => { if (live) setAttentionError(error); });
-    return () => { live = false; };
-  }, [projectId, attentionRetry]);
-
-  useEffect(() => {
-    let live = true;
-    setCurves(null); setCurveError(null);
-    request(`/projects/${projectId}/s-curves`).then((result) => { if (live) setCurves(result); }).catch((error) => { if (live) setCurveError(error); });
-    return () => { live = false; };
-  }, [projectId, curveRetry]);
-
-  const detailPath = `/projects/${projectId}/metrics?section=project`;
   return <div data-testid="executive-dashboard">
     <StatusStrip project={project} asOf={asOf} onRefresh={onRefresh} />
     <div className="dashboard-pillar-grid" data-testid="dashboard-pillars">{PILLARS.map((pillar) => <PillarCard key={pillar.key} pillar={pillar} metrics={metrics} dashboard={dashboard} curves={curves} projectId={projectId} attention={attention} />)}</div>
 
     <section className="section dashboard-priority" data-testid="dashboard-priority">
       <header className="dashboard-section-heading"><div><h2>{t('exec.attention')}</h2><p className="meta">{t('dashboard.priority_description')}</p></div></header>
-      <ActionQueue projectId={projectId} attention={attention} error={attentionError} retry={() => setAttentionRetry((n) => n + 1)} />
+      <ActionQueue projectId={projectId} attention={attention} error={attentionError} retry={attentionResource.reload} />
     </section>
 
     <details className="dashboard-more" data-testid="dashboard-more" onToggle={(event) => { if (event.target === event.currentTarget) setAnalysisOpen(event.currentTarget.open); }}>
@@ -477,7 +452,7 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
       {analysisOpen && <div className="dashboard-more-content">
     <section className="section dashboard-progress" data-testid="dashboard-progress">
       <header className="dashboard-section-heading"><div><h2>{t('cc.scurve')}</h2><p className="meta">{t('dashboard.construction_curve')}</p></div><Link to={`/hq/data/tables/schedule?project=${projectId}`}>{t('dashboard.table_open')}</Link></header>
-      {curveError ? <div className="dashboard-section-state"><DataState kind="error" reason={curveError.message} requestId={curveError.requestId} retry={() => setCurveRetry((n) => n + 1)} /></div>
+      {curveError ? <div className="dashboard-section-state"><DataState kind="error" reason={curveError.message} requestId={curveError.requestId} retry={curveResource.reload} /></div>
         : !curves ? <p role="status">{t('g.loading')}</p>
           : curveLabels.length < 2 ? <p role="status">{t('dashboard.chart_missing')} · {t('dashboard.reason.earned_progress_pct')}</p>
             : <><SCurveChart curve={curve} unit={curves?.unit?.construction} title={t('dashboard.construction_curve')} /><CurveDetails curve={curve} labels={curveLabels} /></>}

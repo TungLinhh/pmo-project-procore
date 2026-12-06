@@ -8,11 +8,11 @@ export const DATASETS = [
   { id: 'work-items', title: 'data.work_items', description: 'data.work_items_desc', icon: 'progress', action: '/hq/progress', columns: [
     ['code', 'data.code', 'code'], ['name_vi', 'data.activity', 'name'], ['item_type', 'data.item_type'], ['unit', 'data.unit'], ['planned_qty', 'data.planned_qty', null, 'number'], ['actual_qty', 'data.actual_qty', null, 'number'], ['progress_pct', 'data.progress', 'progress'],
   ] },
-  { id: 'shop-drawings', title: 'data.shop', description: 'data.shop_desc', icon: 'shop', action: '/hq/shop', statusFilter: true, columns: [
-    ['code', 'data.code', 'code'], ['name_vi', 'data.drawing_name', 'name'], ['status', 'data.status', 'status'], ['zone_code', 'data.zone', 'zone'], ['planned_submit_date', 'data.planned_submit', 'planned', 'date'], ['actual_submit_date', 'data.actual_submit', 'submitted', 'date'],
+  { id: 'submittals', title: 'data.submittals', description: 'data.submittals_desc', icon: 'shop', action: '/hq/submittals', statusFilter: true, columns: [
+    ['code', 'data.code', 'code'], ['name_vi', 'data.drawing_name', 'name'], ['status', 'data.status', 'status'], ['zone_code', 'data.zone', 'zone'], ['submitted_at', 'data.actual_submit', 'submitted', 'date'],
   ] },
-  { id: 'materials', title: 'data.materials', description: 'data.materials_desc', icon: 'materials', action: '/hq/materials', columns: [
-    ['code', 'data.code', 'code'], ['name_vi', 'data.material_name', 'name'], ['zone_code', 'data.zone', 'zone'], ['progress_pct', 'data.progress', 'progress'], ['delivery_date_4', 'data.delivery_date', 'delivery', 'date'],
+  { id: 'material-requests', title: 'data.material_requests', description: 'data.material_requests_desc', icon: 'materials', action: '/hq/procurement', statusFilter: true, columns: [
+    ['code', 'data.request_code', 'code'], ['note', 'data.notes', 'notes'], ['need_date', 'data.need_date', 'need', 'date'], ['priority', 'data.priority'], ['status', 'data.status', 'status'],
   ] },
   { id: 'payments', title: 'data.payments', description: 'data.payments_desc', icon: 'payment', action: '/hq/payment', export: 'payments', statusFilter: true, columns: [
     ['code', 'data.request_code', 'code'], ['invoice_no', 'data.invoice', null], ['contract_no', 'data.contract', null], ['status', 'data.status', 'status'], ['amount', 'data.amount', 'amount', 'currency'], ['due_date', 'data.due_date', 'due', 'date'],

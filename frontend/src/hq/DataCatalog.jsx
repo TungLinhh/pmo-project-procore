@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
+import { useDebouncedValue } from '../hooks/useDebouncedValue.js';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { authorizedFetch, dataCatalog } from '../api/index.js';
 import { DataState } from '../components/DataState.jsx';
@@ -11,7 +13,7 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { DATASETS, DATASET_BY_ID } from './data-catalog-definitions.js';
 import './data-catalog.css';
 
-const actionProjectRoutes = new Set(['schedule', 'work-items', 'shop-drawings', 'materials', 'payments', 'manpower', 'daily-reports', 'department-mappings', 'data-quality', 'uploads', 'bim-models']);
+const actionProjectRoutes = new Set(['schedule', 'work-items', 'submittals', 'material-requests', 'payments', 'manpower', 'daily-reports', 'department-mappings', 'data-quality', 'uploads', 'bim-models']);
 const statusFilterOptions = ['ACTIVE', 'CLOSED', 'DRAFT', 'PENDING', 'SUBMITTED', 'APPROVED', 'REJECTED', 'PAID', 'IN_PROGRESS', 'COMPLETED', 'PROCESSING', 'SUCCESS', 'PARTIAL', 'FAILED', 'STAGED', 'CONFIGURED', 'INACTIVE'];
 function enumText(value, prefix) {
   const raw = String(value || '');
@@ -46,11 +48,6 @@ function displayValue(row, column) {
 }
 
 function useCatalogTable(id, projectId) {
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [retry, setRetry] = useState(0);
   // T38: page/sort/filter qua URL — back từ workspace giữ nguyên trạng thái bảng.
   const [urlParams, setUrlParams] = useSearchParams();
   const [search, setSearchState] = useState(() => urlParams.get('q') || '');
@@ -74,21 +71,12 @@ function useCatalogTable(id, projectId) {
   const setStatus = (value) => { setPageState(1); setStatusState(value); writeUrl({ status: value, page: '' }); };
   const setPage = (value) => { setPageState(value); writeUrl({ page: value }); };
 
-  useEffect(() => {
-    if (actionProjectRoutes.has(id) && !projectId) {
-      setRows([]); setTotal(null); setLoading(false); setError(null);
-      return undefined;
-    }
-    let live = true;
-    const timer = setTimeout(() => {
-      setLoading(true); setError(null);
-      dataCatalog.table(id, projectId, { limit: pageSize, offset: (page - 1) * pageSize, search, status, sort, direction })
-        .then((result) => { if (live) { setRows(result.rows); setTotal(result.total); } })
-        .catch((cause) => { if (live) { setRows([]); setTotal(null); setError(cause); } })
-        .finally(() => { if (live) setLoading(false); });
-    }, search ? 220 : 0);
-    return () => { live = false; clearTimeout(timer); };
-  }, [id, projectId, page, pageSize, search, status, sort, direction, retry]);
+  const debouncedSearch = useDebouncedValue(search, 220);
+  const resource = useAsyncResource(actionProjectRoutes.has(id) && !projectId ? null : JSON.stringify([id,projectId,page,pageSize,debouncedSearch,status,sort,direction]),
+    () => dataCatalog.table(id, projectId, { limit: pageSize, offset: (page - 1) * pageSize, search: debouncedSearch, status, sort, direction }),
+    { rows: [], total: null });
+  const { rows, total } = resource.data;
+  const loading = resource.loading, error = resource.error;
 
   const changeSort = (nextSort) => {
     if (!nextSort) return;
@@ -103,7 +91,7 @@ function useCatalogTable(id, projectId) {
       writeUrl({ sort: nextSort, dir: 'asc', page: '' });
     }
   };
-  return { rows, total, loading, error, retry: () => setRetry((n) => n + 1), search, setSearch: (value) => { setPage(1); setSearch(value); }, status, setStatus: (value) => { setPage(1); setStatus(value); }, sort, direction, changeSort, page, setPage, pageSize, setPageSize };
+  return { rows, total, loading, error, retry: resource.reload, search, setSearch: (value) => { setPage(1); setSearch(value); }, status, setStatus: (value) => { setPage(1); setStatus(value); }, sort, direction, changeSort, page, setPage, pageSize, setPageSize };
 }
 
 function CatalogCard({ dataset, record, projectId }) {
@@ -130,15 +118,8 @@ function CatalogCard({ dataset, record, projectId }) {
 export function DataCatalogHub() {
   useLang();
   const [projectId] = useProjectSelection();
-  const [catalog, setCatalog] = useState(null);
-  const [error, setError] = useState(null);
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    let live = true;
-    setCatalog(null); setError(null);
-    dataCatalog.summary(projectId).then((result) => { if (live) setCatalog(result); }).catch((cause) => { if (live) setError(cause); });
-    return () => { live = false; };
-  }, [projectId, retry]);
+  const hub = useAsyncResource(projectId ?? 'all', () => dataCatalog.summary(projectId));
+  const catalog = hub.data, error = hub.error, setRetry = hub.reload;
   const records = useMemo(() => Object.fromEntries((catalog?.datasets || []).map((record) => [record.id, record])), [catalog]);
 
   return <PageShell title={t('workspace.data')} description={t('data.hub_desc')} className="data-catalog-page" actions={<Link className="btn btn-secondary" to="/hq/uploads">{t('data.uploads')}</Link>}>

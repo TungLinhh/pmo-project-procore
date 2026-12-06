@@ -1,7 +1,8 @@
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 // Bell dropdown - click bell → panel list of notifications
 // Click item → navigate to related Issue Detail / record
 // Read/unread state - mark as read on click
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ICON } from '../icons.jsx';
 import { api } from '../api/index.js';
@@ -12,7 +13,7 @@ function navTargetFor(n) {
   // Map notification → URL (detail route is /hq/issues/item?item=)
   if (n.resource_type === 'issue' && n.resource_id) return `/hq/issues/item?item=${n.resource_id}`;
   if (n.resource_type === 'directive' && n.issue_id) return `/hq/issues/item?item=${n.issue_id}`;
-  if (n.resource_type === 'shop_drawing' && n.resource_id) return `/hq/shop?project=${n.project_id || ''}&drawing=${n.resource_id}`;
+  if (n.resource_type === 'shop_drawing' && n.resource_id) return `/hq/submittals?project=${n.project_id || ''}&submittal=${n.resource_id}`;
   if (n.resource_type === 'daily_report') return `/hq`;
   if (n.resource_type === 'overdue_digest' && n.project_id) return `/hq/attention?project=${n.project_id}`;
   if (['material_submittal', 'construction_schedule_item'].includes(n.resource_type) && n.project_id) {
@@ -24,34 +25,23 @@ function navTargetFor(n) {
 
 export default function BellDropdown() {
   const [open, setOpen] = useState(false);
-  const [data, setData] = useState({ items: [], counts: { total: 0, unread: 0, critical: 0, warning: 0 } });
+
   const [filter, setFilter] = useState('all');
   const wrapRef = useRef(null);
   const nav = useNavigate();
-  // P1-8 overlap guard: SSE bursts + 30s poll can stack load() calls; skip
-  // while one is in flight instead of letting responses race.
-  const loadingRef = useRef(false);
-
-  const load = useCallback(async () => {
-    if (loadingRef.current) return;
-    loadingRef.current = true;
-    try {
-      // Always fetch the unfiltered page and filter here. Asking the server for
-      // `unread_only=1` returned ONLY unread rows, so `total` became the unread
-      // count and the "Tất cả (n)" button lied while the Chưa đọc tab was open.
-      // One request, honest counts.
-      const d = await api.notifications.list();
-      const all = Array.isArray(d) ? d : (d?.items || []);
-      const unread = all.filter(n => !n.read_at).length;
-      const critical = all.filter(n => String(n.severity).toLowerCase() === 'critical').length;
-      const warning = all.filter(n => String(n.severity).toLowerCase() === 'warning').length;
-      const items = filter === 'unread' ? all.filter(n => !n.read_at) : all;
-      setData({ items, counts: { total: all.length, unread, critical, warning } });
-    } catch { /* keep the last good list; polling will retry */ } finally { loadingRef.current = false; }
-  }, [filter]);
+  const resource = useAsyncResource('notifications', async () => {
+    const rows = await api.notifications.list();
+    return Array.isArray(rows) ? rows : (rows?.items || []);
+  }, []);
+  const load = resource.reload;
+  const all = resource.data;
+  const data = { items: filter === 'unread' ? all.filter(n => !n.read_at) : all, counts: {
+    total: all.length, unread: all.filter(n => !n.read_at).length,
+    critical: all.filter(n => String(n.severity).toLowerCase() === 'critical').length,
+    warning: all.filter(n => String(n.severity).toLowerCase() === 'warning').length,
+  } };
 
   useEffect(() => {
-    load();
     const interval = setInterval(load, 30000);  // fallback poll (SSE primary below)
     // Realtime (Wave D3): EventSource push → instant reload. After 3 consecutive
     // failures the poll above is all that remains (graceful degradation).

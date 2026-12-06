@@ -1,9 +1,10 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field stubs cho Material, Manpower, Issue, Review, Sync, WBS
 // Updated: gọi API thật cho material_submittals, area_hierarchy, issues (mục 43.4/43.8)
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useNavigate, useParams } from 'react-router-dom';
-import { projects, issues as issuesApi, materials, daily, request } from '../api/index.js';
+import { projects, issues as issuesApi, procurement, daily, request } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { useConfirm } from '../components/confirm-context.js';
 import { ICON } from '../icons.jsx';
@@ -11,32 +12,44 @@ import { t, useLang, getLang } from '../i18n/index.js';
 import { loadOutbox, flush, clearDead, wireAutoFlush } from './outbox.js';
 import { formatApiDay } from '../utils/datetime.js';
 
+const outboxSnapshot = () => JSON.stringify(loadOutbox());
+const subscribeOutbox = (notify) => {
+  window.addEventListener('pmo:outbox', notify);
+  window.addEventListener('storage', notify);
+  return () => { window.removeEventListener('pmo:outbox', notify); window.removeEventListener('storage', notify); };
+};
+const refreshOutbox = () => window.dispatchEvent(new Event('pmo:outbox'));
+
 // ===== Material Usage (mục 43.4) =====
 export function FieldMaterial() {
   useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
   // T35: MỘT picker ở shell — form dùng context chung, không select thứ hai.
   const [projectId] = useProjectSelection();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+
   const [form, setForm] = useState({ code: '', name_vi: '', qty: '' });
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!projectId) return;
-    setLoading(true);
-    materials.list(projectId, 20).then(d => { setItems(Array.isArray(d) ? d.slice(0, 10) : []); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, [projectId]);
+  const resource = useAsyncResource(projectId || null, async () => {
+    const page = await procurement.listMaterialRequests(projectId, { limit: 20 });
+    return Array.isArray(page?.rows) ? page.rows.slice(0, 10) : [];
+  }, []);
+  const items = resource.data, loading = resource.loading, setItems = resource.setData;
 
   async function add() {
     if (!projectId) { toast.error(t('fld.pick_project')); return; }
     if (!form.code.trim()) { toast.error(t('fld.material_ph')); return; }
     setBusy(true);
     try {
-      const r = await materials.createUsage({
-        project_id: Number(projectId),
-        code: form.code.trim(),
-        name_vi: form.name_vi.trim() || form.code.trim(),
-        notes: form.qty ? `SL dùng: ${form.qty}` : null,
+      // Yêu cầu vật tư v2: một MR mang dòng vật tư, không ghi vào danh mục dẹt.
+      const code = `YC-${Date.now().toString().slice(-9)}`;
+      const r = await procurement.createMaterialRequest(projectId, {
+        code,
+        note: form.qty ? `SL cần: ${form.qty}` : null,
+        lines: [{
+          material_code: form.code.trim(),
+          name_vi: form.name_vi.trim() || form.code.trim(),
+          unit: null,
+          qty: form.qty ? Number(form.qty) : 1,
+        }],
       });
       setItems([r, ...items].slice(0, 10));
       setForm({ code: '', name_vi: '', qty: '' });
@@ -54,9 +67,8 @@ export function FieldMaterial() {
         <input className="field-input" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="VD: XI-MANG-PCB40" />
         <label className="field-label">{t('fld.lbl_material_name')}</label>
         <input className="field-input" value={form.name_vi} onChange={e => setForm({ ...form, name_vi: e.target.value })} placeholder={t('fld.mat_ph_name')} />
-        {/* `materials` has no quantity column, so this lands in the free-text
-            `notes` field. Calling it a structured quantity made people expect it
-            to be summed and reconciled; it is not. */}
+        {/* Khối lượng là số thật trên dòng yêu cầu vật tư (v2), không còn là
+            ghi chú tự do của danh mục dẹt cũ. */}
         <label className="field-label">{t('fld.material_qty')}</label>
         <input className="field-input" type="number" value={form.qty} onChange={e => setForm({ ...form, qty: e.target.value })} placeholder="VD: 50" />
         <button className="field-button" style={{ marginTop: 12 }} onClick={add} disabled={busy}>
@@ -67,10 +79,10 @@ export function FieldMaterial() {
             {items.slice(0, 3).map(m => (
               <li key={m.id}>
                 <div>
-                  <div className="label">{m.name_vi || m.material_code}</div>
-                  <div className="meta">#{m.material_code}{m.notes ? ` · ${m.notes}` : ''}</div>
+                  <div className="label">{m.code}</div>
+                  <div className="meta">{m.status}{m.note ? ` · ${m.note}` : ''}</div>
                 </div>
-                <span className="v">{Math.round(Number(m.progress_pct || 0) * 100)}%</span>
+                <span className="v">{m.line_count ?? ''}</span>
               </li>
             ))}
           </ul>
@@ -85,21 +97,17 @@ export function FieldManpower() {
   useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
   // T35: MỘT picker ở shell — form dùng context chung, không select thứ hai.
   const [projectId] = useProjectSelection();
-  const [teams, setTeams] = useState([]);
-  const [loading, setLoading] = useState(true);
+
   const [form, setForm] = useState({ role_name: '', headcount: '', kind: 'labor' });
   const [busy, setBusy] = useState(false);
 
-  async function reload(pid) {
-    setLoading(true);
-    try {
-      const rep = await daily.today(pid);
-      if (!rep) { setTeams([]); return; }
-      const full = await daily.get(rep.id);
-      setTeams(Array.isArray(full.manpower) ? full.manpower : []);
-    } catch { setTeams([]); } finally { setLoading(false); }
-  }
-  useEffect(() => { if (projectId) reload(projectId); }, [projectId]);
+  const resource = useAsyncResource(projectId || null, async () => {
+    const report = await daily.today(projectId);
+    if (!report) return [];
+    const full = await daily.get(report.id);
+    return Array.isArray(full.manpower) ? full.manpower : [];
+  }, []);
+  const teams = resource.data, loading = resource.loading, reload = resource.reload;
 
   async function add() {
     if (!projectId) { toast.error(t('fld.pick_project')); return; }
@@ -165,19 +173,18 @@ export function FieldIssue() {
   useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
   // T35: MỘT picker ở shell — form dùng context chung, không select thứ hai.
   const [projectId] = useProjectSelection();
-  const [items, setItems] = useState([]);
-  const [photos, setPhotos] = useState([]);
   const [issue,setIssue]=useState({title:'',body:'',severity:'NORMAL'});
   const [saving,setSaving]=useState(false),[saveError,setSaveError]=useState(''),[saved,setSaved]=useState(false);
-  const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  useEffect(() => {
-    if (!projectId) return;
-    setLoading(true);
-    issuesApi.list(projectId).then(d => { setItems(Array.isArray(d) ? d.slice(0, 5) : []); setLoading(false); })
-      .catch(() => setLoading(false));
-    daily.today(projectId).then(rep => rep ? daily.listPhotos(rep.id) : []).then(p => setPhotos(Array.isArray(p) ? p : [])).catch(() => setPhotos([]));
-  }, [projectId]);
+  const resource = useAsyncResource(projectId || null, async () => {
+    const [rows, images] = await Promise.all([issuesApi.list(projectId),
+      daily.today(projectId).then(report => report ? daily.listPhotos(report.id) : []).catch(() => [])]);
+    return { items: Array.isArray(rows) ? rows.slice(0, 5) : [], photos: Array.isArray(images) ? images : [] };
+  }, { items: [], photos: [] });
+  const { items, photos } = resource.data;
+  const loading = resource.loading;
+  const setItems = update => resource.setData(current => ({ ...current, items: typeof update === 'function' ? update(current.items) : update }));
+  const setPhotos = photos => resource.setData(current => ({ ...current, photos }));
 
   async function saveIssue(event){event.preventDefault();setSaving(true);setSaveError('');setSaved(false);try{const created=await issuesApi.create({project_id:Number(projectId),title:issue.title.trim(),body:issue.body.trim(),severity:issue.severity});setItems(current=>[created,...current].slice(0,5));setIssue({title:'',body:'',severity:'NORMAL'});setSaved(true);}catch(e){setSaveError(e.message);}finally{setSaving(false);}}
   async function onPhoto(e) {
@@ -249,32 +256,12 @@ export function FieldReview() {
   // T35: context đọc-không-ghi — báo cáo mở theo id phải thuộc đúng dự án đang
   // chọn; lệch là banner chặn nhầm lẫn, không render nội dung lẫn lộn.
   const [contextProject] = useProjectSelection();
-  const [report, setReport] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError(null);
-    setReport(null);
-    if (!/^\d+$/.test(String(id || ''))) {
-      setError('Đường dẫn không chứa mã báo cáo hợp lệ.');
-      setLoading(false);
-      return () => { active = false; };
-    }
-    daily.get(id)
-      .then((data) => { if (active) setReport(data); })
-      .catch((err) => {
-        if (!active) return;
-        setError(err?.status === 404
-          ? 'Báo cáo này không tồn tại hoặc đã được xóa.'
-          : `Không tải được báo cáo: ${err?.message || 'lỗi không xác định'}`);
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [id, reloadKey]);
+  const validId = /^\d+$/.test(String(id || ''));
+  const resource = useAsyncResource(validId ? id : null, () => daily.get(id));
+  const report = resource.data, loading = resource.loading, setReloadKey = resource.reload;
+  const error = !validId ? 'Đường dẫn không chứa mã báo cáo hợp lệ.' : resource.error
+    ? resource.error.status === 404 ? 'Báo cáo này không tồn tại hoặc đã được xóa.' : 'Không tải được báo cáo: ' + resource.error.message : null;
 
   if (loading) return <div className="field-card" aria-live="polite">Đang tải báo cáo...</div>;
   if (!report) {
@@ -332,10 +319,9 @@ export function FieldReview() {
 export function FieldSync() {
   useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
   const confirm = useConfirm();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+
   const [busy, setBusy] = useState(null);
-  const [outbox, setOutbox] = useState([]);
+  const outbox = JSON.parse(useSyncExternalStore(subscribeOutbox, outboxSnapshot));
   // Manual resolve is governance, not field work: foremen only SEE the queue
   // status (Procore syncs transparently). Admin/CEO keep the buttons.
   // Hidden, not deleted — backend POST /api/sync/resolve still enforces owner/admin.
@@ -344,12 +330,13 @@ export function FieldSync() {
   const role = (me.role || '').toLowerCase();
   // PMO was never in the route's canResolve — showing it the buttons guaranteed a 403.
   const canResolve = role === 'admin' || !!me.is_ceo;
-  const reload = () => {
-    request('/sync/queue')
-      .then(d => { setItems(Array.isArray(d) ? d : []); setLoading(false); })
-      .catch(() => setLoading(false));
-  };
-  useEffect(() => { reload(); setOutbox(loadOutbox()); wireAutoFlush(); }, []);
+  const resource = useAsyncResource('sync-queue', async () => {
+    const rows = await request('/sync/queue');
+    return Array.isArray(rows) ? rows : [];
+  }, []);
+  const items = resource.data, loading = resource.loading, reload = resource.reload;
+  useEffect(() => { wireAutoFlush(); }, []);
+
   async function flushNow() {
     setBusy('flush');
     try {
@@ -357,7 +344,7 @@ export function FieldSync() {
     } catch {
       toast.error(t('toast.local_save_failed'));
     } finally {
-      setOutbox(loadOutbox());
+      refreshOutbox();
       reload();
       setBusy(null);
     }
@@ -389,7 +376,7 @@ export function FieldSync() {
     });
     if (!ok) return;
     clearDead();
-    setOutbox(loadOutbox());
+    refreshOutbox();
   }
 
   return (

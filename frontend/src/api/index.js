@@ -116,7 +116,7 @@ async function buildRequest(path, opts) {
   const token = opts.authToken || getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (isPlainBody || typeof originalBody === 'string') headers['Content-Type'] = headers['Content-Type'] || 'application/json';
-  const { authToken, ...fetchOpts } = opts;
+  const { authToken: _authToken, ...fetchOpts } = opts;
   return {
     ...fetchOpts,
     headers,
@@ -294,7 +294,6 @@ export const projects = {
   zones: (id) => request(`/projects/${id}/zones`),
   areaHierarchy: (id) => request(`/projects/${id}/area-hierarchy`),
   scheduleBaselines: (id) => request(`/projects/${id}/schedule-baselines`),
-  materialSubmittalsOverdue: (id) => request(`/projects/${id}/material-submittals/overdue`),
   payments: (id) => request(`/projects/${id}/payments`),
   contracts: (id) => request(`/projects/${id}/contracts`),
   invoices: (id) => request(`/contracts/${id}/invoices`),
@@ -324,17 +323,8 @@ export const workItems = {
   saveProductivity: (id, body) => request(`/work-items/${id}/productivity`, { method: 'POST', body }),
 };
 
-// Shop drawings (state machine 43.3)
-export const shopApi = {
-  drawings: (projectId, params) => request(`/projects/${projectId}/shop-drawings${qs(params)}`),
-  drawingsPage: (projectId, params) => requestPage(`/projects/${projectId}/shop-drawings${qs(params)}`),
-  transition: (id, newStatus, reason) => request(`/shop-drawings/${id}/transition`, { method: 'POST', body: { to_status: newStatus, comment: reason } }),
-  approvalState: (id) => request(`/shop-drawings/${id}/approval-state`),
-  approveLevel: (id, level, response, comment) => request(`/shop-drawings/${id}/approve-level`, { method: 'POST', body: { level, response, comment } }),
-  asBuilt: (id, notes) => request(`/shop-drawings/${id}/as-built`, { method: 'POST', body: { notes } }),
-};
-// Alias for backward compat
-export const shop = shopApi;
+// Shop drawings / material submittals (legacy) đã nghỉ hưu ở Pha 9: cả hai là
+// `submittals` v2 (`type` = SHOP_DRAWING | MATERIAL).
 
 // Thi công v2 — BOQ, hoạt động, khối lượng đã duyệt.
 export const constructionProgress = {
@@ -423,19 +413,9 @@ export const submittals = {
   addTransmittal: (id, body) => request(`/submittals/${id}/transmittals`, { method: 'POST', body }),
 };
 
-// Material (submittal workflow 43.4)
-export const materials = {
-  list: (projectId, limit = 50) => request(`/projects/${projectId}/materials?limit=${limit}`),
-  createUsage: (data) => request('/materials', { method: 'POST', body: data }),
-  createSubmittal: (data) => request('/material-submittals', { method: 'POST', body: data }),
-  lifecycle: (id, body) => request(`/materials/${id}/lifecycle`, { method: 'POST', body }),
-  physicalSample: (id, status, note) => request(`/material-submittals/${id}/physical-sample`, { method: 'PATCH', body: { status, note } }),
-  submit: (id) => request(`/material-submittals/${id}/submit`, { method: 'POST' }),
-  reject: (id, reason) => request(`/material-submittals/${id}/reject`, { method: 'POST', body: { reason } }),
-  overdue: (projectId) => request(`/projects/${projectId}/material-submittals/overdue`),
-};
+// Material (submittal workflow 43.4) — đã nghỉ hưu ở Pha 9; xem `submittals`
+// (type MATERIAL) và `procurement` (yêu cầu vật tư).
 
-// Material breakdown (pie tooltip)
 export const attention = {
   get: (projectId, params) => request(`/jobs/attention${qs({ project_id: projectId, ...params })}`),
 };
@@ -460,15 +440,10 @@ export const qa = {
   update: (id, status) => request(`/qa-inspections/${id}`, { method: 'PATCH', body: { status } }),
 };
 
-export const materialBreakdown = {
-  byProject: (projectId) => request(`/projects/${projectId}/material-breakdown`),
-};
-
 export const construction = {
   // NOTE (P1): construction.byZone removed — no GET /projects/:id/zones/:code/items
   // route exists; the canonical zone filter is ?zone= on construction.schedule.
   schedule: (projectId, params) => request(`/projects/${projectId}/construction-schedule${qs(params)}`),
-  updateProgress: (projectId, itemId, data) => request(`/projects/${projectId}/construction-schedule/${itemId}`, { method: 'PATCH', body: data }),
 };
 
 export const daily = {
@@ -549,22 +524,6 @@ export const otd = {
   },
 };
 
-export const materialSubmittals = {
-  list: (params = {}) => {
-    const q = qs(params).slice(1);
-    return request(`/material-submittals?${q}`);
-  },
-  pendingSupervisor: (projectId, withinDays = 3) => request(`/projects/${projectId}/material-submittals/pending-supervisor?within_days=${withinDays}`),
-  overdue: (projectId) => request(`/projects/${projectId}/material-submittals/overdue`),
-  submit: (id) => request(`/material-submittals/${id}/submit`, { method: 'POST' }),
-  approve: (id) => request(`/material-submittals/${id}/approve`, { method: 'POST' }),
-  reject: (id, reason) => request(`/material-submittals/${id}/reject`, { method: 'POST', body: { reason } }),
-  history: (id) => {
-    // History = audit log entries
-    return request(`/audit?resource_type=material_submittal&resource_id=${id}`);
-  },
-};
-
 export const businessProcess = {
   get: (code) => request(`/business-process/${code}`),
 };
@@ -614,7 +573,6 @@ export const exportApi = {
   // dưới phải giữ sau cờ ENABLED=false. Muốn mở: implement route + flip cờ.
   ENABLED: false,
   constructionSchedule: (projectId) => `${BASE}/export/construction-schedule/${projectId}.xlsx`,
-  shopDrawings: (projectId) => `${BASE}/export/shop-drawings/${projectId}.xlsx`,
   dailyReport: (id) => `${BASE}/export/daily-report/${id}.xlsx`,
 };
 
@@ -687,4 +645,4 @@ export const ops = {
   erpPush: (profile_id, project_id) => request('/jobs/erp-push', { method: 'POST', body: { profile_id, project_id } }),
 };
 
-export const api = { issues, directives, notifications, stream, audit, materialBreakdown, projects, shopApi, materials, masterData, sync, kpi, permissions, dataCatalog };
+export const api = { issues, directives, notifications, stream, audit, projects, submittals, procurement, constructionProgress, masterData, sync, kpi, permissions, dataCatalog };

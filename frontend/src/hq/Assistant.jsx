@@ -17,6 +17,7 @@ import {
 } from './ai-guidance.js';
 import PageShell from '../components/PageShell.jsx';
 import DataState from '../components/DataState.jsx';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import SourceBadge from '../components/SourceBadge.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
 import { isCeoAdmin, canApproveDraft, canDismissDraft } from '../components/navigation-access.js';
@@ -36,9 +37,9 @@ function Citation({ c, nav }) {
     issue: `/hq/issues/item?item=${c.resource_id}`,
     construction_schedule_item: `/hq/progress${projectQuery}`,
     schedule_item: `/hq/progress${projectQuery}`,
-    shop_drawing: `/hq/shop${projectQuery}`,
-    material: `/hq/materials${projectQuery}`,
-    material_submittal: `/hq/materials${projectQuery}`,
+    shop_drawing: `/hq/submittals${projectQuery}`,
+    material: `/hq/procurement${projectQuery}`,
+    material_submittal: `/hq/submittals${projectQuery}`,
     ar_line: `/hq/payment${projectQuery}`,
     payment_request: `/hq/payment${projectQuery}`,
     payment: `/hq/payment${projectQuery}`,
@@ -90,7 +91,7 @@ function AssistantWorkspace({ projectId }) {
   const confirm = useConfirm();
   const [params, setParams] = useSearchParams();
   const initialTab = ['ask', 'drafts', 'progress'].includes(params.get('tab')) ? params.get('tab') : 'ask';
-  const [tab, setTab] = useState(initialTab);
+  const tab = initialTab;
   const [allowed, setAllowed] = useState(null); // null=loading, false=plan gate
   const [question, setQuestion] = useState(()=>params.get('question')||'');
   const askController = useRef(null);
@@ -109,19 +110,10 @@ function AssistantWorkspace({ projectId }) {
   const [deciding, setDeciding] = useState(null);
   const [progressText, setProgressText] = useState('');
   const [progressProposal, setProgressProposal] = useState(null);
-  const [progressRows, setProgressRows] = useState([]);
   const [progressFilter, setProgressFilter] = useState('pending');
-  const [progressLoading, setProgressLoading] = useState(false);
-  const [progressError, setProgressError] = useState(null);
   const [progressBusy, setProgressBusy] = useState(false);
 
-  useEffect(() => {
-    const next = params.get('tab');
-    if (['ask', 'drafts', 'progress'].includes(next) && next !== tab) setTab(next);
-  }, [params, tab]);
-
   function selectTab(next) {
-    setTab(next);
     setParams((current) => {
       const updated = new URLSearchParams(current);
       updated.set('tab', next);
@@ -140,22 +132,13 @@ function AssistantWorkspace({ projectId }) {
   // chuỗi role viết thường vì role value đó không tồn tại trong users.role.
   const canApplyProgress = isCeoAdmin(viewer);
 
-  async function loadProgressProposals() {
-    if (!projectId) { setProgressRows([]); setProgressLoading(false); setProgressError(null); return; }
-    setProgressLoading(true);
-    setProgressError(null);
-    try {
+  const proposals = useAsyncResource(allowed && tab === 'progress' && projectId ? `${projectId}:${progressFilter}` : null,
+    async () => {
       const rows = await request(`/ai/progress-proposals?project_id=${projectId}&status=${progressFilter}`);
-      setProgressRows(Array.isArray(rows) ? rows : []);
-    } catch (e) { setProgressError(e); }
-    finally { setProgressLoading(false); }
-  }
-
-  useEffect(() => { if (allowed && tab === 'progress') loadProgressProposals(); }, [allowed, tab, projectId, progressFilter]); // eslint-disable-line
-
-  // T50: đổi dự án xóa kết quả/đề xuất cũ — không hiện answer/proposal của
-  // project 1 dưới project 2. Danh sách tải lại theo effect riêng.
-  useEffect(() => { setAnswer(null); setProgressProposal(null); }, [projectId]);
+      return Array.isArray(rows) ? rows : [];
+    }, []);
+  const progressRows = proposals.data, progressLoading = proposals.loading, progressError = proposals.error;
+  const loadProgressProposals = proposals.reload;
 
   async function createProgressProposal() {
     if (!projectId || !progressText.trim()) return;

@@ -1,8 +1,8 @@
 import LoadFailure from '../components/LoadFailure.jsx';
 // UI-004: Project Overview
-import { useEffect, useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { isComplete } from '../utils/progress.js';
-import { useParams, useNavigate } from 'react-router-dom';import { authorizedFetch, projects, construction, shopApi, exportApi, getToken, getUser, masterData } from '../api/index.js';
+import { useParams, useNavigate } from 'react-router-dom';import { authorizedFetch, projects, construction, submittals, exportApi, getToken, getUser, masterData } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { t, th, useLang, getLang } from '../i18n/index.js';
@@ -11,29 +11,20 @@ export default function ProjectOverview() {
   useLang(); // re-render table headers on VI/EN toggle
   const { id } = useParams();
   const nav = useNavigate();
-  const [project, setProject] = useState(null);
-  const [loadError, setLoadError] = useState('');
-  const [retry, setRetry] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [schedule, setSchedule] = useState([]);
-  const [shopData, setShopData] = useState([]);
-  const [departments, setDepartments] = useState([]);
   const me = getUser() || {};
   const canEdit = me.role === 'admin' || me.is_ceo;
 
-  useEffect(() => {
-    let live = true;
-    setLoading(true); setLoadError(''); setProject(null); setSchedule([]); setShopData([]);
-    Promise.all([projects.list(), construction.schedule(id), shopApi.drawings(id),
-      canEdit ? masterData.departments() : []]).then(([list, rows, drawings, departments]) => {
-      if (!live) return;
+  const resource = useAsyncResource(`${id}:${canEdit}`, async () => {
+    const [list, rows, submittalPage, departments] = await Promise.all([projects.list(), construction.schedule(id), submittals.list(id, { limit: 500 }),
+      canEdit ? masterData.departments() : []]);
       const current = list.find(x => x.id === Number(id));
       if (!current) throw new Error('Not found');
-      setProject(current); setSchedule(rows); setShopData(drawings); setDepartments(departments);
-    }).catch(e => { if (live) setLoadError(e.message); })
-      .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
-  }, [id, canEdit, retry]);
+      return { project: current, schedule: rows, shopData: submittalPage?.rows || [], departments };
+  });
+  const { project = null, schedule = [], shopData = [], departments = [] } = resource.data || {};
+  const loading = resource.loading, loadError = resource.error?.message || '';
+  const setRetry = resource.reload;
+  const setProject = (project) => resource.setData(current => ({ ...current, project }));
 
   async function setDept(departmentId) {
     try {

@@ -1,10 +1,11 @@
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // UI-003: Project Control Center - 4-pillar dashboard với pie chart + hover tooltip
 // Mục 4-6: Construction / Shop / Material / Payment
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { progressFraction, isComplete, isOverdue } from '../utils/progress.js';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { projects as api, construction, shopApi, materialBreakdown as matBreak, getUser, request, uploads, defaultProjectId, qa } from '../api/index.js';
+import { useNavigate } from 'react-router-dom';
+import { projects as api, construction, submittals, procurement, getUser, request, uploads, defaultProjectId, qa } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { HEALTH, HEALTH_COLORS } from '../constants.js';
 import PieChart from '../components/PieChart.jsx';
@@ -143,30 +144,17 @@ async function fetchJson(url) {
   return request(String(url).replace(/^\/api(?=\/)/, ''));
 }
 
+const EMPTY_ROWS = Object.freeze([]);
+
 export default function ProjectControlCenter() {
   useLang(); // re-render table headers on VI/EN toggle
-  const [allProjects, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
   const [period, setPeriod] = useState('all');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
-  const [schedule, setSchedule] = useState([]);
-  const [shopData, setShopData] = useState([]);
-  const [materialData, setMaterialData] = useState([]);  // raw materials
-  const [paymentData, setPaymentData] = useState([]);   // payment_milestones
-  const [, setMatBreakdown] = useState([]); // material category breakdown
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [loadedAt, setLoadedAt] = useState(null);
-  const [loadInfo, setLoadInfo] = useState('');
-  const [recentActivity, setRecentActivity] = useState([]);
   // SRS Mục 2.5 + 5: gate liên thông 4 trụ cột (lớp chờ điều kiện).
-  const [gateInfo, setGateInfo] = useState(null);
   // SRS FR-1.7: S-curve KH vs TT từng trụ cột.
-  const [sCurves, setSCurves] = useState(null);
   // SRS FR-1.6: đèn sức khỏe theo ngưỡng cấu hình được (thay logic cứng).
-  const [healthInfo, setHealthInfo] = useState(null);
-  const [qaInfo, setQaInfo] = useState(null);
   // SRS Mục 5/L5: lớp điều khiển chỉ hiển thị khi kích hoạt.
   const [showControl, setShowControl] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
@@ -175,126 +163,61 @@ export default function ProjectControlCenter() {
   const [uploadBusy, setUploadBusy] = useState(false);
   const fileInputRef = useRef(null);
   const nav = useNavigate();
-  const [params, setParams] = useSearchParams();
   const viewer = getUser() || {};
   const viewerRole = viewer.is_ceo ? 'CEO' : String(viewer.role || '').toUpperCase();
   const canControl = viewerRole === 'ADMIN' || viewerRole === 'CEO' || viewerRole === 'PM' || viewerRole === 'PMO';
   const canBulkUpload = viewerRole === 'ADMIN' || viewerRole === 'PM';
 
-  useEffect(() => {
-    // P2-10: unguarded await — network failure was an unhandled rejection.
-    api.list().then(list => {
-      const arr = Array.isArray(list) ? list : [];
-      setAllProjects(arr);
-      // Honour ?project=<id> so a deep link (or a pillar card that already
-      // carries the project) opens that project instead of silently falling
-      // back to the default project.
-      const wanted = Number(params.get('project'));
-      const target = wanted && arr.some((p) => p.id === wanted) ? wanted : null;
-      if (target) setSelectedProject(target);
-      else if (!selectedProject && arr[0]) setSelectedProject(defaultProjectId(arr));
-    }).catch(() => {
-      setAllProjects([]);
-      setLoading(false);
-      setLoadError(t('cc.projects_load_fail'));
-    });
+  const projectList = useAsyncResource('control-projects', async () => {
+    const rows = await api.list();
+    return Array.isArray(rows) ? rows : [];
   }, []);
-
-  // Keep the URL in step with the picker so refresh / share keeps the project.
+  const allProjects = projectList.data;
   useEffect(() => {
-    if (!selectedProject) return;
-    if (Number(params.get('project')) === selectedProject) return;
-    setParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set('project', String(selectedProject));
-      return next;
-    }, { replace: true });
-  }, [selectedProject]);
+    if (!selectedProject && allProjects[0]) setSelectedProject(defaultProjectId(allProjects));
+  }, [allProjects, selectedProject, setSelectedProject]);
 
-  useEffect(() => {
-    let live = true;
-    setSchedule([]); setShopData([]); setMaterialData([]); setPaymentData([]);
-    setMatBreakdown([]); setGateInfo(null); setSCurves(null); setHealthInfo(null); setQaInfo(null);
-    if (!selectedProject) {
-      setLoading(false);
-      setLoadError('');
-      return () => { live = false; };
+  const control = useAsyncResource(selectedProject ? selectedProject + ':' + reloadTick : null, async () => {
+    let sum;
+    try {
+      sum = await api.controlSummary(selectedProject);
+      if (!sum || !Array.isArray(sum.schedule)) throw Error(t('cc.bad_summary'));
+    } catch {
+      // Fallback khi /control-summary lỗi: đọc thẳng API v2 cùng nguồn dữ liệu.
+      const [schedule, shopPage, payments, payment_requests, materialPage, gates, curves, health, qaRows] = await Promise.all([
+        construction.schedule(selectedProject),
+        submittals.list(selectedProject, { type: 'SHOP_DRAWING', limit: 500 }),
+        fetchJson('/api/projects/' + selectedProject + '/payments'),
+        fetchJson('/api/projects/' + selectedProject + '/payment-requests?limit=500'),
+        procurement.listMaterialRequests(selectedProject, { limit: 500 }),
+        api.pillarGates(selectedProject), api.sCurves(selectedProject), api.health(selectedProject), qa.list(selectedProject),
+      ]);
+      const shop = shopPage?.rows || [];
+      const materials = materialPage?.rows || [];
+      sum = { schedule, shop, payments, payment_requests, materials, gates, curves, health,
+        qa: { total: qaRows.length, open: qaRows.filter(r => r.status === 'OPEN').length,
+          failed: qaRows.filter(r => r.status === 'FAILED').length, passed: qaRows.filter(r => r.status === 'PASSED').length } };
     }
-    setLoading(true);
-    setLoadError('');
-    const done = (mode) => {
-      if (!live) return;
-      const at = new Date();
-      setLoadedAt(at);
-      setLoadInfo(mode);
-      setLoading(false);
-      try { window.dispatchEvent(new CustomEvent('pmo:data-loaded', { detail: { at: at.toISOString() } })); } catch {}
-    };
-    const applySummary = (sum, mode) => {
-      if (!live) return;
-      setSchedule(Array.isArray(sum.schedule) ? sum.schedule : []);
-      setShopData(Array.isArray(sum.shop) ? sum.shop : []);
-      const prs = Array.isArray(sum.payment_requests) ? sum.payment_requests : [];
-      const pays = Array.isArray(sum.payments) ? sum.payments : [];
-      setPaymentData(prs.length ? prs : pays);
-      setMaterialData(Array.isArray(sum.materials) ? sum.materials : []);
-      setMatBreakdown(Array.isArray(sum.material_breakdown) ? sum.material_breakdown : []);
-      setGateInfo(sum.gates?.layers ? sum.gates : null);
-      setSCurves(sum.curves?.shop ? sum.curves : null);
-      setHealthInfo(sum.health?.signals ? sum.health : null);
-      setQaInfo(sum.qa || null);
-      done(mode);
-    };
-    (async () => {
-      try {
-        const sum = await api.controlSummary(selectedProject);
-        if (!sum || !Array.isArray(sum.schedule)) throw new Error(t('cc.bad_summary'));
-        applySummary(sum, t('opsui.summary_loaded'));
-      } catch {
-        try {
-          const [sched, sd, payments, prs, materials, breakdown, gates, curves, health, qaRows] = await Promise.all([
-            construction.schedule(selectedProject),
-            shopApi.drawings(selectedProject),
-            fetchJson(`/api/projects/${selectedProject}/payments`),
-            fetchJson(`/api/projects/${selectedProject}/payment-requests?limit=500`),
-            fetchJson(`/api/projects/${selectedProject}/materials?limit=500`),
-            matBreak.byProject(selectedProject),
-            api.pillarGates(selectedProject),
-            api.sCurves(selectedProject),
-            api.health(selectedProject),
-            qa.list(selectedProject),
-          ]);
-          applySummary({
-            schedule: sched, shop: sd, payments, payment_requests: prs,
-            materials, material_breakdown: breakdown, gates, curves, health,
-            qa: {
-              total: qaRows.length,
-              open: qaRows.filter((row) => row.status === 'OPEN').length,
-              failed: qaRows.filter((row) => row.status === 'FAILED').length,
-              passed: qaRows.filter((row) => row.status === 'PASSED').length,
-            },
-          }, t('opsui.summary_loaded'));
-        } catch (fallbackError) {
-          if (!live) return;
-          setLoadError(`Không tải đủ dữ liệu Control Center: ${fallbackError.message || fallbackError}`);
-          setLoading(false);
-        }
-      }
-      try {
-        // Phải khoá theo dự án đang xem. Trước đây gọi `/api/audit?limit=4` không
-        // lọc, nên với admin/CEO đó là 4 dòng **toàn tenant** (và với người khác là
-        // mọi dự án của họ) — nhưng chúng hiện ngay dưới tiêu đề dự án, nên khi đang
-        // xem dự án khác người dùng thấy dòng của dự án không liên quan và không có cách nào
-        // phân biệt. `/api/audit` đã hỗ trợ `project_id` (`routes/audit.js:39`) từ
-        // trước — chỉ là không ai truyền.
-        const activity = await fetchJson(`/api/audit?limit=4${selectedProject ? `&project_id=${selectedProject}` : ''}`);
-        if (live) setRecentActivity(Array.isArray(activity) ? activity : []);
-      } catch {
-        if (live) setRecentActivity([]);
-      }
-    })();
-    return () => { live = false; };
-  }, [selectedProject, reloadTick]);
+    const recentActivity = await fetchJson('/api/audit?limit=4&project_id=' + selectedProject).catch(() => []);
+    return { sum, recentActivity: Array.isArray(recentActivity) ? recentActivity : [], loadedAt: new Date() };
+  });
+  const sum = control.data?.sum;
+  const schedule = Array.isArray(sum?.schedule) ? sum.schedule : EMPTY_ROWS;
+  const shopData = Array.isArray(sum?.shop) ? sum.shop : [];
+  const materialData = Array.isArray(sum?.materials) ? sum.materials : [];
+  const paymentData = sum?.payment_requests?.length ? sum.payment_requests : sum?.payments || [];
+  const gateInfo = sum?.gates?.layers ? sum.gates : null;
+  const sCurves = sum?.curves?.shop ? sum.curves : null;
+  const healthInfo = sum?.health?.signals ? sum.health : null;
+  const qaInfo = sum?.qa || null;
+  const loadedAt = control.data?.loadedAt || null;
+  const recentActivity = control.data?.recentActivity || [];
+  const loading = projectList.loading || control.loading;
+  const loadError = projectList.error ? t('cc.projects_load_fail') : control.error ? 'Không tải đủ dữ liệu Control Center: ' + control.error.message : '';
+  const loadInfo = loadedAt ? t('opsui.summary_loaded') : '';
+  useEffect(() => {
+    if (loadedAt) window.dispatchEvent(new CustomEvent('pmo:data-loaded', { detail: { at: loadedAt.toISOString() } }));
+  }, [loadedAt]);
 
   useEffect(() => {
     if (!selectedProject) return undefined;
@@ -410,8 +333,8 @@ export default function ProjectControlCenter() {
   const shopTotal = v2m.shop_total ?? shopData.length;
   // shopApproved = status = APPROVED (rely on status field, not approval_date which may be set for other transitions)
   const shopApproved = v2m.shop_approved ?? shopData.filter(s => s.status === 'APPROVED').length;
-  const shopReview = shopData.filter(s => s.status === 'REVIEW' || (!s.approval_date && s.bql_l1_response && s.bql_l1_response !== 'R' && s.status === 'SUBMITTED')).length;
-  const shopRevision = shopData.filter(s => s.status === 'REJECTED' || (!s.approval_date && s.bql_l1_response === 'R')).length;
+  const shopReview = shopData.filter(s => ['SUBMITTED', 'REVIEWING'].includes(s.status)).length;
+  const shopRevision = shopData.filter(s => s.status === 'REJECTED').length;
   const shopPending = Math.max(0, shopTotal - shopApproved - shopReview - shopRevision);
   const shopOverdue = shopData.filter(s => {
     if (s.approval_date) return false;
@@ -445,7 +368,7 @@ export default function ProjectControlCenter() {
   const matByCat = {};
   materialData.forEach(m => {
     // Try to group by first word of name_vi (e.g. "MEP", "STRUCTURAL", "ARCHITECTURAL")
-    const name = m.name_vi || m.material_code || t('g.other');
+    const name = m.note || m.code || t('g.other');
     const firstWord = name.split(/\s+/)[0].toUpperCase().slice(0, 12);
     const cat = firstWord || t('g.other');
     matByCat[cat] = (matByCat[cat] || 0) + 1;
@@ -453,16 +376,17 @@ export default function ProjectControlCenter() {
   const matCats = Object.entries(matByCat).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const matColors = ['#1e3a5f', '#2c5282', '#2563eb', '#7c3aed', '#b45309', '#15803d'];
   const referenceTime = loadedAt?.getTime() || 0;
-  const matStatus = (material) => String(material.procurement_status || 'REQUESTED').toUpperCase();
-  const matComplete = v2m.material_arrived ?? materialData.filter(m => ['DELIVERED', 'ACCEPTED'].includes(matStatus(m))).length;
+  // Yêu cầu vật tư v2: DRAFT/SUBMITTED/APPROVED/REJECTED/ORDERED/CLOSED/CANCELLED.
+  const matStatus = (material) => String(material.status || 'DRAFT').toUpperCase();
+  const matComplete = v2m.material_arrived ?? materialData.filter(m => matStatus(m) === 'CLOSED').length;
   const matFollowUp = materialData.filter((material) => {
-    const expected = material.expected_delivery_at ? new Date(`${material.expected_delivery_at}T00:00:00`) : null;
-    return !['DELIVERED', 'ACCEPTED'].includes(matStatus(material))
+    const expected = material.need_date ? new Date(`${material.need_date}T00:00:00`) : null;
+    return !['CLOSED', 'CANCELLED'].includes(matStatus(material))
       && expected && !Number.isNaN(expected.getTime()) && expected.getTime() < referenceTime;
   }).length;
-  const matAtRisk = materialData.filter(m => ['REQUESTED', 'MSB_PREPARING', 'REJECTED'].includes(matStatus(m))).length;
-  const matInTransit = materialData.filter(m => ['PO_ISSUED', 'PRODUCTION', 'IN_TRANSIT'].includes(matStatus(m))).length;
-  const matWaiting = materialData.filter(m => ['REQUESTED', 'MSB_PREPARING', 'MSB_APPROVED'].includes(matStatus(m))).length;
+  const matAtRisk = materialData.filter(m => ['DRAFT', 'REJECTED'].includes(matStatus(m))).length;
+  const matInTransit = materialData.filter(m => matStatus(m) === 'ORDERED').length;
+  const matWaiting = materialData.filter(m => ['SUBMITTED', 'APPROVED'].includes(matStatus(m))).length;
 
   const matPieData = matCats.length > 0 ? matCats.map(([cat, count], i) => ({
     label: cat,

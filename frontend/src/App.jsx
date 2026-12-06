@@ -13,10 +13,8 @@ import ProgressDetail from './hq/ProgressDetail.jsx';
 import Issues from './hq/Issues.jsx';
 import IssueDetail from './hq/IssueDetail.jsx';
 import ReviewQueue from './hq/ReviewQueue.jsx';
-import ShopList from './hq/ShopList.jsx';
 import Submittals from './hq/Submittals.jsx';
 import Progress from './hq/Progress.jsx';
-import Materials from './hq/Materials.jsx';
 import Procurement from './hq/Procurement.jsx';
 import Quality from './hq/Quality.jsx';
 import Manpower from './hq/Manpower.jsx';
@@ -35,7 +33,6 @@ import OTDPage_css from './hq/OTDPage.css?inline';
 import DataCatalogTable, { DataCatalogHub } from './hq/DataCatalog.jsx';
 
 import FieldHome from './field/FieldHome.jsx';
-import DailyProgress from './field/DailyProgress.jsx';
 import DailyReportForm from './components/DailyReportForm.jsx';
 import DailyReportForm_css from './components/DailyReportForm.css?inline';
 import { FieldMaterial, FieldManpower, FieldIssue, FieldReview, FieldSync } from './field/FieldStubs.jsx';
@@ -96,9 +93,9 @@ export default function App() {
           <Route path="projects/:id" element={<ProjectOverview />} />
           <Route path="progress" element={<ProgressDetail />} />
           <Route path="construction" element={<Progress />} />
-          <Route path="shop" element={<ShopList />} />
+          <Route path="shop" element={<Navigate to="/hq/submittals" replace />} />
           <Route path="submittals" element={<Submittals />} />
-          <Route path="materials" element={<Materials />} />
+          <Route path="materials" element={<Navigate to="/hq/procurement" replace />} />
           <Route path="procurement" element={<Procurement />} />
           <Route path="manpower" element={<Manpower />} />
           <Route path="qa" element={<QaInspections />} />
@@ -133,7 +130,7 @@ export default function App() {
           <Route index element={<FieldHome />} />
           <Route path="home" element={<FieldHome />} />
           <Route path="wbs" element={<FieldWbs />} />
-          <Route path="daily-progress" element={<DailyProgress />} />
+          <Route path="daily-progress" element={<Navigate to="/field/daily-report" replace />} />
           <Route path="daily-report" element={<DailyReportForm />} />
           <Route path="material" element={<FieldMaterial />} />
           <Route path="manpower" element={<FieldManpower />} />

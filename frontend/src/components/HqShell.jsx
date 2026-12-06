@@ -33,14 +33,8 @@ const WORKSPACES = [
     { to: '/hq/quality', labelKey: 'nav.quality' },
     { to: '/hq/qa', labelKey: 'nav.qa_legacy' },
   ] },
-  { id: 'shop', to: '/hq/submittals', labelKey: 'nav.shop', icon: ICON.shop, routes: ['/hq/shop', '/hq/submittals'], tabs: [
-    { to: '/hq/submittals', labelKey: 'nav.submittals' },
-    { to: '/hq/shop', labelKey: 'nav.shop_legacy' },
-  ] },
-  { id: 'materials', to: '/hq/procurement', labelKey: 'nav.materials', icon: ICON.materials, routes: ['/hq/procurement', '/hq/materials'], tabs: [
-    { to: '/hq/procurement', labelKey: 'nav.procurement' },
-    { to: '/hq/materials', labelKey: 'nav.material_list' },
-  ] },
+  { id: 'shop', to: '/hq/submittals', labelKey: 'nav.shop', icon: ICON.shop, routes: ['/hq/submittals'] },
+  { id: 'materials', to: '/hq/procurement', labelKey: 'nav.materials', icon: ICON.materials, routes: ['/hq/procurement'] },
   { id: 'payment', to: '/hq/payment', labelKey: 'nav.payment', icon: ICON.payment, routes: ['/hq/payment'] },
   { id: 'assistant', to: '/hq/assistant', labelKey: 'nav.assistant', icon: ICON.search, flag: 'ai-assistant', routes: ['/hq/assistant'] },
   { id: 'decisions', to: '/hq/plan-change', labelKey: 'workspace.decisions', icon: ICON.calendar, badge: 'approvals', routes: ['/hq/plan-change', '/hq/suspensions', '/hq/approval'], tabs: [
@@ -87,8 +81,8 @@ export default function HqShell() {
         const [attention, issues, shop, materials, payments] = await Promise.all([
           request(`/jobs/attention?project_id=${projectId}`),
           requestPage(`/projects/${projectId}/issues?status=OPEN&limit=1`),
-          requestPage(`/shop-drawings?project_id=${projectId}&status=SUBMITTED&limit=1`),
-          requestPage(`/material-submittals?project_id=${projectId}&status=SUBMITTED&limit=1`),
+          requestPage(`/projects/${projectId}/submittals?status=SUBMITTED&type=SHOP_DRAWING&limit=1`),
+          requestPage(`/projects/${projectId}/submittals?status=SUBMITTED&type=MATERIAL&limit=1`),
           canReadPayments ? requestPage(`/projects/${projectId}/payment-requests?status=PENDING&limit=1`) : Promise.resolve({ total: null }),
         ]);
         const groupCounts = Array.isArray(attention?.groups) ? attention.groups.map((group) => group.count) : null;
