@@ -1,5 +1,7 @@
 # Hướng dẫn demo PMO từ đầu đến cuối
 
+> Cập nhật 04/12/2026: cấu hình hiện hành chỉ dùng Nemotron 3.5 Lightning và Nemotron 3.5 Embed 1B qua OpenRouter, không có fallback sang model khác. Các kết quả và model khác bên dưới là lịch sử. Xem `AUDIT_HANDOVER_2026-12-04.md` và `delivery/3_ENVIRONMENT_SETUP.md` để dùng bản bàn giao mới.
+
 > **TÀI LIỆU LỊCH SỬ — KHÔNG DÙNG ĐỂ CÀI ĐẶT.** Bộ dữ liệu demo và các lệnh
 > `demo:*` đã bị xoá khỏi repo. Hướng dẫn cài hiện hành: [`GUIDE_VI.md`](GUIDE_VI.md).
 > Thiết kế miền đích: [`REDESIGN_CORE.md`](REDESIGN_CORE.md).

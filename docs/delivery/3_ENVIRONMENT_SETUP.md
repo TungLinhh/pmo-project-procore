@@ -37,7 +37,7 @@ Frontend/dist không nằm trong ZIP; build từ source. Node_modules cũng đư
 | Request DB | APP_DB_USER, APP_DB_PASSWORD; role pmo_app non-superuser, không BYPASSRLS |
 | HTTP/Auth | PORT, NODE_ENV, JWT_SECRET; không dùng demo password/admin123 ở production |
 | AI | AI_FREE_ONLY=1; AI_MOCK=0 ở môi trường thật; AI_MODEL_OFF=1 để vận hành deterministic |
-| Provider fallback | OPENROUTER_API_KEY server-side hoặc key tenant được nhập ở Cài đặt → Mô hình AI & khóa kết nối |
+| Provider key | OPENROUTER_API_KEY server-side hoặc key tenant được nhập ở Cài đặt → Mô hình AI & khóa kết nối |
 | Mã hóa | DATA_ENC_KEY: 32 byte base64 hoặc 64 ký tự hex; phải có trước khi lưu key từ UI |
 | Latency | AI_QA_BUDGET_MS mặc định 20000 (cap 30000), AI_PROVIDER_TIMEOUT_MS=15000; admission mặc định 12/min và concurrency 2 |
 | Storage/backup | Chọn driver theo tài liệu storage; BACKUP_DIR phải riêng tư; master encryption key cần backup riêng ngoài DB |
@@ -82,3 +82,9 @@ node scripts/with-test-db.mjs --task T900 --ui -- node tests/e2e/browser.mjs
 Harness dựng dữ liệu test tổng hợp trên DB có nonce, chọn cổng riêng, kiểm tra /api/ready và dọn tài nguyên do nó tạo. Không đặt DATABASE_URL hoặc BASE_URL vận hành khi chạy kiểm thử.
 
 Người đóng gói chạy `scripts/verify-handover.mjs` dưới harness để giải nén ZIP vào thư mục tạm, chạy npm ci, kiểm bootstrap rỗng, API và đăng nhập thật trên Chromium. PACKAGE_VERIFICATION.json ghi SHA-256 của đúng ZIP đã kiểm. Artifact kiểm toán và ảnh kết quả được bàn giao riêng, không nằm trong gói source.
+
+## Cấu hình Nemotron đã chốt ngày 04/12/2026
+
+Chat chỉ dùng `nvidia/nemotron-3.5-lightning:free` và embed chỉ dùng `nvidia/nemotron-3.5-embed-1b:free` qua OpenRouter. Không có fallback sang model khác. Setup mới không seed tuyến AI. Sau khi cấu hình key, xem trước bằng `node scripts/configure-nemotron.mjs --tenant=MA_TENANT`; chỉ thêm `--write` khi được phép thay đổi database đích. Đổi embed đánh dấu chỉ mục cũ, cần lập lại chỉ mục trên đúng database sau khi được chấp thuận.
+
+Kiểm AI thật chỉ dùng dữ liệu tổng hợp trên scratch. Không dùng kết quả này để tự chấp thuận gửi dữ liệu khách hàng tới endpoint miễn phí. Database vận hành chưa được migrate hay đổi cấu hình trong đợt bàn giao này.

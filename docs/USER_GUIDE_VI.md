@@ -1700,14 +1700,12 @@ Bảng `Routing hiện tại`: `Mục đích` · `Provider` · `Model` · `Key e
 ### 26.2 Thêm tuyến định tuyến
 
 1. Chọn `Mục đích` → `chat` hoặc `embed`.
-2. Chọn `Provider` → `openai` / `anthropic` / `google` / `openrouter`.
-3. Ô `Model` → gõ, ví dụ `nvidia/nemotron-3-ultra-550b-a55b:free`.
+2. Chọn `Provider` → `openrouter`.
+3. Chọn model từ catalog miễn phí: `nvidia/nemotron-3.5-lightning:free` cho chat hoặc `nvidia/nemotron-3.5-embed-1b:free` cho embed. Model không có trong catalog hoặc chưa xác minh giá 0 sẽ bị chặn.
 4. Ô `Ưu tiên` → số nhỏ hơn được thử trước.
 5. → `Thêm & lưu`
 
-ⓘ Biến chứa API key được chọn tự động theo provider
-(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`).
-Key **không** lưu trong cơ sở dữ liệu.
+API key máy chủ dùng `OPENROUTER_API_KEY`. Khóa tenant nhập trên màn hình được mã hóa và ghi audit, chỉ lưu được khi máy chủ có cấu hình mã hóa. API không trả lại khóa.
 
 ⚠️ Không có ô bật/tắt từng tuyến. Muốn tắt thì phải xoá dòng đó. Xoá **không có xác
 nhận** và thay thế toàn bộ bảng — nếu xoá hết tuyến `chat` hoặc `embed` sẽ bị từ chối.

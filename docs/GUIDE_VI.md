@@ -195,3 +195,7 @@ Biến môi trường quan trọng: `DATABASE_URL` (ưu tiên cao nhất), hoặ
 `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME`. Mặc định local là
 `127.0.0.1:5433`, database `pmo`, user `pmo_user`. Khi đưa lên máy chủ thật **bắt buộc**
 đặt `JWT_SECRET` (chuỗi bí mật dài ít nhất 32 ký tự).
+
+## 10. Cấu hình AI
+
+Bản ngày 04/12/2026 chỉ cho phép Nemotron 3.5 Lightning cho chat và Nemotron 3.5 Embed 1B cho tìm kiếm qua OpenRouter, catalog phải xác minh miễn phí. Setup mới chưa có tuyến AI. Xem hướng dẫn cấu hình trong `docs/delivery/3_ENVIRONMENT_SETUP.md`. Không tự chuyển database vận hành khi chưa có chấp thuận migrate và lập lại chỉ mục.

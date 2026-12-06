@@ -50,7 +50,7 @@ CEO/Admin và feature AI được yêu cầu ở mọi endpoint cấu hình.
 
 Credential API trả `Cache-Control: no-store`. Key là write-only; không lưu trong localStorage. DATA_ENC_KEY ở ngoài DB và ngoài ZIP. Mất master key đồng nghĩa không giải mã được credential. Backup DB mã hóa và master key phải được quản lý riêng. HTTPS bắt buộc nếu truy cập ngoài máy local.
 
-Ưu tiên Inkling → Ling → DOTS → Liquid; chỉ gọi khi catalog hiện tại xác nhận miễn phí. Không bypass entitlement và không chuyển ngầm sang model trả phí.
+Chat chỉ dùng `nvidia/nemotron-3.5-lightning:free`; embedding chỉ dùng `nvidia/nemotron-3.5-embed-1b:free` qua OpenRouter. Catalog phải xác nhận giá bằng 0 trước mỗi lượt gọi. Không thêm model dự phòng từ biến môi trường hay tuyến cũ.
 
 ## Planner, phê duyệt, suspension/resume
 
@@ -67,7 +67,7 @@ Giữ hai tiền tố: POST `/api/upload[...]` cho ghi multipart; GET `/api/uplo
 
 Business transaction ghi `audit_log` và append-only project history cùng thay đổi. Event/history snapshot có schema version và source revisions cho construction/shop_drawings/materials/payments; decoder cũ vẫn đọc sau thay đổi schema. SSE `/api/stream` dùng vé một lần từ POST `/api/stream/ticket`; không dùng bearer token trên URL. SSE là tín hiệu tải lại dữ liệu, không thay thế nguồn PostgreSQL.
 
-GET `/api/ai/config` trả `preferred_free_models` theo thứ tự Inkling → Ling → DOTS → Liquid khi bật free-only. Đây là ưu tiên; model vẫn phải có trong catalog miễn phí và có quyền truy cập. Bảng cấu hình route hiển thị các tuyến dự phòng bổ sung. API không trả API key.
+GET `/api/ai/config` trả `preferred_free_models` chỉ gồm `nvidia/nemotron-3.5-lightning:free`. `effective_order` chỉ chứa tuyến đã cấu hình, bật và đúng chính sách; không tự tạo tuyến. `legacy_routes` giữ lịch sử tuyến bị loại. API không trả API key.
 
 ## Bộ phương án và demo
 

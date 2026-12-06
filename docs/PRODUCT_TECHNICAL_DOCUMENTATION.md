@@ -836,21 +836,22 @@ links (schedule_links, auto-chain bootstrap per zone ordinal)
 - Counters auto-incremented (`work_items_count`, `manpower_count`, etc.)
 
 ### 7.8 AI assistant (v0.7.0, Enterprise `ai-assistant`)
-Provider-switchable semantic search + SLA watcher, human-in-the-loop throughout.
+Nemotron semantic search + SLA watcher, human approval throughout. The runtime policy below supersedes historical migration defaults.
 
 ```
 provider routing (ai_provider_configs: purpose × provider/model/key-env/priority)
-  → chat/embed adapters (openai|anthropic|google|openrouter, native fetch, AI_MOCK=1 shim)
-  → Free OpenRouter demo order: Nemotron Ultra first, `nvidia/nemotron-3.5-lightning:free` second
+  → OpenRouter adapter (native fetch, controlled AI_MOCK=1 shim for tests)
+  → chat: nvidia/nemotron-3.5-lightning:free
+  → embed: nvidia/nemotron-3.5-embed-1b:free (2048 dimensions)
   → pgvector index (ai_embeddings, HNSW, per-model rows, backfill job)
   → permission-first retrieval (tenant + membership BEFORE top-k)
   → ask (cited Vietnamese answers, no-data honesty) | watcher → ai_drafts → approve
 ```
 
-- Keys in env only (`OPENAI_API_KEY` etc.); DB stores env var names; missing key → 503 naming it.
-- Chat/embed routed independently (Anthropic has no embeddings → 400 at config).
+- Server key: `OPENROUTER_API_KEY`. Tenant credentials are encrypted and audited; config responses never return the key.
+- Chat and embedding have separate approved model IDs. Enabled foreign routes are rejected; legacy rows can remain disabled for history. No environment fallback is injected.
 - Every call logged (`ai_calls` + monthly cap, default $20, 429 on breach).
-- OpenRouter routes are verified against the public catalog before inference. Free-only policy is enabled by default. A single controller allows at most three chat attempts across primary and fallback within a 90-second budget; terminal quota errors stop retries. Citation and side-effect guards still apply.
+- OpenRouter routes are verified against the public catalog before inference. Free-only policy is enabled by default. Transport attempts share a maximum 90-second budget; terminal quota errors stop retries. Metric Q&A has a separate 20-second default budget and one validation repair using the same approved model. Invalid output falls back to cited deterministic facts, never live-model acceptance. Citation and side-effect guards still apply.
 - Migration `9999aw_ai_operations.sql` adds request/generation/cost telemetry, tenant admission slots, and persisted backfill leases. Configuration changes and index readiness share a transaction lock. Requests default to two concurrent calls and twelve admissions per minute per tenant.
 - The operations console shares persisted project selection, token refresh coordination, downloads/multipart transport, recoverable load failures, and mobile field layouts.
 - Mock adapter is semantic-preserving (hashed bag-of-words), so CI ranking tests mean something.

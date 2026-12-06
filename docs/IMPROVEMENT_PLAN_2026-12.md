@@ -158,6 +158,7 @@ liệu), và **không đoán số** — thiếu nguồn thì trả `unavailable`
 - [x] Pha 7: i18n + điều hướng — 0 khoá thiếu, 0 chuỗi cứng, 0 nhãn Anh, tab mới đứng trước.
 - [x] Pha 6: nhập liệu hiện trường — API ghi `daily_*` + nối `progress_entries`, form 4 bước 390px, khoá sửa sau duyệt (`field-input.mjs` 30/30, `field-input-ui.mjs` PASS).
 - [x] Pha 8: engine phê duyệt dùng chung — `approval_instances`/`approval_steps`, submittal + MR + PO + NCR đi qua một engine, snapshot cấu hình, bốn mắt bước cuối (`approval-engine.mjs` 34/34).
+- [x] Pha 9: chuyển dữ liệu cũ + nghỉ hưu màn legacy — `scripts/migrate-legacy-v2.mjs` (dry-run mặc định, `--apply` bắt buộc backup, đếm đủ ba nhóm `migrated/skipped/unmapped`), route cũ trả `410 GONE` kèm `Location` tới API v2 (`legacy-retire.mjs` 26/26, `legacy-migration.mjs` 23/23), UI shop/vật tư/nhập tiến độ chuyển sang `submittals`/`procurement`/`field/daily-report`.
 
 ## Rủi ro và cách chặn
 

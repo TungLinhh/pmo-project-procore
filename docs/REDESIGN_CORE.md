@@ -465,3 +465,30 @@ Giữ lại: migration, seed danh mục kỹ thuật tối thiểu (đơn vị �
 - Test: `approval-engine.mjs` 34/34 (3 cấp, duyệt nhảy cấp, từ chối giữa đường, trình lại
   giữ vòng cũ, sửa chain giữa chừng giữ snapshot, cách ly dự án, bốn mắt, MR/PO/NCR 2 cấp,
   bất biến DB). `npm test` **11 suite** 11/11 PASS.
+
+### Pha 9 — Chuyển dữ liệu cũ + nghỉ hưu màn legacy: XONG (2026-12-06)
+- `scripts/migrate-legacy-v2.mjs`: dry-run mặc định; `--apply` bắt buộc `--backup <file>`
+  tồn tại và không rỗng; chạy trong **một transaction**. Bốn nhánh chuyển có kiểm đếm:
+  `shop_drawings → submittals` (map `bql_l1..5` thành review + instance), `materials →
+  material_requests` (+ PO khi có số PO và `--vendor`), `construction_schedule_items →
+  activities`, `daily_work_items → progress_entries` (chỉ dòng có `quantity > 0` và
+  `boq_item_id`). Mỗi dòng nguồn rơi đúng một nhóm `migrated | skipped | unmapped`; phần
+  dữ liệu không ánh xạ được ghi thành `warnings` riêng, không làm lệch phép đếm.
+- Idempotent bằng khoá tự nhiên `*-LEG-<id>` + `ON CONFLICT DO NOTHING`: chạy lại chỉ báo
+  `skipped`. Giá trị trạng thái/mã phản hồi lạ **không bị đoán** — nằm trong `unmapped`
+  kèm lý do (hoặc `warnings` nếu chỉ một cấp duyệt lạ).
+- `backend/src/lib/retired.js`: route cũ trả **410 Gone** + `code: 'GONE'` + `Location`/
+  `replacement` trỏ API v2. Áp cho `shop.js`, `material-submittals.js`, `materials.js` và
+  các endpoint project-scoped (`shop-drawings`, `materials`, `material-breakdown`,
+  `material-submittals/*`, `PATCH construction-schedule/:itemId`). `GET
+  construction-schedule` **giữ đọc** vì bộ lập kế hoạch/nén lịch dùng `lib/cpm.js`.
+- UI: xoá `ShopList.jsx`, `Materials.jsx`, `DailyProgress.jsx`, `SubmittalHistory.jsx`;
+  `/hq/shop` → `/hq/submittals`, `/hq/materials` → `/hq/procurement`,
+  `/field/daily-progress` → `/field/daily-report`. Approval Center đọc submittal v2 và
+  duyệt qua `/api/submittals/:id/reviews`; Control Center/Executive Dashboard/Data Catalog
+  chuyển sang dataset `submittals` + `material-requests`; badge sidebar đếm trên v2.
+- Test: `legacy-retire.mjs` 26/26 (410 + `Location`, đường thay thế chạy thật, UI/route
+  đã gỡ, data catalog đổi tên), `legacy-migration.mjs` 23/23 (ánh xạ thuần, dry-run đếm
+  đủ, `--apply` thiếu backup bị chặn, apply + chạy lại idempotent), `shop-approval.mjs`
+  viết lại trên chuỗi submittal 5 cấp 17/17, `payment-sla.mjs` thay mục SLA legacy bằng
+  khẳng định 410 32/32. `npm test` **13 suite** 13/13 PASS.

@@ -1,5 +1,7 @@
 # Đánh giá AI theo SRS
 
+> Cập nhật 04/12/2026: cấu hình hiện hành chỉ dùng Nemotron 3.5 Lightning và Nemotron 3.5 Embed 1B qua OpenRouter, không có fallback sang model khác. Các kết quả và model khác bên dưới là lịch sử. Xem `AUDIT_HANDOVER_2026-12-04.md` và `delivery/3_ENVIRONMENT_SETUP.md` để dùng bản bàn giao mới.
+
 ## Sự cố primary route và cách đã sửa (2026-09-25)
 
 **Triệu chứng:** Nemotron trả về rỗng khoảng 55% số câu, mọi lỗi đều mất đúng 15.000 ms.
@@ -50,7 +52,6 @@ PORT=3151 LOGIN_RATE_MAX=1000 \
 AI_REASONING_TIMEOUT_MS=45000 \
 AI_RETRY_DELAY_MS=1500 \
 AI_MONTHLY_CAP_USD=20 \
-AI_CHAT_FALLBACK_MODEL=nvidia/nemotron-3.5-lightning:free \
 node src/index.js
 ```
 

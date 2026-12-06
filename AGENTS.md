@@ -1,11 +1,11 @@
 # PMO — agent notes
 
-npm workspaces (`backend`, `frontend`), ESM, Node 22+, Postgres 16 + pgvector. Không TS, không test runner — test là `node tests/e2e/<tên>.mjs`. `tests/e2e/` có **316 file `.mjs`, 314 bài test** (2 helper: `lib.mjs`, `lib-cleanup.mjs`; harness dùng chung ở `support/scratch.mjs`); `npm test` chỉ chạy **11** suite lõi.
+npm workspaces (`backend`, `frontend`), ESM, Node 22+, Postgres 16 + pgvector. Không TS, không test runner — test là `node tests/e2e/<tên>.mjs`. `tests/e2e/` có **318 file `.mjs`, 316 bài test** (2 helper: `lib.mjs`, `lib-cleanup.mjs`; harness dùng chung ở `support/scratch.mjs`); `npm test` chỉ chạy **13** suite lõi.
 
 ## Commands
 - Cài từ đầu: `npm install` → `npm run setup` → `npm run dev` (xem mục Setup bên dưới)
 - `npm run build` / `npm start` — production một cổng (backend phục vụ `frontend/dist`)
-- `npm test` — 11 suite CI: `api` + `payment-sla` + `shop-approval` + `submittals` + `progress` + `procurement` + `quality` + `control-v2` + `field-input` + `approval-engine` + `schema`, chạy trên scratch DB do `with-test-db.mjs` dựng. Đầy đủ: `npm run test:all` (+ browser + `tests/tools/schema-audit.mjs`)
+- `npm test` — 13 suite CI: `api` + `payment-sla` + `shop-approval` + `submittals` + `progress` + `procurement` + `quality` + `control-v2` + `field-input` + `approval-engine` + `legacy-retire` + `legacy-migration` + `schema`, chạy trên scratch DB do `with-test-db.mjs` dựng. Đầy đủ: `npm run test:all` (+ browser + `tests/tools/schema-audit.mjs`)
 - Một bài: `node tests/e2e/<name>.mjs` · pipeline trên DB scratch: `node tests/e2e/pipeline-guard.mjs` (DB `pmo_pipeline`, tự drop)
 - Nhóm: `test:security` (refresh-reuse + realtime + secrets-hygiene), `test:monitoring`, `test:retention`, `storage:gc`, `test:reconcile`, `test:step1`
 - Lint: `npm run lint --workspace=backend` (**chỉ** `src/index.js` + `src/lib/*.js` + `src/routes/*.js` — `db/` và `services/` KHÔNG được quét) / `--workspace=frontend` (`oxlint`)
