@@ -490,5 +490,5 @@ Giữ lại: migration, seed danh mục kỹ thuật tối thiểu (đơn vị �
 - Test: `legacy-retire.mjs` 26/26 (410 + `Location`, đường thay thế chạy thật, UI/route
   đã gỡ, data catalog đổi tên), `legacy-migration.mjs` 23/23 (ánh xạ thuần, dry-run đếm
   đủ, `--apply` thiếu backup bị chặn, apply + chạy lại idempotent), `shop-approval.mjs`
-  viết lại trên chuỗi submittal 5 cấp 17/17, `payment-sla.mjs` thay mục SLA legacy bằng
+  viết lại trên chuỗi submittal 5 cấp 19/19, `payment-sla.mjs` thay mục SLA legacy bằng
   khẳng định 410 32/32. `npm test` **13 suite** 13/13 PASS.
