@@ -36,7 +36,7 @@ Hệ quả cần nhớ:
 |---|---|---|---|---|
 | **A. Quyết định dữ liệu/nghiệp vụ** | **ĐÃ CHỐT** (quyết định solo 2026-10-11). Bảng chữ ký vẫn **trống**. | `docs/DATA_DECISIONS_REQUIRED.md` — mục “QUYẾT ĐỊNH CỦA CHỦ DỰ ÁN (solo — 2026-10-11)”, 17 mục; `tests/e2e/solo-decisions.mjs`; migration `9999bi` cho mục 12. | Không còn mục nào chờ quyết. Nếu cần chữ ký đôi: hai dòng PMO/CEO trong bảng “Chữ ký”. | Chủ dự án (đã quyết). PMO/CEO nếu muốn ký bảng. |
 | **B. UAT Pha 10 trên UI** | **CHƯA KÝ** (checklist sẵn sàng, chưa có biên bản). | `docs/UAT_PHASE10_VI.md` — checklist 8 vai trò + panel chất lượng dữ liệu; mục “5. Ký xác nhận” để trống. `tests/e2e/data-quality.mjs` trong `npm test` (14 suite). | Chạy hết checklist trên DB thật/trống, điền kết quả từng vai trò, ký biên bản. Bốn bộ kiểm i18n + `check-5xx-bodies` + `test:security` phải PASS trước khi ký. | PMO/CEO ký; người dùng từng vai trò chạy. |
-| **C. Nghiệm thu production** | **CHƯA ĐẠT** (`production_accepted: false`). | `delivery/PMO_FINAL_2026-12-05_R2/CHECK_RESULTS.json`: `verdict = SOURCE_ACCEPTED_WITH_EXPLICIT_PRODUCTION_LIMITS`, `production_accepted = false`, `operational.status = NOT_READY`, `/api/ready` = **503**; `docs/DEPLOY_INTERNAL_RUNBOOK.md` mục “Điều kiện nghiệm thu”. | 10 migration vận hành chưa áp dụng (`9999bj`…`9999bs`); chưa TLS; chưa diễn tập `pg_restore`; chưa build image/fresh boot; chưa cảnh báo tự động (chỉ ghi log); chưa đo tải nhiều người dùng; biên bản chấp nhận production. | Đội triển khai/vận hành (admin) + PMO/CEO chấp nhận. |
+| **C. Nghiệm thu production** | **CHƯA ĐẠT** (`production_accepted: false`). | `delivery/PMO_FINAL_2026-12-05_R2/CHECK_RESULTS.json`: `verdict = SOURCE_ACCEPTED_WITH_EXPLICIT_PRODUCTION_LIMITS`, `production_accepted = false`, `operational.status = NOT_READY` tại thời điểm nộp; `/api/ready` nay **200** sau migrate 2026-12-07; `docs/DEPLOY_INTERNAL_RUNBOOK.md` mục “Điều kiện nghiệm thu”. | 10 migration vận hành ~~chưa áp dụng~~ **đã áp dụng 2026-12-07**; chưa TLS; ~~chưa diễn tập `pg_restore`~~ **đã diễn tập 2026-12-07** (chưa có lịch định kỳ); chưa build image/fresh boot; chưa cảnh báo tự động (chỉ ghi log); chưa đo tải nhiều người dùng; biên bản chấp nhận production. | Đội triển khai/vận hành (admin) + PMO/CEO chấp nhận. |
 
 ## Chi tiết
 
@@ -63,11 +63,11 @@ Hệ quả cần nhớ:
 Gói R2 (2026-12-05) chấp nhận **nguồn** trong phạm vi hạn chế, không chấp nhận
 production. Các giới hạn được gói ghi rõ:
 
-- `operational.status = NOT_READY`, `/api/ready` = 503 vì còn 10 migration chờ:
-  `9999bj_submittals_v2`, `9999bk_submittal_required_levels`,
-  `9999bl_construction_progress`, `9999bm_drop_demo_date_rebase`,
-  `9999bn_procurement`, `9999bo_quality_hse`, `9999bp_health_ncr_open`,
-  `9999bq_field_input`, `9999br_approval_engine`, `9999bs_ncr_from_inspection`.
+- ~~`/api/ready` = 503 vì 10 migration chờ~~ **đã migrate 2026-12-07 04:50**: backup
+  `data/backups/pmo-pre-migrate-20261207-044856.dump` (21,6 MB, sha256 ghi kèm), diễn tập
+  restore PASS (94 bảng, 46.255 dòng, 0 bảng lệch), `init.js` applied 10/85, `/api/ready`
+  **HTTP 200**. Tầng C **vẫn CHƯA ĐẠT** vì các mục còn lại bên dưới (TLS, fresh boot,
+  cảnh báo, tải, `PRODUCTION_ENFORCE_READINESS=0`, biên bản).
 - Chưa TLS; chưa diễn tập khôi phục backup production; chưa build image/fresh boot;
   chưa có cảnh báo tự động (hiện chỉ ghi log); đo tải mới ở mức một tiến trình.
 - Các PASS của gói chỉ có hiệu lực trong phạm vi đã ghi: golden snapshot bất biến,

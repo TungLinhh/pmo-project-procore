@@ -86,6 +86,29 @@ Kết luận đo được: **tiến trình trả lời HTTP nhưng chưa sẵn s
 chưa áp dụng. Đây khớp với `operational.http_ready: 503` trong
 `delivery/PMO_FINAL_2026-12-05_R2/CHECK_RESULTS.json` (gói R2 có `production_accepted: false`).
 
+### Đo lại sau khi migrate — 2026-12-07 04:48–04:51 (chặn số 1 đã đóng)
+
+Lượt này **có** migrate database vận hành `pmo` sau khi backup và diễn tập restore. Mọi số
+dưới đây là kết quả chạy thật, không suy từ tài liệu.
+
+| Phép đo | Kết quả thật |
+|---|---|
+| Backup trước migrate | `data/backups/pmo-pre-migrate-20261207-044856.dump`, **21.658.330 byte**, quyền `600`, `sha256 06423f33b983215d14147023fab3e2702c2bb6e1a0668569da720b2f7a2d4ccf`, `pg_restore --list` thấy **94** mục `TABLE DATA` |
+| Backup bằng role vận hành | `pg_dump -U pmo_backup -d pmo -Fc` → cùng **21.658.330 byte**, **94** bảng ⇒ `GRANT SELECT` phủ đủ bảng hiện có |
+| Diễn tập restore | Restore dump trên vào DB tạm `pmo_restore_drill_*`: **94 bảng**, **46.255 dòng**, so hash `(count, sha256)` từng bảng với nguồn — **0 bảng lệch**, DB tạm đã drop |
+| `node backend/src/db/init.js` | `Applied 10`, `already applied 75`, **85 file**; `pmo_backup` grant lại; 7 unique index; sequence `60 advanced`, 44 bảng rỗng |
+| `curl http://127.0.0.1:3000/api/ready` | **HTTP 200** — `{"status":"ok","db":{"ok":true,"latency_ms":6},"timestamp":"2026-12-07T04:50:41.707Z"}` |
+| `SELECT count(*) FROM schema_migrations` | **87** = 85 file hiện có + 2 bí danh lịch sử (`0006_tenant_rls.sql`, `0007_fix_rls_hatch.sql`) của hai migration đã đổi tên `9999b`/`9999c`. Cả hai tên mới **cũng** có trong ledger ⇒ không phải drift, chỉ là dấu vết đổi tên |
+| Bảng mới có thật | `submittals`, `purchase_order_lines`, `approval_instances`, `daily_reports` đều `to_regclass` khác `NULL`; index `ncrs_inspection_auto_uq` tồn tại |
+
+Cảnh báo vận hành đo được trong lượt này: `pmo-watchdog.timer` **tự bật lại**
+`pmo-api`/`pmo-db` khi thấy API dừng, và đã restart cluster Postgres giữa lúc đang kiểm.
+Muốn dừng dịch vụ để đo thì phải `systemctl --user stop pmo-watchdog.timer` trước.
+
+Còn lại của tầng C **không** thay đổi: chưa TLS, chưa build image/fresh boot, cảnh báo mới ở
+mức ghi log, chưa đo tải nhiều người dùng, `PRODUCTION_ENFORCE_READINESS=0`, UAT chưa ký.
+`/api/ready` 200 chỉ đóng **một** chặn (migration), không phải nghiệm thu production.
+
 ---
 
 ## 2. Bảng hạng mục
