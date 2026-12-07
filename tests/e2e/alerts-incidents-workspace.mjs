@@ -88,11 +88,11 @@ try {
       CASE WHEN n % 3 = 0 THEN 'IN_PROGRESS' ELSE 'OPEN' END,$3,now() - make_interval(days => n)
     FROM generate_series(1,31) n
   `, [project.tenant_id, project.id, session.user.id]);
-  // Group switching needs its own overdue shop rows. Legacy demo DRAFT rows
-  // deliberately do not belong to the official submitted/review queue.
-  await s.db.query(`INSERT INTO shop_drawings(project_id,zone_id,drawing_code,name_vi,status,actual_submit_date)
-    SELECT $1,(SELECT min(id) FROM zones WHERE project_id=$1),'UI5-SHOP-'||n,'Synthetic overdue drawing '||n,'SUBMITTED',CURRENT_DATE-20
-    FROM generate_series(1,31)n`, [project.id]);
+  // Group switching needs its own overdue submittal rows. Attention reads the
+  // v2 queue after Phase 9; legacy shop_drawings are no longer its source.
+  await s.db.query(`INSERT INTO submittals(tenant_id,project_id,type,code,title_vi,status,submitted_at,created_by)
+    SELECT $1,$2,'SHOP_DRAWING','UI5-SHOP-'||n,'Synthetic overdue submittal '||n,'SUBMITTED',now()-interval '20 days',$3
+    FROM generate_series(1,31)n`, [project.tenant_id, project.id, session.user.id]);
   await s.db.query(`INSERT INTO construction_schedule_items(project_id,zone_id,name_vi,plan_end_date,progress_pct)
     SELECT $1,(SELECT min(id) FROM zones WHERE project_id=$1),'UI5-SCHEDULE-'||n,CURRENT_DATE-20,0.2
     FROM generate_series(1,51)n`, [project.id]);

@@ -318,6 +318,9 @@ router.post('/:id/reviews', async (req, res) => {
     const level = Number(b.level);
     if (!Number.isInteger(level) || level < 1) return bad(res, 'level must be an integer >= 1');
     if (!REVIEW_RESULTS.includes(b.result)) return bad(res, `result must be one of: ${REVIEW_RESULTS.join(', ')}`);
+    // Dùng để phát `approval.decided` sau khi transaction commit. Đọc trong
+    // callback (đã có `s` khoá FOR UPDATE), không mở thêm truy vấn ngoài tx.
+    let decisionEvent = null;
     const row = await withAudit(req, {
       action: 'CREATE', resourceType: 'submittal_review', resourceId: Number(req.params.id),
       context: { submittal_id: Number(req.params.id), level, result: b.result }, defer: true,
@@ -365,6 +368,7 @@ router.post('/:id/reviews', async (req, res) => {
           WHERE id = $1`,
         [s.id, status],
       );
+      decisionEvent = { id: s.id, label: s.code, projectId: s.project_id };
       return {
         ...ins.rows[0], submittal_status: status,
         approval: {
@@ -375,6 +379,15 @@ router.post('/:id/reviews', async (req, res) => {
         },
       };
     });
+    // Hợp đồng realtime: quyết định duyệt phát tới admin/CEO của tenant. Route
+    // legacy `material-submittals` từng làm việc này; v2 phải giữ tương đương.
+    if (decisionEvent) {
+      const { emitDecision } = await import('../lib/events.js');
+      await emitDecision(getDb(), req.user.tenant_id, {
+        kind: 'submittal', id: decisionEvent.id, label: decisionEvent.label,
+        decision: row?.submittal_status || b.result, projectId: decisionEvent.projectId,
+      });
+    }
     res.status(201).json(row);
   } catch (e) {
     if (String(e.code) === '23505') return res.status(409).json({ error: `Cấp ${req.body?.level} đã được review`, code: 'DUPLICATE_REVIEW_LEVEL' });

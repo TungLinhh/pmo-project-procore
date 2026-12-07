@@ -35,9 +35,24 @@ if (!PID) { ng('create project', JSON.stringify(proj.data).slice(0, 120)); proce
 try {
   const zone = await api(T, `/api/projects/${PID}/zones`, { method: 'POST', body: JSON.stringify({ code: 'Z1', name_en: 'Zone 1' }) });
   const ZID = zone.data?.id || Number(exec(`SELECT id FROM zones WHERE project_id = ${PID} AND code = 'Z1'`) || 0);
-  // 1 schedule quá hạn + 1 shop chờ duyệt quá 3 ngày.
+  // 1 schedule quá hạn + 1 submittal v2 chờ duyệt quá 3 ngày + 1 PO quá hạn
+  // giao. Attention đọc bảng v2 sau Pha 9; legacy shop/materials không còn.
   exec(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, ordinal, name_vi, progress_pct, status, plan_start_date, plan_end_date) VALUES (${PID}, ${ZID}, 'seed', 1, 'Viec tre', 0.2, 'IN_PROGRESS', '2026-01-01', '2026-01-10')`);
-  exec(`INSERT INTO shop_drawings (project_id, zone_id, source_sheet, drawing_code, name_vi, planned_submit_date, actual_submit_date, status) VALUES (${PID}, ${ZID}, 'seed', 'ATTN-001', 'Ban ve tre', CURRENT_DATE-10, CURRENT_DATE-9, 'SUBMITTED')`);
+  exec(`INSERT INTO submittals (tenant_id, project_id, type, code, title_vi, status, submitted_at, created_by)
+        SELECT p.tenant_id, p.id, 'SHOP_DRAWING', 'ATTN-SUB-001', 'Ho so tre', 'SUBMITTED', now() - interval '10 days',
+               (SELECT id FROM users WHERE email = 'admin@hbg.com' LIMIT 1)
+          FROM projects p WHERE p.id = ${PID}`);
+  const vendorCode = `ATTN-V-${Date.now()}`;
+  exec(`INSERT INTO vendors (tenant_id, code, name, status) SELECT tenant_id, '${vendorCode}', 'Vendor attention', 'ACTIVE' FROM projects WHERE id = ${PID}`);
+  exec(`INSERT INTO purchase_orders (tenant_id, project_id, vendor_id, code, order_date, expected_date, status, created_by)
+        SELECT p.tenant_id, p.id, (SELECT id FROM vendors WHERE code = '${vendorCode}' AND tenant_id = p.tenant_id),
+               'ATTN-PO-001', CURRENT_DATE - 10, CURRENT_DATE - 5, 'ISSUED',
+               (SELECT id FROM users WHERE email = 'admin@hbg.com' LIMIT 1)
+          FROM projects p WHERE p.id = ${PID}`);
+  exec(`INSERT INTO purchase_order_lines (tenant_id, purchase_order_id, material_code, name_vi, qty)
+        SELECT p.tenant_id, (SELECT id FROM purchase_orders WHERE project_id = ${PID} AND code = 'ATTN-PO-001'),
+               'M1', 'Vat tu tre', 1
+          FROM projects p WHERE p.id = ${PID}`);
 
   const bad = await api(T, '/api/jobs/attention');
   (bad.status === 400 ? ok : ng)('missing project_id → 400', `status=${bad.status}`);
@@ -48,8 +63,10 @@ try {
   (r.status === 200 && r.data?.total >= 2 ? ok : ng)('attention total', `total=${r.data?.total}`);
   (byKey.schedule?.count >= 1 && byKey.schedule.items[0]?.href?.includes(`/hq/progress?project=${PID}`) ? ok : ng)(
     'schedule group', `count=${byKey.schedule?.count}`);
-  (byKey.shop?.count >= 1 && byKey.shop.items[0]?.href?.includes('drawing=') ? ok : ng)(
+  (byKey.shop?.count >= 1 && byKey.shop.items[0]?.href?.includes(`/hq/submittals?project=${PID}`) && byKey.shop.items[0]?.href?.includes('submittal=') ? ok : ng)(
     'shop group deep-link', `href=${byKey.shop?.items?.[0]?.href}`);
+  (byKey.material?.count >= 1 && byKey.material.items[0]?.href?.includes(`/hq/procurement?project=${PID}`) && byKey.material.items[0]?.href?.includes('po=') ? ok : ng)(
+    'material group deep-link', `href=${byKey.material?.items?.[0]?.href}`);
   const allLinked = groups.every((g) => g.href && g.items.every((it) => it.href));
   (allLinked ? ok : ng)('every row deep-linked', 'href present on all items');
   (byKey.schedule?.items?.[0]?.priority === 'HIGH' ? ok : ng)('RAG priority', `priority=${byKey.schedule?.items?.[0]?.priority}`);
@@ -64,7 +81,10 @@ try {
 } finally {
   exec(`DELETE FROM notifications WHERE resource_type = 'overdue_digest' AND resource_id IN (SELECT id FROM attention_digest_runs WHERE digest_date = '2099-01-01')`);
   exec(`DELETE FROM attention_digest_runs WHERE digest_date = '2099-01-01'`);
-  exec(`DELETE FROM shop_drawings WHERE project_id = ${PID}`);
+  exec(`DELETE FROM submittals WHERE project_id = ${PID}`);
+  exec(`DELETE FROM purchase_order_lines WHERE purchase_order_id IN (SELECT id FROM purchase_orders WHERE project_id = ${PID})`);
+  exec(`DELETE FROM purchase_orders WHERE project_id = ${PID}`);
+  exec(`DELETE FROM vendors WHERE code LIKE 'ATTN-V-%'`);
   exec(`DELETE FROM construction_schedule_items WHERE project_id = ${PID}`);
   exec(`DELETE FROM zones WHERE project_id = ${PID}`);
   exec(`DELETE FROM projects WHERE id = ${PID}`);

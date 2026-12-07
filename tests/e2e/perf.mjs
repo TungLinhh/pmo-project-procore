@@ -90,7 +90,7 @@ try {
 
   // Control summary must carry the same real rows as the individual endpoints.
   const getJson = async (path) => fetch(BASE + path, { headers: { Authorization: `Bearer ${T}` } }).then((r) => r.json());
-  const [summary, schedule, shop, materials, gates, curves, health, loading] = await Promise.all([
+  const [summary, schedule, shopRetired, materialsRetired, gates, curves, health, loading] = await Promise.all([
     getJson(`/api/projects/${firstPid}/control-summary`),
     getJson(`/api/projects/${firstPid}/construction-schedule?limit=2000`),
     getJson(`/api/projects/${firstPid}/shop-drawings?limit=2000`),
@@ -101,9 +101,13 @@ try {
     getJson(`/api/projects/${firstPid}/manpower-loading?weeks=8`),
   ]);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  (same(summary.schedule, schedule) && same(summary.shop, shop) && same(summary.materials, materials)
-    && same(summary.gates, gates) && same(summary.curves, curves) && same(summary.health, health)
-    && same(summary.loading, loading) ? ok : ng)('control-summary byte parity', 'all compared sections match individual endpoints');
+  // Pha 9: shop-drawings/materials đã nghỉ hưu — không còn endpoint lẻ để so
+  // byte; chỉ so các nhánh còn sống, và xác nhận route cũ trả 410 GONE.
+  (same(summary.schedule, schedule) && same(summary.gates, gates) && same(summary.curves, curves)
+    && same(summary.health, health) && same(summary.loading, loading) ? ok : ng)(
+    'control-summary byte parity', 'live sections match individual endpoints');
+  (shopRetired?.code === 'GONE' && materialsRetired?.code === 'GONE' ? ok : ng)(
+    'retired shop/material endpoints', `shop=${shopRetired?.status ?? shopRetired?.code} materials=${materialsRetired?.code}`);
 } finally {
   console.log('cleaning...');
   exec(`DELETE FROM payment_requests WHERE invoice_id IN (SELECT i.id FROM invoices i JOIN contracts c ON c.id = i.contract_id WHERE c.contract_no LIKE 'PERF-CT-%')`);

@@ -2,10 +2,13 @@ import '../tools/require-test-target.mjs';
 // Realtime SSE e2e (Wave D3): stream hello + fan-out to the right user only,
 // cross-tenant nothing, approval.decided on submittal decision, unauth 401.
 // Raw HTTP (EventSource semantics verified separately in the browser suite).
-// Run: node tests/e2e/realtime.mjs (spawns its own server, needs dev DB)
+// Run: node tests/e2e/realtime.mjs (spawns its own server; dựng tenant thứ hai
+// riêng nên không cần dữ liệu mẫu trên DB đích)
 import { waitForServer } from './lib.mjs';
 import { spawn } from 'node:child_process';
 import { cleanupOnExit } from './lib-cleanup.mjs';
+import bcrypt from 'bcryptjs';
+import { getDb } from '../../backend/src/db/index.js';
 
 
 // Dọn dữ liệu thật nếu bài kiểm dừng giữa chừng — xem `lib-cleanup.mjs`.
@@ -16,6 +19,19 @@ const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.
 const BASE = 'http://localhost:3121';
 const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3121' }, stdio: 'ignore' });
 await waitForServer(BASE);
+
+// Tenant thứ hai do chính bài kiểm dựng (không dựa vào `admin@pilot.test` của
+// dev DB — DB sạch không có tenant đó). Xoá ở `finally`.
+const db = getDb();
+const pilotCode = `rt-pilot-${process.pid}-${Date.now()}`;
+const pilotEmail = `${pilotCode}@test.local`;
+const pilotTenant = await db.prepare('INSERT INTO tenants (code, name) VALUES (?, ?)')
+  .runAsync(pilotCode, 'Realtime pilot');
+const pilotTenantId = Number(pilotTenant.lastInsertRowid);
+const pilotHash = await bcrypt.hash('admin123', 10);
+await db.prepare(
+  "INSERT INTO users (tenant_id, email, name, role, password_hash) VALUES (?, ?, 'Realtime pilot', 'admin', ?)",
+).runAsync(pilotTenantId, pilotEmail, pilotHash);
 
 // Minimal SSE client over fetch (no EventSource in Node 26 test env needed).
 // The handshake now uses a single-use ticket, exactly like the browser does.
@@ -80,7 +96,7 @@ try {
   const loginAs = async (email) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }) }).then(r => r.json()).then(j => j.token);
   const adminT = await loginAs('admin@hbg.com');
   const siteT = await loginAs('site@hbg.com');
-  const pilotT = await loginAs('admin@pilot.test');
+  const pilotT = await loginAs(pilotEmail);
   ok(!!adminT && !!siteT && !!pilotT, 'three logins');
   const H = (t) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${t}` });
 
@@ -125,8 +141,6 @@ try {
     listen(pilotT, (e) => pilotEvents.push(e)),
   ]);
   await new Promise(r => setTimeout(r, 1200)); // let streams attach
-  const { getDb } = await import('../../backend/src/db/index.js');
-  const db = getDb();
   const siteUser = await db.prepare(`SELECT id FROM users WHERE email = 'site@hbg.com'`).getAsync();
   const hbgProj = await db.prepare(`SELECT id FROM projects WHERE code = 'TEST-PROJECT'`).getAsync();
   const Hadmin = { 'Content-Type': 'application/json', Authorization: `Bearer ${adminT}` };
@@ -145,24 +159,35 @@ try {
   if (directiveId) await db.prepare('DELETE FROM directives WHERE id = ?').runAsync(directiveId).catch(() => {});
   await db.prepare(`DELETE FROM notifications WHERE body = 'RT-PROBE directive'`).runAsync().catch(() => {});
 
-  // 3. Approval decision fans out to tenant admins (scratch submittal).
+  // 3. Approval decision fans out to tenant admins (submittal v2).
   const adminEvents2 = [];
   const l2 = listen(adminT, (e) => adminEvents2.push(e), 20000,
     () => adminEvents2.some((e) => e.type === 'approval.decided'));
   await new Promise(r => setTimeout(r, 800));
   const hbg = await db.prepare(`SELECT id FROM projects WHERE code = 'TEST-PROJECT'`).getAsync();
-  const sub = await db.prepare(
-    `INSERT INTO material_submittals (project_id, submittal_code, status, physical_sample_status) VALUES (?, 'RT-DECIDE-1', 'SUBMITTED', 'ACCEPTED') RETURNING id`
-  ).runAsync(hbg.id);
-  const subId = Number(sub.lastInsertRowid);
-  await fetch(BASE + `/api/material-submittals/${subId}/approve`, { method: 'POST', headers: H(adminT) });
+  const code = `RT-DECIDE-${Date.now()}`;
+  const created = await fetch(BASE + `/api/projects/${hbg.id}/submittals`, {
+    method: 'POST', headers: H(adminT),
+    body: JSON.stringify({ code, title_vi: 'RT decide', type: 'SHOP_DRAWING', required_levels: 1 }),
+  }).then(r => r.json());
+  const subId = Number(created.id);
+  // Tạo bản sửa = trình duyệt (mở vòng duyệt cấp 1).
+  await fetch(BASE + `/api/submittals/${subId}/revisions`, {
+    method: 'POST', headers: H(adminT), body: JSON.stringify({ note: 'RT' }),
+  });
+  await fetch(BASE + `/api/submittals/${subId}/reviews`, {
+    method: 'POST', headers: H(adminT), body: JSON.stringify({ level: 1, result: 'APPROVED' }),
+  });
   await l2;
   const decided = adminEvents2.filter((e) => e.type === 'approval.decided');
   ok(decided.length >= 1 && decided[0].data.decision === 'APPROVED', `approval.decided reaches admin (got ${decided.length})`);
-  await db.prepare('DELETE FROM material_submittals WHERE id = ?').runAsync(subId).catch(() => {});
+  await db.prepare(`DELETE FROM approval_instances WHERE resource_type = 'submittal' AND resource_id = ?`).runAsync(subId).catch(() => {});
+  await db.prepare('DELETE FROM submittals WHERE id = ?').runAsync(subId).catch(() => {});
 } finally {
   srv.kill('SIGTERM');
   await new Promise(r => setTimeout(r, 1000));
+  await db.prepare('DELETE FROM users WHERE tenant_id = ?').runAsync(pilotTenantId).catch(() => {});
+  await db.prepare('DELETE FROM tenants WHERE id = ?').runAsync(pilotTenantId).catch(() => {});
 }
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

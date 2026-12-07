@@ -27,24 +27,26 @@ const GROUPS = {
     itemHref: (pid, row) => `/hq/progress?project=${pid}&focus=${row.id}`,
   },
   shop: {
-    title: 'Shop chờ duyệt quá 3 ngày', href: (pid) => `/hq/shop?project=${pid}`, highAfter: 7,
-    from: 'shop_drawings d', due: 'COALESCE(d.actual_submit_date, d.planned_submit_date)',
-    // T11: hàng chờ duyệt = official SUBMITTED/REVIEW (không suy từ ngày legacy;
-    // DRAFT dù có approval_date cũ và REJECTED đều ngoài). Null dates → ngoài.
-    where: "d.project_id = ? AND d.status IN ('SUBMITTED','REVIEW') AND COALESCE(d.actual_submit_date, d.planned_submit_date) < CURRENT_DATE - INTERVAL '3 days'",
-    search: "CAST(d.id AS TEXT) || ' ' || COALESCE(d.drawing_code, '') || ' ' || COALESCE(d.name_vi, '') || ' ' || COALESCE(d.name_en, '')",
-    select: 'd.id, d.drawing_code AS code, COALESCE(d.name_vi, d.name_en, d.drawing_code) AS label, COALESCE(d.actual_submit_date, d.planned_submit_date) AS due_date',
-    order: 'COALESCE(d.actual_submit_date, d.planned_submit_date), d.id',
-    itemHref: (pid, row) => `/hq/shop?project=${pid}&drawing=${row.id}`,
+    // Pha 9: UI shop đã nghỉ hưu — hàng chờ đọc thẳng `submittals` v2. Mốc 3
+    // ngày tính từ lúc trình bản sửa, không dùng cột `bql_l1..5` legacy.
+    title: 'Hồ sơ chờ duyệt quá 3 ngày', href: (pid) => `/hq/submittals?project=${pid}`, highAfter: 7,
+    from: 'submittals s', due: 'COALESCE(s.submitted_at, s.created_at)::date',
+    where: "s.project_id = ? AND s.status IN ('SUBMITTED','REVIEWING') AND COALESCE(s.submitted_at, s.created_at)::date < CURRENT_DATE - 3",
+    search: "CAST(s.id AS TEXT) || ' ' || COALESCE(s.code, '') || ' ' || COALESCE(s.title_vi, '') || ' ' || COALESCE(s.title_en, '')",
+    select: "s.id, s.code, COALESCE(s.title_vi, s.title_en, s.code) AS label, COALESCE(s.submitted_at, s.created_at)::date AS due_date",
+    order: 'COALESCE(s.submitted_at, s.created_at)::date, s.id',
+    itemHref: (pid, row) => `/hq/submittals?project=${pid}&submittal=${row.id}`,
   },
   material: {
-    title: 'Vật tư quá SLA', href: (pid) => `/hq/materials?project=${pid}`, highAfter: 7,
-    from: 'material_submittals m', due: 'COALESCE(m.sla_deadline, m.submitted_date)',
-    where: "m.project_id = ? AND m.status NOT IN ('APPROVED', 'REJECTED') AND (m.sla_deadline < CURRENT_DATE OR m.submitted_date < CURRENT_DATE - INTERVAL '7 days')",
-    search: "CAST(m.id AS TEXT) || ' ' || COALESCE(m.submittal_code, '')",
-    select: 'm.id, m.submittal_code AS code, COALESCE(m.submittal_code, m.id::text) AS label, COALESCE(m.sla_deadline, m.submitted_date) AS due_date',
-    order: 'COALESCE(m.sla_deadline, m.submitted_date), m.id',
-    itemHref: (pid) => `/hq/materials?project=${pid}`,
+    // Mua hàng v2: PO đã phát hành, quá ngày giao mà còn dòng chưa nhận đủ.
+    // Dòng đã nhận một phần vẫn quá hạn cho tới khi đủ — không đánh dấu xong sớm.
+    title: 'PO quá hạn giao', href: (pid) => `/hq/procurement?project=${pid}`, highAfter: 7,
+    from: 'purchase_orders p', due: 'p.expected_date',
+    where: "p.project_id = ? AND p.status IN ('ISSUED','PARTIALLY_RECEIVED') AND p.expected_date IS NOT NULL AND p.expected_date < CURRENT_DATE AND EXISTS (SELECT 1 FROM purchase_order_lines l WHERE l.purchase_order_id = p.id AND COALESCE((SELECT SUM(g.qty_received) FROM goods_receipt_lines g JOIN goods_receipts gr ON gr.id = g.goods_receipt_id WHERE g.purchase_order_line_id = l.id AND gr.status = 'POSTED'), 0) < l.qty)",
+    search: "CAST(p.id AS TEXT) || ' ' || COALESCE(p.code, '')",
+    select: 'p.id, p.code, p.code AS label, p.expected_date AS due_date',
+    order: 'p.expected_date, p.id',
+    itemHref: (pid, row) => `/hq/procurement?project=${pid}&po=${row.id}`,
   },
   payment: {
     title: 'Thanh toán quá hạn', href: (pid) => `/hq/payment?project=${pid}`, highAfter: 14,
