@@ -74,7 +74,7 @@ Các lượt ghi nghiệp vụ dùng DB scratch; DB vận hành `pmo` không là
 | Guard an toàn target | FAIL | Triage các finding, kiểm call path và đóng các đường có thể ghi nhầm DB. |
 | Gói bàn giao sạch | PASS kiểm tra gói | Receipt gói không thay thế final acceptance; source sửa tiếp cần đóng gói lại khi phát hành. |
 | SSO tổ chức, kênh ngoài, tải thực, UAT người dùng | NOT_VERIFIED trong chiến dịch này | Cấu hình môi trường đại diện và ký nghiệm thu; không suy từ mock hoặc local smoke. |
-| Quyết định dữ liệu nghiệp vụ chưa ký | NOT_VERIFIED | Giữ quy trình chủ dữ liệu phê duyệt trong DATA_DECISIONS_REQUIRED.md. |
+| Bảng chữ ký quyết định dữ liệu còn trống (17 mục đã chốt solo) | NOT_VERIFIED | Giữ quy trình chủ dữ liệu phê duyệt trong DATA_DECISIONS_REQUIRED.md; trạng thái ba tầng ở ACCEPTANCE_STATUS_VI.md. |
 
 ## Bằng chứng và tái lập
 

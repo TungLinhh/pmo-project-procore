@@ -18,6 +18,8 @@ npm run demo:setup
 npm run demo:start
 ```
 
+> Các lệnh `demo:*` ở trên và bên dưới đã bị xoá khỏi repo; không chạy được. Đây là bản ghi lịch sử.
+
 Mở **http://127.0.0.1:3455**, đăng nhập **admin@hbg.com / admin123**, chọn **DEMO-GUIDED** trên thanh đầu trang. CEO demo: `ceo@hbg.com / admin123`.
 
 DB mặc định `pmo_guided_demo`, tách khỏi DB `pmo`. Khi chưa có PostgreSQL trên cổng 5433, setup tạo cluster riêng tại `.demo/pgdata`; pgvector phải được cài cho phiên bản PostgreSQL đó. Khi có cluster sẵn, setup chỉ tạo DB demo, không đổi các role có sẵn. Runtime/master key ngẫu nhiên nằm tại `.demo/runtime.json` (0600); không chia sẻ thư mục này. Frontend build riêng `.demo/frontend-dist`.

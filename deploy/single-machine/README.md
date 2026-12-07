@@ -58,7 +58,7 @@ sudo loginctl enable-linger vutun
 > connect to a developer's database when the real DB env is missing.
 
 Nên production phải cấp env tường minh qua `EnvironmentFile` (systemd), còn
-`backend/.env` giữ nguyên làm cấu hình **dev + test** — 126 bài e2e dựa vào nó.
+`backend/.env` giữ nguyên làm cấu hình **dev + test** — bộ e2e dựa vào nó.
 
 `pmo.env` có quyền 600 và nằm trong `.gitignore`.
 
@@ -81,8 +81,8 @@ Cấp quyền cho `pmo_backup`: `bash deploy/production/00-backup-role.sh` (cầ
 | # | Mục đỏ | Vì sao chấp nhận | Cách đóng |
 |---|---|---|---|
 | 1 | `dev_password` | `ALLOW_DEV_PASSWORD=1` để người trình diễn đăng nhập bằng `admin123` mà không cần đổi mật khẩu 8 tài khoản | Bỏ cờ, rồi đặt mật khẩu riêng cho từng tài khoản |
-| 2 | `shared_password_users` | 8/8 tài khoản dùng `admin123`. Đổi thì tài liệu demo và bộ e2e (126 bài đăng nhập `admin123`) phải sửa theo | Như trên |
-| 3 | `strong_auth` | admin/CEO **chưa** bật MFA. Đã thử bật và **đo được** hậu quả: `POST /api/auth/login` trả `401 MFA_REQUIRED`, tức cả demo lẫn 126 bài e2e đều không đăng nhập được. Chấp nhận demo hơn là đỏ hàng loạt | `node deploy/single-machine/enable-mfa.mjs` — script in secret TOTP ra `logs/mfa-secrets.txt` (quyền 600) để nhập vào ứng dụng xác thực, rồi **xoá file** |
+| 2 | `shared_password_users` | 8/8 tài khoản dùng `admin123`. Đổi thì tài liệu demo và bộ e2e (các bài đăng nhập bằng `admin123`) phải sửa theo | Như trên |
+| 3 | `strong_auth` | admin/CEO **chưa** bật MFA. Đã thử bật và **đo được** hậu quả: `POST /api/auth/login` trả `401 MFA_REQUIRED`, tức cả demo lẫn bộ e2e đều không đăng nhập được. Chấp nhận demo hơn là đỏ hàng loạt | `node deploy/single-machine/enable-mfa.mjs` — script in secret TOTP ra `logs/mfa-secrets.txt` (quyền 600) để nhập vào ứng dụng xác thực, rồi **xoá file** |
 | 4 | `mfa_others` (warn) | 6 tài khoản vận hành chưa bật MFA. Cùng lý do với #3 | Như #3, thêm email vào `MFA_ACCOUNTS` |
 | 5 | `uploads_volume` | **Không phải chọn lựa — là giới hạn máy.** Cả máy chỉ có một filesystem (`/dev/sdd` ext4); tách `UPLOADS_DIR` cần mount ⇒ cần `sudo` | Xem bên dưới |
 

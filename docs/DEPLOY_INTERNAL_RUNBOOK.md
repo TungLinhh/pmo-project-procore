@@ -278,7 +278,6 @@ Nêu thẳng để không ai hiểu nhầm là đã xong:
 
 ## Điều kiện nghiệm thu
 
-`docs/DATA_DECISIONS_REQUIRED.md` còn 9 mục chờ ký, biên bản UAT `SIGNED: false`.
+Trạng thái đầy đủ ở **`docs/ACCEPTANCE_STATUS_VI.md`**. Tóm tắt: quyết định dữ liệu **đã chốt** solo (17 mục, bảng chữ ký trống); UAT Pha 10 **chưa ký** (`docs/UAT_PHASE10_VI.md`); nghiệm thu production **chưa đạt** (`production_accepted: false`, `/api/ready` 503 vì còn 9 migration vận hành chưa áp dụng).
 
-**Demo nội bộ thì không cần.** Cả hai chỉ chặn khi có dữ liệu thật hoặc người ngoài —
-vì 9 mục đó gồm quy tắc quyết định dữ liệu được ghi thế nào.
+**Demo nội bộ thì không cần.** Các tầng này chỉ chặn khi có dữ liệu thật hoặc người ngoài.

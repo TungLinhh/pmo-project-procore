@@ -1,0 +1,92 @@
+# Trạng thái nghiệm thu PMO
+
+> **Tài liệu này là nguồn sự thật duy nhất** cho câu hỏi “dự án đã nghiệm thu chưa?”.
+> Khi một tài liệu khác nói khác về trạng thái, tài liệu này thắng; chi tiết kỹ thuật
+> vẫn đọc ở tài liệu gốc được dẫn bên dưới.
+>
+> Ảnh chụp: **2026-12-07**, nhánh `redesign/core-clean`, HEAD `abe6111`.
+> Không có tuyên bố “đã nghiệm thu” nào trong tài liệu này là do agent tự đặt.
+
+## Cách đọc
+
+Có **ba tầng trạng thái độc lập**. Chúng không thay thế nhau:
+
+1. **Quyết định dữ liệu/nghiệp vụ** (tầng A) trả lời: quy tắc ghi dữ liệu là gì?
+   Chủ dự án làm solo nên tầng này đã chốt bằng quyết định, không cần chữ ký đôi.
+2. **UAT Pha 10 trên UI** (tầng B) trả lời: người dùng thật đã bấm hết checklist
+   trên môi trường thật chưa, và có biên bản ký chưa?
+3. **Nghiệm thu production** (tầng C) trả lời: hệ thống trên môi trường production
+   đã migrate, cấu hình, diễn tập khôi phục và được chấp nhận chưa?
+
+Hệ quả cần nhớ:
+
+- **Quyết định solo không thay thế UAT nghiệp vụ.** Tầng A đóng câu hỏi thiết kế,
+  không chứng minh ai đã chạy checklist trên UI.
+- **UAT nghiệp vụ không thay thế nghiệm thu production.** Tầng B đạt vẫn không có
+  nghĩa migration vận hành đã áp dụng, TLS/backup đã kiểm, hay gói production đã
+  `accepted`.
+- **`ĐÃ CHỐT` ≠ `ĐÃ KÝ` ≠ `ĐÃ ĐẠT`.** Tầng A `ĐÃ CHỐT`; tầng B `CHƯA KÝ`; tầng C
+  `CHƯA ĐẠT`.
+
+## Bảng 3 tầng
+
+| Tầng | Trạng thái | Bằng chứng | Còn thiếu | Người chịu trách nhiệm |
+|---|---|---|---|---|
+| **A. Quyết định dữ liệu/nghiệp vụ** | **ĐÃ CHỐT** (quyết định solo 2026-10-11). Bảng chữ ký vẫn **trống**. | `docs/DATA_DECISIONS_REQUIRED.md` — mục “QUYẾT ĐỊNH CỦA CHỦ DỰ ÁN (solo — 2026-10-11)”, 17 mục; `tests/e2e/solo-decisions.mjs`; migration `9999bi` cho mục 12. | Không còn mục nào chờ quyết. Nếu cần chữ ký đôi: hai dòng PMO/CEO trong bảng “Chữ ký”. | Chủ dự án (đã quyết). PMO/CEO nếu muốn ký bảng. |
+| **B. UAT Pha 10 trên UI** | **CHƯA KÝ** (checklist sẵn sàng, chưa có biên bản). | `docs/UAT_PHASE10_VI.md` — checklist 8 vai trò + panel chất lượng dữ liệu; mục “5. Ký xác nhận” để trống. `tests/e2e/data-quality.mjs` trong `npm test` (14 suite). | Chạy hết checklist trên DB thật/trống, điền kết quả từng vai trò, ký biên bản. Bốn bộ kiểm i18n + `check-5xx-bodies` + `test:security` phải PASS trước khi ký. | PMO/CEO ký; người dùng từng vai trò chạy. |
+| **C. Nghiệm thu production** | **CHƯA ĐẠT** (`production_accepted: false`). | `delivery/PMO_FINAL_2026-12-05_R2/CHECK_RESULTS.json`: `verdict = SOURCE_ACCEPTED_WITH_EXPLICIT_PRODUCTION_LIMITS`, `production_accepted = false`, `operational.status = NOT_READY`, `/api/ready` = **503**; `docs/DEPLOY_INTERNAL_RUNBOOK.md` mục “Điều kiện nghiệm thu”. | 9 migration vận hành chưa áp dụng (`9999bj`…`9999br`); chưa TLS; chưa diễn tập `pg_restore`; chưa build image/fresh boot; chưa cảnh báo tự động (chỉ ghi log); chưa đo tải nhiều người dùng; biên bản chấp nhận production. | Đội triển khai/vận hành (admin) + PMO/CEO chấp nhận. |
+
+## Chi tiết
+
+### A. Quyết định dữ liệu/nghiệp vụ — ĐÃ CHỐT
+
+- 17 mục trong `docs/DATA_DECISIONS_REQUIRED.md` đã có quyết định của chủ dự án
+  ngày 2026-10-11 (mục 17 đã quyết trước đó, 2026-09-30).
+- Bảng “Chữ ký” ở cuối file vẫn trống. Đó là **bảng ký của tầng dữ liệu**, không phải
+  biên bản UAT. Vì chủ dự án làm solo, quyết định ở đầu file thay cho chữ ký đôi.
+- Vài mục có hoàn cảnh lịch sử đã đổi (ví dụ mục 6, 10, 13 bàn về dữ liệu mẫu, nhưng
+  `npm run setup` không còn seed dữ liệu mẫu). Đọc kèm ghi chú “Cập nhật 2026-12-03”
+  ở đầu file.
+
+### B. UAT Pha 10 trên UI — CHƯA KÝ
+
+- `docs/UAT_PHASE10_VI.md` mới là **checklist**. Nó chưa được chạy trọn và chưa có
+  dòng “Đạt” nào trong bảng ký.
+- `npm test` hiện chạy **14 suite CI**; đây là kiểm tự động, không phải UAT nghiệp vụ.
+- Không được suy `SIGNED` từ việc test tự động xanh, từ quyết định dữ liệu, hay từ
+  gói R2 `SOURCE_ACCEPTED`.
+
+### C. Nghiệm thu production — CHƯA ĐẠT
+
+Gói R2 (2026-12-05) chấp nhận **nguồn** trong phạm vi hạn chế, không chấp nhận
+production. Các giới hạn được gói ghi rõ:
+
+- `operational.status = NOT_READY`, `/api/ready` = 503 vì còn 9 migration chờ:
+  `9999bj_submittals_v2`, `9999bk_submittal_required_levels`,
+  `9999bl_construction_progress`, `9999bm_drop_demo_date_rebase`,
+  `9999bn_procurement`, `9999bo_quality_hse`, `9999bp_health_ncr_open`,
+  `9999bq_field_input`, `9999br_approval_engine`.
+- Chưa TLS; chưa diễn tập khôi phục backup production; chưa build image/fresh boot;
+  chưa có cảnh báo tự động (hiện chỉ ghi log); đo tải mới ở mức một tiến trình.
+- Các PASS của gói chỉ có hiệu lực trong phạm vi đã ghi: golden snapshot bất biến,
+  hai workbook local nhận diện bằng SHA-256, 40 style đo được trên 10 workspace.
+  Gói **không** chứng nhận độ chính xác nghiệp vụ đầy đủ của workbook.
+
+## Các câu cũ đã được sửa hoặc cần đọc lại
+
+| Câu cũ | Nơi ghi | Cách đọc đúng |
+|---|---|---|
+| “15 mục **chưa ký**” | `AGENTS.md` (trước 2026-12-07) | Sai số đếm. File có **17 mục**, tất cả **đã quyết** solo 2026-10-11. Chỉ **bảng chữ ký** là trống. |
+| “còn **9 mục** chờ ký, UAT `SIGNED: false`” | `docs/DEPLOY_INTERNAL_RUNBOOK.md` | “9 mục” lỗi thời; không còn mục dữ liệu nào chờ quyết. `UAT SIGNED: false` vẫn đúng cho **tầng B**. |
+| “UAT được coi là `SIGNED` theo quyết định của chủ dự án” | `docs/DATA_DECISIONS_REQUIRED.md` dòng 40 | Gộp nhầm tầng A vào tầng B. Quyết định solo đóng **quyết định dữ liệu**, không đóng UAT nghiệp vụ. Đã sửa. |
+| “UAT vẫn `SIGNED: false`” | `docs/CODEBASE_BUG_AUDIT.md` | Đúng cho tầng B. Không nói gì về tầng A (đã chốt) hay tầng C (chưa đạt). |
+| “`production_accepted: false`” | gói R2 | Đúng. Đây là **tầng C**, không phải tầng dữ liệu. |
+| “CI: 11 suites” trong gói R2 | `CHECK_RESULTS.json` | Số của lần chạy 2026-12-05. Hiện `npm test` = **14 suite** (thêm `data-quality` cùng các suite Pha 10). Khác thời điểm, không phải mâu thuẫn. |
+
+## Liên kết
+
+- `docs/UAT_PHASE10_VI.md` — checklist và biên bản UAT Pha 10.
+- `docs/DATA_DECISIONS_REQUIRED.md` — quyết định dữ liệu/nghiệp vụ và bảng chữ ký.
+- `docs/DEPLOY_INTERNAL_RUNBOOK.md` — điều kiện nghiệm thu và giới hạn triển khai.
+- `docs/CODEBASE_BUG_AUDIT.md` — gap còn lại, không được coi là đã nghiệm thu.
+- `delivery/PMO_FINAL_2026-12-05_R2/CHECK_RESULTS.json` — biên nhận gói R2.

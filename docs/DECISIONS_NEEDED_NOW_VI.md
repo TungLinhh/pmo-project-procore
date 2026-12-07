@@ -1,5 +1,10 @@
 # Cần quyết định gì, và lựa chọn nào
 
+> **Cập nhật 2026-12-07:** các mục dưới đây là bản ghi tại thời điểm 2026-09/10.
+> Trạng thái hiện hành ở `docs/ACCEPTANCE_STATUS_VI.md`. Mục 13 đã đóng, dự án demo
+> không còn, 17 mục dữ liệu đã chốt solo 2026-10-11 (bảng chữ ký vẫn trống).
+> Nội dung lịch sử bên dưới được giữ nguyên.
+
 Ngày: 2026-09-30. Mỗi mục đều có **đủ số đo**, các lựa chọn thật, và **khuyến nghị** của
 tôi. Mục nào không quyết cũng chạy được — chỉ là mặc định sẽ là lựa chọn của tôi, và tôi
 ghi rõ ở đâu.

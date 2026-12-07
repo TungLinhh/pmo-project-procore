@@ -86,8 +86,9 @@ nhận ảnh, full-suite không có bài bỏ qua và manifest khớp gói. Ch�
 khi các điều kiện thực sự được đáp ứng. Các lý do NOT_ACCEPTED phải nằm trong báo cáo.
 
 Đợt này kiểm trên cluster, database, uploads và frontend build riêng. Chưa có
-nghiệm thu triển khai production, TLS, backup restore trên production hoặc các
-quyết định nghiệp vụ chưa ký trong `DATA_DECISIONS_REQUIRED.md`.
+nghiệm thu triển khai production, TLS, backup restore trên production hoặc bảng
+chữ ký quyết định nghiệp vụ còn trống trong `DATA_DECISIONS_REQUIRED.md` (17 mục đã
+chốt solo; xem `ACCEPTANCE_STATUS_VI.md`).
 
 ## Trạng thái mã nguồn
 
@@ -137,7 +138,7 @@ Gói R1 và log lỗi ban đầu được giữ nguyên. Bản R2 thay thế k�
 - `p5-golden.mjs`: tìm được backup cục bộ. Bản mới nhất không có dữ liệu AR, nên vẫn SKIP, không coi exit 0 là PASS. Kiểm metadata/count của 17 backup cho thấy bản bình thường gần nhất có đủ điều kiện là `pmo-20261008-174446.dump`, SHA-256 `16aa630a5ad1b2c009b504fbfef0dea1158b4149bf1c46efd4ebd61decface23`. Đã restore vào database riêng trên cluster scratch, áp migration hiện hành ở đó và chạy golden đủ 14/14 PASS. 77 AP, 248 PR, 6 AR, 72 dòng AR, tổng dossier tháng 10 là 5.072.449.241; các số không đổi trước/sau migrate scratch. Backup gốc không đổi. Không sửa dữ liệu để khớp oracle.
 - Oracle mã dự án bị đổi thành mã fixture `TEST-PROJECT` trong commit `a93b464`. Đã khôi phục đúng chuỗi lịch sử từ parent của commit đó; giữ nguyên mọi ngưỡng số. Xác minh này chỉ áp dụng cho snapshot có SHA trên, không xác nhận nguồn gốc độc lập của backup hoặc số liệu hiện tại trên database vận hành.
 
-Biên nhận mới nằm trong `artifacts/gate-closure-2026-12-05`. Gói R2 ghi rõ kết quả hai gate và SHA của ZIP sau khi kiểm chính bản giải nén. Giữ nguyên giới hạn nghiệm thu production, pixel lịch sử, quyết định nghiệp vụ chưa ký và chính sách gửi dữ liệu thật tới provider. Database vận hành chưa được migrate.
+Biên nhận mới nằm trong `artifacts/gate-closure-2026-12-05`. Gói R2 ghi rõ kết quả hai gate và SHA của ZIP sau khi kiểm chính bản giải nén. Giữ nguyên giới hạn nghiệm thu production, pixel lịch sử, bảng chữ ký quyết định nghiệp vụ còn trống (17 mục đã chốt solo) và chính sách gửi dữ liệu thật tới provider. Database vận hành chưa được migrate.
 
 T67 còn mất `E2E_REPORT` khi runner dựng harness lồng nhau. Runner hiện truyền đường dẫn báo cáo qua `--report` sau dấu phân cách lệnh của harness. Môi trường vẫn được lọc; gate kiểm đúng báo cáo đã chọn. Lượt BLOCKED do đọc báo cáo rỗng được giữ trong bằng chứng trước sửa.
 

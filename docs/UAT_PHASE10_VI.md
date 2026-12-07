@@ -4,6 +4,38 @@
 > UAT đã đạt; mục "Ký xác nhận" chỉ được điền sau khi người dùng chạy hết các bước
 > dưới đây trên môi trường thật.
 
+## Bước 0 — kiểm kỹ thuật tự động (trước khi ký)
+
+Chạy trên scratch DB (harness tự dựng cluster/server riêng, không chạm DB dev):
+
+```bash
+node scripts/with-test-db.mjs --task T95 -- node tests/e2e/uat-phase10.mjs
+```
+
+- `--task` chỉ nhận `T<number>` (ví dụ `T95`); `T95U` bị harness từ chối.
+- Bài **không** nằm trong `npm test` (14 suite lõi) — chạy riêng để không làm chậm CI.
+
+Bài chứng minh năm nhóm:
+
+1. **8 vai trò** đăng nhập được: admin, CEO (`role=pmo` + `is_ceo=1`), PM, PMO,
+   hiện trường, kỹ thuật, mua sắm, kế toán.
+2. **Quyền đọc `data-quality`**: admin/CEO thấy mọi dự án; PM thấy dự án mình;
+   thành viên dự án nhận 200; người ngoài dự án nhận **404** (không phải 403).
+3. **7 nhóm chất lượng dữ liệu** + đúng deep-link từng nhóm và từng dòng
+   (`/hq/construction`, `/hq/submittals`, `/hq/procurement`, `/hq/quality`, kèm
+   `project=` và tham số của bản ghi); `count` toàn dự án độc lập `?limit=`.
+4. **Luồng nghiệp vụ tối thiểu**: PMO xem `Cần xử lý`; hiện trường tạo báo cáo
+   ngày; mua sắm tạo MR; kế toán xem thanh toán; kỹ thuật tạo hồ sơ.
+5. **Tự dọn**: sau khi bài xoá dữ liệu của mình, một truy vấn đếm toàn cục theo
+   tiền tố dấu vết phải trả **0** cho mọi bảng (đo 2026-12-07: hai lần chạy liên
+   tiếp đều `54 PASS, 0 FAIL`, rác = 0).
+
+Bài **KHÔNG** chứng minh: giao diện hiển thị đúng khi nhìn bằng mắt, nhãn dịch đúng
+ngữ cảnh, hay đánh giá nghiệp vụ của từng vai trò. Những phần đó vẫn làm tay ở các mục
+bên dưới.
+
+> Bài xanh **không** thay thế chữ ký UAT của người dùng.
+
 ## 0. Chuẩn bị
 
 1. Database **trống** (không seed demo). Chạy `npm run setup` và đăng nhập admin.

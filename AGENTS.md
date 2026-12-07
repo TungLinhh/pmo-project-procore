@@ -1,6 +1,6 @@
 # PMO — agent notes
 
-npm workspaces (`backend`, `frontend`), ESM, Node 22+, Postgres 16 + pgvector. Không TS, không test runner — test là `node tests/e2e/<tên>.mjs`. `tests/e2e/` có **319 file `.mjs`, 317 bài test** (2 helper: `lib.mjs`, `lib-cleanup.mjs`; harness dùng chung ở `support/scratch.mjs`); `npm test` chỉ chạy **14** suite lõi.
+npm workspaces (`backend`, `frontend`), ESM, Node 22+, Postgres 16 + pgvector. Không TS, không test runner — test là `node tests/e2e/<tên>.mjs`. `tests/e2e/` gồm bài test, helper/harness (`lib.mjs`, `lib-cleanup.mjs`, `support/`) và fixture (`fixtures/`). Số file đổi thường xuyên khi workstream khác thêm bài — tự đo bằng `find tests/e2e -name '*.mjs' | wc -l`, đừng chép số từ tài liệu. `npm test` chỉ chạy **14** suite CI (`scripts/run-ci-suites.mjs`); bộ e2e đầy đủ bằng `scripts/run-all-e2e.mjs`.
 
 ## Commands
 - Cài từ đầu: `npm install` → `npm run setup` → `npm run dev` (xem mục Setup bên dưới)
@@ -9,6 +9,7 @@ npm workspaces (`backend`, `frontend`), ESM, Node 22+, Postgres 16 + pgvector. K
 - Một bài: `node tests/e2e/<name>.mjs` · pipeline trên DB scratch: `node tests/e2e/pipeline-guard.mjs` (DB `pmo_pipeline`, tự drop)
 - Nhóm: `test:security` (refresh-reuse + realtime + secrets-hygiene), `test:monitoring`, `test:retention`, `storage:gc`, `test:reconcile`, `test:step1`
 - Lint: `npm run lint --workspace=backend` (**chỉ** `src/index.js` + `src/lib/*.js` + `src/routes/*.js` — `db/` và `services/` KHÔNG được quét) / `--workspace=frontend` (`oxlint`)
+- Lint tài liệu: `node scripts/check-docs-status.mjs` — bắt số mục quyết định lỗi thời, khẳng định bản cài mới có dữ liệu mẫu, và số bài kiểm cứng thiếu ngày đo; miễn trừ khai báo trong script và **in ra mỗi lần chạy** (đừng thêm ngoại lệ ngầm). Trạng thái ba tầng: `docs/ACCEPTANCE_STATUS_VI.md`.
 - Postgres local: `./backend/scripts/pg-ctl.sh start` → `127.0.0.1:5433` (`pmo_user`/`pmo_dev_pwd`/`pmo`)
 
 ## Setup (`npm run setup` = `scripts/setup.mjs`) — 3 bước idempotent
@@ -58,7 +59,7 @@ npm workspaces (`backend`, `frontend`), ESM, Node 22+, Postgres 16 + pgvector. K
 - **`sleep(3500)` sau khi spawn server là bẫp, không phải chờ** ⇒ dùng `waitForServer(base)` trong `tests/e2e/lib.mjs` (dò `/api/health`). Nhưng **chỉ** thay ở bài thực sự spawn — `p2-jwt-auth` dùng sleep để chờ **TTL hết hạn**, thay bằng `waitForServer` là test sai thứ.
 - **Bài tự spawn server với `stdio:'ignore'` hỏng im lặng khi cổng bận**, rồi nói chuyện với server cũ mang cấu hình khác (`p2-jwt-auth` spawn `ACCESS_TTL_SEC=3` mà nhận TTL 24h). **Bài tự tạo database mới phải `GRANT` app role** — `GRANT` gắn theo database, role có `pmo` chưa chắc có `pmo_pipeline`.
 - **Bài chỉ "bắt đầu có tác dụng" khi được commit**: `secrets-hygiene` quét `git ls-files` nên trước khi commit chính nó chứa khoá mà nó không thấy. Phân biệt **khoá thật** (tiền tố + ≥32 ký tự vật liệu) với **mẫu phát hiện** (tiền tố + `…`).
-- **Đừng giảm ngưỡng cho khớp.** Ngưỡng tuyệt đối viết cho dữ liệu chưa từng tồn tại nên đổi thành khẳng định **quan hệ** (`kpi === committed`). Chênh lệch nghiệp vụ thì **báo, không phán** (`DATA_DECISIONS_REQUIRED` chưa ký).
+- **Đừng giảm ngưỡng cho khớp.** Ngưỡng tuyệt đối viết cho dữ liệu chưa từng tồn tại nên đổi thành khẳng định **quan hệ** (`kpi === committed`). Chênh lệch nghiệp vụ thì **báo, không phán** (`DATA_DECISIONS_REQUIRED` đã chốt solo; trạng thái ba tầng ở `docs/ACCEPTANCE_STATUS_VI.md`).
 - **Chạy bộ: `scripts/run-all-e2e.mjs`, không chỉ `release-gate.mjs`** (gate chỉ gọi một phần của bộ). Bộ chạy tự bật server ở `:3000` với `LOGIN_RATE_MAX=1000`, tự xoá `DATABASE_URL` khỏi env server. Đặt `BASE_URL` ⇒ **không** tự bật server.
 
 **Về sửa code**
@@ -129,4 +130,4 @@ Dùng khi cần sửa một tính năng mà không biết nó nằm ở đâu. F
 `.env`, `backend/uploads/`, `data/pgdata/`, `frontend/dist/`, `reference_sheets/`, `deploy/single-machine/pmo.env`, `*.log`.
 
 ## Nguồn đích
-`docs/GUIDE_VI.md` (cài + dùng) · `docs/PRODUCT_TECHNICAL_DOCUMENTATION.md` (đặc tả kỹ thuật) · `docs/USER_GUIDE_VI.md` (nghiệp vụ theo nhãn) · `docs/DATA_DECISIONS_REQUIRED.md` (15 mục **chưa ký** — đừng tự quyết) · `docs/CODEBASE_BUG_AUDIT.md` (sổ lỗi) · `DOCKER.md`.
+`docs/GUIDE_VI.md` (cài + dùng) · `docs/PRODUCT_TECHNICAL_DOCUMENTATION.md` (đặc tả kỹ thuật) · `docs/USER_GUIDE_VI.md` (nghiệp vụ theo nhãn) · `docs/DATA_DECISIONS_REQUIRED.md` (17 mục đã quyết solo 2026-10-11; bảng chữ ký trống — đừng tự quyết lại) · `docs/ACCEPTANCE_STATUS_VI.md` (trạng thái ba tầng: dữ liệu/UAT/production) · `docs/CODEBASE_BUG_AUDIT.md` (sổ lỗi) · `DOCKER.md`.

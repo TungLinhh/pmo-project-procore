@@ -153,7 +153,7 @@ cổng 3148/3000, `AI_MOCK` không bật, `LOGIN_RATE_MAX=1000`, `AI_MONTHLY_CAP
 
 - Mỗi gap P0/P1 có test API thật và log bằng chứng.
 - Không còn cross-project read/write trong các route nghiệp vụ đã sửa.
-- AI progress proposal chạy end-to-end trên UI, nhưng UAT vẫn chỉ `SIGNED` khi PMO/CEO ký production.
+- AI progress proposal chạy end-to-end trên UI. Trạng thái nghiệm thu ba tầng ở `docs/ACCEPTANCE_STATUS_VI.md`: quyết định dữ liệu đã chốt solo, UAT Pha 10 **chưa ký**, production **chưa đạt**.
 - `ai_calls` ghi `mock`/test cost bằng 0 để CI không làm cạn quota local thật.
 
 ---
@@ -225,7 +225,7 @@ các lỗi dưới đây — toàn bộ đã sửa và kiểm chứng.
 - `scripts/ui-audit-dark-contrast.mjs`: **0 phần tử** dưới ngưỡng trên 25 trang.
 - `scripts/ui-verify-control-center.mjs`: **ALL PASS**.
 - `BASE_URL=http://127.0.0.1:3000 scripts/ui-verify-ui-pass.mjs`: **21/21 PASS**.
-- `npm run test:reconcile`: **ALL PASS**; `docs/DATA_DECISIONS_REQUIRED.md` nay có **9 mục**.
+- `npm run test:reconcile`: **ALL PASS**; `docs/DATA_DECISIONS_REQUIRED.md` có **17 mục**, đã quyết solo 2026-10-11 (bảng chữ ký trống; xem `docs/ACCEPTANCE_STATUS_VI.md`).
 
 ## Chưa sửa (đã cập nhật sau đợt thứ sáu)
 
@@ -2075,8 +2075,9 @@ giết shell đang chạy lệnh. Phải lấy pid từ **pid file** hoặc dùn
 ### 11.30 Đợt 21 — dời lịch demo về hiện tại, và ba lỗi do chính việc dời
 
 Đợt 18 triển khai, đợt 20 vá lớp bền vững. Đợt này là **mục 13** trong
-`docs/DATA_DECISIONS_REQUIRED.md` — mục chặn UAT duy nhất còn lại — và nó không đơn giản
-như tưởng.
+`docs/DATA_DECISIONS_REQUIRED.md` — khi viết đợt này là mục chặn UAT duy nhất còn lại;
+mục 13 đã chốt solo 2026-10-11, nhưng UAT và production vẫn chưa đạt
+(`docs/ACCEPTANCE_STATUS_VI.md`) — và nó không đơn giản như tưởng.
 
 #### Sự nhầm ban đầu: dời ngày **không** làm nén lịch khả thi
 
@@ -2224,6 +2225,9 @@ newline thành chữ `\n` mà `psql` không hiểu. Sửa bằng cách truyền 
 Chủ dự án quyết 6 mục (2026-09-30): D1=A (demo, không UAT) · D2=A (giữ `admin123`) ·
 D3=D (không ký 15 mục) · **D4=C** (dựng sổ S&P từ dữ liệu đang có) · D5=B · D6=A.
 
+> Ghi chú sau này: ngày 2026-10-11 chủ dự án đã quyết solo 17 mục dữ liệu; bảng chữ ký
+> vẫn trống. UAT và production vẫn chưa đạt. Xem `docs/ACCEPTANCE_STATUS_VI.md`.
+
 #### D5: tôi đã ghi **sai nguyên nhân**, và sai theo hướng đáng sợ
 
 Tài liệu bàn giao ghi *"mục `uploads_volume` cần `sudo`"*, kèm lệnh
@@ -2334,7 +2338,7 @@ Vì bài chưa bao giờ nạp được file nào, các ngưỡng chưa từng �
 nạp được dòng; `kpi === committed`; và **tổng** dòng của các zone khớp.
 
 Riêng chênh lệch `rollup 60% ↔ db 100%` thì **báo, không phán**: đó là câu hỏi *dữ liệu*
-(thuộc `DATA_DECISIONS_REQUIRED` mục 3, chưa ký), không phải lỗi *code*. In ra rồi đỏ sẽ
+(thuộc `DATA_DECISIONS_REQUIRED` mục 3, đã chốt solo: giữ nguyên), không phải lỗi *code*. In ra rồi đỏ sẽ
 biến câu hỏi nghiệp vụ thành lỗi kỹ thuật, và lần chạy sau sẽ bị bỏ qua vì "biết rồi".
 
 #### Rác của `step1-06` làm hỏng **ba bài khác**
@@ -2449,12 +2453,12 @@ số dòng ổn định không có nghĩa dữ liệu ổn định.
 
 ### 12.3 Cần người ký
 
-**16 mục** trong `docs/DATA_DECISIONS_REQUIRED.md`. Hai mục quyền, còn lại là dữ liệu:
-mục 12 (ràng buộc unique cho `code` của danh mục), **mục 13 (ngày lịch dự án demo
-2019-2020)**, mục 14 (số nhánh bản sửa submittal), **mục 15** (CEO có được tạo/xoá
-`schedule-links` không — `lib/permissions.js:129-132` nói không, `routes/schedule-links.js:59,113,141`
-nói có), **mục 16** (ma trận quyền chỉ phủ 16/25 module; 117 route ghi không qua ma trận).
-UAT vẫn `SIGNED: false`. **Ưu tiên mục 13** — chặn UAT nếu UAT cần demo nén lịch.
+**17 mục** trong `docs/DATA_DECISIONS_REQUIRED.md` đã được chủ dự án quyết solo ngày
+2026-10-11 (mục 17 quyết trước đó, 2026-09-30). Bảng chữ ký vẫn trống, nhưng không còn
+mục nào chờ quyết. Đây là tầng **quyết định dữ liệu**, không phải UAT nghiệp vụ:
+UAT Pha 10 (`docs/UAT_PHASE10_VI.md`) vẫn **chưa ký**, và nghiệm thu production vẫn
+**chưa đạt** (`production_accepted: false`). Đọc `docs/ACCEPTANCE_STATUS_VI.md` để
+không lẫn ba tầng.
 
 ---
 

@@ -402,7 +402,7 @@ admin + CEO và in secret TOTP ra `logs/mfa-secrets.txt` (quyền 600) để nh�
 xác thực, rồi **xoá file**.
 
 **Đo được trước khi làm:** bật MFA ⇒ `POST /api/auth/login` trả `401 MFA_REQUIRED` ⇒ cả
-demo lẫn 133 bài e2e đều không đăng nhập được. Đó là lý do tôi tắt lại.
+demo lẫn bộ e2e lúc đó đều không đăng nhập được. Đó là lý do tôi tắt lại.
 
 ### P3-5. Còn đỏ vì giới hạn máy, không phải lỗi
 
@@ -431,7 +431,7 @@ readiness mức fail, tức dịch vụ không dậy nổi. Nó chỉ nên bật
 | Container thật | Máy này không có Docker. Muốn thì phải cài runtime + `docker build`/`compose up`; hiện 4 bài "Docker" chỉ phủ phần tĩnh |
 | ~~Tách `UPLOADS_DIR`~~ | **ĐÃ ĐÓNG Ý CHẤP NHẬN 2026-09-30 — và không thể đóng trên máy này.** Đo `lsblk`/`findmnt`: WSL2 với **một** filesystem `/dev/sdd` ext4, **không có phân vùng nào**; `/dev/sdd5` trong hướng dẫn cũ **không tồn tại**. `uploads_volume` so `stat().dev` thư mục với thư mục cha ⇒ không thể xanh, kể cả khi là root. Muốn có thì phải phân vùng lại đĩa (thay image). Hệ quả: thay image WSL ⇒ `backend/uploads/` mất theo |
 | ~~435 file chưa commit~~ | **ĐÃ XONG** — chủ dự án cho phép commit: `f541191`, `247f9ba`, `45466f5` |
-| 16 mục quyết định | `docs/DATA_DECISIONS_REQUIRED.md`. Ưu tiên **mục 13** — lịch dự án demo nằm ở 2019-2020 trong khi "hôm nay" là 2026, nên `schedule-compress` và `deadline-replan` **luôn không khả thi** ⇒ chặn UAT nếu UAT cần demo nén lịch |
+| 17 mục quyết định | `docs/DATA_DECISIONS_REQUIRED.md` — cả 17 đã chốt solo 2026-10-11, bảng chữ ký trống. Mục 13 đã đóng và không còn dự án demo. UAT Pha 10 vẫn chưa ký, production chưa nghiệm thu: xem `docs/ACCEPTANCE_STATUS_VI.md` |
 
 ---
 

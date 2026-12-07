@@ -43,7 +43,7 @@ Hệ thống này gom những thứ đó vào một chỗ, theo dõi liên tục
 - **Nén tiến độ**: xem trước kịch bản rút ngắn lịch, xem trước tác động, rồi mới quyết định áp dụng — và có thể hoàn tác nếu không ổn.
 
 ### 3.2 Bản vẽ thi công (shop drawing)
-- 200 hồ sơ bản vẽ trong dữ liệu mẫu.
+- Hồ sơ bản vẽ theo dự án — nhập qua UI/API hoặc nạp từ Excel (không có dữ liệu mẫu sẵn).
 - Quy trình duyệt nhiều bước: người gửi → kỹ thuật → quản lý → phê duyệt cuối.
 - Ghi nhận mọi lần trả lại kèm lý do, ai trả lại, lúc nào.
 - Đếm hồ sơ đang chờ ở mỗi bước.
@@ -143,39 +143,47 @@ Nay đã có `npm run setup` — tự làm hết bốn việc trong 3 giây. Đo
 864 hạng mục lịch, 200 hồ sơ bản vẽ, 77 hợp đồng, 32 khu vực; 12 màn nghiệp vụ trả về dữ
 liệu thật.
 
+> **Đã thay đổi 2026-12-03:** không còn seed demo. `npm run setup` chỉ tạo schema, một
+> tenant và một admin; DB sạch ra app rỗng (0 dự án, 0 zone, 0 hợp đồng). Các số trên là
+> bản ghi của đợt 6, không phải trạng thái hiện tại.
+
 ---
 
-## 5. Độ tin cậy hiện tại
+## 5. Độ tin cậy — số đo gần nhất
 
 | Hạng mục | Kết quả đo được |
 |---|---|
-| Bộ kiểm tra tự động | **141 bài, tất cả đạt** |
-| Cổng nghiệm thu | **75/75 mục đạt** |
-| Trùng lặp mã nguồn khi thêm bảng mới | 66/66 bảng an toàn |
-| Thời gian tự phục hồi sau sập | 14 giây, không cần người |
-| Dữ liệu mẫu sẵn sàng sau khi cài | 3 giây |
+| Bộ kiểm tra tự động | **14 suite CI** (`node scripts/run-ci-suites.mjs`) + bộ e2e đầy đủ (`node scripts/run-all-e2e.mjs`). Đếm file hiện tại bằng `find tests/e2e -name '*.mjs' \| wc -l` — số này thay đổi khi có bài mới |
+| Cổng phát hành | Tại thời điểm 2026-09 (Đợt 18): **75/75 bước** `scripts/release-gate.mjs` đạt (nguồn: `docs/CODEBASE_BUG_AUDIT.md`). Bản ghi lịch sử, không phải nghiệm thu hiện tại |
+| Trùng lặp mã nguồn khi thêm bảng mới | 66/66 bảng an toàn (`scripts/check-id-reuse.mjs`) |
+| Thời gian tự phục hồi sau sập | 14 giây, không cần người (đo 2026-09-30) |
+| Dữ liệu sau khi cài | **Rỗng** — 0 dự án, 0 zone, 0 hợp đồng (đúng thiết kế; không có seed demo) |
+
+> Các số trên là ảnh chụp có ngày, **không phải chứng nhận nghiệm thu**. Trạng thái hiện
+> hành ở `docs/ACCEPTANCE_STATUS_VI.md`: UAT Pha 10 **chưa ký**, production **chưa nghiệm thu**.
 
 ---
 
 ## 6. Việc còn lại
 
-### 6.1 Cần người quyết định nghiệp vụ — **15 mục**
+### 6.1 Quyết định nghiệp vụ — **17 mục, đã chốt solo 2026-10-11**
 
-Hệ thống có 15 chỗ mà **quy định nghiệp vụ chưa rõ**, nên code đang dùng một giả định
-mặc định và ghi lại để chờ ký. Danh sách ở
-`docs/DATA_DECISIONS_REQUIRED.md`. Ba ví dụ dễ thấy nhất:
+Hệ thống có 17 chỗ mà **quy định nghiệp vụ từng chưa rõ**. Chủ dự án đã chốt cả 17 bằng
+quyết định solo ngày 2026-10-11; bảng chữ ký PMO/CEO ở cuối file vẫn trống. Danh sách ở
+`docs/DATA_DECISIONS_REQUIRED.md`; trạng thái ba tầng (dữ liệu/UAT/production) ở
+`docs/ACCEPTANCE_STATUS_VI.md`. Ba ví dụ dễ thấy nhất:
 
-| Mục | Câu hỏi cần trả lời |
+| Mục | Câu hỏi và phương án đã chốt |
 |---|---|
-| Số 6 | Khi số tiền trong file gốc lệch với hệ thống, **lấy bên nào làm chuẩn**? |
+| Số 6 | Khi số tiền trong file gốc lệch với hệ thống, **lấy bên nào làm chuẩn**? (đã chốt: DB vận hành là chuẩn; `reference_sheets/` chỉ tham khảo) |
 | Số 13 | Ngày lịch dự án mẫu để ở quá khứ hay neo theo ngày chạy? (đã chọn: neo theo ngày chạy) |
-| Số 16 | Có nên mở rộng bảng phân quyền để phủ hết 25 phân hệ chức năng không? |
+| Số 16 | Có nên mở rộng bảng phân quyền để phủ hết 25 phân hệ chức năng không? (đã chốt: ghi rõ phạm vi 16 module, giữ hành vi hiện tại) |
 
 ### 6.2 Còn thiếu
 
 | Việc | Mức độ |
 |---|---|
-| Ký 15 mục quyết định nghiệp vụ | Cần người quyết, không phải viết thêm code |
+| Ký bảng chữ ký cho 17 mục quyết định nghiệp vụ (đã chốt solo) | Chữ ký PMO/CEO nếu đơn vị cần; không phải viết thêm code |
 | Chạy UAT với người dùng thật | Chưa tổ chức — Dòng tiến độ, bản vẽ, vật tư, thanh toán, nhân lực |
 | Ký số thay đổi điện thoại / đăng nhập hai lớp | Hiện dùng khoá dùng một lần, chưa gắn thiết bị thật |
 | Kết nối hệ thống kế toán thật | Đã có khung, chưa nối vào phần mềm cụ thể |

@@ -223,7 +223,7 @@ mã readiness.
 
 ### Điều kiện nghiệm thu chưa đạt
 
-`docs/DATA_DECISIONS_REQUIRED.md` còn **9 mục chờ ký** và biên bản UAT vẫn
-`SIGNED: false`. Triển khai cho **nội bộ demo** không cần hai điều đó; triển khai cho
-người ngoài thì phải ký trước, vì 9 mục đó gồm quy tắc nghiệp vụ quyết định dữ liệu
-được ghi thế nào.
+`docs/DATA_DECISIONS_REQUIRED.md` đã được chốt solo (**17 mục**; bảng chữ ký trống) và
+biên bản UAT vẫn `SIGNED: false`. Triển khai cho **nội bộ demo** không cần chữ ký UAT;
+triển khai cho người ngoài thì phải có, vì các mục đó gồm quy tắc nghiệp vụ quyết định
+dữ liệu được ghi thế nào. Trạng thái ba tầng: `docs/ACCEPTANCE_STATUS_VI.md`.

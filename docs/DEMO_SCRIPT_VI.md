@@ -321,7 +321,7 @@ Ghi ra giấy hoặc tab thứ 5, phòng lúc bị hỏi vội:
 | Mất dữ liệu thì sao? | Sao lưu tự động hằng ngày + chạy `pg_dump` khi cần |
 | Có dùng được ngoài mạng công ty không? | Chưa; phần này cần trao đổi với khách |
 | Tự động phục hồi sau sập? | Có. Đo thật: giết database lúc 21:09:06, hệ thống tự lên lúc 21:09:20 — 14 giây |
-| Đã kiểm thử tới đâu? | 141 bài kiểm tự động, cổng nghiệm thu 75/75 mục đạt |
+| Đã kiểm thử tới đâu? | Tại thời điểm viết: 141 bài kiểm tự động, cổng nghiệm thu 75/75 mục đạt. Số hiện hành: 14 suite CI + bộ e2e đầy đủ (`node scripts/run-all-e2e.mjs`); xem `docs/ACCEPTANCE_STATUS_VI.md` |
 
 ---
 
@@ -357,7 +357,7 @@ Nếu có khoá:
 
 | Màn hình | Nếu thấy | Làm gì |
 |---|---|---|
-| Mọi màn trống | Chưa nạp dữ liệu demo | Dừng, chạy `npm run demo:seed`, tải lại trang |
+| Mọi màn trống | Chưa có dữ liệu | `npm run demo:seed` đã bị xoá khỏi repo; tạo dữ liệu qua UI/API (không còn seed demo) |
 | Đăng nhập báo 429 | Quá nhiều lần đăng nhập liên tiếp | Đợi 1 phút rồi thử lại. Chỉ cần 1 tài khoản là đủ |
 | Trang trắng, console đỏ | Server chết | Khởi động lại backend, **đừng** xóa dữ liệu |
 | Không thấy nút Nén tiến độ | Đang đăng nhập sai vai trò | Cần PM, PMO, CEO hoặc Admin |
@@ -377,7 +377,7 @@ Khách hàng chấp nhận việc demo có lỗi. Họ **không** chấp nhận 
 - [ ] Hoàn tác mọi kịch bản đã áp dụng (nếu có)
 - [ ] Không chạy reset database trên máy demo
 - [ ] Ghi lại câu hỏi khách chưa trả lời được → `docs/DATA_DECISIONS_REQUIRED.md`
-- [ ] Số liệu demo đã bị đổi trong buổi demo? Đưa về trạng thái ban đầu: `npm run demo:seed`
+- [ ] Số liệu demo đã bị đổi trong buổi demo? `npm run demo:seed` đã bị xoá khỏi repo; không còn cách khôi phục seed demo.
 
 ---
 

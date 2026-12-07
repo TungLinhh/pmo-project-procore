@@ -69,7 +69,7 @@ Business tests chỉ chạy scratch DB. `npm test` chỉ chạy một nhóm nh�
 
 ## Kiểm tra cài đặt sạch
 
-`node scripts/verify-clean-install.mjs` dựng PostgreSQL tạm riêng, chạy migrations, demo seed và kiểm tra API rồi xoá cluster thử. Không dùng DB local nghiệp vụ. Bootstrap tạo role `pmo_backup` NOLOGIN nếu thiếu; người vận hành tự cấu hình quyền đăng nhập và secret cho backup, không có mật khẩu được tự tạo. Cài đặt chuẩn dùng owner `pmo_user`.
+`node scripts/verify-clean-install.mjs` dựng PostgreSQL tạm riêng, chạy migrations và kiểm tra API rồi xoá cluster thử. Không dùng DB local nghiệp vụ. Bootstrap tạo role `pmo_backup` NOLOGIN nếu thiếu; người vận hành tự cấu hình quyền đăng nhập và secret cho backup, không có mật khẩu được tự tạo. Cài đặt chuẩn dùng owner `pmo_user`.
 
 ## Kiểm tra bản giải nén
 

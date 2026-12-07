@@ -98,7 +98,7 @@ Kết quả này kiểm chứng contract của provider, citation và refusal. M
 
 Route chat chính là `nvidia/nemotron-3-ultra-550b-a55b:free`. Route dự phòng là `stealth/space-bunny-alpha`, cùng provider và cùng key. Khi model trả lời nhưng không phát ra citation, hệ thống có thể dùng `deterministic_evidence_fallback` từ đúng các chunk đã truy xuất; đây là fallback có nguồn, không phải model đã trả lời đúng. Log provider vẫn ghi nhận Nemotron có lần trả nội dung rỗng; fallback Space Bunny có lần trả lời thành công. Fallback không được tính là PASS của primary route. Một lượt chạy cũng đã bị `429` khi tenant local chạm cap `$2`; phải xem là BLOCKED cho đến khi chạy lại với cap được duyệt.
 
-Bằng chứng đầy đủ nằm trong `docs/UAT_OPENROUTER_VERIFICATION.md`. Trạng thái UAT vẫn là **chưa ký** vì production readiness chưa đạt và còn thiếu biên bản, quyết định nghiệp vụ, chữ ký hợp lệ.
+Bằng chứng đầy đủ nằm trong `docs/UAT_OPENROUTER_VERIFICATION.md`. Trạng thái UAT Pha 10 vẫn là **chưa ký** vì production readiness chưa đạt và còn thiếu biên bản, chữ ký hợp lệ. Quyết định dữ liệu đã chốt solo 2026-10-11; xem `docs/ACCEPTANCE_STATUS_VI.md`.
 
 ## Kiểm tra deterministic harness
 
@@ -109,4 +109,4 @@ Mock không tự suy ra corpus: phải chạy `AI_MOCK=1` server và backfill mo
 - Không coi `BLOCKED` là `PASS`.
 - Không tự đổi model hoặc tăng quota. Fallback `nvidia/nemotron-3.5-lightning:free` chỉ được dùng sau khi route chính lỗi và vẫn phải ghi nhận là provider call thật.
 - Cấu hình provider có quota/allowance phù hợp, chạy lại cùng lệnh trên và lưu báo cáo mới.
-- Technical đã được cấp membership BTE trong seed demo. Nếu chạy trên tenant/project khác, PM phải cấp membership thật trước khi chạy lại; không bypass RBAC trong test.
+- Technical đã được cấp membership BTE trong bộ dữ liệu demo cũ; seed demo đã bị xoá khỏi sản phẩm. Nếu chạy trên tenant/project khác, PM phải cấp membership thật trước khi chạy lại; không bypass RBAC trong test.

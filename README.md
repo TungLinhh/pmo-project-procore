@@ -267,6 +267,9 @@ Gặp sự cố (`EADDRINUSE`, mất kết nối PG, drift schema): xem Troubles
 
 ## 8. Tài liệu chi tiết
 
+**[docs/ACCEPTANCE_STATUS_VI.md](docs/ACCEPTANCE_STATUS_VI.md)** — trạng thái nghiệm thu ba tầng
+(quyết định dữ liệu / UAT Pha 10 / production). Hiện production **chưa nghiệm thu**.
+
 **[docs/PRODUCT_TECHNICAL_DOCUMENTATION.md](docs/PRODUCT_TECHNICAL_DOCUMENTATION.md)** — đặc tả kỹ thuật đầy đủ, súc tích:
 kiến trúc & vòng đời request, data model (bảng và migration hiện tại), tham chiếu backend (router, lib),
 frontend, auth & phân quyền, 7 workflow nghiệp vụ, triển khai, backup và API.

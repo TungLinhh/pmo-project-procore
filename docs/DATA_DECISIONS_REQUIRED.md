@@ -11,11 +11,14 @@ Chạy lại: `node scripts/reconcile-pilot-data.mjs --output=/tmp/opencode/reco
 > `npm run setup` giờ chỉ tạo schema + một tenant + một admin, không có dự án/zone/
 > NCC/công nhân mẫu. Dữ liệu thật do nhân viên nhập qua UI/API.
 
-## QUYẾT ĐỊNH CỦA CHỦ DỰ ÁN (solo — 2026-10-11, không cần ký)
+## QUYẾT ĐỊNH CỦA CHỦ DỰ ÁN (solo — 2026-10-11, không cần chữ ký đôi)
 
 > Phần này do chủ dự án (làm solo) viết tay và là chuẩn cuối. Chạy lại
 > `scripts/data-decisions-required.mjs` sẽ ghi đè file — giữ nội dung mục này
 > (copy sang chỗ mới nếu regen). Mọi mục từng "cần người ký" dưới đây đã chốt.
+>
+> Đây là tầng **quyết định dữ liệu**. Nó không phải UAT nghiệp vụ và không phải
+> nghiệm thu production; trạng thái ba tầng ở `docs/ACCEPTANCE_STATUS_VI.md`.
 
 | Mục | Quyết định | Code / test |
 |---|---|---|
@@ -37,7 +40,7 @@ Chạy lại: `node scripts/reconcile-pilot-data.mjs --output=/tmp/opencode/reco
 | 16. Ma trận 16/25 | **A**: ghi rõ phạm vi; tool đếm đã sửa cho trung thực (9 route không gate đều là login public) | `permissions.js` header, `list-unmatrixed-writes.mjs` |
 | 17. Sổ S&P | Đã quyết 2026-09-30 (C) | — |
 
-UAT được coi là `SIGNED` theo quyết định của chủ dự án mà không cần chữ ký đôi.
+Quyết định solo đóng các **mục dữ liệu** mà không cần chữ ký đôi. Nó **không** làm UAT nghiệp vụ thành `SIGNED` và **không** thay nghiệm thu production: UAT Pha 10 vẫn chưa ký (`docs/UAT_PHASE10_VI.md`), production vẫn chưa đạt (`docs/ACCEPTANCE_STATUS_VI.md`).
 
 ## 1. Dòng lặp trong nguồn
 
@@ -262,10 +265,10 @@ Mỗi lần chạy lại sẽ sinh lại file, nên **sổ khách hàng vẫn n�
 | PMO | | | | | | | | | | | |
 | CEO | | | | | | | | | | | |
 
-Không điền trước. UAT chỉ `SIGNED` khi hai dòng trên có chữ ký và `ready=true`.
+Không điền trước. Bảng này là chữ ký cho **quyết định dữ liệu**; nó không phải biên bản UAT. UAT Pha 10 nằm ở `docs/UAT_PHASE10_VI.md`, và trạng thái ba tầng ở `docs/ACCEPTANCE_STATUS_VI.md`.
 
 > Solo 2026-10-11: dự án một người, không cần chữ ký đôi. Mục "QUYẾT ĐỊNH CỦA
-> CHỦ DỰ ÁN" ở đầu file thay cho bảng ký.
+> CHỦ DỰ ÁN" ở đầu file thay cho bảng ký của tầng dữ liệu.
 
 ## 12. `code` của danh mục chủ có được phép trùng không? (2026-09-27)
 
