@@ -1,4 +1,5 @@
 import {presentMetrics} from '../lib/metrics/presentation.js';
+import {collectDataQuality} from '../lib/data-quality.js';
 import { Router } from 'express';
 import { dashboardMetrics,invalidateDashboardMetrics } from '../lib/metrics/dashboard-cache.js';
 import { businessDate } from '../lib/metrics/calculate.js';
@@ -29,7 +30,11 @@ export function metricDates(query={}){
 }
 router.get(['/metrics','/data-quality'],async(req,res)=>{
  try{const modules=await metricModules(req.user,Number(req.params.id));const dates=metricDates(req.query);const generation=(await getDb().prepare("SELECT COUNT(*)::text||':'||COALESCE(MAX(id),0)::text AS revision FROM project_history_events WHERE tenant_id=? AND (project_id=? OR project_id IS NULL) AND source_table=ANY(?::text[])").getAsync(req.user.tenant_id,Number(req.params.id),METRIC_SOURCE_TABLES)).revision;const args={tenantId:req.user.tenant_id,projectId:Number(req.params.id),...dates,visibleModules:modules,detailScope:req.query.section==='full'?'full':['activity','department'].includes(req.query.section)?`${req.query.section}:${Number(req.query[`${req.query.section}_id`])}`:req.query.section==='evidence'?String(req.query.metric_id||'').split(':').slice(0,2).join(':'):'project'};const {bundle,hit}=await dashboardMetrics({...args,userId:req.user.id,date:businessDate(dates.asOf),generation},()=>getProjectMetrics(args),{fresh:req.query.fresh==='1',select:b=>req.path==='/data-quality'?{...b.data_quality,as_of:b.as_of,formula_version:b.formula_version}:presentMetrics(b,req.query)});res.set('X-Metrics-Cache',hit?'HIT':'MISS');res.set('Cache-Control','private, no-store');
- res.json(bundle);
+ // `/metrics` giữ nguyên bundle. `/data-quality` bổ sung khối `actions` gồm
+ // dòng cụ thể + deep-link cho màn "Chất lượng dữ liệu"; các trường metrics cũ
+ // vẫn còn để không phá consumer hiện có.
+ const payload=req.path==='/data-quality'?{...bundle,actions:await collectDataQuality(req.user.tenant_id,Number(req.params.id),{limit:req.query.limit})}:bundle;
+ res.json(payload);
  }catch(e){res.status(e.status||500).json(errorBody(e));}
 });
 const canNorm=user=>evaluateProposalAuthority(user).allowed || user.role==='pmo';

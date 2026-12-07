@@ -310,6 +310,9 @@ export const projects = {
   sCurves: (id) => request(`/projects/${id}/s-curves`),
   // SRS NFR task 9: gộp 10 fetch ControlCenter thành 1 round-trip.
   controlSummary: (id) => request(`/projects/${id}/control-summary`),
+  // Pha 10: việc cần xử lý theo dự án — `count` toàn dự án + dòng cụ thể kèm
+  // deep-link. `params.limit` giới hạn số dòng mỗi nhóm (server kẹp 1..50).
+  dataQuality: (id, params) => request(`/projects/${id}/data-quality${qs(params)}`),
   update: (id, body) => request(`/projects/${id}`, { method: 'PATCH', body }),
 };
 

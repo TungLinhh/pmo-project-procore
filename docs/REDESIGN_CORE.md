@@ -255,7 +255,7 @@ bản, không ghi đè.
 | **1. Submittal** | `submittals/revisions/reviews/transmittals` + API + UI + gate | Tạo → trình 2 cấp → từ chối → revision 2 → duyệt → IFC; audit đủ; test e2e |
 | **2. Thi công** | `boq_items/activities/progress_entries/daily_reports` | Nhập khối lượng → verify → tiến độ weighted; S-curve khớp baseline; offline sync |
 | **3. Mua hàng & kho** | MR/PO/GRN/inventory | MR → PO → GRN → tồn kho; lead time thật; cảnh báo trễ |
-| **4. QA/QC & AT/VS** | inspections/NCR/incident | **XONG (lát cắt dọc):** checklist → FAIL → NCR → hành động → đóng; ảnh/biên bản chưa làm |
+| **4. QA/QC & AT/VS** | inspections/NCR/incident | **XONG (lát cắt dọc):** checklist → FAIL → NCR → hành động → đóng; ảnh/biên bản ngoài phạm vi |
 | **5. Kế hoạch & KPI** | baseline/CPM/what-if | 6 kịch bản CTL; SPI/health không proxy |
 | **6. Quyền & audit** | ma trận phủ 100% route ghi | `list-unmatrixed-writes` = 0; test theo 8 vai trò |
 | **7. UX & tài liệu** | gom màn, empty state, hướng dẫn | UAT nội bộ; nhãn Việt/Anh đủ |
@@ -319,8 +319,8 @@ Giữ lại: migration, seed danh mục kỹ thuật tối thiểu (đơn vị �
 - Test: `tests/e2e/submittals.mjs` (23 khẳng định API) và `tests/e2e/submittals-ui.mjs`
   (Playwright: tạo → duyệt → danh sách đổi trạng thái). Cả hai nằm trong `npm test` /
   release gate.
-- Chưa làm trong pha này: migrate dữ liệu cũ từ `shop_drawings`/`material_submittals`
-  sang `submittals`; hai màn cũ vẫn chạy song song cho tới khi có script chuyển đổi.
+- Pha 9 đã hoàn tất phần chuyển dữ liệu: `shop_drawings`/`material_submittals` →
+  `submittals` bằng `scripts/migrate-legacy-v2.mjs`; hai màn cũ đã nghỉ hưu.
 
 ### Pha 2 — Thi công: XONG (lát cắt dọc)
 - Schema `9999bl_construction_progress.sql` (rank 65): `boq_items`, `activities`,
@@ -341,8 +341,9 @@ Giữ lại: migration, seed danh mục kỹ thuật tối thiểu (đơn vị �
 - Test: `tests/e2e/progress.mjs` (26 khẳng định API + hàm thuần) và
   `tests/e2e/progress-ui.mjs` (Playwright: tạo BOQ → nhập → trình → duyệt → 40%).
 - Đã xoá bảng `demo_date_rebase` (`9999bm`, rank 66) — không còn chế độ demo.
-- Chưa làm: `daily_reports`/`manpower_entries`/`equipment_entries` hợp nhất vào luồng
-  nhập liệu; offline queue; S-curve theo baseline (hiện S-curve cũ vẫn đọc lịch cũ).
+- Ngoài phạm vi đợt 2026-12 (đã ghi backlog, không phải việc bỏ dở): hợp nhất
+  `manpower_entries`/`equipment_entries` vào luồng nhập liệu; offline queue; S-curve
+  theo baseline (hiện S-curve cũ vẫn đọc lịch cũ).
 
 ### Pha 3 — Mua hàng & kho: XONG (lát cắt dọc)
 - Schema `9999bn_procurement.sql` (rank 67): `warehouses`, `material_requests` +
@@ -372,9 +373,9 @@ Giữ lại: migration, seed danh mục kỹ thuật tối thiểu (đơn vị �
 - Test: `tests/e2e/procurement.mjs` (42 khẳng định API + bất biến) và
   `tests/e2e/procurement-ui.mjs` (Playwright: kho → MR → duyệt → PO → phát hành →
   nhận → ghi sổ → tồn kho = 100). Cả hai nằm trong `npm test` / release gate.
-- Chưa làm: lead time thật từ PO → GRN trong cảnh báo trễ (hiện dùng `expected_date`);
-  cấp phát theo tổ/hạng mục; giá trị tồn theo đơn giá bình quân; chuyển dữ liệu cũ từ
-  `materials` sang MR/PO.
+- Ngoài phạm vi đợt 2026-12 (đã ghi backlog): lead time thật từ PO → GRN trong cảnh
+  báo trễ (hiện dùng `expected_date`); cấp phát theo tổ/hạng mục; giá trị tồn theo đơn
+  giá bình quân. Chuyển dữ liệu cũ từ `materials` sang MR/PO **đã xong ở Pha 9**.
 
 ### Pha 4 — QA/QC & AT/VS: XONG (lát cắt dọc)
 - Schema `9999bo_quality_hse.sql` (rank 68): `qa_inspection_items`, `ncrs` + `ncr_actions`,
@@ -397,8 +398,9 @@ Giữ lại: migration, seed danh mục kỹ thuật tối thiểu (đơn vị �
 - Test: `tests/e2e/quality.mjs` (44 khẳng định API + bất biến + cách ly dự án) và
   `tests/e2e/quality-ui.mjs` (Playwright: nghiệm thu → checklist FAIL → NCR → đóng;
   sự cố → điều tra → hành động → đóng). Cả hai nằm trong `npm test` / release gate.
-- Chưa làm: ảnh/biên bản đính kèm, template checklist dùng lại, nghiệm thu lại tự động
-  sinh NCR, hợp nhất `daily_reports` vào luồng nhập liệu hiện trường (pha kế tiếp).
+- Ngoài phạm vi đợt 2026-12 (đã ghi backlog): ảnh/biên bản đính kèm, template checklist
+  dùng lại, nghiệm thu lại tự động sinh NCR. `daily_reports` đã vào luồng nhập liệu hiện
+  trường ở Pha 6.
 
 ### Pha 5 — Nối lớp điều khiển vào dữ liệu mới: XONG (2026-12-04)
 - `lib/control-v2.js` đo `submittals`, `purchase_orders`/`goods_receipt_lines`,
@@ -491,4 +493,27 @@ Giữ lại: migration, seed danh mục kỹ thuật tối thiểu (đơn vị �
   đã gỡ, data catalog đổi tên), `legacy-migration.mjs` 23/23 (ánh xạ thuần, dry-run đếm
   đủ, `--apply` thiếu backup bị chặn, apply + chạy lại idempotent), `shop-approval.mjs`
   viết lại trên chuỗi submittal 5 cấp 19/19, `payment-sla.mjs` thay mục SLA legacy bằng
-  khẳng định 410 32/32. `npm test` **13 suite** 13/13 PASS.
+  khẳng định 410 32/32. `npm test` **13 suite** 13/13 PASS (sau Pha 10 là 14).
+
+### Pha 10 — Chất lượng dữ liệu + UAT: XONG phần sản phẩm (2026-12-06)
+- `backend/src/lib/data-quality.js`: bảy nhóm lỗ hổng v2 — `BOQ_MISSING_PRICE`,
+  `BOQ_MISSING_QTY`, `PROGRESS_UNVERIFIED`, `SUBMITTAL_OVERDUE`, `PO_OVERDUE`,
+  `NCR_OVERDUE`, `FAILED_INSPECTION_NO_NCR`. Mỗi nhóm trả `count` toàn dự án (độc lập
+  với `items`), `severity`, `href`, và các dòng cụ thể kèm deep-link. PO quá hạn chỉ
+  tính khi **còn ít nhất một dòng chưa nhận đủ** (giao một phần vẫn quá hạn).
+- `GET /api/projects/:id/data-quality` nằm cùng router `/metrics`
+  (`routes/project-metrics.js`), giữ nguyên khối `data_quality` cũ và thêm `actions`.
+  `?limit=` mặc định 5, kẹp 1–50. Không có quyền dự án → **404**.
+- UI: panel `Chất lượng dữ liệu` trong `hq/ProjectOverview.jsx`, helper
+  `projects.dataQuality`, nhãn `dq.*` VI/EN, badge `sev-HIGH|MED|LOW`.
+- Dọn nốt Pha 9: `lib/attention.js` nhóm `shop` → `submittals` v2, nhóm `material` →
+  PO quá hạn; deep-link sang `/hq/submittals?submittal=` và `/hq/procurement?po=`.
+- Test: `data-quality.mjs` 17/17; `npm test` **14 suite** 14/14 PASS; `attention.mjs`
+  PASS; `alerts-incidents-workspace.mjs` PASS (giữ 4 tab); `perf.mjs` PASS (bỏ so byte
+  hai endpoint đã nghỉ hưu, thêm khẳng định 410 `GONE`).
+- Tài liệu: `USER_GUIDE_VI.md` bỏ màn `Bản vẽ shop`/`Vật tư`, thay bằng `Hồ sơ` +
+  `Mua hàng & kho`, cập nhật `Cần xử lý`/`Phê duyệt`/phụ lục trạng thái, thêm mục 4.7.
+- UAT tay trên một dự án do người dùng nhập: checklist ở `docs/UAT_PHASE10_VI.md`;
+  **chưa có biên bản ký** — đây là việc của người dùng, không phải agent tự tuyên bố.
+- `list-unmatrixed-writes` vẫn báo 137 route ghi cũ (nợ ma trận quyền). Pha 10 không
+  thêm route ghi nào, nên không làm tăng con số; không ghi nhận "= 0" khi chưa đạt.

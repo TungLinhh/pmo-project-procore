@@ -98,7 +98,7 @@ Nút `Đăng nhập bằng SSO` chuyển sang IdP của công ty.
 │  · Project Control Center                               │
 │  · Bảo mật                                              │
 │ Nghiệp vụ  │            Nội dung trang                    │
-│  · Dự án · Tiến độ · Bản vẽ shop · Vật tư              │
+│  · Dự án · Tiến độ · Hồ sơ · Mua hàng & kho             │
 │  · Nhân lực & Thiết bị · QA/QC · Thanh toán             │
 │  · Sự cố · Cần xử lý · Trợ lý AI · Thư viện BIM         │
 │ Vận hành   │                                             │
@@ -189,10 +189,10 @@ Dưới bảng có dòng `Hiển thị 1–25 / 132 vật tư`, nút `‹` `›`
 | Màn hình | Tổng hiển thị |
 |---|---|
 | `Sự cố` | toàn bộ |
-| `Bản vẽ shop` | toàn bộ |
+| `Hồ sơ` | toàn bộ |
 | `QA/QC` | toàn bộ |
 | `Thư viện BIM` | toàn bộ |
-| `Vật tư` | toàn bộ |
+| `Mua hàng & kho` | toàn bộ |
 | `Chi tiết tiến độ` | toàn bộ |
 | `Nhật ký kiểm tra` | **tới hạn, phân trang ở máy chủ** — bản ghi có gần 7.000 dòng |
 
@@ -200,7 +200,7 @@ Dưới bảng có dòng `Hiển thị 1–25 / 132 vật tư`, nút `‹` `›`
 
 | Màn hình | Chỉ thấy tối đa | Ghi chú |
 |---|---|---|
-| `Phê duyệt` | 20 mỗi loại (shop / vật tư / thanh toán) | **Có** — mỗi nhóm có thanh phân trang riêng |
+| `Phê duyệt` | 20 mỗi loại (hồ sơ shop / hồ sơ vật tư / thanh toán) | **Có** — mỗi nhóm có thanh phân trang riêng |
 | `Nhân lực & Thiết bị` | 8 tuần gần nhất có dữ liệu | Không — đây là cửa sổ thời gian cố ý |
 
 ⓘ Mọi bảng đã phân trang đều hiện `Đang hiện a–b / N`. Nếu dữ liệu vượt quá
@@ -454,8 +454,8 @@ Di chuột lên một cổng sẽ hiện lý do bằng tiếng Việt. Ngưỡng
 
 | Cổng | Điều kiện |
 |---|---|
-| `G1` | ≥ 80% bản vẽ đã duyệt |
-| `G2` | ≥ 80% bản vẽ đã duyệt |
+| `G1` | ≥ 80% hồ sơ shop đã duyệt |
+| `G2` | ≥ 80% hồ sơ shop đã duyệt |
 | `G3` | ≥ 70% vật tư đã về |
 | `G4` | ≥ 1% khối lượng hoàn thành |
 | `G5` | ≥ 50% giá trị đã chi |
@@ -487,14 +487,14 @@ Thẻ nào cũng bấm được để mở màn chi tiết tương ứng.
 ⚠️ Nếu thấy `Chờ G2 45/80% · G3 60/70%` nghĩa là các cổng liên quan chưa mở. Hệ thống
 **hiện cảnh báo nhưng vẫn cho ghi dữ liệu** — đây là chính sách đang chờ PMO quyết.
 
-**Thẻ `L1 — Bản vẽ shop`**
+**Thẻ `L1 — Hồ sơ`**
 Badge `{n}% duyệt`; vòng tròn; 4 lát `Đã duyệt` / `Đang xem xét` / `Bản sửa` / `Chờ xử lý`;
-2 ô `Tống bản vẽ`, `Quá hạn nộp`; S-curve riêng. → mở màn `Bản vẽ shop`.
+2 ô `Tổng hồ sơ`, `Quá hạn duyệt`; S-curve riêng. → mở màn `Hồ sơ`.
 
-**Thẻ `L2 — Vật tư`**
+**Thẻ `L2 — Mua hàng`**
 Badge `{n} trễ` hoặc `OK`; vòng tròn giữa là **số mã vật tư**; 4 dòng `{n} đã về`,
-`{n} đang giao`, `{n} quá hạn giao`, `{n} chờ MSB/PO`; 2 ô `Đang xử lý`, `Ghi chú phản hồi`.
-→ mở màn `Vật tư`.
+`{n} đang giao`, `{n} quá hạn giao`, `{n} chờ duyệt MR/PO`; 2 ô `Đang xử lý`, `Ghi chú phản hồi`.
+→ mở màn `Mua hàng & kho`.
 
 **Thẻ `L4 — Thanh toán`**
 Badge `{n} quá hạn` hoặc `OK`; vòng tròn % đã chi; 4 lát `Đã thanh toán` / `Đã duyệt` /
@@ -521,6 +521,31 @@ Hiện 4 dòng gần nhất. Trạng thái = tên người thao tác, hoặc `h�
 có tên nhận diện được (chứa `shop`, `TĐ`, `vật tư`…). Nếu không nhận diện được, hệ thống
 **từ chối** kèm hướng dẫn — trước đây file đó bị ghi nhầm vào bảng hạng mục tiến độ.
 Muốn chọn loại thủ công, hãy dùng `/upload`.
+
+### 4.7 Tổng quan dự án — panel `Chất lượng dữ liệu`
+
+Mở `/hq/projects/:id` (bấm một dự án trong danh sách `Dự án`). Dưới dải thẻ số liệu là
+panel **`Chất lượng dữ liệu`**, liệt kê việc phải sửa trước khi tin được dashboard:
+
+| Nhóm | Nghĩa | Bấm vào đâu |
+|---|---|---|
+| BOQ thiếu đơn giá | Hạng mục chưa có `Đơn giá` > 0 | `/hq/construction` |
+| BOQ thiếu khối lượng | Hạng mục chưa có `Khối lượng hợp đồng` > 0 | `/hq/construction` |
+| Khối lượng chưa duyệt | Bản ghi `Bản nháp` / `Đã trình` / `Bị từ chối` | `/hq/construction` |
+| Hồ sơ quá hạn duyệt | Hồ sơ `Đã trình` / `Đang duyệt` quá 14 ngày | `/hq/submittals` |
+| PO quá hạn giao | PO `Đã phát hành` / `Nhận một phần`, quá `Ngày dự kiến`, còn dòng chưa nhận đủ | `/hq/procurement` |
+| NCR quá hạn | NCR `Mở` / `Hành động` / `Kiểm tra lại`, quá hạn xử lý | `/hq/quality` |
+| Nghiệm thu FAILED chưa có NCR | Nghiệm thu `Không đạt` nhưng chưa lập NCR | `/hq/quality` |
+
+- Mỗi nhóm hiện **số đếm toàn dự án** và tối đa 3 dòng cụ thể; còn lại hiện
+  `+{n} việc khác`.
+- Bấm tiêu đề nhóm hoặc từng dòng để mở đúng màn hình, mang theo `project=` và mã bản ghi.
+- Dự án sạch hiện `Không có việc cần xử lý.`
+- Panel là **phụ**: nếu tải lỗi, phần còn lại của trang tổng quan vẫn hiển thị.
+
+ⓘ Panel này khác màn `Cần xử lý` (mục 12): `Cần xử lý` gom việc **quá hạn theo thời
+gian** của dự án đang chọn; panel `Chất lượng dữ liệu` gom **lỗ hổng hồ sơ** của từng
+dự án trên trang tổng quan của nó.
 
 ---
 
@@ -580,89 +605,84 @@ bấm sẽ nhận thông báo không đủ quyền.
 
 ---
 
-## 6. Bản vẽ shop — màn `Bản vẽ shop`
+## 6. Hồ sơ — màn `Hồ sơ`
+
+Màn `/hq/submittals` gom **bản vẽ shop, hồ sơ vật tư, biện pháp thi công, RFI, mẫu,
+mock-up, as-built** vào một chuỗi bản sửa + nhiều cấp duyệt. Hai màn cũ `Bản vẽ shop` và
+`Vật tư` đã nghỉ hưu; dữ liệu của chúng chuyển sang đây.
 
 ### 6.1 Bộ lọc
 
-1. Ô `Project` → chọn dự án.
-2. Ô `Zone` → `All` hoặc một zone.
-3. Ô `Search code / name...` → gõ. Tìm được theo mã, tên, zone và cả tên trạng thái.
+1. Ô chọn `Dự án` → chọn dự án.
+2. `Lọc loại` → `Tất cả` hoặc `Bản vẽ shop` · `Vật tư` · `Biện pháp thi công` · `RFI` ·
+   `Mẫu` · `Mock-up` · `As-built`.
+3. `Lọc trạng thái` → `Bản nháp` · `Duyệt nội bộ` · `Đã trình` · `Đang duyệt` ·
+   `Đã duyệt` · `Duyệt có nhận xét` · `Bị từ chối` · `IFC` · `As-built` · `Đã huỷ`.
+4. Ô `Tìm mã hoặc tên` → gõ mã hoặc tên.
 
-### 6.2 Bảng — 10 cột
+Bảng phân trang ở máy chủ: `Mã hồ sơ` · `Loại` · `Tên hồ sơ` · `Trạng thái` ·
+`Bản sửa` · `Số cấp duyệt` · `Cập nhật`.
 
-`Zone` · `Code` · `Name` · `State` · `Planned` · `Actual` · `Approval` · `L1` · `L2` · `As-built`
+### 6.2 Tạo hồ sơ
 
-Cột `State` có 5 giá trị: `PENDING` · `REVIEW` · `REVISION` · `APPROVED` · `REJECTED`.
-Cột `L1` / `L2` hiện `P` (đạt), `F` (không đạt), `C` (có điều kiện), hoặc `—`.
+→ `Tạo hồ sơ` → nhập `Mã hồ sơ` (bắt buộc), `Tên hồ sơ`, chọn `Loại`, `Số cấp duyệt`
+(1–10) → `Lưu`. Bỏ trống mã nhận `Nhập mã hồ sơ.`
 
-ⓘ Bảng này **chỉ đọc**, không sửa được tên hay ngày. Việc sửa bản vẽ làm ở màn `Phê duyệt`.
-ⓘ Chỉ hiện 200 bản vẽ mới nhất.
-ⓘ Bảng **không** có phân trang; con số trên các thẻ thống kê phía trên **đổi theo bộ lọc**
-đang gõ.
+### 6.3 Chi tiết hồ sơ
 
-### 6.3 Ghi nhận as-built
+Bấm một dòng để mở. Ba khối:
 
-Chỉ làm được với bản vẽ đã `APPROVED` và chưa ghi nhận as-built.
+- **Bản sửa** — mỗi lần sửa là một bản mới (`bản 0 → bản 1 → …`), kèm ghi chú và ngày trình.
+- **Lượt duyệt** — từng cấp, kết quả `Đạt` / `Đạt kèm nhận xét` / `Không đạt`, người duyệt, nhận xét.
+- **Chuyển giao** — gửi đi/nhận về, đơn vị nhận, ngày.
 
-1. Tìm dòng cần xử lý → bấm nút `Ghi nhận` ở cột `As-built`.
-2. Ô `Danh số thay đổi, ngày cập nhật...` → gõ ghi chú (không bắt buộc).
-3. → `Ghi nhận as-built`
+| Nút | Khi nào dùng |
+|---|---|
+| `Tạo bản sửa` | Sửa hồ sơ bị từ chối hoặc cần cập nhật |
+| `Ghi nhận duyệt` | Ghi kết quả một cấp duyệt |
+| `Ghi chuyển giao` | Ghi lần gửi/nhận hồ sơ |
+| `Chuyển IFC` | Hồ sơ đã duyệt, phát hành để thi công |
+| `Ghi as-built` | Hồ sơ đã duyệt, ghi nhận hoàn công |
+| `Huỷ hồ sơ` | Huỷ kèm lý do; không xoá lịch sử |
 
-Kết quả: `Đã ghi nhận as-built {mã}`.
-
-⚠️ Mỗi bản vẽ chỉ ghi nhận as-built **một lần**. Bấm lần hai sẽ nhận
-`As-built đã được cập nhật bởi phiên khác`.
+⚠️ Người tạo hồ sơ **không được tự duyệt bước cuối** (admin/CEO miễn).
+⚠️ Mỗi hồ sơ chỉ có **một chuỗi bản sửa**: tạo bản sửa trên bản đã có bản sửa sẽ bị từ
+chối — hãy sửa trên bản mới nhất.
 
 ---
 
-## 7. Vật tư — màn `Vật tư`
+## 7. Mua hàng & kho — màn `Mua hàng & kho`
 
-### 7.1 Bộ lọc
+Màn `/hq/procurement` có 4 tab: `Yêu cầu vật tư` · `Đơn đặt hàng` · `Biên nhận` · `Tồn kho`.
 
-1. `Dự án` → chọn.
-2. `Trạng thái` → `Tất cả` hoặc một trong: `Đã đề nghị` · `Đang chuẩn bị MSB` ·
-   `MSB đã duyệt` · `Đã phát hành PO` · `Đang sản xuất` · `Đang vận chuyển` ·
-   `Đã về` · `Đã nghiệm thu`.
-3. Ô `Tìm mã hoặc tên vật tư...` → gõ. Tìm theo mã, tên VI, tên EN, zone, trạng thái.
+### 7.1 Luồng chuẩn
 
-### 7.2 Vòng đời vật tư — bấm nút theo thứ tự
+1. **Yêu cầu vật tư (MR)** — `Tạo yêu cầu`, nhập mã, ngày cần, các dòng vật tư → `Trình`.
+2. **Duyệt MR** — người có quyền bấm `Duyệt` (hoặc `Từ chối` kèm lý do). Duyệt nhiều cấp
+   thì giữ trạng thái cũ tới cấp cuối.
+3. **Đơn đặt hàng (PO)** — `Tạo đơn hàng`, chọn nhà cung cấp, ngày dự kiến, các dòng →
+   `Phát hành`. PO đã phát hành mới nhận hàng được.
+4. **Biên nhận (GRN)** — `Nhận hàng`, chọn PO, nhập `Nhận lần này` cho từng dòng (hệ thống
+   điền sẵn phần còn lại) → `Ghi sổ`. Chỉ GRN `POSTED` mới sinh giao dịch kho.
+5. **Tồn kho** — tab `Tồn kho` cộng dồn giao dịch; `Xuất / điều chỉnh kho` phải kèm lý do.
 
-Mỗi dòng có một nút ở cột `Thao tác` để chuyển sang bước kế tiếp. Nhãn nút thay đổi
-theo trạng thái hiện tại:
+| Nút | Ý nghĩa |
+|---|---|
+| `Trình` | Gửi MR/PO vào hàng đợi duyệt |
+| `Duyệt` / `Từ chối` | Quyết định cấp duyệt hiện tại |
+| `Phát hành` | PO sang `ISSUED`, cho phép nhận hàng |
+| `Ghi sổ` | GRN `POSTED` — sinh giao dịch kho |
+| `Huỷ biên nhận` | Chỉ khi hàng chưa bị xuất; sinh giao dịch đảo |
 
-| Trạng thái hiện tại | Bấm nút | Kết quả |
-|---|---|---|
-| `Đã đề nghị` | `Chuẩn bị MSB` | `Đang chuẩn bị MSB` |
-| `Đang chuẩn bị MSB` | `Gửi duyệt` | `MSB đã duyệt` |
-| `MSB đã duyệt` | `Phát hành PO` | `Đã phát hành PO` |
-| `Đã phát hành PO` | `Bắt đầu vận chuyển` | `Đang vận chuyển` |
-| `Đang vận chuyển` | `Ghi nhận đã về` | `Đã về` |
-| `Đã về` | `Nghiệm thu đạt` | `Đã nghiệm thu` (kết thúc) |
+⚠️ Nhận vượt số lượng PO bị chặn.
+⚠️ Huỷ GRN đã bị xuất kho nhận `GRN_STOCK_CONSUMED`.
+⚠️ Chưa có nhà cung cấp thì thêm ngay trong form PO bằng `Thêm nhà cung cấp`.
 
-ⓘ Bước `Nghiệm thu đạt` chỉ dành cho vai trò Admin và Site.
-ⓘ Trạng thái `Đang sản xuất` và `Từ chối` chỉ xuất hiện khi nạp từ file; nút trên
-màn này không tạo ra hai trạng thái này.
+### 7.2 Xem nhanh
 
-### 7.3 Thêm vật tư thủ công
-
-1. → `Thêm vật tư`.
-2. Ô `Mã vật tư *` → bắt buộc. Ví dụ `MEP-PLB-001`. Trống → `Mã vật tư bắt buộc`.
-3. Ô `Mã zone` → nhập **mã số của zone** (ví dụ `3`). Để trống nếu chưa gắn zone.
-   - ⚠️ Đây là mã nội bộ của zone, không phải mã zone kiểu `BOH`. Nhập sai sẽ nhận
-     `Zone not found`.
-4. Ô `Tên tiếng Việt` → không bắt buộc.
-5. Ô `Tên tiếng Anh` → không bắt buộc.
-6. Ô `Tiến độ (0-100%)` → gõ số, chấp nhận cả `50` và `50,5`.
-7. → `Lưu`
-
-### 7.4 Bảng — 7 cột
-
-`Mã` · `Tên (VI)` · `Tên (EN)` · `Zone` · `Tiến độ nhập` · `Vòng đời` · `Thao tác`
-
-ⓘ Bộ lọc và tìm kiếm **không** làm đổi các thẻ số liệu phía trên (chúng tính trên toàn
-bộ dữ liệu, không theo bộ lọc).
-ⓘ Bảng này **không sửa inline được** — muốn đổi % nhập phải nạp lại file.
-ⓘ Chỉ hiện 500 vật tư đầu tiên.
+- Thẻ summary đầu màn: số MR/PO/GRN, giá trị, tồn kho.
+- Mỗi tab có bộ lọc trạng thái và tìm theo mã.
+- Bảng phân trang ở máy chủ, mặc định 25 dòng/trang.
 
 ---
 
@@ -900,8 +920,8 @@ Bốn nhóm việc, mỗi nhóm là một thẻ với số đếm:
 | Nhóm | Điều kiện quá hạn |
 |---|---|
 | Tiến độ quá hạn | `Ngày kết thúc KH` < hôm nay và chưa hoàn thành |
-| Shop chờ duyệt quá 3 ngày | Chưa có ngày duyệt và đã quá 3 ngày từ ngày nộp |
-| Vật tư quá SLA | Quá hạn SLA hoặc quá 7 ngày kể từ ngày nộp, chưa duyệt/từ chối |
+| Hồ sơ chờ duyệt quá 3 ngày | Hồ sơ `Đã trình` / `Đang duyệt`, đã quá 3 ngày kể từ ngày trình |
+| PO quá hạn giao | PO `Đã phát hành` / `Nhận một phần`, `Ngày dự kiến` < hôm nay và còn dòng chưa nhận đủ |
 | Thanh toán quá hạn | `Hạn thanh toán` < hôm nay và chưa thanh toán/từ chối |
 
 - Mỗi dòng có nhãn mức độ `Cao` / `Trung bình` / `Thấp` và số ngày trễ.
@@ -918,52 +938,47 @@ Trung tâm gom 3 hàng đợi chờ duyệt. Chọn dự án ở góc trên bên
 
 Thống kê: `Pending` · `Shop review` · `Material submittal` · `Payment request`.
 
-### 13.1 Duyệt bản vẽ shop
+Hai hàng đợi đầu đọc thẳng `submittals` v2 (`type=SHOP_DRAWING` và `type=MATERIAL`,
+trạng thái `Đã trình`/`Đang duyệt`); mỗi nhóm có thanh phân trang riêng.
 
-Dòng hiện: `Shop` + mã bản vẽ, trạng thái, `Submitted: {người} · Revision: {n}`.
+### 13.1 Duyệt hồ sơ shop
+
+Dòng hiện: `Bản vẽ shop` + mã, trạng thái, cấp đang chờ duyệt và tên hồ sơ.
 
 | Nút | Khi nào dùng |
 |---|---|
-| `Approve` | Duyệt cấp hiện tại (L1 → L5 tuỳ chuỗi duyệt của bộ phận) |
+| `Approve` | Duyệt cấp hiện tại (1 → n tuỳ số cấp của hồ sơ) |
 | `Reject` | Từ chối, bắt buộc nhập lý do |
-| `View Details` | Xem toàn bộ dữ liệu bản vẽ (dạng JSON thô) |
+| `View details` | Xem chi tiết hồ sơ ngay trong hàng |
 
 **Quy trình duyệt:** bấm `Approve` → hộp thoại xác nhận → xác nhận. Hệ thống báo
-`Shop drawing #{id} đã qua L{n}`. Nếu là cấp cuối, báo `đã APPROVED`.
+`Cấp {n}/{tổng} đã duyệt`. Nếu là cấp cuối, hồ sơ chuyển `Đã duyệt` (hoặc
+`Duyệt có nhận xét`).
 
-**Quy trình từ chối:** bấm `Reject` → ô `Lý do reject (bắt buộc) sẽ được lưu vào audit
-log:` → gõ lý do → `Xác nhận Reject`.
+**Quy trình từ chối:** bấm `Reject` → gõ lý do (bắt buộc) → `Xác nhận từ chối`.
+Từ chối ở bất kỳ cấp nào đóng vòng duyệt ngay.
 
-⚠️ Trên giao diện chỉ có `Approve` (tức là trả lời **P — đạt**). Muốn trả lời **F —
-không đạt** ở một cấp, phải dùng `Reject` cho toàn bản vẽ.
-⚠️ Nếu chuỗi duyệt nhiều cấp, phải mở `Approve` **từng cấp một**, không duyệt thẳng.
+⚠️ Duyệt nhiều cấp phải làm **từng cấp một**, không nhảy cấp.
+⚠️ Người tạo hồ sơ không duyệt được bước cuối (admin/CEO miễn).
 
 ### 13.2 Duyệt hồ sơ vật tư (Material Submittal)
 
-Dòng hiện: `Submittal` + mã, `Revision: {n} · SLA: {ngày}`, cảnh báo `⚠️ OVERDUE` nếu quá hạn,
-và trạng thái mẫu vật lý.
+Dòng hiện: `Vật tư` + mã, trạng thái, cấp đang chờ duyệt và tên hồ sơ.
 
-1. (Bắt buộc) Ghi nhận mẫu vật lý trước:
-   - `Mẫu đạt` → `Đã ghi nhận mẫu vật lý đạt`
-   - `Mẫu không đạt` → `Đã ghi nhận mẫu vật lý không đạt tại hiện trường`
-2. → `Approve` → xác nhận.
-
-⚠️ Nút `Approve` **không bấm được** cho tới khi mẫu vật lý ở trạng thái `ACCEPTED`.
-Thông báo lỗi: `Mẫu vật lý phải được ghi nhận ACCEPTED trước khi duyệt MSB`.
+Thao tác giống mục 13.1 (cùng một engine duyệt). Không còn bước ghi nhận mẫu vật lý
+riêng — mẫu là một loại hồ sơ (`Loại = Mẫu`) và đi qua đúng chuỗi duyệt của nó.
 
 ⓘ **Sửa lại hồ sơ thì sửa trên bản mới nhất.** Mỗi bản sửa tạo một dòng mới với số
 thứ tự `parent + 1`, nên lịch sử là một **chuỗi**: `bản 0 → bản 1 → bản 2`. Nếu bấm
 tạo bản sửa trên một bản đã có bản sửa, hệ thống từ chối với
-`Hồ sơ này đã có bản sửa — hãy sửa trên bản mới nhất` và **không** tạo thêm dòng.
-Trước đây hai người bấm cùng lúc sẽ tạo ra hai dòng cùng số thứ tự, gây lệch số
-hiển thị với nhau.
+`Hồ sơ này đã có bản sửa — hãy sửa trên bản mới nhất`.
 
 ### 13.3 Duyệt yêu cầu chi
 
 Dòng hiện: `Payment` + mã, `Amount: {số} · Due: {ngày}`.
 → `Approve` / `Reject` (nhập lý do) như mục 10.3.
 
-ⓘ Chỉ hiện 20 hồ sơ mỗi loại, không có phân trang.
+ⓘ Mỗi loại có thanh phân trang riêng; mặc định 20 dòng/trang.
 
 ---
 
@@ -1730,8 +1745,8 @@ Màn hình này chỉ hiện dạng chữ `{đã dùng} / {trần}`, **không** 
 | Control Center | xem + nạp + điều khiển | xem + điều khiển | xem + nạp + điều khiển | xem + điều khiển | xem | xem | xem | xem |
 | Dự án | sửa bộ phận | sửa bộ phận | xem | xem | xem | xem | xem | xem |
 | Tiến độ | đọc + tạo issue | đọc | đọc + tạo issue | đọc | đọc | đọc | đọc | đọc |
-| Bản vẽ shop | ghi as-built | đọc | ghi as-built | đọc | ghi as-built | ghi as-built | đọc | đọc |
-| Vật tư | đầy đủ | đọc | đầy đủ dự án mình | đọc | ghi vật tư dự án được gán | đọc | ghi vật tư dự án được gán | đọc |
+| Hồ sơ (shop/vật tư) | đầy đủ | đọc | đầy đủ dự án mình | duyệt dự án được giao | ghi dự án được gán | ghi dự án được gán | đọc | đọc |
+| Mua hàng & kho | đầy đủ | đọc | đầy đủ dự án mình | duyệt dự án được giao | đọc + tạo MR | đọc | đầy đủ | đọc |
 | Nhân lực — kế hoạch tuần | nhập | nhập | xem | nhập | xem | xem | xem | xem |
 | Nhân lực — năng suất | nhập | xem | nhập | nhập | nhập | nhập | xem | xem |
 | QA/QC | đầy đủ | đọc | đầy đủ | đọc | đầy đủ | đầy đủ | đọc | đọc |
@@ -1763,10 +1778,12 @@ luồng đăng nhập public theo thiết kế.
 | Nhóm | Trạng thái |
 |---|---|
 | Sức khoẻ dự án | `ON TRACK` · `WATCH` · `BEHIND` · `CRITICAL` |
-| Bản vẽ shop | `DRAFT` → `SUBMITTED` → `APPROVED` / `REJECTED` → `SUBMITTED` |
-| Hồ sơ vật tư | `DRAFT` → `SUBMITTED` → `APPROVED` / `REJECTED` |
+| Hồ sơ (submittal) | `DRAFT` → `INTERNAL_REVIEW` → `SUBMITTED` → `REVIEWING` → `APPROVED` / `APPROVED_WITH_COMMENTS` / `REJECTED` → `IFC` / `AS_BUILT` / `VOID` |
 | Yêu cầu chi | `DRAFT` → `PENDING` / `SUBMITTED` → `APPROVED` / `REJECTED` → `PAID` |
-| Vật tư (vòng đời) | `REQUESTED` → `MSB_PREPARING` → `MSB_APPROVED` → `PO_ISSUED` → `IN_TRANSIT` → `DELIVERED` → `ACCEPTED` |
+| Yêu cầu vật tư (MR) | `DRAFT` → `SUBMITTED` → `APPROVED` / `REJECTED` → `CLOSED` / `CANCELLED` |
+| Đơn đặt hàng (PO) | `DRAFT` → `ISSUED` → `PARTIALLY_RECEIVED` → `RECEIVED` → `CLOSED` / `CANCELLED` |
+| Biên nhận (GRN) | `DRAFT` → `POSTED` → `VOIDED` |
+| Khối lượng thi công | `DRAFT` → `SUBMITTED` → `VERIFIED` / `REJECTED` → `VOIDED` |
 | QA/QC | `OPEN` → `PASSED` / `FAILED`; `FAILED` → `OPEN` / `PASSED`; `PASSED` → `OPEN` |
 | Nạp file | `STAGED` · `CONFIGURED` · `SUCCESS` · `PARTIAL` · `FAILED` · `SKIPPED_*` |
 
@@ -1782,9 +1799,9 @@ luồng đăng nhập public theo thiết kế.
 | Bấm nút thấy `Forbidden: role '...' cannot write ...` | vai trò chưa có quyền ghi | xem Phụ lục A |
 | Thấy `Project not found` (404) khi mở dự án | bạn không phải thành viên dự án đó | nhờ quản trị gán bạn vào dự án |
 | Thấy `Payment request phải APPROVED mới chi được` | chưa duyệt yêu cầu chi | duyệt trước ở màn `Thanh toán` hoặc `Phê duyệt` |
-| Thấy `Mẫu vật lý phải được ghi nhận ACCEPTED trước khi duyệt MSB` | chưa ghi nhận mẫu | bấm `Mẫu đạt` ở màn `Phê duyệt` |
-| Thấy `Chain N levels: duyệt từng level` | chuỗi duyệt nhiều cấp | duyệt từng cấp một, từ L1 lên |
-| Thấy `L1 đã có quyết định; không thể ghi đè` | cấp này đã có kết quả rồi | xem lại lịch sử; nếu cần duyệt lại, nhờ quản trị xử lý |
+| Thấy `Người tạo không được duyệt bước cuối` | bạn là người lập hồ sơ | nhờ người khác duyệt, hoặc admin/CEO duyệt thay |
+| Thấy `APPROVAL_LEVEL_OUT_OF_ORDER` | duyệt nhảy cấp | duyệt đúng cấp đang chờ |
+| Thấy `APPROVAL_ROLE_REQUIRED` | vai trò không khớp cấp duyệt | nhờ đúng vai trò của cấp đó duyệt |
 | Thấy `Unknown doc_type: ...` | gõ sai loại tài liệu ở màn `Tải lên` | dùng đúng tên trong bảng mục 3.2 |
 | Thấy `File vượt quá giới hạn 50MB` | file quá lớn | tách nhỏ file hoặc nén thành `.zip` |
 | Thấy `identical file is already attached to another project` | nạp lại đúng file đó cho dự án khác | xác nhận đúng dự án; muốn chuyển dự án thì xoá bản cũ trước |

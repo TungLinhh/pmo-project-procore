@@ -4,7 +4,7 @@ import '../tests/tools/require-test-target.mjs';
 // Không đọc .env, không dùng database dev, không cần server chạy sẵn.
 import { spawnSync } from 'node:child_process';
 
-const SUITES = ['api.mjs', 'payment-sla.mjs', 'shop-approval.mjs', 'submittals.mjs', 'progress.mjs', 'procurement.mjs', 'quality.mjs', 'control-v2.mjs', 'field-input.mjs', 'approval-engine.mjs', 'legacy-retire.mjs', 'legacy-migration.mjs', 'schema.mjs'];
+const SUITES = ['api.mjs', 'payment-sla.mjs', 'shop-approval.mjs', 'submittals.mjs', 'progress.mjs', 'procurement.mjs', 'quality.mjs', 'control-v2.mjs', 'field-input.mjs', 'approval-engine.mjs', 'legacy-retire.mjs', 'legacy-migration.mjs', 'data-quality.mjs', 'schema.mjs'];
 for (const suite of SUITES) {
   console.log(`\n=== ${suite} ===`);
   const r = spawnSync(process.execPath, [`tests/e2e/${suite}`], { stdio: 'inherit' });

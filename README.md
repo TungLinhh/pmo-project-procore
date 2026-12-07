@@ -205,7 +205,7 @@ Phân quyền thực thi ở server (`permissionMiddleware` + membership dự á
 - Audit log mọi hành động (ai/lúc nào/trước–sau).
 - Master data: vendors, subcontractors, teams, departments, chains…
 - Migration có ledger + checksum (sai lệch schema → từ chối boot).
-- Test: `npm test` chạy 13 suite CI; `npm run test:srs` chạy các suite trọng tâm; các suite E2E khác nằm trong `tests/e2e/`.
+- Test: `npm test` chạy 14 suite CI; `npm run test:srs` chạy các suite trọng tâm; các suite E2E khác nằm trong `tests/e2e/`.
 
 ---
 
@@ -236,7 +236,7 @@ pmo_project/
 ## 6. Kiểm thử
 
 ```bash
-npm test                    # 13 suite CI: api, payment-sla, shop-approval, submittals, progress, procurement, quality, control-v2, field-input, approval-engine, legacy-retire, legacy-migration, schema
+npm test                    # 14 suite CI: api, payment-sla, shop-approval, submittals, progress, procurement, quality, control-v2, field-input, approval-engine, legacy-retire, legacy-migration, data-quality, schema
 npm run test:all            # + browser + schema audit
 npm run test:release        # release gate
 node scripts/run-all-e2e.mjs # toàn bộ bài e2e — tự dựng scratch DB + server riêng

@@ -2,10 +2,11 @@ import LoadFailure from '../components/LoadFailure.jsx';
 // UI-004: Project Overview
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { isComplete } from '../utils/progress.js';
-import { useParams, useNavigate } from 'react-router-dom';import { authorizedFetch, projects, construction, submittals, exportApi, getToken, getUser, masterData } from '../api/index.js';
+import { useParams, useNavigate, Link } from 'react-router-dom';import { authorizedFetch, projects, construction, submittals, exportApi, getToken, getUser, masterData } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { t, th, useLang, getLang } from '../i18n/index.js';
+import { formatApiDate } from '../utils/datetime.js';
 
 export default function ProjectOverview() {
   useLang(); // re-render table headers on VI/EN toggle
@@ -15,13 +16,16 @@ export default function ProjectOverview() {
   const canEdit = me.role === 'admin' || me.is_ceo;
 
   const resource = useAsyncResource(`${id}:${canEdit}`, async () => {
-    const [list, rows, submittalPage, departments] = await Promise.all([projects.list(), construction.schedule(id), submittals.list(id, { limit: 500 }),
-      canEdit ? masterData.departments() : []]);
+    const [list, rows, submittalPage, departments, dq] = await Promise.all([projects.list(), construction.schedule(id), submittals.list(id, { limit: 500 }),
+      canEdit ? masterData.departments() : [],
+      // Khối "việc cần xử lý" là phụ: lỗi quyền/route không được làm hỏng
+      // toàn bộ trang tổng quan dự án.
+      projects.dataQuality(id, { limit: 3 }).catch(() => null)]);
       const current = list.find(x => x.id === Number(id));
       if (!current) throw new Error('Not found');
-      return { project: current, schedule: rows, shopData: submittalPage?.rows || [], departments };
+      return { project: current, schedule: rows, shopData: submittalPage?.rows || [], departments, dq };
   });
-  const { project = null, schedule = [], shopData = [], departments = [] } = resource.data || {};
+  const { project = null, schedule = [], shopData = [], departments = [], dq = null } = resource.data || {};
   const loading = resource.loading, loadError = resource.error?.message || '';
   const setRetry = resource.reload;
   const setProject = (project) => resource.setData(current => ({ ...current, project }));
@@ -165,6 +169,30 @@ export default function ProjectOverview() {
         <div className="stat"><div className="label">{t('g.approved')}</div><div className="value" style={{ color: 'var(--c-on-track)' }}>{shopData.filter(s => s.approval_date).length}</div></div>
         <div className="stat"><div className="label">{t('g.zones')}</div><div className="value">{Object.keys(byZone).length}</div></div>
       </div>
+
+      {dq?.actions && <div className="section" data-testid="data-quality-panel">
+        <div className="section-title">
+          <span>{t('dq.title')} · {t('dq.total')}: {dq.actions.total}</span>
+        </div>
+        {dq.actions.total === 0
+          ? <p className="meta" data-testid="dq-empty">{t('dq.empty')}</p>
+          : <div style={{ display: 'grid', gap: 12 }}>
+            {dq.actions.groups.map((group) => <div key={group.key} data-testid="dq-group" data-key={group.key}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Link to={group.href}><strong>{t(`dq.group.${group.key}`)}</strong></Link>
+                <span className={`badge sev-${group.severity}`}>{group.count}</span>
+              </div>
+              <ul style={{ margin: '4px 0 0 18px' }}>
+                {group.items.map((item) => <li key={`${group.key}-${item.id}`} data-testid="dq-item">
+                  <Link to={item.href}><code>{item.code}</code> {item.label}</Link>
+                  {item.due_date && <span className="meta"> · {formatApiDate(item.due_date)}</span>}
+                </li>)}
+              </ul>
+              {group.count > group.items.length
+                && <p className="meta" style={{ marginLeft: 18 }}>{t('dq.more', { n: group.count - group.items.length })}</p>}
+            </div>)}
+          </div>}
+      </div>}
 
       <div className="section">
         <div className="section-title">

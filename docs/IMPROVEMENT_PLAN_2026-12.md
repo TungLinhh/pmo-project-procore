@@ -136,6 +136,39 @@ liệu), và **không đoán số** — thiếu nguồn thì trả `unavailable`
   = 0.
 - UAT nội bộ: 1 dự án mẫu do chính người dùng nhập (không seed), 8 vai trò.
 
+**Đã làm (2026-12-06)**
+- `backend/src/lib/data-quality.js` + `GET /api/projects/:id/data-quality` (mount sẵn
+  trong `routes/project-metrics.js`, cùng chỗ `/metrics`). Mỗi nhóm trả
+  `{ key, code, count, severity, href, items[] }`; `count` là **toàn dự án**,
+  `items` giới hạn `?limit=` (mặc định 5, kẹp 1–50). Bảy mã:
+  `BOQ_MISSING_PRICE`, `BOQ_MISSING_QTY`, `PROGRESS_UNVERIFIED`, `SUBMITTAL_OVERDUE`,
+  `PO_OVERDUE`, `NCR_OVERDUE`, `FAILED_INSPECTION_NO_NCR`. Chỉ đọc bảng v2; mọi câu
+  khoá `tenant_id` + `project_id`; RLS là lớp hai; không có quyền dự án → 404.
+- Panel `Chất lượng dữ liệu` trong `frontend/src/hq/ProjectOverview.jsx`
+  (`data-testid="data-quality-panel"`), nút nhóm và từng dòng deep-link sang
+  `/hq/construction|submittals|procurement|quality`; helper
+  `projects.dataQuality(id, params)` trong `frontend/src/api/index.js`; nhãn `dq.*`
+  ở cả `vi.js` và `en.js`.
+- `tests/e2e/data-quality.mjs` (17 khẳng định): dựng đủ 7 nhóm, kiểm `count` độc lập
+  với `limit`, deep-link từng nhóm, dự án sạch, non-member 404, project không tồn tại
+  404, dọn dữ liệu ở `exit`. Đăng ký là suite CI thứ 14 (`npm test`) và trong
+  `release-gate.mjs`.
+- `attention` Pha 9 dọn nốt: nhóm `shop` đọc `submittals` v2, nhóm `material` đọc
+  `purchase_orders` quá hạn giao; deep-link sang `/hq/submittals` và `/hq/procurement`.
+  Giữ nguyên 4 khoá nhóm (`schedule|shop|material|payment`) để không phá UI/test cũ.
+- `docs/USER_GUIDE_VI.md` cập nhật theo UI: bỏ màn `Bản vẽ shop`/`Vật tư`, thay bằng
+  `Hồ sơ` + `Mua hàng & kho`, sửa bảng `Cần xử lý`, luồng `Phê duyệt`, phụ lục trạng
+  thái, và thêm mục 4.7 cho panel `Chất lượng dữ liệu`.
+- `list-unmatrixed-writes`: **không đạt 0 tuyệt đối** và không nên giả vờ đạt. Script
+  đang báo 137 route ghi cũ chỉ có `requireRole` (nợ ma trận quyền từ trước Pha 10).
+  Pha 10 chỉ thêm **route đọc**, nên không có route ghi mới nào rơi vào danh sách.
+  Việc chuyển 137 route cũ sang `permissionMiddleware` là một đợt riêng, không thể
+  gộp vào Pha 10 mà không mở rộng rủi ro.
+- UAT: bộ kiểm tự động phủ 8 vai trò đã có (`p1-ceo-roles`, `p2-authz-matrix`,
+  `project-list-roles`, `data-quality.mjs` cho 404). Bản chạy tay trên **một dự án do
+  người dùng nhập** vẫn cần người dùng thực hiện — xem checklist
+  `docs/UAT_PHASE10_VI.md`; chưa có biên bản ký.
+
 **Nghiệm thu**
 - Không còn mục "chưa làm" trong `REDESIGN_CORE.md`; `docs/USER_GUIDE_VI.md` khớp UI.
 
@@ -159,6 +192,7 @@ liệu), và **không đoán số** — thiếu nguồn thì trả `unavailable`
 - [x] Pha 6: nhập liệu hiện trường — API ghi `daily_*` + nối `progress_entries`, form 4 bước 390px, khoá sửa sau duyệt (`field-input.mjs` 30/30, `field-input-ui.mjs` PASS).
 - [x] Pha 8: engine phê duyệt dùng chung — `approval_instances`/`approval_steps`, submittal + MR + PO + NCR đi qua một engine, snapshot cấu hình, bốn mắt bước cuối (`approval-engine.mjs` 34/34).
 - [x] Pha 9: chuyển dữ liệu cũ + nghỉ hưu màn legacy — `scripts/migrate-legacy-v2.mjs` (dry-run mặc định, `--apply` bắt buộc backup, đếm đủ ba nhóm `migrated/skipped/unmapped`), route cũ trả `410 GONE` kèm `Location` tới API v2 (`legacy-retire.mjs` 26/26, `legacy-migration.mjs` 23/23), UI shop/vật tư/nhập tiến độ chuyển sang `submittals`/`procurement`/`field/daily-report`. Đo trên fixture: **1264/1264 dòng** map được (submittals 200, material_requests 200, activities 864).
+- [x] Pha 10: chất lượng dữ liệu + dọn nốt attention — `GET /api/projects/:id/data-quality` (7 nhóm, `count` toàn dự án + deep-link), panel trong tổng quan dự án, `data-quality.mjs` 17/17, `npm test` **14 suite** 14/14 PASS, `attention.mjs` đọc `submittals`/`purchase_orders` v2.
 
 ## Rủi ro và cách chặn
 

@@ -158,6 +158,9 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--c-text); }
 .badge.health-BEHIND { background: var(--c-behind-bg); color: var(--c-behind); }
 .badge.health-CRITICAL { background: var(--c-critical-bg); color: var(--c-critical); }
 .badge.health-OVERDUE { background: var(--c-overdue-bg); color: var(--c-overdue); font-weight: 600; }
+.badge.sev-HIGH { background: var(--c-critical-bg); color: var(--c-critical); }
+.badge.sev-MED { background: var(--c-watch-bg); color: var(--c-watch); }
+.badge.sev-LOW { background: var(--c-on-track-bg); color: var(--c-on-track); }
 
 .badge.workflow-DRAFT { background: var(--c-draft-bg); color: var(--c-draft); }
 .badge.workflow-PENDING { background: var(--c-pending-bg); color: var(--c-pending); }
