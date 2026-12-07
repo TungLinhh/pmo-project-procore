@@ -1,0 +1,762 @@
+{
+  "ai-config": {
+    "admin": [
+      400,
+      null
+    ],
+    "ceo": [
+      400,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "ai-test": {
+    "admin": [
+      400,
+      null
+    ],
+    "ceo": [
+      400,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "ai-credential-put": {
+    "admin": [
+      422,
+      null
+    ],
+    "ceo": [
+      403,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "ai-credential-delete": {
+    "admin": [
+      422,
+      null
+    ],
+    "ceo": [
+      403,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "ai-backfill": {
+    "admin": [
+      503,
+      null
+    ],
+    "ceo": [
+      503,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "erp-profiles-create": {
+    "admin": [
+      400,
+      null
+    ],
+    "ceo": [
+      400,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      400,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "erp-webhooks-test": {
+    "admin": [
+      422,
+      null
+    ],
+    "ceo": [
+      422,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      422,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "erp-profiles-delete": {
+    "admin": [
+      200,
+      null
+    ],
+    "ceo": [
+      200,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      200,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "admin-sso-put": {
+    "admin": [
+      400,
+      null
+    ],
+    "ceo": [
+      403,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "admin-sso-test": {
+    "admin": [
+      400,
+      null
+    ],
+    "ceo": [
+      403,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "admin-sso-delete": {
+    "admin": [
+      200,
+      null
+    ],
+    "ceo": [
+      403,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "admin-users-patch": {
+    "admin": [
+      200,
+      null
+    ],
+    "ceo": [
+      200,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "admin-users-reset": {
+    "admin": [
+      200,
+      null
+    ],
+    "ceo": [
+      403,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "admin-backups-run": {
+    "admin": [
+      201,
+      null
+    ],
+    "ceo": [
+      201,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "admin-dsr-resolve": {
+    "admin": [
+      200,
+      null
+    ],
+    "ceo": [
+      403,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "jobs-escalate-tvgs": {
+    "admin": [
+      200,
+      null
+    ],
+    "ceo": [
+      200,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "jobs-overdue-digest": {
+    "admin": [
+      200,
+      null
+    ],
+    "ceo": [
+      200,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "jobs-retention-run": {
+    "admin": [
+      200,
+      null
+    ],
+    "ceo": [
+      200,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "jobs-ai-sla-watch": {
+    "admin": [
+      200,
+      null
+    ],
+    "ceo": [
+      200,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      403,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  },
+  "jobs-erp-push": {
+    "admin": [
+      422,
+      null
+    ],
+    "ceo": [
+      403,
+      null
+    ],
+    "pm": [
+      403,
+      null
+    ],
+    "pmo": [
+      403,
+      null
+    ],
+    "site": [
+      403,
+      null
+    ],
+    "technical": [
+      403,
+      null
+    ],
+    "procurement": [
+      403,
+      null
+    ],
+    "accounting": [
+      404,
+      null
+    ],
+    "outsider": [
+      403,
+      null
+    ]
+  }
+}
