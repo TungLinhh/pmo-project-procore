@@ -108,11 +108,12 @@ Hệ quả: công trường không có đường nhập tay đầy đủ; sản 
 - `demo-walkthrough.mjs` nay skip khi thiếu workbook, nhưng các bài `demo-dashboard.mjs`,
   `demo-pages.mjs`, `demo-navigation.mjs` vẫn giả định dữ liệu mẫu.
 - **Đã chạy toàn bộ (2026-12-07, HEAD sau B1/B2):** `run-all-e2e.mjs` trên scratch DB sạch
-  trả **273 PASS · 51 FAIL · 0 BLOCKED · 6 bỏ qua/helper**; 38 file đỏ. Ba nhóm nguyên nhân
+  trả **273 PASS · 51 FAIL · 0 BLOCKED · 6 bỏ qua/helper** — 51 file đỏ (đo `grep -cE '^ *✗'`), 112 khẳng định FAIL. Ba nhóm nguyên nhân
   đo được: gọi endpoint đã nghỉ hưu (410 `GONE`), đọc file UI đã xoá (`ShopList.jsx`,
   `Materials.jsx`, `DailyProgress.jsx`), đòi `PILOT-001`/dữ liệu BTE không còn trong repo.
-  Hai bài đỏ do B1 (`qa-inspections`, `quality-ui`) đã sửa; việc dọn 38 file là **B16** trong
-  `docs/BACKLOG_PRODUCT_VI.md`. Không có bằng chứng nào cho "299 bài cùng xanh".
+  Hai bài đỏ do B1 (`qa-inspections`, `quality-ui`) đã sửa; việc dọn 51 file là **B16** trong
+  `docs/BACKLOG_PRODUCT_VI.md`, phân loại từng bài ở `docs/E2E_TRIAGE_B16_VI.md`
+  (19 `LEGACY-410`, 13 `PILOT-DATA`, 11 `HARNESS`, 7 `UI-DELETED`, 1 `PRODUCT-BUG`). Không có bằng chứng nào cho "299 bài cùng xanh".
 
 #### P1-4. S-curve và health vẫn dùng proxy
 

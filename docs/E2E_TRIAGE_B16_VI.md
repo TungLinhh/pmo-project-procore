@@ -1,0 +1,196 @@
+# E2E triage B16 — 51 file đỏ sau Pha 9
+
+**Ngày lập:** 2026-12-07 · **Nguồn số:** `/tmp/verify-runall.log` (log của **HEAD cũ**, không phải số đo mới)
+**Trạng thái:** tài liệu triage. Không sửa test/code trong lượt này.
+
+## 0. Xuất xứ số liệu (đọc trước khi dùng bảng)
+
+Log được tạo lúc **2026-12-07 02:47** trên scratch DB `pmo_guided_test_82065ea31920`. HEAD lúc đó **cũ hơn**
+`51aa181` (03:00, dọn hồi quy B1/B2) và cũ hơn `048bcbf` (04:47, xoá dead code). Vì vậy:
+
+- Con số trong tài liệu này là **số của log HEAD cũ**, không phải số đo trên HEAD hiện tại.
+- Hai bài `qa-inspections.mjs` và `quality-ui.mjs` **đã có bản sửa sau log** (commit `51aa181`). Chúng vẫn
+  nằm trong bảng để đủ 51 file, nhưng phải đo lại trước khi làm gì thêm.
+- Không chạy lại bộ e2e trong lượt này (một tiến trình khác đang chạy trên scratch DB riêng).
+
+Lệnh đọc log:
+
+```bash
+grep -E '^ *✗' /tmp/verify-runall.log | sed -E 's/^ *✗ *//' | awk '{print $1}' | sort -u | wc -l   # 51
+grep -E 'TỔNG' /tmp/verify-runall.log                                                             # 273 PASS · 51 FAIL · 0 BLOCKED · 6 bỏ qua/helper
+```
+
+## 1. Tổng hợp theo nhóm
+
+| Nhóm | Số file | Cách sửa chung |
+|---|---:|---|
+| `LEGACY-410` | 19 | Đổi lời gọi sang API v2 tương ứng |
+| `UI-DELETED` | 7 | Bỏ đọc source file UI đã xoá; kiểm màn đích v2 |
+| `PILOT-DATA` | 13 | Tự dựng tenant/dự án của bài, không đòi `PILOT-001`/`admin@pilot.test` |
+| `HARNESS` | 11 | Sửa test/harness (fixture, id dataset, tài liệu, gate) |
+| `PRODUCT-BUG` | 1 | Cần quyết định của chủ dự án trước khi sửa code |
+| **Tổng** | **51** | |
+
+## 2. Bảng chính
+
+Cột "Khẳng định đỏ" chép nguyên văn từ log (rút gọn bằng `…` khi quá dài). "Bài v2 đã phủ" chỉ điền cho
+`LEGACY-410` và `UI-DELETED`; `—` nghĩa là không áp dụng.
+
+| File | Nhóm | Khẳng định đỏ (nguyên văn, log HEAD cũ) | Nguyên nhân gốc file:dòng | Hành động đề xuất | Bài v2 đã phủ | Chi phí |
+|---|---|---|---|---|---|---|
+| `admin-role-workflows.mjs` | HARNESS | `✗ admin-role-workflows.mjs 204s · SIGKILL` (không có FAIL) | Browser suite tổng hợp bị runner giết ở hạn chót sau 204s; không có khẳng định đỏ riêng để đọc. | SỬA TEST: tách nhỏ hoặc nâng hạn có lý do; đo lại | — | M |
+| `ai-assistant.mjs` | PILOT-DATA | `FAIL — both logins`; `small config → 403 (got 401)`; `small ask → 403 (got 401)`; `TypeError … reading 'tenant_id'` | `tests/e2e/ai-assistant.mjs:35` đăng nhập `admin@pilot.test`; scratch DB chỉ có tenant hbg (`tests/tools/fixture-data.mjs:178-203`). | SỬA TEST: dựng tenant thứ hai hoặc bỏ nhánh cross-tenant; `seedTestAccounts` chỉ tạo persona hbg | — | M |
+| `approval-chains.mjs` | LEGACY-410 | `AssertionError: {"error":"Endpoint đã nghỉ hưu; dùng API v2","code":"GONE","replacement":"/api/projects/5/submittals"}` | `tests/e2e/approval-chains.mjs:63` POST `/api/shop-drawings`; `backend/src/routes/shop.js:9` nghỉ hưu cả router. | SỬA TEST sang `/api/submittals` | `approval-engine.mjs`, `shop-approval.mjs` | M |
+| `bim-intake.mjs` | PILOT-DATA | `FAIL — both logins`; `TypeError … reading 'id'` | `tests/e2e/bim-intake.mjs:22` login pilot; `:36` đòi `PILOT-001`. | SỬA TEST | — | M |
+| `bim-viewer.mjs` | PILOT-DATA | `page.evaluate: TypeError: projects.find is not a function` | `tests/e2e/bim-viewer.mjs:72` login pilot; `:76-77` `/api/projects` trả object lỗi 401 chứ không phải mảng. | SỬA TEST | — | S |
+| `concurrency.mjs` | LEGACY-410 | `đúng một bản sửa được tạo (thấy 0); các mã khác: [410,410,410,410,410,410]`; `5 request còn lại bị từ chối bằng 409 (thấy 0)` | `tests/e2e/concurrency.mjs:74` POST `/api/material-submittals`; `backend/src/routes/material-submittals.js:9` nghỉ hưu. | SỬA TEST sang `/api/submittals/:id/revisions` | **CHƯA CÓ BÀI V2** cho tranh chấp revision | M |
+| `cross-tenant-guard.mjs` | PILOT-DATA | `both tenant admins login`; `HBG project #1 vs PILOT project #undefined`; `pilot → HBG schedule = 404 (got 401)`; `TypeError … 'id'` | `tests/e2e/cross-tenant-guard.mjs:25` login pilot; `:33` đòi tenant/project PILOT. | SỬA TEST: dựng tenant thứ hai (chưa có hàm fixture nào làm việc này) | — | L |
+| `data-catalog.mjs` | HARNESS | `AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:` | `tests/e2e/data-catalog.mjs:39,56` dùng id dataset `shop-drawings`; `backend/src/routes/data-catalog.js:69,78` nay là `submittals`/`material-requests`. | SỬA TEST theo id mới | `submittals.mjs`/`procurement.mjs` phủ API nền | S |
+| `db-role.mjs` | PILOT-DATA | `Error: Synthetic PILOT project prerequisite missing` | `tests/e2e/db-role.mjs:40-41` đòi `PILOT-001` để thử RLS. | SỬA TEST dùng `TEST-PROJECT` | — | S |
+| `deadline-replan.mjs` | PILOT-DATA | `FAIL — six logins (admin/ceo/pm/pmo/site/pilot)`; `TypeError … 'id'` | `tests/e2e/deadline-replan.mjs:32` login pilot; `:218` `PILOT-001`. | SỬA TEST | — | M |
+| `demo-navigation.mjs` | LEGACY-410 | `page.waitForFunction: Timeout 30000ms exceeded` | `tests/e2e/demo-navigation.mjs:16-17` tính badge từ `/api/shop-drawings` và `/api/material-submittals` (đều 410) ⇒ `:22` chờ đủ 2 badge không bao giờ thoả. | SỬA TEST sang `/api/projects/:id/submittals` | `submittals-ui.mjs` | M |
+| `digest-cron-rls.mjs` | HARNESS | `FAIL — digest thật sự tạo bản ghi (không bị RLS chặn im lặng)` | `tests/e2e/digest-cron-rls.mjs:55-60`: `runOverdueDigest` chỉ ghi khi `collectAttention().total > 0` (`backend/src/lib/attention-digest.js:46-49`); fixture `TEST-PROJECT` không có việc quá hạn (`seedTestProject` đặt `plan_end_date` ở tương lai). | SỬA TEST: seed một submittal v2 quá hạn trước khi gọi digest | — | S |
+| `erp-roundtrip.mjs` | PILOT-DATA | `TypeError … reading 'id'` | `tests/e2e/erp-roundtrip.mjs:22` login pilot; `:30` `PILOT-001`. | SỬA TEST | — | M |
+| `field-progress-ui.mjs` | UI-DELETED | `TimeoutError` | `tests/e2e/field-progress-ui.mjs:31` mở `/field/daily-progress` — màn đã nghỉ, đích v2 là `/field/daily-report`. | SỬA TEST sang màn v2 | `field-input-ui.mjs` | M |
+| `field-site-actions.mjs` | LEGACY-410 | `PATCH progress → IN_PROGRESS (got 410/undefined/undefined)`; `PATCH without progress_pct → 400`; `material usage recorded by site` | `tests/e2e/field-site-actions.mjs:32` PATCH `construction-schedule/:itemId` (`backend/src/routes/projects.js:352`); `:54` POST `/api/materials` (`backend/src/routes/materials.js:11`). | SỬA TEST sang `/construction/progress-entries` + `/material-requests` | `progress.mjs`, `field-input.mjs`, `procurement.mjs` | M |
+| `nested-departments.mjs` | PILOT-DATA | `TypeError … reading 'id'` | `tests/e2e/nested-departments.mjs:48-49` đòi department của tenant PILOT. | SỬA TEST | — | S |
+| `operations-ui.mjs` | LEGACY-410 | `TimeoutError` | `tests/e2e/operations-ui.mjs:46` chờ `/api/materials` trả 200 sau Retry; route đã nghỉ (`backend/src/routes/materials.js:11`) nên trả 410. | SỬA TEST sang màn procurement v2 | `procurement-ui.mjs` | M |
+| `p0-07-shop-contract.mjs` | LEGACY-410 | `create → DRAFT (got 410/undefined)`; `transition to SUBMITTED (got 410/undefined)`; `transition to APPROVED (got 410/undefined)`; `legacy {new_status,reason} accepted (got 410)` | `tests/e2e/p0-07-shop-contract.mjs:27,30,32,38` | SỬA TEST | `submittals.mjs` | S |
+| `p1-04-project-param.mjs` | UI-DELETED | `ENOENT … open 'frontend/src/hq/ShopList.jsx'` | `tests/e2e/p1-04-project-param.mjs:21-22` đọc source `ShopList.jsx`/`Materials.jsx` đã xoá. | SỬA TEST đọc `Submittals.jsx`/`Procurement.jsx` | `submittals-ui.mjs`, `procurement-ui.mjs` | S |
+| `p1-06-filters.mjs` | LEGACY-410 | `shop status filters (got undefined)`; `shop search filters (got undefined)`; `global shop queue endpoint works (got undefined)`; `submittal queue endpoint works (got undefined)` | `tests/e2e/p1-06-filters.mjs:55,57,59` `/shop-drawings`; `:69` `/material-submittals`. | SỬA TEST | `submittals-filter.mjs`, `procurement.mjs` | M |
+| `p1-10-export-sync-scope.mjs` | UI-DELETED | `ENOENT … open 'frontend/src/hq/ShopList.jsx'` | `tests/e2e/p1-10-export-sync-scope.mjs:17-18` | SỬA TEST | `submittals-ui.mjs` | S |
+| `p2-authz-matrix.mjs` | LEGACY-410 | `PM writes own schedule (got 410)`; `SITE writes assigned schedule` | `tests/e2e/p2-authz-matrix.mjs:45,58` PATCH `construction-schedule` (`backend/src/routes/projects.js:352`). | SỬA TEST sang progress-entries | `progress.mjs` phủ một phần; **CHƯA CÓ BÀI V2** cho ma trận PATCH | M |
+| `p3-01-reject-flow.mjs` | LEGACY-410 | `AssertionError: /api/shop-drawings: {"error":"Endpoint đã nghỉ hưu…"` | `tests/e2e/p3-01-reject-flow.mjs:24` | SỬA TEST | `submittals.mjs` | S |
+| `p3-transitions.mjs` | LEGACY-410 | `draft shop created, got {…GONE…}`; `draft submittal created, got {…GONE…}` | `tests/e2e/p3-transitions.mjs:15` | SỬA TEST | `submittals.mjs` | M |
+| `p4-docker-verify.mjs` | LEGACY-410 | (không có dòng FAIL trong log; exit 1) | `tests/e2e/p4-docker-verify.mjs:93` GET shop-drawings; `:101` GET materials. | SỬA TEST | `submittals.mjs`, `procurement.mjs` | S |
+| `password-rotation.mjs` | PILOT-DATA | `TypeError … reading 'id'` | `tests/e2e/password-rotation.mjs:70-71` đòi `admin@pilot.test` để thử reset chéo tenant. | SỬA TEST: dùng user tenant khác do bài tự dựng | — | S |
+| `pipeline-guard.mjs` | LEGACY-410 | `2 shop drawings readable (got undefined)`; `TypeError: shops.find is not a function` | `tests/e2e/pipeline-guard.mjs:126` GET `/api/projects/:id/shop-drawings` (`backend/src/routes/projects.js:354`). | SỬA TEST đọc `submittals` hoặc thẳng bảng | **CHƯA CÓ BÀI V2** | M |
+| `qa-inspections.mjs` | HARNESS | `FAIL — update or delete on table "qa_inspections" violates foreign key constraint "ncrs_inspection_id_fkey" on table "ncrs"` | `tests/e2e/qa-inspections.mjs:50-55`: dọn NCR con trước khi xoá nghiệm thu; bản trong log chưa có dòng 53-54 (đã thêm ở `51aa181`). | SỬA TEST (đã sửa); **đo lại** | — | S |
+| `quality-ui.mjs` | HARNESS | `TimeoutError` | Log không ghi dòng; là browser suite. Đã có bản sửa ở `51aa181`. | **ĐO LẠI** trước khi phân loại lại | — | M |
+| `remediation-T09.mjs` | UI-DELETED | `ENOENT … open '…/frontend/src/hq/Materials.jsx'` | `tests/e2e/remediation-T09.mjs:26` | SỬA TEST | `procurement-ui.mjs`, `procurement.mjs` | M |
+| `remediation-T10.mjs` | LEGACY-410 | `thiếu PO → 422 …: got 410 …`; `PO rỗng/khoảng trắng → 422: got 410`; `PO tay persist đúng input: got 410 …`; `thiếu result → 422 …: IN_TRANSIT: got 410` | `tests/e2e/remediation-T10.mjs:34` `/api/materials/:id/lifecycle` (`backend/src/routes/materials.js:11`). | SỬA TEST | `procurement.mjs` | M |
+| `remediation-T11.mjs` | HARNESS | `attention review-overdue đúng 2 (S1,R1), SQL oracle độc lập khớp: attention 0 ≠ oracle 2` | `tests/e2e/remediation-T11.mjs:75` seed bảng legacy `shop_drawings`; `backend/src/lib/attention.js:32-38` đọc `submittals` v2. | SỬA TEST seed submittals v2 | `attention.mjs` | S |
+| `remediation-T14.mjs` | HARNESS | `queue SUBMITTED không union overdue ngoài trang`; `heading/label theo đúng status đã query`; `chain-state lỗi hiện lỗi…: thiếu approvalState`; `31 SUBMITTED total 31…` | `tests/e2e/remediation-T14.mjs:35-48` bám chi tiết triển khai cũ (`subAll`, `status=SUBMITTED`, `approvalState(id)`); `:72` gọi `/api/material-submittals` đã nghỉ. UI hiện tại `frontend/src/governance/Approval.jsx:53-54` dùng submittals v2. | SỬA TEST theo UI v2 | `approval-engine.mjs` | M |
+| `remediation-T32.mjs` | UI-DELETED | `ENOENT … open '…/frontend/src/hq/ShopList.jsx'` | `tests/e2e/remediation-T32.mjs:24` | SỬA TEST | `submittals-ui.mjs` | M |
+| `remediation-T33.mjs` | UI-DELETED | `ENOENT … open '…/frontend/src/hq/Materials.jsx'` | `tests/e2e/remediation-T33.mjs:24` | SỬA TEST | `procurement-ui.mjs` | M |
+| `remediation-T35.mjs` | UI-DELETED | `ENOENT … open '…/frontend/src/field/DailyProgress.jsx'` | `tests/e2e/remediation-T35.mjs:25` | SỬA TEST | `field-input-ui.mjs` | S |
+| `remediation-T37.mjs` | HARNESS | `13 cards totals === SQL trực tiếp === header bảng: Cannot read properties of undefined (reading 'total')` | `tests/e2e/remediation-T37.mjs:70-71` đòi dataset `shop-drawings`/`materials`; `backend/src/routes/data-catalog.js:69,78` đã đổi tên. | SỬA TEST | `submittals.mjs`/`procurement.mjs` | S |
+| `remediation-T58.mjs` | LEGACY-410 | `step1-06 synthetic 42/4/3 xanh (ép thiếu corpus): Command failed: node --input-type=module -e` | `tests/e2e/remediation-T58.mjs:84` spawn `step1-06-bte-dashboard.mjs`; bài đó đỏ ở `:112` (route retired). | SỬA TEST (sau khi sửa step1-06) | như `step1-06-bte-dashboard.mjs` | S |
+| `remediation-T59.mjs` | PILOT-DATA | `pillar link còn bám text dịch`; `thiếu tổng kết: … cy shop_drawings; /hq/submittals (v2) cần scripts/migrate-legacy-v2.mjs` | `tests/e2e/remediation-T59.mjs:31` đòi chuỗi `pillar-card`; `:110` chạy `demo-walkthrough.mjs` cần `reference_sheets/` (không còn trong repo) ⇒ bài SKIP, không có "checks passed". | SỬA TEST: bỏ nhánh corpus thật hoặc dùng corpus synthetic | `synthetic-walkthrough.mjs` | M |
+| `remediation-T60.mjs` | LEGACY-410 | `live registry 4 vai × 2 tenants: ALL PASS, cleanup 0: Command failed: … remediation-route-actions.mjs` | `tests/e2e/remediation-T60.mjs:21` chạy route-actions; route-actions đỏ ở `:70` (410). | SỬA TEST (sau route-actions) | `submittals.mjs` | S |
+| `remediation-T64.mjs` | HARNESS | `3 delivery docs + current install guide byte-identical: 3_ENVIRONMENT_SETUP.md lệch canonical` | `tests/e2e/remediation-T64.mjs:14-18` so byte `delivery/PMO_HANDOVER_2026-10-09/*` với `docs/delivery/*`. | SỬA TÀI LIỆU hoặc test | — | S |
+| `remediation-T67.mjs` | HARNESS | `trạng thái cửa nghiệm thu theo bằng chứng hiện có: gate NOT_ACCEPTED: {` | `tests/e2e/remediation-T67.mjs:36-49` phụ thuộc `remediation-final-gate.mjs` và report đầy đủ. | SỬA sau các lô khác | — | M |
+| `remediation-final-gate.mjs` | HARNESS | (không có FAIL; verdict `NOT_ACCEPTED`) | `tests/e2e/remediation-final-gate.mjs:26-92` gom biên nhận/guard/report; suite còn đỏ nên không có report sạch. | SỬA sau cùng | — | S |
+| `remediation-route-actions.mjs` | LEGACY-410 | `shop.list admin → 200 (got 410)` ×3; `shop.list outsider → 404 (got 410)` | `tests/e2e/remediation-route-actions.mjs:70` | SỬA TEST | `submittals.mjs` | S |
+| `s-curves.mjs` | LEGACY-410 | `Error: Command failed: psql …` | `tests/e2e/s-curves.mjs:42` POST shop-drawings → 410 ⇒ `sd.data.id` undefined ⇒ `:43` psql `WHERE id = undefined`; `:46` material-submittals cũng 410. | SỬA TEST | **CHƯA CÓ BÀI V2** | M |
+| `schedule-calendar-budget.mjs` | PRODUCT-BUG | `FAIL holiday evidence retains all applied days: ["2026-12-08",…]` | `backend/src/routes/schedule-compress.js:209` lọc `d <= calEnd`, nhưng ngân sách ở `:159` tính tới `tEnd` ⇒ ngày lễ sau `calEnd` bị trừ vào `after_days` mà không xuất hiện trong `holidays_applied`. | CẦN CHỦ DỰ ÁN QUYẾT (xem §3) | `control-curves-regressions.mjs` (một phần) | M |
+| `schedule-compress.mjs` | PILOT-DATA | `FAIL — three logins`; `TypeError … 'id'` | `tests/e2e/schedule-compress.mjs:25` login pilot; `:33` `PILOT-001`. | SỬA TEST | — | M |
+| `schedule-links.mjs` | PILOT-DATA | `FAIL — pilot admin login`; `TypeError … 'id'` | `tests/e2e/schedule-links.mjs:17` login pilot; `:24` `PILOT-001`. | SỬA TEST | — | S |
+| `step1-06-bte-dashboard.mjs` | LEGACY-410 | `4 approved shop (api total=null)`; `portfolio-kpi materials reflect seed exactly (kpi=0 seed=6)` | `tests/e2e/step1-06-bte-dashboard.mjs:112` GET shop-drawings (nghỉ hưu); `:99,103` seed bảng legacy `shop_drawings`/`materials` trong khi `backend/src/routes/dashboard.js:122` đọc `material_requests`. | SỬA TEST | `submittals.mjs`, `progress.mjs`, `perf.mjs` | M |
+| `upload-tenant-scope.mjs` | PILOT-DATA | `có tenant thứ hai để thử rò (tenant=0)`; `tạm nâng tenant 0 lên enterprise … (đang là "", gốc "")` | `tests/e2e/upload-tenant-scope.mjs:19-22` đòi tenant PILOT. | SỬA TEST: dựng tenant thứ hai | — | L |
+| `work-items-materials.mjs` | LEGACY-410 | `material created (undefined)`; `material linked to work item (400)`; `work item links expose … ({"materials":0})`; `material REQUESTED → MSB_PREPARING` | `tests/e2e/work-items-materials.mjs:98` POST `/api/materials`; `:120-136` lifecycle (`backend/src/routes/materials.js:11`). | SỬA TEST | `procurement.mjs` | M |
+
+## 3. Lỗi sản phẩm thật
+
+### PB-1 · `holidays_applied` không khớp ngân sách ngày công (mức: thấp, cần xác nhận)
+
+- **Hiện tượng.** `POST /api/projects/:id/schedule-compress/preview` trả `after_days` đã trừ **mọi** ngày lễ
+  trong khoảng `[anchor, target_end]`, nhưng `holidays_applied` chỉ liệt kê ngày lễ `<= calendar_end`.
+  Khi nén thành công và `calendar_end < target_end`, hai trường nói khác nhau về cùng một ngày lễ.
+- **Đường dẫn nghi ngờ.** `backend/src/routes/schedule-compress.js:159` (`workingDayBudget(anchor, tEnd, g)`)
+  so với `:209` (`holidays_applied: [...holidayDates].filter((d) => d <= calEnd)`).
+- **Bằng chứng từ log.** Bài `schedule-calendar-budget.mjs` đỏ **đúng một** khẳng định là
+  "holiday evidence retains all applied days"; khẳng định `after_days === 60 - daysOff.size` **xanh**.
+  Nghĩa là ngân sách đã trừ cả 20 ngày lễ nhưng danh sách bằng chứng thiếu một phần.
+- **Cách chứng minh.** Trong bài test, so `new Set(result.holidays_applied)` với tập ngày lễ đã dùng để
+  tính `after_days`; hoặc gọi `workingDayBudget` hai lần (có/không các ngày lễ sau `calendar_end`) và so
+  `after_days`. Nếu hai lần cho cùng `after_days` nhưng `holidays_applied` khác ⇒ xác nhận.
+- **Vì sao chưa sửa.** Việc "bằng chứng phải theo chân trời đích hay theo lịch đã nén" là quyết định nghiệp vụ,
+  không phải chọn kỹ thuật. Không tự đổi ngữ nghĩa trường API.
+
+### Các nghi vấn đã kiểm và loại (có dẫn chứng)
+
+| Bài | Kết luận | Dẫn chứng |
+|---|---|---|
+| `remediation-T11` | Không phải lỗi sản phẩm | Test seed `shop_drawings` (`:75`); attention v2 đọc `submittals` (`backend/src/lib/attention.js:32-38`) |
+| `remediation-T37` | Không phải lỗi sản phẩm | Test đòi id dataset cũ (`:70-71`); route đã đổi tên (`backend/src/routes/data-catalog.js:69,78`) |
+| `remediation-T58/T59` | Không phải lỗi sản phẩm | T58 là hệ quả của `step1-06:112` (route retired); T59 phụ thuộc corpus `reference_sheets/` không còn trong repo |
+| `ai-assistant`, `cross-tenant-guard` | Không phải lỗi sản phẩm | 401 vì `admin@pilot.test` không tồn tại trên scratch DB một tenant |
+| `digest-cron-rls` | Không phải lỗi sản phẩm | `runOverdueDigest` chỉ ghi khi có việc quá hạn (`backend/src/lib/attention-digest.js:46-49`); fixture không có việc quá hạn |
+| `pipeline-guard` | Không phải lỗi sản phẩm | GET shop-drawings đã nghỉ hưu (`backend/src/routes/projects.js:354`) |
+| `remediation-T14`, `remediation-T10` | Không phải lỗi sản phẩm | T14 bám chi tiết triển khai cũ + endpoint nghỉ hưu; T10 gọi `/api/materials/:id/lifecycle` đã nghỉ |
+
+## 4. Chia lô thi công
+
+Thứ tự dưới đây đi từ lô rẻ/nhiều tín hiệu nhất tới lô cần quyết định. Mỗi lô phải kết thúc ở một trạng thái
+đo được, không gộp lô.
+
+### Lô 1 — `UI-DELETED` (7 file)
+
+Thứ tự: `p1-04` → `p1-10` → `remediation-T32` → `remediation-T33` → `remediation-T09` → `remediation-T35`
+→ `field-progress-ui`.
+
+Cách sửa chung: thay đường dẫn source cũ bằng màn đích v2, hoặc đổi sang browser test của màn v2.
+
+**Nghiệm thu đo được:** `node tests/e2e/<file>` cho 7 file đều `ALL PASS`; và không còn
+`grep -l "ShopList.jsx\|Materials.jsx\|DailyProgress.jsx" tests/e2e/*.mjs` trả kết quả.
+
+### Lô 2 — `LEGACY-410` cơ học (12 file)
+
+`p0-07-shop-contract`, `p3-01-reject-flow`, `p3-transitions`, `approval-chains`, `remediation-route-actions`,
+`remediation-T10`, `p1-06-filters`, `field-site-actions`, `work-items-materials`, `p4-docker-verify`,
+`operations-ui`, `demo-navigation`.
+
+Cách sửa chung: đổi endpoint và khoá dữ liệu legacy sang v2; giữ nguyên bất biến của bài.
+
+**Nghiệm thu:** 12 file `ALL PASS` chạy riêng; sau đó `node tests/e2e/remediation-route-actions.mjs` in
+`ALL PASS` và `cleanup hết fixture tag (còn 0)`.
+
+### Lô 3 — `PILOT-DATA` (13 file)
+
+`ai-assistant`, `bim-intake`, `bim-viewer`, `cross-tenant-guard`, `db-role`, `deadline-replan`,
+`erp-roundtrip`, `nested-departments`, `password-rotation`, `schedule-compress`, `schedule-links`,
+`upload-tenant-scope`, `remediation-T59`.
+
+Cách sửa chung: mỗi bài tự dựng dữ liệu cần dùng. `tests/tools/fixture-data.mjs` hiện có
+`seedTestProject` (một tenant, `TEST-PROJECT`) và `seedTestAccounts` (persona `@hbg.com`). **Chưa có hàm tạo
+tenant thứ hai** — 4 bài thật sự cần cross-tenant (`cross-tenant-guard`, `upload-tenant-scope`, `password-rotation`,
+`ai-assistant`) phải chờ một helper mới hoặc tự dựng tenant trong bài.
+
+Điều kiện đăng nhập: mọi bài dùng `admin123`; persona hbg có sẵn, `admin@pilot.test` **không có**.
+
+**Nghiệm thu:** 13 file `ALL PASS`; mỗi bài dọn sạch (đếm toàn cục = 0).
+
+### Lô 4 — phần còn lại (19 file)
+
+`LEGACY-410` khó: `concurrency`, `pipeline-guard`, `s-curves`, `step1-06-bte-dashboard`, `remediation-T58`,
+`remediation-T60`, `p2-authz-matrix` · `HARNESS`: `admin-role-workflows`, `data-catalog`, `digest-cron-rls`,
+`remediation-T11`, `remediation-T14`, `remediation-T37`, `remediation-T64`, `remediation-T67`,
+`remediation-final-gate`, `qa-inspections`, `quality-ui` · `PRODUCT-BUG`: `schedule-calendar-budget` (sau quyết định).
+
+**Nghiệm thu:** `node scripts/run-all-e2e.mjs` trên scratch DB sạch chỉ còn đỏ là bài `PRODUCT-BUG` đã được
+chủ dự án chấp nhận, và `remediation-final-gate.mjs` in `ACCEPTED`.
+
+## 5. Không nên đụng
+
+- `tests/e2e/legacy-retire.mjs` — bài **cố ý** kiểm route legacy trả `410 GONE`. Trong log nó **xanh** (`✓`).
+  Phải giữ; đừng "sửa" nó sang endpoint v2.
+- `tests/e2e/p5-golden.mjs` — `SKIP` có lý do (thiếu corpus), không phải đỏ. Không chuyển thành FAIL.
+- `demo-real-ai.mjs`, `ai-srs-evaluation.mjs`, `ai-live-openrouter.mjs` — `SKIP` vì `RUN_AI` chưa bật. Không
+  thêm vào `NEEDS_EXTERNAL`.
+- `qa-inspections.mjs` và `quality-ui.mjs` — đã có bản sửa sau log; đừng sửa lại trước khi đo lại.
+
+## 6. Sáu mục "bỏ qua/helper" trong log
+
+`TỔNG: 273 PASS · 51 FAIL · 0 BLOCKED · 6 bỏ qua/helper` được tạo bởi `scripts/run-all-e2e.mjs`:
+
+| File | Loại | Lý do |
+|---|---|---|
+| `lib.mjs` | HELPER | Không phải bài test (`NOT_A_TEST`, `scripts/run-all-e2e.mjs:89`) |
+| `lib-cleanup.mjs` | HELPER | Không phải bài test (`NOT_A_TEST`) |
+| `p5-golden.mjs` | SKIP | Thiếu corpus golden; bài tự in `SKIP` |
+| `demo-real-ai.mjs` | SKIP | `RUN_AI` chưa bật (`scripts/run-all-e2e.mjs:401-404`) |
+| `ai-srs-evaluation.mjs` | SKIP | `RUN_AI` chưa bật |
+| `ai-live-openrouter.mjs` | SKIP | `RUN_AI` chưa bật |
+
+SKIP **không** tính là PASS.

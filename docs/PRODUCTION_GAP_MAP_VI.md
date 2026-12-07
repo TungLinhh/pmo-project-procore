@@ -40,7 +40,7 @@ Quy ước trạng thái trong bảng A:
 - `npm test` / `scripts/run-all-e2e.mjs` — **SKIP**: không chạy lại toàn bộ. Nguồn đã có:
   `docs/ACCEPTANCE_STATUS_VI.md:57` (`npm test` = **14 suite CI**) và
   `docs/PRODUCT_AUDIT_2026-12.md:110-115` (bộ đầy đủ **273 PASS · 51 FAIL · 0 BLOCKED ·
-  6 bỏ qua/helper**, 38 file đỏ). Các con số đó đo trước HEAD này.
+  6 bỏ qua/helper**, 51 file đỏ). Các con số đó đo trước HEAD này.
 - Restore drill, TLS handshake, Docker build, cảnh báo thật — **SKIP**: cần môi trường/quyền
   không có trên máy này (xem `docs/PRODUCTION_READINESS_VI.md:372-381`).
 
@@ -90,7 +90,7 @@ Thứ tự ưu tiên: **dữ liệu > bảo mật > vận hành > hiển thị**
 | 6 | **`PRODUCTION_ENFORCE_READINESS=0`** | `deploy/single-machine/pmo.env`; `backend/src/index.js:90-95`; `deploy/single-machine/install.sh` (ghi chú 3 mục đỏ) | Checklist chưa phải rào chắn boot. Bật cờ khi còn mục đỏ thì server từ chối chạy — đó là mục tiêu, nhưng phải đóng các mục đỏ trước. |
 | 7 | **Chưa có văn bản ký cho dữ liệu gửi endpoint AI miễn phí** | `docs/DECISION_SHEET_VI.md:22,111-119`; `docs/PRODUCTION_READINESS_VI.md:303-321` | Tầng quyết định, không phải kỹ thuật. P7 = b đã chốt nhưng thiếu chữ ký và điều kiện ẩn danh. |
 | 8 | **UAT Pha 10 chưa ký** | `docs/ACCEPTANCE_STATUS_VI.md:38,53-59`; `docs/UAT_PHASE10_VI.md` | Tầng B độc lập với production. Không suy `SIGNED` từ test tự động. |
-| 9 | **Bộ e2e đầy đủ còn đỏ** | `docs/PRODUCT_AUDIT_2026-12.md:104-115`; `docs/BACKLOG_PRODUCT_VI.md:839-881` | Tín hiệu kiểm thử bị nhiễu: 38 file đỏ vì lý do lịch sử, không phải lỗi sản phẩm. Không chặn production nhưng làm mất khả năng phân biệt lỗi thật. |
+| 9 | **Bộ e2e đầy đủ còn đỏ** | `docs/PRODUCT_AUDIT_2026-12.md:104-115`; `docs/BACKLOG_PRODUCT_VI.md:839-881` | Tín hiệu kiểm thử bị nhiễu: 51 file đỏ vì lý do lịch sử, không phải lỗi sản phẩm. Không chặn production nhưng làm mất khả năng phân biệt lỗi thật. |
 | 10 | **Tài liệu trùng/lỗi thời** | xem mục C đợt 3 | Hiển thị/tri thức vận hành. Nguy hiểm khi người vận hành đọc bản cũ và tin số cũ. |
 
 ---
@@ -158,7 +158,7 @@ Mỗi ưu tiên có **điều kiện nghiệm thu đo được**; không có m�
 
 ### 1. B16 — dọn bài e2e còn bám Pha 9
 
-**Vì sao trước:** mọi việc sau đều dựa vào tín hiệu test; hiện 38 file đỏ vì lý do lịch sử.
+**Vì sao trước:** mọi việc sau đều dựa vào tín hiệu test; hiện 51 file đỏ vì lý do lịch sử.
 **Nguồn:** `docs/BACKLOG_PRODUCT_VI.md:839-881`; `docs/PRODUCT_AUDIT_2026-12.md:104-115`.
 **Điều kiện nghiệm thu đo được:**
 - `node scripts/with-test-db.mjs --task T99 --ui -- node scripts/run-all-e2e.mjs` ghi lại số PASS/FAIL kèm ngày; không còn FAIL thuộc ba nhóm (410 `GONE`, file UI đã xoá, dữ liệu PILOT).

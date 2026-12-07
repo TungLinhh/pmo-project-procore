@@ -842,7 +842,7 @@ Trung bình: ghi kép có thể nhân đôi số đếm ở dashboard (đang đ�
 
 **Vấn đề đo được (2026-12-07, HEAD sau B1/B2).**
 `node scripts/with-test-db.mjs --task T99 --ui -- node scripts/run-all-e2e.mjs` trả
-**273 PASS · 51 FAIL · 0 BLOCKED · 6 bỏ qua/helper**; 38 file đỏ, chia ba nhóm nguyên nhân
+**273 PASS · 51 FAIL · 0 BLOCKED · 6 bỏ qua/helper** — 51 dòng `✗` = 51 file đỏ, 112 khẳng định FAIL; chia ba nhóm nguyên nhân
 (đo bằng thông điệp lỗi, không phải suy đoán):
 
 | Nhóm | Ví dụ | Nguyên nhân đo được |
