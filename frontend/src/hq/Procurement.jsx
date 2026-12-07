@@ -323,6 +323,45 @@ export default function Procurement() {
             <div><div className="meta">{t('proc.po_value')}</div><strong data-testid="proc-po-value">{formatApiNumber(summary.po_value || 0)}</strong></div>
             <div><div className="meta">{t('proc.stock_lines')}</div><strong data-testid="proc-stock-lines">{summary.stock_lines || 0}</strong></div>
           </div>
+          {summary.lead_time && (
+            <div data-testid="proc-lead-time">
+              <p className="meta">
+                {t('proc.lead_time')}:{' '}
+                <strong data-testid="proc-lead-time-avg">
+                  {summary.lead_time.avg_days == null
+                    ? t('proc.lead_time_none')
+                    : t('proc.lead_time_days', { n: formatApiNumber(summary.lead_time.avg_days) })}
+                </strong>
+                {' · '}
+                <span data-testid="proc-lead-time-lines">
+                  {t('proc.lead_time_lines', {
+                    measured: summary.lead_time.measured_lines || 0,
+                    pending: summary.lead_time.pending_lines || 0,
+                  })}
+                </span>
+              </p>
+              {(summary.lead_time.by_vendor || []).length > 0 && (
+                <table className="table" data-testid="proc-lead-time-vendors">
+                  <thead>
+                    <tr>
+                      <th>{t('proc.vendor')}</th>
+                      <th>{t('proc.lead_time_avg')}</th>
+                      <th>{t('proc.lines')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.lead_time.by_vendor.map((row) => (
+                      <tr key={row.vendor_id ?? row.name}>
+                        <td>{row.name || '—'}</td>
+                        <td>{row.avg_days == null ? t('proc.lead_time_none') : t('proc.lead_time_days', { n: formatApiNumber(row.avg_days) })}</td>
+                        <td>{row.lines}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
           {(summary.data_quality || []).length > 0 && (
             <p className="meta" data-testid="proc-data-quality">
               {summary.data_quality.map((row) => `${t(`proc.dq.${row.code}`) === `proc.dq.${row.code}` ? row.code : t(`proc.dq.${row.code}`)} (${row.count})`).join(' · ')}

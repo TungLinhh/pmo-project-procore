@@ -18,6 +18,7 @@ import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
+import { summarizeLeadTime } from '../lib/lead-time.js';
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval,
   clientQ, dbQ,
@@ -545,7 +546,7 @@ projectProcurementRouter.get('/summary', async (req, res) => {
     if (!project) return;
     const db = getDb();
     const tenantId = req.user.tenant_id;
-    const [mrCounts, poCounts, grnCounts, totals, late, stock] = await Promise.all([
+    const [mrCounts, poCounts, grnCounts, totals, late, stock, leadTime] = await Promise.all([
       db.prepare('SELECT status, count(*)::int AS n FROM material_requests WHERE tenant_id = ? AND project_id = ? GROUP BY status')
         .allAsync(tenantId, project.id),
       db.prepare('SELECT status, count(*)::int AS n FROM purchase_orders WHERE tenant_id = ? AND project_id = ? GROUP BY status')
@@ -571,6 +572,7 @@ projectProcurementRouter.get('/summary', async (req, res) => {
         `SELECT count(*)::int AS lines, COALESCE(SUM(qty), 0) AS qty
            FROM stock_balances WHERE tenant_id = ? AND project_id = ? AND qty <> 0`,
       ).getAsync(tenantId, project.id),
+      summarizeLeadTime(project.id, { db, tenantId }),
     ]);
     const counts = (rows) => Object.fromEntries(rows.map((row) => [row.status, row.n]));
     const mr = counts(mrCounts);
@@ -592,6 +594,7 @@ projectProcurementRouter.get('/summary', async (req, res) => {
       received_value: Number(totals.received_value || 0),
       stock_lines: stock.lines || 0,
       stock_qty: Number(stock.qty || 0),
+      lead_time: leadTime,
       data_quality: dataQuality,
     });
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
