@@ -14,7 +14,9 @@ import { readFileSync } from 'node:fs';
 const TARGETS = ['frontend/src/index.css', 'frontend/src/App.css'];
 // Giữ documented components (kế hoạch cấm xóa): guard phải PASS khi chúng còn,
 // và FAIL nếu ai đó xóa nhầm — kiểm tra sự tồn tại, không phải không-dùng.
-const KEEP = ['frontend/src/components/CursorTooltip.jsx', 'frontend/src/components/SubmittalHistory.jsx'];
+// 2026-12-07: SubmittalHistory.jsx đã bị xoá có chủ đích ở Pha 9 (legacy shop →
+// submittals v2, xem tests/e2e/legacy-retire.mjs) nên bỏ khỏi danh sách giữ.
+const KEEP = ['frontend/src/components/CursorTooltip.jsx'];
 
 function trackedFiles() {
   const out = execFileSync('git', ['ls-files'], { encoding: 'utf8' });

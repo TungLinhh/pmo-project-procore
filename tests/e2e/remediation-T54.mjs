@@ -1,6 +1,7 @@
 // T54 — Prove/delete two CSS only. Chạy dưới harness:
 //   node scripts/with-test-db.mjs --task T54 -- node tests/e2e/remediation-T54.mjs
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync, cpSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -63,10 +64,10 @@ await check('scan thật sạch + documented components còn', async () => {
   assert.equal(r.status, 0, `guard phải xanh: ${r.out.slice(-500)}`);
   const j = JSON.parse(r.out);
   assert.equal(j.violations.length, 0, 'phải 0 consumer');
-  assert.deepEqual(j.missingKeep, [], 'CursorTooltip/SubmittalHistory phải còn');
-  for (const f of ['frontend/src/components/CursorTooltip.jsx', 'frontend/src/components/SubmittalHistory.jsx']) {
-    assert.ok(existsSync(join(ROOT, f)), `${f} mất`);
-  }
+  assert.deepEqual(j.missingKeep, [], 'CursorTooltip phải còn');
+  assert.ok(existsSync(join(ROOT, 'frontend/src/components/CursorTooltip.jsx')), 'CursorTooltip.jsx mất');
+  // SubmittalHistory.jsx bị xoá có chủ đích ở Pha 9; legacy-retire.mjs canh việc đó.
+  assert.ok(!existsSync(join(ROOT, 'frontend/src/components/SubmittalHistory.jsx')), 'SubmittalHistory.jsx đã nghỉ hưu, không được quay lại');
 });
 
 await check('xóa 2 CSS + build xanh + 0 import treo', async () => {
@@ -97,13 +98,15 @@ await check('10 workspaces computed styles không đổi (browser trước/sau)'
   });
   // Compare the current source with/without the removed CSS in an owned copy.
   // Stashing the shared worktree would discard concurrent edits during builds.
+  const baseline = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/dead-css-baseline.json'), 'utf8'));
   const removedCss = new Map();
-  for (const file of ['frontend/src/index.css', 'frontend/src/App.css']) {
-    try {
-      removedCss.set(file, execFileSync('git', ['show', `HEAD:${file}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }));
-    } catch {
-      throw new Error(`NOT_ACCEPTED: historical CSS baseline ${file} is absent from HEAD; before/after comparison needs its original artifact`);
-    }
+  assert.deepEqual(baseline.files.map(row => row.path).sort(), ['frontend/src/App.css', 'frontend/src/index.css']);
+  for (const row of baseline.files) {
+    const content = Buffer.from(row.content);
+    assert.equal(createHash('sha256').update(content).digest('hex'), row.sha256);
+    const gitBlob = createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${content.length}\0`), content])).digest('hex');
+    assert.equal(gitBlob, row.git_blob, 'Archived content must match the recorded Git blob');
+    removedCss.set(row.path, content);
   }
   const beforeDir = mkdtempSync(join(tmpdir(), 't54-before-'));
   const sourceRoot = mkdtempSync(join(tmpdir(), 't54-source-'));
@@ -122,7 +125,7 @@ await check('10 workspaces computed styles không đổi (browser trước/sau)'
   execFileSync('npm', ['run', 'build', '--workspace=frontend', '--', '--outDir', afterDir, '--emptyOutDir=false'], { cwd: ROOT, encoding: 'utf8', timeout: 300000, stdio: ['ignore', 'pipe', 'pipe'] });
   const serve = async (dir) => {
     const port = await freePort();
-    const proc = spawn('npx', ['vite', 'preview', '--outDir', dir, '--port', String(port), '--strictPort'], { cwd: join(ROOT, 'frontend'), stdio: ['ignore', 'pipe', 'pipe'] });
+    const proc = spawn('npx', ['vite', 'preview', '--outDir', dir, '--port', String(port), '--strictPort'], { cwd: join(ROOT, 'frontend'), env: { ...process.env, VITE_API_PROXY_TARGET: BASE }, stdio: ['ignore', 'pipe', 'pipe'] });
     for (let i = 0; i < 60; i++) {
       try {
         const r = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2000) });
@@ -142,11 +145,16 @@ await check('10 workspaces computed styles không đổi (browser trước/sau)'
       localStorage.setItem('pmo_user', JSON.stringify(j.user));
       localStorage.setItem('pmo_lang', 'vi');
     }, login);
+    await context.addInitScript(() => { window.EventSource = class { addEventListener() {} removeEventListener() {} close() {} }; });
     const page = await context.newPage();
+    const me = await context.request.get(`http://127.0.0.1:${port}/api/me`, { headers: { Authorization: `Bearer ${login.token}` } });
+    assert.equal(me.status(), 200, 'Preview must proxy to the authenticated scratch API');
     const out = {};
     for (const route of routes) {
       await page.goto(`http://127.0.0.1:${port}${route}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      await page.waitForTimeout(1500);
+      await page.locator('.shell').waitFor();
+      await page.locator('h1').first().waitFor();
+      await page.evaluate(() => document.fonts.ready);
       out[route] = await page.evaluate(() => {
         const cs = (sel, prop) => {
           const el = document.querySelector(sel);
@@ -165,7 +173,8 @@ await check('10 workspaces computed styles không đổi (browser trước/sau)'
     for (const route of routes) {
       assert.deepEqual(b[route], a[route], `${route} styles đổi sau xóa`);
     }
-    console.log('    (10 workspaces x 4 computed styles identical)');
+    writeFileSync(join(ROOT, 'artifacts/remediation/dead-css-proof.json'), JSON.stringify({ status: 'PASS', baseline: baseline.files.map(({ content: _content, ...row }) => row), before: a, after: b, scope: '10 authenticated workspaces, four computed style properties each; not full pixel equivalence' }, null, 2));
+    console.log('    (10 authenticated workspaces x 4 computed styles identical; archived Git blobs verified)');
   } finally {
     sA.proc.kill('SIGKILL');
     sB.proc.kill('SIGKILL');
