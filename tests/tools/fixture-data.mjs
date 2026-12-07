@@ -201,3 +201,123 @@ export async function seedTestAccounts(pool) {
     }
   }
 }
+
+/**
+ * Tenant thứ hai (mặc định `PILOT`, plan `small`) + admin + một dự án + zone +
+ * phòng ban, để các bài cross-tenant/plan-gate có dữ liệu thật thay vì đòi
+ * tenant `PILOT` được provision sẵn trong DB dùng chung.
+ *
+ * Vì sao không gọi `backend/scripts/provision-tenant.mjs`: bài test chạy
+ * in-process trên scratch DB và cần **giá trị trả về** (id) ngay, không muốn
+ * spawn tiến trình rồi đoán theo log. Logic ở đây là tập con tối thiểu của CLI
+ * đó (tenant + admin + project + zone + phòng ban + membership), giữ idempotent
+ * theo `(tenant.code, admin email, project code)`.
+ *
+ * Mật khẩu admin mặc định `admin123` — cùng quy ước với `seedTestAccounts`.
+ */
+export async function seedSecondTenant(pool, {
+  code = 'PILOT',
+  name = `${code} Pilot`,
+  plan = 'small',
+  adminEmail = `admin@${code.toLowerCase()}.test`,
+  projectCode = `${code}-001`,
+  zones = ['A', 'B', 'C'],
+  departments = [
+    { code: 'KT', name_vi: 'Kỹ thuật' },
+    { code: 'TC', name_vi: 'Thi công' },
+    { code: 'AT', name_vi: 'An toàn' },
+    { code: 'VP', name_vi: 'Văn phòng' },
+  ],
+  password = 'admin123',
+} = {}) {
+  if (!['small', 'mid', 'enterprise'].includes(plan)) {
+    throw new Error(`fixture: plan phải là small|mid|enterprise (got ${plan})`);
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    let tenant = (await client.query('SELECT id, plan FROM tenants WHERE code = $1', [code])).rows[0];
+    if (!tenant) {
+      tenant = (await client.query(
+        'INSERT INTO tenants (code, name, plan) VALUES ($1,$2,$3) RETURNING id, plan',
+        [code, name, plan],
+      )).rows[0];
+    } else if (tenant.plan !== plan) {
+      // Gọi lại sau khi bài khác tạm đổi plan: đưa về đúng plan yêu cầu.
+      tenant = (await client.query(
+        'UPDATE tenants SET plan = $1 WHERE id = $2 RETURNING id, plan', [plan, tenant.id],
+      )).rows[0];
+    }
+
+    let admin = (await client.query(
+      'SELECT id FROM users WHERE tenant_id = $1 AND email = $2', [tenant.id, adminEmail],
+    )).rows[0];
+    if (!admin) {
+      const { default: bcrypt } = await import('bcryptjs');
+      const hash = await bcrypt.hash(password, 10);
+      admin = (await client.query(
+        'INSERT INTO users (tenant_id, email, name, role, password_hash) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+        [tenant.id, adminEmail, `Admin ${code}`, 'admin', hash],
+      )).rows[0];
+    }
+
+    let project = (await client.query(
+      'SELECT id FROM projects WHERE tenant_id = $1 AND code = $2', [tenant.id, projectCode],
+    )).rows[0];
+    if (!project) {
+      project = (await client.query(
+        'INSERT INTO projects (tenant_id, code, name_vi, name_en) VALUES ($1,$2,$3,$4) RETURNING id',
+        [tenant.id, projectCode, `Dự án ${projectCode}`, `${code} Project 001`],
+      )).rows[0];
+    }
+    await client.query(
+      'INSERT INTO project_members (project_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING',
+      [project.id, admin.id],
+    );
+
+    const zoneIds = [];
+    for (const zoneCode of zones) {
+      let zone = (await client.query(
+        'SELECT id FROM zones WHERE project_id = $1 AND code = $2', [project.id, zoneCode],
+      )).rows[0];
+      if (!zone) {
+        zone = (await client.query(
+          'INSERT INTO zones (project_id, code) VALUES ($1,$2) RETURNING id', [project.id, zoneCode],
+        )).rows[0];
+      }
+      zoneIds.push(zone.id);
+    }
+
+    const departmentIds = [];
+    for (const dept of departments) {
+      let row = (await client.query(
+        'SELECT id FROM departments WHERE tenant_id = $1 AND code = $2', [tenant.id, dept.code],
+      )).rows[0];
+      if (!row) {
+        row = (await client.query(
+          'INSERT INTO departments (tenant_id, code, name_vi) VALUES ($1,$2,$3) RETURNING id',
+          [tenant.id, dept.code, dept.name_vi],
+        )).rows[0];
+      }
+      departmentIds.push(row.id);
+    }
+
+    await client.query('COMMIT');
+    return {
+      tenantId: tenant.id,
+      tenantCode: code,
+      plan: tenant.plan,
+      adminId: admin.id,
+      adminEmail,
+      projectId: project.id,
+      projectCode,
+      zoneIds,
+      departmentIds,
+    };
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
