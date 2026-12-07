@@ -12,31 +12,34 @@ try{
     const r=await fetch(s.base+path,{method,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
     return {status:r.status,data:await r.json()};
   };
-  const sd=await api('/api/shop-drawings',{project_id:projectId,zone_id:zoneId,drawing_code:'TR-TEST'});
+  // B16: `/api/shop-drawings` đã nghỉ hưu (410) ⇒ port sang submittals v2.
+  // Bất biến giữ: DRAFT→APPROVED bị 422; trình duyệt thiếu revision bị chặn;
+  // SUBMITTED→APPROVED được; APPROVED→AS_BUILT được và as-built chỉ ghi MỘT lần
+  // (v2 không có endpoint as-built riêng; AS_BUILT là trạng thái cuối,
+  // lib/transitions.js:33-36).
+  const sd=await api(`/api/projects/${projectId}/submittals`,{code:'TR-TEST',type:'SHOP_DRAWING',zone_id:zoneId});
   const sdId=sd.data?.id;
-  ok(!!sdId,`draft shop created, got ${JSON.stringify(sd.data)}`);
+  ok(!!sdId,`draft submittal created, got ${JSON.stringify(sd.data)}`);
   if(sdId){
-    const bad=await api(`/api/shop-drawings/${sdId}/transition`,{to_status:'APPROVED'});
+    const bad=await api(`/api/submittals/${sdId}/transition`,{to_status:'APPROVED'});
     ok(bad.status===422,`DRAFT to APPROVED rejected 422, got ${bad.status}`);
-    const good=await api(`/api/shop-drawings/${sdId}/transition`,{to_status:'SUBMITTED'});
-    ok(good.status===200 && good.data.status==='SUBMITTED','DRAFT to SUBMITTED succeeds');
-    const approved=await api(`/api/shop-drawings/${sdId}/transition`,{to_status:'APPROVED'});
-    const built=await api(`/api/shop-drawings/${sdId}/as-built`,{notes:'As-built E2E'});
-    const again=await api(`/api/shop-drawings/${sdId}/as-built`,{notes:'duplicate'});
-    ok(approved.status===200 && built.status===201 && built.data.as_built_status==='RECORDED' && again.status===409,'approved shop records as-built once');
+    const noRev=await api(`/api/submittals/${sdId}/transition`,{to_status:'SUBMITTED'});
+    ok(noRev.status===422 && noRev.data?.code==='REVISION_REQUIRED',`submit needs revision, got ${noRev.status}/${noRev.data?.code}`);
+    const rev=await api(`/api/submittals/${sdId}/revisions`,{});
+    ok(rev.status===201,`revision created, got ${rev.status}`);
+    const approved=await api(`/api/submittals/${sdId}/transition`,{to_status:'APPROVED'});
+    ok(approved.status===200 && approved.data.status==='APPROVED',`SUBMITTED to APPROVED succeeds, got ${approved.status}/${approved.data?.status}`);
+    const built=await api(`/api/submittals/${sdId}/transition`,{to_status:'AS_BUILT'});
+    const after=await api(`/api/submittals/${sdId}`,undefined,'GET');
+    const again=await api(`/api/submittals/${sdId}/transition`,{to_status:'AS_BUILT'});
+    ok(built.status===200 && built.data.status==='AS_BUILT' && !!after.data?.as_built_at && again.status===422,
+      `approved submittal records as-built once (built ${built.status}, at ${after.data?.as_built_at}, again ${again.status})`);
   }
-  const ms=await api('/api/material-submittals',{project_id:projectId,submittal_code:'TR-MS'});
-  const msId=ms.data?.id;
-  ok(!!msId,`draft submittal created, got ${JSON.stringify(ms.data)}`);
-  if(msId){
-    ok((await api(`/api/material-submittals/${msId}/approve`)).status===422,'approve from DRAFT rejected');
-    ok((await api(`/api/material-submittals/${msId}/submit`)).status===200,'submittal submitted');
-    ok((await api(`/api/material-submittals/${msId}/approve`)).status===422,'pending physical sample blocks approval');
-    const sample=await api(`/api/material-submittals/${msId}/physical-sample`,{status:'ACCEPTED'},'PATCH');
-    ok(sample.status===200 && sample.data.physical_sample_status==='ACCEPTED','physical sample accepted');
-    const approved=await api(`/api/material-submittals/${msId}/approve`);
-    ok(approved.status===200 && approved.data.status==='APPROVED','submitted submittal approved');
-  }
+  // B16: bỏ khối material-submittals (submit/approve/physical_sample_status) vì
+  // `physical_sample_status` không tồn tại trong submittals v2 (mẫu là bản ghi riêng);
+  // duyệt nhiều cấp đã được phủ bởi submittals.mjs:124-142 (2 cấp, cấp 1 xong chưa
+  // APPROVED) và approval-engine.mjs (thứ tự cấp/sai vai trò/trùng cấp).
+
   const ct=await api(`/api/projects/${projectId}/contracts`,{contract_no:'TR-CT',vendor_name:'TR Vendor',total_value:1000000});
   const inv=await api(`/api/contracts/${ct.data?.id}/invoices`,{invoice_no:'TR-INV',amount:100000});
   const pr=await api(`/api/invoices/${inv.data?.id}/payment-requests`,{request_no:'TR-PR',amount:90000});

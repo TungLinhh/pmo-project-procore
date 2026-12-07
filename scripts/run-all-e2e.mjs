@@ -151,7 +151,7 @@ const NEEDS_EXTERNAL = {
 const RUN_AI = ['demo-real-ai.mjs', 'ai-srs-evaluation.mjs', 'ai-live-openrouter.mjs'];
 // These composite browser suites own a full synthetic project and assume a
 // fresh harness. Keep their fixtures out of the shared demo database.
-const OWN_HARNESS = ['admin-role-workflows.mjs', 'role-state-continuation.mjs', 'approval-chains.mjs',
+const OWN_HARNESS = ['admin-role-workflows.mjs', 'role-state-continuation.mjs',
   ...ALL.filter(file => /^remediation-T\d+\.mjs$/.test(file))];
 
 const args = process.argv.slice(2);

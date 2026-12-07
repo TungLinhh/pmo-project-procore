@@ -203,8 +203,86 @@ Không `git checkout`. Không sửa code sản phẩm.
 **Ba lệnh kiểm (đo 2026-12-07):** `node scripts/check-test-targets.mjs` → `OK files=473 no violations` ·
 `node scripts/check-docs-status.mjs` → `PASS — 79 file đã quét` · `node scripts/with-test-db.mjs --task T81 -- node scripts/run-ci-suites.mjs` → 14/14 suite CI.
 
-Bốn file còn lại của Lô 2 (`p3-transitions`, `approval-chains`, `remediation-T10`,
-`work-items-materials`) chưa làm trong lượt này.
+#### Lô 2b-B — 4 file còn lại (✅ XONG 2026-12-07)
+
+Nguyên tắc của lô: **bổ sung coverage vào bài v2 đang xanh TRƯỚC, chứng minh coverage mới có thể đỏ, rồi mới
+xoá/port bài legacy**. Không xoá trắng để hết đỏ.
+
+| Bài | Kết luận | Bất biến giữ được (đích v2) | Kết quả đo (2026-12-07) |
+|---|---|---|---|
+| `p3-transitions.mjs` | **PORT một phần** | Submittal v2: `DRAFT→APPROVED` bị 422; trình duyệt thiếu revision bị `422 REVISION_REQUIRED`; tạo revision ⇒ `SUBMITTED`; `SUBMITTED→APPROVED` được; `APPROVED→AS_BUILT` được và **as-built ghi một lần** (`as_built_at` đặt, lần hai 422 vì `AS_BUILT` là trạng thái cuối). Khối payment (`PUT /api/payment-requests/:id`: `APPROVED→REJECTED` 422) và `sync/resolve` (double resolve 422) giữ nguyên, không đỏ. | **ALL PASS** |
+| `work-items-materials.mjs` | **GIỮ + BỎ phần `materials`** | Giữ: productivity upsert idempotent, `actual_output` âm 400, site được gán ghi được; link `construction_schedule_item` (còn sống cho planner/cpm); link `payment_request`. | **ALL PASS** (12 check) |
+| `approval-chains.mjs` | **XOÁ** sau khi port phần thiếu sang `approval-engine.mjs` | Xem bảng coverage bên dưới. | `approval-engine.mjs` **39/39 PASS** |
+| `remediation-T10.mjs` | **XOÁ** sau khi bổ sung vào `procurement.mjs` | Xem bảng coverage bên dưới. | `procurement.mjs` **45/45 PASS** |
+
+**Khẳng định bỏ (có lý do + nơi phủ):**
+
+- `p3-transitions` khối `material-submittals` (`submit/approve/physical_sample_status`): bỏ vì `submittals` v2
+  **không có** `physical_sample_status` (mẫu là bản ghi riêng). Duyệt nhiều cấp được phủ bởi
+  `submittals.mjs:124-142` (chain 2 cấp, cấp 1 xong **chưa** APPROVED) và `approval-engine.mjs:145-151`
+  (nhảy cấp 422), `:198-201` (sai vai trò 403).
+- `work-items-materials` tạo `/api/materials`, link `material_id`, và toàn bộ lifecycle 7 trạng thái: bỏ vì bảng
+  `materials` đã nghỉ hưu. Luồng hiện hành MR → PO → GRN → tồn kho phủ đầy đủ bởi `procurement.mjs`. Dòng
+  `DELETE FROM materials` trong cleanup cũng bỏ theo.
+
+**Bằng chứng đỏ của coverage mới** (sửa tạm code sản phẩm hoặc bản sao bài, chạy thấy FAIL, `cp` khôi phục từ
+`/tmp`; không `git checkout`):
+
+1. `procurement.mjs` — "422 không đổi GRN và không ghi audit": bỏ guard `GRN_STOCK_CONSUMED` (điều kiện thành
+   `false && …`) ⇒
+   `❌ 422 không đổi GRN và không ghi audit: status=POSTED→VOIDED voided_at=2026-12-07T06:37:39.415Z audit=2→3`
+2. `procurement.mjs` — "422 có X-Request-ID": bỏ `res.setHeader('X-Request-ID', …)` trong `backend/src/index.js:118` ⇒
+   `❌ 422 có X-Request-ID: null`
+3. `procurement.mjs` — "vai trò không có quyền huỷ GRN → 403": cấp tạm `material.approve` cho `ACCOUNTING` ⇒
+   `❌ vai trò không có quyền huỷ GRN → 403: 422 GRN_STOCK_CONSUMED`
+4. `remediation-T20.mjs` — "admin user list không lộ password_hash": thêm `u.password_hash` vào SELECT của
+   `backend/src/routes/admin.js:29` ⇒ `FAIL — admin user list không lộ password_hash (B16): user 1 lộ password_hash`
+5. `approval-engine.mjs` — validation chain port từ bài legacy: bỏ kiểm `resource_type` + `validateLevels` ⇒
+   `❌ unknown role rejected with 400: 200` · `❌ unknown resource rejected with 400: 200` · `❌ six levels rejected with 400: 200`
+6. `p3-transitions.mjs` — as-built một lần: bỏ `as_built_at = CASE WHEN …` trong `submittals.js:224` ⇒
+   `FAIL approved submittal records as-built once (built 200, at null, again 422)`
+
+**Lỗi harness phát hiện khi chứng minh đỏ:** `remediation-T20.mjs` có `check(name, fn)` **không `await fn()`**.
+Với `fn` async, `PASS` in ra ngay còn khẳng định chạy dở dang và bị `process.exit` giết ở cuối file ⇒ khẳng định
+"site 403" cũ **không bao giờ chạy**. Đã sửa `check` thành `async` + `await fn()`, và `await` mọi lời gọi. Đây là
+đúng cái bẫy "khẳng định chỉ có tác dụng khi nó có thể đỏ".
+
+**Bảng coverage của 2 bài đã xoá**
+
+`approval-chains.mjs`:
+
+| Nhóm khẳng định | Bài v2 phủ |
+|---|---|
+| `GET /api/admin/users` không lộ `password_hash` | **mới**: `remediation-T20.mjs` check "admin user list không lộ password_hash (B16)" |
+| PM không đọc được danh sách user (403) | `remediation-route-actions.mjs:82` (`admin.users` pm:403, site:403, admin:200) · `remediation-T41.mjs:81-89` |
+| Danh sách user chỉ thấy tài khoản cùng tenant | `remediation-T47.mjs:80-83` (outsider không thấy `@hbg.com`) |
+| Site không cấu hình chain (403) | `remediation-T44.mjs:66-67` |
+| Chain config validation: unknown role/resource/department, 6 levels | **mới**: `approval-engine.mjs:105-119` |
+| PM không ghi được chain (403) | **mới**: `approval-engine.mjs:119` |
+| Chain mặc định chặn duyệt thẳng; L2 không trước L1 | `approval-engine.mjs:150-152` |
+| PM duyệt L1 xong vẫn chờ; PM không duyệt cấp admin | `approval-engine.mjs:146-148` · `:198-201` |
+| Admin xong L2; lịch sử đủ bước | `approval-engine.mjs:159-163` |
+| Chain 5 cấp + lịch sử + review lặp | `shop-approval.mjs:80-148` |
+| Department override chọn chain theo phòng ban / dự án không dept vẫn 1 cấp | `approval-engine.mjs:86-89` · `:168-170` |
+| Xoá chain cấu hình | `role-state-continuation.mjs:80` (UI). *Quan sát:* `DELETE /api/approval-chains/:id` khi đã có `approval_instances` tham chiếu trả **500** (FK `approval_instances.chain_id`) thay vì 409 — ngoài phạm vi B16, ghi lại để quyết định sau. |
+
+`remediation-T10.mjs`:
+
+| Nhóm khẳng định | Bài v2 phủ |
+|---|---|
+| Transition bị 422 thì dòng **và** audit không đổi | **mới**: `procurement.mjs` "422 không đổi GRN và không ghi audit" (đo status/voided_at + `count(*)` audit trước/sau) |
+| Response lỗi có `X-Request-ID` | **mới**: `procurement.mjs` "422 có X-Request-ID" |
+| Vai trò không có quyền ghi vật tư → 403 | **mới**: `procurement.mjs` "vai trò không có quyền huỷ GRN → 403" |
+| 409 stale (`expected_status` cũ) | **không có tương đương v2**: `procurement` v2 không nhận `expected_status`; lạc hậu được chốt bằng `FOR UPDATE` + so trạng thái (`procurement.js:1198-1204`) và chỉ 409 khi có race thật. Không dựng lại bằng test giả được. |
+| 404 tenant khác | Chưa có bài v2 trực tiếp cho GRN; cách ly tenant của resource v2 được phủ ở `procurement.mjs` "MR dự án khác → 404"/"mở MR dự án khác theo id → 404" và `remediation-route-actions.mjs` (outsider 404/200 theo route). |
+
+**Số file test giảm 2:** `find tests/e2e -name '*.mjs' | wc -l` → **338** sau khi xoá (hai file ít đi).
+`node scripts/check-test-targets.mjs` đổi từ `files=473` sang `files=471`.
+
+**Ba lệnh kiểm (đo 2026-12-07):** `node scripts/check-test-targets.mjs` → `OK files=471 no violations` ·
+`node scripts/check-docs-status.mjs` → `PASS — 79 file đã quét` ·
+`node scripts/with-test-db.mjs --task T79 -- node scripts/run-ci-suites.mjs` → `✅ 14/14 suite CI PASS`.
+`rg -n "approval-chains\.mjs|remediation-T10" scripts tests` → không còn dòng nào.
 
 ### Lô 3 — `PILOT-DATA` (13 file)
 

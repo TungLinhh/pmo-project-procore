@@ -28,7 +28,7 @@ try {
   await db.query("INSERT INTO material_submittals(project_id,submittal_code,status,sla_days,supervisor_approval_days,supervisor_deadline) VALUES($1,'SYNTHETIC-MSB-CORPUS','DRAFT',7,3,CURRENT_DATE+7)",[fixture.projectId]);
 } finally { await db.end(); }
 const suites = [
-  'api', 'payment-sla', 'shop-approval', 'schema', 'master-data-crud', 'approval-chains',
+  'api', 'payment-sla', 'shop-approval', 'schema', 'master-data-crud',
   'p2-authz-matrix', 'project-list-roles', 'cross-tenant-guard', 'auth-tenant', 'db-role',
   'payment-bulk', 'payment-ar', 'submittals-filter', 'work-items-materials', 'manpower-plan',
   'realtime', 'mfa', 'crypto', 'pdpl', 'sso', 'monitoring', 'retention', 'backup',

@@ -194,8 +194,25 @@ try {
     method: 'POST', body: JSON.stringify({ warehouse_id: warehouse.data.id, material_code: 'THEP-D10', txn_type: 'ISSUE', qty: 1000 }),
   });
   check('xuất quá tồn → 422', overIssue.status === 422 && overIssue.data.code === 'INSUFFICIENT_STOCK', `${overIssue.status} ${overIssue.data.code}`);
+  // B16 (từ bài legacy T10 lifecycle): transition bị 422 phải KHÔNG đổi dòng và KHÔNG ghi
+  // audit, và response lỗi phải mang X-Request-ID để tra log. Đo trước/sau, không
+  // chỉ đọc mã lỗi.
+  const grnBefore = await api(procToken, `/api/goods-receipts/${grn1.data.id}`);
+  const auditBefore = (await s.db.query("SELECT count(*)::int n FROM audit_log WHERE resource_type='goods_receipt' AND resource_id=$1", [grn1.data.id])).rows[0].n;
   const voidConsumed = await api(pmToken, `/api/goods-receipts/${grn1.data.id}/void`, { method: 'POST', body: JSON.stringify({ reason: 'Huỷ sau khi đã xuất' }) });
   check('không huỷ GRN khi hàng đã xuất → 422', voidConsumed.status === 422 && voidConsumed.data.code === 'GRN_STOCK_CONSUMED', `${voidConsumed.status} ${voidConsumed.data.code}`);
+  const grnAfter = await api(procToken, `/api/goods-receipts/${grn1.data.id}`);
+  const auditAfter = (await s.db.query("SELECT count(*)::int n FROM audit_log WHERE resource_type='goods_receipt' AND resource_id=$1", [grn1.data.id])).rows[0].n;
+  check('422 không đổi GRN và không ghi audit', grnAfter.data.status === 'POSTED' && grnAfter.data.status === grnBefore.data.status
+    && grnAfter.data.voided_at === grnBefore.data.voided_at && auditAfter === auditBefore,
+  `status=${grnBefore.data.status}→${grnAfter.data.status} voided_at=${grnAfter.data.voided_at} audit=${auditBefore}→${auditAfter}`);
+  check('422 có X-Request-ID', voidConsumed.headers.get('x-request-id') != null, String(voidConsumed.headers.get('x-request-id')));
+  // B16 (từ bài legacy T10 lifecycle): vai trò chỉ ĐỌC vật tư không được huỷ GRN → 403.
+  const accUser = (await s.db.query("SELECT id FROM users WHERE email = 'accounting@hbg.com'")).rows[0];
+  await api(admin, `/api/projects/${pid}/members`, { method: 'POST', body: JSON.stringify({ user_id: accUser.id }) });
+  const accToken = await login('accounting@hbg.com');
+  const voidByAccounting = await api(accToken, `/api/goods-receipts/${grn1.data.id}/void`, { method: 'POST', body: JSON.stringify({ reason: 'Không có quyền' }) });
+  check('vai trò không có quyền huỷ GRN → 403', voidByAccounting.status === 403, `${voidByAccounting.status} ${voidByAccounting.data.code || ''}`);
   const adjust = await api(procToken, `/api/projects/${pid}/procurement/inventory-transactions`, {
     method: 'POST', body: JSON.stringify({ warehouse_id: warehouse.data.id, material_code: 'THEP-D10', txn_type: 'ADJUSTMENT', qty_delta: 10, note: 'Kiểm kê thừa' }),
   });

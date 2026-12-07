@@ -100,6 +100,24 @@ try {
   });
   check('cấu hình chain submittal 3 cấp theo phòng ban', chain.status === 200 && chain.data.levels?.length === 3, `${chain.status}`);
 
+  // B16 (port từ bài legacy approval-chain): cấu hình chain không hợp lệ bị từ chối và
+  // người không có quyền không ghi được. Đây là nhóm khẳng định duy nhất của bài
+  // legacy không có bài v2 nào khác phủ.
+  for (const [body, expected, label] of [
+    [{ resource_type: 'submittal', levels: [{ level: 1, role: 'KING' }] }, 400, 'unknown role'],
+    [{ resource_type: 'teleport', levels: [{ level: 1, role: 'PM' }] }, 400, 'unknown resource'],
+    [{ department_id: 2147483647, resource_type: 'submittal', levels: [{ level: 1, role: 'PM' }] }, 404, 'unknown department'],
+    [{ resource_type: 'submittal', levels: [1, 2, 3, 4, 5, 6].map((level) => ({ level, role: 'PM' })) }, 400, 'six levels'],
+  ]) {
+    const badChain = await api(admin, '/api/approval-chains', { method: 'POST', body: JSON.stringify(body) });
+    check(`${label} rejected with ${expected}`, badChain.status === expected, `${badChain.status}`);
+  }
+  const pmChain = await api(pm, '/api/approval-chains', {
+    method: 'POST',
+    body: JSON.stringify({ resource_type: 'submittal', levels: [{ level: 1, role: 'PM' }] }),
+  });
+  check('PM cannot write approval chains', pmChain.status === 403, `${pmChain.status}`);
+
   const newSubmittal = async (pid, token = pm) => {
     const created = await api(token, `/api/projects/${pid}/submittals`, {
       method: 'POST',

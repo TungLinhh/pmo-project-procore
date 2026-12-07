@@ -40,7 +40,6 @@ const db = getDb();
 let projectId;
 let zoneId;
 let workItemId;
-let materialId;
 
 try {
   const login = await api(null, '/api/auth/login', json({ email: 'admin@hbg.com', password: 'admin123' }));
@@ -95,15 +94,9 @@ try {
   }));
   ok(linkSchedule.status === 201, `schedule linked to work item (${linkSchedule.status})`);
 
-  const material = await api(token, '/api/materials', json({
-    project_id: projectId, zone_id: zoneId, material_code: 'MAT-WI-001', name_vi: 'Vật tư kiểm thử',
-  }));
-  materialId = material.body?.id;
-  ok(Boolean(materialId), `material created (${materialId})`);
-  const linkMaterial = await api(token, `/api/work-items/${workItemId}/links`, json({
-    resource_type: 'material', resource_id: materialId,
-  }));
-  ok(linkMaterial.status === 201, `material linked to work item (${linkMaterial.status})`);
+  // B16: bỏ tạo `/api/materials` + link `material_id` + toàn bộ lifecycle 7 trạng
+  // thái: bảng `materials` đã nghỉ hưu (route trả 410). Luồng vật tư hiện hành là
+  // MR → PO → GRN → tồn kho, phủ đầy đủ bởi tests/e2e/procurement.mjs.
 
   const contract = await api(token, `/api/projects/${projectId}/contracts`, json({ contract_no: `WI-CT-${stamp}`, total_value: 100000 }));
   const invoice = await api(token, `/api/contracts/${contract.body?.id}/invoices`, json({ invoice_no: `WI-INV-${stamp}`, amount: 100000 }));
@@ -114,26 +107,9 @@ try {
   ok(linkPayment.status === 201, `payment request linked to work item (${linkPayment.status})`);
 
   const links = await api(token, `/api/work-items/${workItemId}/links`);
-  ok(links.status === 200 && links.body?.schedule?.length === 1 && links.body?.materials?.length === 1 && links.body?.payment_requests?.length === 1,
-    `work item links expose schedule, material and payment (${JSON.stringify({ schedule: links.body?.schedule?.length, materials: links.body?.materials?.length, payments: links.body?.payment_requests?.length })})`);
+  ok(links.status === 200 && links.body?.schedule?.length === 1 && links.body?.payment_requests?.length === 1,
+    `work item links expose schedule and payment (${JSON.stringify({ schedule: links.body?.schedule?.length, payments: links.body?.payment_requests?.length })})`);
 
-  let lifecycle = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'MSB_PREPARING' }));
-  ok(lifecycle.status === 200 && lifecycle.body?.procurement_status === 'MSB_PREPARING', 'material REQUESTED → MSB_PREPARING');
-  lifecycle = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'MSB_APPROVED' }));
-  ok(lifecycle.status === 200 && lifecycle.body?.procurement_status === 'MSB_APPROVED', 'material MSB_PREPARING → MSB_APPROVED');
-  lifecycle = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'PO_ISSUED', po_number: 'PO-WI-001' }));
-  ok(lifecycle.status === 200 && lifecycle.body?.po_number === 'PO-WI-001', 'material MSB_APPROVED → PO_ISSUED');
-  lifecycle = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'IN_TRANSIT' }));
-  ok(lifecycle.status === 200 && lifecycle.body?.procurement_status === 'IN_TRANSIT', 'material PO_ISSUED → IN_TRANSIT');
-  lifecycle = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'DELIVERED' }));
-  ok(lifecycle.status === 200 && lifecycle.body?.procurement_status === 'DELIVERED', 'material IN_TRANSIT → DELIVERED');
-  lifecycle = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'ACCEPTED', acceptance_result: 'PASS' }));
-  ok(lifecycle.status === 200 && lifecycle.body?.procurement_status === 'ACCEPTED' && lifecycle.body?.accepted_at, 'material DELIVERED → ACCEPTED');
-
-  const stale = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'PO_ISSUED', expected_status: 'REQUESTED', po_number: 'SYNTHETIC-STALE-PO' }));
-  ok(stale.status === 409, `stale material transition → 409 (${stale.status})`);
-  const invalid = await api(token, `/api/materials/${materialId}/lifecycle`, json({ to_status: 'DELIVERED' }));
-  ok(invalid.status === 422, `invalid material transition → 422 (${invalid.status})`);
 } finally {
   if (projectId) {
     await db.prepare('DELETE FROM payment_request_items WHERE work_item_id IN (SELECT id FROM work_items WHERE project_id = ?)').runAsync(projectId).catch(() => {});
@@ -141,7 +117,6 @@ try {
     await db.prepare('DELETE FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id = ?)').runAsync(projectId).catch(() => {});
     await db.prepare('DELETE FROM contracts WHERE project_id = ?').runAsync(projectId).catch(() => {});
     await db.prepare('DELETE FROM work_items WHERE project_id = ?').runAsync(projectId).catch(() => {});
-    await db.prepare('DELETE FROM materials WHERE project_id = ?').runAsync(projectId).catch(() => {});
     await db.prepare('DELETE FROM construction_schedule_items WHERE project_id = ?').runAsync(projectId).catch(() => {});
     await db.prepare('DELETE FROM zones WHERE project_id = ?').runAsync(projectId).catch(() => {});
     await db.prepare('DELETE FROM project_members WHERE project_id = ?').runAsync(projectId).catch(() => {});

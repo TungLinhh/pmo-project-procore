@@ -1301,7 +1301,7 @@ PGPASSWORD=pmo_dev_pwd psql -h 127.0.0.1 -p 5433 -U pmo_user -d pmo
 | `p5-money.mjs` | Every amount is `number`; JS sum = SQL SUM; no NaN |
 | `ingest-happy.mjs` | Happy-path commits of the 6 minor ingestors |
 | `p3-*.mjs` | Ledger, single pool + safe shutdown, sequences, txAudit atomicity + defer, transitions 422 |
-| `approval-chains.mjs` | Chain enforce + roles + department override + negatives |
+| `shop-approval.mjs` / `approval-engine.mjs` | Chain enforce + roles + department override + negatives, trên `submittals` v2 (thay `approval-chains.mjs` đã xoá ở B16) |
 | `p4-*.mjs` | Storage interface, deploy surface, CLIENT apply, container smoke |
 | `api/payment-sla/shop-approval/schema/browser` | Legacy CI chain (also in `npm test`) |
 | `lib.mjs` | Shared helpers (login/api/psql, no absolute paths) |
