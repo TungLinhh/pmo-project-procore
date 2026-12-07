@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import '../tests/tools/require-test-target.mjs';
 import {selectTest,demoExclusion} from './lib/e2e-selection.mjs';
+import { classifyGateResult, parseGateResult } from './lib/release-evidence.mjs';
 // Chạy TẤT CẢ bài e2e, kể cả những bài `release-gate.mjs` không gọi.
 //
 // Vì sao cần: repo có 142 bài `tests/e2e/*.mjs` nhưng gate chỉ gọi 55. 88 bài **chưa
@@ -15,7 +16,7 @@ import {selectTest,demoExclusion} from './lib/e2e-selection.mjs';
 // đụng dữ liệu của nhau và làm hỏng đúng những bài đang kiểm.
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { spawn, execSync, execFileSync } from 'node:child_process';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve as resolvePath } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 
@@ -150,7 +151,8 @@ const NEEDS_EXTERNAL = {
 const RUN_AI = ['demo-real-ai.mjs', 'ai-srs-evaluation.mjs', 'ai-live-openrouter.mjs'];
 // These composite browser suites own a full synthetic project and assume a
 // fresh harness. Keep their fixtures out of the shared demo database.
-const OWN_HARNESS = ['admin-role-workflows.mjs', 'role-state-continuation.mjs'];
+const OWN_HARNESS = ['admin-role-workflows.mjs', 'role-state-continuation.mjs', 'approval-chains.mjs',
+  ...ALL.filter(file => /^remediation-T\d+\.mjs$/.test(file))];
 
 const args = process.argv.slice(2);
 const exact = (args.find((a) => a.startsWith('--exact=')) || '').slice(8).split(',').map((name) => name.trim()).filter(Boolean);
@@ -231,9 +233,15 @@ function run(file, envOverride = {}) {
     // `p2-jobs-masterdata`, `p1-project-close`… (đo 2026-09-28: 9 bài đỏ, tất cả vì
     // một nguyên nhân). Bài `auth-rate-limit.mjs` **tự kiểm hạn mức này** nên nó nằm
     // trong `NEEDS_EXTERNAL` và không bị ảnh hưởng.
+    const testArgs = [join(E2E, file)];
+    // The nested harness filters parent environment. Pass this evidence path
+    // after its command separator so T67 verifies the selected report.
+    if (file === 'remediation-T67.mjs' && process.env.E2E_REPORT) {
+      testArgs.push(`--report=${resolvePath(process.env.E2E_REPORT)}`);
+    }
     const childArgs = OWN_HARNESS.includes(file)
-      ? ['scripts/with-test-db.mjs', '--task', `T${900 + OWN_HARNESS.indexOf(file)}`, '--ui', '--', process.execPath, join(E2E, file)]
-      : [join(E2E, file)];
+      ? ['scripts/with-test-db.mjs', '--task', `T${900 + OWN_HARNESS.indexOf(file)}`, '--ui', '--', process.execPath, ...testArgs]
+      : testArgs;
     const child = spawn('node', childArgs, {
       env: childEnvFor(file, envOverride),
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -321,7 +329,7 @@ async function waitForServer(timeoutMs = 45000) {
 }
 
 const report = [];
-let pass = 0; let fail = 0; let skip = 0;
+let pass = 0; let fail = 0; let skip = 0; let blocked = 0;
 
 // --dry-run: in kế hoạch child env cho mọi bài rồi thoát, không fixture/spawn.
 // Dùng để khóa coherence (T04) mà không chạy cả bộ.
@@ -403,10 +411,11 @@ for (const file of ALL) {
   process.stdout.write(`  … ${file}`);
   const r = await run(file);
   const fails = (r.out.match(/^FAIL/gm) || []).length;
-  const status = r.code === 0 ? (/^(?:SKIP|NOT_RUN)\b/m.test(r.out)&&!/^\s*PASS\b/m.test(r.out)?'SKIP':fails ? 'FAIL' : 'PASS') : 'FAIL';
-  if (status === 'PASS') pass += 1; else if(status==='SKIP')skip++;else fail += 1;
+  const status = classifyGateResult(file, r.code, r.out)
+    ?? (r.code === 0 ? (/^(?:SKIP|NOT_RUN)\b/m.test(r.out)&&!/^\s*PASS\b/m.test(r.out)?'SKIP':fails ? 'FAIL' : 'PASS') : 'FAIL');
+  if (status === 'PASS') pass += 1; else if(status==='SKIP')skip++;else if(status==='BLOCKED')blocked++;else fail += 1;
   const lines = r.out.split('\n').filter((l) => /^FAIL|Error|error:|AssertionError/.test(l)).slice(0, 4);
-  report.push({ file, status, code: r.code, signal: r.signal, ms: r.ms, fails, lines, exec_count: status==='SKIP'?0:1,...(status==='SKIP'?{why:r.out.split('\n').find(l=>/^SKIP\b/.test(l))}: {}) });
+  report.push({ file, status, code: r.code, signal: r.signal, ms: r.ms, fails, lines, exec_count: status==='SKIP'?0:1,...(status==='SKIP'?{why:r.out.split('\n').find(l=>/^(?:SKIP|NOT_RUN)\b/.test(l))}: {}),...(status==='BLOCKED'?{why:parseGateResult(r.out)?.reasons}: {}) });
   console.log(`\r  ${status === 'PASS' ? '✓' : status==='SKIP'?'–':'✗'} ${file.padEnd(34)} ${String(Math.round(r.ms / 1000)).padStart(4)}s${fails ? ` · ${fails} FAIL` : ''}${r.signal ? ` · ${r.signal}` : ''}   `);
   if (status === 'FAIL' && lines.length) for (const l of lines) console.log(`       ${l.slice(0, 150)}`);
 }
@@ -426,7 +435,7 @@ for (const file of ALL.filter((f) => (RUN_LAST.includes(f) && selected(f)) && (!
 const reportPath = process.env.E2E_REPORT || '/tmp/opencode/e2e-all.json';
 mkdirSync(dirname(reportPath), { recursive: true });
 writeFileSync(reportPath, JSON.stringify(report, null, 2));
-console.log(`\n  TỔNG: ${pass} PASS · ${fail} FAIL · ${skip} bỏ qua/helper`);
+console.log(`\n  TỔNG: ${pass} PASS · ${fail} FAIL · ${blocked} BLOCKED · ${skip} bỏ qua/helper`);
 if (fail) {
   console.log('\n  BÀI ĐỎ:');
   for (const r of report.filter((x) => x.status === 'FAIL')) {
@@ -434,4 +443,4 @@ if (fail) {
     for (const l of r.lines || []) console.log(`       ${l.slice(0, 150)}`);
   }
 }
-process.exit(fail ? 1 : 0);
+process.exit(fail || blocked ? 1 : 0);

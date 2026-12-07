@@ -4,11 +4,13 @@
 //   node tests/e2e/remediation-final-gate.mjs [--report <e2e-report.json>]
 // In ACCEPTED hoặc NOT_ACCEPTED + reasons JSON; exit tương ứng.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { assessSuiteEvidence } from '../../scripts/lib/release-evidence.mjs';
 
 const reasons = [];
-const need = (cond, msg) => { if (!cond) reasons.push(msg); };
+const findings = [];
+const need = (cond, msg, kind = 'BLOCKED') => { if (!cond) { reasons.push(msg); findings.push({ kind, message: msg }); } };
 const reportIndex = process.argv.indexOf('--report');
 const reportArg = (reportIndex >= 0 ? process.argv[reportIndex + 1] : process.env.E2E_REPORT) || '';
 
@@ -34,7 +36,7 @@ const guards = [
 ];
 for (const [bin, argv] of guards) {
   try { execFileSync(bin, argv, { encoding: 'utf8', timeout: 180000, stdio: 'pipe' }); }
-  catch (e) { need(false, `guard đỏ: ${argv.join(' ')}`); }
+  catch (e) { need(false, `guard đỏ: ${argv.join(' ')}`, 'FAIL'); }
 }
 
 // 3. Residuals/coverage: questions mở phải liệt kê tường minh (không giấu).
@@ -64,13 +66,14 @@ if (existsSync('artifacts/ui-audit/ledger.json')) {
 if (reportArg && existsSync(reportArg)) {
   const rep = JSON.parse(readFileSync(reportArg, 'utf8'));
   const rows = Array.isArray(rep) ? rep : rep.report || [];
-  const executed = rows.filter((r) => ['PASS', 'FAIL'].includes(r.status));
+  const expected = readdirSync('tests/e2e').filter(file => file.endsWith('.mjs'));
+  const { executed, failed, invalidExecutions, unverified, missing, duplicates } = assessSuiteEvidence(rows, expected);
+  need(missing.length === 0, `report thiếu bài: ${missing.join(', ')}`);
+  need(duplicates.length === 0, `report trùng bài: ${duplicates.join(', ')}`, 'FAIL');
   need(executed.length > 0, 'report rỗng');
-  need(executed.every((r) => r.exec_count === 1), 'có bài exec_count ≠ 1 (chạy lại bài xanh)');
-  const failed = executed.filter((r) => r.status === 'FAIL');
-  need(failed.length === 0, `suite còn đỏ: ${failed.map((r) => r.file).slice(0, 8).join(', ')}`);
-  const unexecuted = rows.filter(row => ['SKIP', 'BLOCKED', 'PENDING', 'NOT_RUN'].includes(row.status));
-  need(unexecuted.length === 0, `suite chưa được xác minh: ${unexecuted.map(row => row.file).join(', ')}`);
+  need(invalidExecutions.length === 0, 'có bài exec_count ≠ 1 (chạy lại bài xanh)', 'FAIL');
+  need(failed.length === 0, `suite còn đỏ: ${failed.map((r) => r.file).slice(0, 8).join(', ')}`, 'FAIL');
+  need(unverified.length === 0, `suite chưa được xác minh: ${unverified.map(row => row.file).join(', ')}`);
 } else {
   need(false, `thiếu full-suite report (--report, got '${reportArg || 'trống'}')`);
 }
@@ -80,11 +83,15 @@ try {
   const { createHash } = await import('node:crypto');
   const v = JSON.parse(readFileSync('delivery/PMO_HANDOVER_2026-10-09/PACKAGE_VERIFICATION.json', 'utf8'));
   const sha = createHash('sha256').update(readFileSync('delivery/PMO_HANDOVER_2026-10-09/PMO_PROJECT.zip')).digest('hex');
-  need(v.zip_sha256 === sha, 'SHA manifest không khớp ZIP');
+  need(v.zip_sha256 === sha, 'SHA manifest không khớp ZIP', 'FAIL');
+  need(v.status === 'PASS' && v.verified_at && v.frontend_build === 'PASS'
+    && ['freshdb-init.mjs', 'api.mjs', 'browser.mjs'].every(suite => v.suites?.includes(suite)),
+  'ZIP chưa có bằng chứng clean install, build, API và browser');
 } catch {
   need(false, 'thiếu PACKAGE_VERIFICATION.json/ZIP (T65/T66 chưa chạy)');
 }
 
 const verdict = reasons.length === 0 ? 'ACCEPTED' : 'NOT_ACCEPTED';
-console.log(JSON.stringify({ verdict, blocked, reasons }, null, 2));
+const status = reasons.length === 0 ? 'PASS' : findings.some(finding => finding.kind === 'FAIL') ? 'FAIL' : 'BLOCKED';
+console.log(JSON.stringify({ verdict, status, blocked, reasons, findings }, null, 2));
 process.exit(reasons.length ? 1 : 0);

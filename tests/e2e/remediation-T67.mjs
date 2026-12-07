@@ -4,10 +4,18 @@
 // Full suite chạy riêng MỘT lượt nền (E2E_REPORT); ở đây chỉ xác minh + gate.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { parseGateResult } from '../../scripts/lib/release-evidence.mjs';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-let pass = 0, fail = 0;
+let pass = 0, fail = 0, blocked = 0, gateDetails;
 const check = async (name, fn) => {
-  try { await fn(); pass++; console.log(`PASS — ${name}`); }
+  try {
+    const result = await fn();
+    if (result?.status === 'BLOCKED') { blocked++; console.log(`BLOCKED — ${name}: ${result.reasons.join('; ')}`); }
+    else { pass++; console.log(`PASS — ${name}`); }
+  }
   catch (e) { fail++; console.log(`FAIL — ${name}: ${String(e.message).split('\n')[0]}`); }
 };
 
@@ -20,10 +28,12 @@ await check('lint backend + frontend sạch', async () => {
 });
 
 await check('frontend build xanh thư mục tạm', async () => {
-  execFileSync('npm', ['run', 'build', '--workspace=frontend', '--', '--outDir', '/tmp/opencode/t67-dist', '--emptyOutDir=false'], { encoding: 'utf8', timeout: 300000, stdio: 'pipe' });
+  const dist = mkdtempSync(join(tmpdir(), 'pmo-t67-dist-'));
+  try { execFileSync('npm', ['run', 'build', '--workspace=frontend', '--', '--outDir', dist, '--emptyOutDir=false'], { encoding: 'utf8', timeout: 300000, stdio: 'pipe' }); }
+  finally { rmSync(dist, { recursive: true, force: true }); }
 });
 
-await check('final gate ACCEPTED (biên nhận/guard/residuals/coverage/suite/hash)', async () => {
+await check('trạng thái cửa nghiệm thu theo bằng chứng hiện có', async () => {
   const env = { ...process.env };
   const explicitReport = process.argv.find(arg => arg.startsWith('--report='))?.slice(9);
   if (explicitReport) env.E2E_REPORT = explicitReport;
@@ -33,10 +43,16 @@ await check('final gate ACCEPTED (biên nhận/guard/residuals/coverage/suite/ha
     out = execFileSync(process.execPath, ['tests/e2e/remediation-final-gate.mjs'], { encoding: 'utf8', timeout: 600000, env });
   } catch (e) {
     out = String(e.stdout || '') + String(e.stderr || '');
-    assert.fail(`gate NOT_ACCEPTED: ${out.slice(-600)}`);
+    gateDetails = parseGateResult(out);
+    if (e.status === 1 && gateDetails?.status === 'BLOCKED'
+        && gateDetails.findings?.length && gateDetails.findings.every(finding => finding.kind === 'BLOCKED')) return gateDetails;
+    assert.fail(`gate NOT_ACCEPTED: ${out}`);
   }
+  gateDetails = parseGateResult(out);
   assert.match(out, /"verdict": "ACCEPTED"/, 'thiếu ACCEPTED');
 });
 
-console.log(pass && !fail ? '\nALL PASS' : `\n${fail} FAILURE(S)`);
-process.exit(fail ? 1 : 0);
+const status = fail ? 'FAIL' : blocked ? 'BLOCKED' : 'PASS';
+console.log(status === 'PASS' ? '\nALL PASS' : `\n${fail} FAILURE(S), ${blocked} BLOCKED`);
+console.log(`GATE_RESULT ${JSON.stringify({ ...gateDetails, status, verdict: status === 'PASS' ? 'ACCEPTED' : 'NOT_ACCEPTED' })}`);
+process.exit(fail || blocked ? 1 : 0);
