@@ -121,14 +121,6 @@ export async function ingest(filePath, docType, opts) {
   return await i.commit(parsed, opts);
 }
 
-// Project-level file (multi-zone summary)
-export async function ingestProjectLevelFile(filePath, projectId, docType) {
-  if (!PROJECT_LEVEL_TYPES.has(docType)) {
-    throw new Error(`Doc type '${docType}' not supported for project-level ingestion`);
-  }
-  return await ingestProjectLevel.parse(filePath, projectId, { docType });
-}
-
 export async function findOrCreateProject(tenantId, projectCode, extra = {}) {
   const db = getDb();
   let project = await db.prepare('SELECT id FROM projects WHERE tenant_id = ? AND code = ?').getAsync(tenantId, projectCode);

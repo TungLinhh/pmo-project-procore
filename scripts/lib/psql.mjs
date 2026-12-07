@@ -35,31 +35,3 @@ export function psqlQuery(sql, extra = []) {
     maxBuffer: 64 * 1024 * 1024,
   });
 }
-
-/** `psql` chạy một file (dùng cho nạp seed: cần `ON_ERROR_STOP` và rollback). */
-export function psqlFile(file, extra = []) {
-  const { args, password } = psqlArgs(['-v', 'ON_ERROR_STOP=1', '-q', '-f', file]);
-  return execFileSync('psql', args, {
-    stdio: ['ignore', 'ignore', 'pipe'],
-    env: { ...process.env, PGPASSWORD: password },
-    maxBuffer: 64 * 1024 * 1024,
-  });
-}
-
-/**
- * `COPY (…) TO STDOUT` — trả text sẵn dùng cho `COPY … FROM stdin`.
- *
- * Dùng `psql` chứ không dùng driver: `pg` không có `COPY TO STDOUT` qua `prepare()`, và
- * dựng SQL thủ công cho từng giá trị thì dễ sai escape ở cột có dấu nháy/xuống dòng.
- *
- * Lưu ý: `psql -c` **không** nội suy `$1` — nó gửi nguyên văn lên server. Nên ở đây
- * phải nội suy giá trị thật; `inlines` là số nguyên ta ép kiểu trước khi truyền.
- */
-export function psqlCopy(selectSql) {
-  const { args, password } = psqlArgs(['-t', '-A', '-c', `${selectSql} TO STDOUT WITH (FORMAT text, HEADER false)`]);
-  return execFileSync('psql', args, {
-    encoding: 'utf8',
-    env: { ...process.env, PGPASSWORD: password },
-    maxBuffer: 64 * 1024 * 1024,
-  });
-}

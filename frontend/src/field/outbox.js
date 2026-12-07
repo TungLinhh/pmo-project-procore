@@ -149,14 +149,6 @@ export function flush() {
   return pending;
 }
 
-export function outboxStats() {
-  const items = loadOutbox();
-  return {
-    queued: items.filter((i) => i.status === 'queued' || i.status === 'sending').length,
-    dead: items.filter((i) => i.status === 'dead').length,
-  };
-}
-
 export function clearDead() {
   const key = storageKey();
   for (const item of readQueue(key).filter((i) => i.status === 'dead')) removeItem(item, key);

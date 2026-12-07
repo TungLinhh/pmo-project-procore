@@ -4,11 +4,6 @@
 // (`lib/approvals.js:submittalStatusFor`, Pha 8); file này giữ danh mục hợp lệ
 // và cửa sổ trạng thái cho phép sửa/tạo bản sửa.
 
-export const SUBMITTAL_STATUSES = [
-  'DRAFT', 'INTERNAL_REVIEW', 'SUBMITTED', 'REVIEWING',
-  'APPROVED', 'APPROVED_WITH_COMMENTS', 'REJECTED', 'IFC', 'AS_BUILT', 'VOID',
-];
-
 export const SUBMITTAL_TYPES = [
   'SHOP_DRAWING', 'MATERIAL', 'METHOD_STATEMENT', 'RFI', 'SAMPLE', 'MOCKUP', 'AS_BUILT',
 ];

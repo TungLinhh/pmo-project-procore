@@ -16,7 +16,6 @@ export const APPROVAL_RESOURCES = [
   'submittal', 'material_request', 'purchase_order', 'ncr', 'hse_incident',
 ];
 export const DECISIONS = ['APPROVED', 'APPROVED_WITH_COMMENTS', 'REJECTED'];
-export const INSTANCE_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
 
 const toPg = (sql) => {
   let i = 0;

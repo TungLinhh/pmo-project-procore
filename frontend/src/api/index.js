@@ -2,7 +2,6 @@
 import { todayLocal } from '../utils/datetime.js';
 import { t } from '../i18n/index.js';
 const BASE = '/api';
-export const API_BASE = ''; // full URL base (use '' to go via Vite proxy or same-origin)
 
 let _token = localStorage.getItem('pmo_token');
 

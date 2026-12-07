@@ -241,8 +241,3 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
   }
   return report;
 }
-
-export async function ingestPaymentAR(filePath, projectId) {
-  const parsed = await parse(filePath, projectId);
-  return await commit(parsed, projectId);
-}

@@ -62,15 +62,6 @@ export function askSamples() {
   ];
 }
 
-export function askTips() {
-  return [
-    t('ask.tip_scope'),
-    t('ask.tip_citations'),
-    t('ask.tip_keywords'),
-    t('ask.tip_no_guess'),
-    t('ask.tip_readonly'),
-  ];
-}
 
 // --- 3 chips hỏi ngay B2 (dùng chung với dashboard) ----------------------------
 // Nhãn tái dùng keys dashboard.ask_* (VI/EN đủ); text giữ tiếng Việt vì đó là

@@ -68,20 +68,3 @@ export async function auditLog(opts) {
     bef, aft, ctx, fc, note
   );
 }
-
-// Helper: build field_changes by diffing before vs after (shallow).
-// Returns array of { field, from, to } for fields that differ.
-export function diffFields(before, after) {
-  if (!before || !after) return null;
-  const changes = [];
-  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-  for (const k of keys) {
-    if (k === 'updated_at' || k === 'created_at' || k === 'id') continue;
-    const a = before[k];
-    const b = after[k];
-    if (JSON.stringify(a) !== JSON.stringify(b)) {
-      changes.push({ field: k, from: a, to: b });
-    }
-  }
-  return changes.length ? changes : null;
-}

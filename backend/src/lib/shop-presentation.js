@@ -57,8 +57,3 @@ export function classifyShopDrawing(row, today) {
     reasons,
   };
 }
-
-// Hàng chờ duyệt chính thức (official SUBMITTED/REVIEW) — dùng cho metric backlog.
-export function shopReviewBacklog(rows, today) {
-  return (rows || []).filter((r) => classifyShopDrawing(r, today).derived.reviewPending);
-}

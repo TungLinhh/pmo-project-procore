@@ -99,8 +99,3 @@ export function useLang() {
   );
   return lang;
 }
-
-// Cho script kiem tra parity (ui-verify-task10).
-export function dictKeys(l) {
-  return Object.keys(DICTS[l] || {});
-}

@@ -25,8 +25,4 @@ export async function canAccessUpload(user, upload) {
   return upload.created_by != null && Number(upload.created_by) === Number(user.id);
 }
 
-export async function requireUploadAccess(user, upload) {
-  return !!(upload && await canAccessUpload(user, upload));
-}
-
 export const uploadGlobalRole = isGlobalRole;

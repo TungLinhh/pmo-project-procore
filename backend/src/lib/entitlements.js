@@ -113,9 +113,6 @@ export async function getEntitlements(tenantId) {
   return { plan, features };
 }
 
-// Cho monitor kiểm tra: có tenant nào đang bị hạ cấp vì lỗi đọc không.
-export const entitlementsDegradedSince = () => degradedSince;
-
 export function hasFeature(entitlements, flag) {
   return Array.isArray(entitlements?.features) && entitlements.features.includes(flag);
 }

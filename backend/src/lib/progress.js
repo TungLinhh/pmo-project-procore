@@ -11,8 +11,6 @@
 // Không trộn hai loại trọng số trong cùng một rollup. Thiếu cả đơn giá lẫn thời
 // lượng thì trả `progress_pct = null` kèm lý do, không chia đều và không lấy 0.
 
-export const WEIGHT_BASES = ['VALUE', 'DURATION'];
-
 const num = (value) => {
   const n = Number(value);
   return Number.isFinite(n) ? n : null;

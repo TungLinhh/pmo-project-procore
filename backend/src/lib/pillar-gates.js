@@ -18,8 +18,6 @@ import { v2MetricValues } from './control-v2.js';
 
 export const PILLARS = ['shop', 'material', 'manpower', 'payment'];
 
-// Thứ tự lớp hiển thị SRS Mục 5: L1 shop → L2 material → L3 manpower → L4 payment.
-export const LAYER_OF = { shop: 1, material: 2, manpower: 3, payment: 4 };
 
 export const GATES = [
   {

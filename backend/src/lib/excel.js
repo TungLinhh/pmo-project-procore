@@ -10,25 +10,6 @@ export function readWorkbook(filePath) {
   return XLSX.read(buffer, { type: 'buffer', cellDates: true, cellNF: false, cellText: false });
 }
 
-export function isError(v) {
-  if (v === null || v === undefined) return false;
-  if (typeof v !== 'object') return false;
-  return v.error === true || typeof v.w === 'string';
-}
-
-const EXCEL_ERRORS = new Set(['#N/A', '#REF!', '#DIV/0!', '#VALUE!', '#NAME?', '#NULL!', '#NUM!', '#GETTING_DATA']);
-
-export function normalizeCell(v) {
-  if (v === null || v === undefined) return null;
-  if (typeof v === 'object' && v.error) return null; // #N/A, #REF!
-  if (typeof v === 'string') {
-    const s = v.trim();
-    if (s === '' || EXCEL_ERRORS.has(s)) return null;
-    return s;
-  }
-  return v;
-}
-
 export function toDate(v) {
   if (!v) return null;
   if (v instanceof Date) {
@@ -71,26 +52,6 @@ export function toText(v) {
   if (typeof v === 'object' && v.error) return null;
   if (typeof v === 'string') return v.trim() || null;
   return String(v).trim() || null;
-}
-
-// Parse bilingual "Foo | Bar" or "Foo / Bar"
-export function splitBilingual(v) {
-  if (!v) return { vi: null, en: null };
-  const text = String(v);
-  // Try "|", "/", " - "
-  const parts = text.split(/\s*[\|\/\-]\s*/);
-  if (parts.length >= 2) {
-    return { vi: parts[0].trim() || null, en: parts[1].trim() || null };
-  }
-  // No separator - try to detect Vietnamese (has diacritics)
-  const hasViet = /[ăâđêôơưĂÂĐÊÔƠƯàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵÀÁẢÃẠẰẮẲẴẶẦẤẨẪẬÈÉẺẼẸỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌỒỐỔỖỘỜỚỞỠỢÙÚỦŨỤỪỨỬỮỰỲÝỶỸỴ]/.test(text);
-  if (hasViet) return { vi: text, en: null };
-  return { vi: null, en: text };
-}
-
-// Renumber ordinals (1, 2, 3, ...) - for STT gaps
-export function renumber(items, key = 'ordinal') {
-  return items.map((item, idx) => ({ ...item, [key]: idx + 1 }));
 }
 
 export function readSheet(filePath, sheetName) {
