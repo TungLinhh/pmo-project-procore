@@ -130,12 +130,12 @@ for (const rel of [
 }
 
 const app = readFileSync(`${ROOT}/frontend/src/App.jsx`, 'utf8');
-ok('SPA /hq/shop → /hq/submittals',
-  /path="shop" element=\{<Navigate to="\/hq\/submittals" replace \/>\}/.test(app));
-ok('SPA /hq/materials → /hq/procurement',
-  /path="materials" element=\{<Navigate to="\/hq\/procurement" replace \/>\}/.test(app));
-ok('SPA /field/daily-progress → /field/daily-report',
-  /path="daily-progress" element=\{<Navigate to="\/field\/daily-report" replace \/>\}/.test(app));
+ok('SPA /hq/shop → /hq/submittals (giữ query)',
+  /path="shop" element=\{<LegacyRedirect to="\/hq\/submittals" \/>\}/.test(app));
+ok('SPA /hq/materials → /hq/procurement (giữ query)',
+  /path="materials" element=\{<LegacyRedirect to="\/hq\/procurement" \/>\}/.test(app));
+ok('SPA /field/daily-progress → /field/daily-report (giữ query)',
+  /path="daily-progress" element=\{<LegacyRedirect to="\/field\/daily-report" \/>\}/.test(app));
 
 const apiSrc = readFileSync(`${ROOT}/frontend/src/api/index.js`, 'utf8');
 ok('client không còn shopApi/materials legacy',

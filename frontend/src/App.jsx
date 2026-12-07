@@ -45,6 +45,14 @@ import { SETTINGS_LEGACY_PATHS } from './governance/settings-pages.js';
 
 function LegacySettings({section}) {const location=useLocation();const path=SETTINGS_LEGACY_PATHS[section]||'ai-models';return <Navigate replace to={`/hq/settings/${path}${location.search}`}/>;}
 
+// Redirect URL cũ → màn v2 phải giữ query (project/filter). Đo 2026-12-07:
+// `synthetic-walkthrough` đỏ ở `/hq/shop?project=1` vì Navigate trần làm rơi
+// `?project=`, nên mở deep-link cũ ra "chưa chọn dự án".
+function LegacyRedirect({ to }) {
+  const location = useLocation();
+  return <Navigate replace to={{ pathname: to, search: location.search }} />;
+}
+
 function FieldWbs() {
   // Q4: giữ redirect có chủ đích sang material; giữ nguyên query (project/filter)
   // để không mất ngữ cảnh khi mở URL cũ.
@@ -93,9 +101,9 @@ export default function App() {
           <Route path="projects/:id" element={<ProjectOverview />} />
           <Route path="progress" element={<ProgressDetail />} />
           <Route path="construction" element={<Progress />} />
-          <Route path="shop" element={<Navigate to="/hq/submittals" replace />} />
+          <Route path="shop" element={<LegacyRedirect to="/hq/submittals" />} />
           <Route path="submittals" element={<Submittals />} />
-          <Route path="materials" element={<Navigate to="/hq/procurement" replace />} />
+          <Route path="materials" element={<LegacyRedirect to="/hq/procurement" />} />
           <Route path="procurement" element={<Procurement />} />
           <Route path="manpower" element={<Manpower />} />
           <Route path="qa" element={<QaInspections />} />
@@ -130,7 +138,7 @@ export default function App() {
           <Route index element={<FieldHome />} />
           <Route path="home" element={<FieldHome />} />
           <Route path="wbs" element={<FieldWbs />} />
-          <Route path="daily-progress" element={<Navigate to="/field/daily-report" replace />} />
+          <Route path="daily-progress" element={<LegacyRedirect to="/field/daily-report" />} />
           <Route path="daily-report" element={<DailyReportForm />} />
           <Route path="material" element={<FieldMaterial />} />
           <Route path="manpower" element={<FieldManpower />} />
