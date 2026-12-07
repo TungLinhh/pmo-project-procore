@@ -205,8 +205,13 @@ async function runCompression(db, tenantId, rows, links, targetEnd, policy) {
     bottleneck,
     critical: final.critical,
     durations: comp.durations, cal, rounds: comp.rounds,
-    suspensions_applied: gaps.filter((g) => g.from <= calEnd),
-    holidays_applied: [...holidayDates].filter((d) => d <= calEnd).sort(),
+    // Ngày nghỉ "đã áp dụng" là những ngày nằm trong cửa sổ ngân sách ngày
+    // công (`anchor..targetEnd`, xem `workingDayBudget`), **không** phải tới
+    // `calendar_end`. Ngày lễ nằm giữa `calendar_end` và `targetEnd` vẫn bị trừ
+    // khỏi ngân sách (khiến lịch bị nén nhiều hơn), nên bằng chứng phải có nó;
+    // lọc theo `calEnd` làm UI "Lịch nghỉ áp dụng" thiếu đúng những ngày đã trừ.
+    suspensions_applied: gaps.filter((g) => g.from <= targetEnd),
+    holidays_applied: [...holidayDates].filter((d) => d <= targetEnd).sort(),
     summary_candidates: detectSummaryRows(rows),
     excluded_ids: [...excluded],
   };
