@@ -264,6 +264,14 @@ thấp và tiêu chí "phủ hết" vẫn chưa đạt.
 
 Thứ tự ưu tiên: `admin` → `ai` → `erp` → `jobs` → phần còn lại.
 
+**Chốt 2026-12-07 (P3 = a + c):** bỏ tiêu chí "`list-unmatrixed-writes` = 0";
+giữ 5 tiêu chí ở §9 và đi theo thứ tự nhóm nhạy cảm. **PR0, PR1 và PR2 đã xong** (2026-12-07): tài liệu này thay tiêu chí;
+`tests/e2e/permission-matrix-baseline.mjs` + `fixtures/permission-baseline.json`
+khoá **180 cặp** (20 route × 9 danh tính) với bằng chứng đỏ khi nới quyền;
+`/api/admin` đã có module `admin` riêng trong `PERMISSION_MATRIX` (CEO read,
+write=false; ADMIN bypass) và map route trong `permission-middleware.js` thay vì
+mượn `audit`. Đo lại baseline: **180 PASS / 0 FAIL**. PR3 (`ai`) là việc kế tiếp.
+
 ---
 
 ## 9. Điều kiện nghiệm thu đề nghị
@@ -386,15 +394,31 @@ Bỏ `ceo` khỏi các route **ghi** trong `admin.js` (dùng `requireRole('admin
 write, giữ `admin|ceo` cho read), và ghi rõ trong tài liệu nghiệp vụ: CEO không
 reset mật khẩu, không cấu hình SSO, không resolve DSR.
 
-**Hệ quả quyền:** CEO giữ toàn bộ `GET`. Hai route ghi đang chạy được sẽ **đổi hành
-vi** thành 403: `PATCH /api/admin/users/:id` (200 → 403) và
-`POST /api/admin/backups/run` (201 → 403). Năm route đang 403 giữ nguyên 403.
-Muốn CEO vẫn xem backup thì `GET /api/admin/backups` vẫn mở.
+**Hệ quả quyền:** CEO giữ toàn bộ `GET`. Route ghi `PATCH /api/admin/users/:id`
+**đổi hành vi** thành 403 (200 → 403). `POST /api/admin/backups/run` **giữ 201**
+theo P2 = a vì backup là vận hành, không sửa dữ liệu nghiệp vụ. Năm route đang
+403 giữ nguyên 403. Muốn CEO vẫn xem backup thì `GET /api/admin/backups` vẫn mở.
 
 **Việc phải làm:** sửa route gate trong `admin.js` + cập nhật 2 mục `ceo` trong
 baseline (200/201 → 403) + test khẳng định CEO chỉ đọc.
 
-### Câu hỏi chủ dự án phải trả lời trước khi chọn
+### Kết quả chốt (2026-12-07)
+
+Chủ dự án chọn **(b)**, kèm P2 = **a** (CEO vẫn chạy backup thủ công). Đã sửa
+`backend/src/routes/admin.js`: `router.use` chỉ cho `ceo` đi qua `GET` và
+`POST /backups/run`; mọi method ghi khác dùng `requireRole('admin')`. Middleware
+vẫn fail-closed nên route gate không còn là mã chết.
+
+Đo lại bằng `tests/e2e/permission-matrix-baseline.mjs`: **180 PASS / 0 FAIL**.
+Baseline đổi đúng một mục: `admin-users-patch` của `ceo` từ `200` → `403`.
+`admin-backups-run` giữ `201` theo P2 = a; 5 route còn lại (reset-password, SSO
+put/test/delete, DSR resolve) giữ `403`.
+
+Hệ quả nghiệp vụ đã chốt: **CEO không** reset mật khẩu, không sửa hồ sơ user,
+không cấu hình/kiểm tra SSO, không resolve DSR. CEO **vẫn** xem danh sách, xem
+backup, chạy backup thủ công, xem readiness/security-status.
+
+### Câu hỏi chủ dự án phải trả lời trước khi chọn (đã trả lời)
 
 1. CEO có được **reset mật khẩu** user khác không?
 2. CEO có được **sửa hồ sơ user** (`PATCH department`) không? (hiện được)

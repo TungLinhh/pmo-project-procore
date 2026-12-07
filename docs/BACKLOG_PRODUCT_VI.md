@@ -86,6 +86,9 @@ Mỗi mục được xếp theo ba yếu tố, theo đúng thứ tự này:
 | **B14** | Dọn allowlist `.then()` thiếu `.catch` | Duy trì | Thấp | S | — | Không |
 | **B15** | Nạp file shop drawing ghi bảng legacy, màn v2 không thấy | Nhập liệu | **Cao** | M | — | **Có** (ghi kép hay bắt buộc chạy migrate) |
 
+**Thứ tự đã chốt 2026-12-07 (P4 = a rồi b):** làm **B1** trước, tiếp theo **B2**.
+B3 để sau vì cần migration + UI. Các mục còn lại chưa mở.
+
 **Đã xong, không nằm trong backlog:** thêm tab `vendors`/`workers`/`teams` ở Dữ liệu chủ.
 Đã có trong `frontend/src/governance/MasterDataList.jsx:27-29` và danh sách tạo được ở
 `:18`. Mục này trong `docs/CODEBASE_BUG_AUDIT.md` (mục "Chưa sửa" #4) là ghi chú cũ.

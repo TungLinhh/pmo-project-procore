@@ -7,6 +7,28 @@ Cách trả lời: ghi số thứ tự + phương án (ví dụ `P1 = b`). Khôn
 
 ---
 
+## Đã chốt — 2026-12-07
+
+Chủ dự án trả lời trực tiếp trong phiên làm việc:
+
+| Mã | Chốt | Nghĩa là |
+|---|---|---|
+| **P1** | **b** | Bỏ `ceo` khỏi route ghi trong `admin.js`; admin giữ toàn quyền. CEO chỉ xem + directive. |
+| **P2** | **a** | CEO vẫn chạy backup thủ công + retention; erp-push chỉ admin. |
+| **P3** | **a + c** | Bỏ tiêu chí "ma trận = 0"; làm trước nhóm nhạy cảm. |
+| **P4** | **a rồi b** | Làm B1 (NCR tự sinh) trước, rồi B2 (lead time thật). |
+| **P5** | **b** | Lead time tính đến khi **nhận đủ**; không trừ ngày nghỉ. |
+| **P6** | như đề xuất | Đính kèm QA **không bắt buộc**; giới hạn theo `lib/storage.js`. |
+| **P7** | **b** | **Cho phép** gửi dữ liệu thật tới endpoint AI miễn phí; cần văn bản ghi nhận (phiếu này). |
+| **P8** | như đề xuất | Cần chủ dự án cấp môi trường: migrate, Docker, TLS, secret manager, cảnh báo. |
+| **P9** | như đề xuất | Chỉ ký bảng 17 mục nếu đơn vị yêu cầu chữ ký đôi; nếu không, "chốt solo" là đủ. |
+
+Ghi chú thực thi P1 + P2: `POST /api/admin/backups/run` **giữ** cho CEO (P2=a),
+nên baseline chỉ đổi `admin-users-patch` 200 → 403; `admin-backups-run` vẫn 201.
+
+---
+
+
 ## A. Quyền của CEO
 
 ### P1 — CEO có được reset mật khẩu user, cấu hình SSO, resolve DSR? (lỗi đo được)

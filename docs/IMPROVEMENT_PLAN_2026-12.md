@@ -132,8 +132,10 @@ liệu), và **không đoán số** — thiếu nguồn thì trả `unavailable`
   khối lượng chưa duyệt, submittal quá hạn duyệt, PO quá hạn giao, NCR quá hạn, nghiệm
   thu FAILED chưa có NCR.
 - Dashboard hiển thị "việc cần xử lý" theo dự án, mỗi dòng deep-link.
-- Bộ test tĩnh: `check-i18n-keys`, `check-hardcoded-labels`, `list-unmatrixed-writes`
-  = 0.
+- Bộ test tĩnh: `check-i18n-keys`, `check-hardcoded-labels`, và **năm tiêu chí ma
+  trận quyền** ở `docs/PERMISSION_MATRIX_GAP_VI.md` §9. Tiêu chí cũ
+  `list-unmatrixed-writes = 0` đã bị bỏ (P3 = a + c, chốt 2026-12-07) vì nó đếm
+  nhãn hẹp: 107/137 route vẫn có ma trận ở `router.use`, chỉ 30 thật sự thiếu.
 - UAT nội bộ: 1 dự án mẫu do chính người dùng nhập (không seed), 8 vai trò.
 
 **Đã làm (2026-12-06)**

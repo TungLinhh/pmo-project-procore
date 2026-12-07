@@ -13,6 +13,8 @@ Có **ba tầng trạng thái độc lập**. Chúng không thay thế nhau:
 
 1. **Quyết định dữ liệu/nghiệp vụ** (tầng A) trả lời: quy tắc ghi dữ liệu là gì?
    Chủ dự án làm solo nên tầng này đã chốt bằng quyết định, không cần chữ ký đôi.
+   **P9 (2026-12-07):** giữ nguyên — chỉ ký bảng chữ ký đôi nếu đơn vị yêu cầu;
+   nếu không, quyết định solo 2026-10-11 là đủ.
 2. **UAT Pha 10 trên UI** (tầng B) trả lời: người dùng thật đã bấm hết checklist
    trên môi trường thật chưa, và có biên bản ký chưa?
 3. **Nghiệm thu production** (tầng C) trả lời: hệ thống trên môi trường production

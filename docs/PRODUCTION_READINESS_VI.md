@@ -105,7 +105,7 @@ Chủ sở hữu được viết tắt: **OPS** = vận hành/PMO, **SYS** = qu�
 | 8 | Backup restore drill | `node scripts/backup-restore.mjs --report=artifacts/prod/restore-drill.json` | JSON `status: PASS`, `restore_verified: true`, `sha256` | **CHƯA CÓ BẰNG CHỨNG** cho production (R2 có restore scratch của dump 2026-10-08) | OPS |
 | 9 | Cảnh báo PagerDuty/Grafana (hoặc tương đương) | `node scripts/db-watchdog.mjs` + thử bắn một alert test | Ảnh/log alert đã bắn và đã nhận, cấu hình route | **CHƯA CHẠY** (hiện chỉ ghi log) | SYS + OPS |
 | 10 | Rotate `OPENROUTER_API_KEY` | `docs/SECRET_ROTATION_RUNBOOK.md` §1, rồi `npm run test:ai` | Ngày rotate, provider ledger generation ID mới, log test | **CHƯA CÓ BẰNG CHỨNG** | AI + SYS |
-| 11 | Quyết định gửi dữ liệu thật tới endpoint miễn phí | Đọc `docs/DATA_DECISIONS_REQUIRED.md` + chính sách provider | Văn bản quyết định có chữ ký PMO/CEO | **CHƯA CHẠY** (chưa có quyết định ký) | DEC |
+| 11 | Quyết định gửi dữ liệu thật tới endpoint miễn phí | Đọc `docs/DATA_DECISIONS_REQUIRED.md` + chính sách provider | Văn bản quyết định có chữ ký PMO/CEO | **ĐÃ CHỐT P7 = b** (2026-12-07, phiếu `docs/DECISION_SHEET_VI.md`); còn thiếu văn bản ký chính thức + điều kiện ẩn danh | DEC |
 
 ---
 
@@ -311,7 +311,14 @@ phí có thể lưu hoặc dùng dữ liệu để cải thiện model, khác v�
 2. Ra quyết định bằng văn bản: cho phép, hoặc chặn dữ liệu thật (chỉ dùng dữ liệu tổng hợp).
 3. Nếu cho phép, ghi điều kiện (loại dữ liệu, cách ẩn danh, ai duyệt) và lưu văn bản đó.
 
-**Bằng chứng:** văn bản quyết định có chữ ký. Không có văn bản đó thì mặc định là **không gửi**.
+**Trạng thái 2026-12-07:** chủ dự án chọn **P7 = b — cho phép gửi dữ liệu thật**
+(`docs/DECISION_SHEET_VI.md`). Đây là quyết định cấp chủ dự án, ghi trong phiếu;
+vẫn cần văn bản ký chính thức trước khi production và vẫn phải ghi điều kiện ẩn danh
++ người duyệt. Chưa có văn bản ký thì môi trường production **không** được coi là đã
+đủ điều kiện gửi dữ liệu khách hàng.
+
+**Bằng chứng:** văn bản quyết định có chữ ký (hoặc phiếu chốt P7 được đơn vị phê
+duyệt). Không có văn bản đó thì mặc định là **không gửi**.
 
 ---
 
@@ -342,7 +349,7 @@ Chỉ được coi là xong khi **tất cả** mục dưới đây có receipt, 
 - [ ] Secret nằm trong secret manager, **không** nằm trong image; image đã qua phép thử `PASS-no-env-in-image`.
 - [ ] `OPENROUTER_API_KEY` đã rotate sau lần chia sẻ gần nhất và `npm run test:ai` PASS.
 - [ ] Cảnh báo `/api/ready` đã bắn thử và có người nhận.
-- [ ] Có quyết định có chữ ký về việc gửi dữ liệu thật tới endpoint miễn phí.
+- [ ] Có quyết định có chữ ký về việc gửi dữ liệu thật tới endpoint miễn phí (P7 = b đã chốt 2026-12-07; còn chờ ký chính thức).
 - [ ] UAT Pha 10 (tầng B) đã chạy checklist và có biên bản ký (`docs/UAT_PHASE10_VI.md`); bảng chữ ký tầng A trong `docs/DATA_DECISIONS_REQUIRED.md` đã ký nếu tổ chức cần chữ ký đôi.
 
 Hiện tại: **chưa đạt** — ít nhất mục 1 (migration) và 3 (`/api/ready` 200) chưa có, nên các mục
