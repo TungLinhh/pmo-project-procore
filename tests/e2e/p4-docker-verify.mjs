@@ -88,20 +88,26 @@ ok('projects has TEST-PROJECT', projects.some(p => p.code === 'TEST-PROJECT'));
 const bte = projects.find(p => p.code === 'TEST-PROJECT');
 ok('BTE project has id', !!bte?.id);
 
-// ===== Test 4: Shop Drawings =====
+// ===== Test 4: Shop Drawings (submittals v2) =====
 console.log('\n=== 4. Shop Drawings ===');
-const shops = curl(`/api/projects/${bte.id}/shop-drawings`, {
+const createdSubmittal = curl(`/api/projects/${bte.id}/submittals`, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${token}` },
+  body: { code: `DOCKER-SUB-${process.pid}`, type: 'SHOP_DRAWING', title_vi: 'Docker verify submittal' },
+});
+ok('submittal created', Number.isSafeInteger(createdSubmittal.id));
+const shops = curl(`/api/projects/${bte.id}/submittals`, {
   headers: { Authorization: `Bearer ${token}` },
 });
-ok('shop drawings returns array', Array.isArray(shops));
-ok('shop drawings has data', shops.length > 0);
+ok('submittals returns array', Array.isArray(shops));
+ok('submittals has data', shops.length > 0);
 
-// ===== Test 5: Material Submittals =====
+// ===== Test 5: Material Submittals (procurement v2) =====
 console.log('\n=== 5. Material Submittals ===');
-const mats = curl(`/api/projects/${bte.id}/materials`, {
+const mats = curl(`/api/projects/${bte.id}/procurement/material-requests`, {
   headers: { Authorization: `Bearer ${token}` },
 });
-ok('materials returns array', Array.isArray(mats));
+ok('material requests returns array', Array.isArray(mats));
 
 // ===== Test 6: Payment =====
 console.log('\n=== 6. Payment ===');
@@ -150,8 +156,8 @@ const projCount = pg('SELECT COUNT(*) FROM projects');
 ok('DB has projects', projCount !== '__error' && parseInt(projCount) > 0);
 const userCount = pg("SELECT COUNT(*) FROM users WHERE email LIKE '%@hbg.com'");
 ok('DB has seeded users', userCount !== '__error' && parseInt(userCount) >= 7);
-const shopCount = pg('SELECT COUNT(*) FROM shop_drawings');
-ok('DB has shop_drawings', shopCount !== '__error' && parseInt(shopCount) > 0);
+const shopCount = pg('SELECT COUNT(*) FROM submittals');
+ok('DB has submittals', shopCount !== '__error' && parseInt(shopCount) > 0);
 
 // ===== Test 12: Frontend =====
 console.log('\n=== 12. Frontend ===');

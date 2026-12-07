@@ -83,7 +83,7 @@ Cột "Khẳng định đỏ" chép nguyên văn từ log (rút gọn bằng `�
 | `remediation-final-gate.mjs` | HARNESS | (không có FAIL; verdict `NOT_ACCEPTED`) | `tests/e2e/remediation-final-gate.mjs:26-92` gom biên nhận/guard/report; suite còn đỏ nên không có report sạch. | SỬA sau cùng | — | S |
 | `remediation-route-actions.mjs` | LEGACY-410 | `shop.list admin → 200 (got 410)` ×3; `shop.list outsider → 404 (got 410)` | `tests/e2e/remediation-route-actions.mjs:70` | SỬA TEST | `submittals.mjs` | S |
 | `s-curves.mjs` | LEGACY-410 | `Error: Command failed: psql …` | `tests/e2e/s-curves.mjs:42` POST shop-drawings → 410 ⇒ `sd.data.id` undefined ⇒ `:43` psql `WHERE id = undefined`; `:46` material-submittals cũng 410. | SỬA TEST | **CHƯA CÓ BÀI V2** | M |
-| `schedule-calendar-budget.mjs` | PRODUCT-BUG | `FAIL holiday evidence retains all applied days: ["2026-12-08",…]` | `backend/src/routes/schedule-compress.js:209` lọc `d <= calEnd`, nhưng ngân sách ở `:159` tính tới `tEnd` ⇒ ngày lễ sau `calEnd` bị trừ vào `after_days` mà không xuất hiện trong `holidays_applied`. | CẦN CHỦ DỰ ÁN QUYẾT (xem §3) | `control-curves-regressions.mjs` (một phần) | M |
+| `schedule-calendar-budget.mjs` | PRODUCT-BUG | `FAIL holiday evidence retains all applied days: ["2026-12-08",…]` | `backend/src/routes/schedule-compress.js:208-209` lọc `d <= calEnd`, nhưng ngân sách ở `:159` tính tới `tEnd` ⇒ ngày lễ sau `calEnd` bị trừ vào `after_days` mà không xuất hiện trong `holidays_applied`. | **ĐÃ SỬA `8dd4198`** — lọc theo `targetEnd` (cùng cửa sổ `workingDayBudget`), xem PB-1 | `control-curves-regressions.mjs` (một phần) | M |
 | `schedule-compress.mjs` | PILOT-DATA | `FAIL — three logins`; `TypeError … 'id'` | `tests/e2e/schedule-compress.mjs:25` login pilot; `:33` `PILOT-001`. | SỬA TEST | — | M |
 | `schedule-links.mjs` | PILOT-DATA | `FAIL — pilot admin login`; `TypeError … 'id'` | `tests/e2e/schedule-links.mjs:17` login pilot; `:24` `PILOT-001`. | SỬA TEST | — | S |
 | `step1-06-bte-dashboard.mjs` | LEGACY-410 | `4 approved shop (api total=null)`; `portfolio-kpi materials reflect seed exactly (kpi=0 seed=6)` | `tests/e2e/step1-06-bte-dashboard.mjs:112` GET shop-drawings (nghỉ hưu); `:99,103` seed bảng legacy `shop_drawings`/`materials` trong khi `backend/src/routes/dashboard.js:122` đọc `material_requests`. | SỬA TEST | `submittals.mjs`, `progress.mjs`, `perf.mjs` | M |
@@ -92,7 +92,7 @@ Cột "Khẳng định đỏ" chép nguyên văn từ log (rút gọn bằng `�
 
 ## 3. Lỗi sản phẩm thật
 
-### PB-1 · `holidays_applied` không khớp ngân sách ngày công (mức: thấp, cần xác nhận)
+### PB-1 · `holidays_applied` không khớp ngân sách ngày công (ĐÃ SỬA `8dd4198`, 2026-12-07)
 
 - **Hiện tượng.** `POST /api/projects/:id/schedule-compress/preview` trả `after_days` đã trừ **mọi** ngày lễ
   trong khoảng `[anchor, target_end]`, nhưng `holidays_applied` chỉ liệt kê ngày lễ `<= calendar_end`.
@@ -105,8 +105,17 @@ Cột "Khẳng định đỏ" chép nguyên văn từ log (rút gọn bằng `�
 - **Cách chứng minh.** Trong bài test, so `new Set(result.holidays_applied)` với tập ngày lễ đã dùng để
   tính `after_days`; hoặc gọi `workingDayBudget` hai lần (có/không các ngày lễ sau `calendar_end`) và so
   `after_days`. Nếu hai lần cho cùng `after_days` nhưng `holidays_applied` khác ⇒ xác nhận.
-- **Vì sao chưa sửa.** Việc "bằng chứng phải theo chân trời đích hay theo lịch đã nén" là quyết định nghiệp vụ,
-  không phải chọn kỹ thuật. Không tự đổi ngữ nghĩa trường API.
+- **Đã sửa.** `suspensions_applied`/`holidays_applied` lọc theo `targetEnd` — đúng cửa sổ mà
+  `workingDayBudget(anchor, targetEnd, gaps)` trừ (`lib/cpm.js:269-277`) và khớp chính comment trong
+  `schedule-compress.js:136-138`: *"The budget itself only counts up to that date"*. Nhãn UI là
+  "Lịch nghỉ áp dụng" nên trường phải kể những ngày **đã bị trừ khỏi ngân sách**, không phải những ngày
+  tình cờ nằm trước `calendar_end`.
+- **Đo lại (scratch DB, `schedule-calendar-budget.mjs`).** `calendar_end 2027-02-04`, `target 2027-02-05`,
+  `after_days 38 = 60 - 22` ngày nghỉ; ngày lễ `2027-02-05` bị trừ nhưng bộ lọc cũ bỏ khỏi danh sách ⇒
+  **FAIL** đúng một khẳng định. Sau khi sửa: **4/4 PASS**. Phép thử âm tính: trả lại `<= calEnd` → đúng
+  khẳng định đó đỏ; khôi phục → xanh.
+- **Không sửa `lib/deadline-replan.js`.** Ở đó ngân sách là `dateDiffDays` (ngày lịch); ngày lễ **không**
+  trừ ngân sách nên lọc `<= calEnd` ở đó là đúng. Ghi chú cũ trong bảng trên nói "cùng lỗi lặp" là **sai**.
 
 ### Các nghi vấn đã kiểm và loại (có dẫn chứng)
 
@@ -162,6 +171,26 @@ Cách sửa chung: đổi endpoint và khoá dữ liệu legacy sang v2; giữ n
 **Nghiệm thu:** 12 file `ALL PASS` chạy riêng; sau đó `node tests/e2e/remediation-route-actions.mjs` in
 `ALL PASS` và `cleanup hết fixture tag (còn 0)`.
 
+#### Lô 2a — 5 file chỉ đọc danh sách/bộ lọc (✅ XONG 2026-12-07)
+
+Mỗi bài chạy riêng bằng `node scripts/with-test-db.mjs --task T88 [--ui] -- node tests/e2e/<tên>.mjs`.
+Bằng chứng đỏ lấy bằng cách sửa tạm chính file bài (bản sao lưu ở `/tmp`), chạy lại thấy FAIL, rồi `cp`
+khôi phục và chạy lại thấy PASS. Không dùng `git checkout`.
+
+| Bài | Bất biến giữ được (đích v2) | Kết quả (đo 2026-12-07) | Bằng chứng đỏ (dòng FAIL khi cố ý làm hỏng) | Khẳng định bỏ (lý do) |
+|---|---|---|---|---|
+| `remediation-route-actions.mjs` | Danh sách submittal v2 phân quyền đúng: admin/pm/site 200, outsider ngoài dự án 404; không 403 bất ngờ; cleanup 0. | **ALL PASS** | Đổi tạm `expect.outsider` của `submittals.list` từ 404 sang 200 → `FAIL — submittals.list outsider → 200 (got 404) {"error":"Project not found"}` | `shop.list` — `/api/shop-drawings` đã nghỉ hưu và `submittals.list` phủ đúng cùng hành vi phân quyền (đọc cả hai mục trong file trước khi xoá) |
+| `p1-06-filters.mjs` | `status` lọc đúng (SUBMITTED không trả DRAFT), `search` bắt theo `code`, lọc `type=MATERIAL`, `limit` của procurement không crash. | **ALL PASS** | Đổi tạm status seed `${sd}-S` từ SUBMITTED sang DRAFT → `FAIL — submittal status filters (got 0)` | "global shop queue endpoint works" — v2 chỉ có danh sách theo dự án, không có `/api/shop-drawings` toàn cục; "submittal list without project_id → 400" — route v2 lồng dự án, không nhận `project_id` query |
+| `demo-navigation.mjs` | Badge điều hướng = số bản ghi đang chờ của màn đích: alerts = attention groups + issues OPEN; approvals = submittals SHOP_DRAWING + MATERIAL (SUBMITTED/REVIEWING) + payment PENDING; đúng 2 badge, icon, tooltip, 99+. | **PASS** (`{status:'PASS'}`) | Bỏ tạm `sub.total` khỏi `expectApprovals` → `error: "decisions badge text sai (API 1)\n\n'2' !== '1'"`, `status: 'FAIL'` | — |
+| `p4-docker-verify.mjs` | Đọc được submittals v2 và material-requests; DB có dữ liệu submittals; frontend dist tồn tại; HEALTHCHECK của Dockerfile chạy thật (exit 0 khi sống, khác 0 khi chết). | **29 passed, 0 failed** | Đổi tạm `type` khi tạo submittal từ `SHOP_DRAWING` sang `BOGUS` → `✗ submittal created`, `✗ submittals has data`, `✗ DB has submittals`, `Results: 26 passed, 3 failed` | — |
+| `operations-ui.mjs` | Outage rồi phục hồi: mock 503 nhóm procurement ⇒ hiện alert và không render KPI 0; bỏ mock, bấm Retry ⇒ `/procurement/summary` 200 và alert biến mất. | **PASS** | Bỏ tạm `await page.unroute(...)` để Retry vẫn nhận 503 → `page.waitForResponse: Timeout 30000ms exceeded while waiting for event "response"` | `.kpi-strip` — màn v2 `Procurement` không dùng class này; thay bằng `data-testid="procurement-summary"` với cùng ý nghĩa "không hiện KPI 0 khi lỗi". Cũng đổi route mobile `field/daily-progress` → `field/daily-report` vì redirect legacy không bao giờ đạt `networkidle` |
+
+`p4-docker-verify.mjs` **không** gọi lệnh `docker`: nó dựng server scratch cục bộ rồi kiểm API/DB/frontend
+dist/HEALTHCHECK, nên không thuộc diện `BLOCKED` vì thiếu Docker trên máy.
+
+Bảy file còn lại của Lô 2 (ghi `p0-07-shop-contract`, `p3-01-reject-flow`, `p3-transitions`,
+`approval-chains`, `remediation-T10`, `field-site-actions`, `work-items-materials`) chưa làm trong lượt này.
+
 ### Lô 3 — `PILOT-DATA` (13 file)
 
 `ai-assistant`, `bim-intake`, `bim-viewer`, `cross-tenant-guard`, `db-role`, `deadline-replan`,
@@ -182,7 +211,7 @@ tenant thứ hai** — 4 bài thật sự cần cross-tenant (`cross-tenant-guar
 `LEGACY-410` khó: `concurrency`, `pipeline-guard`, `s-curves`, `step1-06-bte-dashboard`, `remediation-T58`,
 `remediation-T60`, `p2-authz-matrix` · `HARNESS`: `admin-role-workflows`, `data-catalog`, `digest-cron-rls`,
 `remediation-T11`, `remediation-T14`, `remediation-T37`, `remediation-T64`, `remediation-T67`,
-`remediation-final-gate`, `qa-inspections`, `quality-ui` · `PRODUCT-BUG`: `schedule-calendar-budget` (sau quyết định).
+`remediation-final-gate`, `qa-inspections`, `quality-ui` · `PRODUCT-BUG`: `schedule-calendar-budget` (đã sửa `8dd4198`).
 
 **Nghiệm thu:** `node scripts/run-all-e2e.mjs` trên scratch DB sạch chỉ còn đỏ là bài `PRODUCT-BUG` đã được
 chủ dự án chấp nhận, và `remediation-final-gate.mjs` in `ACCEPTED`.

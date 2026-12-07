@@ -26,13 +26,16 @@ psql(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet
  (${pid}, ${zid}, 's', 2, 'other slab', 'DONE', CURRENT_DATE);`);
 const zid2 = psql(`INSERT INTO zones (project_id, code, name_en) VALUES (${pid}, 'F2', 'f2') RETURNING id;`).split('\n')[0];
 psql(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, ordinal, name_vi, status) VALUES (${pid}, ${zid2}, 's', 3, 'third item', 'ACTIVE');`);
-// shop: DRAFT + SUBMITTED with same prefix
+// submittals v2: SHOP_DRAWING DRAFT + SUBMITTED (same prefix) và MATERIAL SUBMITTED
 const sd = `P106-${stamp}`;
-psql(`INSERT INTO shop_drawings (project_id, zone_id, drawing_code, name_vi, status) VALUES (${pid}, ${zid}, '${sd}-D', 'draft dw', 'DRAFT'), (${pid}, ${zid}, '${sd}-S', 'sent dw', 'SUBMITTED');`);
+const adminUserId = psql(`SELECT id FROM users WHERE email='admin@hbg.com';`);
+psql(`INSERT INTO submittals (tenant_id, project_id, zone_id, type, code, title_vi, status, created_by) VALUES
+ (1, ${pid}, ${zid}, 'SHOP_DRAWING', '${sd}-D', 'draft dw', 'DRAFT', ${adminUserId}),
+ (1, ${pid}, ${zid}, 'SHOP_DRAWING', '${sd}-S', 'sent dw', 'SUBMITTED', ${adminUserId}),
+ (1, ${pid}, ${zid}, 'MATERIAL', 'MS-P106-${stamp}', 'sent material', 'SUBMITTED', ${adminUserId});`);
 // issues with severities/categories
 psql(`INSERT INTO issues (tenant_id, project_id, title, severity, status, category) VALUES (1, ${pid}, 'i-crit', 'CRITICAL', 'OPEN', 'safety'), (1, ${pid}, 'i-low', 'LOW', 'OPEN', 'quality'), (1, ${pid}, 'i-closed', 'LOW', 'CLOSED', 'safety');`);
-// submittal SUBMITTED + payment PENDING chain
-const msid = psql(`INSERT INTO material_submittals (project_id, submittal_code, status) VALUES (${pid}, 'MS-P106-${stamp}', 'SUBMITTED') RETURNING id;`).split('\n')[0];
+// payment chain
 const coid = psql(`INSERT INTO contracts (project_id, contract_no) VALUES (${pid}, 'CT-P106-${stamp}') RETURNING id;`).split('\n')[0];
 const invid = psql(`INSERT INTO invoices (contract_id, invoice_no, amount, status) VALUES (${coid}, 'INV-P106-${stamp}', 1000, 'SUBMITTED') RETURNING id;`).split('\n')[0];
 const prid = psql(`INSERT INTO payment_requests (invoice_id, request_no, amount, status) VALUES (${invid}, 'PR-P106-${stamp}', 1000, 'PENDING') RETURNING id;`).split('\n')[0];
@@ -52,12 +55,12 @@ try {
   const schedStatus = await get(`/api/projects/${pid}/construction-schedule?status=DONE`);
   ok(schedStatus.length === 1, `schedule status filters (got ${schedStatus.length})`);
 
-  const shopF = await get(`/api/projects/${pid}/shop-drawings?status=SUBMITTED`);
-  ok(shopF.length === 1 && shopF[0].drawing_code === `${sd}-S`, `shop status filters (got ${shopF.length})`);
-  const shopS = await get(`/api/projects/${pid}/shop-drawings?search=${sd}-D`);
-  ok(shopS.length === 1, `shop search filters (got ${shopS.length})`);
-  const shopG = await get(`/api/shop-drawings?project_id=${pid}&status=SUBMITTED`);
-  ok(shopG.length === 1, `global shop queue endpoint works (got ${shopG.length})`);
+  const shopF = await get(`/api/projects/${pid}/submittals?type=SHOP_DRAWING&status=SUBMITTED`);
+  ok(shopF.length === 1 && shopF[0].code === `${sd}-S`, `submittal status filters (got ${shopF.length})`);
+  const shopS = await get(`/api/projects/${pid}/submittals?type=SHOP_DRAWING&search=${sd}-D`);
+  ok(shopS.length === 1 && shopS[0].code === `${sd}-D`, `submittal search filters (got ${shopS.length})`);
+  // B16: bỏ "global shop queue endpoint works" — v2 chỉ có danh sách theo dự án (`/projects/:id/submittals`),
+  // không còn hàng đợi shop toàn cục `/api/shop-drawings`.
 
   const issSev = await get(`/api/projects/${pid}/issues?severity=CRITICAL`);
   ok(issSev.length === 1, `issues severity filters (got ${issSev.length})`);
@@ -66,10 +69,10 @@ try {
   const issSt = await get(`/api/projects/${pid}/issues?status=CLOSED`);
   ok(issSt.length === 1, `issues status filters (got ${issSt.length})`);
 
-  const msF = await get(`/api/material-submittals?project_id=${pid}&status=SUBMITTED`);
-  ok(msF.length === 1, `submittal queue endpoint works (got ${msF.length})`);
-  const ms400 = await fetch(BASE + '/api/material-submittals', { headers: H });
-  ok(ms400.status === 400, `submittal list without project_id → 400 (got ${ms400.status})`);
+  const msF = await get(`/api/projects/${pid}/submittals?type=MATERIAL&status=SUBMITTED`);
+  ok(msF.length === 1, `submittal material type filter works (got ${msF.length})`);
+  // B16: bỏ "submittal list without project_id → 400" — v2 là route lồng dự án, không nhận `project_id` query
+  // nên không còn trường hợp thiếu tham số này.
 
   const prF = await get(`/api/projects/${pid}/payment-requests?status=PENDING`);
   ok(prF.length === 1 && String(prF[0].id) === String(prid), `payment queue endpoint works (got ${prF.length})`);
@@ -77,12 +80,12 @@ try {
   const bp = await get('/api/master-data/business-processes');
   ok(Array.isArray(bp), `business-processes list → 200 array (got ${Array.isArray(bp) ? bp.length : typeof bp})`);
 
-  const mat = await get(`/api/projects/${pid}/materials?limit=1`);
-  ok(Array.isArray(mat), 'materials limit honored without crash');
+  const mat = await get(`/api/projects/${pid}/procurement/material-requests?limit=1`);
+  ok(Array.isArray(mat), 'procurement material-requests limit honored without crash');
 } finally {
   srv.kill('SIGTERM');
   await new Promise(r => setTimeout(r, 1000));
-  psql(`DELETE FROM payment_requests WHERE id=${prid}; DELETE FROM invoices WHERE id=${invid}; DELETE FROM contracts WHERE id=${coid}; DELETE FROM material_submittals WHERE id=${msid}; DELETE FROM issues WHERE project_id=${pid}; DELETE FROM shop_drawings WHERE project_id=${pid}; DELETE FROM construction_schedule_items WHERE project_id=${pid}; DELETE FROM zones WHERE id IN (${zid},${zid2}); DELETE FROM projects WHERE id=${pid};`);
+  psql(`DELETE FROM payment_requests WHERE id=${prid}; DELETE FROM invoices WHERE id=${invid}; DELETE FROM contracts WHERE id=${coid}; DELETE FROM issues WHERE project_id=${pid}; DELETE FROM submittals WHERE project_id=${pid}; DELETE FROM construction_schedule_items WHERE project_id=${pid}; DELETE FROM zones WHERE id IN (${zid},${zid2}); DELETE FROM projects WHERE id=${pid};`);
 }
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

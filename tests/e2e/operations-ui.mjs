@@ -38,14 +38,14 @@ try {
   await page.goto(`${base}/hq/materials?project=${project.id}`); await page.waitForLoadState('networkidle');
   await page.locator('.shell-menu a[href*="/hq/payment"]').click(); await page.waitForLoadState('networkidle');
   assert.equal(new URL(page.url()).searchParams.get('project'), String(project.id), 'navigation keeps project scope');
-  await page.route('**/api/materials*', route => route.fulfill({ status: 503, json: { error: 'Acceptance test outage' } }));
+  await page.route('**/api/projects/*/procurement/**', route => route.fulfill({ status: 503, json: { error: 'Acceptance test outage' } }));
   await page.goto(`${base}/hq/materials?project=${project.id}`); await page.waitForLoadState('networkidle');
   await page.getByRole('alert').waitFor();
-  assert.equal(await page.locator('.kpi-strip').count(), 0, 'failed loads do not render zero KPIs');
-  await page.unroute('**/api/materials*');
-  const recovered=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/materials'&&r.status()===200);
+  assert.equal(await page.getByTestId('procurement-summary').count(), 0, 'failed loads do not render zero KPIs');
+  await page.unroute('**/api/projects/*/procurement/**');
+  const recovered=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/procurement/summary')&&r.status()===200);
   await page.getByRole('button', { name: 'Retry', exact: true }).click(); await recovered;await page.getByRole('alert').waitFor({state:'hidden'});
-  assert.equal(await page.getByRole('alert').count(), 0, 'retry recovers materials');
+  assert.equal(await page.getByRole('alert').count(), 0, 'retry recovers procurement');
   await page.goto(`${base}/hq/assistant?project=${project.id}`); await page.waitForLoadState('networkidle');
   await page.route('**/api/ai/ask', route => route.fulfill({ status: 503, json: { error: 'Acceptance test provider outage', code: 'AI_PROVIDER_ERROR', citations: [{ resource_type: 'schedule_item', resource_id: 12, project_id: project.id }] } }));
   await page.getByTestId('ai-question').fill('Which work is delayed?');
@@ -57,7 +57,8 @@ try {
   await page.screenshot({ path: `${output}/desktop-assistant-error.png`, fullPage: true });
   await page.unroute('**/api/ai/ask');
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const route of ['hq', 'hq/payment', 'hq/assistant', 'field/home', 'field/daily-progress']) {
+  // B16: `/field/daily-progress` đã nghỉ hưu (chuyển hướng sang `/field/daily-report`); đi thẳng màn v2.
+  for (const route of ['hq', 'hq/payment', 'hq/assistant', 'field/home', 'field/daily-report']) {
     await page.goto(`${base}/${route}?project=${project.id}`); await page.waitForLoadState('networkidle');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} fits phone`);
   }

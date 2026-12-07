@@ -67,8 +67,9 @@ const ACTIONS = [
   { id: 'issues.create', method: 'POST', path: () => '/api/issues', body: () => ({ project_id: pid, title: `${TAG} action`, severity: 'HIGH' }), expect: { admin: 200, pm: 200, site: 200, outsider: 404 }, shape: ['id'] },
   // daily.create upsert theo project+date (trả existing 200): mỗi vai một ngày riêng để chứng minh 3 writes.
   { id: 'daily.create', method: 'POST', path: () => `/api/projects/${pid}/daily-reports`, body: () => ({ report_date: `2026-10-${9 + (dailyDay++ % 3)}`, weather_am: 'Sunny', note: TAG }), expect: { admin: 200, pm: 200, site: 200, outsider: 404 }, shape: ['id'] },
-  { id: 'shop.list', method: 'GET', path: () => `/api/shop-drawings?project_id=${pid}&status=SUBMITTED&limit=1`, expect: { admin: 200, pm: 200, site: 200, outsider: 404 } },
-  { id: 'submittals.list', method: 'GET', path: () => `/api/material-submittals?project_id=${pid}&status=SUBMITTED&limit=1`, expect: { admin: 200, pm: 200, site: 200, outsider: 404 } },
+  // B16: bỏ `shop.list` (`/api/shop-drawings`, đã nghỉ hưu ở Pha 9) vì `submittals.list` bên dưới
+  // phủ đúng cùng hành vi phân quyền (200 cho admin/pm/site, 404 cho outsider) trên API v2.
+  { id: 'submittals.list', method: 'GET', path: () => `/api/projects/${pid}/submittals?status=SUBMITTED&limit=1`, expect: { admin: 200, pm: 200, site: 200, outsider: 404 } },
   { id: 'payments.list', method: 'GET', path: () => `/api/projects/${pid}/payment-requests?status=PENDING&limit=1`, expect: { admin: 200, pm: 200, site: 403, outsider: 404 } },
   { id: 'attention.queue', method: 'GET', path: () => `/api/jobs/attention?project_id=${pid}`, expect: { admin: 200, pm: 200, site: 200, outsider: 404 }, shape: ['groups'] },
   { id: 'thresholds.put', method: 'PUT', path: () => `/api/projects/${pid}/health-thresholds`, body: () => ({ scope: 'project', thresholds: [{ metric: 'overdue_items', yellow_at: 3, red_at: 5 }] }), expect: { admin: 200, pm: 403, site: 403, outsider: 404 } },
