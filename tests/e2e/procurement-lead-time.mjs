@@ -191,11 +191,24 @@ try {
     [t2, poG],
   );
 
+  // H: PO đã CANCELLED → không bao giờ nhận, không được đếm là "đang chờ".
+  const poH = (await q(
+    `INSERT INTO purchase_orders
+       (tenant_id, project_id, vendor_id, code, order_date, expected_date, status, created_by)
+     VALUES ($1,$2,$3,$4,'2026-02-01','2026-02-02','CANCELLED',$5) RETURNING id`,
+    [t2, p2.id, vA, `${tag}-PO-H`, adminId],
+  ))[0].id;
+  await q(
+    `INSERT INTO purchase_order_lines (tenant_id, purchase_order_id, material_code, name_vi, unit, qty, unit_price)
+     VALUES ($1,$2,'MAT-H-0','Vật tư H-0','kg',10,10)`,
+    [t2, poH],
+  );
+
   const s2 = (await summaryOf(admin, p2.id)).data;
   // (5 + 9) / 2 = 7.
   ok(s2?.lead_time?.avg_days === 7, `trung bình nhiều dòng = 7 (${s2?.lead_time?.avg_days})`);
   ok(s2?.lead_time?.measured_lines === 2, `chỉ 2 dòng đo được (DRAFT/VOIDED/partial bị loại) (${s2?.lead_time?.measured_lines})`);
-  ok(s2?.lead_time?.pending_lines === 4, `4 dòng đang chờ (C, D, E, F; PO DRAFT G không tính) (${s2?.lead_time?.pending_lines})`);
+  ok(s2?.lead_time?.pending_lines === 4, `4 dòng đang chờ (C, D, E, F; PO DRAFT G và CANCELLED H không tính) (${s2?.lead_time?.pending_lines})`);
   const vendorA = (s2?.lead_time?.by_vendor || []).find((row) => row.vendor_id === vA);
   const vendorB = (s2?.lead_time?.by_vendor || []).find((row) => row.vendor_id === vB);
   ok(vendorA?.avg_days === 5 && vendorA?.lines === 1, `NCC A avg=5, 1 dòng (${JSON.stringify(vendorA)})`);
