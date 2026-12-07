@@ -49,6 +49,9 @@ try {
   const db = getDb();
   for (const id of ids.filter(Boolean)) {
     await db.prepare('DELETE FROM audit_log WHERE resource_type = ? AND resource_id = ?').runAsync('qa_inspection', id);
+    // B1: nghiệm thu FAILED tự sinh NCR (FK không ON DELETE) — dọn con trước.
+    await db.prepare('DELETE FROM ncr_actions WHERE ncr_id IN (SELECT id FROM ncrs WHERE inspection_id = ?)').runAsync(id);
+    await db.prepare('DELETE FROM ncrs WHERE inspection_id = ?').runAsync(id);
     await db.prepare('DELETE FROM qa_inspections WHERE id = ?').runAsync(id);
   }
   await closeDb();

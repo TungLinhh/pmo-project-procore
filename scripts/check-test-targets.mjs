@@ -33,6 +33,12 @@ const CORE = new Set([
   'scripts/lib/offline-process.mjs',
 ]);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'artifacts', 'data', 'uploads', 'reference_sheets', '.demo']);
+// Script CHỈ ĐỌC được miễn trigger, kèm lý do in ra mỗi lần chạy. Không miễn
+// test/helper: chúng phải import guard thật (bài học: comment khoe guard không miễn).
+const READ_ONLY_SCRIPT_EXEMPT = new Map([
+  ['scripts/check-production-readiness.mjs',
+    'chỉ GET /api/health + /api/ready; không SQL, không spawn, không ghi; mặc định :3000 là mục tiêu đo đã ghi trong docs/PRODUCTION_READINESS_VI.md'],
+]);
 // Test guard chứa pattern xấu làm dữ liệu phủ định — allowlist theo tên rõ lý do.
 const allowlistedTest = (rel) => /^tests\/e2e\/remediation-T\d+\.mjs$/.test(rel);
 
@@ -94,7 +100,7 @@ function walk(dir, files = []) {
 
 function scanFile(abs, root) {
   const rel = relative(root, abs).replace(/\\/g, '/');
-  if (CORE.has(rel) || allowlistedTest(rel)) return [];
+  if (CORE.has(rel) || allowlistedTest(rel) || READ_ONLY_SCRIPT_EXEMPT.has(rel)) return [];
   const src = readFileSync(abs, 'utf8');
   const code = codeParts(src).join('\n');
   const sideEffectGuard = [...code.matchAll(/import\s+['"]([^'"]*(?:require-test-target|require-operation-target)\.mjs)['"]\s*;/g)].some(match => {
@@ -126,15 +132,20 @@ if (!existsSync(root)) {
 const bases = dirFlag >= 0 ? [root] : ['scripts', 'tests'].map((d) => join(root, d)).filter((d) => existsSync(d));
 const files = bases.flatMap((b) => walk(b));
 const violations = files.flatMap((f) => scanFile(f, root));
+const exempt = files
+  .map((f) => relative(root, f).replace(/\\/g, '/'))
+  .filter((rel) => READ_ONLY_SCRIPT_EXEMPT.has(rel));
 const byRule = {};
 for (const v of violations) byRule[v.rule] = (byRule[v.rule] || 0) + 1;
 
 if (asJson) {
-  await new Promise(resolve => process.stdout.write(JSON.stringify({ root, files: files.length, violations, summary: { files: files.length, violations: violations.length, byRule } }, null, 2)+'\n', resolve));
+  await new Promise(resolve => process.stdout.write(JSON.stringify({ root, files: files.length, violations, exempt, summary: { files: files.length, violations: violations.length, byRule } }, null, 2)+'\n', resolve));
 } else if (violations.length) {
+  for (const rel of exempt) console.log(`MIỄN ${rel} — ${READ_ONLY_SCRIPT_EXEMPT.get(rel)}`);
   for (const v of violations) console.log(`${v.file}:${v.line} ${v.rule} ${v.snippet}`);
   console.log(`SUMMARY files=${files.length} violations=${violations.length} byRule=${JSON.stringify(byRule)}`);
 } else {
+  for (const rel of exempt) console.log(`MIỄN ${rel} — ${READ_ONLY_SCRIPT_EXEMPT.get(rel)}`);
   console.log(`OK files=${files.length} no violations`);
   console.log(`SUMMARY files=${files.length} violations=0 byRule={}`);
 }

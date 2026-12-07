@@ -13,6 +13,7 @@
 // Payload được chọn để phần lớn route dừng ở 4xx hợp lệ (thiếu/sai body) thay vì
 // ghi dữ liệu thật. Route không có nhánh 4xx sớm (backfill, jobs, backup) được
 // gọi thật trên DB scratch; mọi thứ nằm trong DB scratch sẽ bị drop.
+import '../tools/require-test-target.mjs';
 import { readFileSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

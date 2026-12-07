@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 import pg from 'pg';
 import { api, loginAs, auth, ok, summary } from './lib.mjs';
 import { cleanupRowsOnExit } from './lib-cleanup.mjs';

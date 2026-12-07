@@ -1,3 +1,4 @@
+import '../tools/require-test-target.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';

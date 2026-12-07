@@ -213,7 +213,7 @@ export default function ProjectControlCenter() {
   const loadedAt = control.data?.loadedAt || null;
   const recentActivity = control.data?.recentActivity || [];
   const loading = projectList.loading || control.loading;
-  const loadError = projectList.error ? t('cc.projects_load_fail') : control.error ? 'Không tải đủ dữ liệu Control Center: ' + control.error.message : '';
+  const loadError = projectList.error ? t('cc.projects_load_fail') : control.error ? `${t('cc.control_load_fail')}: ${control.error.message}` : '';
   const loadInfo = loadedAt ? t('opsui.summary_loaded') : '';
   useEffect(() => {
     if (loadedAt) window.dispatchEvent(new CustomEvent('pmo:data-loaded', { detail: { at: loadedAt.toISOString() } }));
@@ -730,7 +730,7 @@ export default function ProjectControlCenter() {
             <div className="head">
               <h3><span className="layer-tag">+</span> QA/QC</h3>
               <span className={`badge ${qaInfo?.failed ? 'workflow-REJECTED' : 'workflow-APPROVED'}`}>
-                {qaInfo?.failed ? `${qaInfo.failed} không đạt` : t('cc.pillar_control')}
+                {qaInfo?.failed ? t('cc.qa_failed_count', { n: qaInfo.failed }) : t('cc.pillar_control')}
               </span>
             </div>
             <div className="metric-grid">

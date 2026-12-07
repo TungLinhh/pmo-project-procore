@@ -69,19 +69,25 @@ try {
   await page.keyboard.press('Escape');
 
   await insRow.getByTestId('qual-fail').click();
-  await page.waitForFunction(() => document.querySelector('[data-testid="qual-inspection-row"]')?.textContent.includes('Không đạt'));
+  // Chờ đúng dòng của bài này và đúng **badge trạng thái**: nút "Không đạt" cũng
+  // nằm trong dòng, nên so textContent sẽ khớp ngay cả khi PATCH chưa xong.
+  await page.waitForFunction((code) => {
+    const row = [...document.querySelectorAll('[data-testid="qual-inspection-row"]')]
+      .find((r) => r.textContent.includes(code));
+    return !!row && !!row.querySelector('.badge-failed');
+  }, insCode);
 
   // ── NCR từ nghiệm thu ──────────────────────────────────────────────────
+  // B1: nghiệm thu FAILED tự sinh đúng một NCR. Không lập thêm NCR thứ hai
+  // gắn cùng nghiệm thu (partial unique index chặn), dùng chính NCR tự sinh.
   await page.getByTestId('qual-tab-ncr').click();
-  const ncrCode = `UI-NCR-${Date.now()}`;
-  await page.getByTestId('qual-new-ncr').click();
-  const ncrForm = page.getByTestId('qual-ncr-form');
-  await ncrForm.getByLabel('Mã').fill(ncrCode);
-  await ncrForm.getByLabel('Nội dung').fill('Thiếu thanh thép');
-  await ncrForm.getByLabel('Mức độ').selectOption('MAJOR');
   const insId = (await s.db.query('SELECT id FROM qa_inspections WHERE code=$1', [insCode])).rows[0].id;
-  await ncrForm.getByLabel('Nghiệm thu liên quan').selectOption(String(insId));
-  await page.getByTestId('qual-submit-ncr').click();
+  const ncrCode = (await s.db.query(
+    "SELECT code FROM ncrs WHERE inspection_id=$1 AND status <> 'VOID' ORDER BY id LIMIT 1", [insId],
+  )).rows[0]?.code;
+  const insRowDb = (await s.db.query('SELECT id,status FROM qa_inspections WHERE code=$1', [insCode])).rows[0];
+  const ncrRows = (await s.db.query('SELECT id,code,status,inspection_id FROM ncrs WHERE inspection_id=$1', [insId])).rows;
+  assert.ok(ncrCode, `nghiệm thu FAILED có NCR tự sinh (status=${insRowDb?.status}, ncrs=${JSON.stringify(ncrRows)})`);
   const ncrRow = page.getByTestId('qual-ncr-row').filter({ hasText: ncrCode });
   await ncrRow.waitFor();
 
