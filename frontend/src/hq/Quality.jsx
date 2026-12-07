@@ -95,6 +95,16 @@ export default function Quality() {
     return { summary: summaryRow, inspections: inspectionPage?.rows || [], ncrs: ncrPage?.rows || [], incidents: incidentPage?.rows || [] };
   }, { summary: null, inspections: [], ncrs: [], incidents: [] });
 
+  // NCR "còn sống" theo nghiệm thu — dùng cho liên kết trên dòng nghiệm thu và
+  // để ẩn nút lập NCR khi hệ thống đã tự sinh. VOID không tính (được lập lại).
+  const ncrByInspection = useMemo(() => {
+    const map = new Map();
+    for (const ncr of ncrs) {
+      if (ncr.inspection_id && ncr.status !== 'VOID' && !map.has(ncr.inspection_id)) map.set(ncr.inspection_id, ncr);
+    }
+    return map;
+  }, [ncrs]);
+
   async function act(fn, successKey) {
     if (busy) return false;
     setBusy(true);
@@ -359,7 +369,9 @@ export default function Quality() {
                   <th>{t('qual.inspector')}</th><th>{t('qual.date')}</th><th>{t('qual.status')}</th><th>{t('qual.actions')}</th>
                 </tr></thead>
                 <tbody>
-                  {inspections.map((row) => (
+                  {inspections.map((row) => {
+                    const linkedNcr = ncrByInspection.get(row.id);
+                    return (
                     <tr key={row.id} data-testid="qual-inspection-row">
                       <td><strong>{row.code}</strong></td>
                       <td>{row.title_vi}</td>
@@ -369,6 +381,22 @@ export default function Quality() {
                       <td><StatusBadge status={row.status} /></td>
                       <td><div className="toolbar">
                         <button className="btn btn-secondary" data-testid="qual-open-inspection" onClick={() => openInspection(row)}>{t('qual.checklist')}</button>
+                        {linkedNcr && (
+                          <button className="btn btn-secondary" data-testid="qual-inspection-ncr" onClick={() => { setTab('ncr'); openNcr(linkedNcr); }}>
+                            {t('qual.auto_ncr')}: {linkedNcr.code}
+                          </button>
+                        )}
+                        {canWrite && row.status === 'FAILED' && !linkedNcr && (
+                          <button className="btn btn-secondary" data-testid="qual-create-ncr" onClick={() => {
+                            setNcrForm({
+                              ...emptyNcr(),
+                              code: `NCR-${row.code}`,
+                              title_vi: `NCR từ nghiệm thu ${row.code}: ${row.title_vi}`,
+                              inspection_id: String(row.id),
+                            });
+                            setNcrOpen(true);
+                          }}>{t('qual.new_ncr')}</button>
+                        )}
                         {canWrite && row.status !== 'PASSED' && (
                           <button className="btn btn-primary" disabled={busy} data-testid="qual-pass" onClick={() => transitionInspection(row, 'PASSED')}>{t('qual.pass')}</button>
                         )}
@@ -380,7 +408,8 @@ export default function Quality() {
                         )}
                       </div></td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -2809,6 +2809,7 @@ export default {
   'qual.open_ncr': 'NCR đang mở',
   'qual.open_incident': 'Sự cố đang mở',
   'qual.failed_inspection': 'Nghiệm thu không đạt',
+  'qual.auto_ncr': 'NCR tự sinh',
   'qual.new_inspection': 'Tạo nghiệm thu',
   'qual.new_ncr': 'Lập NCR',
   'qual.new_incident': 'Báo sự cố',

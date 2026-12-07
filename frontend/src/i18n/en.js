@@ -2808,6 +2808,7 @@ export default {
   'qual.open_ncr': 'Open NCRs',
   'qual.open_incident': 'Open incidents',
   'qual.failed_inspection': 'Failed inspections',
+  'qual.auto_ncr': 'Auto NCR',
   'qual.new_inspection': 'New inspection',
   'qual.new_ncr': 'Raise NCR',
   'qual.new_incident': 'Report incident',

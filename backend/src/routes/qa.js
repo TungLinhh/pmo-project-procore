@@ -10,6 +10,7 @@ import { getDb } from '../db/index.js';
 import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { checkQaTransition } from '../lib/pillars.js';
+import { autoNcrCode, autoNcrTitle } from '../lib/quality.js';
 import { errorBody } from '../lib/error-body.js';
 
 const router = Router({ mergeParams: true });
@@ -68,6 +69,58 @@ router.post('/projects/:id/qa-inspections', async (req, res) => {
   }
 });
 
+// Tạo (hoặc trả) NCR của một nghiệm thu FAILED — gọi BÊN TRONG transaction của
+// withAudit ở PATCH bên dưới, nên NCR, audit_log của NCR và lần đổi trạng thái
+// nghiệm thu cùng COMMIT/ROLLBACK.
+//
+// Vì sao có savepoint: Postgres đánh hỏng cả transaction khi một câu lỗi. Nếu
+// insert NCR hỏng mà không rollback về savepoint thì câu audit sau đó chỉ nhận
+// "current transaction is aborted"; còn nếu chỉ rollback savepoint rồi nuốt lỗi
+// thì nghiệm thu đã FAILED mà không có NCR. Ở đây rollback savepoint để xoá trạng
+// thái hỏng rồi ném lại: cả transaction (kể cả đổi trạng thái) rollback.
+async function ensureInspectionNcr(client, req, inspection) {
+  const existing = (await client.query(
+    `SELECT id, code FROM ncrs
+      WHERE inspection_id = $1 AND status <> 'VOID'
+      ORDER BY id LIMIT 1 FOR UPDATE`,
+    [inspection.id],
+  )).rows[0];
+  if (existing) return { id: existing.id, code: existing.code, created: false };
+
+  // Lấy mọi mã của dự án (kể cả VOID) vì unique (project_id, code) không phân
+  // biệt trạng thái; LIKE trên mã nghiệm thu sẽ hỏng nếu mã chứa % hoặc _.
+  const taken = (await client.query('SELECT code FROM ncrs WHERE project_id = $1', [inspection.project_id]))
+    .rows.map((row) => row.code);
+  const code = autoNcrCode(inspection.code, taken);
+  const title = autoNcrTitle(inspection);
+
+  await client.query('SAVEPOINT auto_ncr');
+  try {
+    const ncr = (await client.query(
+      `INSERT INTO ncrs (tenant_id, project_id, zone_id, inspection_id, code, title_vi, raised_by, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$7) RETURNING *`,
+      [req.user.tenant_id, inspection.project_id, inspection.zone_id || null,
+        inspection.id, code, title, req.user.id],
+    )).rows[0];
+    // Audit cho NCR trong cùng transaction. Không gọi withAudit lồng nhau:
+    // nó mở connection thứ hai từ pool và không thấy transaction này.
+    await client.query(
+      `INSERT INTO audit_log (tenant_id, user_id, user_name, action, resource_type, resource_id,
+                              context, before, after, field_changes, actor_role, note)
+       VALUES ($1,$2,$3,'CREATE','ncr',$4,$5,NULL,$6,NULL,$7,$8)`,
+      [req.user.tenant_id, req.user.id, req.user.name ?? null, ncr.id,
+        JSON.stringify({ project_id: inspection.project_id, inspection_id: inspection.id }),
+        JSON.stringify({ code: ncr.code, title_vi: ncr.title_vi, status: ncr.status, auto_from_inspection: true }),
+        req.user.role ?? null, `NCR tự sinh ${ncr.code} từ nghiệm thu ${inspection.code}`],
+    );
+    await client.query('RELEASE SAVEPOINT auto_ncr');
+    return { id: ncr.id, code: ncr.code, created: true };
+  } catch (e) {
+    await client.query('ROLLBACK TO SAVEPOINT auto_ncr').catch(() => {});
+    throw e;
+  }
+}
+
 router.patch('/qa-inspections/:id', async (req, res) => {
   const db = getDb();
   const sc = await db.prepare('SELECT * FROM qa_inspections WHERE id = ?').getAsync(req.params.id);
@@ -90,7 +143,11 @@ router.patch('/qa-inspections/:id', async (req, res) => {
         [to, sc.id, sc.status]
       );
       if (r.rowCount !== 1) throw Object.assign(new Error('Inspection đã được cập nhật bởi phiên khác'), { status: 409 });
-      return r.rows[0];
+      const updated = r.rows[0];
+      if (to === 'FAILED') {
+        updated.auto_ncr = await ensureInspectionNcr(client, req, updated);
+      }
+      return updated;
     });
     res.json(row);
   } catch (e) {

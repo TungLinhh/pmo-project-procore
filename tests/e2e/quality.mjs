@@ -91,6 +91,11 @@ try {
     method: 'PATCH', body: JSON.stringify({ status: 'FAILED' }),
   });
   check('nghiệm thu FAILED', failed.status === 200 && failed.data.status === 'FAILED', `${failed.status} ${failed.data.status}`);
+  // B1: FAILED tự sinh NCR, nên NCR thủ công dưới đây không gắn lại nghiệm thu đó
+  // (partial unique index chặn hai NCR còn sống cho một nghiệm thu).
+  check('nghiệm thu FAILED tự sinh NCR', failed.data.auto_ncr?.created === true, JSON.stringify(failed.data.auto_ncr));
+  const autoNcr = await api(site, `/api/ncrs/${failed.data.auto_ncr?.id}`);
+  check('NCR tự sinh giữ liên kết nghiệm thu', autoNcr.data.inspection_id === inspectionId, String(autoNcr.data.inspection_id));
 
   // Nghiệm thu PASSED thì checklist bị khoá.
   const passedInspection = await api(site, `/api/projects/${pid}/qa-inspections`, {
@@ -113,11 +118,10 @@ try {
     method: 'POST',
     body: JSON.stringify({
       code: ncrCode, title_vi: 'Cốt thép thiếu thanh', severity: 'MAJOR',
-      inspection_id: inspectionId, due_date: '2026-12-20',
+      due_date: '2026-12-20',
     }),
   });
-  check('tạo NCR từ nghiệm thu FAIL', ncr.status === 201 && ncr.data.status === 'OPEN', `${ncr.status} ${ncr.data.status}`);
-  check('NCR giữ liên kết nghiệm thu', ncr.data.inspection_id === inspectionId, String(ncr.data.inspection_id));
+  check('tạo NCR thủ công', ncr.status === 201 && ncr.data.status === 'OPEN', `${ncr.status} ${ncr.data.status}`);
   const ncrId = ncr.data.id;
 
   const duplicate = await api(site, `/api/projects/${pid}/quality/ncrs`, {
@@ -261,10 +265,11 @@ try {
   const summary = await api(site, `/api/projects/${pid}/quality/summary`);
   const dq = (code) => (summary.data.data_quality || []).find((row) => row.code === code)?.count;
   check('summary trả về 200', summary.status === 200, String(summary.status));
-  check('summary đếm NCR đang mở', summary.data.open_ncr === 1, `open_ncr=${summary.data.open_ncr}`);
+  check('summary đếm NCR đang mở', summary.data.open_ncr === 4, `open_ncr=${summary.data.open_ncr}`);
   check('summary báo NCR quá hạn', dq('NCR_OVERDUE') === 1, JSON.stringify(summary.data.data_quality));
-  check('summary báo NCR chưa có hành động', dq('NCR_NO_ACTION') === 1, JSON.stringify(summary.data.data_quality));
-  check('summary báo nghiệm thu FAILED chưa có NCR', dq('FAILED_INSPECTION_NO_NCR') === 2, JSON.stringify(summary.data.data_quality));
+  check('summary báo NCR chưa có hành động', dq('NCR_NO_ACTION') === 4, JSON.stringify(summary.data.data_quality));
+  // B1: mỗi nghiệm thu FAILED giờ tự có NCR, nên nhóm lỗ hổng này phải rỗng.
+  check('summary không còn nghiệm thu FAILED chưa có NCR', dq('FAILED_INSPECTION_NO_NCR') === undefined, JSON.stringify(summary.data.data_quality));
   check('summary báo sự cố đang mở', dq('INCIDENT_OPEN') === 1 && summary.data.open_incidents === 1, JSON.stringify(summary.data.data_quality));
 
   // ── Cách ly dự án ──────────────────────────────────────────────────────

@@ -264,6 +264,9 @@ try {
     await api(`/api/qa-inspections/${id}`, PATCH(pm, { status: 'FAILED' }) );
     const back = await api(`/api/qa-inspections/${id}`, PATCH(pm, { status: 'OPEN' }) );
     ok(back.status === 200, `FAILED → OPEN hợp lệ, 200 (got ${back.status})`);
+    // B1: FAILED tự sinh NCR (không ON DELETE), nên phải xoá NCR trước nghiệm thu.
+    await db.prepare('DELETE FROM ncr_actions WHERE ncr_id IN (SELECT id FROM ncrs WHERE inspection_id = ?)').runAsync(id);
+    await db.prepare('DELETE FROM ncrs WHERE inspection_id = ?').runAsync(id);
     await db.prepare('DELETE FROM qa_inspections WHERE id = ?').runAsync(id);
   }
 
@@ -400,6 +403,8 @@ try {
   }
   await db.prepare("DELETE FROM projects WHERE code LIKE 'REGRESS-%'").runAsync();
   await db.prepare("DELETE FROM audit_log WHERE note LIKE 'audit-day-boundary-%'").runAsync();
+  await db.prepare("DELETE FROM ncr_actions WHERE ncr_id IN (SELECT n.id FROM ncrs n JOIN qa_inspections q ON q.id = n.inspection_id WHERE q.code LIKE 'REG-%')").runAsync();
+  await db.prepare("DELETE FROM ncrs WHERE inspection_id IN (SELECT id FROM qa_inspections WHERE code LIKE 'REG-%')").runAsync();
   await db.prepare("DELETE FROM qa_inspections WHERE code LIKE 'REG-%'").runAsync();
   await db.prepare("DELETE FROM business_processes WHERE code LIKE 'REG-%'").runAsync();
   await closeDb();
