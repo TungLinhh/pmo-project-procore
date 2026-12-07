@@ -1,1 +1,25 @@
-import assert from'node:assert/strict';import{composeMetricAnswer}from'../../backend/src/lib/ai/metric-qa.js';import{writeFileSync}from'node:fs';let calls=0,result;try{const bundle={project:{scope:{project_id:1},metrics:[]},fingerprint:'SYNTHETIC',narrative_records:[]};const answer=await composeMetricAnswer({bundle,intent:'pillar_status',question:'Status',locale:'en',generate:async args=>{calls++;if(calls===1)return{text:'INVALID JSON',provider:'openrouter',model:'inclusionai/ling-3.0-flash-sante:free'};assert(args.excludeModels?.includes('inclusionai/ling-3.0-flash-sante:free'),'Invalid model must be excluded from the one repair attempt');return{text:JSON.stringify(JSON.parse(args.user).deterministic_answer),provider:'openrouter',model:'liquid/lfm-2.5-2.6b:free'};}});assert.equal(calls,2);assert.equal(answer.answer_source,'model');assert.equal(answer.model,'liquid/lfm-2.5-2.6b:free');result={test:'invalid artifact repairs once using a different configured free model',status:'PASS'};}catch(e){result={test:'invalid artifact repairs once using a different configured free model',status:'FAIL',reason:e.message};}writeFileSync(`artifacts/phase6/invalid-model-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(result,null,2));console.log(result);process.exitCode=result.status==='PASS'?0:1;
+import assert from 'node:assert/strict';
+import { composeMetricAnswer } from '../../backend/src/lib/ai/metric-qa.js';
+import { CHAT_MODEL } from '../../backend/src/lib/ai/model-preference.js';
+const bundle = { project: { scope: { project_id: 1 }, metrics: [] }, fingerprint: 'SYNTHETIC', narrative_records: [] };
+let calls = 0;
+const answer = await composeMetricAnswer({ bundle, intent: 'pillar_status', question: 'Status', locale: 'en', generate: async args => {
+  calls++;
+  assert(!args.excludeModels?.includes(CHAT_MODEL), 'The sole approved model remains available for repair');
+  if (calls === 1) return { text: 'INVALID JSON', provider: 'openrouter', model: CHAT_MODEL };
+  assert(JSON.parse(args.user).repair, 'The second attempt explains the validation failure');
+  return { text: JSON.stringify(JSON.parse(args.user).deterministic_answer), provider: 'openrouter', model: CHAT_MODEL };
+} });
+assert.equal(calls, 2);
+assert.equal(answer.answer_source, 'model');
+assert.equal(answer.model, CHAT_MODEL);
+assert.equal(answer.fallback, false);
+calls = 0;
+const invalid = await composeMetricAnswer({ bundle, intent: 'pillar_status', question: 'Status', generate: async () => {
+  calls++;
+  return { text: 'INVALID JSON', provider: 'openrouter', model: CHAT_MODEL };
+} });
+assert.equal(calls, 2, 'Repair is bounded to one attempt');
+assert.equal(invalid.answer_source, 'deterministic');
+assert.equal(invalid.fallback, true, 'Repeated invalid output is never accepted as model output');
+console.log('PASS: same-model repair, validation and bounded deterministic fallback');

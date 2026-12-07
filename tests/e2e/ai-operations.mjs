@@ -26,7 +26,7 @@ try {
   const privileges = await owner.prepare("SELECT has_table_privilege('pmo_backup', 'ai_request_slots', 'SELECT') AS allowed").getAsync();
   assert.equal(privileges.allowed, true, 'backup role can read the new table');
   process.env.AI_MOCK = '1';
-  const model = 'nvidia/nemotron-3-embed-1b:free';
+  const model = 'nvidia/nemotron-3.5-embed-1b:free';
   await owner.prepare(`INSERT INTO ai_provider_configs (tenant_id, purpose, provider, model, api_key_env)
     VALUES (?, 'embed', 'openrouter', ?, 'OPENROUTER_API_KEY')`).runAsync(ids[0], model);
   await owner.prepare(`INSERT INTO ai_index_state (tenant_id, embed_model, stale, backfill_owner, backfill_expires_at)

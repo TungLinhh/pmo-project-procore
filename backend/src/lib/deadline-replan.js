@@ -134,7 +134,7 @@ async function llmExplain(tenantId, { projectCode, targetEnd, out, autoExcluded 
 - Nếu có dòng tổng hợp bị tự loại: nói rõ đã loại dòng nào và vì sao (không phải việc thật).
 Kết thúc bằng câu đề nghị CEO/Admin kiểm tra và Apply/Rollback.`,
     user: `Dự án ${projectCode} đổi deadline về ${targetEnd}. CPM: trước ${out.before_days}d, sau ${out.after_days}d (tiết kiệm ${out.days_saved}d), xong dự kiến ${out.calendar_end}, khả thi=${out.feasible}.\nItems:\n${perItem || '(không đổi)'}\nNút thắt: ${bn || '—'}\nDòng tổng hợp đã tự loại khỏi tính toán:\n${excl || '(không có)'}\nViết đề xuất điều chỉnh timeline cho người duyệt.`,
-    maxTokens: 600,
+    maxTokens: 3200,
   });
   return { text: r.text, provider: r.provider, model: r.model };
 }

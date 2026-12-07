@@ -95,7 +95,7 @@ try {
   try{
    const response=await fetch('https://openrouter.ai/api/v1/models',{signal:AbortSignal.timeout(10000)});const catalog=await response.json();
    const free=(catalog.data || []).filter(m=>m.id.endsWith(':free') && m.pricing && Object.values(m.pricing).every(v=>Number(v)===0));
-   const preferred=String(process.env.PHASE1_LIVE_MODELS || 'thinkingmachines/inkling-small:free,inclusionai/ling-3.0-flash-sante:free,dots-studio/dots-3-note-preview:free,liquid/lfm-2.5-2.6b:free').split(',');
+   const preferred=String(process.env.PHASE1_LIVE_MODELS || 'nvidia/nemotron-3.5-lightning:free').split(',');
    const routes=[...preferred.map(id=>free.find(m=>m.id===id)).filter(Boolean),...free.filter(m=>!preferred.includes(m.id))].slice(0,4);liveRoutes=routes.map(m=>m.id);
    if(routes.length){await q("DELETE FROM ai_provider_configs WHERE tenant_id=1 AND purpose='chat'");for(const [i,m] of routes.entries())await q("INSERT INTO ai_provider_configs(tenant_id,purpose,provider,model,api_key_env,priority) VALUES(1,'chat','openrouter',$1,'OPENROUTER_API_KEY',$2)",[m.id,i]);}
   }catch{liveBlocked='OpenRouter catalog unavailable';}

@@ -6,6 +6,7 @@ import '../tools/require-test-target.mjs';
 // Run: node tests/e2e/ai-assistant.mjs (spawns its own server, needs dev DB)
 import { waitForServer } from './lib.mjs';
 import { spawn } from 'node:child_process';
+import { CHAT_MODEL, EMBED_MODEL } from '../../backend/src/lib/ai/model-preference.js';
 
 // The SLA watcher is imported INTO this process (not the spawned server), so
 // mock mode must be set here too — otherwise it attempts real provider calls.
@@ -57,28 +58,28 @@ try {
   ok(bad1.s === 400, `anthropic embed rejected (got ${bad1.s})`);
   const bad2 = await call(adminT, 'PUT', '/api/ai/config', { configs: [{ purpose: 'chat', provider: 'nope', model: 'x' }] });
   ok(bad2.s === 400, `bad provider rejected (got ${bad2.s})`);
-  const bad3 = await call(adminT, 'PUT', '/api/ai/config', { configs: [{ purpose: 'chat', provider: 'openai', model: 'gpt-4o-mini' }] });
+  const bad3 = await call(adminT, 'PUT', '/api/ai/config', { configs: [{ purpose: 'chat', provider: 'openrouter', model: CHAT_MODEL }] });
   ok(bad3.s === 400, `missing embed route rejected (got ${bad3.s})`);
   const bad4 = await call(adminT, 'PUT', '/api/ai/config', { configs: [
-    { purpose: 'chat', provider: 'openai', model: 'gpt-4o-mini', api_key_env: 'DATA_ENC_KEY' },
-    { purpose: 'embed', provider: 'openai', model: 'text-embedding-3-small' },
+    { purpose: 'chat', provider: 'openrouter', model: CHAT_MODEL, api_key_env: 'DATA_ENC_KEY' },
+    { purpose: 'embed', provider: 'openrouter', model: EMBED_MODEL },
   ]});
   ok(bad4.s === 400, `unapproved key env rejected (got ${bad4.s})`);
   const cfg = await call(adminT, 'PUT', '/api/ai/config', { configs: [
-    { purpose: 'chat', provider: 'openai', model: 'gpt-4o-mini' },
-    { purpose: 'embed', provider: 'openai', model: 'text-embedding-3-small' },
+    { purpose: 'chat', provider: 'openrouter', model: CHAT_MODEL },
+    { purpose: 'embed', provider: 'openrouter', model: EMBED_MODEL },
   ]});
   ok(cfg.s === 200 && cfg.j.count === 2, `routing stored (got ${cfg.s})`);
   const cfgGet = await call(adminT, 'GET', '/api/ai/config');
   ok(cfgGet.j.configs.length === 2 && cfgGet.j.configs.every((c) => !('api_key' in c) || typeof c.api_key_env === 'string'), 'keys never leak (only env names)');
-  // Switch chat to anthropic anytime (mock still answers — routing is what we assert).
+  // A foreign provider is rejected without replacing the approved Nemotron routes.
   const sw = await call(adminT, 'PUT', '/api/ai/config', { configs: [
     { purpose: 'chat', provider: 'anthropic', model: 'claude-3-5-haiku-latest' },
-    { purpose: 'embed', provider: 'openai', model: 'text-embedding-3-small' },
+    { purpose: 'embed', provider: 'openai', model: 'nvidia/nemotron-3.5-embed-1b:free' },
   ]});
-  ok(sw.s === 200, 'provider switch anytime');
+  ok(sw.s === 400 && sw.j.code === 'AI_MODEL_NOT_ALLOWED', 'foreign provider switch is rejected');
   const swGet = await call(adminT, 'GET', '/api/ai/config');
-  ok(swGet.j.configs.find((c) => c.purpose === 'chat').provider === 'anthropic', 'switch effective immediately');
+  ok(swGet.j.configs.find((c) => c.purpose === 'chat').model === CHAT_MODEL, 'rejected switch leaves Nemotron effective');
   // Small plan gated.
   const g0 = await call(pilotT, 'GET', '/api/ai/config');
   ok(g0.s === 403, `small config → 403 (got ${g0.s})`);
@@ -102,12 +103,12 @@ try {
   const fakeVec = `[${new Array(2048).fill(0.001).join(',')}]`;
   const decoy = await db.prepare(
     `INSERT INTO ai_embeddings (tenant_id, project_id, resource_type, resource_id, chunk_text, embedding, embed_model)
-     VALUES (?, ?, 'issue', ?, 'ZXYQVT Alpha pilot decoy', ?::vector, 'text-embedding-3-small') RETURNING id`
+     VALUES (?, ?, 'issue', ?, 'ZXYQVT Alpha pilot decoy', ?::vector, 'nvidia/nemotron-3.5-embed-1b:free') RETURNING id`
   ).runAsync(pilot.tenant_id, pilot.id, created.issues[2], fakeVec);
   created.embeddings.push(Number(decoy.lastInsertRowid));
   const sameResourceDecoy = await ownerDb.prepare(
     `INSERT INTO ai_embeddings (tenant_id, project_id, resource_type, resource_id, chunk_text, embedding, embed_model)
-     VALUES (?, ?, 'issue', ?, 'same resource id in another tenant', ?::vector, 'text-embedding-3-small') RETURNING id`
+     VALUES (?, ?, 'issue', ?, 'same resource id in another tenant', ?::vector, 'nvidia/nemotron-3.5-embed-1b:free') RETURNING id`
   ).runAsync(pilot.tenant_id, pilot.id, created.issues[0], fakeVec);
   created.embeddings.push(Number(sameResourceDecoy.lastInsertRowid));
 
@@ -120,7 +121,7 @@ try {
   ok(corpus.some((row) => row.resource_type === 'material_submittal' && /MSB|msb/i.test(row.text)), 'material submittal context includes SLA/MSB fields');
   const tenantScopedEmbedding = await db.prepare(
     `SELECT COUNT(*)::int AS n FROM ai_embeddings
-     WHERE resource_type = 'issue' AND resource_id = ? AND embed_model = 'text-embedding-3-small'`,
+     WHERE resource_type = 'issue' AND resource_id = ? AND embed_model = 'nvidia/nemotron-3.5-embed-1b:free'`,
   ).getAsync(created.issues[0]);
   ok(tenantScopedEmbedding.n === 2, `embedding identity includes tenant (got ${tenantScopedEmbedding.n})`);
   const backfillAudit = await db.prepare(

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { postJson, runChat, validateEmbeddings, orderedEmbeddings, aiError } from '../../backend/src/lib/ai/transport.js';
 import { validateRoute } from '../../backend/src/lib/ai/catalog.js';
+import { CHAT_MODEL } from '../../backend/src/lib/ai/model-preference.js';
 process.env.AI_MOCK = '0';
 const original = globalThis.fetch;
 let calls = 0;
@@ -54,16 +55,19 @@ try {
   }
   assert.deepEqual(orderedEmbeddings([{ index: 1, embedding: [2] }, { index: 0, embedding: [1] }], 2), [[1], [2]]);
   assert.throws(() => orderedEmbeddings([{ index: 0 }, { index: 0 }], 2));
-  await assert.rejects(validateRoute({ purpose: 'chat', provider: 'openrouter', model: 'paid' }), e => e.code === 'AI_PAID_ROUTE_DISABLED');
-  await assert.rejects(validateRoute({ purpose: 'chat', provider: 'openai', model: 'anything:free' }), e => e.code === 'AI_PAID_ROUTE_DISABLED');
-  globalThis.fetch = async () => new Response(JSON.stringify({ data: [
-    { id: 'fake:free', pricing: { prompt: '0', completion: '0.01' } },
-    { id: 'unverified:free', pricing: {} },
-    { id: 'valid:free', pricing: { prompt: '0', completion: '0' } },
-  ] }));
-  await assert.rejects(validateRoute({ purpose: 'chat', provider: 'openrouter', model: 'fake:free' }), e => e.code === 'AI_PAID_ROUTE_DISABLED');
-  await assert.rejects(validateRoute({ purpose: 'chat', provider: 'openrouter', model: 'unverified:free' }), e => e.code === 'AI_PAID_ROUTE_DISABLED');
-  await assert.rejects(validateRoute({ purpose: 'chat', provider: 'openrouter', model: 'missing:free' }), e => e.code === 'AI_MODEL_UNAVAILABLE');
-  assert.equal((await validateRoute({ purpose: 'chat', provider: 'openrouter', model: 'valid:free' })).id, 'valid:free');
+  await assert.rejects(validateRoute({ purpose: 'chat', provider: 'openrouter', model: 'paid' }), e => e.code === 'AI_MODEL_NOT_ALLOWED');
+  await assert.rejects(validateRoute({ purpose: 'chat', provider: 'openai', model: 'anything:free' }), e => e.code === 'AI_MODEL_NOT_ALLOWED');
+  for (const [name, models, code] of [
+    ['priced', [{ id: CHAT_MODEL, pricing: { prompt: '0', completion: '0.01' } }], 'AI_PAID_ROUTE_DISABLED'],
+    ['unverified', [{ id: CHAT_MODEL, pricing: {} }], 'AI_PAID_ROUTE_DISABLED'],
+    ['missing', [], 'AI_MODEL_UNAVAILABLE'],
+    ['valid', [{ id: CHAT_MODEL, pricing: { prompt: '0', completion: '0' } }], null],
+  ]) {
+    globalThis.fetch = async () => new Response(JSON.stringify({ data: models }));
+    const { validateRoute: validate } = await import(`../../backend/src/lib/ai/catalog.js?pricing=${name}`);
+    const route = { purpose: 'chat', provider: 'openrouter', model: CHAT_MODEL };
+    if (code) await assert.rejects(validate(route), error => error.code === code);
+    else assert.equal((await validate(route)).id, CHAT_MODEL);
+  }
   console.log('PASS — AI transport, attempt limits, cancellation, quotas, free-only policy, embedding contracts');
 } finally { globalThis.fetch = original; }

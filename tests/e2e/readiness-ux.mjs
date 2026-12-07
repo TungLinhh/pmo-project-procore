@@ -20,7 +20,7 @@ try{
   const grants=(await s.db.query("SELECT relrowsecurity,relforcerowsecurity,has_table_privilege('pmo_backup',oid,'SELECT') backup FROM pg_class WHERE relname='ai_provider_credentials'")).rows[0];assert.deepEqual(grants,{relrowsecurity:true,relforcerowsecurity:true,backup:true});
  });
  await test('credential-resolution-encryption-failure-and-audit-rollback',async()=>{
-  await s.db.query("INSERT INTO ai_provider_configs(tenant_id,purpose,provider,model,api_key_env,priority,enabled) VALUES(1,'chat','openrouter','synthetic/test-chat','OPENROUTER_API_KEY',0,true) ON CONFLICT DO NOTHING");
+  await s.db.query("INSERT INTO ai_provider_configs(tenant_id,purpose,provider,model,api_key_env,priority,enabled) VALUES(1,'chat','openrouter','nvidia/nemotron-3.5-lightning:free','OPENROUTER_API_KEY',0,true) ON CONFLICT DO NOTHING");
   Object.assign(process.env,s.env,{AI_MOCK:'0',DATA_ENC_KEY:encryptionKey});
   const {providerCredential}=await import('../../backend/src/lib/ai/credentials.js');closeAppDb=(await import('../../backend/src/db/index.js')).closeDb;
   assert.equal(await providerCredential(1,'openrouter','OPENROUTER_API_KEY'),fakeKey);
@@ -37,14 +37,14 @@ try{
   await page.getByRole('button',{name:'VI',exact:true}).click();assert.match(await page.getByTestId('settings-primary-links').locator('a').first().innerText(),/AI/);await page.getByRole('button',{name:'EN',exact:true}).click();
  });
  await test('credential-screen-never-refills-secret',async()=>{
-  await page.goto(`${base}/hq/ai-config?project=${project}`);await page.getByTestId('ai-api-key').waitFor();assert.equal(await page.getByTestId('preferred-model-order').count(),1,'Requested priority is visible');const preferred=(await call('/ai/config',null,'GET',token)).data.preferred_free_models;assert.deepEqual(preferred,['thinkingmachines/inkling-small:free','inclusionai/ling-3.0-flash-sante:free','dots-studio/dots-3-note-preview:free','liquid/lfm-2.5-2.6b:free']);assert.equal(await page.getByTestId('ai-api-key').inputValue(),'');await page.getByTestId('ai-key-reason').fill('Synthetic browser key update');await page.getByTestId('ai-api-key').fill(fakeKey);await page.getByTestId('ai-key-save').click();await page.waitForFunction(()=>document.querySelector('[data-testid="ai-api-key"]')?.value==='');assert(!await page.locator('body').innerText().then(t=>t.includes(fakeKey)));
+  await page.goto(`${base}/hq/ai-config?project=${project}`);await page.getByTestId('ai-api-key').waitFor();assert.equal(await page.getByTestId('preferred-model-order').count(),1,'Requested priority is visible');const preferred=(await call('/ai/config',null,'GET',token)).data.preferred_free_models;assert.deepEqual(preferred,['nvidia/nemotron-3.5-lightning:free']);assert.equal(await page.getByTestId('ai-api-key').inputValue(),'');await page.getByTestId('ai-key-reason').fill('Synthetic browser key update');await page.getByTestId('ai-api-key').fill(fakeKey);await page.getByTestId('ai-key-save').click();await page.waitForFunction(()=>document.querySelector('[data-testid="ai-api-key"]')?.value==='');assert(!await page.locator('body').innerText().then(t=>t.includes(fakeKey)));
  });
  await test('model-order-business-visible-technical-in-details',async()=>{
   const cfg=(await call('/ai/config',null,'GET',token)).data;
-  assert.deepEqual(cfg.preferred_free_models,['thinkingmachines/inkling-small:free','inclusionai/ling-3.0-flash-sante:free','dots-studio/dots-3-note-preview:free','liquid/lfm-2.5-2.6b:free']);
+  assert.deepEqual(cfg.preferred_free_models,['nvidia/nemotron-3.5-lightning:free']);
   assert.deepEqual(cfg.effective_order,cfg.preferred_free_models,'API order AND UI business order');
   await page.goto(`${base}/hq/ai-config?project=${project}`);await page.getByTestId('effective-order').waitFor({timeout:5000});
-  const items=await page.getByTestId('effective-order').locator(':scope > li').all();assert.equal(items.length,4,'UI phải đủ 4 bậc');
+  const items=await page.getByTestId('effective-order').locator(':scope > li').all();assert.equal(items.length,1,'UI chỉ hiện một model chat Nemotron');
   for(const li of items)assert(!(await li.innerText()).includes(':free'),'model IDs stay inside details until opened');
   await page.getByTestId('effective-order').locator('summary').first().click();
   assert.equal(await page.getByTestId('effective-order').locator('code').first().innerText(),cfg.preferred_free_models[0],'UI detail model ID phải khớp API');

@@ -50,28 +50,23 @@ try {
   const H = (t) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${t}` });
   const call = (t, m, p, b) => fetch(BASE + p, { method: m, headers: H(t), body: b ? JSON.stringify(b) : undefined }).then(async r => ({ s: r.status, j: await r.json().catch(() => null) }));
 
-  // 0. Confirm live routing (no mock). Keep Nemotron first and Lightning as
-  // the opt-in second route used only after primary retry fails.
-  const wantChat = 'nvidia/nemotron-3-ultra-550b-a55b:free';
-  const wantFallback = 'nvidia/nemotron-3.5-lightning:free';
-  const wantEmbed = 'nvidia/nemotron-3-embed-1b:free';
+  // Confirm the explicit Nemotron-only live configuration.
+  const wantChat = 'nvidia/nemotron-3.5-lightning:free';
+  const wantEmbed = 'nvidia/nemotron-3.5-embed-1b:free';
   let cfg = await call(adminT, 'GET', '/api/ai/config');
   ok(cfg.j.mock === false, 'server NOT in mock mode');
   let chatCfg = (cfg.j.configs || []).find((c) => c.purpose === 'chat' && c.priority === 0);
-  const fallbackCfg = (cfg.j.configs || []).find((c) => c.purpose === 'chat' && c.model === wantFallback);
-  if (chatCfg?.provider !== 'openrouter' || chatCfg?.model !== wantChat || !fallbackCfg) {
+  if (chatCfg?.provider !== 'openrouter' || chatCfg?.model !== wantChat) {
     const put = await call(adminT, 'PUT', '/api/ai/config', { configs: [
       { purpose: 'chat', provider: 'openrouter', model: wantChat, priority: 0 },
-      { purpose: 'chat', provider: 'openrouter', model: wantFallback, priority: 1 },
       { purpose: 'embed', provider: 'openrouter', model: wantEmbed, priority: 1 },
     ]});
-    ok(put.s === 200, `self-heal routing → Nemotron + Lightning (got ${put.s})`);
+    ok(put.s === 200, `routing uses Nemotron Lightning (got ${put.s})`);
     cfg = await call(adminT, 'GET', '/api/ai/config');
     chatCfg = (cfg.j.configs || []).find((c) => c.purpose === 'chat' && c.priority === 0);
   }
   ok(chatCfg?.provider === 'openrouter' && chatCfg?.key_present === true, `live primary chat route: ${chatCfg?.provider}/${chatCfg?.model}`);
-  const activeFallback = (cfg.j.configs || []).find((c) => c.purpose === 'chat' && c.model === wantFallback);
-  ok(activeFallback?.enabled === true && activeFallback?.key_present === true, `live fallback chat route: ${activeFallback?.model}`);
+  ok((cfg.j.configs || []).filter(c => c.purpose === 'chat' && c.enabled).every(c => c.model === wantChat), 'no foreign fallback route');
   const embedCfg = (cfg.j.configs || []).find((c) => c.purpose === 'embed');
   ok(embedCfg?.provider === 'openrouter' && embedCfg?.model === wantEmbed, `live embed route: ${embedCfg?.provider}/${embedCfg?.model}`);
 
@@ -113,7 +108,7 @@ try {
     ok(false, `real backfill bị chặn (${bf.s}: ${bf.j?.error || 'provider unavailable'})`);
     throw new Error('real embedding provider is unavailable');
   }
-  ok(bf.j.model === 'nvidia/nemotron-3-embed-1b:free', `real backfill (${bf.j?.embedded} embedded via ${bf.j?.model})`);
+  ok(bf.j.model === 'nvidia/nemotron-3.5-embed-1b:free', `real backfill (${bf.j?.embedded} embedded via ${bf.j?.model})`);
 
   // 4. PM asks — real Nemotron answer with real citation.
   const ask = await call(pmT, 'POST', '/api/ai/ask', { question: `${tag} van xả tình trạng thế nào?`, project_id: scratchPid });

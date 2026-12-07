@@ -46,15 +46,16 @@ try {
   assert.ok(calls.every(c => c.actual_cost_usd === null || Number(c.actual_cost_usd) === 0));
   fallbackTenant = (await db.prepare('INSERT INTO tenants (code, name) VALUES (?, ?) RETURNING id')
     .getAsync(`${tag}-FALLBACK`, 'Synthetic provider fallback fixture')).id;
-  for (const [priority, model] of [[0, 'unavailable-fixture:free'], [1, 'nvidia/nemotron-3.5-lightning:free']]) {
+  for (const [priority, model] of [[0, 'unavailable-fixture:free']]) {
     await db.prepare(`INSERT INTO ai_provider_configs (tenant_id, purpose, provider, model, api_key_env, priority)
       VALUES (?, 'chat', 'openrouter', ?, 'OPENROUTER_API_KEY', ?)`).runAsync(fallbackTenant, model, priority);
   }
-  const fallback = await callChat(fallbackTenant, { system: 'Reply with exactly OK.', user: 'ping', requestId: tag });
-  assert.equal(fallback.provider, 'openrouter'); assert.match(fallback.model, /:free$/);
-  assert.equal(fallback.route_status, 'fallback'); assert.equal(fallback.fallback, true);
+  await assert.rejects(callChat(fallbackTenant, { system: 'Reply with exactly OK.', user: 'ping', requestId: tag }),
+    error => error.status === 503, 'foreign routes cannot trigger a hidden model fallback');
+  assert.equal(answer.model, 'nvidia/nemotron-3.5-lightning:free');
+  assert.equal(embed.model, 'nvidia/nemotron-3.5-embed-1b:free');
   console.log(JSON.stringify({ status: 'PASS', inference: 'real OpenRouter', business_data: 'synthetic fixture',
-    chat_model: answer.model, live_fallback_model: fallback.model, embed_model: embed.model, dimensions: 2048, cited_source_count: modeledSources.size,
+    chat_model: answer.model, foreign_fallback_blocked: true, embed_model: embed.model, dimensions: 2048, cited_source_count: modeledSources.size,
     attempts: calls.length, zero_cost: true, request_id: response.headers.get('X-Request-ID') }));
 } finally {
   if (fallbackTenant) await db.prepare('DELETE FROM tenants WHERE id = ?').runAsync(fallbackTenant);

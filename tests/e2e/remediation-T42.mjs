@@ -42,16 +42,12 @@ const get = async (token, path, opts = {}) => {
   return { status: r.status, body: await r.json().catch(() => null) };
 };
 
-await check('thứ tự Inkling → Ling → DOTS → Liquid khớp API; nvidia legacy', async () => {
+await check('thứ tự Nemotron 3.5 Lightning khớp API; nvidia legacy', async () => {
   const c = await get(admin, '/api/ai/config');
   assert.equal(c.status, 200, `config: got ${c.status}`);
-  assert.deepEqual(c.body.preferred_free_models, [
-    'thinkingmachines/inkling-small:free',
-    'inclusionai/ling-3.0-flash-sante:free',
-    'dots-studio/dots-3-note-preview:free',
-    'liquid/lfm-2.5-2.6b:free',
-  ], `thứ tự sai: ${JSON.stringify(c.body.preferred_free_models)}`);
-  assert.deepEqual(c.body.effective_order, c.body.preferred_free_models, 'effective phải = preferred khi free-only');
+  assert.deepEqual(c.body.preferred_free_models, ['nvidia/nemotron-3.5-lightning:free'], `thứ tự sai: ${JSON.stringify(c.body.preferred_free_models)}`);
+  const configured = c.body.configs.some(row => row.enabled && row.purpose === 'chat' && row.provider === 'openrouter' && row.model === c.body.preferred_free_models[0]);
+  assert.deepEqual(c.body.effective_order, configured ? c.body.preferred_free_models : [], 'effective chỉ gồm tuyến đã cấu hình; không tự tạo tuyến');
   const legacy = (c.body.legacy_routes || []).map((r) => r.model);
   assert.ok(legacy.some((m) => m.includes('nvidia')), `nvidia seed phải legacy, got ${legacy}`);
   assert.ok((c.body.legacy_routes || []).every((r) => r.legacy_reason), 'legacy phải có lý do');

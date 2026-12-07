@@ -40,16 +40,12 @@ const login = async (email) => (await (await fetch(`${BASE}/api/auth/login`, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }),
 })).json()).token;
 
-await check('API order Inkling→Ling→DOTS→Liquid = effective_order', async () => {
+await check('API order Nemotron 3.5 Lightning = effective_order', async () => {
   const admin = await login('admin@hbg.com');
   const c = await (await fetch(`${BASE}/api/ai/config`, { headers: { Authorization: `Bearer ${admin}` } })).json();
-  assert.deepEqual(c.preferred_free_models, [
-    'thinkingmachines/inkling-small:free',
-    'inclusionai/ling-3.0-flash-sante:free',
-    'dots-studio/dots-3-note-preview:free',
-    'liquid/lfm-2.5-2.6b:free',
-  ]);
-  assert.deepEqual(c.effective_order, c.preferred_free_models, 'UI order phải = API order');
+  assert.deepEqual(c.preferred_free_models, ['nvidia/nemotron-3.5-lightning:free']);
+  const configured = c.configs.some(row => row.enabled && row.purpose === 'chat' && row.provider === 'openrouter' && row.model === c.preferred_free_models[0]);
+  assert.deepEqual(c.effective_order, configured ? c.preferred_free_models : [], 'API không tự tạo tuyến khi chưa cấu hình');
 });
 
 await check('model_off hỏi vẫn xanh, metrics suy ra, không provider', async () => {

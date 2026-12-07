@@ -1,3 +1,4 @@
+import { seedTestAccounts } from '../tools/fixture-data.mjs';
 // Opt-in live embedding + SLA draft generation, using synthetic scratch data only.
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -13,13 +14,14 @@ const check = async (id, fn) => {
   console.log(JSON.stringify(receipt.results.at(-1)));
 };
 try {
-  let key;
+  let key = process.env.OPENROUTER_API_KEY;
   for (const path of ['deploy/single-machine/pmo.env', 'backend/.env', '.env']) if (!key && existsSync(path)) key = dotenv.parse(readFileSync(path)).OPENROUTER_API_KEY;
   assert(key, 'Configured provider key is required');
   s = await scratch({ port: 3516 });
+  await seedTestAccounts(s.db);
   const fixture = await seedResumeProject(s.db);
   await s.db.query("DELETE FROM ai_provider_configs WHERE tenant_id=1");
-  for (const [purpose, model, priority] of [['chat', 'liquid/lfm-2.5-2.6b:free', 0], ['chat', 'nvidia/nemotron-3.5-lightning:free', 1], ['embed', 'nvidia/nemotron-3-embed-1b:free', 0]]) {
+  for (const [purpose, model, priority] of [['chat', 'nvidia/nemotron-3.5-lightning:free', 0], ['embed', 'nvidia/nemotron-3.5-embed-1b:free', 0]]) {
     await s.db.query("INSERT INTO ai_provider_configs(tenant_id,purpose,provider,model,api_key_env,priority) VALUES(1,$1,'openrouter',$2,'OPENROUTER_API_KEY',$3)", [purpose, model, priority]);
   }
   const submittal = (await s.db.query("INSERT INTO material_submittals(project_id,submittal_code,status,sla_days,sla_deadline,supervisor_approval_days,supervisor_deadline) VALUES($1,'SYNTHETIC-LIVE-SLA','SUBMITTED',7,CURRENT_DATE-2,3,CURRENT_DATE-1) RETURNING id", [fixture.project])).rows[0].id;

@@ -19,6 +19,7 @@ export async function modelCatalog(purpose) {
 }
 
 export async function validateRoute(route) {
+  if (isMock() && route.provider === 'mock') return null;
   if (!isAllowedRoute(route)) throw aiError('Only the configured Nemotron chat and embedding models are allowed', 400, 'AI_MODEL_NOT_ALLOWED');
   if (isMock()) return null;
   if (freeOnly() && (route.provider !== 'openrouter' || !route.model.endsWith(':free'))) {

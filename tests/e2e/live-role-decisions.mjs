@@ -1,3 +1,4 @@
+import { seedTestAccounts } from '../tools/fixture-data.mjs';
 // Real free-provider output reviewed through UI. Synthetic cluster and in-app
 // notifications only; no SMTP/Zalo credentials are passed to the server.
 import assert from 'node:assert/strict';
@@ -16,13 +17,14 @@ async function check(id, fn) {
   console.log(JSON.stringify(receipt.results.at(-1)));
 }
 try {
-  let key;
+  let key = process.env.OPENROUTER_API_KEY;
   for (const p of ['deploy/single-machine/pmo.env', 'backend/.env', '.env']) if (!key && existsSync(p)) key = dotenv.parse(readFileSync(p)).OPENROUTER_API_KEY;
   assert(key, 'Configured provider key required');
   s = await scratch({ port: 3517 });
+  await seedTestAccounts(s.db);
   const fixture = await seedResumeProject(s.db), pid = fixture.project;
   await s.db.query('DELETE FROM ai_provider_configs WHERE tenant_id=1');
-  for (const [model, priority] of [['dots-studio/dots-3-note-preview:free', 0], ['nvidia/nemotron-3.5-lightning:free', 1]]) {
+  for (const [model, priority] of [['nvidia/nemotron-3.5-lightning:free', 0]]) {
     await s.db.query("INSERT INTO ai_provider_configs(tenant_id,purpose,provider,model,api_key_env,priority) VALUES(1,'chat','openrouter',$1,'OPENROUTER_API_KEY',$2)", [model, priority]);
   }
   const users = (await s.db.query("SELECT id,email,role,is_ceo FROM users WHERE tenant_id=1 AND (role IN ('admin','pm') OR is_ceo) ORDER BY id")).rows;

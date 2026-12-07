@@ -144,7 +144,7 @@ const adapters = {
 
 // Deterministic mock (AI_MOCK=1): fake 2048-d unit-ish vectors from text hash,
 // canned chat text. No network, zero spend. Dims track the real free embedder
-// (nemotron-3-embed-1b, native 2048) so mock backfills fit vector(2048).
+// (nemotron-3.5-embed-1b, native 2048) so mock backfills fit vector(2048).
 function hash32(s) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
