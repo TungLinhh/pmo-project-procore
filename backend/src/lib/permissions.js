@@ -3,13 +3,13 @@
 // Matrix: role × module × action × scope (all | own | assigned | false).
 // Modules: schedule, shop, material, payment, issue, master_data, kpi, directive,
 //          approval, audit, file_upload, daily_report, contract, invoice, control,
-//          work_item  (16 — danh sách này trước đây thiếu 3 module cuối, đọc dễ tin
-//          rằng `daily_report`/`contract`/`invoice` nằm ngoài ma trận)
+//          work_item, admin  (17 — P3 = a + c, 2026-12-07: đưa namespace `/api/admin`
+//          vào ma trận; CEO chỉ read, ADMIN bypass)
 // Actions: read, write, approve, apply (`control` còn có `apply` cho kịch bản pillar)
 // Scope: all | own (project mình quản lý) | assigned (nơi được gán)
 //
 // PHẠM VI: ma trận phủ 16 module nghiệp vụ. Các hệ thống ngoài danh sách này
-// (`bim`, `jobs`, `erp`, `ai`, `admin`, `sso`, `manpower-plan`, `kpi-targets`) KHÔNG
+// (`bim`, `jobs`, `erp`, `ai`, `sso`, `manpower-plan`, `kpi-targets`) KHÔNG
 // đi qua `canAccess()` — chúng chốt bằng `requireRole(...)` ở route hoặc
 // `router.use`. Đo 2026-09-28: 117 route ghi không gọi `requirePermission` trong
 // block (định nghĩa hẹp, mù với `router.use`). Đo lại 2026-10-11 bằng script đã
@@ -40,6 +40,7 @@ export const PERMISSION_MATRIX = {
     invoice: { read: 'assigned', write: false },
     control: { read: false, write: false, apply: false },
     work_item: { read: 'assigned', write: 'assigned' },
+    admin: { read: false, write: false },
   },
   // PM: Toàn bộ module, project mình quản lý
   //      Ghi: Schedule, Issue, Daily progress trong project mình
@@ -61,6 +62,7 @@ export const PERMISSION_MATRIX = {
     invoice: { read: 'own', write: false },
     control: { read: 'own', write: 'own', apply: false },
     work_item: { read: 'own', write: 'own' },
+    admin: { read: false, write: false },
   },
   // PMO: quản lý và kiểm soát các project được phân công.
   PMO: {
@@ -80,6 +82,7 @@ export const PERMISSION_MATRIX = {
     invoice: { read: 'assigned', write: false },
     control: { read: 'assigned', write: 'assigned', apply: false },
     work_item: { read: 'assigned', write: 'assigned' },
+    admin: { read: false, write: false },
   },
   // Site: Project/zone được gán
   //       Ghi: Daily progress, Material, Issue, Photo (chỉ nơi được gán)
@@ -101,6 +104,7 @@ export const PERMISSION_MATRIX = {
     invoice: { read: false, write: false },
     control: { read: false, write: false, apply: false },
     work_item: { read: 'assigned', write: 'assigned' },
+    admin: { read: false, write: false },
   },
   // Procurement: vật tư được phân công, không dùng Control Layer.
   PROCUREMENT: {
@@ -120,6 +124,7 @@ export const PERMISSION_MATRIX = {
     invoice: { read: 'assigned', write: false },
     control: { read: false, write: false, apply: false },
     work_item: { read: 'assigned', write: false },
+    admin: { read: false, write: false },
   },
   // Accounting: hồ sơ thanh toán được phân công, không dùng Control Layer.
   ACCOUNTING: {
@@ -139,6 +144,7 @@ export const PERMISSION_MATRIX = {
     invoice: { read: 'assigned', write: 'assigned' },
     control: { read: false, write: false, apply: false },
     work_item: { read: 'assigned', write: false },
+    admin: { read: false, write: false },
   },
   // CEO: Toàn bộ
   //      Ghi: Chỉ Directive
@@ -160,6 +166,7 @@ export const PERMISSION_MATRIX = {
     invoice: { read: 'all', write: false },
     control: { read: 'all', write: 'all', apply: 'all' },
     work_item: { read: 'all', write: false },
+    admin: { read: 'all', write: false },
   },
 };
 

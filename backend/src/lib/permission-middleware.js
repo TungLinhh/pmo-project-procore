@@ -252,8 +252,11 @@ const ROUTE_MODULE_MAP = [
   { method: 'GET', pattern: /^\/api\/approval/, module: 'approval', action: 'read' },
   { method: 'POST', pattern: /^\/api\/approval/, module: 'approval', action: 'approve' },
   { method: 'GET', pattern: /^\/api\/audit/, module: 'audit', action: 'read' },
-  { method: 'GET|PATCH', pattern: /^\/api\/admin\//, module: 'audit', action: 'read' },
-  { method: 'POST', pattern: /^\/api\/admin\/backups\/run/, module: 'audit', action: 'read' },
+  // PR2 (P3 = a + c, 2026-12-07): `/api/admin` có module riêng. CEO read = all
+  // nhưng write = false (P1 = b); backup thủ công là read theo P2 = a.
+  { method: 'GET', pattern: /^\/api\/admin\//, module: 'admin', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/admin\/backups\/run/, module: 'admin', action: 'read' },
+  { method: 'PATCH|PUT|DELETE|POST', pattern: /^\/api\/admin\//, module: 'admin', action: 'write' },
   { method: 'GET', pattern: /^\/api\/jobs\/attention/, module: 'schedule', action: 'read' },
   { method: 'GET', pattern: /^\/api\/jobs\//, module: 'approval', action: 'read' },
   { method: 'POST', pattern: /^\/api\/jobs\//, module: 'approval', action: 'write' },

@@ -11,7 +11,17 @@ import { errorBody } from '../lib/error-body.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
-router.use(requireRole('admin', 'ceo'));
+// P1 = b (chốt 2026-12-07): CEO chỉ xem + directive, không sửa tài khoản/SSO/DSR.
+// `PATCH /users/:id` đổi phòng ban nên tính là ghi. Ngoại lệ duy nhất là
+// `POST /backups/run` — P2 = a giữ backup thủ công cho CEO vì đây là vận hành,
+// không sửa dữ liệu nghiệp vụ. Middleware quyền vẫn fail-closed cho các POST/PUT/
+// DELETE khác; đặt gate ở đây để route không còn là mã chết.
+const allowAdminOrCeoRead = (req, res, next) => {
+  const isCeoAllowed = req.method === 'GET'
+    || (req.method === 'POST' && req.path === '/backups/run');
+  return isCeoAllowed ? requireRole('admin', 'ceo')(req, res, next) : requireRole('admin')(req, res, next);
+};
+router.use(allowAdminOrCeoRead);
 
 router.get('/users', async (req, res) => {
   const db = getDb();
