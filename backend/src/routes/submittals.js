@@ -214,15 +214,15 @@ router.post('/:id/transition', async (req, res) => {
       context: { project_id: old.project_id, code: old.code, from: old.status, to },
       before: old, after: { ...old, status: to }, note: `Chuyển submittal ${old.status} → ${to}`,
     }, async (client) => {
-      const stamp = {
-        SUBMITTED: 'submitted_at = now()',
-        IFC: 'ifc_at = now()',
-        AS_BUILT: 'as_built_at = now()',
-        APPROVED: 'approved_at = now()',
-        APPROVED_WITH_COMMENTS: 'approved_at = now()',
-      }[to];
       const r = await client.query(
-        `UPDATE submittals SET status = $1${stamp ? `, ${stamp}` : ''}
+        // Không nội suy tên cột: schema-audit đọc SQL và sẽ coi `${stamp}` là cột
+        // không tồn tại. CASE tường minh giữ đúng hành vi, không cần whitelist.
+        `UPDATE submittals
+            SET status = $1,
+                submitted_at = CASE WHEN $1 = 'SUBMITTED' THEN now() ELSE submitted_at END,
+                ifc_at = CASE WHEN $1 = 'IFC' THEN now() ELSE ifc_at END,
+                as_built_at = CASE WHEN $1 = 'AS_BUILT' THEN now() ELSE as_built_at END,
+                approved_at = CASE WHEN $1 IN ('APPROVED','APPROVED_WITH_COMMENTS') THEN now() ELSE approved_at END
           WHERE id = $2 AND status = $3 AND current_revision_no = $4 RETURNING *`,
         [to, old.id, old.status, old.current_revision_no],
       );
