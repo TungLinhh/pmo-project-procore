@@ -4,10 +4,8 @@ export function selectTest(file,{exact='',filter=''}={}){
 }
 
 export function demoExclusion(file,{demoOnly=false}={}) {
- // `demo-walkthrough.mjs` reads a private client workbook that is not in the
- // repo; without it the file throws at import time. Exclude it always, not
- // only under DEMO_ONLY, so a clean checkout can run the suite.
- if (file === 'demo-walkthrough.mjs') return 'DEMO_DATA: requires a private workbook that is not in the repository';
- if(demoOnly && file==='p5-golden.mjs')return 'DEMO_ONLY: private full-client golden snapshot (6 AR contracts, 72 AR lines, LVK/MCR projects) is not in the committed demo seed; assertions preserved';
+ // These two tests check their prerequisites at runtime and explain a skip.
+ // Do not hide them before they can inspect an explicitly supplied dataset.
+ if (['demo-walkthrough.mjs', 'p5-golden.mjs'].includes(file)) return null;
  return demoOnly && ['step1-03-crosscheck.mjs','step1-04-msa-golden.mjs'].includes(file)?'DEMO_ONLY: legacy suite requires private client source workbooks':null;
 }

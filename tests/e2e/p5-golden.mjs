@@ -9,13 +9,11 @@ import { loginAs, auth, psql, ok, summary } from './lib.mjs';
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 // T58: demo corpus optional — vắng thì NOT_RUN (không SKIP/FAIL oan). Synthetic
 // coverage nằm ở step1-04/06 + remediation-T57/T58; goldens chỉ chạy khi demo đủ.
-try {
-  if (psql(`SELECT COUNT(*) FROM ar_contracts WHERE project_id = 1;`) !== '6') {
-    console.log('NOT_RUN — demo corpus absent (need 6 AR contracts on project 1); see step1-04/06 synthetic goldens');
-    process.exit(0);
-  }
-} catch (e) {
-  console.log(`NOT_RUN — demo DB unreachable (${String(e.message).slice(0, 100)})`);
+// Database errors must fail the test; only an observed missing corpus can skip.
+const observedArContracts = Number(psql(`SELECT COUNT(*) FROM ar_contracts WHERE project_id = 1;`));
+if (observedArContracts !== 6) {
+  console.log('NOT_RUN — historical corpus absent (need 6 AR contracts on project 1); synthetic invariants are a separate scope');
+  console.log(`SKIP_RESULT ${JSON.stringify({ scope: 'historical_private_golden', status: 'SKIP', observed_ar_contracts: observedArContracts, required_ar_contracts: 6, historicalDataVerified: false, syntheticCoverage: ['p5-money.mjs', 'remediation-T57.mjs', 'remediation-T58.mjs'] })}`);
   process.exit(0);
 }
 const token = await loginAs('admin@hbg.com');
@@ -39,7 +37,8 @@ const HBG = `tenant_id = (SELECT id FROM tenants WHERE code = 'hbg')`;
 // The demo tenant legitimately holds three ACTIVE projects (BTE, LVK, MCR).
 // The point of this golden is "no throwaway/placeholder seed leaks into the
 // demo tenant", so pin the exact canonical set instead of a count.
-const CANONICAL_HBG = 'TEST-PROJECT,HBG-LVK-BCTH,HBG-MCR';
+// Restore the historical oracle from a93b464^; synthetic fixture codes do not define this corpus.
+const CANONICAL_HBG = 'BTE-WP4-HBC,HBG-LVK-BCTH,HBG-MCR';
 ok(psql(`SELECT string_agg(code, ',' ORDER BY id) FROM projects WHERE status = 'ACTIVE' AND ${HBG};`) === CANONICAL_HBG, 'exact HBG project set (BTE + LVK + MCR, no placeholder seeds)');
 ok(psql(`SELECT count(*) FROM projects WHERE code LIKE '%-%-%' AND code ~ '^[A-Z0-9]+-[A-Z0-9]+-[A-Z]+-[0-9]+$' AND status = 'ACTIVE';`) === '0', 'no E2E throwaway project left ACTIVE');
 // The admin's bell is not required to be empty on a running system: the daily

@@ -30,7 +30,7 @@ try {
 const suites = [
   'api', 'payment-sla', 'shop-approval', 'schema', 'master-data-crud', 'approval-chains',
   'p2-authz-matrix', 'project-list-roles', 'cross-tenant-guard', 'auth-tenant', 'db-role',
-  'payment-bulk', 'payment-ar', 'shop-filter', 'work-items-materials', 'manpower-plan',
+  'payment-bulk', 'payment-ar', 'submittals-filter', 'work-items-materials', 'manpower-plan',
   'realtime', 'mfa', 'crypto', 'pdpl', 'sso', 'monitoring', 'retention', 'backup',
   'file-access', 'ingest-happy', 'upload-preview', 'wizard', 'daily-wizard-configure',
   'field-offline', 'field-site-actions', 'field-readonly-page-load', 'bim-intake', 'bim-viewer',

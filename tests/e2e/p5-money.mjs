@@ -1,43 +1,33 @@
-import '../tools/require-test-target.mjs';
-// P5-1: money arrives as numbers, not NUMERIC strings (driver parses oid 1700).
-// 1. every amount field on contracts/invoices/PRs/AR lines is typeof number.
-// 2. JS sum of PR amounts matches SQL SUM (exactness spot-check).
-// 3. no NaN/Infinity in any amount field (the 'NaN tỷ' class stays dead).
-// Run: BASE_URL=http://localhost:3000 node tests/e2e/p5-money.mjs
-import { api, loginAs, auth, psql, ok, summary } from './lib.mjs';
-
-const token = await loginAs('admin@hbg.com');
-ok(!!token, 'login');
-const get = (p) => fetch((process.env.BASE_URL || 'http://localhost:3000') + p, { headers: auth(token) }).then(r => r.json());
-
-// The public demo has no private AR corpus. Exercise the numeric contract with
-// an explicit synthetic decimal, rather than relying on another suite's rows.
-const source = `P5-MONEY-${process.env.TEST_NONCE}`;
-psql(`INSERT INTO ar_lines(project_id,source_sheet,kind,amount) VALUES(1,'${source}','invoice',1234.56)`);
-process.on('exit', () => { psql(`DELETE FROM ar_lines WHERE source_sheet='${source}'`); });
-
-const contracts = await get('/api/projects/1/contracts');
-const invoices = await get(`/api/contracts/${contracts[0]?.id}/invoices`);
-const prs = await get('/api/projects/1/payment-requests?limit=500');
-const ar = await get('/api/projects/1/ar-lines?limit=500');
-
-const moneyFields = [];
-for (const c of contracts) moneyFields.push(['contract.total_value', c.total_value]);
-for (const i of invoices) moneyFields.push(['invoice.amount', i.amount], ['invoice.vat_amount', i.vat_amount]);
-for (const p of prs) moneyFields.push(['pr.amount', p.amount], ['pr.retention_amount', p.retention_amount]);
-for (const l of ar) moneyFields.push(['ar.amount', l.amount]);
-
-ok(contracts.length > 0 && prs.length > 0 && ar.length > 0, `data present (contracts=${contracts.length}, prs=${prs.length}, ar=${ar.length})`);
-ok(ar.length > 0 && ar[0].amount !== undefined, 'ar lines expose amount (guard against silent undefined)');
-ok(ar.some(row => row.source_sheet === source && row.amount === 1234.56), 'synthetic decimal returns exactly as a numeric amount');
-const nonNumeric = moneyFields.filter(([, v]) => v != null && typeof v !== 'number');
-ok(nonNumeric.length === 0, `all ${moneyFields.length} amount fields are numbers${nonNumeric.length ? ' — e.g. ' + JSON.stringify(nonNumeric.slice(0, 3)) : ''}`);
-const bad = moneyFields.filter(([, v]) => typeof v === 'number' && !Number.isFinite(v));
-ok(bad.length === 0, 'no NaN/Infinity in any amount');
-
-// JS sum vs SQL SUM (tolerance: float epsilon on billions)
-const jsSum = prs.reduce((s, p) => s + (p.amount || 0), 0);
-const sqlSum = Number(psql(`SELECT COALESCE(SUM(pr.amount),0) FROM payment_requests pr JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id WHERE c.project_id = 1;`));
-ok(Math.abs(jsSum - sqlSum) < 1, `JS sum matches SQL SUM (${jsSum.toLocaleString('vi-VN')} vs ${sqlSum.toLocaleString('vi-VN')})`);
-
-summary();
+// Money crosses the real PostgreSQL -> API -> JavaScript boundary on an owned DB.
+import assert from 'node:assert/strict';
+import { scratch } from './support/scratch.mjs';
+import { seedTestProject } from '../tools/fixture-data.mjs';
+const s = await scratch({ prefix: 'money_numeric', port: 3718 });
+try {
+  const { projectId } = await seedTestProject(s.db, { projectCode: 'SYNTHETIC-MONEY', itemCount: 1, drawingCount: 1, materialCount: 1 });
+  await s.db.query("INSERT INTO ar_lines(project_id,source_sheet,kind,amount) VALUES($1,'SYNTHETIC-MONEY','invoice',1234.56)", [projectId]);
+  await s.start({ AI_MODEL_OFF: '1', AI_JOB_WORKER_DISABLED: '1' });
+  const loginResponse = await fetch(s.base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }) });
+  assert.equal(loginResponse.status, 200);
+  const { token } = await loginResponse.json();
+  assert(token);
+  const get = async path => {
+    const response = await fetch(s.base + path, { headers: { Authorization: `Bearer ${token}` } });
+    const rows = await response.json();
+    assert.equal(response.status, 200, `${path}: ${JSON.stringify(rows)}`);
+    assert(Array.isArray(rows), `${path} must return a list`);
+    return rows;
+  };
+  const contracts = await get(`/api/projects/${projectId}/contracts`);
+  assert.equal(contracts.length, 3);
+  const invoices = (await Promise.all(contracts.map(c => get(`/api/contracts/${c.id}/invoices`)))).flat();
+  const prs = await get(`/api/projects/${projectId}/payment-requests?limit=500`);
+  const ar = await get(`/api/projects/${projectId}/ar-lines?limit=500`);
+  assert.equal(invoices.length, 3); assert.equal(prs.length, 3); assert.equal(ar.length, 1);
+  assert.equal(ar[0].amount, 1234.56, 'The decimal is a number with its original value');
+  const amounts = [...contracts.map(c => c.total_value), ...invoices.flatMap(i => [i.amount, i.vat_amount]), ...prs.flatMap(p => [p.amount, p.retention_amount]), ...ar.map(l => l.amount)];
+  for (const amount of amounts) assert(typeof amount === 'number' && Number.isFinite(amount), `Invalid money value: ${String(amount)}`);
+  const sql = (await s.db.query('SELECT SUM(pr.amount) total FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id WHERE c.project_id=$1', [projectId])).rows[0];
+  assert(Math.abs(prs.reduce((sum, p) => sum + p.amount, 0) - Number(sql.total)) < 1, 'JavaScript sum matches SQL sum');
+  console.log(`PASS: ${amounts.length} numeric money fields, exact decimal and SQL reconciliation`);
+} finally { await s.close(); }
