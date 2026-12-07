@@ -1,7 +1,8 @@
 // Review queue: staged batch files → classification → confirm (wizard configure) → commit.
 // Lists every file_uploads row with its classification; ambiguous/unknown rows
 // get one-click confirm that delegates to the existing wizard configure flow.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { authorizedFetch, uploads, projects as apiProjects, getToken } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { t, th } from '../i18n/index.js';
@@ -29,13 +30,8 @@ const reviewApi = {
 };
 
 export default function ReviewQueue() {
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState('needs-review');
-  const [skipped, setSkipped] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [projects, setProjects] = useState([]);
   const [confirmId, setConfirmId] = useState(null);
   const [confirmForm, setConfirmForm] = useState({ project_id: '', doc_type: '' });
   const [newProjOpen, setNewProjOpen] = useState(false);
@@ -54,22 +50,19 @@ export default function ReviewQueue() {
     } catch (e) { toast.error(t('rq.err_create_project') + e.message); }
   }
 
-  async function load() {
-    setLoading(true);
-    try {
-      const d = await reviewApi.list();
+  const review = useAsyncResource('review-queue', async () => {
+      const [d, projects] = await Promise.all([reviewApi.list(), apiProjects.list().catch(() => [])]);
       // Phản hồi là object `{rows, skipped_no_access, has_more, …}`, không phải mảng
       // thô. `Array.isArray(d) ? d : []` âm thầm biến hàng đợi thành **trống** khi
       // hình dạng đổi — cùng lớp lỗi "suy giảm im lặng" mà `NotificationCenter` từng mắc.
       // Giờ đọc `rows` và **hiện** số dòng bị ẩn vì thiếu quyền, vì server quét theo lô
       // tới khi đủ dòng nhìn thấy: nếu không báo, người dùng tưởng hàng đợi trống.
-      setRows(Array.isArray(d?.rows) ? d.rows : []);
-      setSkipped(Number(d?.skipped_no_access) || 0);
-      setHasMore(d?.has_more === true);
-    } catch (e) { toast.error(t('rq.err_load') + e.message); }
-    finally { setLoading(false); }
-  }
-  useEffect(() => { load(); apiProjects.list().then(setProjects).catch(() => {}); }, []);
+      return { rows: Array.isArray(d?.rows) ? d.rows : [], projects, skipped: Number(d?.skipped_no_access) || 0, hasMore: d?.has_more === true };
+  }, { rows: [], projects: [], skipped: 0, hasMore: false });
+  const { rows, projects, skipped, hasMore } = review.data;
+  const loading = review.loading;
+  const load = review.reload;
+  const setProjects = (update) => review.setData(current => ({ ...current, projects: typeof update === 'function' ? update(current.projects) : update }));
 
   async function classifyAll() {
     setBusy(true);
@@ -144,6 +137,7 @@ export default function ReviewQueue() {
 
   return (
     <div>
+      {review.error && <p role="alert">{t('rq.err_load')}{review.error.message} <button onClick={load}>{t('rq.btn_refresh')}</button></p>}
       <div className="page-header">
         <div>
           <h1>{t('rq.h1')}</h1>
@@ -184,7 +178,7 @@ export default function ReviewQueue() {
           visible.map(r => {
             const c = r.classification || {};
             return (
-              <div key={r.id} style={{ padding: '10px 14px', borderBottom: '1px solid var(--c-border)' }}>
+              <div key={r.id} data-testid="upload-review-row" data-upload-id={r.id} style={{ padding: '10px 14px', borderBottom: '1px solid var(--c-border)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 13 }}>{r.relative_path || r.original_filename}</div>
@@ -200,7 +194,7 @@ export default function ReviewQueue() {
                       <button className="btn btn-secondary" onClick={() => { setConfirmId(r.id); setNewProjOpen(false); setConfirmForm({ project_id: r.project_id || '', doc_type: r.expected_doc_type || '' }); }} data-testid="confirm-upload">{t('g.confirm')}</button>
                     )}
                     {r.status === 'CONFIGURED' && (
-                      <button className="btn" onClick={() => commitRow(r.id)} disabled={busy}>{t('g.commit')}</button>
+                      <button className="btn" data-testid="commit-upload" onClick={() => commitRow(r.id)} disabled={busy}>{t('g.commit')}</button>
                     )}
                     <button className="btn btn-secondary" data-testid="download-source" onClick={() => downloadSource(r.id, r.original_filename)} title={t('rq.download_source_title')}>{t('rq.download_source')}</button>
                     {['SUCCESS', 'PARTIAL'].includes(r.status) && (
@@ -214,7 +208,7 @@ export default function ReviewQueue() {
                   <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                     {!newProjOpen ? (
                       <>
-                        <select value={confirmForm.project_id} onChange={e => setConfirmForm({ ...confirmForm, project_id: e.target.value })}>
+                        <select data-testid="confirm-project" value={confirmForm.project_id} onChange={e => setConfirmForm({ ...confirmForm, project_id: e.target.value })}>
                           <option value="">-- project --</option>
                           {projects.map(p => <option key={p.id} value={p.id}>{p.code}</option>)}
                         </select>

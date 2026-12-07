@@ -38,6 +38,7 @@ export default function BimViewer() {
   const sceneRef = useRef(null);
 
   useEffect(() => {
+    const mount = mountRef.current;
     let dead = false;
     let renderer = null;
     let modelId = null;
@@ -136,7 +137,7 @@ export default function BimViewer() {
     })();
     return () => {
       dead = true;
-      try { if (renderer) { renderer.dispose(); mountRef.current?.replaceChildren(); } } catch {}
+      try { if (renderer) { renderer.dispose(); mount?.replaceChildren(); } } catch {}
       try { if (api != null && modelId != null) api.CloseModel(modelId); } catch {}
     };
   }, [uploadId]);

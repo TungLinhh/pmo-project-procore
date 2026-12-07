@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useKeyedState } from './useAsyncResource.js';
 
 // Phân trang phía trình duyệt cho danh sách đã nạp hết về.
 //
@@ -19,13 +20,9 @@ import { useEffect, useMemo, useState } from 'react';
 // `filtered` thì mảng mới mỗi lần render, và người dùng không bao giờ điều được
 // sang trang 2.
 export function usePagination(rows, { initialSize = 25, sizes = [25, 50, 100] } = {}) {
-  const [page, setPage] = useState(1);
+  const signature = Array.isArray(rows) ? rows.length : 0;
+  const [page, setPage] = useKeyedState(signature, 1);
   const [pageSize, setPageSize] = useState(initialSize);
-
-  // Khoá theo tham chiếu danh sách: mỗi lần load lại là một mảng mới, nên lọc
-  // cũng reset trang theo đúng ý nghĩa "dữ liệu vừa thay".
-  const signature = useMemo(() => (Array.isArray(rows) ? rows.length : 0), [rows]);
-  useEffect(() => { setPage(1); }, [signature]);
 
   const total = Array.isArray(rows) ? rows.length : 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -61,10 +58,11 @@ export function useServerPage(total, { initialSize = 25, sizes = [25, 50, 100] }
 
   const known = Number.isFinite(total) && total >= 0;
   const pageCount = known ? Math.max(1, Math.ceil(total / pageSize)) : 1;
-  const safePage = Math.min(Math.max(1, page), pageCount);
+  const safePage = known ? Math.min(Math.max(1, page), pageCount) : Math.max(1, page);
 
-  // Lọc mới làm tổng nhỏ lại → trang hiện tại có thể vượt quá cuối.
-  useEffect(() => { if (page > pageCount) setPage(pageCount); }, [page, pageCount]);
+  // Persist a smaller known bound so restoring rows cannot reopen an old page.
+  // The conditional update converges immediately and does not run after paint.
+  if (page !== safePage) setPage(safePage);
 
   return {
     page: safePage,

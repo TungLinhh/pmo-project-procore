@@ -62,10 +62,19 @@ const app=createRoot(document.getElementById('root'));app.render(<Probe/>);windo
   await page.waitForFunction(() => JSON.parse(document.querySelector('#state').textContent).data === 'D DATA');
   await page.evaluate(() => window.reloadResource()); await count(6);
   assert.equal((await state()).data, 'D DATA', 'reload preserves the current scope data');
+  await page.evaluate(() => window.setResourceKey('E')); await count(7);
+  await page.evaluate(() => window.setResourceKey('D')); await count(8);
+  assert.equal((await state()).loading, true, 'revisiting a key starts a new request generation');
+  assert.equal((await state()).data, 'EMPTY', 'revisiting must not resurrect the old scope result');
+  await page.evaluate(() => window.requests[6].resolve('STALE E'));
+  assert.equal((await state()).data, 'EMPTY');
+  await page.evaluate(() => window.requests[7].resolve('NEW D'));
+  await page.waitForFunction(() => JSON.parse(document.querySelector('#state').textContent).data === 'NEW D');
+  await page.evaluate(() => window.reloadResource()); await count(9);
   await page.evaluate(() => window.setResourceKey(null));
   await page.waitForFunction(() => JSON.parse(document.querySelector('#state').textContent).loading === false);
   assert.equal((await state()).data, 'EMPTY');
-  await page.evaluate(() => { window.unmountProbe(); window.requests[5].resolve('AFTER UNMOUNT'); });
+  await page.evaluate(() => { window.unmountProbe(); window.requests[8].resolve('AFTER UNMOUNT'); });
   assert.deepEqual(errors, []);
   console.log('PASS resource key changes, stale success/error, reload, loader identity, disable and unmount in React/Chromium');
 } finally {

@@ -26,8 +26,12 @@ function rate(value) {
 }
 
 export default function Suspensions() {
-  useLang();
   const [projectId] = useProjectSelection();
+  return <ProjectSuspensions key={projectId || 'none'} projectId={projectId} />;
+}
+
+function ProjectSuspensions({ projectId }) {
+  useLang();
   const access=usePermissions();
   const canRead=access.can('control','read'), canWrite=access.can('control','write');
   const [rows, setRows] = useState([]);
@@ -93,16 +97,6 @@ export default function Suspensions() {
     setResumeDate('');
     setAvailableDays('');
   }
-
-  // T52: đổi dự án reset toàn bộ flow — không giữ hold/draft/reason của project cũ.
-  useEffect(() => {
-    resetHoldFlow();
-    setRows([]);
-    setTotal(0);
-    setOffset(0);
-    setError('');
-    setRequestId(null);
-  }, [projectId]); // eslint-disable-line
 
   function continueScope() {
     const selectedIds = ids.split(',').map((value) => value.trim()).filter(Boolean);

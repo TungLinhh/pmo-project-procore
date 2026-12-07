@@ -85,7 +85,7 @@ export default function DecisionSetPanel({ set, onSelect, busy, selectedId }) {
       <p className="decision-set-rationale">{t('planner.rationale_summary')}</p>
       {!set.drafts.length && <p role="status">{t('demo.infeasible')}</p>}
       <div className="decision-alternatives">
-        {set.drafts.map((draft, index) => {
+        {set.drafts.map((draft) => {
           const recommended = draft.id === recommendedId;
           const label = draft.result.option?.startsWith('RESUME_')
             ? t('susp.resume_option', { days: formatApiDuration(draft.request?.available_working_days, 'days') })

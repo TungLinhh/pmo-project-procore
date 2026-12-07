@@ -39,7 +39,7 @@ check('Overview overdue date-only cục bộ (không đụng utils dùng chung)'
 check('dependency tên + relation help, focus đúng dòng', () => {
   assert.ok(cp.includes('dep-activity-ids'), 'thiếu datalist tên hạng mục');
   assert.ok(cp.includes('pred_name') && cp.includes('succ_name'), 'bảng link phải tên');
-  assert.ok(pd.includes('openedFocus') && pd.includes('setPage(Math.floor(index / pageSize) + 1)'), 'thiếu focus mở đúng trang');
+  assert.ok(pd.includes('Math.floor(focusIndex / pageSize) + 1') && pd.includes('useKeyedState(scope, null)'), 'focus phải suy ra trang và reset theo phạm vi');
 });
 
 const day = (offset) => {

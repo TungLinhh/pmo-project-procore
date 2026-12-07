@@ -1,3 +1,4 @@
+import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Báo cáo ngày hiện trường — một ngày làm việc không cần Excel.
 // Bốn bước: thông tin chung → nhân lực/thiết bị → khối lượng → vật tư/an toàn.
@@ -21,16 +22,28 @@ function canApproveReports() {
   return ['pm', 'pmo'].includes(String(user.role || '').toLowerCase());
 }
 
-export default function DailyReportForm({ onSaved }) {
+export default function DailyReportForm(props) {
+  const [projectId] = useProjectSelection();
+  return <DailyReportBody key={projectId} selectedProject={projectId} {...props}/>;
+}
+function DailyReportBody({ onSaved, selectedProject }) {
   useLang(); // form điền hằng ngày — đổi [VI|EN] phải thấy ngay
-  const [selectedProject] = useProjectSelection();
   const [reportDate, setReportDate] = useState(todayLocal());
-  const [weather, setWeather] = useState('');
-  const [note, setNote] = useState('');
-  const [currentReport, setCurrentReport] = useState(null);
-  const [loadingReport, setLoadingReport] = useState(false);
-  const [saveState, setSaveState] = useState('idle'); // idle | saving | saved
-  const lastSaved = useRef({ weather: '', note: '' });
+  const reportResource = useAsyncResource(selectedProject || null, async () => {
+    const report = await daily.today(selectedProject);
+    return report ? daily.get(report.id) : null;
+  });
+  const currentReport = reportResource.data;
+  const setCurrentReport = reportResource.setData;
+  const loadingReport = reportResource.loading;
+  const [header, setHeader] = useKeyedState(currentReport?.id ?? 'new', {
+    weather: currentReport?.weather_am || currentReport?.weather || '', note: currentReport?.notes || '',
+  });
+  const { weather, note } = header;
+  const setWeather = weather => setHeader(previous => ({ ...previous, weather }));
+  const setNote = note => setHeader(previous => ({ ...previous, note }));
+  const [saveState, setSaveState] = useKeyedState(currentReport?.id ?? 'new', 'idle');
+  const lastSaved = useRef({ reportId: null, weather: '', note: '' });
 
   // Nhân lực / thiết bị
   const [mpRole, setMpRole] = useState('');
@@ -39,10 +52,7 @@ export default function DailyReportForm({ onSaved }) {
   const [mpBusy, setMpBusy] = useState(false);
 
   // Khối lượng
-  const [boqList, setBoqList] = useState([]);
-  const [boqError, setBoqError] = useState('');
   const [boqId, setBoqId] = useState('');
-  const [activityList, setActivityList] = useState([]);
   const [activityId, setActivityId] = useState('');
   const [workQty, setWorkQty] = useState('');
   const [workNote, setWorkNote] = useState('');
@@ -71,8 +81,6 @@ export default function DailyReportForm({ onSaved }) {
   const [transitionBusy, setTransitionBusy] = useState(false);
 
   // Ảnh
-  const [photos, setPhotos] = useState([]);
-  const [photosError, setPhotosError] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
   const photoTimers = useRef([]);
@@ -93,73 +101,41 @@ export default function DailyReportForm({ onSaved }) {
   };
 
   useEffect(() => {
-    let live = true;
-    if (!selectedProject) {
-      setCurrentReport(null);
-      return () => { live = false; };
-    }
-    setLoadingReport(true);
-    daily.today(selectedProject)
-      .then(async (report) => {
-        if (!live) return;
-        if (!report) { setCurrentReport(null); return; }
-        const full = await daily.get(report.id);
-        if (live) setCurrentReport(full);
-      })
-      .catch((error) => { if (live) toast.error(t('dr.err_load_today') + error.message); })
-      .finally(() => { if (live) setLoadingReport(false); });
-    return () => { live = false; };
-  }, [selectedProject]);
-
-  // Khởi tạo ô đầu báo cáo từ dữ liệu server, và ghi mốc đã lưu để effect
-  // auto-save không gửi lại đúng giá trị vừa tải.
-  useEffect(() => {
-    if (!currentReport) return;
-    const serverWeather = currentReport.weather_am || currentReport.weather || '';
-    const serverNote = currentReport.notes || '';
-    setWeather(serverWeather);
-    setNote(serverNote);
-    lastSaved.current = { weather: serverWeather, note: serverNote };
-    setSaveState('idle');
-  }, [currentReport?.id]);
+    if (reportResource.error) toast.error(t('dr.err_load_today') + reportResource.error.message);
+  }, [reportResource.error]);
 
   // Tự lưu nháp: thêm/sửa/xoá dòng lưu ngay khi bấm; phần đầu báo cáo lưu sau
   // 1,2 giây ngừng gõ. Chỉ gửi khi báo cáo còn sửa được.
   useEffect(() => {
     if (!currentReport?.id || !currentReport.can_edit) return undefined;
-    if (weather === lastSaved.current.weather && note === lastSaved.current.note) return undefined;
+    const saved = lastSaved.current.reportId === currentReport.id ? lastSaved.current : {
+      weather: currentReport.weather_am || currentReport.weather || '', note: currentReport.notes || '',
+    };
+    if (weather === saved.weather && note === saved.note) return undefined;
+    let active = true;
     const timer = setTimeout(async () => {
       setSaveState('saving');
       try {
         const updated = await daily.update(currentReport.id, { weather_am: weather, notes: note });
-        lastSaved.current = { weather, note };
+        if (!active) return;
+        lastSaved.current = { reportId: currentReport.id, weather, note };
         setCurrentReport((prev) => ({ ...prev, ...updated }));
         setSaveState('saved');
       } catch (error) {
+        if (!active) return;
         setSaveState('idle');
         toast.error(t('fi.err_generic') + ERROR_MESSAGE(error));
       }
     }, 1200);
-    return () => clearTimeout(timer);
-  }, [weather, note, currentReport?.id, currentReport?.can_edit]);
+    return () => { active = false; clearTimeout(timer); };
+  }, [weather, note, currentReport, setCurrentReport, setSaveState]);
 
-  useEffect(() => {
-    if (!currentReport?.can_edit || !selectedProject) { setBoqList([]); return; }
-    let live = true;
-    constructionProgress.listBoq(selectedProject)
-      .then(({ rows }) => { if (live) { setBoqList(rows || []); setBoqError(''); } })
-      .catch((error) => { if (live) { setBoqList([]); setBoqError(ERROR_MESSAGE(error)); } });
-    return () => { live = false; };
-  }, [selectedProject, currentReport?.id, currentReport?.can_edit]);
-
-  useEffect(() => {
-    if (!boqId || !selectedProject) { setActivityList([]); return; }
-    let live = true;
-    constructionProgress.listActivities(selectedProject, { boq_item_id: boqId })
-      .then(({ rows }) => { if (live) setActivityList(rows || []); })
-      .catch(() => { if (live) setActivityList([]); });
-    return () => { live = false; };
-  }, [boqId, selectedProject]);
+  const boqResource = useAsyncResource(currentReport?.can_edit && selectedProject ? selectedProject : null,
+    async () => (await constructionProgress.listBoq(selectedProject)).rows || [], []);
+  const boqList = boqResource.data, boqError = boqResource.error ? ERROR_MESSAGE(boqResource.error) : '';
+  const activityResource = useAsyncResource(boqId && selectedProject ? `${selectedProject}:${boqId}` : null,
+    async () => (await constructionProgress.listActivities(selectedProject, { boq_item_id: boqId })).rows || [], []);
+  const activityList = activityResource.data;
 
   async function createReport() {
     if (!selectedProject) { toast.error(t('dr.pick_project')); return; }
@@ -338,33 +314,27 @@ export default function DailyReportForm({ onSaved }) {
     } finally { setTransitionBusy(false); }
   }
 
-  async function loadPhotos() {
-    if (!currentReport) return;
-    let list;
-    try {
-      list = await daily.listPhotos(currentReport.id);
-    } catch {
-      setPhotosError(true);
-      return;
-    }
-    const withUrls = await Promise.all((Array.isArray(list) ? list : []).map(async (p) => {
+  const photoResource = useAsyncResource(currentReport?.id ?? null, async signal => {
+    const list = await daily.listPhotos(currentReport.id);
+    const withUrls = await Promise.all((Array.isArray(list) ? list : []).map(async p => {
       try { return { ...p, url: await daily.photoBlob(p.id) }; }
       catch { return { ...p, url: null }; }
     }));
+    if (signal.aborted) {
+      withUrls.forEach(p => { if (p.url) URL.revokeObjectURL(p.url); });
+      return [];
+    }
     revokeAllPhotos();
-    setPhotosError(false);
-    setPhotos(withUrls);
-    withUrls.forEach((p) => {
+    withUrls.forEach(p => {
       if (p.url) {
         photoUrls.current.push(p.url);
         photoTimers.current.push(setTimeout(() => URL.revokeObjectURL(p.url), 10 * 60 * 1000));
       }
     });
-  }
-
-  useEffect(() => {
-    loadPhotos();
-  }, [currentReport?.id]);
+    return withUrls;
+  }, []);
+  const photos = photoResource.data, photosError = Boolean(photoResource.error);
+  const loadPhotos = photoResource.reload;
 
   async function handleFileSelect(e) {
     const files = Array.from(e.target.files || []);
@@ -373,7 +343,7 @@ export default function DailyReportForm({ onSaved }) {
     try {
       const result = await daily.uploadPhotos(currentReport.id, files);
       toast.success(t('fi.photos_uploaded', { count: result.count }));
-      await loadPhotos();
+      loadPhotos();
     } catch (err) {
       toast.error(t('dr.err_upload') + err.message);
     } finally {
@@ -626,6 +596,7 @@ export default function DailyReportForm({ onSaved }) {
                 {uploading && <span>{t('dr.busy_uploading')}</span>}
               </>
             )}
+            {photoResource.loading && <div role="status" data-testid="daily-photos-loading">{t('g.loading')}</div>}
             {photosError && <div className="empty" style={{ fontSize: 12 }}>{t('dr.photos_failed')}</div>}
             {photos.length > 0 && (
               <div className="photo-gallery">

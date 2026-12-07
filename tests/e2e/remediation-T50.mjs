@@ -25,7 +25,7 @@ const nonce = process.env.TEST_NONCE;
 const ui = readFileSync(join(ROOT, 'frontend/src/hq/Assistant.jsx'), 'utf8');
 
 check('đổi project xóa stale; drafts lọc/tab sâu; nút theo quyền', () => {
-  assert.ok(/useEffect\(\(\) => \{ setAnswer\(null\); setProgressProposal\(null\); \}, \[projectId\]\)/.test(ui), 'thiếu xóa stale khi đổi project');
+  assert.ok(ui.includes("<AssistantWorkspace key={projectId || 'all'} projectId={projectId}"), 'workspace mới phải tách state theo project; runtime: project-scope-reset-ui.mjs');
   assert.ok(ui.includes('data-testid="drafts-project-filter"'), 'thiếu filter drafts');
   assert.ok(ui.includes('ai.filter_all_projects') && ui.includes('ai.filter_current_project'), 'thiếu nhãn all/current');
   assert.ok(ui.includes('canApplyProgress &&') && ui.includes('assistant-draft-gate-note'), 'nút apply theo quyền');

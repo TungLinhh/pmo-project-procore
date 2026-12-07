@@ -4,6 +4,7 @@ import LoadFailure from '../components/LoadFailure.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Payment page (Mục 6.4) — contract → invoice → payment_request → payment.
 import { useEffect, useState } from 'react';
+import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
 import { Link } from 'react-router-dom';
 import { authorizedFetch, projects, getToken, getUser, defaultProjectId, request, requestPage } from '../api/index.js';
 import { ICON } from '../icons.jsx';
@@ -34,25 +35,14 @@ export default function Payment() {
   const canRead=access.can('payment','read');
   const canPay = access.can('payment','write') && (me.role === 'admin' || me.role === 'accounting');
   const canManageRequest = access.can('payment','write') && ['admin', 'accounting', 'pm', 'pmo'].includes(String(me.role || '').toLowerCase());
-  const [, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
-  const [contracts, setContracts] = useState([]);
-  const [summary, setSummary] = useState(null); // T13: KPI từ summary server, không page.length
-  const [invoices, setInvoices] = useState({});  // contractId -> [invoices]
-  const [payments, setPayments] = useState([]);
-  const [arContracts, setArContracts] = useState([]);  // phải thu từ CĐT
-  const [arLines, setArLines] = useState([]);
-  const [arSheet, setArSheet] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState('');
+  const [projectError, setProjectError] = useState(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [hovered, setHovered] = useState(null);
   // AR (receivables) is Mid(read)/Enterprise(full) only — Small (AP-only) gets
   // 403 from the API; skip the fetch and hide the section (hide, not delete).
-  const [canAR, setCanAR] = useState(true);
   // ERP round-trip (v0.9.0, Enterprise 'erp-export'): ledger export, vendor
   // CSV import with match suggestions, SFTP push per profile + push log.
-  const [canERP, setCanERP] = useState(false);
   const [profiles, setProfiles] = useState([]);
   const [pushProfile, setPushProfile] = useState('');
   const [pushLog, setPushLog] = useState([]);
@@ -68,32 +58,24 @@ export default function Payment() {
   const [payForm, setPayForm] = useState(null);
   const [requestStatus, setRequestStatus] = useState('');
   // T34: ONE flat queue — server paging, page 20 dòng. Không cắt client.
-  const [queueItems, setQueueItems] = useState([]);
-  const [queueTotal, setQueueTotal] = useState(null);
-  const [queuePage, setQueuePage] = useState(1);
-  const [queueLoading, setQueueLoading] = useState(false);
+  const viewKey = JSON.stringify([selectedProject, requestStatus]);
+  const [queuePage, setQueuePage] = useKeyedState(viewKey, 1);
   const QUEUE_SIZE = 20;
   // Hợp đồng đang mở chi tiết (gộp, một lúc một cái).
-  const [openContract, setOpenContract] = useState(null);
-  const [contractDetail, setContractDetail] = useState(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [ledgerPage, setLedgerPage] = useState(1);
+  const [openContract, setOpenContract] = useKeyedState(viewKey, null);
+  const [ledgerPage, setLedgerPage] = useKeyedState(viewKey, 1);
   const [ledgerPageSize, setLedgerPageSize] = useState(25);
+  const [arSheet, setArSheet] = useKeyedState(`${selectedProject}:${reloadTick}`, '');
 
   useEffect(() => {
     projects.list().then(list => {
-      setAllProjects(list);
-      if (!selectedProject) setSelectedProject(defaultProjectId(list));
-    }).catch(e => setLoadError(e));
-  }, [reloadTick]);
+      setProjectError(null);
+      setSelectedProject(current => current || defaultProjectId(list));
+    }).catch(e => setProjectError(e));
+  }, [reloadTick, setSelectedProject]);
 
-  useEffect(() => {
-    if (!canRead || !selectedProject) return undefined;
-    const controller = new AbortController();
-    const options = { signal: controller.signal };
-    setLoading(true); setLoadError('');
-    (async () => {
-      try {
+  const mainResource = useAsyncResource(canRead && selectedProject ? `${selectedProject}:${reloadTick}` : null, async signal => {
+        const options = { signal };
         const [cs, invList, paymentRows, ent, prSummary] = await Promise.all([
           request(`/projects/${selectedProject}/contracts`, options),
           request(`/projects/${selectedProject}/invoices?limit=1000`, options),
@@ -105,37 +87,34 @@ export default function Payment() {
         const [arcs, lines] = okAR ? await Promise.all([
           request(`/projects/${selectedProject}/ar-contracts`, options), request(`/projects/${selectedProject}/ar-lines`, options),
         ]) : [[], []];
-        if (controller.signal.aborted) return;
-        setContracts(Array.isArray(cs) ? cs : []);
-        setSummary(prSummary && !prSummary.error ? prSummary : null);
         const invs = {}; for (const inv of invList || []) (invs[inv.contract_id] ||= []).push(inv);
-        setInvoices(invs); setPayments(Array.isArray(paymentRows) ? paymentRows : []);
-        setCanAR(okAR); setCanERP(ent.features.includes('erp-export'));
-        setArContracts(arcs || []); setArLines(lines || []); setArSheet('');
-      } catch (e) { if (!controller.signal.aborted) setLoadError(e); }
-      finally { if (!controller.signal.aborted) setLoading(false); }
-    })();
-    return () => controller.abort();
-  }, [canRead, selectedProject, reloadTick]);
+        return { contracts: Array.isArray(cs) ? cs : [], summary: prSummary && !prSummary.error ? prSummary : null,
+          invoices: invs, payments: Array.isArray(paymentRows) ? paymentRows : [], canAR: okAR, canERP: ent.features.includes('erp-export'), arContracts: arcs || [], arLines: lines || [] };
+  }, { contracts: [], summary: null, invoices: {}, payments: [], canAR: false, canERP: false, arContracts: [], arLines: [] });
+  const { contracts, summary, invoices, payments, canAR, canERP, arContracts, arLines } = mainResource.data;
+  const loading = mainResource.loading;
+  const setPayments = update => mainResource.setData(previous => ({ ...previous, payments: typeof update === 'function' ? update(previous.payments) : update }));
 
   // T34: hàng đợi phẳng — filter status + phân trang ở server, tổng từ header.
-  useEffect(() => {
-    if (!canRead || !selectedProject) return undefined;
-    const controller = new AbortController();
-    setQueueLoading(true);
-    (async () => {
-      try {
+  const queueResource = useAsyncResource(canRead && selectedProject ? JSON.stringify([selectedProject, reloadTick, requestStatus, queuePage]) : null, async signal => {
         const params = new URLSearchParams({ limit: String(QUEUE_SIZE), offset: String((queuePage - 1) * QUEUE_SIZE) });
         if (requestStatus) params.set('status', requestStatus);
-        const { rows, total } = await requestPage(`/projects/${selectedProject}/payment-requests?${params}`, { signal: controller.signal });
-        if (controller.signal.aborted) return;
-        setQueueItems(Array.isArray(rows) ? rows : []);
-        setQueueTotal(total);
-      } catch (error) { if (!controller.signal.aborted) { setQueueItems([]); setQueueTotal(null); setLoadError(error); } }
-      finally { if (!controller.signal.aborted) setQueueLoading(false); }
-    })();
-    return () => controller.abort();
-  }, [canRead, selectedProject, reloadTick, requestStatus, queuePage]);
+        const { rows, total } = await requestPage(`/projects/${selectedProject}/payment-requests?${params}`, { signal });
+        return { queueItems: Array.isArray(rows) ? rows : [], queueTotal: total };
+  }, { queueItems: [], queueTotal: null });
+  const { queueItems, queueTotal } = queueResource.data;
+  const queueLoading = queueResource.loading;
+  const loadError = projectError || mainResource.error || queueResource.error;
+  const detailResource = useAsyncResource(openContract ? `${selectedProject}:${openContract}` : null, async () => {
+    const result = await request(`/contracts/${openContract}/invoices`);
+    const rows = Array.isArray(result) ? result : [];
+    return { invoices: await Promise.all(rows.map(async inv => ({ ...inv,
+      requests: await request(`/invoices/${inv.id}/payment-requests`).then(r => Array.isArray(r) ? r : []).catch(() => []),
+    }))) };
+  });
+  const contractDetail = detailResource.error ? { invoices: [] } : detailResource.data;
+  const setContractDetail = detailResource.setData;
+  const detailLoading = detailResource.loading;
 
   // KPI — amounts arrive as NUMERIC strings from PG; coerce (string + would concatenate).
   const num = (v) => Number(v) || 0;
@@ -164,38 +143,15 @@ export default function Payment() {
     if (!c || !contractDetail) return null;
     return { contract: c, ...contractDetail };
   };
-  async function selectContract(id) {
+  function selectContract(id) {
     if (String(openContract) === String(id)) { setOpenContract(null); setContractDetail(null); return; }
     setOpenContract(id);
     setContractDetail(null);
-    if (!id) return;
-    setDetailLoading(true);
-    try {
-      const invs = await request(`/contracts/${id}/invoices`);
-      const list = Array.isArray(invs) ? invs : [];
-      const withReqs = await Promise.all(list.map(async (inv) => {
-        const reqs = await request(`/invoices/${inv.id}/payment-requests`).catch(() => []);
-        return { ...inv, requests: Array.isArray(reqs) ? reqs : [] };
-      }));
-      setContractDetail({ invoices: withReqs });
-    } catch { setContractDetail({ invoices: [] }); }
-    finally { setDetailLoading(false); }
   }
 
   const ledgerPageCount = Math.max(1, Math.ceil(payments.length / ledgerPageSize));
   const safeLedgerPage = Math.min(ledgerPage, ledgerPageCount);
   const visiblePayments = payments.slice((safeLedgerPage - 1) * ledgerPageSize, safeLedgerPage * ledgerPageSize);
-
-  useEffect(() => {
-    setQueuePage(1);
-    setLedgerPage(1);
-    setOpenContract(null);
-    setContractDetail(null);
-  }, [selectedProject, requestStatus]);
-
-  useEffect(() => {
-    if (ledgerPage > ledgerPageCount) setLedgerPage(ledgerPageCount);
-  }, [ledgerPage, ledgerPageCount]);
 
   // T34: donut theo buckets summary server (mẫu số thật = tổng các bucket),
   // không theo danh sách cắt.

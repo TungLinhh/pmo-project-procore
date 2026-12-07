@@ -1,8 +1,10 @@
-import {useEffect,useState} from 'react';import {request} from '../api/index.js';import {t,useLang} from '../i18n/index.js';
-export default function ProjectHistory({projectId}){
- useLang();const [open,setOpen]=useState(false),[rows,setRows]=useState([]),[snapshots,setSnapshots]=useState([]),[snapshot,setSnapshot]=useState(null),[offset,setOffset]=useState(0),[error,setError]=useState('');
- useEffect(()=>{setRows([]);setSnapshots([]);setSnapshot(null);setOffset(0);},[projectId]);
- useEffect(()=>{let live=true;if(!open||!projectId)return;setError('');Promise.all([request(`/projects/${projectId}/history?limit=25&offset=${offset}`),request(`/projects/${projectId}/snapshots?limit=25`)]).then(([events,versions])=>{if(live){setRows(events);setSnapshots(versions);}}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[projectId,open,offset]);
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
+import {useState} from 'react';import {request} from '../api/index.js';import {t,useLang} from '../i18n/index.js';
+export default function ProjectHistory({projectId}){return <ProjectHistoryBody key={projectId} projectId={projectId}/>;}
+function ProjectHistoryBody({projectId}){
+ useLang();const [open,setOpen]=useState(false),[snapshot,setSnapshot]=useState(null),[offset,setOffset]=useState(0),[actionError,setError]=useState('');
+ const resource=useAsyncResource(open&&projectId?`${projectId}:${offset}`:null,async signal=>{const [rows,snapshots]=await Promise.all([request(`/projects/${projectId}/history?limit=25&offset=${offset}`,{signal}),request(`/projects/${projectId}/snapshots?limit=25`,{signal})]);return {rows,snapshots};},{rows:[],snapshots:[]});
+ const {rows,snapshots}=resource.data;const error=actionError||resource.error?.message||'';
  async function show(id){setError('');try{setSnapshot(await request(`/projects/${projectId}/snapshots/${id}`));}catch(e){setError(e.message);}}
  if(!projectId)return null;
  return <details data-testid="project-history" onToggle={e=>setOpen(e.currentTarget.open)}><summary>{t('history.title')}</summary>{open&&<div>

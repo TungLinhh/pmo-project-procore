@@ -4,7 +4,8 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // with parsed storeys/spaces, zone link + suggestions, project quota display.
 // BIM library + lightweight browser viewer.
 // Enterprise-only ('bim-library'): backend 403s below Enterprise.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { authorizedFetch, projects, bim, getToken, request, defaultProjectId } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
@@ -20,45 +21,28 @@ export default function BimLibrary() {
   const [allowed, setAllowed] = useState(null);
   const [loadError,setLoadError]=useState(null);
   const [reload,setReload]=useState(0);
-  const [, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
-  const [models, setModels] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const loadGeneration=useRef(0);
   const [file, setFile] = useState(null);
   const [zoneCode, setZoneCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(null);
   const [suggest, setSuggest] = useState({}); // upload_id -> suggestions
-  const [serverTotal, setServerTotal] = useState(null);
 
   useEffect(() => {
     request('/me/entitlements')
       .then((j) => setAllowed(Array.isArray(j?.features) && j.features.includes('bim-library')))
       .catch(e => setLoadError(e));
     projects.list().then(list => {
-      setAllProjects(list);
       setSelectedProject((current) => current || defaultProjectId(list));
     }).catch(() => {});
-  }, [reload]);
+  }, [reload, setSelectedProject]);
 
-  async function load(pid) {
-    if (!pid) return;
-    const generation=++loadGeneration.current;
-    setLoading(true); setLoadError(null);
-    try {
-      const { rows, total } = await bim.listPage(pid);
-      if(generation!==loadGeneration.current)return;
-      setModels(rows);
-      setServerTotal(total);
-    } catch (e) {
-      if(generation!==loadGeneration.current)return;
-      setModels([]);
-      setServerTotal(null);
-      setLoadError(e);
-    } finally { if(generation===loadGeneration.current)setLoading(false); }
-  }
-  useEffect(() => { if (allowed) load(selectedProject); return ()=>{loadGeneration.current++;}; }, [allowed, selectedProject, reload]); // eslint-disable-line
+  const modelResource = useAsyncResource(allowed && selectedProject ? `${selectedProject}:${reload}` : null,
+    async () => { const { rows, total } = await bim.listPage(selectedProject); return { models: rows, serverTotal: total }; },
+    { models: [], serverTotal: null });
+  const { models, serverTotal } = modelResource.data;
+  const loading = modelResource.loading;
+  function load() { setLoadError(null); modelResource.reload(); }
 
   const page = usePagination(models);
   const truncated = serverTotal != null && serverTotal > models.length;
@@ -74,7 +58,7 @@ export default function BimLibrary() {
       setFile(null);
       setZoneCode('');
       load(selectedProject);
-    } catch (e) { e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('bim.err_upload') + e.message); } finally { setBusy(false); }
+    } catch (e) { if (e.status===403 || e.status===404) setLoadError(e); else toast.error(t('bim.err_upload') + e.message); } finally { setBusy(false); }
   }
 
   async function downloadModel(m) {
@@ -92,7 +76,7 @@ export default function BimLibrary() {
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (e) {
-      e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('bim.err_download') + e.message);
+      if (e.status===403 || e.status===404) setLoadError(e); else toast.error(t('bim.err_download') + e.message);
     } finally {
       setDownloading(null);
     }
@@ -103,7 +87,7 @@ export default function BimLibrary() {
       const r = await bim.suggestions(m.id);
       if (r.error) throw new Error(r.error);
       setSuggest(prev => ({ ...prev, [m.id]: r.suggestions || [] }));
-    } catch (e) { e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('bim.err_zone_suggest') + e.message); }
+    } catch (e) { if (e.status===403 || e.status===404) setLoadError(e); else toast.error(t('bim.err_zone_suggest') + e.message); }
   }
 
   async function linkZone(m, zid) {
@@ -112,10 +96,10 @@ export default function BimLibrary() {
       if (r.error) throw new Error(r.error);
       toast.success(t('bim.toast_zone_set'));
       load(selectedProject);
-    } catch (e) { e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('bim.err_set_zone') + e.message); }
+    } catch (e) { if (e.status===403 || e.status===404) setLoadError(e); else toast.error(t('bim.err_set_zone') + e.message); }
   }
 
-  if(loadError)return <PageState error={loadError} retry={()=>setReload(n=>n+1)} />;
+  if(loadError || modelResource.error)return <PageState error={loadError || modelResource.error} retry={()=>{setLoadError(null);setReload(n=>n+1);}} />;
   if(allowed===null || loading)return <PageState kind="loading" />;
   if (allowed === false) {
     return <div><div className="page-header"><h1>{t('bim.h1')}</h1></div>

@@ -1,5 +1,6 @@
 // UI-007: Notification Center (in-app only — Email/Zalo OA/Telegram/Push để sau).
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useNavigate } from 'react-router-dom';
 import { ICON } from '../icons.jsx';
 import { notifications } from '../api/index.js';
@@ -16,7 +17,6 @@ function navFor(n) {
 
 export default function NotificationCenter() {
   useLang();
-  const [data, setData] = useState({ items: [], counts: { total: 0, unread: 0, critical: 0, warning: 0 }, failed: false });
   const [filter, setFilter] = useState('all');
   const nav = useNavigate();
 
@@ -24,21 +24,17 @@ export default function NotificationCenter() {
   // phân biệt hai thứ thì hỏng token ⇒ màn hiện "không có thông báo" và mọi thẻ
   // thống kê đọc `0`, tức người dùng tin là không có gì trong khi thực ra không gọi
   // được API. `BellDropdown.jsx` đã có chốt này; ở đây thì thiếu.
-  async function load() {
-    try {
+  const resource = useAsyncResource(filter, async () => {
       const d = await notifications.list(filter === 'unread');
       // Normalize: backend trả array thẳng
       const items = Array.isArray(d) ? d : (d?.items || []);
       const unread = items.filter(n => !n.read_at).length;
       const critical = items.filter(n => n.severity === 'critical' || n.severity === 'CRITICAL').length;
       const warning = items.filter(n => n.severity === 'warning' || n.severity === 'WARNING').length;
-      setData({ items, counts: { total: items.length, unread, critical, warning }, failed: false });
-    } catch {
-      setData((prev) => ({ items: prev.items, counts: prev.counts, failed: true }));
-      toast.error(t('nc.load_failed'));
-    }
-  }
-  useEffect(() => { load(); }, [filter]);
+      return { items, counts: { total: items.length, unread, critical, warning } };
+  }, { items: [], counts: { total: 0, unread: 0, critical: 0, warning: 0 } });
+  const data = { ...resource.data, failed: !!resource.error };
+  const load = resource.reload;
 
   const items = data.items;
   const c = data.counts;

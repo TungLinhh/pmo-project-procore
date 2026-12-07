@@ -6,6 +6,7 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // UI-008: Manpower & Machinery - tab 2 loại (manpower + machinery)
 // MVP scope: show data from subcontractors + suppliers + (future: workers/machinery tables)
 import { useEffect, useState } from 'react';
+import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
 import { Link } from 'react-router-dom';
 import { projects, getUser, masterData, manpower, workItems, defaultProjectId } from '../api/index.js';
 import { ICON } from '../icons.jsx';
@@ -20,19 +21,11 @@ const mondayOf = (dateStr) => (dateStr ? mondayLocal(new Date(`${dateStr}T00:00:
 export default function Manpower() {
   useLang(); // re-render table headers on VI/EN toggle
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab')==='norms'?'norms':'workers');
-  const [, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
-  const [subs, setSubs] = useState([]);
-  const [suppliers, setSuppliers] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState('');
+  const [projectError, setProjectError] = useState(null);
   const [reloadTick, setReloadTick] = useState(0);
   // SRS FR-1.3: kế hoạch PMO (manpower_plans) + loading curve KH vs TT.
-  const [planRows, setPlanRows] = useState([]);
-  const [curve, setCurve] = useState({ weeks: [], total: null, equipment_weeks: [], equipment_total: null });
-  const [itemRows, setItemRows] = useState([]);
-  const [productivityRows, setProductivityRows] = useState([]);
-  const [prodItemId, setProdItemId] = useState('');
+  const [selectedProdItem, setProdItemId] = useKeyedState(selectedProject, '');
   const [prodRole, setProdRole] = useState(t('mp.equip_electrician'));
   const [prodStart, setProdStart] = useState(todayLocal());
   const [prodEnd, setProdEnd] = useState(todayLocal());
@@ -49,7 +42,6 @@ export default function Manpower() {
   const me = getUser() || {};
   const access=usePermissions();
   const canMaster=access.can('master_data','read');
-  const [masterError,setMasterError]=useState(null);
   const canPlan = me.role === 'admin' || !!me.is_ceo || String(me.role || '').toUpperCase() === 'PMO';
   // CEO was in this list, but the matrix sets CEO.work_item.write = false and
   // the route requires admin/pm/pmo/technical/site — so the button rendered and
@@ -60,31 +52,32 @@ export default function Manpower() {
 
   useEffect(() => {
     projects.list().then(list => {
-      setAllProjects(list);
-      if (!selectedProject) setSelectedProject(defaultProjectId(list));
-    }).catch(e => setLoadError(e));
-  }, [reloadTick]);
+      setProjectError(null);
+      setSelectedProject(current => current || defaultProjectId(list));
+    }).catch(e => setProjectError(e));
+  }, [reloadTick, setSelectedProject]);
 
-  useEffect(() => {
-    let live = true;
-    setLoading(true); setLoadError(''); setMasterError(null);
-    if(access.loading || access.error)return ()=>{live=false;};
-    Promise.all([
-      canMaster ? masterData.subcontractors().catch(e=>{if(live)setMasterError(e);return [];}) : [], canMaster ? masterData.suppliers().catch(e=>{if(live)setMasterError(e);return [];}) : [],
+  const resourceKey = !access.loading && !access.error ? JSON.stringify([selectedProject, reloadTick, canMaster]) : null;
+  const [actionError, setLoadError] = useKeyedState(resourceKey, null);
+  const resource = useAsyncResource(resourceKey, async () => {
+    let masterError = null;
+    const [subs, suppliers, planRows, curve, itemRows, productivityRows] = await Promise.all([
+      canMaster ? masterData.subcontractors().catch(e=>{masterError=e;return [];}) : [], canMaster ? masterData.suppliers().catch(e=>{masterError=e;return [];}) : [],
       selectedProject ? manpower.plan(selectedProject) : [],
       selectedProject ? manpower.loading(selectedProject, 8) : { weeks: [], equipment_weeks: [] },
       selectedProject ? workItems.list(selectedProject) : [],
       selectedProject ? workItems.productivity(selectedProject) : [],
-    ]).then(([s, sup, plan, curveData, rows, productivity]) => {
-      if (!live) return;
-      setSubs(s); setSuppliers(sup);
-      setPlanRows(plan || []); setCurve(curveData); setItemRows(rows || []);
-      setProdItemId(rows?.[0]?.id ? String(rows[0].id) : '');
-      setProductivityRows(productivity || []);
-    }).catch(e => { if (live) setLoadError(e); })
-      .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
-  }, [selectedProject, reloadTick, access.loading, access.error, canMaster]);
+    ]);
+    return { subs, suppliers, planRows: planRows || [], curve, itemRows: itemRows || [], productivityRows: productivityRows || [], masterError };
+  }, { subs: [], suppliers: [], planRows: [], curve: { weeks: [], equipment_weeks: [] }, itemRows: [], productivityRows: [], masterError: null });
+  const { subs, suppliers, planRows, curve, itemRows, productivityRows, masterError } = resource.data;
+  const prodItemId = selectedProdItem || (itemRows[0]?.id ? String(itemRows[0].id) : '');
+  const loading = access.loading || resource.loading;
+  const loadError = projectError || actionError || resource.error;
+  const setField = (field, value) => resource.setData(previous => ({ ...previous, [field]: value }));
+  const setPlanRows = value => setField('planRows', value);
+  const setCurve = value => setField('curve', value);
+  const setProductivityRows = value => setField('productivityRows', value);
 
   const thisWeek = mondayLocal();
   const currentWeek = curve.weeks.find(r => r.week_start === thisWeek);
@@ -119,7 +112,7 @@ export default function Manpower() {
       ]);
       setPlanRows(Array.isArray(p) ? p : []);
       setCurve(c?.weeks ? c : { weeks: [], total: null, equipment_weeks: [], equipment_total: null });
-    } catch (e) { e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('mp.err_save') + e.message); } finally { setSaving(false); }
+    } catch (e) { if (e.status===403 || e.status===404) setLoadError(e); else toast.error(t('mp.err_save') + e.message); } finally { setSaving(false); }
   }
 
   async function saveProductivity() {
@@ -137,7 +130,7 @@ export default function Manpower() {
       setProdPlanned(''); setProdActual(''); setProdPlannedHeads(''); setProdActualHeads('');
       const rows = await workItems.productivity(selectedProject);
       setProductivityRows(Array.isArray(rows) ? rows : []);
-    } catch (e) { e.status===403 || e.status===404 ? setLoadError(e) : toast.error(t('mp.err_prod_save') + e.message); } finally { setSaving(false); }
+    } catch (e) { if (e.status===403 || e.status===404) setLoadError(e); else toast.error(t('mp.err_prod_save') + e.message); } finally { setSaving(false); }
   }
 
   // Machinery giờ theo dõi trong tab Kế hoạch (kind=equipment) — không rail riêng.

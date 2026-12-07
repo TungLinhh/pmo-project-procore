@@ -1,7 +1,8 @@
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 // HolidaysPanel — site_holidays CRUD (P1: API shipped in v0.6.1, no UI at all).
 // Tenant-global calendar (global VN rows are read-only seed data).
 // Mounted as the 'holidays' tab inside MasterDataList.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { request, getUser } from '../api/index.js';
 import { toast } from './toast.js';
 import { ICON } from '../icons.jsx';
@@ -14,20 +15,13 @@ export default function HolidaysPanel() {
   const confirm = useConfirm();
   const user = getUser() || {};
   const canWrite = usePermission('schedule', 'write') && ['admin', 'pm'].includes(user.role) && !user.is_ceo;
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const { data: items, setData: setItems, loading, reload: load } = useAsyncResource('holidays', async signal => {
+    const rows = await request('/holidays', { signal });
+    return Array.isArray(rows) ? rows : [];
+  }, []);
   const [date, setDate] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-
-  async function load() {
-    setLoading(true);
-    try {
-      const d = await request('/holidays');
-      setItems(Array.isArray(d) ? d : []);
-    } catch { setItems([]); } finally { setLoading(false); }
-  }
-  useEffect(() => { load(); }, []);
 
   async function create() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast.error(t('hol.date_ph')); return; }

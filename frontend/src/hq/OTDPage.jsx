@@ -3,6 +3,7 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Decision 2026-09-05: OTD threshold = bám sát kế hoạch (actual_end ≤ planned_end + grace_days)
 
 import { useState, useEffect } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { Link } from 'react-router-dom';
 import { projects, otd, defaultProjectId } from '../api/index.js';
 import { toast } from '../components/toast.js';
@@ -10,27 +11,17 @@ import { t, th, useLang, getLang } from '../i18n/index.js';
 
 export default function OTDPage() {
   useLang(); // re-render table headers on VI/EN toggle
-  const [, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
-  const [data, setData] = useState(null);
   const [graceDays, setGraceDays] = useState(0);
-  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     projects.list().then(list => {
-      setAllProjects(list);
       if (!selectedProject) setSelectedProject(defaultProjectId(list));
     }).catch((e) => toast.error(t('otd.err_projects') + e.message));
-  }, []);
+  }, [selectedProject, setSelectedProject]);
 
-  useEffect(() => {
-    if (!selectedProject) return;
-    setLoading(true);
-    otd.get(selectedProject, { grace_days: graceDays })
-      .then(setData)
-      .catch((e) => { toast.error(t('otd.err_load') + e.message); setData(null); })
-      .finally(() => setLoading(false));
-  }, [selectedProject, graceDays]);
+  const { data, loading, error } = useAsyncResource(selectedProject ? `${selectedProject}:${graceDays}` : null,
+    () => otd.get(selectedProject, { grace_days: graceDays }));
 
   function getColor(pct) {
     if (pct >= 90) return '#22c55e';
@@ -63,6 +54,7 @@ export default function OTDPage() {
       </div>
 
       {loading && <p>{t('otd.busy_loading')}</p>}
+      {error && <p role="alert">{t('otd.err_load')}{error.message}</p>}
 
       {data && (
         <div>

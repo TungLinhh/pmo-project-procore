@@ -1,6 +1,7 @@
 // UI-014 / UI-006: Issue Detail page
 // Mục 6.5 - hiển thị issue + directives (CEO/PMO chỉ thị) + audit log + form gửi chỉ thị mới
 import { useEffect, useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { issues, directives, audit, getUser } from '../api/index.js';
 import { ICON } from '../icons.jsx';
@@ -14,14 +15,9 @@ const DETAIL_STATUS_KEY = {
   OPEN: 'g.open', ACK: 'g.ack', IN_PROGRESS: 'g.in_progress',
   RESOLVED: 'g.resolved', CLOSED: 'g.closed',
 };
-const DETAIL_STATUS_TONE = {
-  OPEN: 'WARNING', ACK: 'WARNING', IN_PROGRESS: 'WARNING',
-  RESOLVED: 'ON_TRACK', CLOSED: 'ON_TRACK',
-};
 const DETAIL_SEVERITY_KEY = {
   CRITICAL: 'g.critical', HIGH: 'g.sev_high', MEDIUM: 'g.sev_medium', LOW: 'g.sev_low',
 };
-const DETAIL_SEVERITY_TONE = { CRITICAL: 'CRITICAL', HIGH: 'CRITICAL', MEDIUM: 'WARNING', LOW: 'NO_DATA' };
 
 const SEV_COLORS = {
   CRITICAL: { bg: 'var(--c-critical-bg)', fg: 'var(--c-critical)' },
@@ -44,44 +40,20 @@ export default function IssueDetail() {
   const [params] = useSearchParams();
   const itemId = params.get('item') || params.get('issue');
   const nav = useNavigate();
-  const [issue, setIssue] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [directiveText, setDirectiveText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [recipients, setRecipients] = useState([]); // {id,name,role}
   const [notifyIds, setNotifyIds] = useState([]);
-  const [directiveList, setDirectiveList] = useState([]);
-  const [auditList, setAuditList] = useState([]);
   const user = getUser() || { full_name: 'CEO' };
 
-  async function load() {
-    if (!itemId) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const i = await issues.get(itemId);
-      setIssue(i);
-      if (i?.project_id) {
-        Promise.all([
-          directives.list({ project_id: i.project_id, issue_id: i.id }),
-          audit.list({ project_id: i.project_id, resource_type: 'issue', resource_id: i.id, limit: 50 }),
-        ]).then(([ds, as]) => {
-          setDirectiveList(Array.isArray(ds) ? ds : []);
-          setAuditList(Array.isArray(as) ? as : []);
-        }).catch(() => {
-          setDirectiveList([]);
-          setAuditList([]);
-        });
-      }
-    } catch {
-      setIssue(null);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => { load(); }, [itemId]);
+  const { data: { issue, directiveList, auditList }, loading, reload: load } = useAsyncResource(itemId, async () => {
+    const issue = await issues.get(itemId);
+    const [ds, records] = issue?.project_id ? await Promise.all([
+      directives.list({ project_id: issue.project_id, issue_id: issue.id }),
+      audit.list({ project_id: issue.project_id, resource_type: 'issue', resource_id: issue.id, limit: 50 }),
+    ]).catch(() => [[], []]) : [[], []];
+    return { issue, directiveList: Array.isArray(ds) ? ds : [], auditList: Array.isArray(records) ? records : [] };
+  }, { issue: null, directiveList: [], auditList: [] });
 
   useEffect(() => {
     if (!canSendDirective) return;

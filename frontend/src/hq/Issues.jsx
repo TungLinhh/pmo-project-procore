@@ -1,6 +1,7 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { usePermission } from '../hooks/usePermission.js';
 import { useEffect, useRef, useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { Link, useSearchParams } from 'react-router-dom';
 import { projects, issues as issuesApi, request, defaultProjectId } from '../api/index.js';
 import { ICON } from '../icons.jsx';
@@ -50,51 +51,39 @@ export default function Issues() {
     min_age_days: searchParams.get('age') || '',
   }));
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
-  const [items, setItems] = useState([]);
   const [total, setTotal] = useState(null);
   const page = useServerPage(total);
-  const [summary, setSummary] = useState(null);
-  const [owners, setOwners] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [projectError, setProjectError] = useState(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [showAddModal, setShowAddModal] = useState(false);
   const [addForm, setAddForm] = useState({ title: '', body: '', category: 'PROGRESS', severity: 'MEDIUM' });
   const [addBusy, setAddBusy] = useState(false);
 
   useEffect(() => {
-    projects.list().then((list) => { if (!selectedProject) setSelectedProject(defaultProjectId(list)); })
-      .catch((e) => setError(e));
-  }, []);
+    projects.list().then((list) => { setSelectedProject(current => current || defaultProjectId(list)); })
+      .catch((e) => setProjectError(e));
+  }, [setSelectedProject]);
 
-  useEffect(() => {
-    if (!selectedProject) return undefined;
-    let live = true;
-    Promise.all([issuesApi.summary(selectedProject), issuesApi.owners(selectedProject)])
-      .then(([nextSummary, nextOwners]) => {
-        if (live) { setSummary(nextSummary); setOwners(Array.isArray(nextOwners) ? nextOwners : []); }
-      })
-      .catch((e) => { if (live) setError(e); });
-    return () => { live = false; };
-  }, [selectedProject, reloadTick]);
+  const metadata = useAsyncResource(selectedProject ? `${selectedProject}:${reloadTick}` : null, async () => {
+    const [summary, owners] = await Promise.all([issuesApi.summary(selectedProject), issuesApi.owners(selectedProject)]);
+    return { summary, owners: Array.isArray(owners) ? owners : [] };
+  }, { summary: null, owners: [] });
+  const { summary, owners } = metadata.data;
 
-  useEffect(() => {
-    if (!selectedProject) return undefined;
-    let live = true;
-    setLoading(true);
-    setError(null);
-    issuesApi.listPage(selectedProject, {
+  const list = useAsyncResource(selectedProject ? JSON.stringify([selectedProject, filter, search, page.page, page.pageSize, reloadTick]) : null, async signal => {
+    const result = await issuesApi.listPage(selectedProject, {
       ...filter,
       owner_user_id: filter.owner_user_id || undefined,
       min_age_days: filter.min_age_days || undefined,
       q: search.trim() || undefined,
-      ...page.params,
-    }).then(({ rows, total: count }) => {
-      if (live) { setItems(rows); setTotal(count); }
-    }).catch((e) => { if (live) { setItems([]); setTotal(null); setError(e); } })
-      .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
-  }, [selectedProject, filter, search, page.page, page.pageSize, reloadTick]);
+      limit: page.pageSize, offset: (page.page - 1) * page.pageSize,
+    });
+    if (!signal.aborted) setTotal(result.total);
+    return result.rows;
+  }, []);
+  const items = list.data;
+  const loading = list.loading;
+  const error = projectError || metadata.error || list.error;
 
   const changeFilter = (key, value) => {
     setFilter((previous) => ({ ...previous, [key]: value }));
@@ -184,7 +173,7 @@ export default function Issues() {
               <td><Link to={`/hq/issues/item?item=${issue.id}&focus=${issue.id}`}><code>#{formatApiNumber(issue.id)}</code></Link></td>
               <td><StatusBadge label={t(SEVERITY_KEY[severity] || 'g.sev_medium')} status={SEVERITY_TONE[severity] || 'NO_DATA'} /></td>
               <td className="incident-title" title={issue.title}><Link to={`/hq/issues/item?item=${issue.id}&focus=${issue.id}`}><EntitySafeText>{issue.title}</EntitySafeText></Link></td>
-              <td><span className="badge">{t(`g.${String(issue.category || '').toLowerCase()}`)}</span></td>
+              <td><span className="badge">{issue.category ? t(`g.${String(issue.category).toLowerCase()}`) : t('g.no_data')}</span></td>
               <td>{issue.owner_name || t('iss.unassigned')}</td>
               <td className="num">{age == null ? t('g.no_data') : formatApiDuration(age, 'days')}</td>
               <td><StatusBadge label={t(STATUS_KEY[status] || 'g.status')} status={STATUS_TONE[status] || 'NO_DATA'} /></td>

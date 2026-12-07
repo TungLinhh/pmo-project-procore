@@ -62,7 +62,7 @@ export default function FieldShell() {
   useEffect(() => {
     wireAutoFlush();
     projects.list().then((list) => setProjectId((current) => current || defaultProjectId(list))).catch(() => {});
-  }, []);
+  }, [setProjectId]);
 
   function toggleLang() {
     const next = getLang() === 'vi' ? 'en' : 'vi';

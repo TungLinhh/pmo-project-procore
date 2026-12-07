@@ -1,5 +1,6 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { useEffect, useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { projects, qa, getUser, defaultProjectId } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
@@ -18,12 +19,8 @@ function statusMeta() {
 export default function QaInspections() {
   useLang(); // re-render table headers on VI/EN toggle
   const [projectId, setProjectId] = useProjectSelection();
-  const [items, setItems] = useState([]);
-  const [serverTotal, setServerTotal] = useState(null);
-  const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(null);
   const [form, setForm] = useState({ code: '', title_vi: '', inspector: '', note: '', zone_id: '', inspected_at: '' });
-  const [zones, setZones] = useState([]);
   // T30: lọc client trên tập full (server không có filter) — zone/status/date/search.
   const [filter, setFilter] = useState({ zone: '', status: '', date: '', search: '' });
   // T30: nút ghi theo đúng matrix issue.write (admin/pm/site/technical + member
@@ -33,23 +30,19 @@ export default function QaInspections() {
 
   useEffect(() => {
     projects.list().then((list) => setProjectId((current) => current || defaultProjectId(list))).catch((e) => toast.error(e.message));
-  }, []);
+  }, [setProjectId]);
   // The zone picker needs the project's zones; without them the Zone column
   // could never be filled from this screen.
-  useEffect(() => {
-    if (!projectId) { setZones([]); return; }
-    projects.zones(projectId).then((z) => setZones(Array.isArray(z) ? z : [])).catch(() => setZones([]));
-  }, [projectId]);
-  useEffect(() => {
-    if (!projectId) return;
-    setLoading(true);
-    // T30: lấy full (≤500) để 4 KPI đúng toàn bộ, không page.length; cắt client
-    // bên dưới + cảnh báo truncated khi vượt. Không tự backfill gì thêm.
-    qa.listPage(projectId, { limit: 500 })
-      .then(({ rows, total }) => { setItems(rows); setServerTotal(total); })
-      .catch((e) => { setItems([]); setServerTotal(null); toast.error(t('qa.err_load') + e.message); })
-      .finally(() => setLoading(false));
-  }, [projectId]);
+  const { data: zones } = useAsyncResource(projectId, () => projects.zones(projectId).catch(() => []), []);
+  const resource = useAsyncResource(projectId, async signal => {
+    try {
+      const { rows, total } = await qa.listPage(projectId, { limit: 500 });
+      return { items: rows, serverTotal: total };
+    } catch (e) { if (!signal.aborted) toast.error(t('qa.err_load') + e.message); return { items: [], serverTotal: null }; }
+  }, { items: [], serverTotal: null });
+  const { items, serverTotal } = resource.data;
+  const loading = resource.loading;
+  const setItems = update => resource.setData(previous => ({ ...previous, items: typeof update === 'function' ? update(previous.items) : update }));
 
   async function create(e) {
     e.preventDefault();

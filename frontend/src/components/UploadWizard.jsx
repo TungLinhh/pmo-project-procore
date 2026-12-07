@@ -1,3 +1,4 @@
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 //   1. Upload file (POST /api/upload, returns upload_id)
 //   2. Configure: project_id, zone_id, doc_type (POST /api/upload/:id/configure)
 //   3. Preview: hiển thị parsed rows (từ response configure)
@@ -34,8 +35,10 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   const [docTypes, setDocTypes] = useState([]);
   const [projectId, setProjectId] = useState(defaultProjectId || '');
   const [zoneId, setZoneId] = useState('');
-  const [docType, setDocType] = useState('');
-  const [zones, setZones] = useState([]);
+  const [manualDocType, setDocType] = useState('');
+  const {data: zones, setData: setZones} = useAsyncResource(projectId || null, async () => {
+    try {return await apiProjects.zones(projectId);} catch {return [];}
+  }, []);
 
   // New project / new zone inline forms
   const [newProjectOpen, setNewProjectOpen] = useState(false);
@@ -59,12 +62,6 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
     // Auto-detect doc type from filename
   }, [open]);
 
-  // Load zones when project changes
-  useEffect(() => {
-    if (!projectId) { setZones([]); return; }
-    apiProjects.zones(projectId).then(setZones).catch(() => setZones([]));
-  }, [projectId]);
-
   // Reset on close.
   // P2-11: the 300ms reset was fire-and-forget — a rapid close→reopen inside
   // the window wiped the fresh session's state (stale reset). The timer is
@@ -82,19 +79,19 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
       }, 300);
       return () => clearTimeout(t);
     }
-  }, [open, defaultProjectId]);
+  }, [open, defaultProjectId, startBulk]);
 
   // Auto-suggest doc_type from filename.
   // Token ngắn (td/msa/mpm/hstt/mcr/rfa/bql) phải đứng riêng (ngăn cách bởi
   // ký tự không phải chữ) — includes() trần bắt nhầm ("outdoor" → td...).
-  useEffect(() => {
-    if (!file || docType) return;
+  const guessedDocType = (() => {
+    if (!file) return '';
     const fn = file.name.toLowerCase();
     const tok = (t) => new RegExp(`(^|[^a-zà-ỹ])${t}($|[^a-zà-ỹ])`).test(fn);
     // S&P supplier-payment files live among VẬT TƯ names — must win over material_supply.
     if (/s\s*&\s*p|supplier.*pay|cong no.*ncc|thanh toan.*ncc/i.test(file.name)) {
       const sp = docTypes.find(d => d.id === 'supplier_payment');
-      if (sp) { setDocType(sp.id); return; }
+      if (sp) return sp.id;
     }
     const guess = docTypes.find(d => {
       const id = d.id.toLowerCase();
@@ -111,8 +108,9 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
       if (id === 'resource_directory' && fn.includes('nguồn lực')) return true;
       return false;
     });
-    if (guess) setDocType(guess.id);
-  }, [file, docTypes, docType]);
+    return guess?.id || '';
+  })();
+  const docType = manualDocType || guessedDocType;
 
   const handleUpload = useCallback(async () => {
     if (!file) return;
@@ -212,7 +210,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
     } catch (e) {
       toast.error(t('up.err_zone') + e.message);
     }
-  }, [newZone, projectId]);
+  }, [newZone, projectId, setZones]);
 
   const handleConfigure = useCallback(async () => {
     if (!uploadId || !projectId || !docType) { toast.error(t('up.need_project_doctype')); return; }

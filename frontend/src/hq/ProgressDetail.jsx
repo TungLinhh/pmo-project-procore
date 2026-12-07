@@ -1,7 +1,8 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { usePermission } from '../hooks/usePermission.js';
 // UI-005: Progress Detail (mục 7)
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
 import { progressFraction, isComplete } from '../utils/progress.js';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { authorizedFetch, projects, construction, exportApi, defaultProjectId, request } from '../api/index.js';
@@ -21,55 +22,40 @@ export default function ProgressDetail() {
   const nav = useNavigate();
   const initialZone = params.get('zone') || '';
   const focusId = params.get('focus') || '';
-  const openedFocus = useRef('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
-  const [, setAllProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useProjectSelection();
   const [zone, setZone] = useState(initialZone);
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState('');
+  const [projectError, setProjectError] = useState('');
   const [reloadTick, setReloadTick] = useState(0); // bump to refetch (e.g. after compression apply)
-  const [drill, setDrill] = useState(null); // schedule item open in drill-down
-  const [drillFile, setDrillFile] = useState(null); // source upload row
-  const [drillFileError, setDrillFileError] = useState('');
   const [issueDraft, setIssueDraft] = useState(null); // prefilled issue from drill-down
   const [issueBusy, setIssueBusy] = useState(false);
 
   useEffect(() => {
     projects.list().then(list => {
       const arr = Array.isArray(list) ? list : [];
-      setAllProjects(arr);
-      if (!selectedProject) setSelectedProject(defaultProjectId(arr));
+      setProjectError('');
+      setSelectedProject(current => current || defaultProjectId(arr));
     }).catch(() => {
-      setAllProjects([]);
-      setLoadError(t('pd.err_projects'));
+      setProjectError(t('pd.err_projects'));
     });
-  }, []);
+  }, [setSelectedProject]);
 
-  useEffect(() => {
-    if (!selectedProject) { setItems([]); setLoading(false); return undefined; }
-    let live = true;
-    setLoading(true);
-    setLoadError('');
-    construction.schedule(selectedProject, { zone, search: search || undefined, status: statusFilter || undefined })
-      .then(rows => { if (live) setItems(Array.isArray(rows) ? rows : []); })
-      .catch((error) => { if (live) setLoadError(error.message || t('pd.err_progress')); })
-      .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
-  }, [selectedProject, zone, search, statusFilter, reloadTick]);
-
-  useEffect(() => {
-    if (!focusId || !items.length || openedFocus.current === focusId) return;
-    const index = items.findIndex((item) => String(item.id) === focusId);
-    if (index < 0) return;
-    openedFocus.current = focusId;
-    setPage(Math.floor(index / pageSize) + 1);
-    openDrill(items[index]);
-  }, [focusId, items, pageSize]);
+  const scope = JSON.stringify([selectedProject, zone, search, statusFilter]);
+  const { data: items, loading, error } = useAsyncResource(selectedProject ? `${scope}:${reloadTick}` : null,
+    () => construction.schedule(selectedProject, { zone, search: search || undefined, status: statusFilter || undefined }).then(rows => Array.isArray(rows) ? rows : []), []);
+  const loadError = projectError || error?.message || '';
+  const focusIndex = focusId ? items.findIndex(item => String(item.id) === focusId) : -1;
+  const [chosenPage, setPage] = useKeyedState(scope, null);
+  const page = chosenPage ?? (focusIndex < 0 ? 1 : Math.floor(focusIndex / pageSize) + 1);
+  const [manualDrill, setManualDrill] = useKeyedState(scope, null);
+  const [dismissedFocus, setDismissedFocus] = useKeyedState(`${scope}:${focusId}`, false);
+  const drill = manualDrill || (!dismissedFocus && focusIndex >= 0 ? items[focusIndex] : null);
+  function setDrill(item) { setManualDrill(item); if (!item) setDismissedFocus(true); }
+  const sourceFile = useAsyncResource(drill?.upload_id ?? null, () => request(`/uploads/${drill.upload_id}`));
+  const drillFile = sourceFile.data?.error ? null : sourceFile.data;
+  const drillFileError = sourceFile.error?.message || sourceFile.data?.error || '';
 
   // T28/MET01: cùng predicate với attention/SQL — date-only, chuẩn hoá scale
   // như progressFraction (null→0, >1→/100), DONE thì không quá hạn.
@@ -90,20 +76,7 @@ export default function ProgressDetail() {
 
   // Drill-down: full extracted record + source file (replaces the old
   // fake issue-detail link — schedule ids are not issue ids).
-  async function openDrill(item) {
-    setDrill(item);
-    setDrillFile(null);
-    setDrillFileError('');
-    if (item.upload_id) {
-      try {
-        const r = await request(`/uploads/${item.upload_id}`);
-        if (!r.error) setDrillFile(r);
-        else setDrillFileError(r.error || t('pd.err_file_info'));
-      } catch (e) {
-        setDrillFileError(e.message || t('pd.err_file_info'));
-      }
-    }
-  }
+  function openDrill(item) { setDrill(item); }
 
   async function createIssueFromDrill() {
     if (!issueDraft?.title?.trim() || !drill) return;
@@ -174,16 +147,9 @@ export default function ProgressDetail() {
   const safePage = Math.min(page, pageCount);
   const visibleItems = items.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  useEffect(() => {
-    setPage(1);
-  }, [selectedProject, zone, search, statusFilter]);
-
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
-
   // KPI strip
   const total = items.length;
+  const statsAvailable = !loading && !loadError;
   const done = items.filter(isComplete).length;
   const overdue = items.filter(i => healthOf(i) === OVERDUE).length;
   const behind = items.filter(i => healthOf(i) === HEALTH.BEHIND).length;
@@ -193,7 +159,7 @@ export default function ProgressDetail() {
       <div className="page-header">
         <div>
           <h1>{t('pd.h1')}</h1>
-          <div className="meta">{t('pd.schedule_meta', { n: total, z: zones.length })}</div>
+          <div className="meta">{statsAvailable ? t('pd.schedule_meta', { n: total, z: zones.length }) : t('g.no_data')}</div>
         </div>
         <div className="page-header-right">
           {exportApi.ENABLED && <button className="btn btn-secondary" onClick={download}><ICON.download size={13} />{t('pd.export_excel')}</button>}
@@ -222,12 +188,12 @@ export default function ProgressDetail() {
       </div>
 
       <div className="stat-strip">
-        <div className="stat"><div className="label">{t('pd.lbl_total')}</div><div className="value">{total}</div></div>
-        <div className="stat"><div className="label">{t('pd.st_done')}</div><div className="value" style={{ color: 'var(--c-on-track)' }}>{done}</div></div>
-        <div className="stat"><div className="label">{t('pd.st_doing')}</div><div className="value" style={{ color: 'var(--c-watch)' }}>{total - done - overdue}</div></div>
-        <div className="stat"><div className="label">{t('pd.st_overdue')}</div><div className="value" style={{ color: 'var(--c-behind)' }}>{overdue}</div></div>
-        <div className="stat"><div className="label">{t('pd.lbl_late')}</div><div className="value" style={{ color: 'var(--c-behind)' }}>{behind}</div></div>
-        <div className="stat"><div className="label">{t('pd.lbl_completion')}</div><div className="value">{total > 0 ? Math.round(done / total * 100) : 0}%</div></div>
+        <div className="stat"><div className="label">{t('pd.lbl_total')}</div><div className="value">{statsAvailable ? total : '—'}</div></div>
+        <div className="stat"><div className="label">{t('pd.st_done')}</div><div className="value" style={{ color: 'var(--c-on-track)' }}>{statsAvailable ? done : '—'}</div></div>
+        <div className="stat"><div className="label">{t('pd.st_doing')}</div><div className="value" style={{ color: 'var(--c-watch)' }}>{statsAvailable ? total - done - overdue : '—'}</div></div>
+        <div className="stat"><div className="label">{t('pd.st_overdue')}</div><div className="value" style={{ color: 'var(--c-behind)' }}>{statsAvailable ? overdue : '—'}</div></div>
+        <div className="stat"><div className="label">{t('pd.lbl_late')}</div><div className="value" style={{ color: 'var(--c-behind)' }}>{statsAvailable ? behind : '—'}</div></div>
+        <div className="stat"><div className="label">{t('pd.lbl_completion')}</div><div className="value">{statsAvailable ? `${total > 0 ? Math.round(done / total * 100) : 0}%` : '—'}</div></div>
       </div>
 
       <CompressPanel projectId={selectedProject} onApplied={() => setReloadTick(t => t + 1)} />

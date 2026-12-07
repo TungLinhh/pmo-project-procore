@@ -27,7 +27,7 @@ const ui = readFileSync(join(ROOT, 'frontend/src/hq/Suspensions.jsx'), 'utf8');
 const panel = readFileSync(join(ROOT, 'frontend/src/components/DecisionSetPanel.jsx'), 'utf8');
 
 check('reset project/hold/reason trống mới; approve theo FEASIBLE', () => {
-  assert.ok(/useEffect\(\(\) => \{\s*resetHoldFlow\(\);/.test(ui), 'thiếu reset khi đổi project');
+  assert.ok(ui.includes("<ProjectSuspensions key={projectId || 'none'} projectId={projectId}"), 'flow phải có state riêng cho project; runtime: project-scope-reset-ui.mjs');
   assert.ok(/setReason\(''\);\s*setDecisionReason\(''\);\s*setResumeDate\(''\);\s*setAvailableDays\(''\);/.test(ui.split('async function beginResume')[1].split('}')[0] + ui), 'beginResume phải trống mới');
   assert.ok(ui.includes("disabled={busy || draft.result.resume?.status !== 'FEASIBLE'"), 'approve phải gate FEASIBLE');
   assert.ok(ui.includes("susp.missing_resume"), 'UNAVAILABLE phải nêu thiếu');

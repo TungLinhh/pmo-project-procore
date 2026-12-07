@@ -31,10 +31,10 @@ export default function Security() {
     if (factor.status === 'rejected') toast.error(t('sec.mfa_load_fail') + factor.reason.message);
     if (privacyState.status === 'rejected') toast.error(t('sec.pdpl_load_fail') + privacyState.reason.message);
     return {
-      mfaOn: factor.status === 'fulfilled' ? !!factor.value.mfa_enabled : security.data?.mfaOn ?? null,
+      mfaOn: factor.status === 'fulfilled' ? !!factor.value.mfa_enabled : null,
       ssoLinked: linked.status === 'fulfilled' ? !!linked.value.linked : false,
-      ssoIssuer: linked.status === 'fulfilled' ? linked.value.issuer || '' : security.data?.ssoIssuer || '',
-      pdpl: privacyState.status === 'fulfilled' ? privacyState.value : security.data?.pdpl ?? null,
+      ssoIssuer: linked.status === 'fulfilled' ? linked.value.issuer || '' : '',
+      pdpl: privacyState.status === 'fulfilled' ? privacyState.value : null,
     };
   });
   const { mfaOn = null, ssoLinked = null, ssoIssuer = '', pdpl = null } = security.data || {};

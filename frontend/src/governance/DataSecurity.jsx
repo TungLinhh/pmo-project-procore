@@ -1,7 +1,8 @@
 // SSO & Du lieu (admin/ceo — server requireRole giu chuan).
 // 3 nhom tac vu gon trong 1 trang: cau hinh IdP ngoai, trang thai ma hoa,
 // hang doi DSR + so dong y PDPL. Role thuong khong thay nav (HqShell ROLE_HIDE).
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { trustAdmin, getUser } from '../api/index.js';
 import { t, useLang } from '../i18n/index.js';
 import { toast } from '../components/toast.js';
@@ -11,41 +12,36 @@ export default function DataSecurity() {
   useLang();
   const confirm = useConfirm();
   const user = getUser() || {};
-  const [status, setStatus] = useState(null);
-  const [cfg, setCfg] = useState(null);
-  const [issuer, setIssuer] = useState('');
-  const [clientId, setClientId] = useState('');
-  const [secretEnv, setSecretEnv] = useState('SSO_CLIENT_SECRET');
+
   const [inlineSecret, setInlineSecret] = useState('');
-  const [enabled, setEnabled] = useState(false);
-  const [autoProv, setAutoProv] = useState(false);
-  const [defRole, setDefRole] = useState('site');
   const [busy, setBusy] = useState(false);
-  const [dsr, setDsr] = useState(null);
+
   const [note, setNote] = useState('');
 
-  async function load() {
-    try {
-      const s = await trustAdmin.securityStatus();
-      setStatus(s);
-    } catch (e) { toast.error(t('ds.load_fail') + e.message); return; }
-    try {
-      const c = await trustAdmin.ssoGet();
-      setCfg(c.config);
-      if (c.config) {
-        setIssuer(c.config.issuer || '');
-        setClientId(c.config.client_id || '');
-        setSecretEnv(c.config.secret_env || 'SSO_CLIENT_SECRET');
-        setEnabled(!!c.config.enabled);
-        setAutoProv(!!c.config.auto_provision);
-        setDefRole(c.config.default_role || 'site');
-      }
-    } catch (e) { toast.error(t('ds.sso_load_fail') + e.message); }
-    try {
-      setDsr(await trustAdmin.dsr());
-    } catch (e) { toast.error(t('ds.dsr_load_fail') + e.message); }
-  }
-  useEffect(() => { load(); }, []);
+  const resource = useAsyncResource('data-security:' + user.id, async () => {
+    const status = await trustAdmin.securityStatus();
+    const [ssoResult, dsrResult] = await Promise.allSettled([trustAdmin.ssoGet(), trustAdmin.dsr()]);
+    if (ssoResult.status === 'rejected') toast.error(t('ds.sso_load_fail') + ssoResult.reason.message);
+    if (dsrResult.status === 'rejected') toast.error(t('ds.dsr_load_fail') + dsrResult.reason.message);
+    return { status, cfg: ssoResult.status === 'fulfilled' ? ssoResult.value.config : null,
+      dsr: dsrResult.status === 'fulfilled' ? dsrResult.value : null };
+  });
+  const { status = null, cfg = null, dsr = null } = resource.data || {};
+  const load = resource.reload;
+  const setCfg = (cfg) => resource.setData(current => ({ ...current, cfg }));
+  const setDsr = (dsr) => resource.setData(current => ({ ...current, dsr }));
+  const setStatus = (status) => resource.setData(current => ({ ...current, status }));
+  const [draft, setDraft] = useState({});
+  const issuer = draft.issuer ?? cfg?.issuer ?? '', clientId = draft.clientId ?? cfg?.client_id ?? '';
+  const secretEnv = draft.secretEnv ?? cfg?.secret_env ?? 'SSO_CLIENT_SECRET';
+  const enabled = draft.enabled ?? !!cfg?.enabled, autoProv = draft.autoProv ?? !!cfg?.auto_provision;
+  const defRole = draft.defRole ?? cfg?.default_role ?? 'site';
+  const setIssuer = value => setDraft(current => ({ ...current, issuer: value }));
+  const setClientId = value => setDraft(current => ({ ...current, clientId: value }));
+  const setSecretEnv = value => setDraft(current => ({ ...current, secretEnv: value }));
+  const setEnabled = value => setDraft(current => ({ ...current, enabled: value }));
+  const setAutoProv = value => setDraft(current => ({ ...current, autoProv: value }));
+  const setDefRole = value => setDraft(current => ({ ...current, defRole: value }));
 
   async function save() {
     if (!issuer.trim() || !clientId.trim()) { toast.error(t('ds.sso_save_fail') + 'issuer + client_id'); return; }
@@ -102,6 +98,7 @@ export default function DataSecurity() {
 
   return (
     <div>
+      {resource.error && <p role="alert">{t('ds.load_fail')}{resource.error.message} <button onClick={load}>{t('opsui.retry')}</button></p>}
       <div className="page-header">
         <div>
           <h2>{t('ds.title')}</h2>

@@ -1,24 +1,26 @@
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { usePermissions } from '../hooks/usePermission.js';
 import PageState from './PageState.jsx';
-import { useEffect,useState } from 'react';
+import { useState } from 'react';
 import { getUser,request } from '../api/index.js';
 import { t,useLang } from '../i18n/index.js';
 import { formatApiNumber } from '../utils/datetime.js';
 export default function ManualNorms({projectId}){
  useLang();const me=getUser() || {};
- const [loading,setLoading]=useState(true);
- const [rows,setRows]=useState([]),[members,setMembers]=useState([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[reload,setReload]=useState(0);
+ const [actionError,setError]=useState(''),[busy,setBusy]=useState(false);
  const [trade,setTrade]=useState(''),[unit,setUnit]=useState(''),[output,setOutput]=useState(''),[source,setSource]=useState('USER_ENTERED'),[confidence,setConfidence]=useState('Low'),[owner,setOwner]=useState(String(me.id || ''));
  const access=usePermissions();
  const canWrite=access.can('control','write') && (me.role==='admin'||me.is_ceo||me.role==='pmo');
- useEffect(()=>{let live=true;setError('');setLoading(true);if(!access.loading && !access.error && projectId)Promise.all([request(`/projects/${projectId}/manual-norms`),canWrite?request(`/projects/${projectId}/members`):Promise.resolve([])]).then(([r,m])=>{if(live){setRows(r);setMembers(m);}}).catch(e=>{if(live)setError(e);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[projectId,reload,canWrite,access.loading,access.error]);
+ const resource=useAsyncResource(!access.loading&&!access.error&&projectId?`${projectId}:${canWrite}`:null,async signal=>{const [rows,members]=await Promise.all([request(`/projects/${projectId}/manual-norms`,{signal}),canWrite?request(`/projects/${projectId}/members`,{signal}):Promise.resolve([])]);return {rows,members};},{rows:[],members:[]});
+ const {rows,members}=resource.data;const loading=resource.loading,error=actionError||resource.error;
+ const reload=()=>{setError('');resource.reload();};
  const owners=[...new Map([{id:me.id,name:me.full_name || me.name || me.email},...members.map(m=>({id:m.user_id || m.id,name:m.name || m.user_name}))].filter(m=>m.id).map(m=>[m.id,m])).values()];
- async function save(e){e.preventDefault();setBusy(true);setError('');try{await request(`/projects/${projectId}/manual-norms`,{method:'POST',body:{trade,unit,output_per_worker_day:Number(output),source_tag:source,confidence,owner_id:Number(owner)}});setOutput('');setReload(n=>n+1);}catch(e){setError(e);}finally{setBusy(false);}}
+ async function save(e){e.preventDefault();setBusy(true);setError('');try{await request(`/projects/${projectId}/manual-norms`,{method:'POST',body:{trade,unit,output_per_worker_day:Number(output),source_tag:source,confidence,owner_id:Number(owner)}});setOutput('');reload();}catch(e){setError(e);}finally{setBusy(false);}}
  if(access.loading)return <PageState kind="loading" />;
  if(access.error)return <PageState error={access.error} retry={access.retry} />;
  if(!projectId)return <PageState reason={t('planner.select_project')} />;
  if(loading)return <PageState kind="loading" />;
- if(error)return <PageState error={error} retry={()=>setReload(n=>n+1)} />;
+ if(error)return <PageState error={error} retry={()=>reload()} />;
  return <section className="section" data-testid="manual-norm-table"><h2>{t('norms.title')}</h2><p>{t('norms.unavailable_hint')}</p>
  {canWrite&&<form onSubmit={save} className="filter-bar">
   <label>{t('norms.trade')}<input required value={trade} maxLength={200} onChange={e=>setTrade(e.target.value)}/></label>

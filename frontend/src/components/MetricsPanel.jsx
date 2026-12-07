@@ -1,16 +1,18 @@
+import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
 import ExecutiveDashboard from './ExecutiveDashboard.jsx';
 import ProjectHistory from './ProjectHistory.jsx';
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import {request} from '../api/index.js';
 import {t,useLang} from '../i18n/index.js';
 import SourceBadge from './SourceBadge.jsx';
 import { formatApiDate, formatApiMetric, formatApiNumber } from '../utils/datetime.js';
 import DataState from './DataState.jsx';
 export function RemoteSection({title,path,children,...props}){
- const [open,setOpen]=useState(false),[data,setData]=useState(null),[offset,setOffset]=useState(0),[error,setError]=useState(null),[retry,setRetry]=useState(0);
- useEffect(()=>{let live=true;if(!open)return;setData(null);setError(null);request(`${path}${path.includes('?')?'&':'?'}offset=${offset}&limit=25`).then(r=>{if(live)setData(r);}).catch(e=>{if(live)setError(e);});return()=>{live=false;};},[open,path,offset,retry]);
+ const [open,setOpen]=useState(false),[offset,setOffset]=useKeyedState(path,0);
+ const resource=useAsyncResource(open?`${path}:${offset}`:null,signal=>request(`${path}${path.includes('?')?'&':'?'}offset=${offset}&limit=25`,{signal}));
+ const {data,error}=resource;
  return <details {...props} onToggle={e=>{if(e.target===e.currentTarget)setOpen(e.currentTarget.open);}}><summary>{title}</summary>{open&&<>
- {error?<DataState kind="error" reason={error.message} requestId={error.requestId} retry={()=>setRetry(n=>n+1)}/>:data?children(data):<DataState kind="loading"/>}
+ {error?<DataState kind="error" reason={error.message} requestId={error.requestId} retry={resource.reload}/>:data?children(data):<DataState kind="loading"/>}
  {data?.total>0&&<div><span>{t('metrics.records')}: {formatApiNumber(data.total)}</span> <button data-testid="metrics-previous" disabled={!offset} onClick={()=>setOffset(n=>Math.max(0,n-25))}>{t('history.previous')}</button> <button data-testid="metrics-next" disabled={offset+data.limit>=data.total} onClick={()=>setOffset(n=>n+25)}>{t('history.next')}</button></div>}
  </>}</details>;
 }
@@ -33,10 +35,10 @@ function Quality({quality}){
  return <><p>{t('metrics.dataset_scope')}: {t(`metrics.dataset.${quality.dataset_scope}`)}</p><p>{t('metrics.current_reconciliation')}: {t('metrics.unambiguous')} {quality.manpower_reconciliation.counts.unambiguous} · {t('metrics.ambiguous')} {quality.manpower_reconciliation.counts.ambiguous} · {t('metrics.unconvertible')} {quality.manpower_reconciliation.counts.unconvertible}</p><p>{t('metrics.phase0_demo')}: {quality.phase0_reference.counts.unambiguous} / {quality.phase0_reference.counts.ambiguous} / {quality.phase0_reference.counts.unconvertible} · {quality.phase0_reference.captured_at}</p><table><thead><tr><th>{t('metrics.activities')}</th><th>{t('metrics.missing')}</th></tr></thead><tbody>{quality.rows.map(r=><tr key={r.schedule_item_id}><td>{r.name}</td><td>{r.missing.map(k=>t(`metrics.missing.${k}`)).join(', ')}</td></tr>)}</tbody></table></>;
 }
 export default function MetricsPanel({projectId,project,onRefresh,reloadKey=0,children}){
- useLang();const [bundle,setBundle]=useState(null),[error,setError]=useState(''),[reload,setReload]=useState(0);
- useEffect(()=>{let live=true;setBundle(null);setError('');if(projectId)request(`/projects/${projectId}/metrics`).then(r=>{if(live)setBundle(r);}).catch(e=>{if(live)setError(e);});return()=>{live=false;};},[projectId,reload,reloadKey]);
+ useLang();const resource=useAsyncResource(projectId?`${projectId}:${reloadKey}`:null,signal=>request(`/projects/${projectId}/metrics`,{signal}));
+ const {data:bundle,error}=resource;
  if(!projectId)return null;
- if(error)return <DataState kind="error" reason={error.message} requestId={error.requestId} retry={()=>setReload(n=>n+1)}/>;
+ if(error)return <DataState kind="error" reason={error.message} requestId={error.requestId} retry={resource.reload}/>;
  if(!bundle)return <DataState kind="loading"/>;
  const path=section=>`/projects/${projectId}/metrics?section=${section}&fingerprint=${bundle.fingerprint}&since=${bundle.since}`;
  const scopes=(data,kind)=>data.rows.map(s=><RemoteSection key={s.scope[`${kind}_id`]} data-testid="metric-scope" title={s.name} path={path(kind)+`&${kind}_id=${s.scope[`${kind}_id`]}`}>{detail=><MetricRows metrics={detail.item.metrics}/>}</RemoteSection>);

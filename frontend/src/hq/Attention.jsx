@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { projects, attention, defaultProjectId } from '../api/index.js';
@@ -13,7 +14,6 @@ import { formatApiDate, formatApiDuration, formatApiNumber } from '../utils/date
 
 const GROUP_KEYS = ['schedule', 'shop', 'material', 'payment'];
 const PAGE_SIZE = 25;
-const PRIORITY_CLASS = { HIGH: 'health-CRITICAL', MED: 'health-WARNING', LOW: 'health-ON_TRACK' };
 const PRIORITY_KEY = { HIGH: 'att.sev_high', MED: 'att.sev_medium', LOW: 'att.sev_low' };
 
 export default function Attention() {
@@ -29,45 +29,29 @@ export default function Attention() {
     priority: searchParams.get('priority') || '',
     minLateDays: searchParams.get('min_late_days') || '',
   });
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [projectError, setProjectError] = useState(null);
   const [reloadTick, setReloadTick] = useState(0);
   // T26: breakdown severity toàn dự án cho 4 KPI (không lọc theo tab/filter —
   // tổng toàn bộ; chi tiết theo nhóm nằm ở tabs server totals bên dưới).
-  const [breakdown, setBreakdown] = useState(null);
 
   useEffect(() => {
     projects.list().then((list) => setProjectId((current) => current || defaultProjectId(list)))
-      .catch((e) => setError(e));
-  }, []);
+      .catch((e) => setProjectError(e));
+  }, [setProjectId]);
 
-  useEffect(() => {
-    if (!projectId) return undefined;
-    let live = true;
-    setLoading(true);
-    setError(null);
-    attention.get(projectId, {
+  const { data, loading, error: requestError } = useAsyncResource(projectId ? JSON.stringify([projectId, groupKey, offset, filters, reloadTick]) : null,
+    () => attention.get(projectId, {
       group: groupKey,
       limit: PAGE_SIZE,
       offset,
       search: filters.search || undefined,
       priority: filters.priority || undefined,
       min_late_days: filters.minLateDays || undefined,
-    }).then((body) => { if (live) setData(body); })
-      .catch((e) => { if (live) { setData(null); setError(e); } })
-      .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
-  }, [projectId, groupKey, offset, filters, reloadTick]);
+    }));
+  const error = projectError || requestError;
 
-  useEffect(() => {
-    if (!projectId) return undefined;
-    let live = true;
-    setBreakdown(null);
-    attention.get(projectId, { breakdown: 1 }).then((body) => { if (live) setBreakdown(body.breakdown || null); })
-      .catch(() => { if (live) setBreakdown(null); });
-    return () => { live = false; };
-  }, [projectId, reloadTick]);
+  const { data: breakdown } = useAsyncResource(projectId ? `${projectId}:${reloadTick}` : null,
+    () => attention.get(projectId, { breakdown: 1 }).then(body => body.breakdown || null));
 
   const updateRoute = (changes) => {
     const next = new URLSearchParams(searchParams);
@@ -82,7 +66,7 @@ export default function Attention() {
     updateRoute({ [key === 'minLateDays' ? 'min_late_days' : key]: value, offset: '' });
   };
   const groups = data?.groups || [];
-  const selected = useMemo(() => groups.find((group) => group.key === groupKey), [groups, groupKey]);
+  const selected = groups.find((group) => group.key === groupKey);
   const pageInfo = data?.page;
   const totalCount = groups.reduce((sum, group) => sum + Number(group.count || 0), 0);
   // T26: 4 KPI toàn dự án từ breakdown server (loading/error thì '…' — không 0).

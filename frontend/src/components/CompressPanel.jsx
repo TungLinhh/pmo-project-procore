@@ -1,3 +1,4 @@
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 // CompressPanel — schedule dependency links + CPM compression (v0.6.0).
 // Links/auto-chain: schedule write (PM+). Preview/apply/rollback: Enterprise
 // only ('schedule-compress' flag) — hidden below Enterprise, backend 403s anyway.
@@ -14,7 +15,8 @@ const gist = (s, n = 220) => {
   return t.length > n ? t.slice(0, n) + '…' : t;
 };
 
-export default function CompressPanel({ projectId, onApplied }) {
+export default function CompressPanel(props) {return <CompressPanelBody key={props.projectId} {...props}/>;}
+function CompressPanelBody({ projectId, onApplied }) {
   useLang(); // re-render table headers on VI/EN toggle
   const confirm = useConfirm();
   const [canCompress, setCanCompress] = useState(false);
@@ -28,7 +30,10 @@ export default function CompressPanel({ projectId, onApplied }) {
   const [newType, setNewType] = useState('FS');
   const [newLag, setNewLag] = useState(0);
   // Compression scenarios (P1: list + rollback existed server-side only).
-  const [scenarios, setScenarios] = useState([]);
+  const { data: scenarios, reload: refreshScenarios } = useAsyncResource(projectId?`${projectId}:${canCompress}`:null, async signal => {
+    const rows = await request(`/projects/${projectId}/schedule-scenarios`, { signal });
+    return Array.isArray(rows) ? rows : [];
+  }, []);
   const [target, setTarget] = useState('');
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -51,10 +56,6 @@ export default function CompressPanel({ projectId, onApplied }) {
   const [showAllItems, setShowAllItems] = useState(false);
 
   useEffect(() => {
-    setPreview(null);
-    setUnderstood(false);
-    setGaps([]);
-    setExcluded([]);
     if (!projectId) return;
     request('/me/entitlements')
       .then(j => setCanCompress(Array.isArray(j?.features) && j.features.includes('schedule-compress')))
@@ -73,16 +74,6 @@ export default function CompressPanel({ projectId, onApplied }) {
         setDeadline(ed); setDeadlineInput(ed); setReplan(null);
       }).catch(() => {});
   }, [projectId]);
-
-  async function refreshScenarios() {
-    if (!projectId) return;
-    try {
-      const d = await request(`/projects/${projectId}/schedule-scenarios`);
-      setScenarios(Array.isArray(d) ? d : []);
-    } catch { setScenarios([]); }
-  }
-
-  useEffect(() => { refreshScenarios(); }, [projectId, canCompress]);
 
   async function autoChain() {
     setBusy(true);

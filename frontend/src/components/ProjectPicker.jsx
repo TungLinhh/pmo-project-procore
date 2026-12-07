@@ -1,27 +1,23 @@
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useEffect, useRef, useState, useMemo, useId } from 'react';
 import { projects as api } from '../api/index.js';
 import { t, useLang } from '../i18n/index.js';
 
 export default function ProjectPicker({ value, onChange, placeholder, allowAll = false }) {
   useLang();
-  const [projects, setProjects] = useState([]);
+  const resource = useAsyncResource('project-picker', async signal => {
+    const list = await api.list({ signal });
+    return [...list].sort((a, b) => (a.code || '').localeCompare(b.code || ''));
+  }, []);
+  const projects = resource.data;
+  const loading = resource.loading;
+  const error = resource.error?.message || '';
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [retry, setRetry] = useState(0);
+
   const ref = useRef(null);
   const listId = useId();
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true); setError('');
-    api.list({ signal: controller.signal }).then(list => {
-      if (!controller.signal.aborted) setProjects([...list].sort((a, b) => (a.code || '').localeCompare(b.code || '')));
-    }).catch(e => { if (!controller.signal.aborted) setError(e.message); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [retry]);
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
     return projects.filter(p => !q || [p.code, p.name_vi, p.name_en].some(s => String(s || '').toLowerCase().includes(q)));
@@ -52,7 +48,7 @@ export default function ProjectPicker({ value, onChange, placeholder, allowAll =
       onChange={e => { setSearch(e.target.value); setOpen(true); setHighlight(0); }}
       onFocus={() => { setOpen(true); setSearch(''); }} onKeyDown={onKeyDown}
       onBlur={e => { if (!e.currentTarget.parentElement.contains(e.relatedTarget)) setOpen(false); }} disabled={loading} />
-    {error && <div className="picker-error" role="alert">{t('opsui.load_failed')} <button type="button" className="btn-text" onClick={() => setRetry(n => n + 1)}>{t('opsui.retry')}</button></div>}
+    {error && <div className="picker-error" role="alert">{t('opsui.load_failed')} <button type="button" className="btn-text" onClick={resource.reload}>{t('opsui.retry')}</button></div>}
     {open && <div className="project-picker-dropdown">
       <div id={listId} role="listbox" aria-label={t('g.project')}>
         {!error && !options.length && <div className="project-picker-empty">{t('pp.empty')}</div>}

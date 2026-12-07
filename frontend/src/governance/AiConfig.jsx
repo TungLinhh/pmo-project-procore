@@ -6,54 +6,46 @@ import { request } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { t, th, useLang } from '../i18n/index.js';
-const PROVIDERS = ['openai', 'anthropic', 'google', 'openrouter'];
-const DEFAULT_ENVS = { openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', google: 'GOOGLE_API_KEY', openrouter: 'OPENROUTER_API_KEY' };
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
+const PROVIDERS = ['openrouter'];
+const DEFAULT_ENVS = { openrouter: 'OPENROUTER_API_KEY' };
 
 export default function AiConfig() {
   useLang(); // re-render table headers on VI/EN toggle
-  const [configs, setConfigs] = useState([]);
-  const [credential,setCredential]=useState(null),[apiKey,setApiKey]=useState(''),[keyReason,setKeyReason]=useState(''),[keyBusy,setKeyBusy]=useState(false),[keyError,setKeyError]=useState('');
-  const [cap, setCap] = useState(20);
-  const [mock, setMock] = useState(false);
-  const [usage, setUsage] = useState({ rows: [], spent_usd: 0, cap_usd: 20 });
+  const [apiKey,setApiKey]=useState(''),[keyReason,setKeyReason]=useState(''),[keyBusy,setKeyBusy]=useState(false),[keyError,setKeyError]=useState('');
+  const [capDraft, setCap] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [freeOnly, setFreeOnly] = useState(true);
-  const [effectiveOrder, setEffectiveOrder] = useState([]);
-  const [legacyRoutes, setLegacyRoutes] = useState([]);
-  const [models, setModels] = useState([]);
-  const [catalogError, setCatalogError] = useState('');
-  const [indexRows, setIndexRows] = useState([]);
   const [form, setForm] = useState({ purpose: 'chat', provider: 'openrouter', model: '', priority: 0, enabled: true });
 
-  async function load() {
-    setLoading(true); setLoadError('');
-    try {
-      const [c, u, index, secret] = await Promise.all([request('/ai/config'), request('/ai/usage'), request('/ai/index-status'),request('/ai/credential')]);
-      setCredential(secret);
-      setConfigs(c.configs || []); setCap(c.monthly_cap_usd ?? 20); setMock(!!c.mock);
-      setFreeOnly(c.free_only !== false); setUsage(u); setIndexRows(index.rows || []);
-      // T42: thứ tự hiệu lực từ backend; tuyến cũ (nvidia seed) nằm riêng.
-      setEffectiveOrder(c.effective_order || c.preferred_free_models || []);
-      setLegacyRoutes(c.legacy_routes || []);
-    } catch (e) { setLoadError(e.message); }
-    finally { setLoading(false); }
-  }
-  useEffect(() => { load(); }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    setCatalogError(''); setModels([]);
-    request(`/ai/models?purpose=${form.purpose}`, { signal: controller.signal })
-      .then(r => { if (!controller.signal.aborted) setModels(r.models || []); })
-      .catch(e => { if (!controller.signal.aborted) setCatalogError(e.message); });
-    return () => controller.abort();
-  }, [form.purpose]);
+  const resource = useAsyncResource('ai-config', async signal => {
+    const [config, usage, index, credential] = await Promise.all([
+      request('/ai/config', { signal }), request('/ai/usage', { signal }),
+      request('/ai/index-status', { signal }), request('/ai/credential', { signal }),
+    ]);
+    return { config, usage, indexRows: index.rows || [], credential };
+  });
+  const { data, loading, reload: load, setData } = resource;
+  const loadError = resource.error?.message || '';
+  const configs = data?.config.configs || [];
+  const credential = data?.credential;
+  const cap = capDraft ?? data?.config.monthly_cap_usd ?? 20;
+  const mock = !!data?.config.mock;
+  const usage = data?.usage || { rows: [], spent_usd: 0, cap_usd: 20 };
+  const freeOnly = data?.config.free_only !== false;
+  const effectiveOrder = data?.config.effective_order || [];
+  const legacyRoutes = data?.config.legacy_routes || [];
+  const indexRows = data?.indexRows || [];
+  const setCredential = value => setData(previous => ({ ...previous, credential: value }));
+  const catalog = useAsyncResource(form.purpose, signal => request(`/ai/models?purpose=${form.purpose}`, { signal }));
+  const models = catalog.data?.models || [];
+  const catalogError = catalog.error?.message || '';
   useEffect(() => {
     if (!busy) return undefined;
-    const timer = setInterval(() => request('/ai/index-status').then(r => setIndexRows(r.rows || [])).catch(() => {}), 3000);
-    return () => clearInterval(timer);
-  }, [busy]);
+    const controller = new AbortController();
+    const timer = setInterval(() => request('/ai/index-status', { signal: controller.signal })
+      .then(r => { if (!controller.signal.aborted) setData(previous => ({ ...previous, indexRows: r.rows || [] })); }).catch(() => {}), 3000);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [busy, setData]);
   async function backfill() {
     setBusy(true);
     try { await request('/ai/backfill', { method: 'POST' }); await load(); }
