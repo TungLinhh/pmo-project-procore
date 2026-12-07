@@ -290,12 +290,58 @@ Với `fn` async, `PASS` in ra ngay còn khẳng định chạy dở dang và b�
 `erp-roundtrip`, `nested-departments`, `password-rotation`, `schedule-compress`, `schedule-links`,
 `upload-tenant-scope`, `remediation-T59`.
 
-Cách sửa chung: mỗi bài tự dựng dữ liệu cần dùng. `tests/tools/fixture-data.mjs` hiện có
-`seedTestProject` (một tenant, `TEST-PROJECT`) và `seedTestAccounts` (persona `@hbg.com`). **Chưa có hàm tạo
-tenant thứ hai** — 4 bài thật sự cần cross-tenant (`cross-tenant-guard`, `upload-tenant-scope`, `password-rotation`,
-`ai-assistant`) phải chờ một helper mới hoặc tự dựng tenant trong bài.
+Cách sửa chung: mỗi bài tự dựng dữ liệu cần dùng. `tests/tools/fixture-data.mjs` có
+`seedTestProject` (một tenant, `TEST-PROJECT`), `seedTestAccounts` (persona `@hbg.com`) và từ
+`25ceecc` có `seedSecondTenant` (tenant `PILOT` plan `small` + `admin@pilot.test` + `PILOT-001`
++ zone + phòng ban + membership, idempotent). Bốn bài thật sự cần cross-tenant
+(`cross-tenant-guard`, `upload-tenant-scope`, `password-rotation`, `ai-assistant`) đã chuyển sang
+dùng helper này ở Lô 3a; chín bài còn lại chưa làm.
 
-Điều kiện đăng nhập: mọi bài dùng `admin123`; persona hbg có sẵn, `admin@pilot.test` **không có**.
+Điều kiện đăng nhập: mọi bài dùng `admin123`; persona hbg có sẵn, `admin@pilot.test` do
+`seedSecondTenant` tạo.
+
+#### Lô 3a — 4 bài cần tenant thứ hai (✅ XONG 2026-12-07)
+
+Mỗi bài gọi `seedSecondTenant` **trước** chỗ đăng nhập pilot và tự dọn tenant `PILOT` (zone,
+project, phòng ban, user, membership) ở `finally`. Bài nào spawn server riêng thì đổi
+`stdio:'ignore'` sang `['ignore','pipe','pipe']`, gom stderr và in stderr thật khi
+`waitForServer` thất bại.
+
+| Bài | Nguyên nhân gốc (đã xác nhận) | Thay đổi | Kết quả |
+|---|---|---|---|
+| `cross-tenant-guard.mjs` | Scratch DB chỉ có tenant `hbg`; không có `PILOT`/`admin@pilot.test`/`PILOT-001` ⇒ login pilot `undefined`, rồi `pilot.id` ném `TypeError`. | Gọi `seedTestAccounts` + `seedTestProject` + `seedSecondTenant` trước login; dọn tenant PILOT ở `finally`; stderr của server được in khi chờ hỏng. Không đổi khẳng định nào. | **ALL PASS** (28 PASS) |
+| `upload-tenant-scope.mjs` | Không có tenant thứ hai (`tenant=0`), nên không dựng được upload STAGED của tenant kia để thử rò. | `seedSecondTenant` qua `pg.Pool` trên `DATABASE_URL` trước login; giữ nguyên phần `psql`; khôi phục plan rồi dọn tenant và đóng pool. | **ALL PASS** (15 PASS) |
+| `password-rotation.mjs` | `admin@pilot.test` không tồn tại ⇒ `pilotAdmin` `undefined` ⇒ `TypeError` ở khẳng định reset chéo tenant. | `seedSecondTenant` trước phần cross-tenant; dọn tenant ở `finally`; server stdio pipe + stderr. | **ALL PASS** (17 PASS) |
+| `ai-assistant.mjs` | Cùng nguyên nhân login pilot. Trên scratch DB sạch còn thêm: không có dòng `material_submittals` nào nên `collectCorpus` không có ngữ cảnh MSB/SLA để khẳng định. | `seedSecondTenant` trước login; chèn một MSB `MSB-B16-CORPUS` có hạn SLA vào dự án HBG (xoá chung danh sách `created.submittals`); dọn tenant; server stdio pipe + stderr. | **ALL PASS** (30 PASS) |
+
+**Bằng chứng đỏ** (sửa tạm rồi chạy lại, `cp` khôi phục từ `/tmp/opencode/b16-loa3a`, không `git checkout`):
+
+1. `cross-tenant-guard` — bỏ `seedSecondTenant`:
+   `FAIL — both tenant admins login` · `FAIL — HBG project #1 vs PILOT project #undefined` ·
+   `FAIL — pilot → HBG schedule = 404 (got 401)` · `TypeError: Cannot read properties of undefined (reading 'id')`
+2. `upload-tenant-scope` — bỏ `seedSecondTenant`:
+   `FAIL — có tenant thứ hai để thử rò (tenant=0)` ·
+   `FAIL — tạm nâng tenant 0 lên enterprise để so được quyền (đang là "", gốc "")`
+3. `password-rotation` — đổi target reset chéo tenant từ `pilotAdmin.id` sang `uid` (cùng tenant):
+   `FAIL — cross-tenant reset → 404 (got 200)` · `1 FAILURE(S)`
+4. `ai-assistant` — đổi `project_id` của `ask404` từ `pilot.id` sang `hbg.id`:
+   `FAIL — cross-tenant ask → 404 (got 200)` · `1 FAILURE(S)`
+
+**Khẳng định bị bỏ:** không. Không dùng `ok(true…)`, không SKIP, không đổi `=== 404` thành `!== 200`.
+
+**Phát hiện khi sửa lô 3a:** không có lỗi sản phẩm. Bốn bài xanh với khẳng định giữ nguyên; không thấy
+500, không thấy rò dữ liệu cross-tenant, không thấy plan gate hở.
+
+Một điểm **không phải lỗi nhưng là nợ migration**: `lib/ai/retrieval.js:102` (`collectCorpus`) vẫn
+`SELECT … FROM material_submittals` — bảng legacy đã nghỉ hưu ở route nhưng còn là nguồn của ngữ cảnh AI.
+Vì vậy bài `ai-assistant` phải seed một dòng `material_submittals` để khẳng định "material submittal
+context includes SLA/MSB fields" (không có dòng nào thì khẳng định không thể xanh vì lý do đúng). Khi
+chuyển corpus sang `submittals` v2 phải sửa cả bài này — ghi ở backlog, chưa làm trong lô này.
+
+**Ba lệnh kiểm (đo 2026-12-07):** `node scripts/check-test-targets.mjs` → `OK files=471 no violations` ·
+`node scripts/check-docs-status.mjs` → `PASS — 79 file đã quét` ·
+`node scripts/with-test-db.mjs --task T74 -- node scripts/run-ci-suites.mjs` → `✅ 14/14 suite CI PASS`.
+
 
 **Nghiệm thu:** 13 file `ALL PASS`; mỗi bài dọn sạch (đếm toàn cục = 0).
 

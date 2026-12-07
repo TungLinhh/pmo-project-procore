@@ -6,20 +6,58 @@ import '../tools/require-test-target.mjs';
 // - RLS direct: SET app.current_tenant filters at the DB layer (defense in depth).
 // - Pooled connections never leak a tenant (RESET on release).
 // - Explicit members API: add/remove works; cross-tenant add 404s.
-// Requires: dev DB migrated (0005-0007) + PILOT tenant provisioned
-//   (node backend/scripts/provision-tenant.mjs --code PILOT --plan small ...).
+// Tự dựng dữ liệu: `seedTestProject` (dự án HBG) + `seedSecondTenant` (PILOT
+// plan small, admin@pilot.test, PILOT-001) rồi dọn tenant PILOT ở finally.
 // Run: node tests/e2e/cross-tenant-guard.mjs
 import { waitForServer } from './lib.mjs';
 import { spawn } from 'node:child_process';
+import pg from 'pg';
+import { seedSecondTenant, seedTestAccounts, seedTestProject } from '../tools/fixture-data.mjs';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 const BASE = 'http://localhost:3109';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3109' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const pool = new pg.Pool({ connectionString: DB });
+
+// Dọn mọi thứ seedSecondTenant tạo cho tenant PILOT (không đụng fixture HBG).
+async function cleanupSecondTenant() {
+  const t = (await pool.query("SELECT id FROM tenants WHERE code = 'PILOT'")).rows[0];
+  if (!t) return;
+  const projects = (await pool.query('SELECT id FROM projects WHERE tenant_id = $1', [t.id])).rows.map((r) => r.id);
+  if (projects.length) {
+    // zones KHÔNG cascade từ projects.
+    await pool.query('DELETE FROM zones WHERE project_id = ANY($1::int[])', [projects]);
+    await pool.query('DELETE FROM project_members WHERE project_id = ANY($1::int[])', [projects]);
+  }
+  await pool.query('DELETE FROM project_members WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)', [t.id]);
+  await pool.query('DELETE FROM audit_log WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM users WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM projects WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM departments WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM tenants WHERE id = $1', [t.id]);
+}
+
+let srvErr = '';
+const srv = spawn('node', ['backend/src/index.js'], {
+  env: { ...process.env, DATABASE_URL: DB, PORT: '3109' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+srv.stdout.on('data', () => {});
+srv.stderr.on('data', (d) => { srvErr += d; });
 
 try {
+  try {
+    await waitForServer(BASE);
+  } catch (e) {
+    console.error(`server stderr:\n${srvErr.slice(-2000)}`);
+    throw e;
+  }
+
+  await seedTestAccounts(pool);
+  await seedTestProject(pool);
+  await seedSecondTenant(pool);
+
   const loginAs = async (email) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }) }).then(r => r.json()).then(j => j.token);
   const hbgT = await loginAs('admin@hbg.com');
   const pilotT = await loginAs('admin@pilot.test');
@@ -72,8 +110,8 @@ try {
   ok(g5.s === 200, `enterprise → portfolio-kpi = 200 (got ${g5.s})`);
 
   // 5. RLS at the DB layer (raw client, bypasses app checks)
-  const pool = getPool();
-  const c = await pool.connect();
+  const rawPool = getPool();
+  const c = await rawPool.connect();
   try {
     const all = await c.query('SELECT count(*)::int AS n FROM projects').then(r => r.rows[0].n);
     await c.query(`SET app.current_tenant = '${pilot.tenant_id}'`);
@@ -113,6 +151,8 @@ try {
   const m4 = await get(pilotT, `/api/projects/${pilot.id}/members`);
   ok(m4.s === 200 && m4.j.some((m) => m.id === pilotAdmin.id), 'members list contains pilot admin');
 } finally {
+  await cleanupSecondTenant().catch((e) => console.error(`cleanup PILOT thất bại: ${e.message}`));
+  await pool.end().catch(() => {});
   srv.kill('SIGTERM');
   await new Promise(r => setTimeout(r, 1000));
 }

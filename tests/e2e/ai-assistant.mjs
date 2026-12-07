@@ -6,6 +6,8 @@ import '../tools/require-test-target.mjs';
 // Run: node tests/e2e/ai-assistant.mjs (spawns its own server, needs dev DB)
 import { waitForServer } from './lib.mjs';
 import { spawn } from 'node:child_process';
+import pg from 'pg';
+import { seedSecondTenant } from '../tools/fixture-data.mjs';
 import { CHAT_MODEL, EMBED_MODEL } from '../../backend/src/lib/ai/model-preference.js';
 
 // The SLA watcher is imported INTO this process (not the spawned server), so
@@ -18,8 +20,43 @@ const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.
 const PORT = Number(process.env.AI_ASSISTANT_PORT || 3114);
 const BASE = process.env.BASE_URL || `http://127.0.0.1:${PORT}`;
 const external = process.env.AI_ASSISTANT_NO_SPAWN === '1';
-const srv = external ? null : spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT), AI_MOCK: '1' }, stdio: 'ignore' });
-if (srv) await waitForServer(BASE);
+const pool = new pg.Pool({ connectionString: DB });
+
+// Dọn mọi thứ seedSecondTenant tạo cho tenant PILOT.
+async function cleanupSecondTenant() {
+  const t = (await pool.query("SELECT id FROM tenants WHERE code = 'PILOT'")).rows[0];
+  if (!t) return;
+  const projects = (await pool.query('SELECT id FROM projects WHERE tenant_id = $1', [t.id])).rows.map((r) => r.id);
+  if (projects.length) {
+    // zones KHÔNG cascade từ projects.
+    await pool.query('DELETE FROM zones WHERE project_id = ANY($1::int[])', [projects]);
+    await pool.query('DELETE FROM project_members WHERE project_id = ANY($1::int[])', [projects]);
+  }
+  await pool.query('DELETE FROM project_members WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)', [t.id]);
+  await pool.query('DELETE FROM audit_log WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM users WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM projects WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM departments WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM tenants WHERE id = $1', [t.id]);
+}
+
+let srvErr = '';
+const srv = external ? null : spawn('node', ['backend/src/index.js'], {
+  env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT), AI_MOCK: '1' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+if (srv) {
+  srv.stdout.on('data', () => {});
+  srv.stderr.on('data', (d) => { srvErr += d; });
+  try {
+    await waitForServer(BASE);
+  } catch (e) {
+    console.error(`server stderr:\n${srvErr.slice(-2000)}`);
+    srv.kill('SIGTERM');
+    await pool.end().catch(() => {});
+    throw e;
+  }
+}
 
 const created = { issues: [], submittals: [], drafts: [], embeddings: [] };
 let originalConfigs = [];
@@ -30,6 +67,7 @@ let originalEmbeddings = [];
 let baselineEmbeddings = new Set();
 let hbgTenant = null;
 try {
+  await seedSecondTenant(pool);
   const loginAs = async (email) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }) }).then(r => r.json()).then(j => j.token);
   const adminT = await loginAs('admin@hbg.com');
   const pilotT = await loginAs('admin@pilot.test');
@@ -89,6 +127,13 @@ try {
   // 2. Seed 2 distinctive HBG issues + 1 pilot decoy embedding (direct SQL).
   const hbg = await db.prepare(`SELECT id, tenant_id FROM projects WHERE code = 'TEST-PROJECT'`).getAsync();
   const pilot = await db.prepare(`SELECT id, tenant_id FROM projects WHERE code = 'PILOT-001'`).getAsync();
+  // Một MSB có mã MSB + hạn SLA để collectCorpus có ngữ cảnh material_submittal
+  // thật. Trước đây dòng này đến từ DB dev dùng chung; scratch DB sạch thì không có.
+  const corpusMsb = await db.prepare(
+    `INSERT INTO material_submittals (project_id, submittal_code, status, sla_days, sla_deadline, supervisor_approval_days, supervisor_deadline)
+     VALUES (?, 'MSB-B16-CORPUS', 'SUBMITTED', 7, CURRENT_DATE - 1, 3, CURRENT_DATE) RETURNING id`
+  ).runAsync(hbg.id);
+  created.submittals.push(Number(corpusMsb.lastInsertRowid));
   for (const [title, body] of [['ZXYQVT Alpha boiler', 'ZXYQVT Alpha áp suất van xả cần kiểm tra'], ['ZXYQVT Bravo pump', 'ZXYQVT Bravo máy bơm rung bất thường']]) {
     const r = await db.prepare(
       `INSERT INTO issues (tenant_id, project_id, title, body, severity, status) VALUES (?, ?, ?, ?, 'MEDIUM', 'OPEN') RETURNING id`
@@ -215,8 +260,13 @@ try {
     }
   }
   if (srv) {
+    await cleanupSecondTenant().catch((e) => console.error(`cleanup PILOT thất bại: ${e.message}`));
+    await pool.end().catch(() => {});
     srv.kill('SIGTERM');
     await new Promise(r => setTimeout(r, 1000));
+  } else {
+    await cleanupSecondTenant().catch((e) => console.error(`cleanup PILOT thất bại: ${e.message}`));
+    await pool.end().catch(() => {});
   }
 }
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');

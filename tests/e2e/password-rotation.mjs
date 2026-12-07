@@ -1,21 +1,58 @@
 import '../tools/require-test-target.mjs';
 // Password rotation e2e (Wave 2 A2): self-change, wrong-old 401, weak 400,
-// admin reset → gate → change → login works, version bump kills old token.
+// admin reset → gate → change → login works, version bump kills old token,
+// cross-tenant reset 404s (tenant thứ hai do seedSecondTenant dựng).
 // Scratch HBG user, fully cleaned in finally.
 // Run: node tests/e2e/password-rotation.mjs (spawns its own server, needs dev DB)
 import { waitForServer } from './lib.mjs';
 import { spawn } from 'node:child_process';
+import pg from 'pg';
+import { seedSecondTenant } from '../tools/fixture-data.mjs';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 const BASE = 'http://localhost:3115';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3115' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const pool = new pg.Pool({ connectionString: DB });
+
+// Dọn mọi thứ seedSecondTenant tạo cho tenant PILOT.
+async function cleanupSecondTenant() {
+  const t = (await pool.query("SELECT id FROM tenants WHERE code = 'PILOT'")).rows[0];
+  if (!t) return;
+  const projects = (await pool.query('SELECT id FROM projects WHERE tenant_id = $1', [t.id])).rows.map((r) => r.id);
+  if (projects.length) {
+    // zones KHÔNG cascade từ projects.
+    await pool.query('DELETE FROM zones WHERE project_id = ANY($1::int[])', [projects]);
+    await pool.query('DELETE FROM project_members WHERE project_id = ANY($1::int[])', [projects]);
+  }
+  await pool.query('DELETE FROM project_members WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)', [t.id]);
+  await pool.query('DELETE FROM audit_log WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM users WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM projects WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM departments WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM tenants WHERE id = $1', [t.id]);
+}
+
+let srvErr = '';
+const srv = spawn('node', ['backend/src/index.js'], {
+  env: { ...process.env, DATABASE_URL: DB, PORT: '3115' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+srv.stdout.on('data', () => {});
+srv.stderr.on('data', (d) => { srvErr += d; });
+try {
+  await waitForServer(BASE);
+} catch (e) {
+  console.error(`server stderr:\n${srvErr.slice(-2000)}`);
+  srv.kill('SIGTERM');
+  await pool.end().catch(() => {});
+  throw e;
+}
 
 const EMAIL = `pwtest-${Date.now()}@hbg.com`;
 let uid = null;
 try {
+  await seedSecondTenant(pool);
   const login = (email, pw) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pw }) }).then(async r => ({ s: r.status, j: await r.json().catch(() => null) }));
   const adminT = await login('admin@hbg.com', 'admin123').then((r) => r.j.token);
   ok(!!adminT, 'admin login');
@@ -79,6 +116,8 @@ try {
     await db.prepare('DELETE FROM audit_log WHERE user_id = ?').runAsync(uid).catch(() => {});
     await db.prepare('DELETE FROM users WHERE id = ?').runAsync(uid).catch(() => {});
   }
+  await cleanupSecondTenant().catch((e) => console.error(`cleanup PILOT thất bại: ${e.message}`));
+  await pool.end().catch(() => {});
   srv.kill('SIGTERM');
   await new Promise(r => setTimeout(r, 1000));
 }
