@@ -1,5 +1,8 @@
 import '../tools/require-test-target.mjs';
-// P0-07: shop transition contract (to_status/comment) + no double-JSON-stringify.
+// P0-07: submittal v2 transition contract (to_status) + no double-JSON-stringify.
+// B16: bài gốc gọi `/api/shop-drawings` (đã nghỉ hưu, 410). Bất biến giữ nguyên:
+// bản vẽ shop thuộc dự án + zone, trình duyệt được, duyệt được, thân request là
+// JSON đúng một lần, và frontend gửi đúng khoá `to_status`.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p0-07-shop-contract.mjs
 import { legacyFixture } from './support/legacy-fixture.mjs';
 import { readFileSync } from 'node:fs';
@@ -16,27 +19,37 @@ try {
   const { token } = await login.json();
   const H = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
   const post = (p, b) => fetch(BASE + p, { method: 'POST', headers: H, body: JSON.stringify(b) }).then(async r => ({ s: r.status, j: await r.json() }));
+  const get = (p) => fetch(BASE + p, { headers: H }).then(async r => ({ s: r.status, j: await r.json() }));
 
   // zones for project 1
   const zones = await fetch(BASE + `/api/projects/${projectId}/zones`, { headers: H }).then(r => r.json());
   ok(zones.some(zone => zone.id === zoneId), 'zone belongs to the owned project');
   ok(zoneId, `zone available (id=${zoneId})`);
 
-  // full approval chain with NEW contract
+  // ── Tạo → trình → duyệt trên submittals v2 ────────────────────────────────
   const code = `P0-07-${Date.now()}`;
-  const created = await post('/api/shop-drawings', { project_id: projectId, zone_id: zoneId, drawing_code: code });
-  ok(created.s === 200 && created.j.status === 'DRAFT', `create → DRAFT (got ${created.s}/${created.j.status})`);
+  const created = await post(`/api/projects/${projectId}/submittals`, { code, type: 'SHOP_DRAWING', zone_id: zoneId });
+  ok(created.s === 201 && created.j.status === 'DRAFT' && created.j.current_revision_no === 0, `create → DRAFT/rev0 (got ${created.s}/${created.j.status}/${created.j.current_revision_no})`);
   const id = created.j.id;
-  const sub = await post(`/api/shop-drawings/${id}/transition`, { to_status: 'SUBMITTED', comment: 'gui duyet' });
-  ok(sub.s === 200 && sub.j.status === 'SUBMITTED', `transition to SUBMITTED (got ${sub.s}/${sub.j.status})`);
-  const app = await post(`/api/shop-drawings/${id}/transition`, { to_status: 'APPROVED', comment: 'ok' });
-  ok(app.s === 200 && app.j.status === 'APPROVED', `transition to APPROVED (got ${app.s}/${app.j.status})`);
 
-  // legacy alias payload still accepted (backward compat)
-  const code2 = `P0-07B-${Date.now()}`;
-  const c2 = await post('/api/shop-drawings', { project_id: projectId, zone_id: zoneId, drawing_code: code2 });
-  const legacy = await post(`/api/shop-drawings/${c2.j.id}/transition`, { new_status: 'SUBMITTED', reason: 'old client' });
-  ok(legacy.s === 200 && legacy.j.status === 'SUBMITTED', `legacy {new_status,reason} accepted (got ${legacy.s})`);
+  // B16: v2 chỉ nhận `to_status`. Hợp đồng legacy {new_status, reason} không còn
+  // nghĩa ⇒ kiểm nó bị TỪ CHỐI thay vì xoá trắng khẳng định.
+  const legacy = await post(`/api/submittals/${id}/transition`, { new_status: 'SUBMITTED', reason: 'old client' });
+  ok(legacy.s === 422 && legacy.j.code === 'INVALID_TRANSITION', `legacy {new_status,reason} rejected (got ${legacy.s}/${legacy.j.code})`);
+
+  // Trình duyệt phải có revision ≥ 1 (submittals.js:209-211).
+  const noRev = await post(`/api/submittals/${id}/transition`, { to_status: 'SUBMITTED' });
+  ok(noRev.s === 422 && noRev.j.code === 'REVISION_REQUIRED', `submit without revision → 422 REVISION_REQUIRED (got ${noRev.s}/${noRev.j.code})`);
+
+  // B16: bước "transition → SUBMITTED" tách rời không còn tồn tại: tạo revision
+  // đặt status = SUBMITTED trong cùng transaction (submittals.js:288-294).
+  const rev = await post(`/api/submittals/${id}/revisions`, {});
+  ok(rev.s === 201 && rev.j.revision_no === 1, `revision 1 created (got ${rev.s}/rev ${rev.j.revision_no})`);
+  const submitted = await get(`/api/submittals/${id}`);
+  ok(submitted.j.status === 'SUBMITTED' && submitted.j.current_revision_no === 1, `revision → SUBMITTED (got ${submitted.j.status}/rev ${submitted.j.current_revision_no})`);
+
+  const app = await post(`/api/submittals/${id}/transition`, { to_status: 'APPROVED' });
+  ok(app.s === 200 && app.j.status === 'APPROVED', `transition to APPROVED (got ${app.s}/${app.j.status})`);
 
   // daily.create fields survive (no double-stringify): weather_am must round-trip.
   // Use a throwaway project so the (project_id, report_date) unique key never collides on reruns.
@@ -52,7 +65,8 @@ try {
 
   // frontend source no longer pre-stringifies (static guard)
   const api = readFileSync('frontend/src/api/index.js', 'utf8');
-  ok(api.includes('to_status: newStatus'), 'shopApi.transition sends to_status');
+  // B16: `shopApi` đã nghỉ hưu; hàm hiện tại là `submittals.transition`.
+  ok(api.includes('to_status: toStatus') && api.includes('/submittals/${id}/transition'), 'submittals.transition sends to_status');
   ok(!api.includes('JSON.stringify(data)') && !api.includes('JSON.stringify({ reason })'), 'no pre-stringified bodies');
 
 } finally {

@@ -188,8 +188,23 @@ khôi phục và chạy lại thấy PASS. Không dùng `git checkout`.
 `p4-docker-verify.mjs` **không** gọi lệnh `docker`: nó dựng server scratch cục bộ rồi kiểm API/DB/frontend
 dist/HEALTHCHECK, nên không thuộc diện `BLOCKED` vì thiếu Docker trên máy.
 
-Bảy file còn lại của Lô 2 (ghi `p0-07-shop-contract`, `p3-01-reject-flow`, `p3-transitions`,
-`approval-chains`, `remediation-T10`, `field-site-actions`, `work-items-materials`) chưa làm trong lượt này.
+#### Lô 2b-A — 3 file ghi/đọc luồng nghiệp vụ trên v2 (✅ XONG 2026-12-07)
+
+Chạy riêng bằng `node scripts/with-test-db.mjs --task T82 -- node tests/e2e/<tên>.mjs`. Bằng chứng đỏ lấy
+bằng cách sửa tạm chính file bài (bản sao ở `/tmp`), chạy lại thấy FAIL, `cp` khôi phục rồi chạy lại thấy PASS.
+Không `git checkout`. Không sửa code sản phẩm.
+
+| Bài | Bất biến giữ được (đích v2) | Kết quả (đo 2026-12-07) | Bằng chứng đỏ (dòng FAIL khi cố ý làm hỏng) | Khẳng định bỏ (lý do + bài v2 phủ) |
+|---|---|---|---|---|
+| `p0-07-shop-contract.mjs` | Submittal `SHOP_DRAWING` tạo trong dự án + đúng zone; trình duyệt thiếu revision bị chặn `422 REVISION_REQUIRED`; tạo revision đặt `SUBMITTED`; `transition APPROVED` chạy; hợp đồng legacy `{new_status,reason}` bị từ chối `422 INVALID_TRANSITION`; daily-report `weather_am`/manpower round-trip JSON một lần; frontend `submittals.transition` gửi `to_status`, không pre-stringify. | **ALL PASS** | Đổi tạm `to_status: 'APPROVED'` → `'IFC'` ⇒ `FAIL — transition to APPROVED (got 422/undefined)` + `1 FAILURE(S)` | "transition → SUBMITTED" thành công: bỏ vì `POST /api/submittals/:id/revisions` tự đặt `status='SUBMITTED'` (`backend/src/routes/submittals.js:288-294`) nên không còn bước transition riêng; phần bảo vệ còn lại là khẳng định âm `REVISION_REQUIRED`. "legacy `{new_status,reason}` accepted": bỏ vì v2 chỉ nhận `to_status`; đổi thành khẳng định âm (gửi sai hợp đồng phải bị từ chối). `shopApi.transition` → `submittals.transition` (`frontend/src/api/index.js:412`). Phủ bởi `submittals.mjs`. |
+| `p3-01-reject-flow.mjs` | Cả hai loại (`SHOP_DRAWING` và `MATERIAL`) đi qua cùng luồng từ chối v2: review cấp 1 `REJECTED` ⇒ `submittal.status = REJECTED`; lý do lưu và đọc lại từ `submittal_reviews.comment` (API chi tiết + SQL); audit ghi `Review cấp 1: REJECTED`; transport JSON serialize một lần, FormData giữ nguyên. | **PASS** | Đổi tạm review nửa shop từ `REJECTED` sang `APPROVED` ⇒ `AssertionError [ERR_ASSERTION] … actual: 'APPROVED', expected: 'REJECTED'` | `rejected_reason` (bảng `shop_drawings`) và `rejection_reason` (`material-submittals`): bỏ vì `submittals` v2 **không có** cột đó — lý do nằm ở `submittal_reviews.comment`. Phủ bởi `submittals.mjs`. |
+| `field-site-actions.mjs` | Site tạo `progress_entries` DRAFT đúng dự án; ghi sai (`qty=0`, ngày không ISO) bị `422`; submit → `SUBMITTED`; PATCH sau submit bị `409 ENTRY_LOCKED`; site không verify được (`403`); PM verify → `VERIFIED`; `progress-summary` đúng dự án và phản ánh `verified_qty` (pct=50); daily-report manpower + photo; material-request v2 tạo được kèm 1 dòng, đúng dự án. | **ALL PASS** | Đổi tạm nguồn verify từ `pmToken` sang `siteToken` ⇒ `FAIL — PM verifies (got 403/undefined)`, `FAIL — verified qty reflects in progress (pct=0 verified=0)`, `FAIL — VERIFIED entry is listed for the project` + `3 FAILURE(S)` | `status === 'IN_PROGRESS'` của schedule item: bỏ vì v2 **không** suy trạng thái hạng mục từ một lần nhập khối lượng; trạng thái activity là dữ liệu riêng (`PATCH /api/activities/:id`) và tiến độ chỉ đến từ dòng `VERIFIED`. PATCH schedule → `progress-entries` phủ bởi `progress.mjs`; `/api/materials` → `/procurement/material-requests` phủ bởi `procurement.mjs`. |
+
+**Ba lệnh kiểm (đo 2026-12-07):** `node scripts/check-test-targets.mjs` → `OK files=473 no violations` ·
+`node scripts/check-docs-status.mjs` → `PASS — 79 file đã quét` · `node scripts/with-test-db.mjs --task T81 -- node scripts/run-ci-suites.mjs` → 14/14 suite CI.
+
+Bốn file còn lại của Lô 2 (`p3-transitions`, `approval-chains`, `remediation-T10`,
+`work-items-materials`) chưa làm trong lượt này.
 
 ### Lô 3 — `PILOT-DATA` (13 file)
 
