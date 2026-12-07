@@ -39,7 +39,7 @@ i18n đã đóng (xem mục 2b): 0 chuỗi cứng, 0 nhãn Anh, parity VI/EN đ�
 
 | Hạng mục | Số đo hiện tại | Cách đo |
 |---|---|---|
-| Migration | 84 file, 71 mục có rank | `ls backend/drizzle` + `db/migrate.js` |
+| Migration | 85 file, 72 mục có rank | `ls backend/drizzle` + `db/migrate.js` |
 | Bảng / FK / index | 307 FK, 347 index, 105 sequence | `tests/e2e/schema.mjs` (41/41) |
 | Endpoint API | 212 (155 động) | `node scripts/check-api-contracts.mjs` |
 | Test e2e | 316 file `.mjs`, 314 bài | `ls tests/e2e/*.mjs` |
@@ -107,8 +107,12 @@ Hệ quả: công trường không có đường nhập tay đầy đủ; sản 
 - 15 file dùng `admin@pilot.test` hoặc `PILOT`; 12 file giả định `project=1`.
 - `demo-walkthrough.mjs` nay skip khi thiếu workbook, nhưng các bài `demo-dashboard.mjs`,
   `demo-pages.mjs`, `demo-navigation.mjs` vẫn giả định dữ liệu mẫu.
-- `run-all-e2e.mjs` chưa được chạy toàn bộ trong đợt này; không có bằng chứng 299 bài
-  cùng xanh.
+- **Đã chạy toàn bộ (2026-12-07, HEAD sau B1/B2):** `run-all-e2e.mjs` trên scratch DB sạch
+  trả **273 PASS · 51 FAIL · 0 BLOCKED · 6 bỏ qua/helper**; 38 file đỏ. Ba nhóm nguyên nhân
+  đo được: gọi endpoint đã nghỉ hưu (410 `GONE`), đọc file UI đã xoá (`ShopList.jsx`,
+  `Materials.jsx`, `DailyProgress.jsx`), đòi `PILOT-001`/dữ liệu BTE không còn trong repo.
+  Hai bài đỏ do B1 (`qa-inspections`, `quality-ui`) đã sửa; việc dọn 38 file là **B16** trong
+  `docs/BACKLOG_PRODUCT_VI.md`. Không có bằng chứng nào cho "299 bài cùng xanh".
 
 #### P1-4. S-curve và health vẫn dùng proxy
 

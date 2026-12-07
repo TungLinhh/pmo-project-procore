@@ -29,7 +29,7 @@ Mỗi mục in giá trị đo thật, không in chuỗi cứng.
 | Mã | Nghĩa |
 |---|---|
 | `PASS` | Có bằng chứng đo được cho mục này. |
-| `FAIL` | Đo được là hỏng — ví dụ `/api/ready` trả 503 vì còn 9 migration pending. Đây là **chặn thật**, không phải thiếu môi trường. |
+| `FAIL` | Đo được là hỏng — ví dụ `/api/ready` trả 503 vì còn 10 migration pending. Đây là **chặn thật**, không phải thiếu môi trường. |
 | `BLOCKED` | Thiếu môi trường/quyền để đo, hoặc **chưa có bằng chứng** (không có Docker, base-url là http, chưa có kênh cảnh báo, chưa có receipt restore…). Không phải lỗi sản phẩm. |
 
 **PASS ở mục backup chỉ xuất hiện khi có receipt restore hợp lệ** (JSON có `restore_verified: true`,
@@ -74,15 +74,15 @@ không migrate, không restore.
 | Phép đo | Kết quả thật |
 |---|---|
 | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/ready` | **503** |
-| Body `/api/ready` | `status: migration_pending`, `code: DATABASE_MIGRATIONS_PENDING`, `db.ok: true`, `latency_ms: 1`, `ledgerMissing: false`, `drift: []`, `total: 84`, `pending: 9`, `request_id: 34d71b04…`, `timestamp: 2026-12-07T00:58:30.339Z` |
-| 9 migration còn thiếu | `9999bj_submittals_v2`, `9999bk_submittal_required_levels`, `9999bl_construction_progress`, `9999bm_drop_demo_date_rebase`, `9999bn_procurement`, `9999bo_quality_hse`, `9999bp_health_ncr_open`, `9999bq_field_input`, `9999br_approval_engine` |
-| Số file SQL trong `backend/drizzle/` | 84 (`ls backend/drizzle/*.sql \| wc -l`) — khớp `total: 84` của `/api/ready` |
+| Body `/api/ready` | `status: migration_pending`, `code: DATABASE_MIGRATIONS_PENDING`, `db.ok: true`, `latency_ms: 3`, `ledgerMissing: false`, `drift: []`, `total: 85`, `pending: 10`, `request_id: 7902ed61…`, `timestamp: 2026-12-07T03:02:24.022Z` |
+| 10 migration còn thiếu | `9999bj_submittals_v2`, `9999bk_submittal_required_levels`, `9999bl_construction_progress`, `9999bm_drop_demo_date_rebase`, `9999bn_procurement`, `9999bo_quality_hse`, `9999bp_health_ncr_open`, `9999bq_field_input`, `9999br_approval_engine`, `9999bs_ncr_from_inspection` |
+| Số file SQL trong `backend/drizzle/` | 85 (`ls backend/drizzle/*.sql \| wc -l`) — khớp `total: 85` của `/api/ready` |
 | `docker --version` | `docker: command not found` — máy này không có Docker |
 | `data/backups/` | `*.dump` đệ quy: **25 file lúc đo đầu** (sau đó 23–24 vì workstream test khác đang ghi/xoá dump); mới nhất 2026-10-10. Con số **34** cũ là `ls data/backups \| wc -l` — số mục cấp 1 gồm 8 thư mục, **không phải** số file dump. Có receipt restore lịch sử (2026-10-08) nhưng không receipt nào xác nhận dump mới nhất — xem §3.8 |
 | `deploy/single-machine/pmo.env` | Tồn tại, quyền `600`. Đây là file env cục bộ, **không phải** secret manager |
 | Cấu hình TLS trong repo | Không có proxy/TLS nào trong `deploy/`; server nghe HTTP |
 
-Kết luận đo được: **tiến trình trả lời HTTP nhưng chưa sẵn sàng nhận việc** vì 9 migration
+Kết luận đo được: **tiến trình trả lời HTTP nhưng chưa sẵn sàng nhận việc** vì 10 migration
 chưa áp dụng. Đây khớp với `operational.http_ready: 503` trong
 `delivery/PMO_FINAL_2026-12-05_R2/CHECK_RESULTS.json` (gói R2 có `production_accepted: false`).
 

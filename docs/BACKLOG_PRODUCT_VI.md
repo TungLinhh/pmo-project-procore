@@ -55,8 +55,8 @@ Mỗi mục được xếp theo ba yếu tố, theo đúng thứ tự này:
 - Mọi ghi nghiệp vụ đi qua `withAudit()`/`txAudit()` trong **cùng** transaction với
   `audit_log`.
 - Migration mới là **file mới** trong `backend/drizzle/` + thêm vào rank list
-  `backend/src/db/migrate.js:orderedMigrationFiles` (hiện 71 mục, mục cuối
-  `9999br_approval_engine.sql`). Không sửa file đã apply.
+  `backend/src/db/migrate.js:orderedMigrationFiles` (hiện 72 mục, mục cuối
+  `9999bs_ncr_from_inspection.sql`). Không sửa file đã apply.
 - Bảng mới phải `GRANT SELECT` cho `pmo_backup`, nếu không `pg_dump` hỏng âm thầm.
 - Route phân trang dùng `readPage()` của `backend/src/lib/pagination.js`.
 - Mọi `catch` trả 5xx là `res.status(e.status || 500).json(errorBody(e))`; mã 4xx do route
@@ -836,6 +836,52 @@ Trung bình: ghi kép có thể nhân đôi số đếm ở dashboard (đang đ�
 
 ---
 
+### B16 · Dọn bài e2e còn bám Pha 9 (endpoint legacy, file UI đã xoá, dữ liệu PILOT)
+
+- **Module:** Kiểm thử · **Giá trị:** Cao (khôi phục tín hiệu của bộ kiểm) · **Chi phí:** M · **Phụ thuộc:** — · **Cần quyết:** Không (kỹ thuật), nhưng phải giữ bằng chứng trước khi xoá bài
+
+**Vấn đề đo được (2026-12-07, HEAD sau B1/B2).**
+`node scripts/with-test-db.mjs --task T99 --ui -- node scripts/run-all-e2e.mjs` trả
+**273 PASS · 51 FAIL · 0 BLOCKED · 6 bỏ qua/helper**; 38 file đỏ, chia ba nhóm nguyên nhân
+(đo bằng thông điệp lỗi, không phải suy đoán):
+
+| Nhóm | Ví dụ | Nguyên nhân đo được |
+|---|---|---|
+| Gọi endpoint đã nghỉ hưu | `p0-07-shop-contract`, `p3-transitions`, `p1-06-filters`, `approval-chains`, `remediation-route-actions` | HTTP **410 `GONE`** kèm `replacement` trỏ API v2 (`Pha 9`) |
+| Đọc file UI đã xoá | `p1-04-project-param`, `p1-10-export-sync-scope`, `remediation-T09/T32/T33/T35` | `ENOENT frontend/src/hq/ShopList.jsx` (hoặc `Materials.jsx`, `DailyProgress.jsx`) |
+| Đòi dữ liệu demo không còn trong repo | `db-role`, `schedule-links`, `bim-intake`, `deadline-replan`, `upload-tenant-scope`, `digest-cron-rls` | `PILOT-001`/tenant thứ hai/`BTE-*` không có trên scratch DB sạch |
+
+`remediation-final-gate` đỏ vì tổng hợp các bài trên. Hai bài đỏ do B1 (`qa-inspections`,
+`quality-ui`) đã sửa trong `51aa181`; không còn bài đỏ nào do B1/B2.
+
+**Hành vi mong muốn.**
+Bộ e2e đầy đủ là **tín hiệu**, không phải bãi rác: mỗi bài hoặc kiểm hành vi hiện hành, hoặc
+nghỉ hưu có lý do ghi trong bài. Không thêm bài vào `NEEDS_EXTERNAL` để né.
+
+**Phạm vi file dự kiến.**
+Theo từng nhóm, mỗi PR nhỏ:
+1. **Nhóm endpoint legacy:** chuyển bài sang API v2 tương ứng (`/submittals`,
+   `/material-requests`, `/construction/progress-entries`), hoặc xoá nếu hành vi đã được bài
+   v2 phủ và ghi lý do vào commit + `docs/CODEBASE_BUG_AUDIT.md`.
+2. **Nhóm file UI đã xoá:** kiểm màn đích v2 thay vì đọc source file cũ.
+3. **Nhóm dữ liệu demo:** dùng `tests/tools/fixture-data.mjs` dựng tenant/dự án của chính bài
+   (đã có `seedTestAccounts`, `seedTestProject`), không giả định `PILOT-001`.
+
+**Test hành vi.**
+Chính là các bài được sửa/xoá. Điều kiện: `run-all-e2e.mjs` trên scratch DB sạch chỉ còn
+FAIL là lỗi sản phẩm thật, và mỗi bài xoá phải có bài thay thế hoặc lý do trong commit.
+
+**Điều kiện nghiệm thu.**
+- `run-all-e2e.mjs` không còn FAIL thuộc ba nhóm trên; số PASS/FAIL ghi kèm ngày đo.
+- Không bài nào bị đổi thành `SKIP` không lý do; `NEEDS_EXTERNAL` vẫn rỗng.
+- `npm test` 14/14 và `test:security` vẫn xanh sau mỗi PR.
+
+**Rủi ro hồi quy.**
+Trung bình: xoá bài có thể bỏ mất phủ của một hành vi còn sống. Trước khi xoá phải chỉ ra bài
+v2 nào đã phủ hành vi đó; nếu chưa có thì **viết bài v2 trước**, xoá sau.
+
+---
+
 ## Không nên làm ngay
 
 Các mục sau là thật và nên có, nhưng **không** phải PR nhỏ. Mỗi mục ghi lý do và điều kiện
@@ -908,7 +954,7 @@ dữ liệu nghiệp vụ không đổi theo ngôn ngữ. Cần từ điển do 
 
 ## Ghi chú về độ tin cậy
 
-- Số migration (71 mục rank, 84 file SQL) và mục cuối `9999br` đo tại HEAD `abe6111`.
+- Số migration (72 mục rank, 85 file SQL) và mục cuối `9999bs` đo tại HEAD `51aa181` (2026-12-07).
 - Con số 137 route chưa ma trận lấy từ `docs/REDESIGN_CORE.md` §11 và script
   `scripts/list-unmatrixed-writes.mjs`; PR nào chạm quyền phải chạy lại và chép số mới,
   không chép số cũ.

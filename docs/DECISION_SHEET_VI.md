@@ -123,7 +123,7 @@ Endpoint miễn phí có thể ghi log nội dung gửi lên.
 ### P8 — Ai cấp môi trường để nghiệm thu production?
 
 Cần: quyền migrate DB vận hành (kèm backup), máy có Docker, tên miền + chứng chỉ TLS,
-secret manager, kênh cảnh báo + người trực. Hiện `/api/ready` = **503** với **9 migration**
+secret manager, kênh cảnh báo + người trực. Hiện `/api/ready` = **503** với **10 migration**
 chưa áp dụng. Chi tiết: `docs/PRODUCTION_READINESS_VI.md`.
 
 ### P9 — Ký bảng chữ ký 17 mục dữ liệu?
