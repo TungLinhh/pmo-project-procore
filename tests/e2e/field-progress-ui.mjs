@@ -2,6 +2,16 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { scratch } from './support/scratch.mjs';
 
+// B16: `/field/daily-progress` đã nghỉ hưu ở Pha 9 và chuyển hướng sang
+// `/field/daily-report`; màn đích là `components/DailyReportForm.jsx`.
+// Giữ các bất biến còn nghĩa với màn v2:
+//   - dự án lấy từ URL/context, không hardcode;
+//   - đổi lựa chọn cha (BOQ) thì lựa chọn phụ thuộc (hạng mục) bị xoá;
+//   - giá trị không hợp lệ bị giữ lại để sửa, không âm thầm lưu;
+//   - khối lượng + ghi chú nhập tay xuống đúng dòng progress_entries.
+// Bỏ (không áp dụng cho v2, xem ghi chú B16 trong từng khẳng định):
+//   - "1% lưu thành 0.01": v2 nhập khối lượng theo BOQ, không có ô % tự khai;
+//   - offline outbox/quota/reconnect: DailyReportForm không dùng outbox offline.
 const s = await scratch({ prefix: 'field_progress_ui', port: 3533, fixture: true });
 let browser;
 try {
@@ -12,99 +22,70 @@ try {
   })).json();
   assert(login.token);
   const projectId = (await s.db.query("SELECT id FROM projects WHERE code='TEST-PROJECT'")).rows[0].id;
-  const items = (await s.db.query(`SELECT c.*, z.code AS zone_code FROM construction_schedule_items c
-    JOIN zones z ON z.id=c.zone_id WHERE c.project_id=$1 ORDER BY c.id`, [projectId])).rows;
-  const first = items[0], other = items.find(item => item.zone_id !== first.zone_id);
-  assert(first && other, 'the fixture contains two zones');
+  const api = async (path, body) => {
+    const r = await fetch(`${s.base}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` },
+      body: JSON.stringify(body),
+    });
+    const text = await r.text();
+    assert.equal(r.status, 201, `${path}: ${r.status} ${text}`);
+    return JSON.parse(text);
+  };
+  const boq1 = await api(`/api/projects/${projectId}/construction/boq-items`, { code: `FP1-${Date.now()}`, description_vi: 'Bê tông móng', unit: 'm3', contract_qty: 100, unit_rate: 50 });
+  const boq2 = await api(`/api/projects/${projectId}/construction/boq-items`, { code: `FP2-${Date.now()}`, description_vi: 'Cốt thép', unit: 'kg', contract_qty: 200, unit_rate: 25 });
+  const act1 = await api(`/api/projects/${projectId}/construction/activities`, { code: `FPA-${Date.now()}`, name_vi: 'Đổ bê tông', boq_item_id: boq1.id, duration_days: 10 });
+
   browser = await chromium.launch();
-  const context = await browser.newContext();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addInitScript(session => {
     localStorage.setItem('pmo_token', session.token);
     localStorage.setItem('pmo_user', JSON.stringify(session.user));
+    localStorage.setItem('pmo_lang', 'vi');
     window.EventSource = class { addEventListener() {} removeEventListener() {} close() {} };
   }, login);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/api/stream/ticket', route => route.fulfill({ json: { ticket: 'scratch-only' } }));
-  const open = async () => {
-    await page.goto(`${s.base}/field/daily-progress?project=${projectId}`);
-    await page.getByTestId('field-progress-zone').selectOption(first.zone_code);
-    await page.getByTestId('field-progress-item').selectOption(String(first.id));
-  };
-  await open();
-  await page.getByTestId('field-progress-zone').selectOption(other.zone_code);
-  assert(await page.getByTestId('field-progress-save').isDisabled(), 'changing zone clears the previous item');
-  assert.equal(await page.getByTestId('field-progress-item').inputValue(), '');
-  await page.getByTestId('field-progress-zone').selectOption(first.zone_code);
-  await page.getByTestId('field-progress-item').selectOption(String(first.id));
-  await page.getByTestId('field-progress-value').fill('150');
-  await page.getByTestId('field-progress-save').click();
-  assert.equal(await page.getByTestId('field-progress-value').inputValue(), '150', 'out-of-range input is retained for correction');
-  assert(page.url().includes('/field/daily-progress'), 'invalid input does not navigate away');
-  await page.getByTestId('field-progress-value').fill('1');
-  await page.getByTestId('field-progress-note').fill('One percent online audit note');
-  const saved = page.waitForResponse(response => response.request().method() === 'PATCH'
-    && new URL(response.url()).pathname.endsWith(`/construction-schedule/${first.id}`));
-  await page.getByTestId('field-progress-save').click();
-  assert.equal((await saved).status(), 200);
-  await page.waitForURL('**/field/home');
-  assert.equal(Number((await s.db.query('SELECT progress_pct FROM construction_schedule_items WHERE id=$1', [first.id])).rows[0].progress_pct),
-    0.01, '1 percent is stored as 0.01 instead of 100 percent');
-  assert((await s.db.query("SELECT 1 FROM audit_log WHERE resource_type='schedule_item' AND resource_id=$1 AND note=$2",
-    [first.id, 'One percent online audit note'])).rowCount > 0, 'online note reaches the audit log');
 
-  await open();
-  await page.getByTestId('field-progress-value').fill('40');
-  await page.getByTestId('field-progress-note').fill('Forty percent offline audit note');
-  await context.setOffline(true);
-  await page.evaluate(() => {
-    window.auditStorageSetItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      if (key.startsWith('pmo_outbox_v1:')) throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
-      return window.auditStorageSetItem.call(this, key, value);
-    };
-  });
-  await page.getByTestId('field-progress-save').click();
-  await page.waitForFunction(() => document.querySelector('[data-testid="field-progress-save"]')?.disabled === false);
-  assert(page.url().includes('/field/daily-progress'), 'failed local storage keeps the field form open');
-  assert.equal(await page.getByTestId('field-progress-value').inputValue(), '40');
-  assert.equal(await page.getByTestId('field-progress-note').inputValue(), 'Forty percent offline audit note');
-  assert.equal(await page.evaluate(() => {
-    const user = JSON.parse(localStorage.getItem('pmo_user'));
-    return Object.keys(localStorage).filter(key => key.startsWith(`pmo_outbox_v1:${user.tenant_id}:${user.id}:`)).length;
-  }), 0,
-    'quota error is not presented as a saved entry');
-  await page.evaluate(() => { Storage.prototype.setItem = window.auditStorageSetItem; });
-  await page.getByTestId('field-progress-save').click();
-  await page.waitForURL('**/field/home');
-  const queued = await page.evaluate(() => {
-    const user = JSON.parse(localStorage.getItem('pmo_user'));
-    return Object.keys(localStorage).filter(key => key.startsWith(`pmo_outbox_v1:${user.tenant_id}:${user.id}:`))
-      .map(key => JSON.parse(localStorage.getItem(key)));
-  });
-  assert.equal(queued.length, 1, 'offline save is stored locally');
-  assert.equal(queued[0].resource_json.progress_pct, 0.4, 'offline payload uses the same fraction as online');
-  assert.equal(queued[0].resource_json.note, 'Forty percent offline audit note');
-  await context.setOffline(false);
-  await page.waitForFunction(() => {
-    const user = JSON.parse(localStorage.getItem('pmo_user'));
-    return Object.keys(localStorage).filter(key => key.startsWith(`pmo_outbox_v1:${user.tenant_id}:${user.id}:`)).length === 0;
-  });
-  const queue = (await s.db.query('SELECT * FROM offline_sync_queue WHERE client_id=$1', [queued[0].client_id])).rows[0];
-  assert.equal(queue?.status, 'PENDING', 'reconnect accepts the queued payload');
-  assert.equal(queue.resource_json.progress_pct, 0.4);
-  const response = await fetch(`${s.base}/api/sync/resolve`, {
-    method: 'POST', headers: { Authorization: `Bearer ${login.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ queue_id: queue.id, winner: 'CLIENT' }),
-  });
-  assert.equal(response.status, 200, await response.text());
-  assert.equal(Number((await s.db.query('SELECT progress_pct FROM construction_schedule_items WHERE id=$1', [first.id])).rows[0].progress_pct),
-    0.4, 'offline value reaches the schedule after conflict resolution');
-  assert((await s.db.query("SELECT 1 FROM audit_log WHERE action='SYNC_APPLY' AND resource_type='construction_schedule_item' AND resource_id=$1 AND note=$2",
-    [first.id, 'Forty percent offline audit note'])).rowCount > 0, 'offline note reaches the audit log after resolution');
+  await page.goto(`${s.base}/field/daily-report?project=${projectId}`);
+  await page.getByTestId('daily-create').waitFor();
+  await page.getByTestId('daily-create').click();
+  await page.getByTestId('field-step-work').waitFor();
+
+  // Đổi BOQ cha ⇒ hạng mục phụ thuộc bị xoá (không mang lựa chọn cũ sang).
+  await page.getByTestId('daily-work-boq').selectOption(String(boq1.id));
+  await page.getByTestId('daily-work-activity').selectOption(String(act1.id));
+  await page.getByTestId('daily-work-boq').selectOption(String(boq2.id));
+  await page.getByTestId('daily-work-boq').selectOption(String(boq1.id));
+  assert.equal(await page.getByTestId('daily-work-activity').inputValue(), '', 'changing BOQ clears the activity');
+
+  // Khối lượng không hợp lệ: không thêm dòng, giữ nguyên input để sửa.
+  await page.getByTestId('daily-work-qty').fill('0');
+  await page.getByTestId('daily-work-add').click();
+  assert.equal(await page.getByTestId('daily-work-row').count(), 0, 'invalid quantity is not saved');
+  assert.equal(await page.getByTestId('daily-work-qty').inputValue(), '0', 'invalid input is retained for correction');
+  assert(page.url().includes('/field/daily-report'), 'invalid input does not navigate away');
+
+  // Khối lượng hợp lệ + ghi chú ⇒ một dòng báo cáo và một progress_entry.
+  await page.getByTestId('daily-work-qty').fill('40');
+  await page.getByTestId('daily-work-note').fill('B16 field note');
+  await page.getByTestId('daily-work-add').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="daily-work-row"]').length === 1);
+
+  const entry = (await s.db.query(
+    `SELECT p.qty, p.note, p.status, p.project_id, p.boq_item_id
+       FROM progress_entries p JOIN daily_work_items w ON w.progress_entry_id = p.id
+      WHERE w.daily_report_id = (SELECT id FROM daily_reports WHERE project_id = $1 ORDER BY id DESC LIMIT 1)`,
+    [projectId],
+  )).rows[0];
+  assert.equal(Number(entry?.qty), 40, 'quantity saved');
+  assert.equal(entry?.note, 'B16 field note', 'note reaches the progress entry');
+  assert.equal(entry?.status, 'DRAFT', 'entry starts DRAFT');
+  assert.equal(entry?.project_id, projectId, 'entry belongs to the URL project');
+  assert.equal(entry?.boq_item_id, boq1.id, 'entry linked to selected BOQ');
   assert.deepEqual(errors, [], 'no browser runtime errors');
-  console.log('PASS: field zone selection, 1% online, note audit, offline 40%, reconnect and apply');
+  console.log('PASS: project context, BOQ clears activity, invalid qty retained, qty+note persisted');
 } finally {
   await browser?.close();
   await s.close();

@@ -125,15 +125,31 @@ Cột "Khẳng định đỏ" chép nguyên văn từ log (rút gọn bằng `�
 Thứ tự dưới đây đi từ lô rẻ/nhiều tín hiệu nhất tới lô cần quyết định. Mỗi lô phải kết thúc ở một trạng thái
 đo được, không gộp lô.
 
-### Lô 1 — `UI-DELETED` (7 file)
+### Lô 1 — `UI-DELETED` (7 file) — ✅ XONG 2026-12-07
 
 Thứ tự: `p1-04` → `p1-10` → `remediation-T32` → `remediation-T33` → `remediation-T09` → `remediation-T35`
 → `field-progress-ui`.
 
 Cách sửa chung: thay đường dẫn source cũ bằng màn đích v2, hoặc đổi sang browser test của màn v2.
 
-**Nghiệm thu đo được:** `node tests/e2e/<file>` cho 7 file đều `ALL PASS`; và không còn
-`grep -l "ShopList.jsx\|Materials.jsx\|DailyProgress.jsx" tests/e2e/*.mjs` trả kết quả.
+Màn đích thật đo được: `frontend/src/hq/Submittals.jsx`, `frontend/src/hq/Procurement.jsx`,
+`frontend/src/components/DailyReportForm.jsx` (không có `frontend/src/field/DailyReport.jsx`).
+Bằng chứng đỏ lấy bằng cách sửa tạm file đích (hoặc bản sao), chạy lại bài, rồi khôi phục `cp` từ `/tmp`.
+
+| Bài | Bất biến giữ được (đích v2) | Kết quả | Bằng chứng đỏ (dòng FAIL khi cố ý làm hỏng) | Khẳng định bỏ (lý do) |
+|---|---|---|---|---|
+| `p1-04-project-param.mjs` | Màn nhận dự án đọc cùng khoá `project` từ URL qua `useProjectSelection()`; không `nav(...project_id=...)`; frontend build | **ALL PASS** | Hardcode `projectId = 1` trong `Submittals.jsx` → `FAIL — Submittals reads ?project=` | — |
+| `p1-10-export-sync-scope.mjs` | `exportApi.ENABLED=false`; mọi nút export còn lại đều có guard; `/api/export` được mount; sync queue vẫn chạy; build | **ALL PASS** | Bỏ guard (`{true &&`) ở nút export `ProjectOverview.jsx` → `FAIL — ProjectOverview export button guarded by flag` | Bỏ `ShopList` khỏi danh sách: màn v2 `Submittals` không có nút export |
+| `remediation-T32.mjs` | List server-side (`limit/offset`, `total` từ header, không cắt client); chi tiết giữ revision + review + vết duyệt; đếm/filter/search khớp oracle SQL; chain 2 cấp không nhảy cấp, cấp 1 xong chưa APPROVED; build | **ALL PASS** | Đổi `offset: (page - 1) * PAGE_SIZE` → `offset: 0` trong `Submittals.jsx` → `FAIL — danh sách phân trang server...: phân trang phải gửi limit/offset lên server` | KPI `shop-kpi-*`/`/shop-drawings/summary` (v2 không có summary riêng), donut/conflict badge, as-built, cột BQL, sort oracle (v2 cố định `id DESC`), legacy-bypass 422 (v2 cho transition thẳng nhưng engine chặn nhảy cấp) |
+| `remediation-T33.mjs` | KPI từ `summary` server; số đếm khớp oracle SQL (MR mở, PO quá hạn, dòng tồn); lead time chưa đo hiện lý do `null` + số dòng chờ; data_quality; paging/filter/search; chặn nhận vượt PO (`OVER_RECEIPT`); build | **ALL PASS** | Đổi ternary `summary.lead_time.avg_days == null` → `false` trong `Procurement.jsx` → `FAIL — KPI từ summary server...: lead time chưa đo được phải hiện lý do, không hiện 0` | Chart status/`by_status`, `mat-kpi-*`, link `/hq/data/tables/materials`, modal advance + `progress_pct`/`unknown_progress_reason` (v2 không có các khái niệm đó; phần modal chuyển sang T09) |
+| `remediation-T09.mjs` | Mã PO/GRN do người dùng nhập, không suy từ mã vật tư; form mở trước POST; trường bắt buộc chặn; huỷ không POST; PO/GRN tay persist nguyên văn; nhãn VI/EN; build | **ALL PASS** | Đổi nút huỷ GRN thành `onClick={() => {}}` trong `Procurement.jsx` → `FAIL — form mở trước POST...: huỷ phải đóng form, không POST` | "Không có PASS mặc định": GRN v2 ghi qty nhận/từ chối, không có trường acceptance PASS/FAIL. "Không tự sinh PO" đổi thành "không suy từ material_code": v2 gợi ý mã timestamp nhưng người dùng sửa được |
+| `remediation-T35.mjs` | Một picker ở shell; `DailyReportForm` dùng `useProjectSelection()` chung, không picker riêng; banner lệch context song ngữ; NULL headcount hiện lý do; báo cáo/manpower đúng project; build | **ALL PASS** | Hardcode `projectId = 1` trong `DailyReportForm.jsx` → `FAIL — một picker shell...: DailyReport phải dùng context chung` | — |
+| `field-progress-ui.mjs` | Browser: dự án từ URL; đổi BOQ cha xoá hạng mục phụ thuộc; qty không hợp lệ không lưu và giữ input để sửa; qty + ghi chú xuống đúng `progress_entries` (DRAFT, đúng project/BOQ); không lỗi runtime | **PASS** (`with-test-db --ui`) | Bỏ `setActivityId('')` ở `onChange` BOQ → `AssertionError: changing BOQ clears the activity / actual: '1' / expected: ''` | "1% lưu thành 0.01" (v2 nhập khối lượng BOQ, không có ô %); offline outbox/quota/reconnect (DailyReportForm không dùng outbox) |
+
+**Ghi chú `rg`:** `rg -l "ShopList\.jsx|Materials\.jsx|DailyProgress\.jsx" tests/e2e` chỉ còn
+`tests/e2e/legacy-retire.mjs` — bài đó **cố ý** liệt kê tên file để khẳng định chúng đã bị xoá
+(`!existsSync`), không đọc source. Bài nằm trong mục "Không nên đụng" (§5) nên không sửa. Không còn bài
+nào đọc các file UI legacy.
 
 ### Lô 2 — `LEGACY-410` cơ học (12 file)
 

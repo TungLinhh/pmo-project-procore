@@ -1,7 +1,13 @@
-// T09 — UI nhập PO/nghiệm thu thật. Chạy dưới harness:
+// T09 — UI nhập PO/nghiệm thu (v2). Chạy dưới harness:
 //   node scripts/with-test-db.mjs --task T09 -- node tests/e2e/remediation-T09.mjs
-// UI modal là assertion tĩnh trên source đã sửa (đỏ trên HEAD: tự sinh PO- + PASS
-// mặc định) + API chứng minh backend round-trip đúng input tay + build tmp.
+//
+// B16: màn "Vật tư" cũ (màn Vật tư cũ) đã nghỉ hưu ở Pha 9. Bài này giữ nguyên
+// bất biến cốt lõi trên `Procurement.jsx` + API v2:
+//   - mã chứng từ do người dùng nhập, KHÔNG suy từ mã vật tư;
+//   - form mở trước khi POST, trường bắt buộc được kiểm, huỷ thì không POST;
+//   - nhập tay được lưu đúng nguyên văn xuống DB.
+// Khẳng định "không có PASS mặc định" bị bỏ: GRN v2 ghi số lượng nhận/từ chối,
+// không có trường acceptance PASS/FAIL để mặc định.
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
@@ -23,70 +29,97 @@ const check = async (name, fn) => {
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 const BASE = process.env.BASE_URL;
 const nonce = process.env.TEST_NONCE;
-const src = readFileSync(join(ROOT, 'frontend/src/hq/Materials.jsx'), 'utf8');
+const src = readFileSync(join(ROOT, 'frontend/src/hq/Procurement.jsx'), 'utf8');
 
-await check('không tự sinh PO / PASS mặc định', () => {
-  assert.ok(!src.includes('PO-${'), 'còn tự sinh PO-${material_code}');
-  assert.ok(!src.includes("acceptance_result: 'PASS'"), 'còn PASS mặc định');
+await check('mã PO/GRN không suy từ mã vật tư', () => {
+  assert.ok(!/PO-\$\{[^}]*material_code/.test(src), 'PO không được suy từ material_code');
+  assert.ok(!/GRN-\$\{[^}]*material_code/.test(src), 'GRN không được suy từ material_code');
+  // v2 có gợi ý mã theo timestamp (`PO-${Date.now()...}`) nhưng người dùng sửa
+  // được qua ô `proc-po-code`/`proc-grn-code`; đó là gợi ý, không phải dữ liệu vật tư.
+  assert.ok(src.includes('data-testid="proc-po-code"') && src.includes('data-testid="proc-grn-code"'),
+    'mã chứng từ phải là ô nhập tay');
 });
-await check('modal mở trước POST PO_ISSUED/ACCEPTED, blank + validation + cancel', () => {
-  assert.ok(/next\.to === 'PO_ISSUED' \|\| next\.to === 'ACCEPTED'[\s\S]{0,300}setAdvanceTarget/.test(src), 'chưa mở modal trước POST');
-  assert.ok(/po_number: '',[\s\S]{0,120}acceptance_result: ''/.test(src), 'form chưa blank');
-  assert.ok(src.includes('mat.err_po_required') && src.includes('mat.err_result_required') && src.includes('mat.err_evidence_required'), 'thiếu validation');
-  assert.ok(/mat-advance-cancel[\s\S]{0,200}setAdvanceTarget\(null\)/.test(src), 'cancel phải đóng không POST');
-  assert.ok(/!advForm\.po_number\.trim\(\)[\s\S]{0,80}return/.test(src), 'thiếu PO chặn POST');
-  assert.ok(/!advForm\.acceptance_result[\s\S]{0,80}return/.test(src), 'thiếu result chặn POST');
+
+await check('form mở trước POST, trường bắt buộc + huỷ không POST', () => {
+  assert.ok(/async function openGrn[\s\S]{0,1600}setGrnTarget\(detail\)/.test(src), 'nhận hàng phải mở form GRN trước');
+  assert.ok(/function submitGrn[\s\S]{0,900}createGoodsReceipt/.test(src), 'submit GRN mới POST');
+  assert.ok(/if \(!grnForm\.warehouse_id\)[\s\S]{0,80}return/.test(src), 'thiếu kho phải chặn POST');
+  assert.ok(/if \(!lines\.length\)[\s\S]{0,80}return/.test(src), 'không có dòng hàng phải chặn POST');
+  assert.ok(src.includes('onClick={() => setGrnTarget(null)}'), 'huỷ phải đóng form, không POST');
+  // PO: form mở với dữ liệu trống (chưa chọn NCC, chưa có dòng), không tự điền sẵn.
+  assert.ok(/const emptyPo = \(\) => \(\{[\s\S]{0,200}vendor_id: ''/.test(src), 'form PO phải trống NCC');
+  assert.ok(/const emptyPo = \(\) => \(\{[\s\S]{0,260}lines: \[\]/.test(src), 'form PO phải trống dòng');
+  assert.ok(/if \(!poForm\.vendor_id\)[\s\S]{0,80}return/.test(src), 'thiếu NCC phải chặn POST PO');
+  assert.ok(/if \(!poForm\.lines\.length\)[\s\S]{0,80}return/.test(src), 'thiếu dòng phải chặn POST PO');
 });
 
 const owner = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const tenant1 = (await owner.query("SELECT id FROM tenants WHERE code='hbg'")).rows[0].id;
 const pid = (await owner.query('SELECT id FROM projects WHERE code = $1', [`TEST-NONCE-${nonce}`])).rows[0]?.id;
 assert.ok(pid, 'thiếu marker project');
-const code = `T09-SYN-${nonce.slice(0, 6).toUpperCase()}`;
-await owner.query(
-  "INSERT INTO materials (project_id, material_code, name_vi, procurement_status) VALUES ($1,$2,'T09 vat tu','MSB_APPROVED') ON CONFLICT DO NOTHING",
-  [pid, code],
-);
-const mat = (await owner.query('SELECT id, procurement_status FROM materials WHERE project_id = $1 AND material_code = $2', [pid, code])).rows[0];
+const vendor = (await owner.query(
+  "INSERT INTO vendors (tenant_id, code, name, status) VALUES ($1,$2,$3,'ACTIVE') RETURNING id",
+  [tenant1, `V-T09-${nonce.slice(0, 6)}`, 'NCC T09'],
+)).rows[0].id;
+const warehouse = (await owner.query(
+  'INSERT INTO warehouses (tenant_id, project_id, code, name_vi) VALUES ($1,$2,$3,$4) RETURNING id',
+  [tenant1, pid, `WH-T09-${nonce.slice(0, 6)}`, 'Kho T09'],
+)).rows[0].id;
 
 const login = async (email) => (await (await fetch(`${BASE}/api/auth/login`, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }),
 })).json()).token;
-const pm = await login('pm@hbg.com');
-const transit = async (to, body) => {
-  const cur = (await owner.query('SELECT procurement_status FROM materials WHERE id = $1', [mat.id])).rows[0].procurement_status;
-  const r = await fetch(`${BASE}/api/materials/${mat.id}/lifecycle`, {
-    method: 'POST', headers: { Authorization: `Bearer ${pm}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ to_status: to, expected_status: cur, ...body }),
+const admin = await login('admin@hbg.com');
+const api = async (method, path, body) => {
+  const r = await fetch(`${BASE}${path}`, {
+    method, headers: { Authorization: `Bearer ${admin}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
   });
-  const data = await r.json().catch(() => null);
-  return { status: r.status, data };
+  return { status: r.status, data: await r.json().catch(() => null) };
 };
 
-await check('PO tay PO-SYN-001 persist đúng input', async () => {
-  const r = await transit('PO_ISSUED', { po_number: 'PO-SYN-001' });
-  assert.equal(r.status, 200, `got ${r.status}: ${JSON.stringify(r.data).slice(0, 160)}`);
-  const row = (await owner.query('SELECT po_number FROM materials WHERE id = $1', [mat.id])).rows[0];
-  assert.equal(row.po_number, 'PO-SYN-001', `không đúng input: ${row.po_number}`);
-  assert.ok(!String(row.po_number).includes(code), 'PO không được suy từ material_code');
+const mrCode = `MR-T09-${nonce.slice(0, 6)}`;
+const mr = await api('POST', `/api/projects/${pid}/procurement/material-requests`, {
+  code: mrCode, need_date: '2026-12-20',
+  lines: [{ material_code: 'T09-MAT', name_vi: 'Vật tư T09', unit: 'cái', qty: 10 }],
 });
-await check('FAIL tay + evidence persist đúng input', async () => {
-  for (const to of ['IN_TRANSIT', 'DELIVERED']) {
-    const r = await transit(to, {});
-    assert.equal(r.status, 200, `${to}: got ${r.status}`);
-  }
-  const r = await transit('ACCEPTED', { acceptance_result: 'FAIL', note: 'T09 bien ban NT-01' });
-  assert.equal(r.status, 200, `got ${r.status}: ${JSON.stringify(r.data).slice(0, 160)}`);
-  const row = (await owner.query('SELECT acceptance_result, lifecycle_note FROM materials WHERE id = $1', [mat.id])).rows[0];
-  assert.equal(row.acceptance_result, 'FAIL', `không đúng input: ${row.acceptance_result}`);
-  assert.equal(row.lifecycle_note, 'T09 bien ban NT-01', `evidence sai: ${row.lifecycle_note}`);
+assert.equal(mr.status, 201, `tạo MR: got ${mr.status} ${JSON.stringify(mr.data).slice(0, 160)}`);
+assert.equal((await api('POST', `/api/material-requests/${mr.data.id}/submit`)).status, 200, 'trình MR');
+assert.equal((await api('POST', `/api/material-requests/${mr.data.id}/approve`)).status, 200, 'duyệt MR');
+
+await check('PO tay PO-SYN-001 persist đúng input', async () => {
+  const po = await api('POST', `/api/projects/${pid}/procurement/purchase-orders`, {
+    code: 'PO-SYN-001', vendor_id: vendor, material_request_id: mr.data.id,
+    order_date: '2026-12-01', expected_date: '2026-12-15',
+    lines: [{ material_request_line_id: mr.data.lines[0].id, material_code: 'T09-MAT', name_vi: 'Vật tư T09', unit: 'cái', qty: 10, unit_price: 7 }],
+  });
+  assert.equal(po.status, 201, `got ${po.status}: ${JSON.stringify(po.data).slice(0, 160)}`);
+  const row = (await owner.query('SELECT code FROM purchase_orders WHERE id = $1', [po.data.id])).rows[0];
+  assert.equal(row.code, 'PO-SYN-001', `không đúng input: ${row.code}`);
+  assert.ok(!String(row.code).includes('T09-MAT'), 'PO không được suy từ material_code');
+  globalThis.__t09po = po.data.id;
+});
+
+await check('GRN tay GRN-SYN-001 persist đúng input', async () => {
+  const issue = await api('POST', `/api/purchase-orders/${globalThis.__t09po}/issue`);
+  assert.equal(issue.status, 200, `phát hành PO: got ${issue.status} ${JSON.stringify(issue.data).slice(0, 160)}`);
+  const detail = await api('GET', `/api/purchase-orders/${globalThis.__t09po}`);
+  const line = detail.data.lines[0];
+  const grn = await api('POST', `/api/purchase-orders/${globalThis.__t09po}/goods-receipts`, {
+    code: 'GRN-SYN-001', warehouse_id: warehouse, lines: [{ purchase_order_line_id: line.id, qty_received: 4 }],
+  });
+  assert.equal(grn.status, 201, `got ${grn.status}: ${JSON.stringify(grn.data).slice(0, 160)}`);
+  const row = (await owner.query('SELECT code FROM goods_receipts WHERE id = $1', [grn.data.id])).rows[0];
+  assert.equal(row.code, 'GRN-SYN-001', `không đúng input: ${row.code}`);
+  assert.ok(!String(row.code).includes('T09-MAT'), 'GRN không được suy từ material_code');
 });
 await owner.end();
 
 await check('nhãn VI/EN đầy đủ', () => {
   const vi = readFileSync(join(ROOT, 'frontend/src/i18n/vi.js'), 'utf8');
   const en = readFileSync(join(ROOT, 'frontend/src/i18n/en.js'), 'utf8');
-  for (const k of ['mat.adv_po_title', 'mat.adv_accept_title', 'mat.adv_po_number', 'mat.adv_po_ph', 'mat.adv_delivery_date', 'mat.adv_result', 'mat.adv_result_ph', 'mat.adv_pass', 'mat.adv_fail', 'mat.adv_evidence', 'mat.adv_evidence_ph', 'mat.adv_confirm', 'mat.err_po_required', 'mat.err_result_required', 'mat.err_evidence_required']) {
+  for (const k of ['proc.new_po', 'proc.code', 'proc.vendor', 'proc.mr', 'proc.order_date', 'proc.expected_date',
+    'proc.new_grn', 'proc.warehouse', 'proc.received_date', 'proc.receive_now',
+    'proc.vendor_required', 'proc.lines_required', 'proc.warehouse_required']) {
     assert.ok(vi.includes(`'${k}': '`) && !vi.includes(`'${k}': ''`), `VI thiếu ${k}`);
     assert.ok(en.includes(`'${k}': '`) && !en.includes(`'${k}': ''`), `EN thiếu ${k}`);
   }

@@ -22,15 +22,18 @@ const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 const BASE = process.env.BASE_URL;
 const stubs = readFileSync(join(ROOT, 'frontend/src/field/FieldStubs.jsx'), 'utf8');
 const shell = readFileSync(join(ROOT, 'frontend/src/components/FieldShell.jsx'), 'utf8');
-const prog = readFileSync(join(ROOT, 'frontend/src/field/DailyProgress.jsx'), 'utf8');
+// B16: `/field/daily-progress` đã nghỉ hưu ở Pha 9 (chuyển hướng sang
+// `/field/daily-report`). Màn v2 là `components/DailyReportForm.jsx`; bất biến
+// giữ nguyên: form KHÔNG có picker dự án riêng, chỉ đọc context chung.
+const prog = readFileSync(join(ROOT, 'frontend/src/components/DailyReportForm.jsx'), 'utf8');
 
 await check('một picker shell, không select thứ hai trong form', () => {
   assert.ok(shell.includes('ProjectPicker'), 'shell phải có picker duy nhất');
   const dupes = (stubs.match(/setProjectId\(Number\(e\.target\.value\)\)/g) || []).length;
   assert.equal(dupes, 0, `còn ${dupes} select dự án thứ hai trong form`);
   assert.ok(!/const \[projectList, setProjectList\]/.test(stubs.split('ProjectWbsSelection')[0]), 'form còn projectList riêng (trừ wizard WBS)');
-  assert.ok(prog.includes('const [selectedProject] = useProjectSelection()'), 'DailyProgress phải dùng context chung');
-  assert.ok(!prog.includes('ProjectPicker') && !prog.includes('setSelectedProject'), 'DailyProgress không picker riêng');
+  assert.ok(/const \[projectId\] = useProjectSelection\(\)/.test(prog), 'DailyReport phải dùng context chung');
+  assert.ok(!prog.includes('ProjectPicker') && !prog.includes('setSelectedProject'), 'DailyReport không picker riêng');
 });
 
 await check('review chặn lẫn context: banner + mã dự án nguồn', () => {

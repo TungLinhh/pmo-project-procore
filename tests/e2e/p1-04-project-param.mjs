@@ -18,7 +18,11 @@ for (const link of ['/hq/progress', '/hq/shop', '/hq/materials', '/hq/payment'])
 
 const shared = readFileSync('frontend/src/hooks/useProjectSelection.js', 'utf8');
 // every receiver reads the same key the senders write
-for (const f of ['ProgressDetail', 'ShopList', 'Materials', 'Payment', 'Manpower', 'Issues']) {
+// B16: màn Bản vẽ shop và Vật tư cũ đã bị xoá ở Pha 9; màn đích v2 là
+// `Submittals.jsx` (`/hq/submittals`) và `Procurement.jsx` (`/hq/procurement`).
+// Bất biến giữ nguyên: mọi màn nhận dự án đều đọc cùng khoá `project` từ URL
+// (hoặc qua `useProjectSelection()` dùng chung), không hardcode dự án.
+for (const f of ['ProgressDetail', 'Submittals', 'Procurement', 'Payment', 'Manpower', 'Issues']) {
   const src = readFileSync(`frontend/src/hq/${f}.jsx`, 'utf8');
   ok(src.includes(`get('project')`) || src.includes(`get("project")`) || (/const \[.*\] = useProjectSelection\(\)/.test(src) && shared.includes("params.get('project')")), `${f} reads ?project=`);
 }

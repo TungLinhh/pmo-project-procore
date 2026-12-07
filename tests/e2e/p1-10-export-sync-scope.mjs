@@ -13,8 +13,11 @@ const api = readFileSync('frontend/src/api/index.js', 'utf8');
 ok(api.includes('ENABLED: false'), 'exportApi.ENABLED is false');
 // `ControlCenter` **không** còn nút export bảng AP: nó đã bị gỡ có chủ đích (xem
 // `AGENTS.md` — "project report route is separate"), nên không có cờ để bật/tắt.
-// Cờ chỉ còn ở 3 màn vẫn dùng nó.
-for (const f of ['ProgressDetail', 'ShopList', 'ProjectOverview']) {
+// Cờ chỉ còn ở các màn vẫn dùng nó.
+// B16: màn Bản vẽ shop cũ đã bị xoá ở Pha 9 và màn v2 `Submittals.jsx` không có nút
+// export, nên không còn khẳng định nào để kiểm ở đó. Danh sách dưới đây là toàn
+// bộ màn còn dùng `exportApi.ENABLED` (đo bằng grep, không đoán).
+for (const f of ['ProgressDetail', 'ProjectOverview']) {
   const src = readFileSync(`frontend/src/hq/${f}.jsx`, 'utf8');
   ok(src.includes('exportApi.ENABLED &&'), `${f} export button guarded by flag`);
 }
