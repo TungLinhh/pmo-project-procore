@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { scratch } from './support/scratch.mjs';
-import { CHAT_MODEL, EMBED_MODEL, preferFreeModels, isAllowedRoute } from '../../backend/src/lib/ai/model-preference.js';
+import { CHAT_MODEL, EMBED_MODEL, PREFERRED_FREE_MODELS, preferFreeModels, isAllowedRoute } from '../../backend/src/lib/ai/model-preference.js';
+
+// Hợp nhất từ phase6-model-preference.mjs: danh sách ưu tiên cố định, không
+// tự sinh route từ key, và provider mock vẫn đi qua nguyên vẹn.
+assert.deepEqual(PREFERRED_FREE_MODELS, [CHAT_MODEL]);
+assert.deepEqual(preferFreeModels([{ provider: 'openrouter', model: 'foreign:free' }]), [], 'chỉ có key thì không được tự sinh route');
+assert.equal(preferFreeModels([{ provider: 'mock', model: 'mock' }])[0].model, 'mock');
 
 assert.deepEqual(preferFreeModels([
   { provider: 'openrouter', model: 'dots-studio/dots-3-note-preview:free' },

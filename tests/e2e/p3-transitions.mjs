@@ -27,8 +27,15 @@ try{
     ok(noRev.status===422 && noRev.data?.code==='REVISION_REQUIRED',`submit needs revision, got ${noRev.status}/${noRev.data?.code}`);
     const rev=await api(`/api/submittals/${sdId}/revisions`,{});
     ok(rev.status===201,`revision created, got ${rev.status}`);
-    const approved=await api(`/api/submittals/${sdId}/transition`,{to_status:'APPROVED'});
-    ok(approved.status===200 && approved.data.status==='APPROVED',`SUBMITTED to APPROVED succeeds, got ${approved.status}/${approved.data?.status}`);
+    // B16/b72b0b7: quyết định duyệt CHỈ đi qua engine bốn mắt. `transition`
+    // sang APPROVED bị 422 `APPROVAL_REQUIRED` một cách có chủ ý, nên đường
+    // đúng là ghi review cấp 1. Bất biến giữ nguyên: submittal thành APPROVED.
+    const direct=await api(`/api/submittals/${sdId}/transition`,{to_status:'APPROVED'});
+    ok(direct.status===422 && direct.data?.code==='APPROVAL_REQUIRED',
+      `duyệt tay qua transition bị chặn 422/APPROVAL_REQUIRED, got ${direct.status}/${direct.data?.code}`);
+    const approved=await api(`/api/submittals/${sdId}/reviews`,{level:1,result:'APPROVED'});
+    ok(approved.status===201 && approved.data.submittal_status==='APPROVED',
+      `review cấp 1 APPROVED đưa submittal sang APPROVED, got ${approved.status}/${approved.data?.submittal_status}`);
     const built=await api(`/api/submittals/${sdId}/transition`,{to_status:'AS_BUILT'});
     const after=await api(`/api/submittals/${sdId}`,undefined,'GET');
     const again=await api(`/api/submittals/${sdId}/transition`,{to_status:'AS_BUILT'});

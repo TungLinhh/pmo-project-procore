@@ -161,7 +161,12 @@ router.post('/:resource', async (req, res) => {
   // Cột lạ không được bỏ im lặng: màn MasterDataEdit gửi `name`/`description`
   // cho business-processes, trước đây nhận 201 với `name_vi: null` và người
   // dùng tưởng đã lưu tên. Nói thẳng cột nào không dùng được.
-  const unknown = Object.keys(body).filter((c) => !allowed.includes(c));
+  // Cột do hệ thống sở hữu (danh tính/khoá ngoại tenant) bị **bỏ qua**, không
+  // 400: client đọc nguyên dòng rồi gửi lại (POST/PATCH màn Dữ liệu chủ) không
+  // bị chặn, và việc bỏ qua chính là bất biến an ninh "không nhận id/tenant từ
+  // body". Cột *lạ* thật (gõ sai tên) vẫn 400 để không mất dữ liệu im lặng.
+  const SYSTEM_OWNED = ['id', 'tenant_id', 'created_at', 'updated_at'];
+  const unknown = Object.keys(body).filter((c) => !allowed.includes(c) && !SYSTEM_OWNED.includes(c));
   if (unknown.length) {
     return res.status(400).json({ error: `Cột không hỗ trợ cho ${table}: ${unknown.join(', ')}`, allowed });
   }

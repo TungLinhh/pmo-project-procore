@@ -108,7 +108,8 @@ export async function seedScenario(pool) {
         const report = (await c.query(
           `INSERT INTO daily_reports (project_id,report_date,status,notes)
            VALUES ($1,$2,'APPROVED','Synthetic progress observation; rain delayed slab')
-           ON CONFLICT (project_id,report_date) DO UPDATE SET notes=EXCLUDED.notes RETURNING id`,
+           ON CONFLICT (project_id,report_date) WHERE status <> 'CLOSED'
+           DO UPDATE SET notes=EXCLUDED.notes RETURNING id`,
           [pid, date],
         )).rows[0].id;
         await c.query(
