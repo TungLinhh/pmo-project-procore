@@ -14,6 +14,9 @@ function navTargetFor(n) {
   if (n.resource_type === 'issue' && n.resource_id) return `/hq/issues/item?item=${n.resource_id}`;
   if (n.resource_type === 'directive' && n.issue_id) return `/hq/issues/item?item=${n.issue_id}`;
   if (n.resource_type === 'shop_drawing' && n.resource_id) return `/hq/submittals?project=${n.project_id || ''}&submittal=${n.resource_id}`;
+  // Submittal v2 (TVGS escalation ghi resource_type này) — cùng màn v2, không
+  // trỏ màn shop cũ đã nghỉ hưu.
+  if (n.resource_type === 'submittal' && n.resource_id) return `/hq/submittals?project=${n.project_id || ''}&submittal=${n.resource_id}`;
   if (n.resource_type === 'daily_report') return `/hq`;
   if (n.resource_type === 'overdue_digest' && n.project_id) return `/hq/attention?project=${n.project_id}`;
   if (['material_submittal', 'construction_schedule_item'].includes(n.resource_type) && n.project_id) {

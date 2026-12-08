@@ -28,12 +28,25 @@ const otherUser = psql(`SELECT id FROM users WHERE tenant_id = ${otherTenant} AN
 ok(Boolean(otherTenant) && Boolean(otherUser),
   `có tenant thứ hai để thử rò — tenant=${otherTenant} admin=#${otherUser || 'không có'}`);
 
+// Dự án của **chính bài này**, không mượn dự án 1.
+//
+// `runTvgsEscalation` nay chọn nguồn theo từng dự án: dự án đã có submittal v2
+// (không VOID) thì quét `submittals`, dự án chỉ legacy mới quét
+// `material_submittals`. Bài nào khác trong bộ đầy đủ tạo submittal v2 trên dự án
+// 1 là bài này tự đỏ dù sản phẩm đúng — đúng bẫy "xanh chạy riêng, đỏ trong bộ".
+// Tự dựng dự án riêng (không PM, để chạy nhánh gửi admin) thì bài độc lập.
+const cronProject = Number(psql(`
+  INSERT INTO projects (tenant_id, code, name_vi, name_en)
+  VALUES (${homeTenant}, 'TST-CRON-' || (EXTRACT(EPOCH FROM now())::bigint % 1000000),
+          'Dự án thử cron', 'Cron scope test')
+  RETURNING id`));
+ok(Boolean(cronProject), `tự dựng dự án cho bài (chưa có PM) — #${cronProject}`);
+
 const subId = Number(psql(`
   INSERT INTO material_submittals
     (project_id, status, submittal_code, supervisor_deadline, submitted_date, created_at)
-  SELECT id, 'SUBMITTED', 'TST-CRON-' || (EXTRACT(EPOCH FROM now())::bigint % 100000),
-         CURRENT_DATE - INTERVAL '9 days', CURRENT_DATE - INTERVAL '9 days', now()
-  FROM projects WHERE id = 1 AND pm_user_id IS NULL
+  VALUES (${cronProject}, 'SUBMITTED', 'TST-CRON-' || (EXTRACT(EPOCH FROM now())::bigint % 100000),
+          CURRENT_DATE - INTERVAL '9 days', CURRENT_DATE - INTERVAL '9 days', now())
   RETURNING id`));
 
 try {
@@ -71,6 +84,10 @@ try {
     // trước khi câu xoá chạy → dòng thử nằm lại trong DB. Đã mắc đúng lỗi này.
     await db.prepare("DELETE FROM notifications WHERE resource_id = ? AND resource_type = 'material_submittal'").runAsync(subId);
     await db.prepare('DELETE FROM material_submittals WHERE id = ?').runAsync(subId);
+  }
+  if (cronProject) {
+    await db.prepare('DELETE FROM notifications WHERE project_id = ?').runAsync(cronProject).catch(() => {});
+    await db.prepare('DELETE FROM projects WHERE id = ?').runAsync(cronProject).catch(() => {});
   }
   await closeDb();
   const left = psql("SELECT count(*) FROM material_submittals WHERE submittal_code LIKE 'TST-CRON-%'");

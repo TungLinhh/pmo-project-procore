@@ -3,7 +3,7 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // UI-003: Project Control Center - 4-pillar dashboard với pie chart + hover tooltip
 // Mục 4-6: Construction / Shop / Material / Payment
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { progressFraction, isComplete, isOverdue } from '../utils/progress.js';
+import { shopNumbers, materialNumbers, progressNumbers, sourceKind } from './controlNumbers.js';
 import { useNavigate } from 'react-router-dom';
 import { projects as api, construction, submittals, procurement, getUser, request, uploads, defaultProjectId, qa } from '../api/index.js';
 import { ICON } from '../icons.jsx';
@@ -274,26 +274,19 @@ export default function ProjectControlCenter() {
   // KPI strip: số liệu thật của DỰ ÁN ĐANG XEM (trừ thẻ tổng dự án).
   const totalProjects = allProjects.length;
 
-  // PILLAR 1: Construction Progress
-  const isOverdueItem = (i) => isOverdue(i);
-  const selOverdue = schedule.filter(isOverdueItem).length;
+  // Một nguồn cho mỗi miền. `healthInfo` là bundle server công bố
+  // `sources` + `metrics` (đã đọc v2 trước legacy). controlNumbers chỉ trả số
+  // v2 khi nguồn là v2; chỉ số server chưa công bố là null → UI hiện "—",
+  // không đếm dòng legacy để lấp.
+  const referenceTime = loadedAt?.getTime() || 0;
+  const shopN = shopNumbers({ health: healthInfo || {}, rows: shopData });
+  const matN = materialNumbers({ health: healthInfo || {}, rows: materialData, referenceTime });
+  const progN = progressNumbers({ health: healthInfo || {}, rows: scheduleForKpi });
+  const sourceOf = (domain) => sourceKind(healthInfo?.sources, domain);
+  const hasV2Data = ['shop', 'material', 'schedule'].some((domain) => sourceOf(domain) === 'v2');
+  const display = (value) => (value == null ? '—' : value);
+  const formatPct = (value) => value == null ? '—' : `${value}%`;
 
-  // Server-owned v2 metrics (health.metrics). Khi dự án đã nhập BOQ/khối lượng,
-  // đây là con số đúng; dự án legacy vẫn dùng mảng schedule như cũ.
-  const v2m = healthInfo?.metrics || {};
-  const hasV2Data = (v2m.activities_total || 0) > 0
-    || (v2m.shop_total || 0) > 0
-    || (v2m.material_total || 0) > 0
-    || (v2m.ncr_open || 0) > 0;
-  const completedItems = v2m.activities_done ?? scheduleForKpi.filter(i => progressFraction(i.progress_pct) >= 1).length;
-  const totalItems = v2m.activities_total ?? scheduleForKpi.length;
-  const actualPct = v2m.earned_progress_pct != null
-    ? Math.round(v2m.earned_progress_pct)
-    : (scheduleForKpi.length > 0
-      ? Math.round(scheduleForKpi.reduce((sum, item) => sum + progressFraction(item.progress_pct), 0) / scheduleForKpi.length * 100)
-      : null);
-  const inProgressItems = Math.max(0, totalItems - completedItems);
-  const overdueItems = v2m.overdue_items ?? scheduleForKpi.filter(isOverdueItem).length;
   // Health is server-owned. Do not derive a second status from client counts.
   const levelToHealth = (lv) => (lv === 'green' ? HEALTH.ON_TRACK : lv === 'yellow' ? HEALTH.WATCH : lv === 'red' ? HEALTH.CRITICAL : HEALTH.WATCH);
   const progressHealth = healthInfo?.signals?.manpower?.level
@@ -302,101 +295,73 @@ export default function ProjectControlCenter() {
   const overallHealth = healthInfo?.overall ? levelToHealth(healthInfo.overall) : null;
   const progressColor = HEALTH_COLORS[progressHealth] || { fg: 'var(--c-text-3)' };
 
+  // PILLAR 1: Construction Progress
+  const completedItems = progN.done;
+  const totalItems = progN.total;
+  const actualPct = progN.pct;
+  const inProgressItems = progN.inProgress;
+  const overdueItems = progN.overdue;
+  const doingItems = inProgressItems != null && overdueItems != null ? Math.max(0, inProgressItems - overdueItems) : null;
   const constructionPct = actualPct;
-  const formatPct = (value) => value == null ? '—' : `${value}%`;
-
   const constructionPieData = [
     { label: t('cc.done'), value: completedItems, color: progressColor.fg, breakdown: [
-      { k: t('cc.work_item'), v: completedItems },
+      { k: t('cc.work_item'), v: display(completedItems) },
       { k: t('cc.lbl_ratio'), v: formatPct(constructionPct) },
     ]},
-    { label: t('cc.in_progress'), value: Math.max(0, inProgressItems - overdueItems), color: 'var(--c-watch)', breakdown: [
-      { k: t('cc.work_item'), v: Math.max(0, inProgressItems - overdueItems) },
+    { label: t('cc.in_progress'), value: doingItems, color: 'var(--c-watch)', breakdown: [
+      { k: t('cc.work_item'), v: display(doingItems) },
     ]},
     { label: t('cc.overdue'), value: overdueItems, color: 'var(--c-behind)', breakdown: [
-      { k: t('cc.work_item'), v: overdueItems },
+      { k: t('cc.work_item'), v: display(overdueItems) },
       { k: t('cc.lbl_note'), v: overdueItems > 0 ? t('cc.btn_escalate') : '—' },
     ]},
-  ];
-
-  const zoneProgress = (() => {
-    const byZone = {};
-    schedule.forEach(i => {
-      if (!byZone[i.zone_code]) byZone[i.zone_code] = { total: 0, done: 0 };
-      byZone[i.zone_code].total++;
-      if (isComplete(i)) byZone[i.zone_code].done++;
-    });
-    return Object.entries(byZone).map(([, v]) => Math.round(v.done / v.total * 100)).slice(0, 20);
-  })();
+  ].filter((slice) => slice.value != null);
 
   // PILLAR 2: Shopdrawing
-  const shopTotal = v2m.shop_total ?? shopData.length;
-  // shopApproved = status = APPROVED (rely on status field, not approval_date which may be set for other transitions)
-  const shopApproved = v2m.shop_approved ?? shopData.filter(s => s.status === 'APPROVED').length;
-  const shopReview = shopData.filter(s => ['SUBMITTED', 'REVIEWING'].includes(s.status)).length;
-  const shopRevision = shopData.filter(s => s.status === 'REJECTED').length;
-  const shopPending = Math.max(0, shopTotal - shopApproved - shopReview - shopRevision);
-  const shopOverdue = shopData.filter(s => {
-    if (s.approval_date) return false;
-    if (!s.planned_submit_date) return false;
-    return new Date(s.planned_submit_date) < new Date();
-  }).length;
-  const shopApprovalPct = shopTotal > 0
-    ? (v2m.shop_approved_pct ?? Math.round(shopApproved / shopTotal * 100))
-    : null;
+  const shopTotal = shopN.total;
+  const shopApproved = shopN.approved;
+  const shopReview = shopN.review;
+  const shopRevision = shopN.revision;
+  const shopPending = shopN.waiting;
+  const shopOverdue = shopN.overdue;
+  const shopApprovalPct = shopN.approvalPct;
 
   const shopPieData = [
     { label: t('cc.approved'), value: shopApproved, color: 'var(--c-on-track)', breakdown: [
-      { k: t('cc.count'), v: shopApproved },
+      { k: t('cc.count'), v: display(shopApproved) },
       { k: t('cc.lbl_ratio'), v: formatPct(shopApprovalPct) },
     ]},
     { label: t('cc.review'), value: shopReview, color: 'var(--c-review)', breakdown: [
-      { k: t('cc.count'), v: shopReview },
+      { k: t('cc.count'), v: display(shopReview) },
     ]},
     { label: t('cc.revision'), value: shopRevision, color: 'var(--c-behind)', breakdown: [
-      { k: t('cc.count'), v: shopRevision },
+      { k: t('cc.count'), v: display(shopRevision) },
       { k: t('cc.lbl_note'), v: t('cc.bql_revision') },
     ]},
     { label: t('cc.lbl_waiting'), value: shopPending, color: 'var(--c-draft)', breakdown: [
-      { k: t('cc.count'), v: shopPending },
+      { k: t('cc.count'), v: display(shopPending) },
     ]},
-  ];
+  ].filter((slice) => slice.value != null);
 
-  // PILLAR 3: Material - load from real materials table
-  const matTotal = v2m.material_total ?? materialData.length;
-  // Group by material code prefix or name_vi token
-  const matByCat = {};
-  materialData.forEach(m => {
-    // Try to group by first word of name_vi (e.g. "MEP", "STRUCTURAL", "ARCHITECTURAL")
-    const name = m.note || m.code || t('g.other');
-    const firstWord = name.split(/\s+/)[0].toUpperCase().slice(0, 12);
-    const cat = firstWord || t('g.other');
-    matByCat[cat] = (matByCat[cat] || 0) + 1;
-  });
-  const matCats = Object.entries(matByCat).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  // PILLAR 3: Material
+  const matTotal = matN.total;
+  const matComplete = matN.arrived;
+  const matFollowUp = matN.overdue;
+  const matInTransit = matN.inTransit;
+  const matWaiting = matN.waiting;
+  const matAtRisk = matN.atRisk;
+  const matCats = matN.categories;
   const matColors = ['#1e3a5f', '#2c5282', '#2563eb', '#7c3aed', '#b45309', '#15803d'];
-  const referenceTime = loadedAt?.getTime() || 0;
-  // Yêu cầu vật tư v2: DRAFT/SUBMITTED/APPROVED/REJECTED/ORDERED/CLOSED/CANCELLED.
-  const matStatus = (material) => String(material.status || 'DRAFT').toUpperCase();
-  const matComplete = v2m.material_arrived ?? materialData.filter(m => matStatus(m) === 'CLOSED').length;
-  const matFollowUp = materialData.filter((material) => {
-    const expected = material.need_date ? new Date(`${material.need_date}T00:00:00`) : null;
-    return !['CLOSED', 'CANCELLED'].includes(matStatus(material))
-      && expected && !Number.isNaN(expected.getTime()) && expected.getTime() < referenceTime;
-  }).length;
-  const matAtRisk = materialData.filter(m => ['DRAFT', 'REJECTED'].includes(matStatus(m))).length;
-  const matInTransit = materialData.filter(m => matStatus(m) === 'ORDERED').length;
-  const matWaiting = materialData.filter(m => ['SUBMITTED', 'APPROVED'].includes(matStatus(m))).length;
 
-  const matPieData = matCats.length > 0 ? matCats.map(([cat, count], i) => ({
+  const matPieData = matCats.length > 0 ? matCats.map(([cat, categoryCount], i) => ({
     label: cat,
-    value: count,
+    value: categoryCount,
     color: matColors[i % matColors.length],
     breakdown: [
-      { k: t('cc.count'), v: count },
-      { k: t('cc.lbl_ratio'), v: matTotal > 0 ? `${Math.round(count / matTotal * 100)}%` : '0%' },
+      { k: t('cc.count'), v: categoryCount },
+      { k: t('cc.lbl_ratio'), v: matTotal > 0 ? `${Math.round(categoryCount / matTotal * 100)}%` : '0%' },
     ],
-  })) : (v2m.material_total != null && v2m.material_total > 0 ? [
+  })) : (matTotal != null && matTotal > 0 && matComplete != null ? [
     { label: t('cc.done'), value: matComplete, color: 'var(--c-on-track)', breakdown: [
       { k: t('cc.count'), v: matComplete },
       { k: t('cc.lbl_ratio'), v: formatPct(matTotal > 0 ? Math.round(matComplete / matTotal * 100) : null) },
@@ -405,6 +370,20 @@ export default function ProjectControlCenter() {
       { k: t('cc.count'), v: Math.max(0, matTotal - matComplete) },
     ]},
   ] : []);
+
+  const zoneProgress = progN.zoneProgress;
+
+  // Mỗi thẻ tự nói nguồn của nó: cùng một màn có thể hiện v2 cho miền này và
+  // legacy cho miền khác, nên badge theo từng miền thay vì một nhãn chung.
+  const sourceBadge = (domain) => {
+    const kind = sourceOf(domain);
+    const label = kind === 'v2' ? t('cc.source_v2') : kind === 'legacy' ? t('cc.source_legacy') : t('cc.source_none');
+    return (
+      <span className={`badge source-${kind}`} data-testid="control-source" data-domain={domain} data-source={kind} title={t('cc.source_hint')}>
+        {label}
+      </span>
+    );
+  };
 
   // PILLAR 4: Payment - from payment_requests (falls back to payments ledger rows)
   const payTotal = paymentData.length;
@@ -548,11 +527,11 @@ export default function ProjectControlCenter() {
         <div className="kpi-card on-track">
           <div className="label">{t('cc.lbl_progress_viewing')}</div>
           <div className="value">{formatPct(actualPct)}</div>
-          <div className="sub">{completedItems}/{totalItems} {t('g.completed')}</div>
+          <div className="sub">{display(completedItems)}/{display(totalItems)} {t('g.completed')}</div>
         </div>
-        <div className={`kpi-card ${selOverdue > 0 ? 'critical' : 'watch'}`}>
+        <div className={`kpi-card ${(overdueItems || 0) > 0 ? 'critical' : 'watch'}`}>
           <div className="label">{t('cc.lbl_overdue')}</div>
-          <div className="value">{selOverdue}</div>
+          <div className="value">{display(overdueItems)}</div>
           <div className="sub">{t('cc.lbl_late_items')}</div>
         </div>
         <div className="kpi-card watch">
@@ -612,19 +591,20 @@ export default function ProjectControlCenter() {
             <div className="head">
               <h3><span className="layer-tag">L1</span>{t('cc.pillar_shop')}</h3>
               <span className="badge workflow-APPROVED">{shopApprovalPct == null ? '—' : `${shopApprovalPct}% duyệt`}</span>
+              {sourceBadge('shop')}
             </div>
             <div className="pillar-summary-row">
               <PieChart data={shopPieData} size={62} thickness={13} centerText={formatPct(shopApprovalPct)} centerSub={t('cc.suffix_approve')} />
               <div className="pillar-stats">
-                <div><strong style={{ color: 'var(--c-on-track)' }}>{shopApproved}</strong>{t('cc.suffix_approved')}</div>
-                <div><strong style={{ color: 'var(--c-review)' }}>{shopReview}</strong>{t('cc.suffix_review')}</div>
-                <div><strong style={{ color: 'var(--c-behind)' }}>{shopRevision}</strong>{t('cc.suffix_revised')}</div>
-                <div><strong>{shopPending}</strong>{t('cc.suffix_waiting')}</div>
+                <div><strong style={{ color: 'var(--c-on-track)' }}>{display(shopApproved)}</strong>{t('cc.suffix_approved')}</div>
+                <div><strong style={{ color: 'var(--c-review)' }}>{display(shopReview)}</strong>{t('cc.suffix_review')}</div>
+                <div><strong style={{ color: 'var(--c-behind)' }}>{display(shopRevision)}</strong>{t('cc.suffix_revised')}</div>
+                <div><strong>{display(shopPending)}</strong>{t('cc.suffix_waiting')}</div>
               </div>
             </div>
             <div className="metric-grid">
-              <div><span className="k">{t('cc.lbl_total_drawings')}</span><span className="v sm">{shopTotal}</span></div>
-              <div><span className="k">{t('cc.lbl_late_submit')}</span><span className="v sm" style={{ color: shopOverdue > 0 ? 'var(--c-behind)' : 'var(--c-on-track)' }}>{shopOverdue}</span></div>
+              <div><span className="k">{t('cc.lbl_total_drawings')}</span><span className="v sm">{display(shopTotal)}</span></div>
+              <div><span className="k">{t('cc.lbl_late_submit')}</span><span className="v sm" style={{ color: shopOverdue > 0 ? 'var(--c-behind)' : shopOverdue == null ? 'var(--c-text-3)' : 'var(--c-on-track)' }}>{display(shopOverdue)}</span></div>
             </div>
             <div className="warnings">
               <SCurveMini curve={sCurves?.shop} title={t('sl.ph_scurve')} />
@@ -640,19 +620,20 @@ export default function ProjectControlCenter() {
             {layerWaiting('material') && <div className="gate-banner" title={layerReasonFull('material')}>{layerReason('material')}</div>}
             <div className="head">
               <h3><span className="layer-tag">L2</span>{t('cc.pillar_material')}</h3>
-              <span className="badge workflow-PENDING">{matFollowUp > 0 ? `${matFollowUp} trễ` : 'OK'}</span>
+              <span className="badge workflow-PENDING">{matFollowUp == null ? '…' : matFollowUp > 0 ? `${matFollowUp} trễ` : 'OK'}</span>
+              {sourceBadge('material')}
             </div>
             <div className="pillar-summary-row">
-              <PieChart data={matPieData} size={62} thickness={13} centerText={`${matTotal}`} centerSub={t('cc.suffix_unit_code')} />
+              <PieChart data={matPieData} size={62} thickness={13} centerText={display(matTotal)} centerSub={t('cc.suffix_unit_code')} />
               <div className="pillar-stats">
-                <div><strong style={{ color: 'var(--c-on-track)' }}>{matComplete}</strong>{t('cc.suffix_received')}</div>
-                <div><strong style={{ color: 'var(--c-watch)' }}>{matInTransit}</strong>{t('cc.suffix_late_deliver')}</div>
-                <div><strong style={{ color: 'var(--c-behind)' }}>{matFollowUp}</strong>{t('cc.suffix_late_submit')}</div>
-                <div><strong>{matWaiting}</strong>{t('cc.wait_msb_po')}</div>
+                <div><strong style={{ color: 'var(--c-on-track)' }}>{display(matComplete)}</strong>{t('cc.suffix_received')}</div>
+                <div><strong style={{ color: 'var(--c-watch)' }}>{display(matInTransit)}</strong>{t('cc.suffix_late_deliver')}</div>
+                <div><strong style={{ color: 'var(--c-behind)' }}>{display(matFollowUp)}</strong>{t('cc.suffix_late_submit')}</div>
+                <div><strong>{display(matWaiting)}</strong>{t('cc.wait_msb_po')}</div>
               </div>
             </div>
             <div className="metric-grid">
-              <div><span className="k">{t('cc.processing')}</span><span className="v sm">{matAtRisk}</span></div>
+              <div><span className="k">{t('cc.processing')}</span><span className="v sm">{display(matAtRisk)}</span></div>
               <div><span className="k">{t('cc.lbl_feedback')}</span><span className="v sm" title={gateInfo?.feedback?.reason_vi || ''}>{gateInfo?.feedback?.state === 'WAITING' ? t('cc.g5_waiting') : '—'}</span></div>
             </div>
             <div className="warnings">
@@ -672,19 +653,20 @@ export default function ProjectControlCenter() {
               <span className={`badge ${progressHealth ? `health-${progressHealth}` : 'workflow-DRAFT'}`}>
                 {progressHealth ? progressHealth.replace('_', ' ') : '—'}
               </span>
+              {sourceBadge('schedule')}
             </div>
             <div className="pillar-summary-row">
               <PieChart data={constructionPieData} size={62} thickness={13} centerText={formatPct(constructionPct)} centerSub={t('g.completed')} />
               <div className="pillar-stats">
-                <div><strong style={{ color: 'var(--c-on-track)' }}>{completedItems}</strong> xong / {totalItems}</div>
-                <div><strong style={{ color: 'var(--c-watch)' }}>{Math.max(0, inProgressItems - overdueItems)}</strong>{t('cc.suffix_doing')}</div>
-                <div><strong style={{ color: 'var(--c-behind)' }}>{overdueItems}</strong>{t('cc.suffix_overdue')}</div>
+                <div><strong style={{ color: 'var(--c-on-track)' }}>{display(completedItems)}</strong> xong / {display(totalItems)}</div>
+                <div><strong style={{ color: 'var(--c-watch)' }}>{display(doingItems)}</strong>{t('cc.suffix_doing')}</div>
+                <div><strong style={{ color: 'var(--c-behind)' }}>{display(overdueItems)}</strong>{t('cc.suffix_overdue')}</div>
                 <div><strong>{manpower7d ?? '—'}</strong>{t('cc.suffix_manpower7')}</div>
               </div>
             </div>
             <div className="metric-grid">
               <div><span className="k">{t('cc.lbl_last_plan')}</span><span className="v sm">{sCurves?.construction?.planned?.labels?.at(-1) || '—'}</span></div>
-              <div><span className="k">{t('cc.lbl_zone')}</span><span className="v sm">{Object.keys(schedule.reduce((acc, i) => { acc[i.zone_code] = 1; return acc; }, {})).length}</span></div>
+              <div><span className="k">{t('cc.lbl_zone')}</span><span className="v sm">{display(progN.zoneCount)}</span></div>
             </div>
             <div className="warnings">
               <SCurveMini curve={sCurves?.construction} title={t('cc.scurve_construction')} />

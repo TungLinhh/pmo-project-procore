@@ -6,7 +6,7 @@
 // một submittal VOID + shop drawing legacy (VOID không được coi là "đã có v2").
 import assert from 'node:assert/strict';
 import { scratch } from './support/scratch.mjs';
-import { seedTestAccounts } from '../tools/fixture-data.mjs';
+import { seedTestAccounts, seedSecondTenant } from '../tools/fixture-data.mjs';
 
 const checks = [];
 const check = (name, ok, detail = '') => {
@@ -270,6 +270,149 @@ try {
   const g1 = (voidGates.data?.gates || []).find((g) => g.id === 'G1');
   check('VOID-only: gate G1 dùng shop drawing legacy (OPEN, không WAITING vì 0)',
     g1?.state === 'OPEN', `state=${g1?.state} value=${g1?.metric_value}`);
+
+  // ── 8. TVGS escalation cron: v2 trước, legacy sau, đúng tenant, idempotent ──
+  // Gọi thẳng `runTvgsEscalation()` (không HTTP): route HTTP có requireAuth nên
+  // GUC tenant được set và lỗi rò tenant không tái hiện được (xem
+  // cron-tenant-scope.mjs). Cron thật chạy ngoài ngữ cảnh tenant.
+  const savedCronEnv = {};
+  for (const [k, v] of Object.entries(s.env)) { savedCronEnv[k] = process.env[k]; process.env[k] = v; }
+  try {
+    const { runTvgsEscalation } = await import('../../backend/src/routes/jobs.js');
+    // Dự án chính đã có submittal v2 ⇒ nguồn v2. Đẩy ngày trình quá hạn.
+    await s.db.query("UPDATE submittals SET submitted_at = now() - interval '10 days' WHERE id = $1", [s1.id]);
+    // Cùng dự án v2: một material_submittal legacy quá hạn KHÔNG được escalate.
+    const legacyInV2 = (await s.db.query(
+      `INSERT INTO material_submittals (project_id, status, submittal_code, supervisor_deadline, submitted_date)
+       VALUES ($1, 'SUBMITTED', $2, CURRENT_DATE - 9, CURRENT_DATE - 9) RETURNING id`,
+      [pid, `SS-LEG-IN-V2-${Date.now()}`],
+    )).rows[0];
+    // Dự án chỉ legacy: vẫn chạy như cũ.
+    const legacyProject = (await s.db.query(
+      'INSERT INTO projects (tenant_id, code, name_vi) VALUES ($1, $2, $3) RETURNING id',
+      [tenantId, `SS-LEGACY-${Date.now()}`, 'Dự án legacy'],
+    )).rows[0];
+    const legacySub = (await s.db.query(
+      `INSERT INTO material_submittals (project_id, status, submittal_code, supervisor_deadline, submitted_date)
+       VALUES ($1, 'SUBMITTED', $2, CURRENT_DATE - 9, CURRENT_DATE - 9) RETURNING id`,
+      [legacyProject.id, `SS-LEGACY-${Date.now()}`],
+    )).rows[0];
+    // Tenant thứ hai: cùng loại submittal v2 quá hạn.
+    const t2 = await seedSecondTenant(s.db);
+    const t2Sub = (await s.db.query(
+      `INSERT INTO submittals (tenant_id, project_id, type, code, status, submitted_at, created_by)
+       VALUES ($1, $2, 'SHOP_DRAWING', $3, 'SUBMITTED', now() - interval '10 days', $4) RETURNING id`,
+      [t2.tenantId, t2.projectId, `SS-T2-${Date.now()}`, t2.adminId],
+    )).rows[0];
+
+    const notificationsFor = async (resourceType, resourceId) => (await s.db.query(
+      `SELECT n.id, n.tenant_id, u.tenant_id AS user_tenant
+         FROM notifications n JOIN users u ON u.id = n.user_id
+        WHERE n.resource_type = $1 AND n.resource_id = $2`,
+      [resourceType, resourceId],
+    )).rows;
+
+    // Chạy theo tenant 1: tenant 2 chưa được đụng.
+    await runTvgsEscalation(tenantId);
+    const scopedV2 = await notificationsFor('submittal', s1.id);
+    check('cron v2: submittal quá hạn của dự án v2 được escalate', scopedV2.length >= 1, `${scopedV2.length} thông báo`);
+    check('cron v2: mọi thông báo cùng tenant với người nhận (không rò)',
+      scopedV2.length > 0 && scopedV2.every((n) => Number(n.tenant_id) === Number(n.user_tenant)),
+      JSON.stringify(scopedV2.map((n) => [n.tenant_id, n.user_tenant])));
+    const t2Before = await notificationsFor('submittal', t2Sub.id);
+    check('cron: chạy theo tenant không đụng dự án tenant khác', t2Before.length === 0, `${t2Before.length} thông báo`);
+    const legacyInV2Notif = await notificationsFor('material_submittal', legacyInV2.id);
+    check('cron: dự án đã có v2 không escalate material_submittals legacy (không cộng gộp)',
+      legacyInV2Notif.length === 0, `${legacyInV2Notif.length} thông báo`);
+    const legacyNotif = await notificationsFor('material_submittal', legacySub.id);
+    check('cron legacy: dự án chỉ legacy vẫn chạy như cũ',
+      legacyNotif.length >= 1 && legacyNotif.every((n) => Number(n.tenant_id) === Number(n.user_tenant)),
+      `${legacyNotif.length} thông báo`);
+    const marked = (await s.db.query('SELECT escalated_at FROM submittals WHERE id = $1', [s1.id])).rows[0].escalated_at;
+    check('cron v2: escalated_at được ghi trên submittals (không phải bảng legacy)', Boolean(marked));
+
+    const totalBefore = Number((await s.db.query('SELECT count(*)::int AS c FROM notifications')).rows[0].c);
+    await runTvgsEscalation(tenantId);
+    const totalAfter = Number((await s.db.query('SELECT count(*)::int AS c FROM notifications')).rows[0].c);
+    check('cron: chạy lại trong ngày không nhân đôi (idempotent qua escalated_at)',
+      totalAfter === totalBefore, `${totalBefore} → ${totalAfter}`);
+
+    // Đường cron thật chạy toàn hệ thống: tenant 2 mới được escalate.
+    await runTvgsEscalation();
+    const t2After = await notificationsFor('submittal', t2Sub.id);
+    check('cron toàn hệ thống: tenant 2 được escalate, không rò chéo',
+      t2After.length >= 1
+        && t2After.every((n) => Number(n.tenant_id) === Number(n.user_tenant) && Number(n.tenant_id) === Number(t2.tenantId)),
+      `${t2After.length} thông báo`);
+  } finally {
+    for (const [k, v] of Object.entries(savedCronEnv)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+
+  // ── 9. ControlCenter: một nguồn cho mỗi miền (không trộn v2 với legacy) ──
+  // Không có bài trình duyệt nào mở ControlCenter (nó nằm trong <details> của
+  // /hq), nên đo hàm thuần mà màn hình dùng thay vì đọc chữ trong file.
+  const { shopNumbers, materialNumbers, progressNumbers } = await import('../../frontend/src/hq/controlNumbers.js');
+  const v2Health = {
+    sources: { shop: 'submittals_v2', material: 'procurement_v2', schedule: 'progress_v2' },
+    metrics: {
+      shop_total: 4, shop_approved: 1, shop_pending: 1, shop_approved_pct: 25,
+      material_total: 3, material_arrived: 1, material_arrived_pct: 33.3, material_lines_overdue: 2,
+      activities_total: 5, activities_done: 2, overdue_items: 1, earned_progress_pct: 40,
+    },
+  };
+  // Dòng legacy cố ý khác hẳn số v2: nếu trộn, các khẳng định dưới sẽ đỏ.
+  const legacyRows = {
+    shop: [
+      { status: 'APPROVED', planned_submit_date: '2020-01-01' },
+      { status: 'SUBMITTED', planned_submit_date: '2020-01-01' },
+      { status: 'REJECTED' },
+    ],
+    materials: [{ status: 'ORDERED', need_date: '2020-01-01' }, { status: 'DRAFT' }],
+    schedule: [
+      { progress_pct: 0.5, plan_end_date: '2020-01-01', zone_code: 'A' },
+      { progress_pct: 1, zone_code: 'A' },
+      { progress_pct: 0.2, zone_code: 'B' },
+    ],
+  };
+  const shopV2 = shopNumbers({ health: v2Health, rows: legacyRows.shop });
+  check('ControlCenter shop: số v2 lấy từ server, không đếm legacy',
+    shopV2.source === 'v2' && shopV2.total === 4 && shopV2.approved === 1 && shopV2.review === 1 && shopV2.waiting === 2,
+    JSON.stringify(shopV2));
+  check('ControlCenter shop: chỉ số v2 chưa công bố là null, không lấp bằng legacy',
+    shopV2.revision === null && shopV2.overdue === null, JSON.stringify(shopV2));
+  const matV2 = materialNumbers({ health: v2Health, rows: legacyRows.materials });
+  check('ControlCenter material: số v2 lấy từ server, không đếm legacy',
+    matV2.source === 'v2' && matV2.total === 3 && matV2.arrived === 1 && matV2.overdue === 2 && matV2.waiting === 2,
+    JSON.stringify(matV2));
+  check('ControlCenter material: trạng thái yêu cầu chưa công bố là null',
+    matV2.inTransit === null && matV2.atRisk === null && matV2.categories.length === 0, JSON.stringify(matV2));
+  const progV2 = progressNumbers({ health: v2Health, rows: legacyRows.schedule });
+  check('ControlCenter progress: số v2 lấy từ server, không đếm legacy',
+    progV2.source === 'v2' && progV2.total === 5 && progV2.done === 2 && progV2.overdue === 1 && progV2.zoneProgress.length === 0,
+    JSON.stringify(progV2));
+
+  const legacyOnlyHealth = {
+    sources: { shop: 'legacy', material: 'legacy', schedule: 'legacy' },
+    metrics: { shop_total: null, material_total: null, activities_total: null },
+  };
+  const shopLegacy = shopNumbers({ health: legacyOnlyHealth, rows: legacyRows.shop });
+  const matLegacy = materialNumbers({ health: legacyOnlyHealth, rows: legacyRows.materials });
+  const progLegacy = progressNumbers({ health: legacyOnlyHealth, rows: legacyRows.schedule });
+  check('ControlCenter legacy: dự án chưa có v2 vẫn đếm dòng legacy như cũ',
+    shopLegacy.source === 'legacy' && shopLegacy.total === 3 && shopLegacy.approved === 1
+      && shopLegacy.review === 1 && shopLegacy.revision === 1
+      && matLegacy.total === 2 && matLegacy.overdue === 1
+      && progLegacy.total === 3 && progLegacy.done === 1,
+    JSON.stringify({ shop: shopLegacy, mat: matLegacy, prog: progLegacy }));
+
+  const vi = (await import('../../frontend/src/i18n/vi.js')).default;
+  const en = (await import('../../frontend/src/i18n/en.js')).default;
+  const sourceKeys = ['cc.source_v2', 'cc.source_legacy', 'cc.source_none', 'cc.source_hint'];
+  check('ControlCenter: nhãn nguồn có đủ ở cả vi và en', sourceKeys.every((k) => vi[k] && en[k]));
+  const { readFileSync } = await import('node:fs');
+  const ccText = readFileSync(new URL('../../frontend/src/hq/ControlCenter.jsx', import.meta.url), 'utf8');
+  check('ControlCenter: dùng controlNumbers + hiện badge nguồn',
+    ccText.includes("from './controlNumbers.js'") && ccText.includes('data-testid="control-source"'));
 } finally {
   await s.close();
 }

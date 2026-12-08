@@ -48,29 +48,66 @@ async function insertNotification(db, tenantId, userId, title, body, projectId, 
 //     ngay": trước đây nút đó gọi hàm không tham số nên **admin tenant A bấm một
 //     cái là tenant B nhận thông báo**, và phản hồi trả về cho admin A danh sách
 //     `submittal_code`/`project_code` của tenant B. Vừa rò dữ liệu vừa ghi chéo.
+// Hạn TVGS của v2 = ngày trình + số ngày này (v2 không có cột hạn riêng).
+// Cùng mốc 3 ngày với hàng chờ "Cần xử lý" ở `lib/attention.js`.
+const TVGS_REVIEW_DAYS = 3;
+
 export async function runTvgsEscalation(scopeTenantId = null) {
   const db = getDb();
   const now = new Date();
   const escalated = [];
+  const scannedBySource = { submittal: 0, material_submittal: 0 };
 
-  // 1. Tìm submittals quá TVGS deadline, chưa được escalate hôm nay.
+  // 1. Tìm submittals quá hạn TVGS, chưa escalate trong ngày.
+  //
+  // Một miền, một nguồn cho mỗi dự án: dự án đã có submittal v2 (không tính
+  // VOID) thì chỉ quét `submittals`; dự án chưa có mới quét bảng legacy. Không
+  // cộng gộp hai nguồn — cùng một hồ sơ sẽ bị báo hai lần.
+  //
+  // `submittals` v2 không có cột `supervisor_deadline`: hạn tương đương là
+  // ngày trình + TVGS_REVIEW_DAYS, đúng quy tắc `lib/attention.js` đang dùng.
+  // `escalated_at` (thêm ở migration 9999bw) chặn escalate lặp trong cùng ngày.
   // NULL deadlines excluded in SQL (new Date(null) = 1970 → bogus huge daysLate + CEO spam).
   const overdue = await db.prepare(`
-    SELECT ms.*, p.code AS project_code, p.name_vi AS project_name,
+    WITH v2_projects AS (
+      SELECT DISTINCT project_id FROM submittals WHERE status <> 'VOID'
+    ),
+    candidates AS (
+      SELECT 'submittal'::text AS source, s.id, s.project_id, s.code AS submittal_code,
+             COALESCE(s.submitted_at, s.created_at)::date + ?::int AS deadline,
+             s.escalated_at
+        FROM submittals s
+        JOIN v2_projects vp ON vp.project_id = s.project_id
+       WHERE s.status IN ('SUBMITTED', 'REVIEWING')
+      UNION ALL
+      SELECT 'material_submittal'::text, ms.id, ms.project_id, ms.submittal_code,
+             ms.supervisor_deadline, ms.escalated_at::timestamptz
+        FROM material_submittals ms
+       WHERE ms.status = 'SUBMITTED'
+         AND ms.supervisor_deadline IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM v2_projects vp WHERE vp.project_id = ms.project_id)
+    )
+    SELECT c.source, c.id, c.project_id, c.submittal_code,
+           (CURRENT_DATE - c.deadline)::int AS days_late,
+           p.code AS project_code, p.name_vi AS project_name,
            p.tenant_id AS project_tenant_id,
            p.pm_user_id, u.email AS pm_email, u.name AS pm_name
-    FROM material_submittals ms
-    JOIN projects p ON p.id = ms.project_id
-    LEFT JOIN users u ON u.id = p.pm_user_id
-    WHERE ms.status = 'SUBMITTED'
-      AND ms.supervisor_deadline IS NOT NULL
-      AND ms.supervisor_deadline < CURRENT_DATE
-      AND (ms.escalated_at IS NULL OR ms.escalated_at < CURRENT_DATE)
+    FROM candidates c
+    JOIN projects p ON p.id = c.project_id
+    -- PM cũng phải cùng tenant với dự án: pm_user_id trỏ chéo tenant là dữ liệu
+    -- hỏng, không được biến nó thành thông báo rò.
+    LEFT JOIN users u ON u.id = p.pm_user_id AND u.tenant_id = p.tenant_id
+    WHERE c.deadline < CURRENT_DATE
+      AND (c.escalated_at IS NULL OR c.escalated_at < CURRENT_DATE)
       ${scopeTenantId == null ? '' : 'AND p.tenant_id = ?'}
-  `).allAsync(...(scopeTenantId == null ? [] : [scopeTenantId]));
+    ORDER BY c.deadline, c.source, c.id
+  `).allAsync(TVGS_REVIEW_DAYS, ...(scopeTenantId == null ? [] : [scopeTenantId]));
 
   for (const sub of overdue) {
-    const daysLate = Math.floor((now - new Date(sub.supervisor_deadline)) / 86400000);
+    const daysLate = Number(sub.days_late) || 0;
+    const isV2 = sub.source === 'submittal';
+    const resourceType = sub.source;
+    scannedBySource[sub.source] = (scannedBySource[sub.source] || 0) + 1;
     try {
       // 2. Gửi notification cho PM của dự án (nếu có)
       if (sub.pm_user_id) {
@@ -81,7 +118,7 @@ export async function runTvgsEscalation(scopeTenantId = null) {
           `[ESCALATE] TVGS quá hạn ${daysLate} ngày`,
           `Submittal ${sub.submittal_code} (dự án ${sub.project_code}) chờ TVGS duyệt quá ${daysLate} ngày. Cần follow-up ngay.`,
           sub.project_id,
-          'material_submittal',
+          resourceType,
           sub.id,
           'warning'
         );
@@ -104,7 +141,7 @@ export async function runTvgsEscalation(scopeTenantId = null) {
             `[ESCALATE] TVGS quá hạn ${daysLate} ngày — dự án chưa có PM`,
             `Submittal ${sub.submittal_code} (${sub.project_code}) — dự án chưa gán PM. Vui lòng gán PM.`,
             sub.project_id,
-            'material_submittal',
+            resourceType,
             sub.id,
             'warning'
           );
@@ -124,21 +161,23 @@ export async function runTvgsEscalation(scopeTenantId = null) {
           `[CEO] Submittal quá hạn TVGS`,
           `${sub.submittal_code} (${sub.project_code}) quá ${daysLate} ngày TVGS. PM: ${sub.pm_name || '—'}`,
           sub.project_id,
-          'material_submittal',
+          resourceType,
           sub.id,
           'critical'
         );
       }
 
-      // 4. Mark escalated
-      await db.prepare(`UPDATE material_submittals SET escalated_at = now() WHERE id = $1`).runAsync(sub.id);
+      // 4. Mark escalated trên đúng bảng nguồn.
+      await db.prepare(
+        `UPDATE ${isV2 ? 'submittals' : 'material_submittals'} SET escalated_at = now() WHERE id = ?`
+      ).runAsync(sub.id);
 
       // 5. Webhook fan-out (Wave D4): overdue events for subscribed endpoints.
       try {
         const { emitWebhook } = await import('../lib/erp-webhook.js');
         await emitWebhook(sub.project_tenant_id, 'submittal.overdue', {
           submittal_id: sub.id, submittal_code: sub.submittal_code,
-          project_id: sub.project_id, days_late: daysLate,
+          project_id: sub.project_id, days_late: daysLate, source: resourceType,
         });
       } catch {}
 
@@ -147,16 +186,22 @@ export async function runTvgsEscalation(scopeTenantId = null) {
         submittal_code: sub.submittal_code,
         project_code: sub.project_code,
         days_late: daysLate,
+        source: resourceType,
         pm_notified: !!sub.pm_user_id,
         ceos_notified: ceos.length,
       });
     } catch (e) {
-      console.error(`[escalate] failed for submittal ${sub.id}:`, e.message);
+      console.error(`[escalate] failed for ${resourceType} ${sub.id}:`, e.message);
     }
   }
 
   _lastRun = now.toISOString();
-  _lastResult = { escalated_count: escalated.length, items: escalated };
+  _lastResult = {
+    escalated_count: escalated.length,
+    scanned: overdue.length,
+    scanned_by_source: scannedBySource,
+    items: escalated,
+  };
   return _lastResult;
 }
 
