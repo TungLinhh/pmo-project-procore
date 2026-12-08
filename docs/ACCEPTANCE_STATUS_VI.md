@@ -66,7 +66,9 @@ Hệ quả cần nhớ:
 Gói R2 (2026-12-05) chấp nhận **nguồn** trong phạm vi hạn chế, không chấp nhận
 production. Các giới hạn được gói ghi rõ:
 
-- ~~`/api/ready` = 503 vì 10 migration chờ~~ **đã migrate 2026-12-07 04:50**: backup
+- ~~`/api/ready` = 503 vì migration chờ~~ **đã migrate 2026-12-07 04:50 và 2026-12-08 14:14**
+  (đợt sau: 4 migration `9999bt`–`9999bw`, backup `data/backups/pmo-pre-migrate-20261208-141422.dump`,
+  ledger 89 file, `/api/ready` **200**): backup
   `data/backups/pmo-pre-migrate-20261207-044856.dump` (21,6 MB, sha256 ghi kèm), diễn tập
   restore PASS (94 bảng, 46.255 dòng, 0 bảng lệch), `init.js` applied 10/85, `/api/ready`
   **HTTP 200**. Tầng C **vẫn CHƯA ĐẠT** vì các mục còn lại bên dưới (TLS, fresh boot,
