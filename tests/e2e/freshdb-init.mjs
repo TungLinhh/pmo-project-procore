@@ -6,7 +6,7 @@ import { databaseEnv } from '../tools/database-env.mjs';
 // second init.js run idempotent.
 // Run: PGHOST/PGPORT/PGUSER/PGPASSWORD env (defaults local dev) —
 //   node tests/e2e/freshdb-init.mjs
-import { waitForServer } from './lib.mjs';
+import { waitForServerOrDump } from './lib.mjs';
 import { execSync, spawn } from 'node:child_process';
 import { userInfo } from 'node:os';
 
@@ -70,8 +70,8 @@ if (!failures) {
 }
 
 // 3. boot backend on the fresh DB, verify the empty product answers correctly
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...databaseEnv(DBNAME), PORT: '3220' }, stdio: 'ignore' });
-await waitForServer('http://localhost:3220');
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...databaseEnv(DBNAME), PORT: '3220' }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump('http://localhost:3220', srv);
 try {
   const BASE = 'http://localhost:3220';
   const login = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }) });

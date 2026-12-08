@@ -5,7 +5,7 @@ import { databaseEnv } from '../tools/database-env.mjs';
 // Synthetic workbooks only (shapes copied from step1-01/02 + daily-wizard) —
 // no /mnt/c paths, no dev-DB mutation. Drops the scratch DB afterwards.
 // Run: node tests/e2e/pipeline-guard.mjs
-import { waitForServer } from './lib.mjs';
+import { waitForServerOrDump } from './lib.mjs';
 import { execSync, spawn } from 'node:child_process';
 import { writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -58,8 +58,8 @@ ok(true, 'scratch DB init ok');
   ok(true, `app role ${appUser} được cấp quyền trên ${DBNAME}`);
 }
 
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...databaseEnv(DBNAME), PORT: String(PORT), LOGIN_RATE_MAX: '1000' }, stdio: 'ignore', cwd: ROOT });
-await waitForServer(BASE);
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...databaseEnv(DBNAME), PORT: String(PORT), LOGIN_RATE_MAX: '1000' }, stdio: ['ignore', 'pipe', 'pipe'], cwd: ROOT });
+await waitForServerOrDump(BASE, srv);
 
 const qp = (db, sql) => execSync(`PGPASSWORD=${PG.password} ${process.env.PSQL_BIN || 'psql'} -h ${PG.host} -p ${PG.port} -U ${PG.user} -d ${db} -t -A -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim().split('\n')[0];
 try {

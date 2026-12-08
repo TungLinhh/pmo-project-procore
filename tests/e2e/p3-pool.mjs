@@ -30,18 +30,27 @@ ok(r.clients <= 3, `no connection leak at rest (${r.clients} client(s))`);
 
 // graceful shutdown: boot server, SIGTERM, expect exit 0 quickly
 const { default: net } = await import('node:net');
+const { freePort, waitForServerOrDump } = await import('./lib.mjs');
+const port = await freePort();
+const BASE = `http://127.0.0.1:${port}`;
 const srv = spawn('node', ['backend/src/index.js'], {
-  env: { ...process.env, PORT: '3231' }, stdio: 'ignore', cwd: ROOT,
+  env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'], cwd: ROOT,
 });
-await new Promise((res) => setTimeout(res, 3000));
-// wedge a half-open connection (headers never completed) — shutdown must
-// still terminate instead of hanging inside server.close() forever.
-const wedged = net.connect(3231, '127.0.0.1', () => wedged.write('GET /api/health HTTP/1.1\r\nHost: x\r\n'));
-await new Promise((res) => setTimeout(res, 500));
-const t0 = Date.now();
-const code = await new Promise((res) => { srv.on('exit', res); srv.kill('SIGTERM'); setTimeout(() => res('TIMEOUT'), 15000); });
-wedged.destroy();
-ok(code === 0, `SIGTERM with wedged connection → exit 0 in ${Date.now() - t0}ms (got ${code})`);
+let wedged;
+try {
+  // Chờ /api/ready thật thay vì đoán 3s; in log server nếu không lên.
+  await waitForServerOrDump(BASE, srv);
+  // wedge a half-open connection (headers never completed) — shutdown must
+  // still terminate instead of hanging inside server.close() forever.
+  wedged = net.connect(port, '127.0.0.1', () => wedged.write('GET /api/health HTTP/1.1\r\nHost: x\r\n'));
+  await new Promise((res) => setTimeout(res, 500));
+  const t0 = Date.now();
+  const code = await new Promise((res) => { srv.on('exit', res); srv.kill('SIGTERM'); setTimeout(() => res('TIMEOUT'), 15000); });
+  ok(code === 0, `SIGTERM with wedged connection → exit 0 in ${Date.now() - t0}ms (got ${code})`);
+} finally {
+  wedged?.destroy();
+  try { srv.kill('SIGKILL'); } catch {}
+}
 
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

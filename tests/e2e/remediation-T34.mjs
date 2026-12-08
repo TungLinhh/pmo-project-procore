@@ -50,6 +50,9 @@ const freePort = () => new Promise((resolve, reject) => {
   tryOne();
 });
 const s = await scratch({ port: await freePort(), prefix: 't34_pay' });
+// Server + DB scratch phải đóng dù khẳng định/seed ném: nếu không, tiến trình kế
+// tiếp thấy cổng bận và DB rác còn nguyên.
+try {
 const { seedTestAccounts } = await import('../tools/fixture-data.mjs');
 await seedTestAccounts(s.db);
 const fixtureTenant = (await s.db.query("SELECT id FROM tenants WHERE code='hbg'")).rows[0].id;
@@ -109,7 +112,9 @@ await check('ERP cùng project, mock không chạm mạng', async () => {
   const csv = await fetch(`${BASE}/api/export/ap-ledger.csv?project_id=${pid}`, { headers: { Authorization: `Bearer ${admin}` } });
   assert.equal(csv.status, 200, `csv cùng project: got ${csv.status}`);
 });
-await s.close();
+} finally {
+  await s.close();
+}
 
 await check('frontend build ra tmp xanh', () => {
   const out = mkdtempSync(join(tmpdir(), 't34-dist-'));

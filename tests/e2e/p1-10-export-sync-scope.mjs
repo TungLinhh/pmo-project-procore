@@ -1,7 +1,7 @@
 import '../tools/require-test-target.mjs';
 // P1-10: scope call — xlsx export HIDDEN (no dead downloads), offline-sync VISIBLE (works).
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-10-export-sync-scope.mjs
-import { waitForServer } from './lib.mjs';
+import { waitForServerOrDump } from './lib.mjs';
 import { spawn, execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
@@ -33,8 +33,8 @@ ok(index.includes("app.use('/api/export'"), 'backend mounts /api/export (route h
 // --- offline-sync: kept visible because queue + resolve work (verified in p1-02)
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 const BASE = 'http://localhost:3210';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3210' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3210' }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 try {
   const login = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }) });
   const { token } = await login.json();

@@ -22,15 +22,19 @@ try {
   await seedScenario(db.db);
   await db.start({ AI_MODEL_OFF: '1', AI_JOB_WORKER_DISABLED: '1' });
   vite = spawn(process.execPath, [resolve('node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', '3521', '--strictPort'], {
-    cwd: resolve('frontend'), env: { ...process.env, VITE_API_PROXY_TARGET: base }, stdio: 'ignore',
+    cwd: resolve('frontend'), env: { ...process.env, VITE_API_PROXY_TARGET: base }, stdio: ['ignore', 'pipe', 'pipe'],
   });
+  // Không nuốt log của Vite: cổng bận/cấu hình sai phải đọc được.
+  let viteLog = '';
+  vite.stdout.on('data', (d) => { viteLog += d; });
+  vite.stderr.on('data', (d) => { viteLog += d; });
   let ready = false;
   for (let i = 0; i < 200; i++) {
     try { if ((await fetch(`${web}/login`)).ok) { ready = true; break; } } catch {}
-    if (vite.exitCode != null) throw Error('Vite exited before becoming ready');
+    if (vite.exitCode != null) throw Error(`Vite exited before becoming ready: ${viteLog.slice(-2000)}`);
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 100));
   }
-  assert(ready, 'isolated Vite server is ready');
+  assert(ready, `isolated Vite server is ready${ready ? '' : `: ${viteLog.slice(-2000)}`}`);
   const login = await fetch(`${base}/api/auth/login`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }),

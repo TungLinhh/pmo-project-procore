@@ -1,7 +1,7 @@
 import '../tools/require-test-target.mjs';
 // P0-05: notifyMany arity fixed; directive + manual notification create real rows.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p0-05-notify.mjs
-import { waitForServer } from './lib.mjs';
+import { waitForServerOrDump } from './lib.mjs';
 import { spawn } from 'node:child_process';
 import { cleanupOnExit } from './lib-cleanup.mjs';
 import { createRequire } from 'node:module';
@@ -12,8 +12,8 @@ let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 const BASE = 'http://localhost:3105';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3105' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3105' }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 
 // Dọn dữ liệu thật — xem `lib-cleanup.mjs`.
 cleanupOnExit(['directive-p0-05-%', 'p0-05-%'], { label: 'p0-05-notify' });

@@ -2,15 +2,16 @@ import '../tools/require-test-target.mjs';
 // P2-13: jobs escalate locked to admin/ceo (+NULL deadlines never match),
 // master-data writes validated per resource with server-side tenant. Real PG + server.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p2-jobs-masterdata.mjs
-import { waitForServer } from './lib.mjs';
+import { freePort, waitForServerOrDump } from './lib.mjs';
 import { spawn } from 'node:child_process';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
-const BASE = 'http://localhost:3107';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3107' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const PORT = await freePort();
+const BASE = `http://127.0.0.1:${PORT}`;
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 
 try {
   const loginAs = async (email) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }) }).then(r => r.json()).then(j => j.token);

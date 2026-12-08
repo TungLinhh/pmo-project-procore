@@ -2,7 +2,7 @@ import '../tools/require-test-target.mjs';
 // P0-03: wizard endpoints require auth; authed demo login still passes auth layer.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p0-03-wizard-auth.mjs
 import { execSync, spawn } from 'node:child_process';
-import { psql, waitForServer } from './lib.mjs';
+import { psql, waitForServerOrDump } from './lib.mjs';
 import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
 
 let failures = 0;
@@ -13,8 +13,8 @@ const env = { ...process.env, DATABASE_URL: process.env.DATABASE_URL || 'postgre
 
 // Dọn dự án thử nghiệm nếu bài dừng giữa chừng — xem `lib-cleanup.mjs`.
 cleanupProjectsOnExit(['WIZ-AUTH-%'], { label: 'p0-03-wizard-auth' });
-const srv = spawn('node', ['backend/src/index.js'], { env, stdio: 'ignore' });
-await waitForServer(BASE);
+const srv = spawn('node', ['backend/src/index.js'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 const dead = srv.exitCode !== null && srv.exitCode !== undefined;
 ok(!dead, 'server booted');
 

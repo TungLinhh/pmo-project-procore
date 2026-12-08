@@ -4,7 +4,7 @@ import '../tools/require-test-target.mjs';
 // API, then asserts dashboard/OTD/payment/shop surfaces reflect the data.
 // Needs the real BTE folder; skips cleanly when absent (CI).
 // Run: BTE_DATA_DIR=... DATABASE_URL=... node tests/e2e/step1-06-bte-dashboard.mjs
-import { waitForServer } from './lib.mjs';
+import { waitForServerOrDump } from './lib.mjs';
 import { spawn } from 'node:child_process';
 import { psqlQuery } from '../tools/env.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -30,8 +30,8 @@ const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.
 const BASE = 'http://localhost:3217';
 const psql = psqlQuery;
 
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3217' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3217' }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 const pid = { value: null };
 try {
   const login = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }) });

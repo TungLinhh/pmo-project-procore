@@ -3,10 +3,14 @@ import '../tools/require-test-target.mjs';
 import { spawn } from 'node:child_process';
 import { getDb, closeDb } from '../../backend/src/db/index.js';
 import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
+import { freePort, waitForServerOrDump } from './lib.mjs';
 
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 process.env.DATABASE_URL = DB;
-const BASE = process.env.BASE_URL || 'http://127.0.0.1:3126';
+// Cổng riêng do OS cấp: không giành cổng của server dùng chung (spawn sẽ EADDRINUSE
+// trong im lặng và bài nói chuyện với server khác cấu hình).
+const PORT = await freePort();
+const BASE = `http://127.0.0.1:${PORT}`;
 let failures = 0;
 const ok = (condition, message) => { console.log(`${condition ? 'PASS' : 'FAIL'} — ${message}`); if (!condition) failures += 1; };
 const call = async (token, path, options = {}) => {
@@ -18,9 +22,8 @@ const call = async (token, path, options = {}) => {
   return { status: response.status, body };
 };
 const login = async (email) => (await call(null, '/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password: 'admin123' }) })).body?.token;
-const port = new URL(BASE).port || '3000';
-const server = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: port, LOGIN_RATE_MAX: '1000' }, stdio: 'ignore' });
-await new Promise((resolve) => setTimeout(resolve, 3500));
+const server = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT), LOGIN_RATE_MAX: '1000' }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, server);
 const db = getDb();
 let firstId;
 let secondId;

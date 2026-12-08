@@ -4,7 +4,7 @@ import '../tools/require-test-target.mjs';
 // Raw HTTP (EventSource semantics verified separately in the browser suite).
 // Run: node tests/e2e/realtime.mjs (spawns its own server; dựng tenant thứ hai
 // riêng nên không cần dữ liệu mẫu trên DB đích)
-import { waitForServer } from './lib.mjs';
+import { waitForServerOrDump } from './lib.mjs';
 import { spawn } from 'node:child_process';
 import { cleanupOnExit } from './lib-cleanup.mjs';
 import bcrypt from 'bcryptjs';
@@ -17,8 +17,8 @@ let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 const BASE = 'http://localhost:3121';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3121' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3121' }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 
 // Tenant thứ hai do chính bài kiểm dựng (không dựa vào `admin@pilot.test` của
 // dev DB — DB sạch không có tenant đó). Xoá ở `finally`.

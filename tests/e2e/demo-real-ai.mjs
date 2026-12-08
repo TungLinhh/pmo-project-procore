@@ -10,7 +10,7 @@ import '../tools/require-test-target.mjs';
 //   OPENROUTER_API_KEY=... DEMO_PORT=3117 \
 //   node tests/e2e/demo-real-ai.mjs
 import { spawn } from 'node:child_process';
-import { waitForServer } from './lib.mjs';
+import { waitForServerOrDump } from './lib.mjs';
 import { fileURLToPath } from 'node:url';
 
 if (process.env.AI_MOCK === '1') {
@@ -32,9 +32,9 @@ const external = process.env.DEMO_NO_SPAWN === '1';
 const srv = external ? null : spawn('node', ['src/index.js'], {
   cwd: `${root}/backend`,
   env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT), LOGIN_RATE_MAX: '1000' },
-  stdio: 'ignore',
+  stdio: ['ignore', 'pipe', 'pipe'],
 });
-if (srv) await waitForServer(BASE);
+if (srv) await waitForServerOrDump(BASE, srv);
 
 const todayPlus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 let scratchPid = null;

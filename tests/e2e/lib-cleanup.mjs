@@ -14,6 +14,9 @@ import '../tools/require-test-target.mjs';
 //
 // `catch` **không** im lặng: một lần `catch {}` đã che đúng lỗi `require is not
 // defined` làm dọn không chạy mà không ai biết (xem `p0-05-notify.mjs`).
+//
+// psql dọn dẹp chạy với `stdio: 'ignore'` có chủ ý: output SQL không phải bằng
+// chứng, còn lỗi thì được catch và in `e.message` ngay bên dưới.
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);

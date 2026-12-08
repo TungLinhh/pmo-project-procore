@@ -1,7 +1,7 @@
 import '../tools/require-test-target.mjs';
 // P1-06: list filters honored; business-processes list works; Approval queues hit real endpoints.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-06-filters.mjs
-import { waitForServer } from './lib.mjs';
+import { waitForServerOrDump } from './lib.mjs';
 import { spawn, execSync } from 'node:child_process';
 import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
 
@@ -40,8 +40,8 @@ const coid = psql(`INSERT INTO contracts (project_id, contract_no) VALUES (${pid
 const invid = psql(`INSERT INTO invoices (contract_id, invoice_no, amount, status) VALUES (${coid}, 'INV-P106-${stamp}', 1000, 'SUBMITTED') RETURNING id;`).split('\n')[0];
 const prid = psql(`INSERT INTO payment_requests (invoice_id, request_no, amount, status) VALUES (${invid}, 'PR-P106-${stamp}', 1000, 'PENDING') RETURNING id;`).split('\n')[0];
 
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3206' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3206' }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 try {
   const login = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }) });
   const { token } = await login.json();

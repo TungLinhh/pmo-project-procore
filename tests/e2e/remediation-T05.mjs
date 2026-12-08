@@ -29,6 +29,8 @@ const scan = (dir, extra = []) => {
   }
 };
 const work = join(tmpdir(), `t05-scan-${process.pid}`);
+// Dọn cả khi bài dừng giữa chừng: `process.exit` bỏ qua mã sau nó, còn 'exit' thì không.
+process.on('exit', () => rmSync(work, { recursive: true, force: true }));
 rmSync(work, { recursive: true, force: true });
 mkdirSync(join(work, 'bad'), { recursive: true });
 mkdirSync(join(work, 'good'), { recursive: true });

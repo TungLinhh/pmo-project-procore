@@ -29,6 +29,7 @@ let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+// stdio 'ignore' có chủ ý: chỉ cần biết lệnh có tồn tại; lỗi = không có.
 const has = (bin) => { try { execSync(`command -v ${bin}`, { stdio: 'ignore' }); return true; } catch { return false; } };
 
 // ══ 1. `pg-ctl.sh start` phải hỏi CỔNG, không hỏi pid file ═══════════════════════

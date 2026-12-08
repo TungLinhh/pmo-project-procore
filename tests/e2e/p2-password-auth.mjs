@@ -2,15 +2,16 @@ import '../tools/require-test-target.mjs';
 // P2-9: real password check — bcrypt hashes, no plaintext, no hardcode.
 // Demo logins keep working with admin123 (hashed); wrong passwords 401.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p2-password-auth.mjs
-import { waitForServer } from './lib.mjs';
+import { freePort, waitForServerOrDump } from './lib.mjs';
 import { spawn } from 'node:child_process';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
-const BASE = 'http://localhost:3107';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3107' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const PORT = await freePort();
+const BASE = `http://127.0.0.1:${PORT}`;
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 
 try {
   const attempt = (email, password) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).then(async r => ({ s: r.status, j: await r.json().catch(() => ({})) }));

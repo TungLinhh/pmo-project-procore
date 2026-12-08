@@ -3,6 +3,7 @@ import '../tools/require-test-target.mjs';
 // projects; admin/CEO have tenant-wide scope. Cross-tenant rows never leak.
 import { spawn } from 'node:child_process';
 import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
+import { freePort, waitForServerOrDump } from './lib.mjs';
 
 let failures = 0;
 const ok = (condition, message) => {
@@ -11,13 +12,13 @@ const ok = (condition, message) => {
 };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 process.env.DATABASE_URL = DB;
-const BASE = process.env.BASE_URL || 'http://localhost:3119';
-const port = new URL(BASE).port || '3000';
+const PORT = await freePort();
+const BASE = `http://127.0.0.1:${PORT}`;
 const srv = spawn('node', ['backend/src/index.js'], {
-  env: { ...process.env, DATABASE_URL: DB, PORT: port, LOGIN_RATE_MAX: '1000' },
-  stdio: 'ignore',
+  env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT), LOGIN_RATE_MAX: '1000' },
+  stdio: ['ignore', 'pipe', 'pipe'],
 });
-await new Promise((resolve) => setTimeout(resolve, 3500));
+await waitForServerOrDump(BASE, srv);
 
 
 // Dọn dự án thử nghiệm nếu bài dừng giữa chừng — xem `lib-cleanup.mjs`.

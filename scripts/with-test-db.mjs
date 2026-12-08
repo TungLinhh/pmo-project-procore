@@ -9,10 +9,10 @@
 //   + [--ui] build frontend ra tmpdist và serve (DB pmo_guided_test_<nonce>)
 //   + [--http-port N] [--pg-port N] ép cổng (cổng bận phải fail, không attach)
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync, accessSync, constants } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, existsSync, accessSync, constants } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve, dirname } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { join, relative, resolve, dirname } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import net from 'node:net';
 
@@ -108,6 +108,41 @@ const sh = (bin, argv, opts = {}) => {
   }
 };
 
+// ---- cache build frontend ----
+// Trước đây mỗi lần `--ui` build lại toàn bộ frontend, và một lượt đầy đủ gọi
+// `--ui` hàng chục lần. Build chỉ phụ thuộc nguồn + cấu hình + lockfile, nên băm
+// đúng tập đó rồi tái dùng dist đã build. Không bao giờ đọc/ghi `frontend/dist`
+// của máy dev (gitignored, có thể là bản khác hoàn toàn).
+const DIST_CACHE = join(tmpdir(), 'pmo-e2e-dist');
+function frontendSourceHash() {
+  const h = createHash('sha256');
+  const add = (p) => {
+    let buf;
+    try { buf = readFileSync(p); } catch { return; } // file biến mất giữa lúc quét (repo đang được sửa) — lần sau hash đổi
+    h.update(relative(ROOT, p));
+    h.update('\0');
+    h.update(buf);
+    h.update('\0');
+  };
+  const walk = (dir) => {
+    for (const ent of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const p = join(dir, ent.name);
+      if (ent.isDirectory()) walk(p);
+      else if (ent.isFile()) add(p);
+    }
+  };
+  walk(join(ROOT, 'frontend', 'src'));
+  const publicDir = join(ROOT, 'frontend', 'public');
+  if (existsSync(publicDir)) walk(publicDir);
+  add(join(ROOT, 'frontend', 'index.html'));
+  for (const name of readdirSync(join(ROOT, 'frontend')).filter((f) => /^vite\.config\./.test(f)).sort()) add(join(ROOT, 'frontend', name));
+  for (const rel of ['package.json', 'package-lock.json', 'frontend/package.json', 'frontend/package-lock.json']) {
+    const p = join(ROOT, rel);
+    if (existsSync(p)) add(p);
+  }
+  return h.digest('hex').slice(0, 16);
+}
+
 // ---- setup ----
 const nonce = createNonce();
 const dbName = scratchDbName(nonce, ui ? 'guided' : 'test');
@@ -124,7 +159,7 @@ const pgdata = join(runRoot, 'pgdata');
 const sockets = join(runRoot, 'sockets');
 const uploads = join(runRoot, 'uploads');
 const backups = join(runRoot, 'backups');
-const dist = join(runRoot, 'dist');
+let dist = join(runRoot, 'dist');
 const pgLog = join(runRoot, 'pg.log');
 const serverLog = join(runRoot, 'server.log');
 for (const d of [sockets, uploads, backups, dist]) mkdirSync(d, { recursive: true });
@@ -255,13 +290,41 @@ try {
   }
 
   // Build frontend ra tmpdist (chỉ --build-only/--ui; API test không cần).
+  // Tái dùng dist đã build cho cùng hash nguồn thay vì build lại mỗi lần gọi.
   let distOk = null;
   if (buildOnly || ui) {
-    log('vite build → tmpdist');
-    sh('npm', ['run', 'build', '--workspace=frontend', '--', '--outDir', dist, '--emptyOutDir=false'], {
-      cwd: ROOT, env: { ...filtered, PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'test' }, timeout: 300000, stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    if (!existsSync(join(dist, 'index.html'))) fail('vite build xong nhưng thiếu dist/index.html');
+    const hash = frontendSourceHash();
+    const cached = join(DIST_CACHE, hash);
+    if (existsSync(join(cached, 'index.html'))) {
+      log(`vite build: tái dùng ${cached} (hash ${hash})`);
+      dist = cached;
+    } else {
+      log('vite build → tmpdist');
+      mkdirSync(DIST_CACHE, { recursive: true });
+      // Dọn staging mồ côi của lượt bị kill trước đó (chỉ mục cũ hơn một ngày).
+      for (const entry of readdirSync(DIST_CACHE)) {
+        if (!entry.startsWith('.tmp-')) continue;
+        const p = join(DIST_CACHE, entry);
+        try { if (Date.now() - statSync(p).mtimeMs > 24 * 3600_000) rmSync(p, { recursive: true, force: true }); } catch {}
+      }
+      const staging = join(DIST_CACHE, `.tmp-${hash}-${nonce}`);
+      try {
+        sh('npm', ['run', 'build', '--workspace=frontend', '--', '--outDir', staging, '--emptyOutDir=false'], {
+          cwd: ROOT, env: { ...filtered, PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'test' }, timeout: 300000, stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        if (!existsSync(join(staging, 'index.html'))) fail('vite build xong nhưng thiếu dist/index.html');
+        try {
+          renameSync(staging, cached);
+        } catch {
+          // Một lượt song song đã công bố cùng hash trước: dùng bản của nó.
+          if (!existsSync(join(cached, 'index.html'))) throw new Error('không công bố được dist cache');
+        }
+      } finally {
+        if (existsSync(staging)) rmSync(staging, { recursive: true, force: true });
+      }
+      dist = cached;
+    }
+    if (!existsSync(join(dist, 'index.html'))) fail('dist/index.html thiếu sau build/tái dùng');
     distOk = true;
     harnessEnv.FRONTEND_DIST_DIR = dist;
   }

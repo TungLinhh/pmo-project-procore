@@ -2,7 +2,7 @@ import '../tools/require-test-target.mjs';
 // P1-8: single-file detectDocType agrees with bulk classifyFile (no more divergent
 // routes), + POST /api/notifications requires admin/ceo. Real PG + server.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-classifier-parity.mjs
-import { waitForServer } from './lib.mjs';
+import { freePort, waitForServerOrDump } from './lib.mjs';
 import { spawn } from 'node:child_process';
 const { detectDocType } = await import('../../backend/src/lib/excel.js');
 const { classifyFile } = await import('../../backend/src/lib/classify.js');
@@ -46,9 +46,10 @@ for (const [rel, fn] of pairs) {
 }
 
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
-const BASE = 'http://localhost:3107';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3107' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const PORT = await freePort();
+const BASE = `http://127.0.0.1:${PORT}`;
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 try {
   const loginAs = async (email) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }) }).then(r => r.json()).then(j => j.token);
   const siteT = await loginAs('site@hbg.com');

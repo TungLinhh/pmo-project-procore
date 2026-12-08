@@ -1,7 +1,7 @@
 import '../tools/require-test-target.mjs';
 // P1-09: site role routes to /field regardless of role casing.
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-09-login-routing.mjs
-import { waitForServer } from './lib.mjs';
+import { waitForServerOrDump } from './lib.mjs';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -18,8 +18,8 @@ const BASE = 'http://localhost:3209';
 const decide = (role, isFieldPath = false) =>
   (isFieldPath || String(role || '').toLowerCase() === 'site') ? '/field' : '/hq';
 
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3209' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3209' }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 try {
   for (const email of ['site@hbg.com', 'admin@hbg.com', 'pmo@hbg.com']) {
     const r = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }) });

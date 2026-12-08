@@ -49,6 +49,7 @@ let createdDumps = [];
 process.on('exit', () => {
   if (cleaned || !s) return;
   try {
+    // stdio 'ignore' có chủ ý: đây là lệnh dọn, lỗi được catch và in ngay dưới.
     execFileSync(process.env.PSQL_BIN || 'psql', ['-d', 'postgres', '-c', `DROP DATABASE IF EXISTS "${s.name}" WITH (FORCE)`], {
       env: { ...process.env, PGDATABASE: 'postgres' }, stdio: 'ignore',
     });

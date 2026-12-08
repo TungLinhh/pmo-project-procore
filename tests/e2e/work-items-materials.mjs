@@ -3,10 +3,12 @@ import '../tools/require-test-target.mjs';
 import { spawn } from 'node:child_process';
 import { getDb, closeDb } from '../../backend/src/db/index.js';
 import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
+import { freePort, waitForServerOrDump } from './lib.mjs';
 
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 process.env.DATABASE_URL = DB;
-const BASE = process.env.BASE_URL || 'http://127.0.0.1:3121';
+const PORT = await freePort();
+const BASE = `http://127.0.0.1:${PORT}`;
 let failures = 0;
 const ok = (condition, message) => {
   console.log(`${condition ? 'PASS' : 'FAIL'} — ${message}`);
@@ -30,12 +32,11 @@ const json = (body) => ({ method: 'POST', body: JSON.stringify(body) });
 
 // Dọn dự án thử nghiệm nếu bài dừng giữa chừng — xem `lib-cleanup.mjs`.
 cleanupProjectsOnExit(['WI-%', 'MAT-WI-%'], { label: 'work-items-materials' });
-const port = new URL(BASE).port || '3000';
 const server = spawn('node', ['backend/src/index.js'], {
-  env: { ...process.env, DATABASE_URL: DB, PORT: port, LOGIN_RATE_MAX: '1000' },
-  stdio: 'ignore',
+  env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT), LOGIN_RATE_MAX: '1000' },
+  stdio: ['ignore', 'pipe', 'pipe'],
 });
-await new Promise((resolve) => setTimeout(resolve, 3500));
+await waitForServerOrDump(BASE, server);
 const db = getDb();
 let projectId;
 let zoneId;

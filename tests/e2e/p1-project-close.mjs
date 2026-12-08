@@ -1,16 +1,17 @@
 import '../tools/require-test-target.mjs';
 // P1-3: project close/revoke-close round-trip works (columns exist, guard passes for CEO).
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-project-close.mjs
-import { waitForServer } from './lib.mjs';
+import { freePort, waitForServerOrDump } from './lib.mjs';
 import { spawn } from 'node:child_process';
 import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
-const BASE = 'http://localhost:3107';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3107' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const PORT = await freePort();
+const BASE = `http://127.0.0.1:${PORT}`;
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 
 
 // Dọn dự án thử nghiệm nếu bài dừng giữa chừng — xem `lib-cleanup.mjs`.

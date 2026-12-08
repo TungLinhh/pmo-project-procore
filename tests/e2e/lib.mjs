@@ -101,3 +101,64 @@ export async function waitForServer(base, timeoutMs = 45_000, stepMs = 250) {
     `không dùng health để kết luận sẵn sàng, xem sweepStrayServers() trong scripts/run-all-e2e.mjs.`,
   );
 }
+
+/**
+ * Cổng HTTP trống do OS cấp (`listen(0)` rồi đóng).
+ *
+ * Vì sao: cổng viết cứng (3107…) làm hai bài chạy song song đụng nhau, và server
+ * của lần chạy trước còn giữ cổng thì spawn mới chết trong im lặng. Lấy cổng từ
+ * OS trước khi spawn, rồi truyền đúng số đó cho cả server lẫn BASE.
+ */
+export async function freePort() {
+  const net = await import('node:net');
+  return new Promise((resolvePort, reject) => {
+    const s = net.createServer();
+    s.unref();
+    s.once('error', reject);
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close(() => resolvePort(port));
+    });
+  });
+}
+
+/**
+ * Gom stdout/stderr của server con; trả hàm đọc 2000 ký tự cuối.
+ *
+ * Vì sao: `stdio: 'ignore'` biến `EADDRINUSE`/lỗi migrate thành "Command failed"
+ * hoặc một bài treo, và bài có thể nói chuyện với server cũ mà không ai biết.
+ * Chỉ 'ignore' khi thật sự không có lỗi để đọc (psql dọn dẹp đã tự in lỗi…).
+ */
+export function serverOutput(proc, label = 'server') {
+  let log = '';
+  proc.stdout?.on('data', (d) => { log += d; });
+  proc.stderr?.on('data', (d) => { log += d; });
+  const tail = () => log.slice(-2000);
+  proc.on('exit', (code, signal) => {
+    if (code !== 0 && signal !== 'SIGTERM' && signal !== 'SIGKILL') {
+      console.error(`${label} exit bất thường (${code ?? signal}):\n${tail()}`);
+    }
+  });
+  return tail;
+}
+
+/**
+ * `waitForServer` + chẩn đoán: không lên thì in 2000 ký tự cuối của server rồi
+ * giết nó, để lỗi khởi động không bị nuốt.
+ */
+export async function waitForServerOrDump(base, proc, timeoutMs = 45_000) {
+  const tail = serverOutput(proc, `server ${base}`);
+  try {
+    await waitForServer(base, timeoutMs);
+    // Cổng trả lời không có nghĩa là **server vừa spawn** sống: server cũ giữ cổng
+    // thì tiến trình mới chết EADDRINUSE mà /api/ready của server cũ vẫn 200.
+    if (proc.exitCode !== null || proc.signalCode !== null) {
+      throw new Error(`server ${base} đã thoát (${proc.exitCode ?? proc.signalCode}) trong khi cổng vẫn trả lời — nghi server cũ giữ cổng`);
+    }
+    return true;
+  } catch (e) {
+    console.error(`server ${base} không lên; 2000 ký tự cuối:\n${tail()}`);
+    try { proc.kill('SIGKILL'); } catch {}
+    throw e;
+  }
+}

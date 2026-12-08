@@ -2,13 +2,15 @@ import '../tools/require-test-target.mjs';
 // QA/QC extension pillar: create, legal transitions, summary, cleanup.
 import { spawn } from 'node:child_process';
 import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
+import { freePort, waitForServerOrDump } from './lib.mjs';
 
 let failures = 0;
 const ok = (cond, detail) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${detail}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
-const BASE = 'http://localhost:3119';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3119', NODE_ENV: 'test' }, stdio: 'ignore' });
-await new Promise((resolve) => setTimeout(resolve, 3500));
+const PORT = await freePort();
+const BASE = `http://127.0.0.1:${PORT}`;
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT), NODE_ENV: 'test' }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 
 
 // Dọn dự án thử nghiệm nếu bài dừng giữa chừng — xem `lib-cleanup.mjs`.

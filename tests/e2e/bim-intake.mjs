@@ -3,7 +3,7 @@ import '../tools/require-test-target.mjs';
 // suggestions, plan gate, quota honesty. Fixture: tests/fixtures/pilot-tower.ifc
 // (no binaries in git). Self-cleaning (rows + staged files removed).
 // Run: node tests/e2e/bim-intake.mjs (spawns its own server, needs dev DB)
-import { waitForServer } from './lib.mjs';
+import { waitForServerOrDump } from './lib.mjs';
 import { spawn } from 'node:child_process';
 import { readFileSync, unlinkSync } from 'node:fs';
 import pg from 'pg';
@@ -13,9 +13,9 @@ let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 const BASE = 'http://localhost:3117';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3117' }, stdio: 'ignore' });
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3117' }, stdio: ['ignore', 'pipe', 'pipe'] });
 const pool = new pg.Pool({ connectionString: DB });
-await waitForServer(BASE);
+await waitForServerOrDump(BASE, srv);
 
 // Tenant thứ hai do fixture dựng (không đòi PILOT được provision sẵn), dọn ở finally.
 async function cleanupSecondTenant() {

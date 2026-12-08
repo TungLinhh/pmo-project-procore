@@ -5,10 +5,11 @@ import '../tools/require-test-target.mjs';
 // đường v2 là progress-entries + procurement/material-requests.
 // Real PG + server. Run under with-test-db; owns a fresh fixture database and server.
 import { scratch } from './support/scratch.mjs';
+import { freePort } from './lib.mjs';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
-const s = await scratch({ port: 3107, prefix: 'field_site', fixture: true });
+const s = await scratch({ port: await freePort(), prefix: 'field_site', fixture: true });
 const BASE = s.base;
 
 

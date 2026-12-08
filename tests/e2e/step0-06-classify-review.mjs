@@ -1,7 +1,7 @@
 import '../tools/require-test-target.mjs';
 // STEP0-06: classify endpoint + review queue source (live, BTE-shaped paths).
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/step0-06-classify-review.mjs
-import { waitForServer } from './lib.mjs';
+import { waitForServerOrDump } from './lib.mjs';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 
@@ -21,8 +21,8 @@ XLSX.utils.book_append_sheet(wb2, XLSX.utils.aoa_to_sheet([['STT', 'X', `run2-${
 const xlsxBuf2 = Buffer.from(XLSX.write(wb2, { type: 'buffer', bookType: 'xlsx' }));
 const bodies = [xlsxBuf, xlsxBuf2, null];
 
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3215' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3215' }, stdio: ['ignore', 'pipe', 'pipe'] });
+await waitForServerOrDump(BASE, srv);
 try {
   const login = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }) });
   const { token } = await login.json();

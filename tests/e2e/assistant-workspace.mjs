@@ -21,15 +21,19 @@ let viteServer;
 try {
   await scratchDb.start({ AI_MODEL_OFF: '1', AI_JOB_WORKER_DISABLED: '1' });
   viteServer = spawn(process.execPath, [resolve('node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', '3511', '--strictPort'], {
-    cwd: resolve('frontend'), env: { ...process.env, VITE_API_PROXY_TARGET: base }, stdio: 'ignore',
+    cwd: resolve('frontend'), env: { ...process.env, VITE_API_PROXY_TARGET: base }, stdio: ['ignore', 'pipe', 'pipe'],
   });
+  // Không nuốt log của Vite: cổng bận/cấu hình sai phải đọc được, không chỉ "exited".
+  let viteLog = '';
+  viteServer.stdout.on('data', (d) => { viteLog += d; });
+  viteServer.stderr.on('data', (d) => { viteLog += d; });
   let webReady = false;
   for (let attempt = 0; attempt < 200; attempt++) {
     try { if ((await fetch(`${webBase}/login`)).ok) { webReady = true; break; } } catch {}
-    if (viteServer.exitCode != null) throw Error('Vite dev server exited before becoming ready');
+    if (viteServer.exitCode != null) throw Error(`Vite dev server exited before becoming ready: ${viteLog.slice(-2000)}`);
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 100));
   }
-  assert(webReady, 'Vite dev server is ready and proxies API calls to the scratch database');
+  assert(webReady, `Vite dev server is ready and proxies API calls to the scratch database${webReady ? '' : `: ${viteLog.slice(-2000)}`}`);
   const login = await fetch(`${base}/api/auth/login`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }),
