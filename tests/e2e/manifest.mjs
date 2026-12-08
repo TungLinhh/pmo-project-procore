@@ -457,6 +457,14 @@ export const runAlone = [
 export const runLast = [
   "auth-rate-limit.mjs",
 ];
+// Bài tự chạy một audit dài bên trong (trình duyệt qua 8 route × biến thể).
+// Trần mặc định 180s của bộ chạy giết nó giữa đường (đo T47: SIGKILL ở 192s dù
+// chính audit đó đã xanh 179s ngay trước). Đây là trần THỜI GIAN CHẠY của
+// harness, không phải ngưỡng khẳng định — không nới bất kỳ assertion nào.
+export const longRunning = [
+  "remediation-T61.mjs",
+  "remediation-ui-audit.mjs",
+];
 // Gọi nhà cung cấp AI thật: chậm và tốn phí, chỉ chạy khi RUN_AI=1.
 export const needsAI = [
   "demo-real-ai.mjs",

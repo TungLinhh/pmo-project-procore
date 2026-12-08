@@ -16,7 +16,7 @@ import { classifyGateResult, parseGateResult } from './lib/release-evidence.mjs'
 //
 // Tuần tự là bắt buộc: các bài dùng chung một database demo, chạy song song sẽ
 // đụng dữ liệu của nhau và làm hỏng đúng những bài đang kiểm.
-import { all, acceptance, runAlone, runLast, needsAI, skip as manifestSkip, ownHarness } from '../tests/e2e/manifest.mjs';
+import { all, acceptance, runAlone, runLast, needsAI, skip as manifestSkip, ownHarness, longRunning } from '../tests/e2e/manifest.mjs';
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { spawn, execSync, execFileSync } from 'node:child_process';
 import { join, dirname, resolve as resolvePath } from 'node:path';
@@ -208,7 +208,11 @@ function run(file, envOverride = {}) {
     const cap = b => appendFileSync(logPath, b);
     child.stdout.on('data', cap);
     child.stderr.on('data', cap);
-    const timer = setTimeout(() => child.kill('SIGKILL'), perTestMs);
+    // Trần thời gian theo từng bài: bài wrapper tự chạy audit dài được cấp
+    // ngân sách rộng hơn (`longRunning` trong manifest). Assertion của bài
+    // không đổi, nên trần này không che được hồi quy.
+    const budgetMs = longRunning.includes(file) ? Math.max(perTestMs, 900000) : perTestMs;
+    const timer = setTimeout(() => child.kill('SIGKILL'), budgetMs);
     child.on('close', (code, signal) => {
       clearTimeout(timer);
       if (!['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard','phase2-history','phase2-upgrade','phase2-live-runner','phase2-payload','phase2-backup-grants','phase3-empty-departments','phase3-engine','phase3-recovery','phase3-source','phase3-drafts','phase3-explain','phase3-ui','phase4-schema','phase4-suspend','phase4-review','phase4-resume','phase4-resume-approval','phase4-overlap','phase4-explain','phase4-ui','phase4-kpi','phase5-mapping','phase5-mapping-approval','phase5-mapping-ui','phase5-quality','phase5-quality-upload','phase5-digest','phase5-dashboard','phase5-pillars','phase5-field','phase6-eval-only','phase6-cache','phase6-queue','phase6-scale','phase6-metric-profile','phase6-tenant','phase6-model-preference','phase6-operations','phase6-invalid-model-fallback'].includes(filter)) sweepStrayServers();
