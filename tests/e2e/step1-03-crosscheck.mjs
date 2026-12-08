@@ -12,7 +12,7 @@ import { cleanupProjectsOnExit } from './lib-cleanup.mjs';
 // Không còn `SKIP` khi thiếu dữ liệu: thiếu thì **ném lỗi kèm cả hai danh sách tên**,
 // vì `SKIP` im lặng chính là lý do ba bài `step1` này chưa từng chạy với dữ liệu thật
 // trong khi dữ liệu thật vẫn nằm ngay trong `reference_sheets/`.
-const { btePath, bteRoot } = await import('./bte-files.mjs');
+const { btePath, bteRoot } = await import('./support/bte-files.mjs');
 const BTE = bteRoot();
 // T57: synthetic-first. Thiếu corpus thật thì dùng workbook tổng hợp trong thư
 // mục tạm + seed SQL — KHÔNG SKIP. Nhánh corpus thật là optional, ghi NOT_RUN.

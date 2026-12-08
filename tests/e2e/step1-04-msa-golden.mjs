@@ -54,7 +54,7 @@ ok(row?.progress_pct === 0.5, `progress = delivered/total (got ${row?.progress_p
 ok(/Tam Da/.test(row?.notes || ''), 'supplier preserved in notes');
 
 // real MSA file commits clean
-const { btePath, bteRoot } = await import('./bte-files.mjs');
+const { btePath, bteRoot } = await import('./support/bte-files.mjs');
 const BTE = bteRoot();
 const { existsSync } = await import('node:fs');
 if (btePath('TIẾN ĐỘ CUNG ỨNG VẬT TƯ', 'MEP-BTE-MSA-01.xlsx', { optional: true })) {

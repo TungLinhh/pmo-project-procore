@@ -13,7 +13,7 @@ const SP = process.env.SP_FILE || '';
 // Dùng `bte-files.mjs` để dịch tên chuẩn ↔ tên gốc (xem file đó). Trước đây bài này
 // kiểm đúng một đường dẫn `MEP-BTE-SHD-BOH.xlsx` rồi `SKIP` im lặng — trong khi dữ
 // liệu thật nằm ngay trong `reference_sheets/` với tên `Shop BOH.xlsx`.
-const { btePath, bteRoot, bteFiles, BTE_FILE_ALIASES } = await import('./bte-files.mjs');
+const { btePath, bteRoot, bteFiles, BTE_FILE_ALIASES } = await import('./support/bte-files.mjs');
 const BTE = bteRoot();
 const SHOP_DIR = `${BTE}/TIẾN ĐỘ SHOP`;
 const CSP_DIR = `${BTE}/TIẾN ĐỘ THI CÔNG`;

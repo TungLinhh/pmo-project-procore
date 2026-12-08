@@ -58,7 +58,7 @@ export function btePath(subdir, canonical, opts = {}) {
   throw new Error(
     `Không tìm thấy "${canonical}" trong ${join(root, subdir)}.\n` +
     `  đã thử: ${tried.join(' | ')}\n` +
-    `  Đặt BTE_DATA_DIR, hoặc bổ sung tên vào BTE_FILE_ALIASES trong tests/e2e/bte-files.mjs`,
+    `  Đặt BTE_DATA_DIR, hoặc bổ sung tên vào BTE_FILE_ALIASES trong tests/e2e/support/bte-files.mjs`,
   );
 }
 
