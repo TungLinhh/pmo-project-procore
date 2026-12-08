@@ -307,6 +307,10 @@ try {
   check('nhận tiếp 0.2 trên PO 0.3 → 201, không 422 oan', float2.status === 201, `${float2.status} ${float2.data.code || ''}`);
   if (float2.status === 201) await api(pmToken, `/api/goods-receipts/${float2.data.id}/post`, { method: 'POST' });
   check('tồn đúng 0.3', (await stockOf(procToken, pid, warehouse.data.id, 'FLOAT-A')) === 0.3);
+  // 0.1 + 0.2 cộng bằng Number ra 0.30000000000000004 ⇒ so float thô làm PO đủ
+  // hàng không bao giờ chuyển RECEIVED. Trạng thái PO là hệ quả người dùng thấy.
+  const floatPo = await api(procToken, `/api/purchase-orders/${poFloat.id}`);
+  check('PO 0.3 nhận đủ 0.1 + 0.2 chuyển RECEIVED', floatPo.data.status === 'RECEIVED', floatPo.data.status);
 
   // Huỷ GRN: tổng đảo của nhiều dòng cùng mã (0.1 + 0.2) không được lớn hơn tồn
   // 0.3 chỉ vì sai số float.

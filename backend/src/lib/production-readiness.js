@@ -80,8 +80,16 @@ export function evaluateProductionEnv(env = process.env, facts) {
     ? (appRole ? `${appRole} (từ APP_DATABASE_URL)${ownerRoles.has(appRole) ? ' — owner' : ''}` : 'APP_DATABASE_URL: không đọc được role')
     : (appRole || 'missing (request pool falls back to owner)');
   add('app_db_user', 'Request DB dùng role riêng, không phải owner', appRoleOk, appRoleDetail);
-  const appPassword = appUrlSet ? '(APP_DATABASE_URL)' : (env.APP_DB_PASSWORD || '');
-  add('app_db_password', 'APP_DB_PASSWORD riêng, ≥32 ký tự', appUrlSet ? true : !weakSecret(appPassword), appPassword ? 'configured' : 'missing');
+  // APP_DATABASE_URL cũng phải mang mật khẩu đủ mạnh: đọc từ URL thay vì tin
+  // rằng "có URL là xong" (đo trước đây: URL trỏ pmo_user/dev password vẫn PASS).
+  const appPasswordFromUrl = (() => {
+    if (!appUrlSet) return '';
+    try { return decodeURIComponent(new URL(env.APP_DATABASE_URL).password || ''); } catch { return ''; }
+  })();
+  const appPassword = appUrlSet ? appPasswordFromUrl : (env.APP_DB_PASSWORD || '');
+  const appPasswordOk = !!appPassword && !weakSecret(appPassword);
+  add('app_db_password', 'APP_DB_PASSWORD riêng, ≥32 ký tự', appPasswordOk,
+    appPassword ? `configured${appUrlSet ? ' (từ APP_DATABASE_URL)' : ''}` : (appUrlSet ? 'APP_DATABASE_URL: không đọc được mật khẩu' : 'missing'));
   add('backup_url', 'BACKUP_DATABASE_URL riêng', !!env.BACKUP_DATABASE_URL, env.BACKUP_DATABASE_URL ? 'configured' : 'missing; FORCE RLS blocks owner pg_dump');
   // facts is injectable so the policy can be asserted without a real volume.
   const uploadsProblem = uploadsDirProblem(env, facts || uploadFacts(env));

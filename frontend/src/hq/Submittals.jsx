@@ -239,12 +239,12 @@ export default function Submittals() {
                     {t('subm.add_revision')}
                   </button>
                 )}
-                {(detail.status === 'APPROVED' || detail.status === 'APPROVED_WITH_COMMENTS') && (
+                {canWrite && (detail.status === 'APPROVED' || detail.status === 'APPROVED_WITH_COMMENTS') && (
                   <button className="btn btn-secondary" disabled={busy} onClick={() => run(() => submittals.transition(detail.id, 'IFC'), 'subm.transition_done')}>
                     {t('subm.to_ifc')}
                   </button>
                 )}
-                {detail.status === 'IFC' && (
+                {canWrite && detail.status === 'IFC' && (
                   <button className="btn btn-secondary" disabled={busy} onClick={() => run(() => submittals.transition(detail.id, 'AS_BUILT'), 'subm.transition_done')}>
                     {t('subm.to_as_built')}
                   </button>

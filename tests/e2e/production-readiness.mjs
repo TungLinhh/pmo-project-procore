@@ -44,6 +44,12 @@ const brokenUrl = evaluateProductionEnv({ ...good, APP_DATABASE_URL: 'khong-phai
 console.log(`${find(brokenUrl, 'app_db_user')?.ok === false ? 'PASS' : 'FAIL'} — APP_DATABASE_URL không đọc được role phải FAIL, không PASS`);
 const weakAppPwd = evaluateProductionEnv({ ...good, APP_DB_PASSWORD: 'pmo_app_dev_pwd' }, asVolume);
 console.log(`${find(weakAppPwd, 'app_db_password')?.ok === false ? 'PASS' : 'FAIL'} — dev APP_DB_PASSWORD fails`);
+// Password trong APP_DATABASE_URL cũng phải mạnh: trước đây chỉ cần CÓ URL là
+// app_db_password PASS, nên URL mang mật khẩu dev vẫn qua cổng.
+const weakUrlPwd = evaluateProductionEnv({ ...good, APP_DB_PASSWORD: '', APP_DATABASE_URL: 'postgresql://pmo_app:pmo_app_dev_pwd@db/pmo' }, asVolume);
+console.log(`${find(weakUrlPwd, 'app_db_password')?.ok === false ? 'PASS' : 'FAIL'} — APP_DATABASE_URL mang mật khẩu yếu phải FAIL app_db_password`);
+const strongUrlPwd = evaluateProductionEnv({ ...good, APP_DB_PASSWORD: '', APP_DATABASE_URL: `postgresql://pmo_app:${good.APP_DB_PASSWORD}@db/pmo` }, asVolume);
+console.log(`${find(strongUrlPwd, 'app_db_password')?.ok === true ? 'PASS' : 'FAIL'} — APP_DATABASE_URL mang mật khẩu mạnh đạt app_db_password`);
 
 // Uploads must live on their own filesystem. Production compose mounts a volume
 // at /app/backend/uploads on purpose, so a path spelled inside the app tree is
@@ -69,6 +75,8 @@ const results = [
   find(ownerFromDb, 'app_db_user')?.ok === false,
   find(brokenUrl, 'app_db_user')?.ok === false,
   find(weakAppPwd, 'app_db_password')?.ok === false,
+  find(weakUrlPwd, 'app_db_password')?.ok === false,
+  find(strongUrlPwd, 'app_db_password')?.ok === true,
   find(evaluateProductionEnv(good), 'uploads_volume')?.id === 'uploads_volume',
   isOk(good, volume),
   !isOk(good, sameFs),

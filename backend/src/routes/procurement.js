@@ -1138,8 +1138,11 @@ async function recomputePoStatus(client, poId, tenantId) {
               WHERE g.purchase_order_id = $1 AND g.status = 'POSTED') AS received`,
     [poId],
   );
-  const ordered = Number(totals.rows[0].ordered);
-  const received = Number(totals.rows[0].received);
+  // Micros, không phải float thô: PO 0.3 với hai biên nhận 0.1 + 0.2 cộng lại
+  // thành 0.30000000000000004 nếu so bằng Number, và PO đủ hàng không bao giờ
+  // chuyển RECEIVED (hoặc ngược lại, một sai số làm nó chuyển sớm).
+  const ordered = toMicros(totals.rows[0].ordered);
+  const received = toMicros(totals.rows[0].received);
   const target = received >= ordered && ordered > 0 ? 'RECEIVED' : received > 0 ? 'PARTIALLY_RECEIVED' : 'ISSUED';
   const current = po.rows[0].status;
   if (current === target) return;

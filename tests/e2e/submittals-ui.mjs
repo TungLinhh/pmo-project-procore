@@ -72,9 +72,53 @@ try {
   await page.waitForFunction(() => !document.querySelector('[data-testid="submittal-detail"]'));
   await page.locator('[data-testid="submittals-table"]').getByText('Đã duyệt', { exact: true }).waitFor();
 
-  const row = await s.db.query('SELECT status, current_revision_no FROM submittals WHERE code=$1', [code]);
+  const row = await s.db.query('SELECT id, status, current_revision_no FROM submittals WHERE code=$1', [code]);
   assert.equal(row.rows[0]?.status, 'APPROVED', 'database status is APPROVED');
   assert.equal(row.rows[0]?.current_revision_no, 1, 'database revision is 1');
+  const rowId = row.rows[0].id;
+
+  // Vai chỉ ĐỌC hồ sơ IFC không được thấy nút chuyển trạng thái: server đòi
+  // `shop.write`, nên nút chỉ mời người dùng bấm rồi ăn 403. PMO đọc được
+  // (assigned) nhưng không ghi.
+  await fetch(`${base}/api/submittals/${rowId}/transition`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
+    body: JSON.stringify({ to_status: 'IFC' }),
+  });
+  const pmoEmail = `pmo-ui-${Date.now()}@hbg.com`;
+  const bcrypt = (await import('bcryptjs')).default;
+  const pmo = (await s.db.query(
+    "INSERT INTO users (tenant_id, email, name, role, password_hash) VALUES ($1,$2,'PMO UI','pmo',$3) RETURNING id",
+    [session.user.tenant_id, pmoEmail, await bcrypt.hash('pmo-ui-test-1', 10)],
+  )).rows[0];
+  await s.db.query('INSERT INTO project_members (project_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [project.id, pmo.id]);
+  const pmoSession = await (await fetch(`${base}/api/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: pmoEmail, password: 'pmo-ui-test-1' }),
+  })).json();
+  assert(pmoSession.token, 'PMO login succeeds');
+  const pmoContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await pmoContext.addInitScript(({ token, user }) => {
+    localStorage.setItem('pmo_token', token);
+    localStorage.setItem('pmo_user', JSON.stringify(user));
+    localStorage.setItem('pmo_lang', 'vi');
+    window.EventSource = class { addEventListener() {} removeEventListener() {} close() {} };
+  }, { token: pmoSession.token, user: pmoSession.user });
+  const pmoPage = await pmoContext.newPage();
+  await pmoPage.goto(`${base}/hq/submittals?project=${project.id}`);
+  await pmoPage.locator('[data-testid="submittal-row"]').first().click();
+  await pmoPage.getByTestId('submittal-detail').waitFor();
+  assert(
+    (await pmoPage.getByTestId('submittal-detail').textContent()).includes('IFC'),
+    'PMO sees the IFC submittal',
+  );
+  assert.equal(await pmoPage.getByRole('button', { name: 'Ghi as-built', exact: true }).count(), 0,
+    'read-only role is not offered the as-built transition');
+  assert.equal(await pmoPage.getByRole('button', { name: 'Huỷ hồ sơ', exact: true }).count(), 0,
+    'read-only role is not offered the void transition');
+  await pmoContext.close();
+  await s.db.query('DELETE FROM project_members WHERE user_id = $1', [pmo.id]);
+  await s.db.query('DELETE FROM users WHERE id = $1', [pmo.id]);
 
   assert.deepEqual(result.apiFailures, [], `no API failures: ${result.apiFailures.join(' | ')}`);
   assert.deepEqual(result.pageErrors, [], `no browser errors: ${result.pageErrors.join(' | ')}`);
