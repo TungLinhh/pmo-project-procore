@@ -14,6 +14,7 @@ services:
     # search; POSTGRES_USER is superuser here so init.js can CREATE EXTENSION).
     image: pgvector/pgvector:pg16
     environment:
+      TZ: Asia/Ho_Chi_Minh
       POSTGRES_USER: pmo_user
       POSTGRES_PASSWORD: pmo_dev_pwd
       POSTGRES_DB: pmo
@@ -51,6 +52,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      TZ: Asia/Ho_Chi_Minh
       NODE_ENV: production
       ALLOW_DEV_PASSWORD: "1"
       DB_HOST: postgres
@@ -70,6 +72,7 @@ services:
       init:
         condition: service_completed_successfully
     environment:
+      TZ: Asia/Ho_Chi_Minh
       NODE_ENV: production
       ALLOW_DEV_PASSWORD: "1"
       PORT: 3000

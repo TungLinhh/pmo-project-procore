@@ -18,6 +18,9 @@ Before=pmo-api.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# Múi giờ đã duyệt cho ngày nghiệp vụ (Asia/Ho_Chi_Minh). Đặt cho cả Postgres
+# lẫn API để cột TIMESTAMP không timezone và now() cùng một khung giờ.
+Environment=TZ=Asia/Ho_Chi_Minh
 WorkingDirectory=/home/vutun/pmo_project_procore
 # `pg-ctl.sh start` tự dọn `postmaster.pid` cũ rồi **xác nhận bằng cổng** trước khi
 # trả 0, nên systemd coi unit này thành công là có thật.

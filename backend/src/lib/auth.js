@@ -33,18 +33,22 @@ export function issueAccess(user) {
 export async function createRefreshToken(userId, familyId = null, client = null) {
   const db = getDb();
   const raw = randomBytes(32).toString('hex');
-  const expiresAt = new Date(Date.now() + REFRESH_TTL_MS);
+  // expires_at is TIMESTAMP WITHOUT time zone, and every later check compares it
+  // to now() in the DB session's frame. A JS toISOString() value is UTC wall
+  // clock: in a +07 session the row looked 7h old (refreshed tokens purged
+  // early). Let the database compute the deadline in its own frame instead.
+  const ttlSec = Math.floor(REFRESH_TTL_MS / 1000);
   // A rotated token inherits its chain's family so a later replay can revoke
   // the whole chain. A login starts a new family.
   const family = familyId || randomUUID();
-  const values = [userId, sha256(raw), family, expiresAt.toISOString().slice(0, 19).replace('T', ' ')];
+  const values = [userId, sha256(raw), family, ttlSec];
   if (client) {
     await client.query(
-      'INSERT INTO auth_refresh_tokens (user_id, token_hash, family_id, expires_at) VALUES ($1, $2, $3, $4)', values,
+      'INSERT INTO auth_refresh_tokens (user_id, token_hash, family_id, expires_at) VALUES ($1, $2, $3, now() + make_interval(secs => $4))', values,
     );
   } else {
     await db.prepare(
-      'INSERT INTO auth_refresh_tokens (user_id, token_hash, family_id, expires_at) VALUES (?, ?, ?, ?)'
+      'INSERT INTO auth_refresh_tokens (user_id, token_hash, family_id, expires_at) VALUES (?, ?, ?, now() + make_interval(secs => ?))'
     ).runAsync(...values);
   }
   return raw;
@@ -90,11 +94,16 @@ export async function rotateRefresh(raw) {
 // bumps token_version so live access tokens die too, and leaves an audit row.
 async function detectRefreshReuse(raw) {
   const db = getDb();
+  // Age comes from the database, not `new Date(row.revoked_at)`: revoked_at is a
+  // TIMESTAMP WITHOUT time zone written by now(), so parsing it as a JS local
+  // date is only correct when Node's TZ equals the DB session's TZ.
   const row = await db.prepare(
-    'SELECT id, user_id, family_id, revoked_at FROM auth_refresh_tokens WHERE token_hash = ?'
+    `SELECT id, user_id, family_id, revoked_at,
+            EXTRACT(EPOCH FROM (now()::timestamp - revoked_at)) * 1000 AS age_ms
+     FROM auth_refresh_tokens WHERE token_hash = ?`
   ).getAsync(sha256(raw));
   if (!row || !row.revoked_at) return null;
-  const ageMs = Date.now() - new Date(row.revoked_at).getTime();
+  const ageMs = Number(row.age_ms) || 0;
   if (ageMs < REFRESH_REUSE_GRACE_MS) return null;   // benign race
   return tx(async (client) => {
     const user = (await client.query('SELECT tenant_id, name, email FROM users WHERE id = $1 FOR UPDATE', [row.user_id])).rows[0];
@@ -125,11 +134,17 @@ export async function revokeRefresh(raw) {
 export async function revokeAccess(jti, expSec) {
   if (!jti) return;
   const db = getDb();
-  const exp = new Date((expSec || Math.floor(Date.now() / 1000) + ACCESS_TTL_SEC) * 1000);
+  // Same frame rule as createRefreshToken: expires_at is TIMESTAMP WITHOUT
+  // time zone, so it must be now() + remaining TTL computed by the database,
+  // never a UTC string from JS. Otherwise a +07 session sees the row as already
+  // expired and the purge below deletes it — the revoked token works again.
+  const remainingSec = Math.max(0, Math.ceil(
+    (expSec || Math.floor(Date.now() / 1000) + ACCESS_TTL_SEC) - Date.now() / 1000,
+  ));
   // NOTE: explicit RETURNING jti — the db wrapper auto-appends RETURNING id to
   // bare INSERTs, and this table has no id column.
-  await db.prepare('INSERT INTO auth_revoked_jti (jti, expires_at) VALUES (?, ?) ON CONFLICT (jti) DO NOTHING RETURNING jti')
-    .runAsync(jti, exp.toISOString().slice(0, 19).replace('T', ' '));
+  await db.prepare('INSERT INTO auth_revoked_jti (jti, expires_at) VALUES (?, now() + make_interval(secs => ?)) ON CONFLICT (jti) DO NOTHING RETURNING jti')
+    .runAsync(jti, remainingSec);
   // opportunistic purge of expired denylist entries
   await db.prepare('DELETE FROM auth_revoked_jti WHERE expires_at < now()').runAsync().catch(() => {});
 }
@@ -197,10 +212,11 @@ export async function consumeStreamTicket(ticket) {
   } catch { return null; }
   if (payload.typ !== 'stream' || !payload.jti) return null;
   const db = getDb();
-  const exp = new Date((payload.exp || 0) * 1000);
+  // Same TIMESTAMP WITHOUT time zone rule: burn deadline in the DB's frame.
+  const remainingSec = Math.max(0, Math.ceil((payload.exp || 0) - Date.now() / 1000));
   const burned = await db.prepare(
-    'INSERT INTO auth_revoked_jti (jti, expires_at) VALUES (?, ?) ON CONFLICT (jti) DO NOTHING'
-  ).runAsync(payload.jti, exp.toISOString().slice(0, 19).replace('T', ' ')).catch(() => null);
+    'INSERT INTO auth_revoked_jti (jti, expires_at) VALUES (?, now() + make_interval(secs => ?)) ON CONFLICT (jti) DO NOTHING'
+  ).runAsync(payload.jti, remainingSec).catch(() => null);
   if (!burned || burned.changes !== 1) return null;   // replayed or already burned
   return userForToken(payload);
 }

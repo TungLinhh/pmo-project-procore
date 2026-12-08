@@ -40,6 +40,7 @@ else
 # backend/.env khi NODE_ENV=production. File này là nơi duy nhất production đọc env.
 
 NODE_ENV=production
+TZ=Asia/Ho_Chi_Minh
 PORT=3000
 LOGIN_RATE_MAX=1000
 CORS_ORIGIN=http://127.0.0.1:3000

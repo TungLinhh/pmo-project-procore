@@ -39,6 +39,7 @@ RUN mkdir -p /app/backend/uploads /app/backend/data/backups /app/data \
 # Runtime configuration comes from the deployment environment. No database
 # password or other secret is baked into the image.
 ENV NODE_ENV=production \
+    TZ=Asia/Ho_Chi_Minh \
     PORT=3000 \
     UPLOADS_DIR=/app/backend/uploads \
     BACKUP_DIR=/app/backend/data/backups

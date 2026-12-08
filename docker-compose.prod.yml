@@ -4,6 +4,7 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
+      TZ: Asia/Ho_Chi_Minh
       POSTGRES_USER: pmo_user
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the secret environment}
       POSTGRES_DB: pmo
@@ -26,6 +27,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      TZ: Asia/Ho_Chi_Minh
       NODE_ENV: production
       DB_HOST: postgres
       DB_PORT: 5432
@@ -48,6 +50,7 @@ services:
       init:
         condition: service_completed_successfully
     environment:
+      TZ: Asia/Ho_Chi_Minh
       NODE_ENV: production
       PORT: 3000
       SKIP_DB_INIT: 1
