@@ -18,6 +18,23 @@ router.use(requireAuth);
 router.use('/projects/:id', requireProjectAccess());
 router.use(permissionMiddleware);
 
+// Biên vào: id khoá chính và zone_id là số nguyên dương; inspected_at là
+// cột `date` nên chuỗi sai (hoặc ngày không tồn tại như 2026-02-30) trước đây
+// xuống thẳng Postgres và thành 500 thay vì lỗi người dùng.
+const asPositiveId = (value) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+const isDateValue = (value) => {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  const raw = value.trim();
+  const day = raw.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const d = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== day) return false;
+  return raw.length === 10 || (!Number.isNaN(new Date(raw).getTime()) && /[T ]/.test(raw[10]));
+};
+
 router.get('/projects/:id/qa-inspections', async (req, res) => {
   const db = getDb();
   const { limit, offset } = readPage(req.query);
@@ -39,6 +56,12 @@ router.post('/projects/:id/qa-inspections', async (req, res) => {
   const pid = Number(req.params.id);
   const { code, title_vi, zone_id, inspected_at, inspector, note } = req.body || {};
   if (!code || !title_vi) return res.status(400).json({ error: 'code + title_vi required' });
+  if (zone_id != null && zone_id !== '' && asPositiveId(zone_id) == null) {
+    return res.status(400).json({ error: 'zone_id must be a positive integer', code: 'ZONE_INVALID' });
+  }
+  if (inspected_at != null && inspected_at !== '' && !isDateValue(inspected_at)) {
+    return res.status(422).json({ error: 'inspected_at must be a valid date (YYYY-MM-DD)', code: 'DATE_INVALID' });
+  }
   try {
     const row = await withAudit(req, {
       action: 'CREATE', resourceType: 'qa_inspection',
@@ -49,14 +72,15 @@ router.post('/projects/:id/qa-inspections', async (req, res) => {
       // The zone FK is existence-only, so an unvalidated zone_id let a member
       // of project A attach project B's zone — and the list query then leaked
       // B's zone_code into A's view.
-      if (zone_id != null) {
-        const zone = (await client.query('SELECT id FROM zones WHERE id = $1 AND project_id = $2', [zone_id, pid])).rows[0];
+      const zoneId = zone_id == null || zone_id === '' ? null : asPositiveId(zone_id);
+      if (zoneId != null) {
+        const zone = (await client.query('SELECT id FROM zones WHERE id = $1 AND project_id = $2', [zoneId, pid])).rows[0];
         if (!zone) throw Object.assign(new Error('Zone not found in this project'), { status: 404 });
       }
       const r = await client.query(
         `INSERT INTO qa_inspections (tenant_id, project_id, zone_id, code, title_vi, inspected_at, inspector, note, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
-        [req.user.tenant_id, pid, zone_id || null, String(code).slice(0, 50), String(title_vi),
+        [req.user.tenant_id, pid, zoneId, String(code).slice(0, 50), String(title_vi),
           inspected_at || null, inspector ? String(inspector).slice(0, 200) : null,
           note ? String(note).slice(0, 2000) : null, req.user.id]
       );
@@ -122,14 +146,16 @@ async function ensureInspectionNcr(client, req, inspection) {
 }
 
 router.patch('/qa-inspections/:id', async (req, res) => {
-  const db = getDb();
-  const sc = await db.prepare('SELECT * FROM qa_inspections WHERE id = ?').getAsync(req.params.id);
-  if (!sc) return res.status(404).json({ error: 'Not found' });
-  if (!(await checkProjectAccess(req.user, sc.project_id))) return res.status(404).json({ error: 'Not found' });
-  const to = String(req.body?.status || '').toUpperCase();
-  const t = checkQaTransition(sc.status, to);
-  if (!t.ok) return res.status(422).json({ error: t.error });
+  const id = asPositiveId(req.params.id);
+  if (id == null) return res.status(400).json({ error: 'id must be a positive integer', code: 'ID_INVALID' });
   try {
+    const db = getDb();
+    const sc = await db.prepare('SELECT * FROM qa_inspections WHERE id = ?').getAsync(id);
+    if (!sc) return res.status(404).json({ error: 'Not found' });
+    if (!(await checkProjectAccess(req.user, sc.project_id))) return res.status(404).json({ error: 'Not found' });
+    const to = String(req.body?.status || '').toUpperCase();
+    const t = checkQaTransition(sc.status, to);
+    if (!t.ok) return res.status(422).json({ error: t.error });
     const row = await withAudit(req, {
       action: 'TRANSITION', resourceType: 'qa_inspection', resourceId: Number(sc.id),
       context: { project_id: sc.project_id },

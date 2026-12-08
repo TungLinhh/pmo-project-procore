@@ -144,6 +144,31 @@ try {
     await db.query(`DROP FUNCTION IF EXISTS ${fnName}()`);
   }
 
+  // ── VOID NCR ⇒ cảnh báo nghiệm thu FAILED thiếu NCR quay lại ───────────
+  // NCR đã huỷ không "che" được nghiệm thu hỏng: NOT EXISTS phải lọc VOID.
+  const voidIns = await apiAs(site, `/api/projects/${pid}/qa-inspections`, {
+    method: 'POST', body: JSON.stringify({ code: `INS-VOID-${tag}`, title_vi: 'Nghiệm thu hỏng rồi huỷ NCR' }),
+  });
+  const voidFailed = await patch(site, voidIns.data.id, { status: 'FAILED' });
+  const voidNcrId = voidFailed.data.auto_ncr?.id;
+  ok(!!voidNcrId, `nghiệm thu hỏng tự sinh NCR để huỷ (${JSON.stringify(voidFailed.data.auto_ncr)})`);
+  const groupHasInspection = (res, inspectionId) => (res.data?.actions?.groups || [])
+    .find((g) => g.key === 'failed_inspection_no_ncr')
+    ?.items?.some((i) => i.id === inspectionId) ?? false;
+  const beforeVoid = await apiAs(admin, `/api/projects/${pid}/data-quality?limit=50`);
+  ok(beforeVoid.status === 200 && !groupHasInspection(beforeVoid, voidIns.data.id),
+    `NCR còn sống: chưa cảnh báo nghiệm thu thiếu NCR (${beforeVoid.status})`);
+  const voided = await apiAs(site, `/api/ncrs/${voidNcrId}/transition`, {
+    method: 'POST', body: JSON.stringify({ to: 'VOID', reason: 'Lập trùng' }),
+  });
+  ok(voided.status === 200 && voided.data.status === 'VOID', `huỷ NCR (${voided.status} ${voided.data?.status})`);
+  const afterVoid = await apiAs(admin, `/api/projects/${pid}/data-quality?limit=50`);
+  ok(groupHasInspection(afterVoid, voidIns.data.id),
+    `NCR đã huỷ: cảnh báo nghiệm thu thiếu NCR quay lại (nhóm=${JSON.stringify((afterVoid.data?.actions?.groups || []).map((g) => g.key))})`);
+  const summaryAfterVoid = await apiAs(admin, `/api/projects/${pid}/quality/summary`);
+  ok((summaryAfterVoid.data?.data_quality || []).some((row) => row.code === 'FAILED_INSPECTION_NO_NCR'),
+    `summary báo lại FAILED_INSPECTION_NO_NCR (${JSON.stringify(summaryAfterVoid.data?.data_quality)})`);
+
   // ── Migration chặn nhân đôi: báo rõ, không tự xoá ────────────────────
   // Chạy đúng file migration thật sau khi gỡ index và tạo bản ghi trùng.
   await db.query('DROP INDEX IF EXISTS ncrs_inspection_auto_uq');

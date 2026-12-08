@@ -182,7 +182,7 @@ const definitions = [
               FROM qa_inspections q
              WHERE q.tenant_id = ? AND q.project_id = ?
                AND q.status = 'FAILED'
-               AND NOT EXISTS (SELECT 1 FROM ncrs n WHERE n.inspection_id = q.id)
+               AND NOT EXISTS (SELECT 1 FROM ncrs n WHERE n.inspection_id = q.id AND n.status <> 'VOID')
              ORDER BY q.inspected_at DESC NULLS LAST, q.id`,
     params: (tenantId, pid) => [tenantId, pid],
   },

@@ -45,6 +45,25 @@ try {
   const summary = await api('/api/projects/1/control-summary', { headers: H });
   ok(summary.status === 200 && summary.body?.qa?.total >= 1, `control-summary includes QA (${summary.body?.qa?.total})`);
 
+  // Biên vào: id/kiểu/ngày sai là lỗi người dùng (400/422), không phải 500.
+  const badId = await api('/api/qa-inspections/abc', { method: 'PATCH', headers: H, body: JSON.stringify({ status: 'PASSED' }) });
+  ok(badId.status === 400, `id không phải số → 400 (${badId.status})`);
+  const badDate = await api('/api/projects/1/qa-inspections', {
+    method: 'POST', headers: H,
+    body: JSON.stringify({ code: `QA-BAD-${Date.now()}`, title_vi: 'Ngày sai', inspected_at: 'không-phải-ngày' }),
+  });
+  ok(badDate.status === 422, `inspected_at không hợp lệ → 422 (${badDate.status})`);
+  const badDate2 = await api('/api/projects/1/qa-inspections', {
+    method: 'POST', headers: H,
+    body: JSON.stringify({ code: `QA-BAD2-${Date.now()}`, title_vi: 'Ngày không tồn tại', inspected_at: '2026-02-30' }),
+  });
+  ok(badDate2.status === 422, `inspected_at 2026-02-30 → 422 (${badDate2.status})`);
+  const badZone = await api('/api/projects/1/qa-inspections', {
+    method: 'POST', headers: H,
+    body: JSON.stringify({ code: `QA-BADZ-${Date.now()}`, title_vi: 'Zone sai', zone_id: 'abc' }),
+  });
+  ok(badZone.status === 400, `zone_id sai kiểu → 400 (${badZone.status})`);
+
   const { getDb, closeDb } = await import('../../backend/src/db/index.js');
   const db = getDb();
   for (const id of ids.filter(Boolean)) {

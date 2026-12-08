@@ -156,15 +156,20 @@ async function transitionRecord(req, res, { table, resource, label, row, to, roo
   }
   params.push(row.id, req.user.tenant_id, row.status);
   const rowId = params.length - 2;
+  const closing = to === 'CLOSED';
   const updated = await withAudit(req, {
-    action: to === 'CLOSED' ? 'APPROVE' : to,
+    action: closing ? 'APPROVE' : to,
     resourceType: resource === 'ncr' ? 'ncr' : 'hse_incident',
     resourceId: row.id,
     context: { project_id: row.project_id },
     before: { status: row.status },
-    after: { status: to },
-    fieldChanges: [{ field: 'status', from: row.status, to }],
-    note: `${label} ${row.code}: ${row.status} → ${to}`,
+    defer: true,
+    // Nhiều cấp duyệt: bản ghi CHƯA đóng sau cấp đầu, nên before/after phải
+    // lấy từ kết quả thật sau commit (xem withAudit ở lib/with-audit.js).
+    note: closing
+      ? `Duyệt đóng ${label} ${row.code} từ ${row.status}`
+      : `${label} ${row.code}: ${row.status} → ${to}`,
+    ...(closing ? {} : { after: { status: to }, fieldChanges: [{ field: 'status', from: row.status, to }] }),
   }, async (client) => {
     const current = (await client.query(
       `SELECT * FROM ${table} WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
@@ -193,9 +198,14 @@ async function transitionRecord(req, res, { table, resource, label, row, to, roo
         level: instance.current_level, decision: 'APPROVED', userId: req.user.id, user: req.user,
       });
       if (decision.status !== 'APPROVED') {
+        const approval = await approvalSummary(q, req.user.tenant_id, instance.resource_type, current.id);
         return {
-          __approval_pending: true,
-          row: { ...current, approval: await approvalSummary(q, req.user.tenant_id, instance.resource_type, current.id) },
+          value: { __approval_pending: true, row: { ...current, approval } },
+          before: { status: row.status },
+          after: {
+            status: current.status, approval_status: decision.instance.status,
+            approved_level: Number(decision.instance.current_level) - 1,
+          },
         };
       }
     } else if (to === 'VOID') {
@@ -211,7 +221,11 @@ async function transitionRecord(req, res, { table, resource, label, row, to, roo
     if (r.rows[0]) {
       r.rows[0].approval = await approvalSummary(q, req.user.tenant_id, resource === 'ncr' ? 'ncr' : 'hse_incident', current.id);
     }
-    return r.rows[0] || null;
+    return {
+      value: r.rows[0] || null,
+      before: { status: row.status },
+      after: { status: r.rows[0]?.status ?? to },
+    };
   });
   if (updated?.__approval_pending) return updated.row;
   if (!updated) {
@@ -252,7 +266,7 @@ projectQualityRouter.get('/summary', async (req, res) => {
       db.prepare(
         `SELECT count(*)::int AS n FROM qa_inspections q
           WHERE q.tenant_id = ? AND q.project_id = ? AND q.status = 'FAILED'
-            AND NOT EXISTS (SELECT 1 FROM ncrs n WHERE n.inspection_id = q.id)`,
+            AND NOT EXISTS (SELECT 1 FROM ncrs n WHERE n.inspection_id = q.id AND n.status <> 'VOID')`,
       ).getAsync(tenantId, project.id),
       db.prepare(
         `SELECT count(*)::int AS n FROM hse_incidents
@@ -607,22 +621,45 @@ qualityRouter.patch('/ncr-actions/:id', async (req, res) => {
       return res.status(404).json({ error: 'Action not found' });
     }
     if (['CLOSED', 'VOID'].includes(parent.status)) return res.status(409).json({ error: 'NCR đã đóng/huỷ', code: 'NCR_LOCKED' });
-    const status = String(req.body?.status || action.status).toUpperCase();
-    if (!['OPEN', 'DONE'].includes(status)) return bad(res, 'status must be OPEN|DONE', 'STATUS_INVALID');
+    const b = req.body || {};
+    const hasStatus = b.status !== undefined && b.status !== null && b.status !== '';
+    const status = hasStatus ? String(b.status).toUpperCase() : action.status;
+    if (hasStatus && !['OPEN', 'DONE'].includes(status)) return bad(res, 'status must be OPEN|DONE', 'STATUS_INVALID');
+    const note = b.note == null ? undefined : text(b.note);
+    const statusChanged = hasStatus && status !== action.status;
+    // Chỉ đụng status/completed_at khi body CÓ status (không dựa vào trạng thái
+    // cũ): PATCH chỉ note trước đây chạy lại `CASE WHEN 'DONE' THEN now()` vì
+    // status mặc định là trạng thái cũ, dời mốc hoàn thành và ghi audit COMPLETE.
+    const sets = [];
+    const params = [];
+    if (hasStatus) {
+      params.push(status);
+      const i = params.length;
+      sets.push(`status = $${i}`);
+      sets.push(status === 'DONE' ? 'completed_at = COALESCE(completed_at, now())' : 'completed_at = NULL');
+    }
+    if (note !== undefined) {
+      params.push(note);
+      sets.push(`note = $${params.length}`);
+    }
+    if (!sets.length) return res.json(action);
     const updated = await withAudit(req, {
-      action: status === 'DONE' ? 'COMPLETE' : 'REOPEN', resourceType: 'ncr_action', resourceId: action.id,
+      action: statusChanged ? (status === 'DONE' ? 'COMPLETE' : 'REOPEN') : 'UPDATE',
+      resourceType: 'ncr_action', resourceId: action.id,
       context: { project_id: parent.project_id, ncr_id: parent.id },
       before: { status: action.status },
-      after: { status },
-      fieldChanges: [{ field: 'status', from: action.status, to: status }],
-      note: `NCR ${parent.code} hành động #${action.seq}: ${action.status} → ${status}`,
+      after: { status, ...(note === undefined ? {} : { note }) },
+      ...(statusChanged ? { fieldChanges: [{ field: 'status', from: action.status, to: status }] } : {}),
+      note: statusChanged
+        ? `NCR ${parent.code} hành động #${action.seq}: ${action.status} → ${status}`
+        : `NCR ${parent.code} hành động #${action.seq}: cập nhật ghi chú`,
     }, async (client) => {
       await lockEditable(client, 'ncrs', parent.id, req.user.tenant_id, ncrLock);
+      params.push(action.id);
       const r = await client.query(
-        `UPDATE ncr_actions SET status = $1, completed_at = CASE WHEN $1 = 'DONE' THEN now() ELSE NULL END,
-                note = COALESCE($2, note)
-          WHERE id = $3 RETURNING *`,
-        [status, req.body?.note == null ? null : text(req.body.note), action.id],
+        `UPDATE ncr_actions SET ${sets.join(', ')}
+          WHERE id = $${params.length} RETURNING *`,
+        params,
       );
       return r.rows[0];
     });
@@ -822,21 +859,44 @@ qualityRouter.patch('/hse-actions/:id', async (req, res) => {
       return res.status(404).json({ error: 'Action not found' });
     }
     if (['CLOSED', 'VOID'].includes(parent.status)) return res.status(409).json({ error: 'Sự cố đã đóng/huỷ', code: 'INCIDENT_LOCKED' });
-    const status = String(req.body?.status || action.status).toUpperCase();
-    if (!['OPEN', 'DONE'].includes(status)) return bad(res, 'status must be OPEN|DONE', 'STATUS_INVALID');
+    const b = req.body || {};
+    const hasStatus = b.status !== undefined && b.status !== null && b.status !== '';
+    const status = hasStatus ? String(b.status).toUpperCase() : action.status;
+    if (hasStatus && !['OPEN', 'DONE'].includes(status)) return bad(res, 'status must be OPEN|DONE', 'STATUS_INVALID');
+    const note = b.note == null ? undefined : text(b.note);
+    const statusChanged = hasStatus && status !== action.status;
+    // Cùng lý do như PATCH ncr-actions ở trên: note-only không được dời
+    // completed_at hay ghi audit COMPLETE.
+    const sets = [];
+    const params = [];
+    if (hasStatus) {
+      params.push(status);
+      const i = params.length;
+      sets.push(`status = $${i}`);
+      sets.push(status === 'DONE' ? 'completed_at = COALESCE(completed_at, now())' : 'completed_at = NULL');
+    }
+    if (note !== undefined) {
+      params.push(note);
+      sets.push(`note = $${params.length}`);
+    }
+    if (!sets.length) return res.json(action);
     const updated = await withAudit(req, {
-      action: status === 'DONE' ? 'COMPLETE' : 'REOPEN', resourceType: 'hse_action', resourceId: action.id,
+      action: statusChanged ? (status === 'DONE' ? 'COMPLETE' : 'REOPEN') : 'UPDATE',
+      resourceType: 'hse_action', resourceId: action.id,
       context: { project_id: parent.project_id, incident_id: parent.id },
-      before: { status: action.status }, after: { status },
-      fieldChanges: [{ field: 'status', from: action.status, to: status }],
-      note: `Sự cố ${parent.code} hành động #${action.seq}: ${action.status} → ${status}`,
+      before: { status: action.status },
+      after: { status, ...(note === undefined ? {} : { note }) },
+      ...(statusChanged ? { fieldChanges: [{ field: 'status', from: action.status, to: status }] } : {}),
+      note: statusChanged
+        ? `Sự cố ${parent.code} hành động #${action.seq}: ${action.status} → ${status}`
+        : `Sự cố ${parent.code} hành động #${action.seq}: cập nhật ghi chú`,
     }, async (client) => {
       await lockEditable(client, 'hse_incidents', parent.id, req.user.tenant_id, incidentLock);
+      params.push(action.id);
       const r = await client.query(
-        `UPDATE hse_actions SET status = $1, completed_at = CASE WHEN $1 = 'DONE' THEN now() ELSE NULL END,
-                note = COALESCE($2, note)
-          WHERE id = $3 RETURNING *`,
-        [status, req.body?.note == null ? null : text(req.body.note), action.id],
+        `UPDATE hse_actions SET ${sets.join(', ')}
+          WHERE id = $${params.length} RETURNING *`,
+        params,
       );
       return r.rows[0];
     });

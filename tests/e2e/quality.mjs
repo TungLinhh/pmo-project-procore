@@ -171,6 +171,30 @@ try {
   });
   check('đánh dấu hành động DONE', done.status === 200 && done.data.status === 'DONE' && done.data.completed_at, `${done.status} ${done.data.status}`);
 
+  // Chỉ sửa ghi chú: không được dời completed_at, audit không được ghi COMPLETE.
+  const noteOnly = await api(site, `/api/ncr-actions/${actionId}`, {
+    method: 'PATCH', body: JSON.stringify({ note: 'Chỉ sửa ghi chú' }),
+  });
+  check('PATCH chỉ note: completed_at không đổi',
+    noteOnly.status === 200 && noteOnly.data.completed_at === done.data.completed_at,
+    `${done.data.completed_at} → ${noteOnly.data.completed_at}`);
+  const noteAudit = (await s.db.query(
+    "SELECT action FROM audit_log WHERE resource_type = 'ncr_action' AND resource_id = $1 ORDER BY id DESC LIMIT 1",
+    [actionId],
+  )).rows[0];
+  check('PATCH chỉ note: audit là UPDATE, không COMPLETE', noteAudit?.action === 'UPDATE', String(noteAudit?.action));
+
+  // Có status DONE lần đầu: completed_at phải được đặt.
+  const secondAction = await api(site, `/api/ncrs/${ncrId}/actions`, {
+    method: 'POST', body: JSON.stringify({ action_vi: 'Hành động thứ hai' }),
+  });
+  const firstDone = await api(site, `/api/ncr-actions/${secondAction.data.id}`, {
+    method: 'PATCH', body: JSON.stringify({ status: 'DONE' }),
+  });
+  check('PATCH status DONE lần đầu: completed_at được đặt',
+    firstDone.status === 200 && firstDone.data.status === 'DONE' && !!firstDone.data.completed_at,
+    String(firstDone.data.completed_at));
+
   const selfClose = await api(site, `/api/ncrs/${ncrId}/transition`, {
     method: 'POST', body: JSON.stringify({ to: 'CLOSED', root_cause: 'Thiếu kiểm tra trước khi buộc' }),
   });
@@ -282,6 +306,53 @@ try {
     "SELECT count(*)::int AS n FROM audit_log WHERE resource_type IN ('ncr','hse_incident','ncr_action','hse_action','qa_inspection_item')",
   )).rows[0].n;
   check('mọi thao tác QA/AT đều ghi audit', audit >= 10, `audit_rows=${audit}`);
+
+  // ── Audit NCR duyệt nhiều cấp: ghi trạng thái THẬT sau commit ──────────
+  const chain = await api(admin, '/api/approval-chains', {
+    method: 'POST',
+    body: JSON.stringify({ resource_type: 'ncr', levels: [{ level: 1, role: 'PM' }, { level: 2, role: 'TECHNICAL' }] }),
+  });
+  check('cấu hình chain NCR 2 cấp', chain.status === 200, `${chain.status}`);
+
+  const multi = await api(site, `/api/projects/${pid}/quality/ncrs`, {
+    method: 'POST',
+    body: JSON.stringify({ code: `NCR-MULTI-${Date.now()}`, title_vi: 'NCR duyệt hai cấp', severity: 'MAJOR' }),
+  });
+  const multiId = multi.data.id;
+  await api(site, `/api/ncrs/${multiId}/transition`, { method: 'POST', body: JSON.stringify({ to: 'ACTION' }) });
+  await api(site, `/api/ncrs/${multiId}/transition`, { method: 'POST', body: JSON.stringify({ to: 'VERIFY' }) });
+  const multiAction = await api(site, `/api/ncrs/${multiId}/actions`, {
+    method: 'POST', body: JSON.stringify({ action_vi: 'Khắc phục mối hàn' }),
+  });
+  await api(site, `/api/ncr-actions/${multiAction.data.id}`, {
+    method: 'PATCH', body: JSON.stringify({ status: 'DONE' }),
+  });
+  const lastNcrAudit = async () => {
+    const row = (await s.db.query(
+      "SELECT action, after FROM audit_log WHERE resource_type = 'ncr' AND resource_id = $1 ORDER BY id DESC LIMIT 1",
+      [multiId],
+    )).rows[0];
+    return { action: row?.action, after: typeof row?.after === 'string' ? JSON.parse(row.after) : row?.after };
+  };
+
+  const level1 = await api(admin, `/api/ncrs/${multiId}/transition`, {
+    method: 'POST', body: JSON.stringify({ to: 'CLOSED', root_cause: 'Que hàn ẩm' }),
+  });
+  const audit1 = await lastNcrAudit();
+  check('NCR cấp 1/2: bản ghi vẫn chưa đóng',
+    level1.status === 200 && level1.data.status === 'VERIFY' && level1.data.approval?.status === 'PENDING',
+    `${level1.data?.status} approval=${level1.data?.approval?.status}`);
+  check('NCR cấp 1/2: audit ghi trạng thái thật, không CLOSED',
+    audit1.after?.status === level1.data?.status && audit1.after?.status !== 'CLOSED',
+    `audit=${JSON.stringify(audit1.after)}`);
+
+  const level2 = await api(admin, `/api/ncrs/${multiId}/transition`, {
+    method: 'POST', body: JSON.stringify({ to: 'CLOSED', root_cause: 'Que hàn ẩm' }),
+  });
+  const audit2 = await lastNcrAudit();
+  check('NCR cấp 2/2: đóng thật', level2.status === 200 && level2.data.status === 'CLOSED', `${level2.status} ${level2.data?.status}`);
+  check('NCR cấp 2/2: audit ghi CLOSED', audit2.action === 'APPROVE' && audit2.after?.status === 'CLOSED',
+    `action=${audit2.action} after=${JSON.stringify(audit2.after)}`);
 } finally {
   await s.close();
 }
