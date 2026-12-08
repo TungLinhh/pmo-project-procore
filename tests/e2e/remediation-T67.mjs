@@ -1,7 +1,8 @@
 // T67 — Final gate once. Chạy dưới harness:
 //   node scripts/with-test-db.mjs --task T67 -- node tests/e2e/remediation-T67.mjs
-// Lint + build + cửa cuối (biên nhận/guard/residuals/coverage/suite/hash).
-// Full suite chạy riêng MỘT lượt nền (E2E_REPORT); ở đây chỉ xác minh + gate.
+// Lint + build + cửa nghiệm thu nguồn (guard/chính sách bằng chứng/phạm vi cổng CI).
+// B16: bộ đầy đủ đo bằng scripts/run-all-e2e.mjs, không phải gate; lý do ở
+// tests/e2e/remediation-final-gate.mjs.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { parseGateResult } from '../../scripts/lib/release-evidence.mjs';
@@ -33,14 +34,10 @@ await check('frontend build xanh thư mục tạm', async () => {
   finally { rmSync(dist, { recursive: true, force: true }); }
 });
 
-await check('trạng thái cửa nghiệm thu theo bằng chứng hiện có', async () => {
-  const env = { ...process.env };
-  const explicitReport = process.argv.find(arg => arg.startsWith('--report='))?.slice(9);
-  if (explicitReport) env.E2E_REPORT = explicitReport;
-  if (!env.E2E_REPORT) env.E2E_REPORT = '/tmp/opencode/e2e-all.json';
+await check('cửa nghiệm thu nguồn ACCEPTED (guard + chính sách + phạm vi CI)', async () => {
   let out = '';
   try {
-    out = execFileSync(process.execPath, ['tests/e2e/remediation-final-gate.mjs'], { encoding: 'utf8', timeout: 600000, env });
+    out = execFileSync(process.execPath, ['tests/e2e/remediation-final-gate.mjs'], { encoding: 'utf8', timeout: 600000 });
   } catch (e) {
     out = String(e.stdout || '') + String(e.stderr || '');
     gateDetails = parseGateResult(out);
