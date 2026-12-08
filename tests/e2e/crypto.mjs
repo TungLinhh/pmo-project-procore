@@ -42,6 +42,15 @@ try {
   threw = false;
   try { dec(tamp); } catch { threw = true; }
   (threw ? ok : ng)('lib tamper', 'sua ciphertext -> throw');
+  // enc() nhan ciphertext: idempotent (khong ma hoa lai), ciphertext hong -> loi ro.
+  const c2 = enc('idempotent-pii');
+  (enc(c2) === c2 ? ok : ng)('lib idempotent', 'enc(ciphertext) tra nguyen ven, khong double-encrypt');
+  let badCode = 'khong-throw';
+  try { enc('enc:v1:plaintext'); } catch (e) { badCode = e.code || 'no-code'; }
+  (badCode === 'INVALID_CIPHERTEXT' ? ok : ng)('lib enc malformed', `ciphertext hong -> loi ro (${badCode})`);
+  badCode = 'khong-throw';
+  try { dec('enc:v1:plaintext'); } catch (e) { badCode = e.code || 'no-code'; }
+  (badCode === 'INVALID_CIPHERTEXT' ? ok : ng)('lib dec malformed', `ciphertext hong -> loi ro (${badCode})`);
   (enc('') === '' && dec(null) === null ? ok : ng)('lib passthrough', 'rong/null giu nguyen');
   (dec('plaintext-cu') === 'plaintext-cu' ? ok : ng)('lib legacy', 'du lieu cu khong prefix van doc');
   delete process.env.DATA_ENC_KEY;

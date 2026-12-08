@@ -48,5 +48,28 @@ const hbg = await getEntitlements(Number(psql("SELECT id FROM tenants WHERE name
 ok(hbg.plan === 'enterprise', `tenant thật HBG vẫn enterprise (thấy "${hbg.plan}")`);
 ok(hbg.features.length > small.size, `tenant thật HBG vẫn có đủ tính năng (${hbg.features.length})`);
 
+// 5. feature_flags overrides: '-' luôn TẮT; '+/không dấu' theo giá trị boolean
+//    (hoặc hậu tố :true/:false). Đo qua getEntitlements thật, khôi phục ở finally.
+const tid = Number(psql("SELECT id FROM tenants WHERE name = 'HBG Construction' LIMIT 1") || 1);
+const beforeFlags = psql(`SELECT feature_flags::text FROM tenants WHERE id = ${tid}`) || '{}';
+const setFlags = (json) => psql(`UPDATE tenants SET feature_flags = '${json.replace(/'/g, "''")}'::jsonb WHERE id = ${tid}`);
+try {
+  const cases = [
+    ['{"-chains": false}', (f) => !f.includes('chains'), '-chains:false phải tắt chains'],
+    ['{"-chains": true}', (f) => !f.includes('chains'), '-chains:true KHÔNG được bật lại chains'],
+    ['{"+bulk-import": false}', (f) => !f.includes('bulk-import'), '+bulk-import:false phải tắt'],
+    ['{"bulk-import": false}', (f) => !f.includes('bulk-import'), 'không dấu + value=false phải tắt'],
+    ['{" -chains ": false}', (f) => !f.includes('chains'), 'khoảng trắng quanh tên được bỏ'],
+    ['{"-chains": false, "+pillar-sim": true}', (f) => !f.includes('chains') && f.includes('pillar-sim'), 'nhiều cờ cùng lúc'],
+  ];
+  for (const [json, check, label] of cases) {
+    setFlags(json);
+    const got = await getEntitlements(tid);
+    ok(check(got.features), `${label} (${json})`);
+  }
+} finally {
+  psql(`UPDATE tenants SET feature_flags = '${beforeFlags.replace(/'/g, "''")}'::jsonb WHERE id = ${tid}`);
+}
+
 await closeDb();
 summary();

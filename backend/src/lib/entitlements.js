@@ -74,12 +74,52 @@ export function featuresForPlan(plan) {
   return new Set(PLAN_FEATURES[key] || PLAN_FEATURES.small);
 }
 
+// Parse feature_flags thành Map<feature, enabled>.
+//
+// Cú pháp một cờ: `[+|-]feature[:true|false]` (object value là trạng thái khi
+// không có hậu tố). Quy tắc:
+//   - `-` LUÔN tắt, bất kể value/hậu tố: dấu trừ là lệnh thu hồi, không phải
+//     một boolean nữa. Lỗi cũ: `{"-chains": false}` không tắt vì `if (v)`.
+//   - `+`/không dấu: bật, trừ khi value/hậu tố là false.
+//   - tên được trim; chuỗi nhiều cờ ngăn cách bằng dấu phẩy; cờ sau thắng cờ trước.
+export function parseFeatureFlags(flags) {
+  const out = new Map();
+  const apply = (rawKey, rawValue) => {
+    for (const part of String(rawKey).split(',')) {
+      let token = part.trim();
+      if (!token) continue;
+      let sign = '+';
+      if (token[0] === '+' || token[0] === '-') { sign = token[0]; token = token.slice(1).trim(); }
+      let explicit;
+      const colon = token.lastIndexOf(':');
+      if (colon > 0) {
+        const tail = token.slice(colon + 1).trim().toLowerCase();
+        if (tail === 'true' || tail === '1') explicit = true;
+        else if (tail === 'false' || tail === '0') explicit = false;
+        if (explicit !== undefined) token = token.slice(0, colon).trim();
+      }
+      if (!token) continue;
+      const enabled = sign === '-'
+        ? false
+        : explicit !== undefined
+          ? explicit
+          : rawValue === undefined
+            ? true
+            : !!rawValue;
+      out.set(token, enabled);
+    }
+  };
+  if (typeof flags === 'string') apply(flags, undefined);
+  else if (flags && typeof flags === 'object' && !Array.isArray(flags)) {
+    for (const [k, v] of Object.entries(flags)) apply(k, v);
+  }
+  return out;
+}
+
 function applyOverrides(features, flags) {
-  if (!flags || typeof flags !== 'object') return features;
   const out = new Set(features);
-  for (const [k, v] of Object.entries(flags)) {
-    if (k.startsWith('+')) { if (v) out.add(k.slice(1)); }
-    else if (k.startsWith('-')) { if (v) out.delete(k.slice(1)); }
+  for (const [name, enabled] of parseFeatureFlags(flags)) {
+    if (enabled) out.add(name); else out.delete(name);
   }
   return out;
 }

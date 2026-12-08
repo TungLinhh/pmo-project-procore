@@ -4,12 +4,7 @@
 // Retry 3× backoff; every attempt lands in erp_push_log (audit by record).
 import { getDb } from '../db/index.js';
 import { buildApLedger, AP_LEDGER_COLS } from '../routes/export.js';
-
-const csvCell = (v) => {
-  if (v == null) return '';
-  const s = v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
+import { csvCell } from './csv.js';
 
 export function ledgerCsv(rows) {
   const lines = [AP_LEDGER_COLS.join(',')];

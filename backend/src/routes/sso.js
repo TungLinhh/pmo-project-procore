@@ -107,7 +107,10 @@ router.post('/callback', loginLimiter, async (req, res) => {
     const { status, body } = await issueLoginPair(db, user);
     res.status(status).json(body);
   } catch (e) {
-    res.status(400).json({ error: `SSO callback that bai: ${e.message}` });
+    // Không trả `e.message`: state/JWT/IdP có thể lộ chi tiết nội bộ
+    // (`jwt malformed`, `HTTP 500` của IdP, body IdP trả về). Chi tiết vào log.
+    console.error('[sso] callback that bai', e.message);
+    res.status(400).json({ error: 'SSO callback that bai' });
   }
 });
 
@@ -129,7 +132,8 @@ router.post('/mfa/verify-sso', loginLimiter, async (req, res) => {
     const { status, body } = await issueLoginPair(db, user);
     res.status(status).json(body);
   } catch (e) {
-    res.status(400).json({ error: `Xac thuc MFA that bai: ${e.message}` });
+    console.error('[sso] mfa verify that bai', e.message);
+    res.status(400).json({ error: 'Xac thuc MFA that bai' });
   }
 });
 

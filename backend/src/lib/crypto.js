@@ -8,6 +8,28 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 const PREFIX = 'enc:v1:';
 
+// iv 12 + auth tag 16 = 28 byte tối thiểu. Ngắn hơn chắc chắn không phải
+// ciphertext do enc() sinh ra, và node:crypto sẽ ném thông điệp khó hiểu
+// ("Invalid authentication tag length: 0") ở tận dec().
+const MIN_CIPHERTEXT_BYTES = 28;
+
+function invalidCiphertext() {
+  return Object.assign(
+    new Error('Gia tri enc:v1 khong hop le: ciphertext hong hoac bi cat'),
+    { code: 'INVALID_CIPHERTEXT' },
+  );
+}
+
+// Kiểm HÌNH DẠNG (không cần key): base64 hợp lệ và đủ dài để có iv + tag.
+// Không giải mã được thì không khẳng định là ciphertext thật.
+function ciphertextPayload(s) {
+  const b64 = s.slice(PREFIX.length);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || b64.length % 4 !== 0) throw invalidCiphertext();
+  const buf = Buffer.from(b64, 'base64');
+  if (buf.length < MIN_CIPHERTEXT_BYTES) throw invalidCiphertext();
+  return buf;
+}
+
 function loadKey() {
   const raw = (process.env.DATA_ENC_KEY || '').trim();
   if (!raw) return null;
@@ -29,16 +51,18 @@ export function encConfigured() {
 
 export function enc(plaintext) {
   if (plaintext == null || plaintext === '') return plaintext;
+  const s = String(plaintext);
+  // Đã là ciphertext: KHÔNG mã hoá lại (idempotent). Nhưng ciphertext hỏng
+  // phải báo ngay tại đây, thay vì trả nguyên văn rồi nổ ở dec().
+  if (s.startsWith(PREFIX)) { ciphertextPayload(s); return s; }
   const key = loadKey();
   if (!key) {
     if (!enc._warned) {
       enc._warned = true;
       console.warn('[crypto] DATA_ENC_KEY chua dat — luu plaintext (chi dung cho dev). Production phai dat key.');
     }
-    return String(plaintext);
+    return s;
   }
-  const s = String(plaintext);
-  if (s.startsWith(PREFIX)) return s; // da ma hoa
   const iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', key, iv);
   const ct = Buffer.concat([c.update(s, 'utf8'), c.final()]);
@@ -50,9 +74,9 @@ export function dec(stored) {
   if (stored == null || stored === '') return stored;
   const s = String(stored);
   if (!s.startsWith(PREFIX)) return s; // du lieu cu plaintext
+  const buf = ciphertextPayload(s);
   const key = loadKey();
   if (!key) throw new Error('Du lieu da ma hoa nhung DATA_ENC_KEY chua cau hinh');
-  const buf = Buffer.from(s.slice(PREFIX.length), 'base64');
   const iv = buf.subarray(0, 12);
   const tag = buf.subarray(12, 28);
   const ct = buf.subarray(28);

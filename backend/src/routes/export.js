@@ -11,6 +11,7 @@ import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { need } from '../lib/optional-dep.js';
 import { errorBody } from '../lib/error-body.js';
+import { csvCell } from '../lib/csv.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -23,12 +24,6 @@ export const AP_LEDGER_COLS = [
   'request_no', 'request_date', 'request_amount', 'retention_amount', 'request_status',
   'paid_amount', 'paid_at', 'paid_method',
 ];
-
-const csvCell = (v) => {
-  if (v == null) return '';
-  const s = v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 
 export async function buildApLedger(projectId) {
   const db = getDb();

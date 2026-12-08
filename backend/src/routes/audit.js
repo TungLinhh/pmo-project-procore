@@ -11,6 +11,7 @@ import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
 import { readPage, withTotal } from '../lib/pagination.js';
 import { requireFeature } from '../lib/entitlements.js';
+import { csvCell } from '../lib/csv.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -105,11 +106,7 @@ router.get('/export', requireFeature('audit-export'), async (req, res) => {
 
   if (format === 'csv') {
     const cols = ['id', 'created_at', 'action', 'resource_type', 'resource_id', 'actor_role', 'user_id', 'user_name', 'project_id', 'zone_id', 'issue_id', 'field_changes', 'note', 'before', 'after'];
-    const csvEscape = (v) => {
-      if (v == null) return '';
-      const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
-      return `"${s.replace(/"/g, '""')}"`;
-    };
+    const csvEscape = (v) => csvCell(v, { alwaysQuote: true });
     const lines = [cols.join(',')];
     for (const r of rows) {
       const ctx = r.context || {};

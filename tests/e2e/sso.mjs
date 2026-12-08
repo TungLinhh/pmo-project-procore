@@ -29,6 +29,7 @@ const exec = (sql) => psqlQuery(sql).split('\n')[0];
 // Mock IdP: email/sub dieu khien duoc theo phase.
 let mockEmail = 'admin@hbg.com';
 let mockSub = 'mock-sub-1';
+let mockTokenFail = false;
 let seenVerifier = null;
 const mock = http.createServer((req, res) => {
   const send = (code, obj) => {
@@ -48,6 +49,8 @@ const mock = http.createServer((req, res) => {
     req.on('end', () => {
       const p = new URLSearchParams(body);
       seenVerifier = p.get('code_verifier');
+      // Che do loi IdP: callback phai tra message chung, khong lo "HTTP 500".
+      if (mockTokenFail) return send(500, { error: 'upstream boom' });
       if (p.get('grant_type') !== 'authorization_code' || p.get('client_secret') !== 'shh-test') {
         return send(401, { error: 'bad token request' });
       }
@@ -114,6 +117,16 @@ try {
   (cb.status === 200 && cb.data?.user?.email === 'admin@hbg.com' && cb.data?.token
     ? ok : ng)('sso callback login', `status=${cb.status}`);
   (seenVerifier && seenVerifier.length >= 40 ? ok : ng)('pkce verifier', 'server gui code_verifier');
+  // Loi ben trong (IdP 500 / state hong) khong duoc lot ra response.
+  mockTokenFail = true;
+  const stFail = await api('/api/auth/sso/start', J({ email: 'admin@hbg.com' }));
+  const cbFail = await api('/api/auth/sso/callback', J({ code: 'boom', state: stateOf(stFail.data.auth_url) }));
+  mockTokenFail = false;
+  (cbFail.status === 400 && cbFail.data?.error === 'SSO callback that bai'
+    ? ok : ng)('callback error generic', `status=${cbFail.status} body=${JSON.stringify(cbFail.data)}`);
+  const cbBadState = await api('/api/auth/sso/callback', J({ code: 'x', state: 'not-a-jwt' }));
+  (cbBadState.status === 400 && cbBadState.data?.error === 'SSO callback that bai'
+    ? ok : ng)('callback bad state generic', `status=${cbBadState.status} body=${JSON.stringify(cbBadState.data)}`);
   const linked = exec(`SELECT sso_subject FROM users WHERE email = 'admin@hbg.com'`);
   (linked === 'mock-sub-1' ? ok : ng)('sso link', `subject=${linked}`);
   // state dung lai van duoc chap nhan (JWT chua het han) — nhung subject doi -> chan.
@@ -166,6 +179,9 @@ try {
   ((cbM.status === 401 && cbM.data?.mfa_required === true && pend) ? ok : ng)('sso mfa required', `status=${cbM.status}`);
   const wrong = await api('/api/auth/sso/mfa/verify-sso', J({ sso_pending: pend, code: '000000' }));
   (wrong.status === 401 ? ok : ng)('sso mfa wrong code', `status=${wrong.status}`);
+  const badPending = await api('/api/auth/sso/mfa/verify-sso', J({ sso_pending: 'garbage', code: '123456' }));
+  (badPending.status === 400 && badPending.data?.error === 'Xac thuc MFA that bai'
+    ? ok : ng)('sso mfa bad pending generic', `status=${badPending.status} body=${JSON.stringify(badPending.data)}`);
   const right = await api('/api/auth/sso/mfa/verify-sso', J({ sso_pending: pend, code: totp(msetup.data.secret) }));
   (right.status === 200 && right.data?.token ? ok : ng)('sso mfa verify', `status=${right.status}`);
 
