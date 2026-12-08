@@ -13,8 +13,11 @@ const ROUTE_MODULE_MAP = [
   // data-catalog.js. Keep the matrix gate explicit for each data domain.
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/(projects|schedule|data-quality)$/, module:'schedule', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/work-items$/, module:'work_item', action:'read' },
-  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/shop-drawings$/, module:'shop', action:'read' },
-  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/materials$/, module:'material', action:'read' },
+  // Dataset id theo Pha 9: `shop-drawings`→`submittals`, `materials`→`material-requests`.
+  // Khai báo id cũ từng làm hai bảng này rơi vào nhánh fail-closed ⇒ pm/site nhận
+  // 403 dù summary vẫn trả total (T37 và data-catalog.mjs bắt được).
+  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/submittals$/, module:'shop', action:'read' },
+  { method:'GET', pattern:/^\/api\/data-catalog\/tables\/material-requests$/, module:'material', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/payments$/, module:'payment', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/(manpower|daily-reports)$/, module:'daily_report', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/departments$/, module:'master_data', action:'read' },

@@ -15,6 +15,7 @@ import { psql, ok, summary } from './lib.mjs';
 const db = getDb();
 // Assigned up front: a throw midway must still trigger cleanup.
 const scratch = ['1990-01-01', '1990-01-02'];
+const seededSubmittals = [];
 
 try {
   // 1. The two policies must use the NULL-safe helper, not the raw GUC compare.
@@ -49,14 +50,30 @@ try {
   // 3. The digest function owns the tenant context, so a caller cannot forget.
   const { runOverdueDigest } = await import('../../backend/src/lib/attention-digest.js');
   const hbg = await db.prepare("SELECT tenant_id FROM projects WHERE code = 'TEST-PROJECT'").getAsync();
+  // B16: fixture TEST-PROJECT không có việc quá hạn nào nên digest không ghi gì
+  // và khẳng định "RLS không chặn" không có gì để đo. Attention đọc submittals
+  // v2 (backend/src/lib/attention.js:32-38) ⇒ seed một hồ sơ v2 quá hạn thật.
+  const overdue = await db.prepare(
+    `INSERT INTO submittals (tenant_id, project_id, type, code, title_vi, status, submitted_at, created_by)
+     SELECT p.tenant_id, p.id, 'SHOP_DRAWING', ?, 'Digest RLS quá hạn', 'SUBMITTED', now() - interval '10 days', u.id
+       FROM projects p JOIN users u ON u.tenant_id = p.tenant_id AND u.role = 'admin'
+      WHERE p.code = 'TEST-PROJECT' ORDER BY p.id, u.id LIMIT 1
+     RETURNING id`
+  ).getAsync(`DIGEST-RLS-${Date.now()}`);
+  ok(!!overdue?.id, `seed submittal v2 quá hạn cho TEST-PROJECT (#${overdue?.id})`);
+  if (overdue?.id) seededSubmittals.push(overdue.id);
   const before = Number(psql(
     `SELECT count(*) FROM attention_digest_runs WHERE digest_date = '1990-01-02'`
   ));
   const result = await runOverdueDigest({ tenantId: hbg.tenant_id, date: '1990-01-02' });
-  ok(!!result && result.tenant_id === Number(hbg.tenant_id),
+  // B16: runOverdueDigest trả { digest_date, delivered_count, deliveries } và
+  // không có trường `tenant_id` (backend/src/lib/attention-digest.js:115-123),
+  // nên khẳng định cũ `result.tenant_id === …` không bao giờ xanh được. Kiểm
+  // đúng hợp đồng thật: chạy được ngoài request và có delivery.
+  ok(!!result && result.digest_date === '1990-01-02' && (result.deliveries?.length ?? 0) > 0,
     `runOverdueDigest chạy được ngoài request (${result?.deliveries?.length ?? 0} deliveries)`);
   const after = Number(psql(`SELECT count(*) FROM attention_digest_runs WHERE digest_date = '1990-01-02'`));
-  ok(after >= before, `digest ghi run row cho ngày 1990-01-02 (${before} -> ${after})`);
+  ok(after > before, `digest ghi run row cho ngày 1990-01-02 (${before} -> ${after})`);
   ok(after > 0, 'digest thật sự tạo bản ghi (không bị RLS chặn im lặng)');
 
   // 4. Cross-tenant isolation still holds for an authenticated request: rows
@@ -83,6 +100,9 @@ try {
         await db.prepare('DELETE FROM attention_digest_runs WHERE id = ?').runAsync(row.id).catch(() => {});
       }
     } catch { /* keep cleaning */ }
+  }
+  for (const id of seededSubmittals) {
+    await db.prepare('DELETE FROM submittals WHERE id = ?').runAsync(id).catch(() => {});
   }
   await closeDb();
   summary();

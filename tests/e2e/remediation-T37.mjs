@@ -36,8 +36,12 @@ const zone = (await owner.query('INSERT INTO zones (project_id, code, name_en) V
 const tag = `T37-${nonce.slice(0, 6).toUpperCase()}`;
 await owner.query(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, level_roman, level_arabic, sublevel, ordinal, name_vi, plan_start_date, plan_end_date, progress_pct, status) VALUES ($1,$2,'T37','I',1,0,1,'${tag} A','2026-01-05','2026-02-05',1,'DONE'), ($1,$2,'T37','I',1,0,2,'${tag} B','2026-01-05','2026-02-05',0.5,'IN_PROGRESS')`, [pid, zone]);
 await owner.query(`INSERT INTO work_items (project_id, zone_id, code, name_vi, item_type, unit, planned_qty) VALUES ($1,$2,'${tag}-W1','T37 w1','TASK','m3',10)`, [pid, zone]);
-await owner.query(`INSERT INTO shop_drawings (project_id, zone_id, drawing_code, name_vi, status) VALUES ($1,$2,'${tag}-S1','T37 s1','SUBMITTED')`, [pid, zone]);
-await owner.query(`INSERT INTO materials (project_id, zone_id, material_code, name_vi, procurement_status) VALUES ($1,$2,'${tag}-M1','T37 m1','REQUESTED')`, [pid, zone]);
+const adminId = (await owner.query("SELECT id FROM users WHERE tenant_id = $1 AND email = 'admin@hbg.com'", [tenant1])).rows[0].id;
+// B16: dataset `shop-drawings`/`materials` đổi thành `submittals`/`material-requests`
+// (backend/src/routes/data-catalog.js:69,78) ⇒ seed đúng bảng v2 để card/header
+// vẫn đối chiếu với SQL trực tiếp, không xanh rỗng.
+await owner.query(`INSERT INTO submittals (tenant_id, project_id, zone_id, type, code, title_vi, status, created_by) VALUES ($1,$2,$3,'SHOP_DRAWING',$4,'T37 s1','SUBMITTED',$5)`, [tenant1, pid, zone, `${tag}-S1`, adminId]);
+await owner.query(`INSERT INTO material_requests (tenant_id, project_id, zone_id, code, note, status, created_by) VALUES ($1,$2,$3,$4,'T37 m1','SUBMITTED',$5)`, [tenant1, pid, zone, `${tag}-M1`, adminId]);
 const contract = (await owner.query('INSERT INTO contracts (project_id, contract_no) VALUES ($1,$2) RETURNING id', [pid, `${tag}-C1`])).rows[0].id;
 const invoice = (await owner.query('INSERT INTO invoices (contract_id, invoice_no) VALUES ($1,$2) RETURNING id', [contract, `${tag}-I1`])).rows[0].id;
 await owner.query("INSERT INTO payment_requests (invoice_id, request_no, amount, status) VALUES ($1,$2,100,'PENDING')", [invoice, `${tag}-R1`]);
@@ -67,8 +71,8 @@ await check('13 cards totals === SQL trực tiếp === header bảng', async () 
   const expected = {
     schedule: await sqlCount('SELECT count(*)::int n FROM construction_schedule_items WHERE project_id = $1'),
     'work-items': await sqlCount('SELECT count(*)::int n FROM work_items WHERE project_id = $1'),
-    'shop-drawings': await sqlCount('SELECT count(*)::int n FROM shop_drawings WHERE project_id = $1'),
-    materials: await sqlCount('SELECT count(*)::int n FROM materials WHERE project_id = $1'),
+    submittals: await sqlCount('SELECT count(*)::int n FROM submittals WHERE project_id = $1'),
+    'material-requests': await sqlCount('SELECT count(*)::int n FROM material_requests WHERE project_id = $1'),
     payments: await sqlCount('SELECT count(*)::int n FROM payment_requests pr JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id WHERE c.project_id = $1'),
     manpower: await sqlCount('SELECT count(*)::int n FROM daily_manpower dm JOIN daily_reports dr ON dr.id = dm.daily_report_id WHERE dr.project_id = $1'),
     'daily-reports': await sqlCount('SELECT count(*)::int n FROM daily_reports WHERE project_id = $1'),
@@ -107,7 +111,7 @@ await check('empty: total 0 + as-of unknown; lỗi không 0', async () => {
   const t2 = await login(`admin2-${nonce}@test.local`);
   const s = await get(t2, `/api/data-catalog?project_id=${marker2}`);
   assert.equal(s.status, 200);
-  const projectScoped = new Set(['schedule', 'work-items', 'shop-drawings', 'materials', 'payments', 'manpower', 'daily-reports', 'department-mappings', 'data-quality', 'uploads', 'bim-models']);
+  const projectScoped = new Set(['schedule', 'work-items', 'submittals', 'material-requests', 'payments', 'manpower', 'daily-reports', 'department-mappings', 'data-quality', 'uploads', 'bim-models']);
   for (const d of s.body.datasets) {
     if (d.available && projectScoped.has(d.id)) {
       assert.equal(d.total, 0, `${d.id} empty phải total 0`);

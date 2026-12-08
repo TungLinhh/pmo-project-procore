@@ -77,6 +77,19 @@ for (const [suffix, status, planned, actual, appr, rs1] of rows) {
     [pid, zone, `${tag}-${suffix}`, `T11 ${suffix}`, status, planned, actual, appr, rs1],
   );
 }
+// B16: attention đọc `submittals` v2 (backend/src/lib/attention.js:32-38) còn
+// metric `shop_approval_backlog` vẫn đọc `shop_drawings` legacy
+// (backend/src/lib/metrics/service.js:45) ⇒ fixture phải có cả hai mô hình cho
+// tới khi metric migrate. Cùng 8 dòng, ánh xạ trạng thái sang v2.
+const adminId = (await owner.query("SELECT id FROM users WHERE tenant_id = $1 AND email = 'admin@hbg.com'", [tenant1])).rows[0].id;
+const v2Status = { DRAFT: 'DRAFT', SUBMITTED: 'SUBMITTED', REVIEW: 'REVIEWING', REJECTED: 'REJECTED', APPROVED: 'APPROVED' };
+for (const [suffix, status, , actual] of rows) {
+  await owner.query(
+    `INSERT INTO submittals (tenant_id, project_id, zone_id, type, code, title_vi, status, submitted_at, created_by)
+     VALUES ($1,$2,$3,'SHOP_DRAWING',$4,$5,$6,$7,$8) ON CONFLICT (project_id, code) DO NOTHING`,
+    [tenant1, pid, zone, `${tag}-${suffix}`, `T11 ${suffix}`, v2Status[status], actual, adminId],
+  );
+}
 const login = async (email) => (await (await fetch(`${BASE}/api/auth/login`, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }),
 })).json()).token;
@@ -93,9 +106,9 @@ await check('attention review-overdue đúng 2 (S1,R1), SQL oracle độc lập 
   const shop = (a.groups || []).find((g) => g.key === 'shop');
   assert.ok(shop, 'thiếu nhóm shop');
   const oracle = Number((await owner.query(
-    `SELECT count(*)::int n FROM shop_drawings
-     WHERE project_id = $1 AND status IN ('SUBMITTED','REVIEW')
-     AND COALESCE(actual_submit_date, planned_submit_date) < CURRENT_DATE - INTERVAL '3 days'`, [pid])).rows[0].n);
+    `SELECT count(*)::int n FROM submittals
+     WHERE project_id = $1 AND status IN ('SUBMITTED','REVIEWING')
+     AND COALESCE(submitted_at, created_at)::date < CURRENT_DATE - 3`, [pid])).rows[0].n);
   assert.equal(oracle, 2, `oracle SQL phải 2, got ${oracle}`);
   assert.equal(shop.count, oracle, `attention ${shop.count} ≠ oracle ${oracle}`);
 });

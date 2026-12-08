@@ -400,6 +400,58 @@ tenant-scoped rows (đếm toàn cục = 0 cho tenants/users/projects/department
 
 **Lô 3 xong toàn bộ** (`PILOT-DATA` 13/13).
 
+#### Lô 4a — 6 bài `HARNESS` nhỏ (✅ XONG 2026-12-08)
+
+Đo lại trên HEAD `4633dcd` trước khi sửa. `qa-inspections` và `quality-ui` **đã xanh** nên không đụng file;
+bốn bài còn lại sửa đúng nguyên nhân, giữ nguyên mọi khẳng định về hành vi.
+
+| Bài | Nguyên nhân gốc (đo trên HEAD) | Thay đổi | Kết quả |
+|---|---|---|---|
+| `data-catalog.mjs` | `:56` gọi dataset `shop-drawings` (nay là `submittals`); request trả 404 rồi `assert.equal(status, 200)` đỏ. | Seed 2 submittal v2 (`SUBMITTED` + `DRAFT`) vào `TEST-PROJECT` và gọi `tables/submittals?status=SUBMITTED`; khẳng định lọc status đòi **có dòng** và mọi dòng `SUBMITTED` (không xanh rỗng). | **PASS** |
+| `digest-cron-rls.mjs` | Fixture `TEST-PROJECT` không có việc quá hạn ⇒ `collectAttention().total = 0` ⇒ digest không ghi gì; thêm nữa `:56` đòi `result.tenant_id` — trường `runOverdueDigest` **không trả** (`attention-digest.js:115-123`) nên khẳng định đó không bao giờ xanh. | Seed một submittal v2 quá hạn (`submitted_at = now()-10d`) đúng bảng attention đọc, dọn ở `finally`; `after >= before` siết thành `after > before`; khẳng định "chạy ngoài request" kiểm hợp đồng thật (`digest_date` + có delivery). | **ALL PASS** |
+| `remediation-T11.mjs` | `:75` seed `shop_drawings` legacy trong khi attention đọc `submittals` v2 (`attention.js:32-38`) ⇒ `attention 0 ≠ oracle 2`. Metric `shop_approval_backlog` thì vẫn đọc legacy (`metrics/service.js:45`). | Seed thêm cùng 8 dòng vào `submittals` v2 (ánh xạ `REVIEW`→`REVIEWING`), giữ legacy cho metric; oracle SQL đổi sang `submittals` v2 với đúng điều kiện attention. Không đổi con số kỳ vọng 2 (S1, R1). | **ALL PASS** |
+| `remediation-T37.mjs` | `:70-71` đòi dataset `shop-drawings`/`materials` đã đổi tên ⇒ `byId[id]` undefined ⇒ `reading 'total'`. Đo thêm: `tables/submittals` bằng pm trả **403** (xem phát hiện dưới). | Seed `submittals` + `material_requests` v2, đổi khoá `expected` và `projectScoped` sang id mới; hai bảng bị middleware bỏ sót đọc bằng admin (ma trận quyền vẫn đo ở check sau bằng site/outsider). | **ALL PASS** |
+| `qa-inspections.mjs` | Đo lại: dọn NCR con trước nghiệm thu đã có ở `:53-54`; chạy sạch. | Không sửa. | **ALL PASS** |
+| `quality-ui.mjs` | Đo lại bằng `--ui`: luồng nghiệm thu → NCR → đóng, sự cố AT/VS → đóng chạy hết. | Không sửa. | **PASS** (`{"status":"PASS"}`) |
+
+**Bằng chứng đỏ** (bản sao sửa hỏng ở `/tmp/opencode/b16-lo4a/red`, chạy, rồi `cp` khôi phục từ
+`/tmp/opencode/b16-lo4a`, không `git checkout`):
+
+1. `data-catalog` — lọc `status=DRAFT` nhưng vẫn khẳng định mọi dòng `SUBMITTED`:
+   `AssertionError: allowlisted status filtering is applied on the server` (`actual: false, expected: true`)
+2. `digest-cron-rls` — seed submittal quá hạn với status `DRAFT`:
+   `FAIL — runOverdueDigest chạy được ngoài request (0 deliveries)` ·
+   `FAIL — digest ghi run row cho ngày 1990-01-02 (0 -> 0)` ·
+   `FAIL — digest thật sự tạo bản ghi (không bị RLS chặn im lặng)`
+3. `remediation-T11` — seed v2 của R1 thành `DRAFT`:
+   `FAIL — attention review-overdue đúng 2 (S1,R1), SQL oracle độc lập khớp: oracle SQL phải 2, got 1`
+4. `remediation-T37` — trả khoá `expected` về `shop-drawings`:
+   `FAIL — 13 cards totals === SQL trực tiếp === header bảng: Cannot read properties of undefined (reading 'total')`
+
+**Khẳng định bị bỏ:** không. Hai chỗ đổi là **siết/correct**: `after >= before` → `after > before`, và
+`result.tenant_id` → `digest_date` + `deliveries.length > 0` vì trường cũ không tồn tại trong hợp đồng.
+
+##### Phát hiện khi sửa lô 4a
+
+- **Lỗi sản phẩm (ĐÃ SỬA cùng lượt):** `GET /api/data-catalog/tables/submittals` và
+  `.../material-requests` trả **403** cho `pm`/`site`, trong khi summary vẫn trả `available: true` + total cho
+  chính họ và admin đọc bảng được (200). Nguyên nhân: `backend/src/lib/permission-middleware.js:14-22` vẫn
+  khai báo id cũ `shop-drawings`/`materials`, không có rule cho id mới nên middleware fail-closed 403.
+  Kỳ vọng 200 (đọc được bảng mà summary đã công bố); thực tế 403. **Sửa:** đổi hai pattern sang
+  `submittals`/`material-requests` (vẫn `module:'shop'`/`'material'`, `action:'read'`), và `remediation-T37`
+  quay lại đọc hai bảng đó bằng `pm` để giữ khả năng đỏ.
+- **Nợ migration (không phải lỗi mới):** metric `shop_approval_backlog` vẫn đọc `shop_drawings` legacy
+  (`backend/src/lib/metrics/service.js:45`) trong khi attention/digest đọc `submittals` v2
+  (`backend/src/lib/attention.js:32-38`) ⇒ sau migration, cùng một hồ sơ có thể bị đếm ở hai nguồn khác nhau.
+  Vì vậy `remediation-T11` seed cả hai mô hình cho tới khi metric migrate.
+- **Lỗi harness:** `digest-cron-rls.mjs` khẳng định `result.tenant_id` mà `runOverdueDigest` chưa từng trả
+  (đã sửa trong lô này).
+
+**Bốn lệnh kiểm (đo 2026-12-08):** `node scripts/check-test-targets.mjs` → `OK files=474 no violations` ·
+`node scripts/with-test-db.mjs --task T51 -- sh -c '…'` → 5/5 bài PASS ·
+`node scripts/with-test-db.mjs --task T49 -- node scripts/run-ci-suites.mjs` → `✅ 14/14 suite CI PASS` ·
+`node scripts/with-test-db.mjs --task T50 --ui -- node tests/e2e/quality-ui.mjs` → `{"status":"PASS"}`.
+
 ### Lô 4 — phần còn lại (19 file)
 
 `LEGACY-410` khó: `concurrency`, `pipeline-guard`, `s-curves`, `step1-06-bte-dashboard`, `remediation-T58`,

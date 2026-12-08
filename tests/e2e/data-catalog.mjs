@@ -53,9 +53,22 @@ try {
   const projectSearch = await request(`/api/data-catalog/tables/projects?search=TEST-PROJECT&limit=25&offset=0&sort=code&direction=asc`);
   assert.equal(projectSearch.status, 200);
   assert.equal(Number(projectSearch.headers.get('X-Total-Count')), 1, 'server search narrows the exact project total');
-  const filteredShop = await request(`/api/data-catalog/tables/shop-drawings?project_id=${project.id}&status=SUBMITTED&limit=7&offset=0`);
-  assert.equal(filteredShop.status, 200);
-  assert((await filteredShop.json()).every((row) => row.status === 'SUBMITTED'), 'allowlisted status filtering is applied on the server');
+  // B16: dataset `shop-drawings` đã đổi tên thành `submittals`
+  // (backend/src/routes/data-catalog.js:69). Seed hai trạng thái để khẳng định
+  // lọc status không thể xanh rỗng khi bảng chưa có dòng nào.
+  const tenantId = (await s.db.query('SELECT tenant_id FROM projects WHERE id = $1', [project.id])).rows[0].tenant_id;
+  const adminId = (await s.db.query("SELECT id FROM users WHERE tenant_id = $1 AND email = 'admin@hbg.com'", [tenantId])).rows[0].id;
+  const submittalTag = `CAT-${Date.now()}`;
+  await s.db.query(
+    `INSERT INTO submittals (tenant_id, project_id, type, code, title_vi, status, created_by) VALUES
+       ($1,$2,'SHOP_DRAWING',$3,'Catalog SUBMITTED','SUBMITTED',$4),
+       ($1,$2,'SHOP_DRAWING',$5,'Catalog DRAFT','DRAFT',$4)`,
+    [tenantId, project.id, `${submittalTag}-S`, adminId, `${submittalTag}-D`],
+  );
+  const filteredSubmittals = await request(`/api/data-catalog/tables/submittals?project_id=${project.id}&status=SUBMITTED&limit=7&offset=0`);
+  assert.equal(filteredSubmittals.status, 200);
+  const filteredRows = await filteredSubmittals.json();
+  assert(filteredRows.length > 0 && filteredRows.every((row) => row.status === 'SUBMITTED'), 'allowlisted status filtering is applied on the server');
   const privateProject = await request('/api/data-catalog/tables/schedule?project_id=999999&limit=25');
   assert.equal(privateProject.status, 404, 'unknown project cannot be used to enumerate a table');
   const nullHeadcounts = await request(`/api/data-catalog/tables/data-quality?project_id=${project.id}&search=NULL_HEADCOUNT_UNAVAILABLE_NO_IMPUTATION&limit=100&offset=0`);
