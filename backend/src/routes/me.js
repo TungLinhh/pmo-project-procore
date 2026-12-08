@@ -82,11 +82,21 @@ router.put('/locale', async (req, res) => {
 router.post('/password', async (req, res) => {
   const db = getDb();
   const { old_password, new_password } = req.body || {};
-  if (!old_password || !new_password) return res.status(400).json({ error: 'old_password + new_password required' });
+  if (!new_password) return res.status(400).json({ error: 'new_password required' });
   if (String(new_password).length < 10) return res.status(400).json({ error: 'Mật khẩu mới tối thiểu 10 ký tự' });
   const user = await db.prepare('SELECT * FROM users WHERE id = ?').getAsync(req.user.id);
-  if (!user || !user.password_hash || !(await bcrypt.compare(old_password, user.password_hash))) {
-    return res.status(401).json({ error: 'Sai mật khẩu hiện tại' });
+  // SSO-only account (never had a local password): the session already proves
+  // the identity, and there is no local secret to compare against. Without this
+  // branch a forced-change user arriving from SSO could never leave the gate.
+  // Accounts WITH a password always have to prove it, so a stolen token cannot
+  // silently replace the password.
+  if (user && !user.password_hash) {
+    if (!user.sso_subject) return res.status(401).json({ error: 'Sai mật khẩu hiện tại' });
+  } else {
+    if (!old_password) return res.status(400).json({ error: 'old_password + new_password required' });
+    if (!user || !(await bcrypt.compare(old_password, user.password_hash))) {
+      return res.status(401).json({ error: 'Sai mật khẩu hiện tại' });
+    }
   }
   try {
     await withAudit(req, {

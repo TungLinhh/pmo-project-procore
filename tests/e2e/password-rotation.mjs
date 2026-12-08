@@ -51,6 +51,8 @@ try {
 
 const EMAIL = `pwtest-${Date.now()}@hbg.com`;
 let uid = null;
+let ssoUid = null;
+let ssoEmail = null;
 try {
   await seedSecondTenant(pool);
   const login = (email, pw) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pw }) }).then(async r => ({ s: r.status, j: await r.json().catch(() => null) }));
@@ -103,18 +105,40 @@ try {
   ok(finalLogin.s === 200 && finalLogin.j.must_change_password !== true, 'gate lifted after change');
   const sched = await call(finalLogin.j.token, 'GET', '/api/projects/1/construction-schedule?limit=1');
   ok(sched.s === 200, 'endpoints work after change');
-  // 5. Cross-tenant reset 404s (pilot admin target).
+  // 5. SSO-only account (no local password) can set one from an authenticated
+  // session; an account WITH a password must still prove the old one.
+  ssoEmail = `sso-${Date.now()}@hbg.com`;
+  const ssoIns = await db.prepare(
+    `INSERT INTO users (tenant_id, email, name, role, password_hash) VALUES (?, ?, 'SSO Test', 'pm', ?) RETURNING id`
+  ).runAsync(hbg.id, ssoEmail, await bcrypt.hash('sso-initial-1', 10));
+  ssoUid = Number(ssoIns.lastInsertRowid);
+  const ssoLogin = await login(ssoEmail, 'sso-initial-1');
+  ok(ssoLogin.s === 200 && !!ssoLogin.j.token, 'sso scratch login');
+  // Same account, now as SSO provisioned it: no local hash, forced change.
+  await db.prepare(`UPDATE users SET password_hash = NULL, sso_subject = ?, must_change_password = true WHERE id = ?`)
+    .runAsync(`sub-${ssoUid}`, ssoUid);
+  const ssoChange = await call(ssoLogin.j.token, 'POST', '/api/me/password', { new_password: 'sso-chosen-99' });
+  ok(ssoChange.s === 200, `SSO-only user sets password without old (got ${ssoChange.s})`);
+  const ssoAgain = await login(ssoEmail, 'sso-chosen-99');
+  ok(ssoAgain.s === 200 && ssoAgain.j.must_change_password !== true, 'SSO-chosen password works, gate lifted');
+  // Once a password exists, omitting/wrong old must still be refused.
+  const noOld = await call(ssoAgain.j.token, 'POST', '/api/me/password', { new_password: 'another-pw-77' });
+  ok(noOld.s === 400, `password set → old_password required (got ${noOld.s})`);
+  const badOld = await call(ssoAgain.j.token, 'POST', '/api/me/password', { old_password: 'nope', new_password: 'another-pw-77' });
+  ok(badOld.s === 401, `password set → wrong old refused (got ${badOld.s})`);
+  // 6. Cross-tenant reset 404s (pilot admin target).
   const pilotAdmin = await db.prepare(`SELECT id FROM users WHERE email = 'admin@pilot.test'`).getAsync();
   const x = await call(adminT, 'POST', `/api/admin/users/${pilotAdmin.id}/reset-password`);
   ok(x.s === 404, `cross-tenant reset → 404 (got ${x.s})`);
 } finally {
-  if (uid) {
+  for (const id of [uid, ssoUid]) {
+    if (!id) continue;
     const { getDb } = await import('../../backend/src/db/index.js');
     const db = getDb();
-    await db.prepare('DELETE FROM project_members WHERE user_id = ?').runAsync(uid).catch(() => {});
-    await db.prepare('DELETE FROM auth_refresh_tokens WHERE user_id = ?').runAsync(uid).catch(() => {});
-    await db.prepare('DELETE FROM audit_log WHERE user_id = ?').runAsync(uid).catch(() => {});
-    await db.prepare('DELETE FROM users WHERE id = ?').runAsync(uid).catch(() => {});
+    await db.prepare('DELETE FROM project_members WHERE user_id = ?').runAsync(id).catch(() => {});
+    await db.prepare('DELETE FROM auth_refresh_tokens WHERE user_id = ?').runAsync(id).catch(() => {});
+    await db.prepare('DELETE FROM audit_log WHERE user_id = ?').runAsync(id).catch(() => {});
+    await db.prepare('DELETE FROM users WHERE id = ?').runAsync(id).catch(() => {});
   }
   await cleanupSecondTenant().catch((e) => console.error(`cleanup PILOT thất bại: ${e.message}`));
   await pool.end().catch(() => {});
