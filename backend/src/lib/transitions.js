@@ -24,12 +24,16 @@ export const TRANSITIONS = {
     REJECTED: ['DRAFT'],
     APPROVED: [],
   },
+  // Submittal: quyết định duyệt (APPROVED/APPROVED_WITH_COMMENTS/REJECTED)
+  // KHÔNG đi qua transition — phải qua engine bốn mắt `POST /:id/reviews`.
+  // Trình lại sau từ chối cũng không đi qua đây: tạo bản sửa mới
+  // (`POST /:id/revisions`) để vòng duyệt mới có revision mới.
   submittal: {
     DRAFT: ['INTERNAL_REVIEW', 'SUBMITTED', 'VOID'],
     INTERNAL_REVIEW: ['DRAFT', 'SUBMITTED', 'VOID'],
-    SUBMITTED: ['REVIEWING', 'APPROVED', 'APPROVED_WITH_COMMENTS', 'REJECTED', 'VOID'],
-    REVIEWING: ['APPROVED', 'APPROVED_WITH_COMMENTS', 'REJECTED', 'VOID'],
-    REJECTED: ['SUBMITTED', 'VOID'],
+    SUBMITTED: ['REVIEWING', 'VOID'],
+    REVIEWING: ['VOID'],
+    REJECTED: ['VOID'],
     APPROVED: ['IFC', 'AS_BUILT', 'VOID'],
     APPROVED_WITH_COMMENTS: ['IFC', 'AS_BUILT', 'VOID'],
     IFC: ['AS_BUILT', 'VOID'],

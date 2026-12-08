@@ -186,14 +186,27 @@ try {
   const afterReject = await review(ceo, subReject, 3, 'APPROVED');
   check('chuỗi đã đóng, không duyệt tiếp được', afterReject.status === 422, `${afterReject.status}`);
 
-  const resubmit = await api(pm, `/api/submittals/${subReject}/transition`, {
+  // Gói A (báo cáo lỗi 2026-12-07): trình lại KHÔNG đi qua /transition nữa —
+  // route đó trả 422 APPROVAL_REQUIRED cho mọi đích quyết định duyệt, và
+  // REJECTED→SUBMITTED đã bị bỏ khỏi map. Đường đúng là tạo bản sửa: bản sửa
+  // mới = vòng duyệt mới, instance cũ đóng lại và lịch sử còn nguyên.
+  const resubmitBlocked = await api(pm, `/api/submittals/${subReject}/transition`, {
     method: 'POST', body: JSON.stringify({ to_status: 'SUBMITTED' }),
+  });
+  const resubmit = await api(pm, `/api/submittals/${subReject}/revisions`, {
+    method: 'POST', body: JSON.stringify({}),
   });
   const instCount = (await s.db.query(
     "SELECT count(*)::int AS n FROM approval_instances WHERE resource_type = 'submittal' AND resource_id = $1",
     [subReject],
   )).rows[0].n;
-  check('trình lại tạo vòng mới, giữ vòng cũ', resubmit.status === 200 && instCount === 2, `instances=${instCount}`);
+  const openCount = (await s.db.query(
+    "SELECT count(*)::int AS n FROM approval_instances WHERE resource_type = 'submittal' AND resource_id = $1 AND status = 'PENDING'",
+    [subReject],
+  )).rows[0].n;
+  check('trình lại qua transition bị chặn, qua bản sửa tạo vòng mới (giữ vòng cũ, một vòng mở)',
+    resubmitBlocked.status === 422 && resubmit.status === 201 && instCount === 2 && openCount === 1,
+    `blocked=${resubmitBlocked.status} revision=${resubmit.status} instances=${instCount} open=${openCount}`);
 
   // ── Vai trò sai ở một cấp ────────────────────────────────────────────────
   const subRole = await newSubmittal(pA);

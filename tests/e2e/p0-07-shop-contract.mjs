@@ -48,8 +48,13 @@ try {
   const submitted = await get(`/api/submittals/${id}`);
   ok(submitted.j.status === 'SUBMITTED' && submitted.j.current_revision_no === 1, `revision → SUBMITTED (got ${submitted.j.status}/rev ${submitted.j.current_revision_no})`);
 
+  // Gói A: quyết định duyệt chỉ đi qua engine. `transition` không còn là đường
+  // đặt APPROVED — phải trả 422 APPROVAL_REQUIRED. Đường duyệt đủ cấp được phủ
+  // ở tests/e2e/submittals.mjs và approval-engine.mjs; ở đây kiểm hợp đồng API.
   const app = await post(`/api/submittals/${id}/transition`, { to_status: 'APPROVED' });
-  ok(app.s === 200 && app.j.status === 'APPROVED', `transition to APPROVED (got ${app.s}/${app.j.status})`);
+  ok(app.s === 422 && app.j.code === 'APPROVAL_REQUIRED', `transition to APPROVED blocked → 422 APPROVAL_REQUIRED (got ${app.s}/${app.j.code})`);
+  const afterBlocked = await get(`/api/submittals/${id}`);
+  ok(afterBlocked.j.status === 'SUBMITTED', `blocked transition left status unchanged (got ${afterBlocked.j.status})`);
 
   // daily.create fields survive (no double-stringify): weather_am must round-trip.
   // Use a throwaway project so the (project_id, report_date) unique key never collides on reruns.

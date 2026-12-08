@@ -19,8 +19,9 @@ import { errorBody } from '../lib/error-body.js';
 import { SUBMITTAL_TYPES, REVIEW_RESULTS, REVISABLE_FROM, REVIEWABLE_FROM } from '../lib/submittals.js';
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval,
-  submittalStatusFor, clientQ, dbQ,
+  submittalStatusFor, clientQ, dbQ, DECISIONS,
 } from '../lib/approvals.js';
+import { MAX_CHAIN_LEVELS } from '../lib/approval.js';
 
 const bad = (res, message, code = 'INVALID_SUBMITTAL') => res.status(422).json({ error: message, code });
 const invalidReference = (body) => ['zone_id', 'work_item_id'].find((field) => {
@@ -99,8 +100,13 @@ projectSubmittalsRouter.post('/', async (req, res) => {
       if (!wi) return res.status(404).json({ error: 'Work item not found' });
     }
     const requiredLevels = b.required_levels == null || b.required_levels === '' ? 1 : Number(b.required_levels);
-    if (!Number.isInteger(requiredLevels) || requiredLevels < 1 || requiredLevels > 2147483647) {
+    if (!Number.isInteger(requiredLevels) || requiredLevels < 1) {
       return bad(res, 'required_levels must be a positive integer');
+    }
+    // Không nhận rồi âm thầm cắt còn 5 cấp: engine chỉ giữ tối đa
+    // MAX_CHAIN_LEVELS cấp, nên số lớn hơn là hợp đồng sai ngay từ đầu.
+    if (requiredLevels > MAX_CHAIN_LEVELS) {
+      return bad(res, `required_levels tối đa là ${MAX_CHAIN_LEVELS}`, 'REQUIRED_LEVELS_EXCEEDED');
     }
     const row = await withAudit(req, {
       action: 'CREATE', resourceType: 'submittal',
@@ -204,6 +210,12 @@ router.post('/:id/transition', async (req, res) => {
     const old = await db.prepare('SELECT * FROM submittals WHERE id = ? AND tenant_id = ?')
       .getAsync(Number(req.params.id), req.user.tenant_id);
     if (!old) return res.status(404).json({ error: 'Submittal not found' });
+    // Một đường quyết định duyệt duy nhất: transition chỉ đổi trạng thái quy
+    // trình (IFC/AS_BUILT/VOID…). Duyệt/từ chối phải qua engine bốn mắt để
+    // approval_instances/approval_steps và trạng thái submittal không lệch nhau.
+    if (DECISIONS.includes(to)) {
+      return bad(res, 'Duyệt hoặc từ chối phải qua POST /api/submittals/:id/reviews', 'APPROVAL_REQUIRED');
+    }
     const check = checkTransition('submittal', old.status, to);
     if (!check.ok) return bad(res, check.error, 'INVALID_TRANSITION');
     if (to === 'SUBMITTED' && Number(old.current_revision_no) < 1) {
@@ -221,8 +233,7 @@ router.post('/:id/transition', async (req, res) => {
             SET status = $1,
                 submitted_at = CASE WHEN $1 = 'SUBMITTED' THEN now() ELSE submitted_at END,
                 ifc_at = CASE WHEN $1 = 'IFC' THEN now() ELSE ifc_at END,
-                as_built_at = CASE WHEN $1 = 'AS_BUILT' THEN now() ELSE as_built_at END,
-                approved_at = CASE WHEN $1 IN ('APPROVED','APPROVED_WITH_COMMENTS') THEN now() ELSE approved_at END
+                as_built_at = CASE WHEN $1 = 'AS_BUILT' THEN now() ELSE as_built_at END
           WHERE id = $2 AND status = $3 AND current_revision_no = $4 RETURNING *`,
         [to, old.id, old.status, old.current_revision_no],
       );
