@@ -383,7 +383,22 @@ lịch sử sản phẩm, không phải rác có thể dọn.
 **Nghiệm thu:** 6 file `ALL PASS` chạy riêng (một lượt `with-test-db --task T72`), mỗi bài dọn sạch
 tenant-scoped rows (đếm toàn cục = 0 cho tenants/users/projects/departments/zones/project_members/audit_log).
 
-**Còn lại của Lô 3:** `bim-intake`, `bim-viewer`, `remediation-T59` (chưa sửa trong lô 3b).
+#### Lô 3c — 3 bài cuối của nhóm `PILOT-DATA` (✅ XONG 2026-12-08)
+
+| Bài | Nguyên nhân gốc (đã xác nhận) | Thay đổi | Kết quả |
+|---|---|---|---|
+| `bim-intake.mjs` | Không có `admin@pilot.test`/`PILOT-001` ⇒ `both logins` đỏ. | `seedSecondTenant` trước login; dọn tenant ở `finally` + đếm toàn cục (`tenants`/`file_uploads` = 0). | **ALL PASS** (17 khẳng định) |
+| `bim-viewer.mjs` | Login pilot hỏng ⇒ `/api/projects` trả `{error}` ⇒ `projects.find is not a function`; đồng thời hardcode `project id=1` và đọc `frontend/dist` dù harness build vào `FRONTEND_DIST_DIR`. | Lấy `projectId` từ `seedTestProject` (đo: id 6, không còn id 1); dist theo `FRONTEND_DIST_DIR`, thiếu thì in rõ cần `npm run build --workspace=frontend` và `exit 2`; guard `Array.isArray` trước `.find`; dọn model/upload/tenant. | **ALL PASS** (10 khẳng định) |
+| `remediation-T59.mjs` | Hai khẳng định bám artifact đã chết: `pillar-card` (đã chuyển sang `support/upload-walkthrough.mjs`) và `checks passed` (nay in `PASS: both local workbooks imported…`). | (a) **khôi phục coverage thật**: thêm vào `support/upload-walkthrough.mjs` (khối `/hq`) bước bấm `getByTestId('pillar-card')` và đòi điều hướng giữ `?project=`, T59 kiểm đúng khối đó; (b) `checks passed` → `PASS:` + `SCOPE:` + `receipt.json` (`status PASS`, `scope LOCAL_WORKBOOK_SMOKE_ONLY`, `historicalDataVerified false`), nhánh `SKIP_RESULT` xử lý tường minh, đếm SKIP riêng và **không** nhận là PASS; (c) bỏ `shots.length >= 7` vì `demo-walkthrough` chạy `capture:false`. | **ALL PASS** (nhánh SKIP đo được: `ALL PASS (1 SKIP)`) |
+
+**Bằng chứng đỏ:** (1) bỏ `seedSecondTenant` → `FAIL — both logins`; (2) login pilot hỏng →
+`FAIL — small bim list for tenant project #? → 403 (got 0, PILOT-001 is not visible to its tenant admin ({"error":"Unauthorized…`; (3) khôi phục nhãn cũ → `FAIL — walkthrough: … pillar link còn bám text dịch (không bấm bằng testid)` và `FAIL — walkthrough: PASS thật (PASS + SCOPE) hoặc SKIP_RESULT hợp lệ: thiếu PASS thật`.
+
+**Khẳng định bị bỏ:** `shots.length >= 7` (lý do: helper chỉ chụp khi caller bật `capture`, `demo-walkthrough` nay `capture:false`; nhánh ảnh vẫn phủ ở `synthetic-walkthrough.mjs`).
+
+**Nghiệm thu:** `node scripts/with-test-db.mjs --task T52 --ui -- sh -c '…'` → 3/3 `ALL PASS`; `check-test-targets` 472 file; 14/14 suite CI.
+
+**Lô 3 xong toàn bộ** (`PILOT-DATA` 13/13).
 
 ### Lô 4 — phần còn lại (19 file)
 
