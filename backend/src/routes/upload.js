@@ -10,7 +10,8 @@ import { storage } from '../lib/storage.js';
 import { detectDocType } from '../lib/excel.js';
 import { checkProjectAccess } from '../lib/project-access.js';
 import { findOrCreateProject, findOrCreateZone } from '../services/ingest/index.js';
-import { ingestProjectLevel } from '../services/ingest/project_level.js';
+import { parse as parseProjectLevel, commit as commitProjectLevel } from '../services/ingest/project_level.js';
+import { aggregateRefusal } from '../lib/aggregate-workbook.js';
 import { canAccessUpload, uploadGlobalRole } from '../lib/upload-access.js';
 import { UPLOAD_STATUS, statusFromCounts } from '../lib/upload-status.js';
 import { stageFile } from '../lib/stage.js';
@@ -25,6 +26,13 @@ const upload = decodeUploadNames(multer({ storage: multer.memoryStorage(), limit
 router.post('/', upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file' });
   const { project_code, zone_code, relative_path } = req.body || {};
+  // Boundary type check: a repeated multipart field arrives as an array, and
+  // passing it straight to SQL turned a client mistake into a 500.
+  for (const [field, value] of Object.entries({ project_code, zone_code, relative_path })) {
+    if (value != null && typeof value !== 'string') {
+      return res.status(400).json({ error: `${field} must be a string` });
+    }
+  }
   const db = getDb();
   const canCreateProject = ['admin', 'pm'].includes(String(req.user.role || '').toLowerCase());
   if (project_code) {
@@ -76,7 +84,7 @@ router.post('/', upload.single('file'), async (req, res) => {
     // project_code is optional: without it the file is staged only (STAGED)
     // for later classification in the wizard/batch review queue.
     // relative_path preserves bulk folder structure for the classifier.
-    const project = project_code ? await findOrCreateProject(req.user.tenant_id, project_code, req.body || {}) : null;
+    const project = project_code ? await findOrCreateProject(req.user.tenant_id, project_code, req.body || {}, req.user.id) : null;
     const zone = project && zone_code ? await findOrCreateZone(project.id, zone_code) : null;
     const staged = await stageFile(db, {
       buffer: req.file.buffer, originalname: req.file.originalname, mimetype: req.file.mimetype,
@@ -91,12 +99,39 @@ router.post('/', upload.single('file'), async (req, res) => {
         message: 'Staged without project. Configure via POST /api/upload/:id/configure or the batch review queue.',
       });
     }
-    const result = await storage.withTempFile(staged.key, (fullPath) => ingestProjectLevel(fullPath, project.id, { docType, uploadId: staged.upload_id }));
+    // Same aggregate gate as the wizard commit path. Without it a rollup
+    // workbook uploaded straight into a project was written as detail rows
+    // (the 74 duplicate schedule rows came exactly from this file family).
+    const outcome = await storage.withTempFile(staged.key, async (fullPath) => {
+      const parsed = await parseProjectLevel(fullPath, project.id, { docType });
+      const refusal = aggregateRefusal({
+        originalFilename: req.file.originalname,
+        parsedRows: parsed.totalRows || 0,
+        sheetNames: (parsed.sheets || []).map((s) => s.sheet),
+      });
+      if (refusal) return { refusal };
+      return { result: await commitProjectLevel(parsed, project.id, { docType, uploadId: staged.upload_id }) };
+    });
+    if (outcome.refusal) {
+      await db.prepare(
+        `UPDATE file_uploads SET status = ?, skip_reason = ?, report_json = ? WHERE id = ?`
+      ).runAsync(UPLOAD_STATUS.SKIPPED_REFERENCE, outcome.refusal.reason, JSON.stringify(outcome.refusal), staged.upload_id);
+      return res.status(201).json({
+        ok: true, upload_id: staged.upload_id, status: UPLOAD_STATUS.SKIPPED_REFERENCE,
+        skipped: 'aggregate', reason: outcome.refusal.reason,
+        project: { id: project.id, code: project.code }, zone,
+        file: { key: staged.key, file_name: req.file.originalname, size: staged.size, hash: staged.hash },
+      });
+    }
+    const result = outcome.result;
     const totalRows = (result.ok || 0) + (result.errors || 0);
     const status = statusFromCounts(result.ok, result.errors);
+    // staged.id was undefined (stageFile returns upload_id) so this UPDATE
+    // matched nothing: the row stayed STAGED even though rows were written,
+    // and the same file could be ingested again.
     await db.prepare(
       `UPDATE file_uploads SET status = ?, total_rows = ?, ok_rows = ?, error_rows = ?, report_json = ? WHERE id = ?`
-    ).runAsync(status, totalRows, result.ok || 0, result.errors || 0, JSON.stringify(result), staged.id);
+    ).runAsync(status, totalRows, result.ok || 0, result.errors || 0, JSON.stringify(result), staged.upload_id);
     res.status(201).json({
       ok: true, upload_id: staged.upload_id, status,
       project: { id: project.id, code: project.code }, zone,

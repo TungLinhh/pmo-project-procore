@@ -14,21 +14,24 @@ function parseSheetDate(sheetName) {
 
 function parseWorkItems(rows) {
   const items = [];
-  let currentParent = null;
+  let parentIndex = null;
   for (let r = 27; r <= 37; r++) {
     const row = rows[r] || [];
     const tt = toInt(row[0]);
     const name = toText(row[1]);
     const blocker = toText(row[2]);
     if (tt && name && !/Tổng cộng|^Total$/i.test(name)) {
-      currentParent = { parent_index: items.length, ordinal: tt, name_vi: name, blocker_notes: blocker, system_type: null, manpower_rate: null, start_date: null, finish_date: null, lost_days: null, progress_pct: null };
-      items.push({ ...currentParent, parent_id: null });
+      // Remember THIS row's index: the child below must point at the parent,
+      // not at `items.length - 1` (which is the previous SIBLING once one child
+      // has been pushed). Parent rows carry no parent_index themselves.
+      parentIndex = items.length;
+      items.push({ parent_index: null, ordinal: tt, name_vi: name, blocker_notes: blocker, system_type: null, manpower_rate: null, start_date: null, finish_date: null, lost_days: null, progress_pct: null, parent_id: null });
     }
     const subTT = toInt(row[7]);
     const subName = toText(row[8]);
     if (subName) {
       items.push({
-        parent_index: currentParent ? items.length - 1 : null,
+        parent_index: parentIndex,
         parent_id: null,  // resolved during commit
         ordinal: subTT,
         name_vi: subName,
@@ -177,8 +180,14 @@ export async function commit(parsed, projectId) {
           const r = await db.savepoint(() => db.prepare(`
             INSERT INTO daily_work_items (daily_report_id, parent_id, ordinal, name_vi, system_vi, progress_pct, plan_start_date, plan_end_date, lag_days, notes)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).runAsync(dailyReportId, null, item.ordinal, item.name_vi, item.system_type, item.progress_pct, item.start_date, item.finish_date, item.lost_days, notes));
-          insertedIds.push(Number(r.lastInsertRowid));
+            RETURNING id
+          `).getAsync(dailyReportId, null, item.ordinal, item.name_vi, item.system_type, item.progress_pct, item.start_date, item.finish_date, item.lost_days, notes));
+          // Indexed by source row, NOT pushed: a failed row must leave a hole,
+          // otherwise every later parent_index points one row off.
+          // `RETURNING id` because in a transaction `runAsync` has no
+          // lastInsertRowid (no implicit RETURNING there) — that was why every
+          // parent_id stayed NULL.
+          insertedIds[wiIdx] = Number(r.id);
           ok++; nWork++;
         } catch (e) { fail(item.rowIndex ?? wiIdx + 1, item.name_vi || null, e.message, { ordinal: item.ordinal }); }
       }

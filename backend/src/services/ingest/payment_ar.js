@@ -203,7 +203,11 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
       if (sheet.kind === 'summary') {
         for (const [idx, row] of sheet.rows.entries()) {
           try {
-            await db.upsert('ar_contracts',
+            // Savepoint per row: in Postgres one failed statement aborts the
+            // WHOLE transaction, so a bare try/catch recorded the failure but
+            // every later row died with 25P02 and COMMIT silently rolled back
+            // (measured: ok=2, 0 rows written).
+            await db.savepoint(() => db.upsert('ar_contracts',
               { conflictCols: ['project_id', 'source_sheet', 'ordinal'] },
               {
                 project_id: projectId, source_sheet: sheet.sheet, upload_id: uploadId,
@@ -213,7 +217,8 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
                 invoiced_value: row.invoiced_value, due_now_value: row.due_now_value,
                 forecast_1: row.forecast_1, forecast_2: row.forecast_2,
                 invoice_debt: row.invoice_debt, note: row.note,
-              });
+              }
+            ));
             report.ok++;
           } catch (e) {
             recordFailure(report, { sheet: sheet.sheet, row: row.rowIndex ?? idx + 1, ref: row.client_name || row.project_name, message: e.message });
@@ -224,10 +229,10 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
         await db.prepare('DELETE FROM ar_lines WHERE project_id = ? AND source_sheet = ?').runAsync(projectId, sheet.sheet);
         for (const [idx, row] of sheet.rows.entries()) {
           try {
-            await db.prepare(`
+            await db.savepoint(() => db.prepare(`
               INSERT INTO ar_lines (project_id, source_sheet, upload_id, kind, ordinal, label, ref_no, ref_date, amount, note)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            `).runAsync(projectId, sheet.sheet, uploadId, row.kind, row.ordinal, row.label, row.ref_no || null, row.ref_date || null, row.amount, row.note || null);
+            `).runAsync(projectId, sheet.sheet, uploadId, row.kind, row.ordinal, row.label, row.ref_no || null, row.ref_date || null, row.amount, row.note || null));
             report.ok++;
           } catch (e) {
             recordFailure(report, { sheet: sheet.sheet, row: row.rowIndex ?? idx + 1, ref: row.label, message: e.message });

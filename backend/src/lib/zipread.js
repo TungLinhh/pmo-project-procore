@@ -54,7 +54,7 @@ export function listZipEntries(buffer) {
   return entries;
 }
 
-export function extractZipEntry(buffer, entry) {
+export function extractZipEntry(buffer, entry, { maxOutputLength = 64 * 1024 * 1024 } = {}) {
   const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
   if (entry.encrypted) throw new Error('Encrypted entry not supported');
   if (entry.method !== 0 && entry.method !== 8) throw new Error(`Unsupported compression method ${entry.method}`);
@@ -65,6 +65,27 @@ export function extractZipEntry(buffer, entry) {
   const dataOff = o + 30 + nameLen + extraLen;
   if (dataOff + entry.compressedSize > buf.length) throw new Error('Invalid zip: entry data out of bounds');
   const comp = buf.subarray(dataOff, dataOff + entry.compressedSize);
-  if (entry.method === 0) return Buffer.from(comp);
-  return inflateRawSync(comp);
+  const tooBig = (actual) => Object.assign(
+    new Error(`Entry "${entry.name}" giải nén ${actual ?? 'vượt'} ${actual == null ? '' : 'byte, '}quá giới hạn ${maxOutputLength} byte (nghi zip bomb)`),
+    { status: 413, code: 'ZIP_ENTRY_TOO_LARGE' },
+  );
+  if (entry.method === 0) {
+    if (comp.length > maxOutputLength) throw tooBig(comp.length);
+    if (Number.isInteger(entry.uncompressedSize) && comp.length !== entry.uncompressedSize) throw tooBig(comp.length);
+    return Buffer.from(comp);
+  }
+  let out;
+  try {
+    // maxOutputLength is the real defence: the central directory is attacker
+    // controlled, so a declared 1000 bytes can inflate to gigabytes. zlib stops
+    // at the cap instead of allocating the whole bomb first.
+    out = inflateRawSync(comp, { maxOutputLength });
+  } catch (e) {
+    if (e.code === 'ERR_BUFFER_TOO_LARGE' || /maxOutputLength/i.test(String(e.message))) throw tooBig(null);
+    throw e;
+  }
+  // A well-formed zip's central directory always matches the data. A mismatch
+  // IS the lying-header signature, even when the actual size is under the cap.
+  if (Number.isInteger(entry.uncompressedSize) && out.length !== entry.uncompressedSize) throw tooBig(out.length);
+  return out;
 }

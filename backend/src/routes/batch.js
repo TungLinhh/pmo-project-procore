@@ -32,6 +32,11 @@ export const BATCH_CAPS = {
   maxEntries: 500,
   maxEntryBytes: 50 * 1024 * 1024,
   maxTotalBytes: 1024 * 1024 * 1024,
+  // Deflate can honestly reach a few hundred x on repetitive XML; four digits is
+  // no longer a real workbook. Checked against DECLARED sizes (cheap pre-filter);
+  // the real defence is maxOutputLength in zipread.
+  maxRatio: 1000,
+  maxRatioBytes: 1024 * 1024,
 };
 
 const XLSX_RE = /\.xlsx$/i;
@@ -89,8 +94,18 @@ router.post('/batch', requireFeature('bulk-import'), upload.single('file'), asyn
       files.push(await recordSkip(db, req.user.tenant_id, name, UPLOAD_STATUS.SKIPPED_FORMAT, `Entry >50MB (${entry.uncompressedSize} bytes)`, req.user.id));
       continue;
     }
-    totalBytes += entry.uncompressedSize;
-    if (totalBytes > BATCH_CAPS.maxTotalBytes) {
+    // Declared compression ratio: catches a bomb before inflating anything.
+    // (A lying header passes this; zipread's maxOutputLength + size check catch it.)
+    if (entry.compressedSize > 0 && entry.uncompressedSize > BATCH_CAPS.maxRatioBytes
+        && entry.uncompressedSize / entry.compressedSize > BATCH_CAPS.maxRatio) {
+      return res.status(413).json({
+        error: `Nghi zip bomb: "${name}" khai báo ${entry.uncompressedSize} byte từ ${entry.compressedSize} byte nén `
+          + `(tỉ lệ ${Math.round(entry.uncompressedSize / entry.compressedSize)}x > ${BATCH_CAPS.maxRatio}x)`,
+        files,
+      });
+    }
+    const remaining = BATCH_CAPS.maxTotalBytes - totalBytes;
+    if (remaining <= 0) {
       return res.status(413).json({ error: 'Total uncompressed size >1GB', files });
     }
     const kind = classifyEntryType(name);
@@ -100,10 +115,18 @@ router.post('/batch', requireFeature('bulk-import'), upload.single('file'), asyn
     }
     let content;
     try {
-      content = extractZipEntry(req.file.buffer, entry);
+      content = extractZipEntry(req.file.buffer, entry, { maxOutputLength: Math.min(BATCH_CAPS.maxEntryBytes, remaining) });
     } catch (e) {
+      // A zip-bomb signal is a hostile archive, not a per-file format problem:
+      // abort the batch with a clear 4xx instead of staging anything.
+      if (e.status) return res.status(e.status).json({ error: e.message, files });
       files.push(await recordSkip(db, req.user.tenant_id, name, UPLOAD_STATUS.SKIPPED_FORMAT, `Unreadable entry: ${e.message}`, req.user.id));
       continue;
+    }
+    // Count what was really inflated, not what the header claimed.
+    totalBytes += content.length;
+    if (totalBytes > BATCH_CAPS.maxTotalBytes) {
+      return res.status(413).json({ error: 'Total uncompressed size >1GB', files });
     }
     const staged = await stageFile(db, {
       buffer: content, originalname: baseName(name), mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

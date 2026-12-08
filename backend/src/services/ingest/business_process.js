@@ -45,7 +45,11 @@ export async function commit(parsed, tenantId, processCode = 'project_execution'
   } else {
     let ins;
     try {
-      ins = await client.prepare('INSERT INTO business_processes (tenant_id, code, name_vi) VALUES (?, ?, ?)').runAsync(tenantId, processCode, processCode);
+      // Savepoint: a unique violation aborts the whole transaction in
+      // Postgres. Catching it and then SELECTing on the same client returned
+      // 25P02 and the later COMMIT silently rolled back (measured: ok=1, no
+      // step written).
+      ins = await client.savepoint(() => client.prepare('INSERT INTO business_processes (tenant_id, code, name_vi) VALUES (?, ?, ?)').runAsync(tenantId, processCode, processCode));
     } catch (e) {
       if (String(e.code) !== '23505') throw e;
       ins = null;
@@ -65,13 +69,13 @@ export async function commit(parsed, tenantId, processCode = 'project_execution'
   for (const sheet of parsed.sheets) {
     for (const [idx, row] of sheet.rows.entries()) {
       try {
-        await client.upsert('business_process_steps',
+        await client.savepoint(() => client.upsert('business_process_steps',
           { conflictCols: ['process_id', 'ordinal'] },
           {
             process_id: processId, ordinal: row.ordinal, name_vi: row.name_vi,
             content_vi: row.content_vi, responsibility_vi: row.responsibility_vi, verification_vi: row.verification_vi,
           }
-        );
+        ));
         report.ok++;
         report.items.push({ ordinal: row.ordinal, name: row.name_vi });
       } catch (e) {

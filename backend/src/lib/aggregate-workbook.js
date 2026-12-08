@@ -11,7 +11,12 @@
 // reconciliation run. Deciding the grain (or dropping these files for good) is
 // a PMO/CEO decision and is tracked in docs/DATA_DECISIONS_REQUIRED.md.
 
-const AGGREGATE_NAME = /t[oổ]ng\s*th[eể]|s[ơo]\s*[đd][oô]c|c[aá]c\s+khu\s*v[uự]c|^\s*HBG[-_A-Z0-9]*-(WM|MSHOP)[-_]|[-.]\d+\.xlsx$/i;
+// `\.1\.xlsx$` keeps the revision-style rollup name used by reference sheets,
+// but the old `[-.]\d+\.xlsx$` also matched EVERY detail register named
+// `...-01.xlsx` (e.g. `BTE-SHOP-01.xlsx`), so configure/preview of a real
+// register was refused at commit. `HBG-...-WM/MSHOP-01` is still covered by the
+// prefix alternative above.
+const AGGREGATE_NAME = /t[oổ]ng\s*th[eể]|s[ơo]\s*[đd][oô]c|c[aá]c\s+khu\s*v[uự]c|^\s*HBG[-_A-Z0-9]*-(WM|MSHOP)[-_]|\.1\.xlsx$/i;
 
 // A parsed payload is a rollup when it declares no usable row grain. The
 // parsers already skip drawing/summary sheets, so zero rows is the signal.

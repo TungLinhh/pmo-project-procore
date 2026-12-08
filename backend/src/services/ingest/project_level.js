@@ -43,7 +43,7 @@ function parseSheetRows(rows, dataStart, docType) {
       const romanMatch = stt.match(/^([IVX]+)\.?$/);
       const romanMap = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10 };
       out.push({
-        ordinal: romanMatch ? romanMap[romanMatch[1]] : toInt(stt),
+        ordinal: romanMatch ? romanMap[romanMatch[1]] : (toInt(stt) ?? (r + 1)),
         name_vi: name || stt,
         progress_pct: firstNumber(row[9], row[8], row[7], row[2]),
         plan_start_date: toDate(row[6]) || toDate(row[3]),
@@ -89,6 +89,13 @@ export async function commit(parsed, projectId, opts = {}) {
   for (const sheet of parsed.sheets) {
     for (const [idx, row] of sheet.rows.entries()) {
       try {
+        // NULL never equals NULL, so an upsert keyed on a NULL column NEVER
+        // conflicts: every re-ingest inserted a duplicate row (measured 0→1→2
+        // for the same payload). Normalise the key deterministically before the
+        // upsert; a missing code falls back to the row's name, a missing STT to
+        // 0 (parse() already falls back to the source row number).
+        const materialCode = row.material_code ?? row.name_vi ?? '';
+        const scheduleOrdinal = row.ordinal ?? 0;
         if (docType === 'shop_drawing') {
           await db.upsert('shop_drawings',
             { conflictCols: ['project_id', 'drawing_code'] },
@@ -99,7 +106,7 @@ export async function commit(parsed, projectId, opts = {}) {
           // để biết vì sao (null sẽ xoá sạch tiến độ nhập trong ứng dụng).
           await db.upsert('materials',
             { conflictCols: ['project_id', 'zone_id', 'material_code'], setCols: ['zone_id', 'source_sheet', 'upload_id', 'name_vi', 'request_date_1'] },
-            { project_id: projectId, zone_id: sheet.zone_id, source_sheet: sheet.sheet, upload_id: uploadId, material_code: row.material_code, name_vi: row.name_vi, progress_pct: row.progress_pct, request_date_1: row.request_date_1 }
+            { project_id: projectId, zone_id: sheet.zone_id, source_sheet: sheet.sheet, upload_id: uploadId, material_code: materialCode, name_vi: row.name_vi, progress_pct: row.progress_pct, request_date_1: row.request_date_1 }
           );
         } else {
           // `setCols` tường minh (tiền lệ `shop_drawing.js:213`). Ở đây `row`
@@ -108,7 +115,7 @@ export async function commit(parsed, projectId, opts = {}) {
           await db.upsert('construction_schedule_items',
             { conflictCols: ['project_id', 'zone_id', 'source_sheet', 'level_roman', 'level_arabic', 'sublevel', 'ordinal'],
               setCols: ['zone_id', 'source_sheet', 'upload_id', 'name_vi', 'progress_pct', 'plan_start_date', 'plan_end_date'] },
-            { project_id: projectId, zone_id: sheet.zone_id, source_sheet: sheet.sheet, upload_id: uploadId, level_roman: '', level_arabic: 0, sublevel: 0, ordinal: row.ordinal, name_vi: row.name_vi, progress_pct: row.progress_pct, plan_start_date: row.plan_start_date, plan_end_date: row.plan_end_date }
+            { project_id: projectId, zone_id: sheet.zone_id, source_sheet: sheet.sheet, upload_id: uploadId, level_roman: '', level_arabic: 0, sublevel: 0, ordinal: scheduleOrdinal, name_vi: row.name_vi, progress_pct: row.progress_pct, plan_start_date: row.plan_start_date, plan_end_date: row.plan_end_date }
           );
         }
         report.ok++;

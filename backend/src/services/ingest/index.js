@@ -121,15 +121,22 @@ export async function ingest(filePath, docType, opts) {
   return await i.commit(parsed, opts);
 }
 
-export async function findOrCreateProject(tenantId, projectCode, extra = {}) {
+export async function findOrCreateProject(tenantId, projectCode, extra = {}, createdBy = null) {
   const db = getDb();
-  let project = await db.prepare('SELECT id FROM projects WHERE tenant_id = ? AND code = ?').getAsync(tenantId, projectCode);
+  let project = await db.prepare('SELECT id, code FROM projects WHERE tenant_id = ? AND code = ?').getAsync(tenantId, projectCode);
   if (!project) {
     const r = await db.prepare(`
       INSERT INTO projects (tenant_id, code, name_vi, name_en, package, rev_prefix)
       VALUES (?, ?, ?, ?, ?, ?)
     `).runAsync(tenantId, projectCode, extra.name_vi || projectCode, extra.name_en || null, extra.package || null, extra.rev_prefix || null);
-    project = { id: Number(r.lastInsertRowid) };
+    project = { id: Number(r.lastInsertRowid), code: projectCode };
+    // The creator must be able to READ the project right after creating it:
+    // checkProjectAccess() requires a project_members row for non-global roles,
+    // so a PM who created the project via upload got 404 on the next screen.
+    if (createdBy != null) {
+      await db.prepare('INSERT INTO project_members (project_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING')
+        .runAsync(project.id, createdBy);
+    }
   }
   return project;
 }
