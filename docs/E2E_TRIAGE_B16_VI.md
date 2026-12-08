@@ -452,6 +452,32 @@ bốn bài còn lại sửa đúng nguyên nhân, giữ nguyên mọi khẳng đ
 `node scripts/with-test-db.mjs --task T49 -- node scripts/run-ci-suites.mjs` → `✅ 14/14 suite CI PASS` ·
 `node scripts/with-test-db.mjs --task T50 --ui -- node tests/e2e/quality-ui.mjs` → `{"status":"PASS"}`.
 
+#### Lô 4c — 7 bài `LEGACY-410` khó (✅ XONG 2026-12-08)
+
+Đo lại trên HEAD `0a1adbe` bằng `with-test-db` trước khi sửa. Mỗi bài đã sửa được chứng minh đỏ bằng bản sao
+sửa hỏng ở `/tmp/opencode/b16-lo4c/red`, chạy thấy FAIL, rồi `cp` khôi phục từ `/tmp/opencode/b16-lo4c`
+(không `git checkout`). Không sửa code sản phẩm.
+
+| Bài | Nguyên nhân gốc (đo trên HEAD) | Thay đổi | Kết quả | Bằng chứng đỏ (dòng FAIL khi cố ý làm hỏng) | Khẳng định bỏ (lý do + nơi phủ) |
+|---|---|---|---|---|---|
+| `concurrency.mjs` | `:74` POST `/api/material-submittals` → 410; bản gốc chèn thẳng bảng legacy. | Dựng bản gốc bằng `POST /api/projects/1/submittals`, bắn 6 request song song `POST /api/submittals/:id/revisions`; kiểm số bản sửa là dãy `1..6` không trùng, DB không có nhóm `(submittal_id, revision_no)` trùng, `current_revision_no=6/SUBMITTED`, bản kế nhận `7`; dọn ở `cleanupRowsOnExit` + cuối bài theo bảng v2. | **ALL PASS** | Bắn 5 request thay vì 6: `FAIL — 6 request song song đều tạo được bản sửa (thấy 5; lỗi: [])` · `FAIL — số bản sửa là dãy 1..6 không trùng (thấy [1,2,3,4,5])` · `FAIL — submittal giữ số bản sửa mới nhất 6 và ở SUBMITTED (thấy 5/SUBMITTED)` · `FAIL — bản sửa tiếp theo nhận số 7 (HTTP 201, rev=6)` | "đúng một bản sửa được tạo / 5 request còn lại 409 / thông điệp 409 / rev đầu = 1": mô hình v2 là **chuỗi tuyến tính trên cùng một submittal** (`9999bj_submittals_v2.sql:8,13,55`), `REVISABLE_FROM` gồm cả `SUBMITTED` (`lib/submittals.js:14`), nên 6 request đồng thời được khoá `FOR UPDATE` xếp hàng và đều thành công với số riêng. Bất biến cũ "không hai dòng cùng (bản gốc, số thứ tự)" giữ nguyên; chuỗi bản sửa được phủ bởi `submittals.mjs:84-91`. |
+| `pipeline-guard.mjs` | `:126` GET `/api/projects/:id/shop-drawings` → 410 ⇒ `shops` là object lỗi; `:166` `shops.find` ném `TypeError`; `:167-169` transition shop-drawings cũng nghỉ hưu. | Giữ nguyên DB riêng `pmo_pipeline` (bài cố ý kiểm migrate trên DB sạt). Đọc thẳng `shop_drawings` vì ingestor shop vẫn ghi bảng đó (`services/ingest/shop_drawing.js:224`); phần duyệt chuyển sang submittals v2 (tạo ⇒ `revision` ⇒ `review APPROVED`). | **ALL PASS** | Lọc `status='SUBMITTED'` khi đếm shop: `FAIL — 2 shop drawings readable (got 0)` · đổi review sang `REJECTED`: `FAIL — submittal v2 approved (create=201 revision=201 review=201/REJECTED)` | — |
+| `s-curves.mjs` | `:42` POST `/api/shop-drawings` → 410 ⇒ `sd.data.id` undefined ⇒ `:43` psql `WHERE id = undefined` (`column "undefined" does not exist`); `:46` material-submittals cũng 410. | Shop: tạo 2 submittal v2 rồi đặt `submitted_at`/`approved_at` đúng ngày cũ. Material: seed PO 10 × 100 + GRN nhận 4 (nguồn procurement v2, `lib/s-curves.js:64-80`) và **thêm** phép so số KH=1000/TT=400. Cleanup v2 trước khi xoá dự án. | **ALL PASS** | Sửa PO thành 12 × 100: `FAIL — material cumulative VND (PO 1000, nhận 400): KH=[1200] TT=[400]` | — (shop cumulative `KH=[1,2] TT=[1]` và payment `1.200.000` giữ nguyên) |
+| `step1-06-bte-dashboard.mjs` | `:112` GET shop-drawings → 410 (`api total=null`); `:99,103` seed `shop_drawings`/`materials` legacy trong khi dashboard đọc `submittals`/`material_requests` (`routes/dashboard.js:122,136`). | Nhánh synthetic seed 4 `submittals` APPROVED + 6 `material_requests` (bảng v2) và đọc `GET /api/projects/:id/submittals?status=APPROVED` (header `x-total-count`); cleanup thêm hai bảng v2. Nhánh corpus thật giữ nguyên (không chạy được trong repo này). | **ALL PASS** | Đổi 4 submittal sang `DRAFT` và 6 MR còn 5: `FAIL — 4 approved shop (api total=0)` · `FAIL — portfolio-kpi materials reflect seed exactly (kpi=5 seed=6)` | — |
+| `remediation-T58.mjs` | `:84` spawn `step1-06-bte-dashboard.mjs`, đỏ theo `:112`. | Không sửa bài này: hết đỏ khi step1-06 được sửa. | **ALL PASS** | (không có bản sửa riêng; bằng chứng đỏ nằm ở step1-06) | — |
+| `remediation-T60.mjs` | `:21` chạy `remediation-route-actions.mjs`; bài đó đỏ ở `:70` trong log cũ. | Không sửa: đo trên HEAD đã xanh vì route-actions được sửa ở Lô 2a. | **ALL PASS** | (không có bản sửa riêng) | — |
+| `p2-authz-matrix.mjs` | `:45,58` PATCH `/api/projects/:id/construction-schedule/:itemId` → 410. | Tạo một `activity` qua API v2 rồi PATCH `/api/activities/:id` — cùng module `schedule`, cùng action `write` (`lib/permission-middleware.js:144`), nên **từng ô** role × quyền giữ nguyên (CEO 403, PM 200, PMO 403, SITE 200). Đổi `ok(true, 'no PR …')` thành `ok(false, …)` để fixture rỗng không xanh im lặng. | **ALL PASS** | PATCH vào id không tồn tại của PM: `FAIL — PM writes own schedule (got 404)` | — |
+
+**Nghiệm thu:** `node scripts/with-test-db.mjs --task T44 -- sh -c '…7 bài…'` → 7/7 `ALL PASS` ·
+`node scripts/check-test-targets.mjs` → `OK files=477 no violations`.
+
+**Phát hiện khi sửa lô 4c:** không có lỗi sản phẩm (không 500, không rò tenant, không sai số). Một khác biệt
+thiết kế đã ghi ở dòng `concurrency`: v2 cho phép nhiều bản sửa nối tiếp trên cùng một submittal, khác mô hình
+"một bản gốc ⇒ một bản sửa" của bảng legacy; đây là hành vi có chủ đích, không phải đua ghi (đo: 6/6 request
+thành công với số 1..6, DB không trùng).
+
+
+
 ### Lô 4 — phần còn lại (19 file)
 
 `LEGACY-410` khó: `concurrency`, `pipeline-guard`, `s-curves`, `step1-06-bte-dashboard`, `remediation-T58`,
@@ -461,6 +487,46 @@ bốn bài còn lại sửa đúng nguyên nhân, giữ nguyên mọi khẳng đ
 
 **Nghiệm thu:** `node scripts/run-all-e2e.mjs` trên scratch DB sạch chỉ còn đỏ là bài `PRODUCT-BUG` đã được
 chủ dự án chấp nhận, và `remediation-final-gate.mjs` in `ACCEPTED`.
+
+#### Lô 4b — 3 bài `HARNESS` (✅ XONG 2026-12-08)
+
+Đo lại trên HEAD `19283cc` bằng harness `with-test-db` (không dùng DB `pmo`, không cổng 3000).
+`remediation-T64` **đã xanh khi đo**; hai bài còn lại có nguyên nhân thật khác mô tả trong log cũ.
+
+| Bài | Nguyên nhân gốc (đo trên HEAD) | Thay đổi | Kết quả |
+|---|---|---|---|
+| `remediation-T14.mjs` | 5 FAIL: `:35-48` bám chi tiết triển khai legacy (`subAll`, `status=SUBMITTED`, `approvalState(id)`) và `:72` gọi `/api/material-submittals` đã nghỉ (410; check `approval-state id lạ` cũng nhận 410). UI hiện tại `frontend/src/governance/Approval.jsx:52-61` dùng `/projects/:id/submittals?status_in=SUBMITTED,REVIEWING` và `approval` của engine. | Port sang submittals v2: seed 31 `SUBMITTED` + 7 `DRAFT` vào `submittals`, query đúng bộ lọc UI dùng, đòi `X-Total-Count=31`, trang 20/11, không lọt DRAFT; id lạ → `GET /api/submittals/999999` 404 JSON; ba check tĩnh bám hành vi hiện tại (không union overdue, badge theo `i.status`, lỗi chain-state hiện ra thay vì nuốt). | **ALL PASS** (6/6) |
+| `remediation-T64.mjs` | Log cũ: `3_ENVIRONMENT_SETUP.md lệch canonical`. Đo trên HEAD: hai bên **giống hệt** (md5 trùng) vì `delivery/PMO_HANDOVER_2026-10-09/` (gitignored) đã được đồng bộ theo `docs/delivery/` lúc 2026-12-07 05:34. | Không sửa. **Canonical = `docs/delivery/` + `docs/GUIDE_VI.md`**: bản được git theo dõi và mới hơn (`c55ade0` tách ba tầng nghiệm thu, `f44876b` cập nhật Pha 9); `delivery/` chỉ là gói bàn giao cục bộ trong `.gitignore:89`. | **ALL PASS** (5/5) |
+| `admin-role-workflows.mjs` | 204s · SIGKILL ở hạn 180s của runner. Đo lại còn **13 FAIL** do màn legacy đã nghỉ: `/hq/materials` (modal, advance, acceptance), `/hq/shop` (as-built), approval reject seed `material_submittals`, và 3 khẳng định quyền. | Tách thành **4 file** theo workspace (admin core / procurement-approval / RBAC nửa đầu / RBAC nửa sau). Test legacy được port sang v2: MR/PO/GRN trên `/hq/procurement`, reject ở Approval Center v2, as-built trên submittal v2, quyền as-built kiểm ở server (`shop.write`) và quyền tạo MR ở UI v2. Mỗi file tự seed và dọn dòng mình tạo ở `finally`. `scripts/run-all-e2e.mjs:154` thêm 3 file vào `OWN_HARNESS`. | **4 file ALL PASS**; thời gian cả harness: 36s / 30s / 85s / 78s (lớn nhất 85s so với hạn 180s) |
+
+**Bằng chứng đỏ** (bản sao sửa hỏng ở `/tmp/opencode/b16-lo4b/red`, chạy, không `git checkout`):
+
+1. `remediation-T14` — đổi lại các khẳng định legacy (`materials.overdue(pid)`, `status=SUBMITTED`,
+   `approvalState(id)`, total 30):
+   `FAIL — queue SUBMITTED không union overdue ngoài trang: queue phải render đúng trang SUBMITTED` ·
+   `FAIL — heading/label theo đúng status đã query: heading actions must use the submitted queue` ·
+   `FAIL — chain-state lỗi hiện lỗi, không fallback legacy im lặng: thiếu currentLevel đọc approval engine` ·
+   `FAIL — 31 SUBMITTED total 31, trang 20/11, không DRAFT: total phải 30, got 31`
+2. `remediation-T64` — sandbox với `docs/delivery/3_ENVIRONMENT_SETUP.md` cũ hơn bản bàn giao:
+   `FAIL — 3 delivery docs + current install guide byte-identical: 3_ENVIRONMENT_SETUP.md lệch canonical`
+3. `admin-role-workflows` (file procurement) — trả test đầu về selector legacy `Add material`:
+   `{"id":"admin-material-add-modal-accessibility","status":"FAIL","reason":"locator.click: Timeout 8000ms exceeded. … waiting for getByRole('button', { name: 'Add material', exact: true })"}`
+
+**Khẳng định bị bỏ:** không. File gốc có **51** lời gọi `assert`; 4 file mới có **79** (30+19+15+15). Vòng RBAC
+vẫn chạy đủ 8 vai trên cùng bốn khối test (chia 4+4 giữa hai file), nên số khẳng định động không giảm.
+`admin-material-acceptance-explicit-evidence` được **port** thành `admin-material-receipt-explicit-qty`
+(GRN 0 không ghi, có số lượng thì ghi) vì v2 không còn nghiệm thu PASS/FAIL trên materials.
+
+**Ba lệnh kiểm (đo 2026-12-08):** `node scripts/check-test-targets.mjs` → `OK files=477 no violations` ·
+`node scripts/with-test-db.mjs --task T47 -- node scripts/run-ci-suites.mjs` → `✅ 14/14 suite CI PASS` ·
+`node scripts/with-test-db.mjs --task T48 --ui -- sh -c '…'` → `remediation-T14` ALL PASS · `remediation-T64` ALL PASS.
+
+##### Phát hiện khi sửa lô 4b
+
+- **Quan sát UI/quyền (CHƯA SỬA, ngoài phạm vi):** `frontend/src/hq/Submittals.jsx:247-251` hiện nút
+  "Record as-built" cho mọi vai đọc được hồ sơ `IFC`, không kiểm `canWrite`, trong khi server bắt
+  `shop.write` (`backend/src/lib/permission-middleware.js:134`). Bài RBAC giữ bất biến ở hành vi server
+  (200 khi có quyền, 403 khi không); UI chưa có bài phủ.
 
 ## 5. Không nên đụng
 

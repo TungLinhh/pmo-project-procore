@@ -41,13 +41,13 @@ cleanupProjectsOnExit(['TST-CONC-%'], { label: 'concurrency' });
 // Đo 2026-09-28: chính lệnh chẩn đoán `node … | head -14` của tôi đóng pipe ⇒ node chết
 // SIGPIPE trước đoạn dọn ⇒ 3 dòng rác ⇒ lần chạy kế sau đỏ ở đúng khẳng định đó.
 // Đăng ký ở `exit` là cách duy nhất chịu được cả SIGPIPE, cả `process.exit(1)`.
+// B16: bảng legacy `material_submittals` đã nghỉ hưu cùng route của nó; bài port
+// sang `submittals` v2. Dòng audit của bản sửa mang `resource_id` = id submittal
+// cha (`routes/submittals.js:270`), nên lọc theo subquery là đủ và không bỏ sót.
 cleanupRowsOnExit(
   [
-    // Khớp theo `note` chứ không theo `resource_id`: các dòng audit tạo submittal từ
-    // trước khi `withAudit` dựng được `resource_id` thật vẫn mang `resource_id = 0`
-    // (đo 2026-09-28: 12 dòng `CREATE` ngày 02:22), nên lọc bằng id sẽ bỏ sót chúng.
-    ['audit_log', "resource_type = 'material_submittal' AND note LIKE '%TST-CONC-%'"],
-    ['material_submittals', "submittal_code LIKE 'TST-CONC-%'"],
+    ['audit_log', "resource_type IN ('submittal','submittal_revision','submittal_review') AND resource_id IN (SELECT id FROM submittals WHERE code LIKE 'TST-CONC-%')"],
+    ['submittals', "code LIKE 'TST-CONC-%'"],
   ],
   { label: 'concurrency-submittals' },
 );
@@ -56,68 +56,74 @@ const madeSubmittals = [];
 const madeScenarios = [];
 
 // ---------------------------------------------------------------------------
-// 1. revision_number khi tạo bản sửa song song
+// 1. revision_no khi tạo bản sửa song song
 // ---------------------------------------------------------------------------
-const parent = Number(psql(`
-  INSERT INTO material_submittals (project_id, status, submittal_code, revision_number, created_at)
-  SELECT ${PROJECT}, 'DRAFT', 'TST-CONC-P' || '${stamp}', 0, now()
-  FROM projects WHERE id = ${PROJECT} RETURNING id`));
+// B16: port từ `material_submittals` (route nghỉ hưu) sang submittals v2.
+// Mô hình v2 là **một chuỗi tuyến tính trên cùng một submittal**:
+// `(submittal_id, revision_no)` unique (`backend/drizzle/9999bj_submittals_v2.sql:55`),
+// và `POST /api/submittals/:id/revisions` khoá `FOR UPDATE` dòng submittal trước khi
+// cấp số kế tiếp (`backend/src/routes/submittals.js:274-282`). Vì vậy các request
+// đồng thời phải nối tiếp nhau: mỗi request nhận một số riêng, không request nào
+// ghi đè số của request khác. Bất biến cũ "không có hai dòng cùng (bản gốc, số thứ
+// tự)" giữ nguyên dưới dạng `(submittal_id, revision_no)`.
+//
+// Khẳng định cũ "đúng một bản sửa được tạo, 5 request còn lại 409" thuộc mô hình
+// cũ (mỗi bản gốc là một dòng và chỉ có một bản sửa con). v2 cố ý cho phép nhiều
+// bản sửa nối tiếp (`REVISABLE_FROM` gồm cả SUBMITTED,
+// `backend/src/lib/submittals.js:14`) và `submittals.mjs:84-91` là bài v2 phủ
+// chuỗi bản sửa. Ở đây giữ điều quan trọng hơn: số không trùng và chuỗi đi tiếp.
+const made = await api(`/api/projects/${PROJECT}/submittals`, {
+  method: 'POST',
+  headers: H,
+  body: JSON.stringify({ code: `TST-CONC-P${stamp}`, type: 'MATERIAL' }),
+});
+const parent = made.status === 201 ? Number(made.data?.id) : null;
 
 if (!parent) {
-  ok(false, 'tạo được bản gốc để thử bản sửa');
+  ok(false, `tạo được bản gốc để thử bản sửa (HTTP ${made.status}${made.data?.error ? `: ${made.data.error}` : ''})`);
 } else {
   madeSubmittals.push(parent);
   ok(true, `tạo bản gốc #${parent} (revision 0)`);
 
-  // 6 request cùng lúc, cùng một `parent_submittal_id`.
+  // 6 request cùng lúc, cùng một submittal cha.
   const N = 6;
-  const results = await Promise.all(Array.from({ length: N }, (_, i) => api('/api/material-submittals', {
+  const results = await Promise.all(Array.from({ length: N }, () => api(`/api/submittals/${parent}/revisions`, {
     method: 'POST',
     headers: H,
-    body: JSON.stringify({
-      project_id: PROJECT,
-      submittal_code: `TST-CONC-C${stamp}-${i}`,
-      parent_submittal_id: parent,
-    }),
+    body: JSON.stringify({ note: `TST-CONC-${stamp}` }),
   })));
 
   const created = results.filter((r) => r.status === 201);
-  const conflicts = results.filter((r) => r.status === 409);
-  for (const r of created) madeSubmittals.push(Number(r.data?.id).valueOf());
+  const errors = results.filter((r) => r.status !== 201);
+  const revNos = created.map((r) => Number(r.data?.revision_no)).sort((a, b) => a - b);
 
-  // Mô hình là **chuỗi tuyến tính** (`revision = parent.revision + 1` cùng
-  // `parent_submittal_id`), nên một bản gốc chỉ có thể có **một** bản sửa. Trước
-  // khi sửa, cả 6 request đều 201 và cả 6 ghi `revision_number = 1`.
-  ok(created.length === 1,
-    `đúng một bản sửa được tạo (thấy ${created.length}); các mã khác: ${JSON.stringify(results.map((r) => r.status))}`);
-  ok(conflicts.length === N - 1,
-    `${N - 1} request còn lại bị từ chối bằng 409 (thấy ${conflicts.length})`);
-  ok(conflicts.every((r) => /revision/i.test(String(r.data?.error || ''))),
-    'thông điệp 409 nói rõ là xung đột bản sửa, không phải lỗi Postgres'
-    + (conflicts[0] ? ` (thấy: "${conflicts[0].data?.error}")` : ''));
+  ok(created.length === N,
+    `${N} request song song đều tạo được bản sửa (thấy ${created.length}; lỗi: ${JSON.stringify(errors.map((r) => [r.status, r.data?.code || r.data?.error]))})`);
+  // Khoá `FOR UPDATE` biến tranh chấp thành hàng đợi: các số phải là 1..N, không trùng.
+  ok(new Set(revNos).size === N && revNos.every((v, i) => v === i + 1),
+    `số bản sửa là dãy 1..${N} không trùng (thấy [${revNos.join(',')}])`);
 
   // Bất biến quan trọng nhất: trong DB không được có hai dòng cùng
-  // `(parent, revision)`. Đây là điều index unique `…_parent_revision_uq` bảo vệ.
+  // `(submittal_id, revision_no)`. Đây là điều unique index của v2 bảo vệ.
   const dupes = psql(`
     SELECT count(*) FROM (
-      SELECT parent_submittal_id, revision_number
-      FROM material_submittals WHERE parent_submittal_id = ${parent}
+      SELECT submittal_id, revision_no
+      FROM submittal_revisions WHERE submittal_id = ${parent}
       GROUP BY 1, 2 HAVING count(*) > 1
     ) x`);
-  ok(dupes === '0', `không có nhóm (bản gốc, số thứ tự) nào trùng (thấy ${dupes})`);
+  ok(dupes === '0', `không có nhóm (submittal, số thứ tự) nào trùng (thấy ${dupes})`);
+
+  const current = psql(`SELECT current_revision_no || '/' || status FROM submittals WHERE id = ${parent}`);
+  ok(current === `${N}/SUBMITTED`,
+    `submittal giữ số bản sửa mới nhất ${N} và ở SUBMITTED (thấy ${current})`);
 
   // Và chuỗi vẫn đi tiếp được: bản sửa của bản sửa phải nhận số +1.
-  if (created.length) {
-    const rev1 = Number(psql(`SELECT revision_number FROM material_submittals WHERE id = ${Number(created[0].data.id)}`));
-    ok(rev1 === 1, `bản sửa đầu tiên nhận số 1 (thấy ${rev1})`);
-    const next = await api('/api/material-submittals', {
-      method: 'POST', headers: H,
-      body: JSON.stringify({ project_id: PROJECT, submittal_code: `TST-CONC-N-${stamp}`, parent_submittal_id: Number(created[0].data.id) }),
-    });
-    ok(next.status === 201 && Number(next.data?.revision_number) === 2,
-      `bản sửa tiếp theo trên bản sửa nhận số 2 (HTTP ${next.status}, rev=${next.data?.revision_number})`);
-    if (next.status === 201) madeSubmittals.push(Number(next.data.id));
-  }
+  const next = await api(`/api/submittals/${parent}/revisions`, {
+    method: 'POST', headers: H,
+    body: JSON.stringify({ note: `TST-CONC-N-${stamp}` }),
+  });
+  ok(next.status === 201 && Number(next.data?.revision_no) === N + 1,
+    `bản sửa tiếp theo nhận số ${N + 1} (HTTP ${next.status}, rev=${next.data?.revision_no})`);
 }
 
 // ---------------------------------------------------------------------------
@@ -421,12 +427,12 @@ if (projId) {
 }
 if (madeSubmittals.length) {
   const list = madeSubmittals.join(',');
-  await db.prepare(`DELETE FROM material_submittals WHERE id IN (${list})`).runAsync();
-  await db.prepare(`DELETE FROM audit_log WHERE resource_type = 'material_submittal' AND resource_id IN (${list})`).runAsync();
+  await db.prepare(`DELETE FROM submittals WHERE id IN (${list})`).runAsync();
+  await db.prepare(`DELETE FROM audit_log WHERE resource_type IN ('submittal','submittal_revision','submittal_review') AND resource_id IN (${list})`).runAsync();
 }
 await closeDb();
 
-const leftSub = psql("SELECT count(*) FROM material_submittals WHERE submittal_code LIKE 'TST-CONC-%'");
+const leftSub = psql("SELECT count(*) FROM submittals WHERE code LIKE 'TST-CONC-%'");
 ok(leftSub === '0', `đã dọn submittal thử (còn ${leftSub})`);
 const leftSc = psql("SELECT count(*) FROM schedule_scenarios WHERE name LIKE 'TST-CONC-%'");
 ok(leftSc === '0', `đã dọn scenario thử (còn ${leftSc})`);

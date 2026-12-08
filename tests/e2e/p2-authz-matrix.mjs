@@ -11,9 +11,11 @@ let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const { s, projectId } = await legacyFixture({ port: 3678 });
 const BASE = s.base;
-const targetId = (await s.db.query('SELECT id FROM construction_schedule_items WHERE project_id=$1 ORDER BY id LIMIT 1', [projectId])).rows[0].id;
-let itemId = null;
-let originalProgress = null;
+// B16: route `PATCH /api/projects/:id/construction-schedule/:itemId` đã nghỉ hưu;
+// ma trận đo trên route v2 `PATCH /api/activities/:id` — cùng module `schedule`,
+// cùng action `write` (`backend/src/lib/permission-middleware.js:144`), nên từng ô
+// role × quyền giữ nguyên.
+let activityId = null;
 let adminToken = null;
 
 try {
@@ -24,6 +26,12 @@ try {
   const H = (t) => ({ 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) });
   const call = (t, m, p, b) => fetch(BASE + p, { method: m, headers: H(t), body: b ? JSON.stringify(b) : undefined }).then(r => r.status);
 
+  const act = await fetch(BASE + `/api/projects/${projectId}/construction/activities`, {
+    method: 'POST', headers: H(adminToken), body: JSON.stringify({ code: `AUTHZ-${Date.now()}` }),
+  }).then(async (r) => ({ s: r.status, j: await r.json() }));
+  activityId = act.j?.id || null;
+  ok(act.s === 201 && Boolean(activityId), `tạo activity để đo ma trận (got ${act.s}${act.j?.error ? `: ${act.j.error}` : ''})`);
+
   // unauthenticated
   ok((await call(null, 'GET', `/api/projects/${projectId}/construction-schedule`)) === 401, 'no token → 401');
 
@@ -33,20 +41,17 @@ try {
   // CEO has portfolio read and approval scope, but no ordinary schedule entry.
   ok((await call(T['ceo@hbg.com'], 'GET', `/api/projects/${projectId}/construction-schedule?limit=1`)) === 200,
     'CEO reads project schedule');
-  ok((await call(T['ceo@hbg.com'], 'PATCH', `/api/projects/${projectId}/construction-schedule/${targetId}`, { progress_pct: 0.1 })) === 403,
+  ok((await call(T['ceo@hbg.com'], 'PATCH', `/api/activities/${activityId}`, { status: 'IN_PROGRESS' })) === 403,
     'CEO cannot edit schedule progress');
 
   // PM writes own project (member via backfill)
   const sched = await fetch(BASE + `/api/projects/${projectId}/construction-schedule?limit=1`, { headers: H(T['pm@hbg.com']) }).then(async r => ({ s: r.status, j: await r.json() }));
   ok(sched.s === 200, `PM reads own project schedule (got ${sched.s})`);
-  const item = sched.j?.[0];
-  itemId = item?.id || null;
-  originalProgress = item?.progress_pct ?? 0;
-  const pw = await call(T['pm@hbg.com'], 'PATCH', `/api/projects/${projectId}/construction-schedule/${item.id}`, { progress_pct: item.progress_pct ?? 0 });
+  const pw = await call(T['pm@hbg.com'], 'PATCH', `/api/activities/${activityId}`, { status: 'IN_PROGRESS' });
   ok(pw === 200, `PM writes own schedule (got ${pw})`);
 
   // PMO cannot write schedule (matrix write=false) but can read + write directives
-  const pmoW = await call(T['pmo@hbg.com'], 'PATCH', `/api/projects/${projectId}/construction-schedule/${item.id}`, { progress_pct: 0.1 });
+  const pmoW = await call(T['pmo@hbg.com'], 'PATCH', `/api/activities/${activityId}`, { status: 'DONE' });
   ok(pmoW === 403, `PMO denied schedule write (got ${pmoW})`);
   const pmoR = await call(T['pmo@hbg.com'], 'GET', `/api/projects/${projectId}/construction-schedule?limit=1`);
   ok(pmoR === 200, 'PMO reads schedule');
@@ -55,13 +60,13 @@ try {
 
   // SITE cannot read master-data, cannot write payment-adjacent, can write schedule (member)
   ok((await call(T['site@hbg.com'], 'GET', '/api/master-data/vendors')) === 403, 'SITE denied master-data read');
-  ok((await call(T['site@hbg.com'], 'PATCH', `/api/projects/${projectId}/construction-schedule/${item.id}`, { progress_pct: 0.2 })) === 200, 'SITE writes assigned schedule');
+  ok((await call(T['site@hbg.com'], 'PATCH', `/api/activities/${activityId}`, { status: 'DONE' })) === 200, 'SITE writes assigned schedule');
   // SITE cannot approve payments
   const pr = await fetch(BASE + `/api/projects/${projectId}/payment-requests?limit=1`, { headers: H(T['admin@hbg.com']) }).then(r => r.json());
   if (pr?.[0]) {
     const denied = await call(T['site@hbg.com'], 'PUT', `/api/payment-requests/${pr[0].id}`, { status: 'APPROVED' });
     ok(denied === 403, 'SITE denied payment approve');
-  } else ok(true, 'no PR to test approve guard (skipped)');
+  } else ok(false, 'no PR to test approve guard (fixture phải có PR)');
 
   // cleanup directive
   if (pmoD.j?.id) {
@@ -69,12 +74,9 @@ try {
     await s.db.query('DELETE FROM directives WHERE id=$1', [pmoD.j.id]);
   }
 } finally {
-  if (itemId) {
-    await fetch(`${BASE}/api/projects/${projectId}/construction-schedule/${itemId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}) },
-      body: JSON.stringify({ progress_pct: originalProgress }),
-    }).catch(() => {});
+  if (activityId) {
+    await s.db.query('DELETE FROM audit_log WHERE resource_type = $1 AND resource_id = $2', ['activity', activityId]).catch(() => {});
+    await s.db.query('DELETE FROM activities WHERE id=$1', [activityId]).catch(() => {});
   }
   await s.close();
 }

@@ -123,8 +123,12 @@ try {
   const shopBuf = XLSX.write(shopWb, { type: 'buffer', bookType: 'xlsx' });
   const shopRes = await ingest(shopBuf, 'pipe-shop.xlsx', 'shop_drawing', 'PGZ');
   ok(shopRes.s === 200, `shop commit (got ${shopRes.s}/${shopRes.j?.status || shopRes.j?.error})`);
-  const shops = await get(`/api/projects/${PID}/shop-drawings`);
-  ok(Array.isArray(shops) && shops.length === 2, `2 shop drawings readable (got ${shops?.length})`);
+  // B16: `GET /api/projects/:id/shop-drawings` đã nghỉ hưu (410) nhưng ingestor
+  // shop vẫn ghi bảng legacy `shop_drawings`
+  // (`backend/src/services/ingest/shop_drawing.js:224`). Bài này kiểm đúng mắt
+  // xích wizard → ingestor → dữ liệu, nên đọc thẳng bảng thay vì route đã nghỉ.
+  const shopCount = Number(qp(DBNAME, `SELECT count(*) FROM shop_drawings WHERE project_id = ${PID}`));
+  ok(shopCount === 2, `2 shop drawings readable (got ${shopCount})`);
 
   // 3. daily (C20 shape)
   const blank = (n) => { const r = Array(n).fill(null); r[32] = '.'; return r; };
@@ -162,11 +166,14 @@ try {
   const prs = await get(`/api/projects/${PID}/payment-requests?limit=50`);
   ok(prs.some(p => p.status === 'PAID') && typeof prs[0]?.amount === 'number', 'PAID visible, amounts numeric');
 
-  // 6. approve a shop drawing + CLIENT sync apply
-  const sd = shops.find(s => s.status === 'SUBMITTED') || shops[0];
-  if (sd.status !== 'SUBMITTED') await post(`/api/shop-drawings/${sd.id}/transition`, { to_status: 'SUBMITTED' });
-  const apsd = await post(`/api/shop-drawings/${sd.id}/transition`, { to_status: 'APPROVED' });
-  ok(apsd.s === 200, 'shop approve (legacy single-step, no chain)');
+  // 6. approve a submittal + CLIENT sync apply
+  // B16: route `shop-drawings` nghỉ hưu; duyệt trên submittals v2
+  // (tạo bản sửa ⇒ SUBMITTED, rồi quyết định qua engine bốn mắt `/:id/reviews`).
+  const sub = await post(`/api/projects/${PID}/submittals`, { code: `PIPE-SUB-${Date.now()}`, type: 'SHOP_DRAWING' });
+  const rev = await post(`/api/submittals/${sub.j?.id}/revisions`, {});
+  const review = await post(`/api/submittals/${sub.j?.id}/reviews`, { level: 1, result: 'APPROVED' });
+  ok(sub.s === 201 && rev.s === 201 && review.s === 201 && review.j?.submittal_status === 'APPROVED',
+    `submittal v2 approved (create=${sub.s} revision=${rev.s} review=${review.s}/${review.j?.submittal_status}${review.j?.error ? `: ${review.j.error}` : ''})`);
   const itemId = qp(DBNAME, `SELECT id FROM construction_schedule_items WHERE project_id = ${PID} AND status = 'IN_PROGRESS' LIMIT 1;`);
   const qid = qp(DBNAME, `INSERT INTO offline_sync_queue (user_id, resource_type, server_record_id, resource_json, client_timestamp) VALUES (1, 'construction_schedule_item', ${itemId}, '{"progress_pct": 0.9}', now()) RETURNING id;`);
   const res2 = await post('/api/sync/resolve', { queue_id: Number(qid), winner: 'CLIENT' });

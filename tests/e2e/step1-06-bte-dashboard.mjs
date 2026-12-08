@@ -96,11 +96,16 @@ try {
     for (let i = 1; i <= 30; i++) schedVals.push(`(${pid.value},${i % 2 ? zoneA : zoneB},'SYN6','I',1,0,${i},'Syn act ${i}','2026-01-05','2026-02-05',20,1,'DONE','2026-02-04')`);
     for (let i = 31; i <= 42; i++) schedVals.push(`(${pid.value},${i % 2 ? zoneA : zoneB},'SYN6','I',1,0,${i},'Syn act ${i}','2026-01-05','2026-02-05',20,0.4,'IN_PROGRESS','2026-02-10')`);
     await pool.query(`INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, level_roman, level_arabic, sublevel, ordinal, name_vi, plan_start_date, plan_end_date, plan_duration_days, progress_pct, status, actual_end_date) VALUES ${schedVals.join(',')}`);
-    await pool.query(`INSERT INTO shop_drawings (project_id, zone_id, drawing_code, name_vi, status, progress_pct, as_built_status) SELECT ${pid.value},${zoneA},'SYN6-SHOP-'||gs,'Syn shop '||gs,'APPROVED',1,'PENDING' FROM generate_series(1,4) gs`);
+    const tenantId = Number((await pool.query('SELECT tenant_id FROM projects WHERE id=$1', [pid.value])).rows[0].tenant_id);
+    const adminId = Number((await pool.query("SELECT id FROM users WHERE email='admin@hbg.com'")).rows[0].id);
+    // B16: bảng legacy `shop_drawings`/`materials` không còn là nguồn của màn v2 —
+    // dashboard đọc `submittals` và `material_requests`
+    // (`backend/src/routes/dashboard.js:122,136`).
+    await pool.query(`INSERT INTO submittals (tenant_id, project_id, zone_id, type, code, status, created_by) SELECT ${tenantId},${pid.value},${zoneA},'SHOP_DRAWING','SYN6-SHOP-'||gs,'APPROVED',${adminId} FROM generate_series(1,4) gs`);
     const contract = await pool.query(`INSERT INTO contracts (project_id, contract_no) VALUES (${pid.value},'SYN6-C1') RETURNING id`).then(r => r.rows[0].id);
     const invoice = await pool.query(`INSERT INTO invoices (contract_id, invoice_no) VALUES (${contract},'SYN6-I1') RETURNING id`).then(r => r.rows[0].id);
     await pool.query(`INSERT INTO payment_requests (invoice_id, request_no, amount, status) SELECT ${invoice},'SYN6-R'||gs,100,'PENDING' FROM generate_series(1,3) gs`);
-    await pool.query(`INSERT INTO materials (project_id, zone_id, material_code, name_vi, procurement_status) SELECT ${pid.value},${zoneA},'SYN6-M'||gs,'Syn mat '||gs,'REQUESTED' FROM generate_series(1,6) gs`);
+    await pool.query(`INSERT INTO material_requests (tenant_id, project_id, zone_id, code, created_by) SELECT ${tenantId},${pid.value},${zoneA},'SYN6-MR-'||gs,${adminId} FROM generate_series(1,6) gs`);
     // Oracle độc lập: đếm từ SQL + số học trong test (không dùng hàm tính của production).
     const nTotal = Number((await pool.query(`SELECT count(*)::int n FROM construction_schedule_items WHERE project_id=$1`, [pid.value])).rows[0].n);
     const nOnTime = Number((await pool.query(`SELECT count(*)::int n FROM construction_schedule_items WHERE project_id=$1 AND actual_end_date <= plan_end_date`, [pid.value])).rows[0].n);
@@ -109,7 +114,7 @@ try {
     ok(otd.total === 42 && nTotal === 42, `OTD total = seed 42 (api=${otd.total} sql=${nTotal})`);
     ok(otd.on_time === 30 && nOnTime === 30, `OTD on_time = seed 30 (api=${otd.on_time} sql=${nOnTime})`);
     ok(otd.otd_pct === 71.4 && expectPct === 71.4, `OTD pct oracle exact (api=${otd.otd_pct} oracle=${expectPct})`);
-    const shopApi = await fetch(BASE + `/api/shop-drawings?project_id=${pid.value}&status=APPROVED&limit=50`, { headers: H });
+    const shopApi = await fetch(BASE + `/api/projects/${pid.value}/submittals?status=APPROVED&limit=50`, { headers: H });
     ok(Number(shopApi.headers.get('x-total-count')) === 4, `4 approved shop (api total=${shopApi.headers.get('x-total-count')})`);
     const prs = Number((await pool.query(`SELECT count(*)::int n FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id WHERE c.project_id=$1`, [pid.value])).rows[0].n);
     ok(prs === 3, `3 payment requests (${prs})`);
@@ -230,7 +235,7 @@ try {
 } finally {
   if (pid.value) {
     try {
-      psql(`DELETE FROM file_uploads WHERE project_id=${pid.value}; DELETE FROM payments WHERE project_id=${pid.value}; DELETE FROM payment_requests WHERE invoice_id IN (SELECT i.id FROM invoices i JOIN contracts c ON c.id=i.contract_id WHERE c.project_id=${pid.value}); DELETE FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id=${pid.value}); DELETE FROM contracts WHERE project_id=${pid.value}; DELETE FROM materials WHERE project_id=${pid.value}; DELETE FROM shop_drawings WHERE project_id=${pid.value}; DELETE FROM construction_schedule_items WHERE project_id=${pid.value}; DELETE FROM zones WHERE project_id=${pid.value}; DELETE FROM work_items WHERE project_id=${pid.value}; DELETE FROM work_item_productivity WHERE project_id=${pid.value}; DELETE FROM projects WHERE id=${pid.value};`);
+      psql(`DELETE FROM file_uploads WHERE project_id=${pid.value}; DELETE FROM payments WHERE project_id=${pid.value}; DELETE FROM payment_requests WHERE invoice_id IN (SELECT i.id FROM invoices i JOIN contracts c ON c.id=i.contract_id WHERE c.project_id=${pid.value}); DELETE FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id=${pid.value}); DELETE FROM contracts WHERE project_id=${pid.value}; DELETE FROM submittals WHERE project_id=${pid.value}; DELETE FROM material_requests WHERE project_id=${pid.value}; DELETE FROM materials WHERE project_id=${pid.value}; DELETE FROM shop_drawings WHERE project_id=${pid.value}; DELETE FROM construction_schedule_items WHERE project_id=${pid.value}; DELETE FROM zones WHERE project_id=${pid.value}; DELETE FROM work_items WHERE project_id=${pid.value}; DELETE FROM work_item_productivity WHERE project_id=${pid.value}; DELETE FROM projects WHERE id=${pid.value};`);
     } catch (e) { console.log('cleanup warning:', e.message.slice(0, 120)); }
   }
   srv.kill('SIGTERM');
