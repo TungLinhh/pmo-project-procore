@@ -21,6 +21,25 @@ export function checksumOf(content) {
   return createHash('sha256').update(content, 'utf8').digest('hex');
 }
 
+// Repairs that must run BEFORE a migration is applied, keyed by filename.
+// Only invoked when the file is NOT yet in the ledger (never on an already
+// applied database, never during pre-ledger adoption), and each repair must be
+// idempotent: a failed apply retries the repair on the next boot.
+const PRE_MIGRATION_REPAIRS = {
+  // 9999o widens embedding 1536 -> 2048. Postgres must cast every existing row
+  // and the column is NOT NULL, so one old-dimension row aborts the ALTER with
+  // "expected 2048 dimensions, not 1536" and boot dies. Embeddings are derived
+  // data: lib/ai/retrieval.js re-embeds from source text and already deletes
+  // rows of other models when backfilling, so dropping them is safe.
+  '9999o_embed_2048.sql': async (db) => {
+    const row = await db.prepare('SELECT count(*)::int AS n FROM ai_embeddings').getAsync();
+    if (row?.n > 0) {
+      await db.exec('DELETE FROM ai_embeddings');
+      console.log(`  repair: deleted ${row.n} stale embedding(s) before 9999o (vector 1536 -> 2048)`);
+    }
+  },
+};
+
 export async function runMigrations(db, drizzleDir) {
   // pgvector (v0.7.0 AI layer) must exist before any migration referencing the
   // `vector` type. Installing an UNTRUSTED extension needs a superuser, so this
@@ -83,6 +102,9 @@ export async function runMigrations(db, drizzleDir) {
       skipped++;
       continue;
     }
+    // Unapplied file: run its repair first (no-op when there is nothing to fix).
+    const repair = PRE_MIGRATION_REPAIRS[f];
+    if (repair) await repair(db);
     await db.exec(sql); // throws on failure → not recorded, init aborts
     await db.prepare('INSERT INTO schema_migrations (filename, checksum) VALUES (?, ?) RETURNING filename').runAsync(f, sum);
     console.log(`  Applied ${f}`);
