@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { scratch } from './support/scratch.mjs';
 import { seedTestAccounts } from '../tools/fixture-data.mjs';
+import { startApproval, clientQ } from '../../backend/src/lib/approvals.js';
 
 // Pha 8 — engine phê duyệt dùng chung: submittal, MR, PO, NCR.
 //
@@ -300,6 +301,87 @@ try {
     method: 'POST', body: JSON.stringify({ to: 'CLOSED', root_cause: 'Que hàn ẩm' }),
   });
   check('NCR cấp 2/2 → CLOSED', close2.status === 200 && close2.data?.status === 'CLOSED', `${close2.status} ${JSON.stringify(close2.data).slice(0, 220)}`);
+
+  // ── Đua startApproval: hai transaction cùng mở vòng cho một resource ─────
+  // Bên thua trước đây nhận 23505 rồi SELECT trong transaction đã abort → 25P02.
+  // Giữ transaction đầu mở cho tới khi transaction sau chờ khoá unique, để phép
+  // thử không phụ thuộc thứ tự chạy.
+  const raceUser = (await s.db.query("SELECT id, tenant_id FROM users WHERE email = 'admin@hbg.com'")).rows[0];
+  const raceResourceId = 990000 + Math.floor(Math.random() * 1000);
+  const raceArgs = {
+    tenantId: raceUser.tenant_id, projectId: pA, resourceType: 'material_request',
+    resourceId: raceResourceId, startedBy: raceUser.id,
+  };
+  const raceC1 = await s.db.connect();
+  const raceC2 = await s.db.connect();
+  let raceBlocked = false;
+  let raceFirst = null;
+  let raceSecond = null;
+  let raceSecondError = null;
+  try {
+    await raceC1.query('BEGIN');
+    raceFirst = await startApproval(clientQ(raceC1), raceArgs);
+    await raceC2.query('BEGIN');
+    const racePid2 = (await raceC2.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    const raceSecondPromise = startApproval(clientQ(raceC2), raceArgs);
+    for (let i = 0; i < 300 && !raceBlocked; i++) {
+      const w = (await s.db.query('SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1', [racePid2])).rows[0];
+      raceBlocked = w?.wait_event_type === 'Lock';
+      if (!raceBlocked) await new Promise((r) => setTimeout(r, 10));
+    }
+    await raceC1.query('COMMIT');
+    try {
+      raceSecond = await raceSecondPromise;
+      await raceC2.query('COMMIT');
+    } catch (e) {
+      raceSecondError = e;
+      await raceC2.query('ROLLBACK');
+    }
+  } finally {
+    try { await raceC1.query('ROLLBACK'); } catch {}
+    try { await raceC2.query('ROLLBACK'); } catch {}
+    raceC1.release();
+    raceC2.release();
+  }
+  check('đua startApproval: bên thứ hai chờ khoá unique', raceBlocked);
+  check('đua startApproval: không bên nào ném 25P02/500', !raceSecondError,
+    raceSecondError ? `${raceSecondError.code} ${raceSecondError.message}` : '');
+  check('đua startApproval: cả hai trả cùng instance.id',
+    !raceSecondError && raceFirst?.instance?.id === raceSecond?.instance?.id,
+    `first=${raceFirst?.instance?.id} second=${raceSecond?.instance?.id}`);
+  const racePending = (await s.db.query(
+    `SELECT count(*)::int AS n FROM approval_instances
+      WHERE tenant_id = $1 AND resource_type = 'material_request' AND resource_id = $2 AND status = 'PENDING'`,
+    [raceUser.tenant_id, raceResourceId],
+  )).rows[0].n;
+  check('đua startApproval: đúng một instance PENDING', racePending === 1, `pending=${racePending}`);
+
+  // ── Xoá chain đã dùng: instance giữ snapshot, chain_id về NULL ───────────
+  const delChain = await api(admin, '/api/approval-chains', {
+    method: 'POST',
+    body: JSON.stringify({ resource_type: 'submittal', levels: [{ level: 1, role: 'PM' }, { level: 2, role: 'PMO' }] }),
+  });
+  check('cấu hình chain mặc định submittal 2 cấp', delChain.status === 200 && delChain.data?.id > 0, `${delChain.status}`);
+  const subDel = await newSubmittal(pB);
+  const dDel0 = await api(pm, `/api/submittals/${subDel}`);
+  check('submittal dùng chain mặc định 2 cấp', dDel0.data?.approval?.total_levels === 2,
+    `total=${dDel0.data?.approval?.total_levels}`);
+  const delReview1 = await review(pm, subDel, 1, 'APPROVED');
+  check('duyệt cấp 1 trước khi xoá chain', delReview1.status === 201, `${delReview1.status}`);
+  const delChainRes = await api(admin, `/api/approval-chains/${delChain.data.id}`, { method: 'DELETE' });
+  check('xoá chain đã dùng → 200, không 500', delChainRes.status === 200,
+    `${delChainRes.status} ${JSON.stringify(delChainRes.data).slice(0, 160)}`);
+  const delInst = (await s.db.query(
+    `SELECT chain_id FROM approval_instances
+      WHERE resource_type = 'submittal' AND resource_id = $1 ORDER BY id DESC LIMIT 1`,
+    [subDel],
+  )).rows[0];
+  check('instance còn đó nhưng chain_id NULL', delInst && delInst.chain_id === null, `chain_id=${delInst?.chain_id}`);
+  const delReview2 = await review(pmo, subDel, 2, 'APPROVED');
+  const dDel2 = await api(pm, `/api/submittals/${subDel}`);
+  check('vẫn duyệt tiếp cấp 2 bằng snapshot → APPROVED',
+    delReview2.status === 201 && dDel2.data?.status === 'APPROVED',
+    `${delReview2.status} status=${dDel2.data?.status}`);
 
   // ── Bất biến ở tầng DB ───────────────────────────────────────────────────
   const dupOpen = await s.db.query(

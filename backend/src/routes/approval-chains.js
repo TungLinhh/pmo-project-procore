@@ -89,6 +89,11 @@ router.delete('/:id', requireRole('admin', 'ceo'), requireFeature('chains'), asy
     });
     res.json({ ok: true });
   } catch (e) {
+    // Lưới an toàn cho DB chưa áp 9999bt: FK cũ (NO ACTION) chặn xoá chain còn
+    // instance tham chiếu. Sau migration, FK là ON DELETE SET NULL nên không tới đây.
+    if (String(e.code) === '23503') {
+      return res.status(409).json({ error: 'Chain đang được dùng bởi lần duyệt chưa xong', code: 'CHAIN_IN_USE' });
+    }
     res.status(e.status || 500).json(errorBody(e));
   }
 });

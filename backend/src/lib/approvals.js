@@ -167,25 +167,24 @@ export async function startApproval(q, {
   if (existing) return { instance: existing, created: false };
   const config = await resolveConfig(q, tenantId, projectId, resourceType);
   const levels = buildSnapshot(config.levels, fallbackCount);
-  try {
-    const rows = await q(
-      `INSERT INTO approval_instances
-         (tenant_id, project_id, resource_type, resource_id, chain_id, status,
-          current_level, total_levels, levels, created_by, started_by)
-       VALUES (?, ?, ?, ?, ?, 'PENDING', 1, ?, ?::jsonb, ?, ?)
-       RETURNING *`,
-      [tenantId, projectId, resourceType, resourceId, config.chainId,
-        levels.length, JSON.stringify(levels), createdBy, startedBy],
-    );
-    return { instance: rows[0], created: true };
-  } catch (e) {
-    // Hai request trình cùng lúc: unique partial index chọn một, bên thua đọc lại.
-    if (String(e.code) === '23505') {
-      const again = await openApproval(q, tenantId, resourceType, resourceId);
-      if (again) return { instance: again, created: false };
-    }
-    throw e;
-  }
+  // Hai request trình cùng lúc: unique partial index chọn một. ON CONFLICT
+  // (khớp đúng predicate của approval_instances_open_uq) không làm abort
+  // transaction, nên bên thua đọc lại được instance đang mở thay vì nhận 25P02.
+  const rows = await q(
+    `INSERT INTO approval_instances
+       (tenant_id, project_id, resource_type, resource_id, chain_id, status,
+        current_level, total_levels, levels, created_by, started_by)
+     VALUES (?, ?, ?, ?, ?, 'PENDING', 1, ?, ?::jsonb, ?, ?)
+     ON CONFLICT (tenant_id, resource_type, resource_id) WHERE status = 'PENDING' DO NOTHING
+     RETURNING *`,
+    [tenantId, projectId, resourceType, resourceId, config.chainId,
+      levels.length, JSON.stringify(levels), createdBy, startedBy],
+  );
+  if (rows[0]) return { instance: rows[0], created: true };
+  const again = await openApproval(q, tenantId, resourceType, resourceId);
+  if (again) return { instance: again, created: false };
+  // Vòng mở vừa đóng giữa hai câu lệnh: không còn gì để trả, báo cho nơi gọi tải lại.
+  throw fail(409, 'APPROVAL_RACE', 'Lần duyệt vừa đổi trạng thái, tải lại rồi thử tiếp');
 }
 
 /**
