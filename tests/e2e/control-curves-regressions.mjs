@@ -99,13 +99,21 @@ try {
     `INSERT INTO submittals(tenant_id,project_id,type,code,status,created_by)
      VALUES($1,$2,'SHOP_DRAWING','VOID-SUB','VOID',$3)`, [tenant, pid, user.id],
   );
+  await s.db.query("INSERT INTO zones(project_id,code) VALUES($1,'LEGACY-Z')", [pid]);
+  await s.db.query(
+    `INSERT INTO shop_drawings(project_id,zone_id,drawing_code,status,approval_date)
+     VALUES($1,(SELECT id FROM zones WHERE project_id=$1 LIMIT 1),'LEGACY-SD','APPROVED',CURRENT_DATE)`, [pid],
+  );
   await s.db.query(
     `INSERT INTO ncrs(tenant_id,project_id,code,title_vi,status,created_by)
      VALUES($1,$2,'CLOSED-NCR','Closed NCR','CLOSED',$3)`, [tenant, pid, user.id],
   );
   const health = await get('health');
   check('cancelled POs do not resurrect legacy material totals', health.metrics.material_total, 0);
-  check('voided submittals retain their source', health.sources.shop, 'submittals_v2');
+  // Bug 2026-12-07: submittal VOID là dòng đã xoá mềm, không chứng minh dự án
+  // đã dùng v2; nếu tính nó là v2 thì shop drawing legacy bị bỏ và gate về 0.
+  check('voided submittals fall back to the legacy source', health.sources.shop, 'legacy');
+  check('voided submittals do not hide legacy shop drawings', health.metrics.shop_total, 1);
   check('closed NCR retains quality source', health.sources.quality, 'quality_v2');
   check('closed NCR is not counted as open', health.metrics.ncr_open, 0);
   assert.equal(checks.filter((c) => !c.ok).length, 0, JSON.stringify(checks.filter((c) => !c.ok)));

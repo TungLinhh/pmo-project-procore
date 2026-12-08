@@ -7,6 +7,7 @@ import { Router } from 'express';
 import { requireAuth } from '../lib/auth.js';
 import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
+import { collectV2Metrics } from '../lib/control-v2.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -36,45 +37,60 @@ router.get('/', async (req, res) => {
   const win = completedMonthsWindow(6);
   const to = req.query.to || win.to;
   const from = req.query.from || win.window_start;
+  // Một nguồn sự thật: dự án đã có activities/BOQ v2 thì OTD tính trên
+  // activities + khối lượng VERIFIED; chưa có mới đọc bảng legacy.
+  const v2 = await collectV2Metrics(req.params.id);
+  const useV2 = v2.detected.progress;
+  // Ngày hoàn thành thực tế của activity = ngày khối lượng được VERIFY cuối
+  // cùng, chỉ khi activity đã DONE. Không có bản ghi thì để NULL (không đoán).
+  const source = useV2
+    ? `(SELECT a.id, a.project_id, a.zone_id, a.planned_end AS plan_end_date,
+              CASE WHEN a.status = 'DONE' THEN (
+                SELECT MAX(pe.entry_date) FROM progress_entries pe
+                 WHERE pe.activity_id = a.id AND pe.status = 'VERIFIED'
+              ) END AS actual_end_date
+         FROM activities a)`
+    : `(SELECT csi.id, csi.project_id, csi.zone_id, csi.plan_end_date, csi.actual_end_date
+         FROM construction_schedule_items csi)`;
 
   // OTD = số work item hoàn thành ON-TIME / tổng số work item có planned
   //  - on-time: actual_end_date IS NOT NULL AND actual_end_date <= plan_end_date + grace_days
   //  - on-time: actual_end_date IS NULL AND CURRENT_DATE <= plan_end_date + grace_days (vẫn trong hạn)
   const total = await db.prepare(`
-    SELECT COUNT(*) as c FROM construction_schedule_items
-    WHERE project_id = $1 AND plan_end_date IS NOT NULL
-      AND plan_end_date BETWEEN $2 AND $3
+    SELECT COUNT(*) as c FROM ${source} csi
+    WHERE csi.project_id = $1 AND csi.plan_end_date IS NOT NULL
+      AND csi.plan_end_date BETWEEN $2 AND $3
   `).getAsync(req.params.id, from, to);
 
   const onTime = await db.prepare(`
-    SELECT COUNT(*) as c FROM construction_schedule_items
-    WHERE project_id = $1 AND plan_end_date IS NOT NULL
-      AND plan_end_date BETWEEN $2 AND $3
+    SELECT COUNT(*) as c FROM ${source} csi
+    WHERE csi.project_id = $1 AND csi.plan_end_date IS NOT NULL
+      AND csi.plan_end_date BETWEEN $2 AND $3
       AND (
-        (actual_end_date IS NOT NULL AND actual_end_date <= plan_end_date + ($4 || ' days')::INTERVAL)
-        OR (actual_end_date IS NULL AND CURRENT_DATE <= plan_end_date + ($4 || ' days')::INTERVAL)
+        (csi.actual_end_date IS NOT NULL AND csi.actual_end_date <= csi.plan_end_date + ($4 || ' days')::INTERVAL)
+        OR (csi.actual_end_date IS NULL AND CURRENT_DATE <= csi.plan_end_date + ($4 || ' days')::INTERVAL)
       )
   `).getAsync(req.params.id, from, to, String(graceDays));
 
   const late = await db.prepare(`
-    SELECT COUNT(*) as c FROM construction_schedule_items
-    WHERE project_id = $1 AND plan_end_date IS NOT NULL
-      AND plan_end_date BETWEEN $2 AND $3
-      AND (actual_end_date IS NOT NULL AND actual_end_date > plan_end_date + ($4 || ' days')::INTERVAL)
+    SELECT COUNT(*) as c FROM ${source} csi
+    WHERE csi.project_id = $1 AND csi.plan_end_date IS NOT NULL
+      AND csi.plan_end_date BETWEEN $2 AND $3
+      AND (csi.actual_end_date IS NOT NULL AND csi.actual_end_date > csi.plan_end_date + ($4 || ' days')::INTERVAL)
   `).getAsync(req.params.id, from, to, String(graceDays));
 
   // By zone breakdown
   const byZone = await db.prepare(`
-    SELECT zone_id, z.code AS zone_code,
+    SELECT csi.zone_id, z.code AS zone_code,
       COUNT(*) as total,
-      SUM(CASE WHEN (actual_end_date IS NOT NULL AND actual_end_date <= plan_end_date + ($4 || ' days')::INTERVAL)
-                OR (actual_end_date IS NULL AND CURRENT_DATE <= plan_end_date + ($4 || ' days')::INTERVAL)
+      SUM(CASE WHEN (csi.actual_end_date IS NOT NULL AND csi.actual_end_date <= csi.plan_end_date + ($4 || ' days')::INTERVAL)
+                OR (csi.actual_end_date IS NULL AND CURRENT_DATE <= csi.plan_end_date + ($4 || ' days')::INTERVAL)
               THEN 1 ELSE 0 END) as on_time
-    FROM construction_schedule_items csi
+    FROM ${source} csi
     LEFT JOIN zones z ON z.id = csi.zone_id
     WHERE csi.project_id = $1 AND csi.plan_end_date IS NOT NULL
       AND csi.plan_end_date BETWEEN $2 AND $3
-    GROUP BY zone_id, z.code
+    GROUP BY csi.zone_id, z.code
     ORDER BY z.code
   `).allAsync(req.params.id, from, to, String(graceDays));
 
@@ -94,7 +110,7 @@ router.get('/', async (req, res) => {
                 OR (csi.actual_end_date IS NULL AND CURRENT_DATE <= csi.plan_end_date + ($2 || ' days')::INTERVAL)
               THEN 1 ELSE 0 END)::int AS on_time
     FROM months m
-    LEFT JOIN construction_schedule_items csi
+    LEFT JOIN ${source} csi
       ON csi.project_id = $1 AND csi.plan_end_date IS NOT NULL
       AND date_trunc('month', csi.plan_end_date)::date = m.month
     GROUP BY 1
@@ -104,14 +120,14 @@ router.get('/', async (req, res) => {
   // T36: hạng mục chưa biết kết quả — loại khỏi giải thích, nêu lý do riêng:
   // plan_end NULL (không đánh giá được) và unfinished quá hạn (chưa xong).
   const unknownPlan = await db.prepare(`
-    SELECT COUNT(*) as c FROM construction_schedule_items
-    WHERE project_id = $1 AND plan_end_date IS NULL
+    SELECT COUNT(*) as c FROM ${source} csi
+    WHERE csi.project_id = $1 AND csi.plan_end_date IS NULL
   `).getAsync(req.params.id);
   const pendingOverdue = await db.prepare(`
-    SELECT COUNT(*) as c FROM construction_schedule_items
-    WHERE project_id = $1 AND plan_end_date IS NOT NULL
-      AND plan_end_date BETWEEN $2 AND $3
-      AND actual_end_date IS NULL AND CURRENT_DATE > plan_end_date + ($4 || ' days')::INTERVAL
+    SELECT COUNT(*) as c FROM ${source} csi
+    WHERE csi.project_id = $1 AND csi.plan_end_date IS NOT NULL
+      AND csi.plan_end_date BETWEEN $2 AND $3
+      AND csi.actual_end_date IS NULL AND CURRENT_DATE > csi.plan_end_date + ($4 || ' days')::INTERVAL
   `).getAsync(req.params.id, from, to, String(graceDays));
 
   const totalC = Number(total.c);
@@ -129,6 +145,7 @@ router.get('/', async (req, res) => {
 
   res.json({
     project_id: Number(req.params.id),
+    source: useV2 ? 'progress_v2' : 'legacy',
     from, to, grace_days: graceDays,
     window_start: win.window_start,
     window_end_exclusive: win.window_end_exclusive,

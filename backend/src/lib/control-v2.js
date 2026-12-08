@@ -36,8 +36,7 @@ async function one(db, sql, params) {
  *   submittals/procurement/progress/quality — số đo hoặc null
  *   data_quality — danh sách việc cần xử lý (không chặn tính toán)
  */
-export async function collectV2Metrics(projectId) {
-  const db = getDb();
+export async function collectV2Metrics(projectId, db = getDb()) {
   const pid = Number(projectId);
 
   const [
@@ -137,7 +136,9 @@ export async function collectV2Metrics(projectId) {
   const progress = computeProgress(boqItems);
 
   const detected = {
-    submittals: int(submittalRow.all_count) > 0,
+    // VOID là dòng đã bị xoá (mềm): nó không chứng minh dự án đã dùng v2, nếu
+    // không một submittal VOID sẽ làm rơi toàn bộ dữ liệu legacy khỏi màn hình.
+    submittals: int(submittalRow.total) > 0,
     procurement: int(poCount.c) > 0,
     progress: activityTotal > 0 || boqItems.length > 0,
     quality: int(ncrRow.all_count) + int(incidentRow.all_count) > 0,
@@ -164,7 +165,9 @@ export async function collectV2Metrics(projectId) {
       shop: detected.submittals ? 'submittals_v2' : 'legacy',
       material: detected.procurement ? 'procurement_v2' : 'legacy',
       progress: detected.progress ? 'progress_v2' : 'legacy',
-      quality: detected.quality ? 'quality_v2' : 'legacy',
+      // Không có bảng quality legacy tương đương: chưa có dòng nào là 'none',
+      // không phải 'legacy'.
+      quality: detected.quality ? 'quality_v2' : 'none',
       payment: 'legacy',
     },
     submittals: detected.submittals ? {
@@ -206,6 +209,8 @@ export function v2MetricValues(v2) {
   const pct = (done, total) => (total > 0 ? Math.round((done / total) * 1000) / 10 : null);
   const shop = v2?.submittals;
   const material = v2?.procurement;
+  // Chất lượng: chưa có dòng NCR/sự cố nào thì null, không giả 0.
+  const quality = v2?.detected?.quality ? v2.quality : null;
   return {
     shop_total: shop ? shop.total : null,
     shop_approved: shop ? shop.approved : null,
@@ -219,8 +224,8 @@ export function v2MetricValues(v2) {
     activities_total: v2?.progress ? v2.progress.activities_total : null,
     activities_done: v2?.progress ? v2.progress.activities_done : null,
     overdue_items: v2?.progress ? v2.progress.activities_overdue : null,
-    ncr_open: v2?.quality ? v2.quality.ncr_open : null,
-    ncr_overdue: v2?.quality ? v2.quality.ncr_overdue : null,
-    incidents_open: v2?.quality ? v2.quality.incidents_open : null,
+    ncr_open: quality ? quality.ncr_open : null,
+    ncr_overdue: quality ? quality.ncr_overdue : null,
+    incidents_open: quality ? quality.incidents_open : null,
   };
 }

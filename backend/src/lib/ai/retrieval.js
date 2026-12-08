@@ -21,15 +21,20 @@ export const SOURCE_ACCESS = Object.freeze({
   ar_line: ['payment', 'read'],
   payment_request: ['payment', 'read'],
   payment: ['payment', 'read'],
+  // Nguồn v2: cùng ma trận quyền với REST tương ứng.
+  submittal: ['shop', 'read'],
+  material_submittal_v2: ['material', 'read'],
+  activity: ['schedule', 'read'],
+  purchase_order: ['material', 'read'],
 });
 
 function preferredSourceTypes(query) {
   const q = String(query || '').toLowerCase();
-  if (/shop\s*drawing|shopdrawing|bản vẽ|bptc|ifc/.test(q)) return ['shop_drawing', 'schedule_item', 'material_submittal'];
+  if (/shop\s*drawing|shopdrawing|bản vẽ|bptc|ifc/.test(q)) return ['submittal', 'activity', 'material_submittal', 'shop_drawing', 'schedule_item'];
   if (/payment|thanh toán|retention|công nợ|tiền mặt/.test(q)) return ['payment_request', 'payment', 'ar_line'];
-  if (/vật tư|material|msb|submittal|giao hàng/.test(q)) return ['material_submittal', 'material', 'schedule_item'];
-  if (/gate|hạng mục|tiến độ|schedule|trễ/.test(q)) return ['schedule_item', 'issue', 'directive'];
-  if (/site|hôm nay|daily|nhân lực|an toàn/.test(q)) return ['daily_note', 'schedule_item', 'issue'];
+  if (/vật tư|material|msb|submittal|giao hàng/.test(q)) return ['material_submittal_v2', 'purchase_order', 'material_submittal', 'material', 'schedule_item'];
+  if (/gate|hạng mục|tiến độ|schedule|trễ/.test(q)) return ['activity', 'schedule_item', 'issue', 'directive'];
+  if (/site|hôm nay|daily|nhân lực|an toàn/.test(q)) return ['daily_note', 'activity', 'schedule_item', 'issue'];
   return [];
 }
 
@@ -70,21 +75,26 @@ const SOURCES = {
                  ' tien-do:' || COALESCE(CAST(CAST(COALESCE(sd.progress_pct,0)*100 AS INTEGER) AS TEXT),'0') || '%' ||
                  ' BQL:' || COALESCE(sd.bql_l1_response,'') || '/' || COALESCE(sd.bql_l2_response,'') || '/' || COALESCE(sd.bql_l3_response,'') ||
                  ' ly-do-tra:' || COALESCE(sd.rejected_reason,'') || ' ' || COALESCE(sd.notes,'') AS text
-          FROM shop_drawings sd JOIN projects p ON p.id = sd.project_id AND p.tenant_id = ?`,
+          FROM shop_drawings sd JOIN projects p ON p.id = sd.project_id AND p.tenant_id = ?
+         WHERE NOT EXISTS (SELECT 1 FROM submittals s
+                            WHERE s.project_id = sd.project_id AND s.status <> 'VOID' AND s.type <> 'MATERIAL')`,
   },
   material: {
     sql: `SELECT p.tenant_id, m.project_id, m.id,
                  m.material_code || ' ' || COALESCE(m.name_vi,'') ||
                  ' tien-do:' || COALESCE(CAST(CAST(COALESCE(m.progress_pct,0)*100 AS INTEGER) AS TEXT),'0') || '%' ||
                  ' ' || COALESCE(m.notes,'') AS text
-          FROM materials m JOIN projects p ON p.id = m.project_id AND p.tenant_id = ?`,
+          FROM materials m JOIN projects p ON p.id = m.project_id AND p.tenant_id = ?
+         WHERE NOT EXISTS (SELECT 1 FROM purchase_orders po
+                            WHERE po.project_id = m.project_id AND po.status <> 'CANCELLED')`,
   },
   schedule_item: {
     sql: `SELECT p.tenant_id, csi.project_id, csi.id,
                  COALESCE(csi.name_vi,'') || ' trang-thai:' || COALESCE(csi.status,'') ||
                  ' tien-do:' || COALESCE(CAST(CAST(COALESCE(csi.progress_pct,0)*100 AS INTEGER) AS TEXT),'0') || '%' ||
                  ' KH:' || COALESCE(CAST(csi.plan_start_date AS TEXT),'') || '->' || COALESCE(CAST(csi.plan_end_date AS TEXT),'') AS text
-          FROM construction_schedule_items csi JOIN projects p ON p.id = csi.project_id AND p.tenant_id = ?`,
+          FROM construction_schedule_items csi JOIN projects p ON p.id = csi.project_id AND p.tenant_id = ?
+         WHERE NOT EXISTS (SELECT 1 FROM activities a WHERE a.project_id = csi.project_id)`,
   },
   ar_line: {
     sql: `SELECT p.tenant_id, al.project_id, al.id,
@@ -101,7 +111,48 @@ const SOURCES = {
                  ' ' || COALESCE(ms.rejection_reason,'') AS text
           FROM material_submittals ms
           JOIN projects p ON p.id = ms.project_id AND p.tenant_id = ?
-          LEFT JOIN materials m ON m.id = ms.material_id`,
+          LEFT JOIN materials m ON m.id = ms.material_id
+         WHERE NOT EXISTS (SELECT 1 FROM submittals s
+                            WHERE s.project_id = ms.project_id AND s.status <> 'VOID' AND s.type = 'MATERIAL')`,
+  },
+  // ── Nguồn v2 ────────────────────────────────────────────────────────────
+  // Mỗi dòng legacy ở trên tự ẩn khi dự án của nó đã có nguồn v2 tương ứng:
+  // corpus cũng theo "một nguồn sự thật", không trộn hai bảng.
+  submittal: {
+    sql: `SELECT s.tenant_id, s.project_id, s.id,
+                 s.code || ' loai:' || s.type || ' trang-thai:' || s.status ||
+                 ' tieu-de:' || COALESCE(s.title_vi,'') ||
+                 ' trinh:' || COALESCE(CAST(s.submitted_at AS TEXT),'') ||
+                 ' duyet:' || COALESCE(CAST(s.approved_at AS TEXT),'') AS text
+          FROM submittals s JOIN projects p ON p.id = s.project_id AND p.tenant_id = ?
+         WHERE s.status <> 'VOID' AND s.type <> 'MATERIAL'`,
+  },
+  material_submittal_v2: {
+    sql: `SELECT s.tenant_id, s.project_id, s.id,
+                 s.code || ' loai:' || s.type || ' trang-thai:' || s.status ||
+                 ' tieu-de:' || COALESCE(s.title_vi,'') ||
+                 ' trinh:' || COALESCE(CAST(s.submitted_at AS TEXT),'') ||
+                 ' duyet:' || COALESCE(CAST(s.approved_at AS TEXT),'') AS text
+          FROM submittals s JOIN projects p ON p.id = s.project_id AND p.tenant_id = ?
+         WHERE s.status <> 'VOID' AND s.type = 'MATERIAL'`,
+  },
+  activity: {
+    sql: `SELECT a.tenant_id, a.project_id, a.id,
+                 a.code || ' ' || COALESCE(a.name_vi,'') || ' trang-thai:' || a.status ||
+                 ' KH:' || COALESCE(CAST(a.planned_start AS TEXT),'') || '->' || COALESCE(CAST(a.planned_end AS TEXT),'') ||
+                 ' BOQ:' || COALESCE(b.code,'') AS text
+          FROM activities a JOIN projects p ON p.id = a.project_id AND p.tenant_id = ?
+          LEFT JOIN boq_items b ON b.id = a.boq_item_id`,
+  },
+  purchase_order: {
+    sql: `SELECT po.tenant_id, po.project_id, po.id,
+                 po.code || ' trang-thai:' || po.status ||
+                 ' dat:' || COALESCE(CAST(po.order_date AS TEXT),'') ||
+                 ' hen:' || COALESCE(CAST(po.expected_date AS TEXT),'') ||
+                 ' vat-tu:' || COALESCE(string_agg(pol.material_code || ' ' || pol.name_vi, '; ' ORDER BY pol.id),'') AS text
+          FROM purchase_orders po JOIN projects p ON p.id = po.project_id AND p.tenant_id = ?
+          LEFT JOIN purchase_order_lines pol ON pol.purchase_order_id = po.id
+         GROUP BY po.id`,
   },
   payment_request: {
     sql: `SELECT p.tenant_id, c.project_id, pr.id,
@@ -303,7 +354,7 @@ export async function retrieve(tenantId, {
   const score = (row) => {
     const typeIndex = preferredTypes.indexOf(row.resource_type);
     let value = typeIndex < 0 ? 100 : typeIndex;
-    if (/shop\s*drawing|shopdrawing|bản vẽ|bptc|ifc/.test(queryLower) && row.resource_type === 'shop_drawing') {
+    if (/shop\s*drawing|shopdrawing|bản vẽ|bptc|ifc/.test(queryLower) && ['shop_drawing', 'submittal'].includes(row.resource_type)) {
       if (/bql:r|rejected|trả|bị trả/i.test(String(row.chunk_text || ''))) value -= 20;
       else if (/submitted|pending|chờ duyệt/i.test(String(row.chunk_text || ''))) value -= 10;
     }
