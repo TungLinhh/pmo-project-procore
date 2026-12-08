@@ -1,3 +1,9 @@
+// DEPRECATED (S1-4): the field app is online-only and no production code calls
+// `enqueue()` any more. Nothing on the device is promised to survive a lost
+// connection, and the UI no longer claims an offline save. This module is kept
+// only to read/drain entries that older builds left in localStorage (see
+// tests/e2e/frontend-transport.mjs); do not add new call sites.
+//
 // Field offline outbox (Wave 2 B2): localStorage queue + background flush.
 import { authorizedFetch, getUser } from '../api/index.js';
 import { t } from '../i18n/index.js';

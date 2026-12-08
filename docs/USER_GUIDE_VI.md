@@ -1162,53 +1162,37 @@ bảng xu hướng thì tính 6 tháng — hai con số khác phạm vi.
 
 ## 17. Ứng dụng hiện trường (điện thoại)
 
-Đăng nhập bằng `site@hbg.com` sẽ vào thẳng khu vực này. Menu gồm 5 tác vụ.
+Đăng nhập bằng `site@hbg.com` sẽ vào thẳng khu vực này. Menu gồm 4 tác vụ chính và nút hàng đợi đồng bộ.
 
 ### 17.1 Màn công trường (`/field`)
 
 1. Thẻ `Dự án đang làm` → hệ thống tự chọn dự án đầu tiên. Muốn đổi: bấm ô chọn,
    gõ mã/tên, bấm dòng.
-2. Thẻ `Tác vụ hôm nay` → 5 nút:
+2. Thẻ `Tác vụ hôm nay` → 4 nút:
 
 | Nút | Dẫn tới | Dùng để |
 |---|---|---|
-| `Báo cáo ngày` | `/field/daily-report` | Tạo báo cáo ngày, thêm tổ đội, đính kèm ảnh |
+| `Báo cáo ngày` | `/field/daily-report` | Tạo báo cáo ngày, thêm tổ đội, đính kèm ảnh, ghi khối lượng tiến độ |
 | `Chụp ảnh / sự cố` | `/field/issue` | Chụp ảnh hiện trường, xem sự cố |
-| `Cập nhật tiến độ` | `/field/daily-progress` | Cập nhật % tiến độ hạng mục |
 | `Vật tư sử dụng` | `/field/material` | Ghi nhận vật tư tại hiện trường |
 | `Nhân lực & thiết bị` | `/field/manpower` | Ghi nhận công nhân / máy của ca |
 
 3. Thẻ `Báo cáo gần đây (n)` → bấm một dòng để xem lại báo cáo đó.
-4. Nút `Offline / Sync Queue` → màn hàng đợi offline.
+4. Nút `Hàng đợi đồng bộ` → màn hàng đợi đồng bộ (dành cho Admin/CEO/PMO xử lý xung đột).
 
-### 17.2 Thanh trạng thái đồng bộ (hiện ở mọi màn hiện trường)
+### 17.2 Thông báo mất kết nối (hiện ở mọi màn hiện trường)
 
 | Dòng | Nghĩa |
 |---|---|
-| `Offline — sẽ sync khi có mạng` | Mất mạng |
-| `Đã lưu local — chờ sync` | Có việc đang chờ gửi |
-| `Đã đồng bộ tất cả` | Không còn việc chờ |
-| `Queue: N` | Số việc đang chờ |
+| `Mất kết nối mạng — dữ liệu chưa gửi sẽ không được lưu` | Đang mất mạng |
 
-ⓘ **Chỉ tiến độ hạng mục** mới được lưu khi offline. Vật tư, nhân lực, ảnh và báo cáo
-ngày đều cần mạng ngay lập tức — nếu mất mạng giữa chừng, dữ liệu nhập sẽ mất.
+ⓘ **Ứng dụng hiện trường cần mạng.** Không có hàng đợi offline trên máy: dữ liệu chỉ được lưu khi máy chủ nhận được. Mất mạng giữa chừng thì nội dung chưa gửi sẽ mất khi đóng trang hoặc tải lại.
 
-### 17.3 Cập nhật tiến độ (màn duy nhất hỗ trợ offline)
+### 17.3 Cập nhật tiến độ
 
-1. Ô `Dự án` → chọn.
-2. Ô `Zone` → chọn khu vực. (Chưa chọn zone thì không hiện phần bên dưới.)
-3. Ô `Hạng mục` → chọn. Ô này tự điền giá trị % và ghi chú của hạng mục đã chọn.
-4. Ô `Tiến độ (%)` → gõ số **từ 0 đến 100**.
-5. Ô `Ghi chú` → gõ vướng mắc (không bắt buộc).
-6. → `Lưu tiến độ`
+Màn `Cập nhật tiến độ` cũ đã nghỉ hưu; đường dẫn `/field/daily-progress` chuyển hướng sang `Báo cáo ngày`. Khối lượng tiến độ được nhập trong `Báo cáo ngày` (mục 17.4) hoặc ở màn `Thi công` trên trang web (HQ).
 
-| Tình huống | Kết quả |
-|---|---|
-| Có mạng | `Đã lưu tiến độ: {n}%` → tự về màn công trường |
-| Mất mạng | `Đã lưu offline {n}% — sẽ gửi khi có mạng (xem /field/sync)` |
-
-ⓘ Ô `Ghi chú` **không** được gửi khi offline. Mất mạng thì chỉ giữ lại phần trăm.
-ⓘ Danh sách hạng mục chỉ hiện 100 hạng mục đầu của zone; zone rộng hơn cần bấm lại từ đầu.
+ⓘ Cũng như các màn hiện trường khác, thao tác này cần mạng. Không có chế độ offline.
 
 ### 17.4 Báo cáo ngày
 
@@ -1266,24 +1250,18 @@ sai. Kiểm tra danh sách trước khi bấm lại.
 Bấm một dòng ở thẻ `Báo cáo gần đây` → màn chi tiết (chỉ đọc).
 Hiện 4 số liệu tổng, ghi chú và trạng thái. → `Quay lại`.
 
-### 17.9 Hàng đợi offline
+### 17.9 Hàng đợi đồng bộ
 
-Vào `Offline / Sync Queue`.
+Vào `Hàng đợi đồng bộ`.
 
-**Hàng đợi trên máy**
-
-- Danh sách mục đang chờ gửi. Bấm `Gửi lại ngay` để thử gửi lại toàn bộ.
-- Mục nào lỗi vĩnh viễn (sai dữ liệu) hiện nút `Xóa mục lỗi` — bấm là xoá hẳn, không
-  thể hoàn tác.
-- Dòng trống: `Trống — mọi thứ đã đồng bộ`.
-
-**Hàng đợi trên máy chủ (xung đột)** — dành cho Admin/CEO/PMO:
+Màn này chỉ còn phần **hàng đợi trên máy chủ** (xung đột) — dành cho Admin/CEO/PMO.
+Ứng dụng hiện trường không còn hàng đợi trên máy: không có mục nào được lưu lại trên thiết bị khi mất mạng.
 
 1. Mỗi mục có 2 nút:
-   - `Giữ server` — giữ dữ liệu trên máy chủ, bỏ bản offline. Xác nhận `Giữ bản
+   - `Giữ server` — giữ dữ liệu trên máy chủ, bỏ bản đã xếp hàng. Xác nhận `Giữ bản
      server, bỏ bản offline?`
-   - `Dùng offline` — ghi đè dữ liệu máy chủ bằng bản offline. Xác nhận `Ghi đè server
-     bằng bản offline?`
+   - `Dùng offline` — ghi đè dữ liệu máy chủ bằng bản đã xếp hàng từ thiết bị cũ.
+     Xác nhận `Ghi đè server bằng bản offline?`
 2. Xác nhận bằng hộp thoại của trình duyệt.
 
 ⓘ Số `Conflicts (server thắng)` luôn hiện 0 vì hệ thống chỉ trả về các mục đang chờ.

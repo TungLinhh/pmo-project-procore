@@ -1,7 +1,7 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field stubs cho Material, Manpower, Issue, Review, Sync, WBS
 // Updated: gọi API thật cho material_submittals, area_hierarchy, issues (mục 43.4/43.8)
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useNavigate, useParams } from 'react-router-dom';
 import { projects, issues as issuesApi, procurement, daily, request } from '../api/index.js';
@@ -9,16 +9,7 @@ import { toast } from '../components/toast.js';
 import { useConfirm } from '../components/confirm-context.js';
 import { ICON } from '../icons.jsx';
 import { t, useLang, getLang } from '../i18n/index.js';
-import { loadOutbox, flush, clearDead, wireAutoFlush } from './outbox.js';
 import { formatApiDay } from '../utils/datetime.js';
-
-const outboxSnapshot = () => JSON.stringify(loadOutbox());
-const subscribeOutbox = (notify) => {
-  window.addEventListener('pmo:outbox', notify);
-  window.addEventListener('storage', notify);
-  return () => { window.removeEventListener('pmo:outbox', notify); window.removeEventListener('storage', notify); };
-};
-const refreshOutbox = () => window.dispatchEvent(new Event('pmo:outbox'));
 
 // ===== Material Usage (mục 43.4) =====
 export function FieldMaterial() {
@@ -321,7 +312,6 @@ export function FieldSync() {
   const confirm = useConfirm();
 
   const [busy, setBusy] = useState(null);
-  const outbox = JSON.parse(useSyncExternalStore(subscribeOutbox, outboxSnapshot));
   // Manual resolve is governance, not field work: foremen only SEE the queue
   // status (Procore syncs transparently). Admin/CEO keep the buttons.
   // Hidden, not deleted — backend POST /api/sync/resolve still enforces owner/admin.
@@ -335,20 +325,7 @@ export function FieldSync() {
     return Array.isArray(rows) ? rows : [];
   }, []);
   const items = resource.data, loading = resource.loading, reload = resource.reload;
-  useEffect(() => { wireAutoFlush(); }, []);
 
-  async function flushNow() {
-    setBusy('flush');
-    try {
-      await flush();
-    } catch {
-      toast.error(t('toast.local_save_failed'));
-    } finally {
-      refreshOutbox();
-      reload();
-      setBusy(null);
-    }
-  }
   async function resolve(id, winner) {
     const ok = await confirm({
       title: winner === 'CLIENT' ? 'Ghi đè bản server?' : 'Giữ bản server?',
@@ -365,20 +342,6 @@ export function FieldSync() {
       reload();
     } catch (e) { toast.error('Resolve thất bại: ' + e.message); } finally { setBusy(null); }
   }
-  // Irreversible: these entries leave the device with no copy on the server, so
-  // one mis-tap loses the user's field work. Kept out of the JSX attribute
-  // because a multi-line arrow there breaks the JSX parse.
-  async function removeDead() {
-    const ok = await confirm({
-      title: 'Xoá vĩnh viễn?',
-      message: 'Các mục đã lỗi sẽ bị xoá khỏi máy này. Không có bản sao trên máy chủ, nên không thể khôi phục.',
-      confirmText: 'Xoá vĩnh viễn', confirmStyle: 'danger',
-    });
-    if (!ok) return;
-    clearDead();
-    refreshOutbox();
-  }
-
   return (
     <div>
       <div className="field-card">
@@ -435,33 +398,6 @@ export function FieldSync() {
               </li>
             ))}
           </ul>
-        )}
-      </div>
-      {/* Local outbox (Wave 2 B2): edits queued on-device, not yet on server. */}
-      <div className="field-card" style={{ marginTop: 12 }}>
-        <h2>{t('fld.h2_outbox')} {outbox.filter(i => i.status !== 'dead').length})</h2>
-        <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.toast_offline')}</p>
-        {outbox.length === 0 ? <div className="meta">{t('fld.empty_sync')}</div> : (
-          <>
-            <ul className="field-list">
-              {outbox.slice(0, 10).map(it => (
-                <li key={it.client_id}>
-                  <div>
-                    <div className="label" style={{ fontSize: 11 }}>{it.resource_type} #{it.server_record_id ?? '?'}</div>
-                    <div className="meta">{it.status}{it.last_error ? ` — ${it.last_error}` : ''} · thử {it.attempts} lần</div>
-                  </div>
-                  <span className="badge" style={{ fontSize: 10 }}>{it.status === 'dead' ? t('fld.st_error_caps') : t('fld.st_waiting_caps')}</span>
-                </li>
-              ))}
-            </ul>
-            <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-              <button className="field-button" style={{ fontSize: 11, padding: '6px 8px' }}
-                disabled={busy === 'flush'} onClick={flushNow}>{t('fld.btn_resend')}</button>
-              {outbox.some(i => i.status === 'dead') && (
-                <button className="field-button secondary" style={{ fontSize: 11, padding: '6px 8px' }} onClick={removeDead}>{t('fld.btn_delete_failed')}</button>
-              )}
-            </div>
-          </>
         )}
       </div>
     </div>

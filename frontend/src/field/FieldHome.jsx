@@ -26,8 +26,6 @@ export default function FieldHome() {
           <ICON.edit size={16} />{t('fh.task_daily_report')}</button>
         <button className="field-button" onClick={() => nav('/field/issue')}>
           <ICON.camera size={16} />{t('fh.task_photo_issue')}</button>
-        <button className="field-button secondary" onClick={() => nav('/field/daily-progress')}>
-          <ICON.progress size={16} />{t('fh.task_progress')}</button>
         <button className="field-button secondary" onClick={() => nav('/field/material')}>
           <ICON.materials size={16} />{t('fh.task_material')}</button>
         <button className="field-button secondary" onClick={() => nav('/field/manpower')}>
