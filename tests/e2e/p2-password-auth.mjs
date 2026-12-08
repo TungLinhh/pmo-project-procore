@@ -32,7 +32,13 @@ try {
   const { getDb } = await import('../../backend/src/db/index.js');
   const db = getDb();
   const rows = await db.prepare('SELECT email, password_hash FROM users').allAsync();
-  ok(rows.length > 0 && rows.every(u => u.password_hash && u.password_hash.startsWith('$2') && !u.password_hash.includes('admin123')), `all users have bcrypt hashes (${rows.length} users)`);
+  // Chỉ người dùng CÓ mật khẩu: tài khoản SSO chưa từng đặt mật khẩu có
+  // password_hash NULL một cách hợp lệ (và đó chính là hành vi được kiểm ở
+  // password-rotation). Khẳng định thật là "không lưu mật khẩu thô": mọi hash
+  // tồn tại phải là bcrypt và không chứa mật khẩu dev.
+  const withPwd = rows.filter(u => u.password_hash);
+  ok(withPwd.length > 0 && withPwd.every(u => String(u.password_hash).startsWith('$2') && !String(u.password_hash).includes('admin123')),
+    `every stored password is a bcrypt hash, no plaintext (${withPwd.length}/${rows.length} users with a password)`);
   const src = (await import('node:fs')).readFileSync('backend/src/routes/auth.js', 'utf8');
   ok(!src.includes("password !== 'admin123'"), 'hardcoded comparison removed');
 } finally {
