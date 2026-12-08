@@ -36,9 +36,31 @@ router.patch('/users/:id', async (req, res) => {
   const db = getDb();
   const id = parseInt(req.params.id, 10);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
-  const { department_id = null } = req.body || {};
+  const body = req.body || {};
+  // Chỉ chạm cột nào body có khoá đó. Trước đây `{ department_id = null }`
+  // biến một PATCH rỗng thành "xoá phòng ban", và `department_id: 'abc'`
+  // xuống thẳng Postgres rồi nổ 500.
+  const hasDepartment = Object.prototype.hasOwnProperty.call(body, 'department_id');
+  let department_id;
+  if (hasDepartment) {
+    if (body.department_id === null) department_id = null;
+    else {
+      const n = typeof body.department_id === 'number'
+        ? body.department_id
+        : (typeof body.department_id === 'string' && /^\d+$/.test(body.department_id) ? Number(body.department_id) : NaN);
+      if (!Number.isSafeInteger(n) || n <= 0) {
+        return res.status(400).json({ error: 'department_id must be a positive integer or null' });
+      }
+      department_id = n;
+    }
+  }
   const target = await db.prepare('SELECT * FROM users WHERE id = ? AND tenant_id = ?').getAsync(id, req.user.tenant_id);
   if (!target) return res.status(404).json({ error: 'Not found' });
+  if (!hasDepartment) {
+    // Không có gì để ghi: trả đúng hình dạng an toàn của PATCH, không audit rỗng.
+    const { id: uid, email, name, role, is_ceo, department_id: current } = target;
+    return res.json({ id: uid, email, name, role, is_ceo, department_id: current });
+  }
   if (department_id) {
     const dept = await db.prepare('SELECT id FROM departments WHERE id = ? AND tenant_id = ?').getAsync(department_id, req.user.tenant_id);
     if (!dept) return res.status(404).json({ error: 'Department not found' });
@@ -255,9 +277,21 @@ router.post('/dsr/:id/resolve', async (req, res) => {
       note: `Duyet DSR ${r.type} #${id}: ${decision}${note ? ` — ${note}` : ''}`,
     }, async (client) => {
       if (decision === 'DONE' && r.type === 'ERASE') {
-        const admins = await client.query(`SELECT COUNT(*) AS c FROM users WHERE tenant_id = $1 AND role = 'admin'`, [req.user.tenant_id]);
-        if (target.role === 'admin' && Number(admins.rows[0]?.c || 0) <= 1) {
-          throw new Error('Khong the xoa admin cuoi cung cua tenant');
+        // Khoá các dòng admin của tenant rồi mới đếm: hai request ERASE song
+        // song cùng thấy "2 admin" và cùng xoá một người sẽ để lại 0 admin.
+        // `FOR UPDATE` làm request sau chờ và đọc lại giá trị đã commit.
+        //
+        // "Dùng được" = còn đăng nhập được: có mật khẩu hoặc có danh tính SSO.
+        // ERASE để nguyên `role='admin'` nhưng xoá cả hai, nên đếm theo role
+        // thôi là đếm cả admin đã bị ẩn danh (bug: 2 lần ERASE còn 0 admin).
+        const admins = await client.query(
+          `SELECT id, (password_hash IS NOT NULL OR sso_subject IS NOT NULL) AS usable
+             FROM users WHERE tenant_id = $1 AND role = 'admin' FOR UPDATE`,
+          [req.user.tenant_id]
+        );
+        const usable = admins.rows.filter((row) => row.usable);
+        if (admins.rows.find((row) => row.id === target.id)?.usable && usable.length <= 1) {
+          throw Object.assign(new Error('Khong the xoa admin cuoi cung cua tenant'), { status: 422 });
         }
         await client.query(
           `UPDATE users SET name = 'Da an danh', email = $1, password_hash = NULL, must_change_password = false,

@@ -34,6 +34,14 @@ const ownerNamed = evaluateProductionEnv({ ...good, APP_DB_USER: 'pmo_user' }, a
 console.log(`${find(ownerNamed, 'app_db_user')?.ok === false ? 'PASS' : 'FAIL'} — APP_DB_USER=pmo_user (owner) fails app_db_user`);
 const appUrl = evaluateProductionEnv({ ...good, APP_DATABASE_URL: 'postgresql://pmo_app:pw@db/pmo' }, asVolume);
 console.log(`${find(appUrl, 'app_db_user')?.ok === true ? 'PASS' : 'FAIL'} — APP_DATABASE_URL is an explicit least-privilege declaration`);
+// Đo 2026-12-07: URL trỏ owner vẫn PASS vì check chỉ đọc tên biến. Role trong
+// URL mới là giá trị thật; không đọc được thì FAIL, không PASS mù.
+const ownerUrl = evaluateProductionEnv({ ...good, APP_DATABASE_URL: 'postgresql://pmo_user:pw@db/pmo' }, asVolume);
+console.log(`${find(ownerUrl, 'app_db_user')?.ok === false ? 'PASS' : 'FAIL'} — APP_DATABASE_URL trỏ pmo_user (owner) phải FAIL`);
+const ownerFromDb = evaluateProductionEnv({ ...good, DATABASE_URL: 'postgresql://owner_rw:pw@db/pmo', APP_DATABASE_URL: 'postgresql://owner_rw:pw@db/pmo' }, asVolume);
+console.log(`${find(ownerFromDb, 'app_db_user')?.ok === false ? 'PASS' : 'FAIL'} — APP_DATABASE_URL trùng role owner của DATABASE_URL phải FAIL`);
+const brokenUrl = evaluateProductionEnv({ ...good, APP_DATABASE_URL: 'khong-phai-url' }, asVolume);
+console.log(`${find(brokenUrl, 'app_db_user')?.ok === false ? 'PASS' : 'FAIL'} — APP_DATABASE_URL không đọc được role phải FAIL, không PASS`);
 const weakAppPwd = evaluateProductionEnv({ ...good, APP_DB_PASSWORD: 'pmo_app_dev_pwd' }, asVolume);
 console.log(`${find(weakAppPwd, 'app_db_password')?.ok === false ? 'PASS' : 'FAIL'} — dev APP_DB_PASSWORD fails`);
 
@@ -57,6 +65,9 @@ const results = [
   find(ownerFallback, 'app_db_user')?.ok === false,
   find(ownerNamed, 'app_db_user')?.ok === false,
   find(appUrl, 'app_db_user')?.ok === true,
+  find(ownerUrl, 'app_db_user')?.ok === false,
+  find(ownerFromDb, 'app_db_user')?.ok === false,
+  find(brokenUrl, 'app_db_user')?.ok === false,
   find(weakAppPwd, 'app_db_password')?.ok === false,
   find(evaluateProductionEnv(good), 'uploads_volume')?.id === 'uploads_volume',
   isOk(good, volume),

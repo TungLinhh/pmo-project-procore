@@ -45,6 +45,18 @@ const validDataKey = (value) => {
 
 const weakSecret = (value) => !value || value.length < 32 || /change[_-]?me|dev-only|secret/i.test(value);
 
+// Role thật của một URL kết nối. `APP_DATABASE_URL` được đặt thì đó mới là thứ
+// request pool dùng, nên tên biến không nói gì về quyền: phải đọc user từ URL.
+// URL hỏng/không có user trả null để check FAIL thay vì PASS mù.
+function roleFromUrl(value) {
+  try {
+    const url = new URL(String(value));
+    return url.username ? decodeURIComponent(url.username) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function evaluateProductionEnv(env = process.env, facts) {
   const checks = [];
   const add = (id, label, ok, detail, level = 'fail') => checks.push({ id, label, ok, level, detail });
@@ -57,11 +69,18 @@ export function evaluateProductionEnv(env = process.env, facts) {
   // Least privilege follows the same precedence as buildAppDatabaseUrl():
   // APP_DATABASE_URL wins, else APP_DB_USER, else the owner URL (which means
   // request traffic runs as the owner/superuser and the gate must fail).
+  //
+  // Đo 2026-12-07: APP_DATABASE_URL trỏ pmo_user vẫn PASS vì check chỉ thấy
+  // *tên biến*. Owner là role của URL đó, không phải một chuỗi cố định.
   const appUrlSet = !!env.APP_DATABASE_URL;
-  const appUser = appUrlSet ? '(APP_DATABASE_URL)' : (env.APP_DB_USER || '');
+  const ownerRoles = new Set([env.DB_USER, roleFromUrl(env.DATABASE_URL)].filter(Boolean));
+  const appRole = appUrlSet ? roleFromUrl(env.APP_DATABASE_URL) : (env.APP_DB_USER || null);
+  const appRoleOk = !!appRole && !ownerRoles.has(appRole) && appRole !== 'pmo_user' && appRole !== 'postgres';
+  const appRoleDetail = appUrlSet
+    ? (appRole ? `${appRole} (từ APP_DATABASE_URL)${ownerRoles.has(appRole) ? ' — owner' : ''}` : 'APP_DATABASE_URL: không đọc được role')
+    : (appRole || 'missing (request pool falls back to owner)');
+  add('app_db_user', 'Request DB dùng role riêng, không phải owner', appRoleOk, appRoleDetail);
   const appPassword = appUrlSet ? '(APP_DATABASE_URL)' : (env.APP_DB_PASSWORD || '');
-  const appRoleOk = !!appUser && appUser !== env.DB_USER && appUser !== 'pmo_user' && appUser !== 'postgres';
-  add('app_db_user', 'Request DB dùng role riêng, không phải owner', appRoleOk, appUser || 'missing (request pool falls back to owner)');
   add('app_db_password', 'APP_DB_PASSWORD riêng, ≥32 ký tự', appUrlSet ? true : !weakSecret(appPassword), appPassword ? 'configured' : 'missing');
   add('backup_url', 'BACKUP_DATABASE_URL riêng', !!env.BACKUP_DATABASE_URL, env.BACKUP_DATABASE_URL ? 'configured' : 'missing; FORCE RLS blocks owner pg_dump');
   // facts is injectable so the policy can be asserted without a real volume.

@@ -8,6 +8,7 @@ import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { enc, dec } from '../lib/crypto.js';
 import { errorBody } from '../lib/error-body.js';
+import { readPage, withTotal } from '../lib/pagination.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -45,13 +46,21 @@ router.get('/:resource', async (req, res) => {
   const table = TABLES[req.params.resource];
   if (!table) return res.status(404).json({ error: `Unknown resource: ${req.params.resource}` });
   const db = getDb();
+  // Trước đây là `LIMIT 500` cứng: dòng 501 biến mất mà client không có cách
+  // nào biết. Giữ trần 500 (màn cũ không đổi hành vi) nhưng nhận `offset` và
+  // trả tổng số dòng ở `X-Total-Count` để phân trang được thật.
+  const { limit, offset } = readPage(req.query, { defaultLimit: 500, maxLimit: 500 });
   // departments is tenant-scoped (chains resolve per tenant).
   if (table === 'departments') {
-    return res.json(await db.prepare('SELECT * FROM departments WHERE tenant_id = ? ORDER BY id LIMIT 500').allAsync(req.user.tenant_id));
+    const total = await db.prepare('SELECT count(*)::int AS n FROM departments WHERE tenant_id = ?').getAsync(req.user.tenant_id);
+    const rows = await db.prepare('SELECT * FROM departments WHERE tenant_id = ? ORDER BY id LIMIT ? OFFSET ?')
+      .allAsync(req.user.tenant_id, limit, offset);
+    return withTotal(res, total.n).json(rows);
   }
   // vendors.contact / workers.phone ma hoa cot (task 10) — giai ma khi tra ve.
-  const rows = await db.prepare(`SELECT * FROM ${table} ORDER BY id LIMIT 500`).allAsync();
-  res.json(rows.map((r) => decodePii(table, r)));
+  const total = await db.prepare(`SELECT count(*)::int AS n FROM ${table}`).getAsync();
+  const rows = await db.prepare(`SELECT * FROM ${table} ORDER BY id LIMIT ? OFFSET ?`).allAsync(limit, offset);
+  withTotal(res, total.n).json(rows.map((r) => decodePii(table, r)));
 });
 
 // Cot PII ma hoa theo bang (ghi: encodePii truoc INSERT).
@@ -132,7 +141,8 @@ router.post('/:resource', async (req, res) => {
   const table = TABLES[req.params.resource];
   if (!table) return res.status(404).json({ error: `Unknown resource` });
   const db = getDb();
-  const raw = { ...(req.body || {}), tenant_id: req.user.tenant_id };
+  const body = req.body || {};
+  const raw = { ...body, tenant_id: req.user.tenant_id };
   const data = encodePii(table, raw);
   const cols = Object.keys(data);
   if (!cols.length) return res.status(400).json({ error: 'Empty body' });
@@ -148,6 +158,13 @@ router.post('/:resource', async (req, res) => {
   const missing = required.filter(c => data[c] == null || String(data[c]).trim() === '');
   if (missing.length) return res.status(400).json({ error: `${table} requires: ${missing.join(', ')}` });
   const allowed = CREATABLE_COLUMNS[table] || [];
+  // Cột lạ không được bỏ im lặng: màn MasterDataEdit gửi `name`/`description`
+  // cho business-processes, trước đây nhận 201 với `name_vi: null` và người
+  // dùng tưởng đã lưu tên. Nói thẳng cột nào không dùng được.
+  const unknown = Object.keys(body).filter((c) => !allowed.includes(c));
+  if (unknown.length) {
+    return res.status(400).json({ error: `Cột không hỗ trợ cho ${table}: ${unknown.join(', ')}`, allowed });
+  }
   const safe = ['tenant_id', ...allowed.filter((c) => cols.includes(c))];
   if (!safe.length) return res.status(400).json({ error: 'No creatable columns supplied' });
   // Nested departments (Wave D2): parent must live in this tenant.
@@ -172,7 +189,8 @@ router.post('/:resource', async (req, res) => {
       );
       return ins.rows[0];
     });
-    res.status(201).json(r);
+    // Trả PII đã giải mã như GET/PATCH/DELETE: khách hàng không bao giờ thấy `enc:v1:`.
+    res.status(201).json(decodePii(table, r));
   } catch (e) {
     await fail(res, e);
   }
