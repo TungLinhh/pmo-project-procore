@@ -19,6 +19,7 @@ import {
 } from '../lib/ai/progress-proposal.js';
 import { notify } from '../services/notify.js';
 import { deriveStatus } from '../services/ingest/construction_schedule.js';
+import { normalizeProgress } from '../lib/progress-presentation.js';
 import { checkProjectAccess } from '../lib/project-access.js';
 import {composeMetricAnswer,routeMetricIntent} from '../lib/ai/metric-qa.js';
 import {enqueueAnswer,isRateLimited} from '../lib/ai/answer-jobs.js';
@@ -266,7 +267,10 @@ router.post('/progress-proposals/:id/rollback', requireRole('admin', 'ceo'), asy
         throw Object.assign(new Error('Dữ liệu đã thay đổi sau apply; không thể rollback tự động'), { status: 409 });
       }
       const beforeFraction = Number(payload.before?.progress_pct);
-      if (!Number.isFinite(beforeFraction) || beforeFraction < 0 || beforeFraction > 1) {
+      // The stored column may still hold a legacy 0..100 value: validate the
+      // normalized fraction, then restore the RAW value so rollback gives back
+      // exactly what was there (no silent rewrite of stored data).
+      if (!Number.isFinite(beforeFraction) || normalizeProgress(beforeFraction) == null) {
         throw Object.assign(new Error('rollback state is invalid'), { status: 422 });
       }
       await client.query('UPDATE work_items SET progress_pct = $1, updated_at = now() WHERE id = $2 AND project_id = $3', [beforeFraction, targetId, row.project_id]);

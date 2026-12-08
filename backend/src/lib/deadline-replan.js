@@ -9,15 +9,14 @@ import { getDb } from '../db/index.js';
 import { withAudit } from './with-audit.js';
 import { proposalFingerprint } from './schedule-proposal.js';
 import { computeCpm, compressSchedule, mapToCalendar, rowDurationDays, dateDiffDays, normalizeGaps, detectSummaryRows } from './cpm.js';
+import { localDateStr, dateOnly, parseDateOnly } from './dates.js';
+import { normalizeProgress, isCompleteProgress } from './progress-presentation.js';
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
-const asDateStr = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const todayStr = () => localDateStr();
+const asDateStr = (v) => dateOnly(v);
 
 export function isValidDateStr(v) {
-  if (typeof v !== 'string' || !DATE_RE.test(v)) return false;
-  const d = new Date(v + 'T00:00:00Z');
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+  return typeof v === 'string' && parseDateOnly(v) != null;
 }
 
 async function loadScheduleRows(projectId) {
@@ -40,10 +39,10 @@ async function loadScheduleRows(projectId) {
 function toEngineItems(rows) {
   return rows.map((r) => {
     const dur = rowDurationDays(r);
-    const pct = r.progress_pct ?? 0;
+    const pct = normalizeProgress(r.progress_pct) ?? 0;
     return {
       id: r.id, duration_days: dur,
-      locked: pct >= 1 || r.status === 'DONE',
+      locked: isCompleteProgress(r.progress_pct) || r.status === 'DONE',
       elapsed_days: pct > 0 && pct < 1 ? Math.round(dur * pct) : 0,
     };
   });
@@ -59,7 +58,7 @@ export async function runReplanCompression(db, tenantId, rows, links, targetEnd,
   if (targetDays == null) throw Object.assign(new Error('target_end_date must be YYYY-MM-DD'), { status: 400 });
   const comp = compressSchedule(items, liveLinks, targetDays, policy);
   const final = computeCpm(items.map((i) => ({ id: i.id, duration_days: comp.durations[i.id] ?? i.duration_days })), liveLinks);
-  const asStr = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+  const asStr = (v) => dateOnly(v);
   const hols = await db.prepare(
     `SELECT holiday_date AS d FROM site_holidays
      WHERE (tenant_id IS NULL OR tenant_id = ?) AND holiday_date BETWEEN ? AND ?`
@@ -71,7 +70,7 @@ export async function runReplanCompression(db, tenantId, rows, links, targetEnd,
   const cal = mapToCalendar(live, comp.durations, final.es, anchor, todayStr(), gaps);
   for (const r of rows) {
     if (excluded.has(r.id)) {
-      const s = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? '').slice(0, 10));
+      const s = (v) => v == null ? '' : dateOnly(v);
       cal[r.id] = { new_start: s(r.plan_start_date), new_end: s(r.plan_end_date) };
     }
   }

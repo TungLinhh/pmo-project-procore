@@ -54,10 +54,20 @@ const TARGETS = [
   },
 ];
 
-const MIN_ROWS = () => {
-  const n = Number(process.env.RETENTION_MIN_ROWS);
-  return Number.isFinite(n) && n >= 0 ? n : 10000;
-};
+const DEFAULT_MIN_ROWS = 10000;
+
+// `Number('')` is 0, so an EMPTY variable used to silently disable the
+// protection (prune everything). Empty/whitespace means "unset" → default;
+// only a non-empty integer string is accepted, and an explicit '0' still means
+// 0 (the operator asked for it).
+export function retentionMinRows(raw = process.env.RETENTION_MIN_ROWS) {
+  if (raw === undefined || raw === null) return DEFAULT_MIN_ROWS;
+  const text = String(raw).trim();
+  if (text === '') return DEFAULT_MIN_ROWS;
+  if (!/^\d+$/.test(text)) return DEFAULT_MIN_ROWS;
+  const n = Number(text);
+  return Number.isSafeInteger(n) ? n : DEFAULT_MIN_ROWS;
+}
 
 // `tenantScoped`: bảng này có cột `tenant_id` hay không. Khai báo tường minh thay vì
 // suy ra lúc gọi — `auth_refresh_tokens` và `auth_revoked_jti` là bảng phiên **toàn
@@ -77,7 +87,7 @@ export function retentionPlan() {
 
 export async function runRetention() {
   const db = getDb();
-  const floor = MIN_ROWS();
+  const floor = retentionMinRows();
   const results = [];
   for (const target of TARGETS) {
     if (target.enabled && !target.enabled()) continue;

@@ -5,6 +5,7 @@
 // simulate-free: pure bucketing + collector, unit-testable qua e2e.
 import { getDb } from '../db/index.js';
 import { collectV2Metrics } from './control-v2.js';
+import { addDaysStr } from './dates.js';
 
 const DAY = 86400000;
 const norm = (v) => {
@@ -33,7 +34,7 @@ export function toCumulative(events, maxPoints = 60) {
   for (let b = 0; b < n; b++) {
     const edge = start + (b + 1) * bucketDays * DAY;
     while (i < clean.length && toMs(clean[i].date) < edge) { acc += clean[i].w; i++; }
-    labels.push(new Date(start + b * bucketDays * DAY).toISOString().slice(0, 10));
+    labels.push(addDaysStr(clean[0].date, b * bucketDays));
     values.push(Math.round(acc * 100) / 100);
   }
   return { labels, values };

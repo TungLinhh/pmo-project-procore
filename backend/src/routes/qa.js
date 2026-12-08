@@ -12,6 +12,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { checkQaTransition } from '../lib/pillars.js';
 import { autoNcrCode, autoNcrTitle } from '../lib/quality.js';
 import { errorBody } from '../lib/error-body.js';
+import { parseDateOnly } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -29,9 +30,7 @@ const isDateValue = (value) => {
   if (typeof value !== 'string' || !value.trim()) return false;
   const raw = value.trim();
   const day = raw.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
-  const d = new Date(`${day}T00:00:00Z`);
-  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== day) return false;
+  if (!parseDateOnly(day)) return false;
   return raw.length === 10 || (!Number.isNaN(new Date(raw).getTime()) && /[T ]/.test(raw[10]));
 };
 

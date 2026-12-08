@@ -17,6 +17,8 @@ import { computeCpm, compressSchedule, mapToCalendar, rowDurationDays, dateDiffD
 import { errorBody } from '../lib/error-body.js';
 import { proposalFingerprint, requireFreshProposal } from '../lib/schedule-proposal.js';
 import { evaluateProposalAuthority } from '../lib/proposal-approval.js';
+import { localDateStr, dateOnly } from '../lib/dates.js';
+import { normalizeProgress, isCompleteProgress } from '../lib/progress-presentation.js';
 
 // Lỗi mang HTTP status để handler trả đúng mã. `lib/baseline.js` có hàm cùng
 // việc nhưng không export, nên khai báo riêng ở đây thay vì sửa baseline.
@@ -31,7 +33,7 @@ router.use('/projects/:id', requireProjectAccess());
 const CAN_PROPOSE = [requireRole('admin', 'ceo', 'pm', 'pmo'), requireFeature('schedule-compress')];
 const CAN_APPROVE = [requireRole('admin', 'ceo'), requireFeature('schedule-compress')];
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const todayStr = () => localDateStr();
 
 // Ngày đích **nhỏ nhất** để lần nén thành công.
 //
@@ -106,10 +108,10 @@ async function loadSchedule(projectId) {
 function toEngineItems(rows) {
   return rows.map((r) => {
     const dur = rowDurationDays(r);
-    const pct = r.progress_pct ?? 0;
+    const pct = normalizeProgress(r.progress_pct) ?? 0;
     return {
       id: r.id, duration_days: dur,
-      locked: pct >= 1 || r.status === 'DONE',
+      locked: isCompleteProgress(r.progress_pct) || r.status === 'DONE',
       elapsed_days: pct > 0 && pct < 1 ? Math.round(dur * pct) : 0,
     };
   });
@@ -163,7 +165,7 @@ async function runCompression(db, tenantId, rows, links, targetEnd, policy) {
     // Excluded rows pass through untouched (never moved, never shortened).
     for (const r of rows) {
       if (excluded.has(r.id)) {
-        const s2 = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? '').slice(0, 10));
+        const s2 = (v) => dateOnly(v);
         calendar[r.id] = { new_start: s2(r.plan_start_date), new_end: s2(r.plan_end_date) };
       }
     }

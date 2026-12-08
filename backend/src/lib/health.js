@@ -5,6 +5,7 @@
 import { getDb } from '../db/index.js';
 import { collectGateMetrics } from './pillar-gates.js';
 import { collectV2Metrics } from './control-v2.js';
+import { progressFractionSql } from './progress-presentation.js';
 
 export const THRESHOLDS = [
   { metric: 'overdue_items', direction: 'high_bad', yellow_at: 1, red_at: 6, label_vi: 'Hạng mục trễ tiến độ' },
@@ -88,7 +89,7 @@ export async function collectHealthMetrics(projectId, v2 = null) {
     gates.sources?.schedule === 'legacy'
       ? db.prepare(
         `SELECT COUNT(*) AS c FROM construction_schedule_items
-         WHERE project_id = ? AND COALESCE(progress_pct, 0) < 1
+         WHERE project_id = ? AND ${progressFractionSql('progress_pct')} < 1
            AND plan_end_date IS NOT NULL AND plan_end_date < CURRENT_DATE`
       ).getAsync(projectId).then((r) => Number(r?.c || 0))
       : 0,

@@ -1,6 +1,6 @@
 import { classifyShopDrawing } from '../shop-presentation.js';
 import {pillarReadiness} from './pillar-readiness.js';
-import { scheduleCompletion } from '../progress-presentation.js';
+import { scheduleCompletion, normalizeProgress, toProgressPct } from '../progress-presentation.js';
 import { computeCpm } from '../cpm.js';
 import { reconciliationReport } from '../manpower-units.js';
 
@@ -48,12 +48,13 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules,detai
   for(const observation of data.observations){const rows=observationsByWork.get(observation.work_item_id)||[];rows.push(observation);observationsByWork.set(observation.work_item_id,rows);}
   const departmentByWork=new Map(data.schedule.map(r=>[r.work_item_id,activityInputs.get(r.id)?.department_id]));
   const progressAt=(row,date,current=false)=>{
-    if(current && date===currentDay)return finite(row.progress_pct)?Number(row.progress_pct):null;
-    const obs=(observationsByWork.get(row.work_item_id)||[]).filter(o=> dateText(o.report_date)<=date && finite(o.progress_pct));
+    if(current && date===currentDay)return normalizeProgress(row.progress_pct);
+    const obs=(observationsByWork.get(row.work_item_id)||[]).filter(o=> dateText(o.report_date)<=date && normalizeProgress(o.progress_pct)!=null);
     const last=obs.at(-1);
     if(!last || dateText(last.report_date)!==date)return null;
     const sameDate=obs.filter(o=>dateText(o.report_date)===dateText(last.report_date));
-    return new Set(sameDate.map(o=>Number(o.progress_pct))).size===1?Number(last.progress_pct):null;
+    const values=sameDate.map(o=>normalizeProgress(o.progress_pct));
+    return new Set(values).size===1?values[0]:null;
   };
   const deptForWork=wi=>departmentByWork.get(wi);
   let cpm=null,cpmReason='Missing activity durations';
@@ -82,7 +83,7 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules,detai
     const signed=weightsKnown && rows.every(r=>activityInputs.get(r.id).weight_status==='APPROVED' && activityInputs.get(r.id).weight_signed_by);
     const totalWeight=weightsKnown?sum(rows,r=>Number(activityInputs.get(r.id).weight)):null;
     const averageAt=(date,current)=>weightsKnown && rows.every(r=>progressAt(r,date,current)!=null)
-      ? sum(rows,r=>Number(activityInputs.get(r.id).weight)*progressAt(r,date,current))/totalWeight*100 : null;
+      ? sum(rows,r=>Number(activityInputs.get(r.id).weight)*toProgressPct(progressAt(r,date,current)))/totalWeight : null;
     const earned=allowed('schedule')?averageAt(asDate,true):null;
     const weightOpts={unit:'%',sources:evidence,provenance:signed?'DERIVED':'ASSUMED',reason:signed?'Explicit signed leaf weights':'Unsigned explicit leaf weights; no equal-weight fallback',confidence:signed?'High':'Low'};
     add('earned_progress_pct',earned,{...weightOpts,reason:earned==null?'Missing leaf weights/progress or schedule permission':weightOpts.reason});

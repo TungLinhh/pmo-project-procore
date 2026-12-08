@@ -15,6 +15,7 @@
 // Layer chưa đủ gate hiện "Chờ điều kiện" (SRS Mục 5), không phải số trống.
 import { getDb } from '../db/index.js';
 import { v2MetricValues } from './control-v2.js';
+import { progressFractionSql } from './progress-presentation.js';
 
 export const PILLARS = ['shop', 'material', 'manpower', 'payment'];
 
@@ -99,7 +100,7 @@ export async function collectGateMetrics(projectId, v2 = null) {
     useMaterial ? 0 : q('SELECT COUNT(*) AS c FROM materials WHERE project_id = ?', projectId),
     useMaterial ? 0 : q("SELECT COUNT(*) AS c FROM materials WHERE project_id = ? AND procurement_status IN ('DELIVERED', 'ACCEPTED')", projectId),
     useSchedule ? 0 : q('SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = ?', projectId),
-    useSchedule ? 0 : q('SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = ? AND (COALESCE(progress_pct, 0) >= 1 OR status = ?)', projectId, 'DONE'),
+    useSchedule ? 0 : q(`SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = ? AND (${progressFractionSql('progress_pct')} >= 1 OR status = ?)`, projectId, 'DONE'),
     db.prepare(
       `SELECT COALESCE(SUM(dm.headcount), 0) AS c FROM daily_manpower dm
        JOIN daily_reports dr ON dr.id = dm.daily_report_id
@@ -237,7 +238,7 @@ export async function collectWorkItemGateMetrics(projectId, workItemId = null) {
             COUNT(DISTINCT m.id) AS material_total,
             COUNT(DISTINCT m.id) FILTER (WHERE m.procurement_status IN ('DELIVERED', 'ACCEPTED')) AS material_arrived,
             COUNT(DISTINCT csi.id) AS schedule_total,
-            COUNT(DISTINCT csi.id) FILTER (WHERE COALESCE(csi.progress_pct, 0) >= 1 OR csi.status = 'DONE') AS schedule_done,
+            COUNT(DISTINCT csi.id) FILTER (WHERE ${progressFractionSql('csi.progress_pct')} >= 1 OR csi.status = 'DONE') AS schedule_done,
             COUNT(DISTINCT pri.id) AS pr_total,
             COUNT(DISTINCT pri.id) FILTER (WHERE pr.status = 'PAID') AS pr_paid
      FROM work_items wi

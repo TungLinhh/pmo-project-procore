@@ -1,7 +1,8 @@
 import {addWorkingDays} from '../cpm.js';
+import {parseDateOnly} from '../dates.js';
 // ISO business dates only. Date instants are normalized by the source adapter.
 export function isoDate(value){
- if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value+'T00:00:00Z'))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)throw new TypeError('A valid ISO YYYY-MM-DD date is required');
+ if(!parseDateOnly(value))throw new TypeError('A valid ISO YYYY-MM-DD date is required');
  return value;
 }
 export const calendarDays=(a,b)=>(Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000;

@@ -166,6 +166,7 @@ export const all = [
   "db-io-boundary.mjs",
   "db-role.mjs",
   "db-sql.mjs",
+  "dates-numbers-p5.mjs",
   "deadline-replan.mjs",
   "demo-dashboard.mjs",
   "demo-decision-sets.mjs",

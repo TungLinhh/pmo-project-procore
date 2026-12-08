@@ -23,14 +23,11 @@ import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
 import { computeProgress } from '../lib/progress.js';
+import { parseDateOnly } from '../lib/dates.js';
 
 const bad = (res, message, code = 'INVALID_PROGRESS_DATA') => res.status(422).json({ error: message, code });
 const asNumber = (value) => (value === null || value === undefined || value === '' ? null : Number(value));
-const isIsoDate = (value) => {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const d = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
-};
+const isIsoDate = (value) => parseDateOnly(value) != null;
 const durationFromDates = (start, end) => {
   if (!isIsoDate(start) || !isIsoDate(end) || end < start) return null;
   return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) + 1;

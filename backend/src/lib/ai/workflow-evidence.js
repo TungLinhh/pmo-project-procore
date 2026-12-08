@@ -1,5 +1,6 @@
 // Workflow facts are built from the same authorized snapshot as metrics. Text
 // describing next steps is application policy, not a model-invented decision.
+import { isCompleteProgress } from '../progress-presentation.js';
 export function workflowIntent(question) {
   const q = String(question).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
   if (/bi gi|can ai.*kiem tra|who.*check|what happened/.test(q)) return 'issue_workflow';
@@ -15,7 +16,7 @@ export function workflowIntent(question) {
 export function workflowEvidence({ projectId, schedule, issues, shops, materials, submittals, requests, asOf }) {
   const record = (type, row, text, activityId = null) => ({ source_id: `${type}:${row.id}`, resource_type: type, resource_id: row.id, project_id: projectId, activity_id: activityId, text });
   return [
-    ...schedule.filter(r => Number(r.progress_pct) < 1 && r.plan_end_date && String(r.plan_end_date instanceof Date ? [r.plan_end_date.getFullYear(),String(r.plan_end_date.getMonth()+1).padStart(2,'0'),String(r.plan_end_date.getDate()).padStart(2,'0')].join('-') : r.plan_end_date).slice(0,10) < asOf).map(r => record('schedule_item', r, `Hạng mục ${r.name_vi || r.id}: quá hạn kế hoạch, chưa hoàn tất. Gate tiến độ cần PM xác minh điều kiện đầu vào và chốt kế hoạch xử lý; đưa vào báo cáo Ban điều hành.`, r.id)),
+    ...schedule.filter(r => !isCompleteProgress(r.progress_pct) && r.plan_end_date && String(r.plan_end_date instanceof Date ? [r.plan_end_date.getFullYear(),String(r.plan_end_date.getMonth()+1).padStart(2,'0'),String(r.plan_end_date.getDate()).padStart(2,'0')].join('-') : r.plan_end_date).slice(0,10) < asOf).map(r => record('schedule_item', r, `Hạng mục ${r.name_vi || r.id}: quá hạn kế hoạch, chưa hoàn tất. Gate tiến độ cần PM xác minh điều kiện đầu vào và chốt kế hoạch xử lý; đưa vào báo cáo Ban điều hành.`, r.id)),
     ...issues.filter(r => !['CLOSED','RESOLVED'].includes(r.status)).map(r => record('issue', r, `Vấn đề ${r.title}: ${r.body || ''}. Trạng thái ${r.status}; cần người phụ trách xác minh và xử lý trước khi đóng.`, r.source_resource === 'schedule_item' ? Number(r.source_id) : null)),
     ...shops.filter(r => ['DRAFT','SUBMITTED','REVIEW','REJECTED'].includes(r.status)).map(r => record('shop_drawing', r, `Shopdrawing ${r.drawing_code}, ${r.name_vi || ''}: ${r.status}. ${r.status === 'REJECTED' ? `Bị trả: ${r.rejected_reason || 'chưa ghi lý do'}. Kỹ thuật cần sửa và trình duyệt lại.` : 'Đang chờ hoàn tất duyệt; Kỹ thuật cần kiểm tra hồ sơ và người duyệt.'} Chưa được coi là đã mở điều kiện downstream.`)),
     ...submittals.filter(r => r.status !== 'APPROVED').map(r => record('material_submittal', r, `MSB ${r.submittal_code}: ${r.status}. Vật tư chưa đủ điều kiện giao theo phê duyệt MSB; Procurement cần hoàn tất hồ sơ và chuyển người có thẩm quyền duyệt.`, r.schedule_item_id || null)),

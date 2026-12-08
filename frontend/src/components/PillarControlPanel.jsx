@@ -7,6 +7,7 @@ import { request, getUser } from '../api/index.js';
 import { toast } from './toast.js';
 import { useConfirm } from './confirm-context.js';
 import { t, th, useLang } from '../i18n/index.js';
+import { isComplete } from '../utils/progress.js';
 
 function typeList() {
   return [
@@ -117,7 +118,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
       .catch(() => setCanSim(false));
     refresh();
     request(`/projects/${projectId}/construction-schedule?limit=2000`)
-      .then((rows) => setScheduleItems(Array.isArray(rows) ? rows.filter((item) => !(Number(item.progress_pct) >= 1 || item.status === 'DONE')) : []))
+      .then((rows) => setScheduleItems(Array.isArray(rows) ? rows.filter((item) => !isComplete(item) && item.status !== 'DONE') : []))
       .catch(() => setScheduleItems([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);

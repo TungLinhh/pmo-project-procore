@@ -6,6 +6,7 @@ import { getDb, withClientTx } from '../../db/index.js';
 import { randomUUID } from 'node:crypto';
 import { callEmbed } from './providers.js';
 import { canAccess } from '../permissions.js';
+import { progressPctSql } from '../progress-presentation.js';
 
 // Every indexed source must be readable through the same module matrix as its
 // REST counterpart. Project membership alone is not enough: SITE, for example,
@@ -72,7 +73,7 @@ const SOURCES = {
   shop_drawing: {
     sql: `SELECT p.tenant_id, sd.project_id, sd.id,
                  sd.drawing_code || ' ' || COALESCE(sd.name_vi,'') || ' trang-thai:' || COALESCE(sd.status::text,'') ||
-                 ' tien-do:' || COALESCE(CAST(CAST(COALESCE(sd.progress_pct,0)*100 AS INTEGER) AS TEXT),'0') || '%' ||
+                 ' tien-do:' || CAST(CAST(${progressPctSql('sd.progress_pct')} AS INTEGER) AS TEXT) || '%' ||
                  ' BQL:' || COALESCE(sd.bql_l1_response,'') || '/' || COALESCE(sd.bql_l2_response,'') || '/' || COALESCE(sd.bql_l3_response,'') ||
                  ' ly-do-tra:' || COALESCE(sd.rejected_reason,'') || ' ' || COALESCE(sd.notes,'') AS text
           FROM shop_drawings sd JOIN projects p ON p.id = sd.project_id AND p.tenant_id = ?
@@ -82,7 +83,7 @@ const SOURCES = {
   material: {
     sql: `SELECT p.tenant_id, m.project_id, m.id,
                  m.material_code || ' ' || COALESCE(m.name_vi,'') ||
-                 ' tien-do:' || COALESCE(CAST(CAST(COALESCE(m.progress_pct,0)*100 AS INTEGER) AS TEXT),'0') || '%' ||
+                 ' tien-do:' || CAST(CAST(${progressPctSql('m.progress_pct')} AS INTEGER) AS TEXT) || '%' ||
                  ' ' || COALESCE(m.notes,'') AS text
           FROM materials m JOIN projects p ON p.id = m.project_id AND p.tenant_id = ?
          WHERE NOT EXISTS (SELECT 1 FROM purchase_orders po
@@ -91,7 +92,7 @@ const SOURCES = {
   schedule_item: {
     sql: `SELECT p.tenant_id, csi.project_id, csi.id,
                  COALESCE(csi.name_vi,'') || ' trang-thai:' || COALESCE(csi.status,'') ||
-                 ' tien-do:' || COALESCE(CAST(CAST(COALESCE(csi.progress_pct,0)*100 AS INTEGER) AS TEXT),'0') || '%' ||
+                 ' tien-do:' || CAST(CAST(${progressPctSql('csi.progress_pct')} AS INTEGER) AS TEXT) || '%' ||
                  ' KH:' || COALESCE(CAST(csi.plan_start_date AS TEXT),'') || '->' || COALESCE(CAST(csi.plan_end_date AS TEXT),'') AS text
           FROM construction_schedule_items csi JOIN projects p ON p.id = csi.project_id AND p.tenant_id = ?
          WHERE NOT EXISTS (SELECT 1 FROM activities a WHERE a.project_id = csi.project_id)`,

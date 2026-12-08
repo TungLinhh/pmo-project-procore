@@ -14,6 +14,10 @@ export function progressFraction(value) {
 
 export const isComplete = (item) => progressFraction(item?.progress_pct) >= 1;
 
+// ONE conversion to a display percent (0..100). Screens must use this instead
+// of `value * 100` or `value <= 1 ? ... : ...` inline heuristics.
+export const progressPercent = (value) => progressFraction(value) * 100;
+
 export const isOverdue = (item) => isComplete(item) === false
   && !!item?.plan_end_date
   && new Date(item.plan_end_date) < new Date();

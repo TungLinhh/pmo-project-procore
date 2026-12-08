@@ -13,6 +13,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { saveFile, fileExists, storage } from '../lib/storage.js';
 import { errorBody } from '../lib/error-body.js';
+import { localDateStr } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -152,7 +153,7 @@ router.post('/projects/:id/daily-reports', async (req, res) => {
   // Accept the single-field spelling the field form sends; the table has the
   // split am/pm columns, so a one-line answer lands in the morning slot.
   const wAm = weather_am ?? weather ?? null;
-  const date = report_date || new Date().toISOString().slice(0, 10);
+  const date = report_date || localDateStr();
   try {
     const existing = await db.prepare(
       'SELECT * FROM daily_reports WHERE project_id = ? AND report_date = ? LIMIT 1',
@@ -925,8 +926,8 @@ router.get('/projects/:id/manpower-loading', async (req, res) => {
 router.get('/manpower/rollup', async (req, res) => {
   const db = getDb();
   const { from, to, group_by = 'day', project_id } = req.query;
-  const start = from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  const end = to || new Date().toISOString().slice(0, 10);
+  const start = from || localDateStr(new Date(Date.now() - 30 * 86400000));
+  const end = to || localDateStr();
   const trunc = group_by === 'month' ? 'month' : group_by === 'week' ? 'week' : 'day';
   if (project_id && !(await checkProjectAccess(req.user, Number(project_id)))) return res.status(404).json({ error: 'Project not found' });
   const rows = await db.prepare(`

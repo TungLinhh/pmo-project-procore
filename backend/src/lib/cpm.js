@@ -7,7 +7,10 @@
 //   - item: { id, duration_days (>=0 number), locked?: boolean }
 //   - link: { predecessor_id, successor_id, link_type: 'FS'|'SS'|'FF', lag_days }
 //   - durations are working-day-agnostic day counts (v1 treats all days working).
-//   - locked items (DONE / progress>=1) are fixed anchors, never moved.
+//   - locked items (DONE / normalized progress complete) are fixed anchors, never moved.
+
+import { dateOnly } from './dates.js';
+import { isCompleteProgress, normalizeProgress } from './progress-presentation.js';
 
 export const LINK_TYPES = ['FS', 'SS', 'FF'];
 
@@ -111,7 +114,7 @@ export function resolveDurationDays(item) {
 // pg returns DATE columns as Date objects, so never assume strings).
 export function dateDiffDays(a, b) {
   if (a == null || b == null) return null;
-  const s = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+  const s = (v) => dateOnly(v);
   const ms = new Date(s(b)) - new Date(s(a));
   return Number.isFinite(ms) ? Math.round(ms / 864e5) : null;
 }
@@ -305,11 +308,11 @@ function shiftDate(dateStr, n) {
 // pending start = max(anchor+es, today) — never schedule pending work in the past.
  export function mapToCalendar(rows, durations, es, anchor, todayStr, gaps = []) {
   const G = normalizeGaps(gaps);
-  const ds = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+  const ds = (v) => dateOnly(v);
   const out = {};
   for (const r of rows) {
-    const started = (r.progress_pct ?? 0) > 0 || r.actual_start_date != null;
-    const locked = (r.progress_pct ?? 0) >= 1 || r.status === 'DONE';
+    const started = (normalizeProgress(r.progress_pct) ?? 0) > 0 || r.actual_start_date != null;
+    const locked = isCompleteProgress(r.progress_pct) || r.status === 'DONE';
     let start;
     if (locked || started) start = addWorkingDays(ds(r.actual_start_date || r.plan_start_date || anchor), 0, G);
     else {

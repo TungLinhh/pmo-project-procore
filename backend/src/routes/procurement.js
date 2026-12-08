@@ -19,6 +19,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
 import { summarizeLeadTime } from '../lib/lead-time.js';
+import { parseDateOnly } from '../lib/dates.js';
 import { toMicros } from '../lib/num.js';
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval,
@@ -27,11 +28,7 @@ import {
 
 const bad = (res, message, code = 'INVALID_PROCUREMENT_DATA') => res.status(422).json({ error: message, code });
 const asNumber = (value) => (value === null || value === undefined || value === '' ? null : Number(value));
-const isIsoDate = (value) => {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const d = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
-};
+const isIsoDate = (value) => parseDateOnly(value) != null;
 const dateKey = (value) => value instanceof Date
   ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
   : value;

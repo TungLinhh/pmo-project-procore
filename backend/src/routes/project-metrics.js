@@ -3,6 +3,7 @@ import {collectDataQuality} from '../lib/data-quality.js';
 import { Router } from 'express';
 import { dashboardMetrics,invalidateDashboardMetrics } from '../lib/metrics/dashboard-cache.js';
 import { businessDate } from '../lib/metrics/calculate.js';
+import { addDaysStr, parseDateOnly } from '../lib/dates.js';
 import { requireAuth } from '../lib/auth.js';
 import { checkProjectAccess } from '../lib/project-access.js';
 import { evaluateProposalAuthority } from '../lib/proposal-approval.js';
@@ -22,8 +23,8 @@ router.use(async(req,res,next)=>{
 });
 export function metricDates(query={}){
  const date=businessDate();
- const since=query.since || new Date(Date.parse(date)-7*86400000).toISOString().slice(0,10);
- if(!/^\d{4}-\d{2}-\d{2}$/.test(since)||!Number.isFinite(Date.parse(since))||new Date(since).toISOString().slice(0,10)!==since||since>date||Date.parse(date)-Date.parse(since)>36600*86400000)throw Object.assign(Error('since must be a valid past date within supported history'),{status:400});
+ const since=query.since || addDaysStr(date,-7);
+ if(!parseDateOnly(since)||since>date||Date.parse(date)-Date.parse(since)>36600*86400000)throw Object.assign(Error('since must be a valid past date within supported history'),{status:400});
  // A current-state store cannot reconstruct a complete historical status across all four pillars.
  if(query.as_of && String(query.as_of).slice(0,10)!==date)throw Object.assign(Error('Historical all-pillar as_of is unavailable; use since for change history'),{status:422});
  return {asOf:new Date().toISOString(),since};

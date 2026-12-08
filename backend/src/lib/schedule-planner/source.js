@@ -1,5 +1,6 @@
 // Operator/read adapter only; no owner pool and no transaction ownership here.
 import {createHash} from 'node:crypto';
+import {normalizeProgress} from '../progress-presentation.js';
 export async function readPlannerSnapshot(client,{projectId,tenantId}){
  const mode=(await client.query("SELECT current_setting('transaction_read_only') AS mode")).rows[0].mode;
  if(mode!=='on')throw new Error('Planner source reads require a read-only transaction');
@@ -23,6 +24,6 @@ export async function readPlannerSnapshot(client,{projectId,tenantId}){
  return {project_id:projectId,tenant_id:tenantId,project_code:project.code,anchor_date:anchor??null,calendar,source_fingerprint,
   items:items.map(i=>({id:i.id,duration_days:i.plan_duration_days,department_id:mappings.get(i.id)?.department_id??null,not_before_date:i.plan_start_date,actual_start_date:i.actual_start_date,actual_end_date:i.actual_end_date,status:i.status,zone_id:i.zone_id,trade:mappings.get(i.id)?.trade??null,unit:mappings.get(i.id)?.unit??null,quantity:mappings.get(i.id)?.quantity??null})),links,
   norms:norms.map(n=>({...n,status:resources.some(r=>r.norm_id===n.id&&r.approved_by)?'APPROVED':'UNAVAILABLE',source_id:`manual-norm:${n.id}`,approval_reason:resources.some(r=>r.norm_id===n.id&&r.approved_by)?null:'approved norm certification not recorded'})),packages:(evidence.packages||[]).filter(p=>p.activity_ids?.every(id=>items.some(i=>i.id===id))),
-  recovery_resources:resources.map(r=>{const i=items.find(i=>i.id===r.activity_id),m=mappings.get(r.activity_id),extra=evidence.resources?.find(x=>x.activity_id===r.activity_id)||{};return {...r,...extra,trade:m?.trade,unit:m?.unit,remaining_quantity:m?.quantity!=null&&i?.progress_pct!=null?m.quantity*(1-i.progress_pct):null,source_id:`resource:${r.id}`,mobilization_working_days:r.remobilization_days,elapsed_working_days:extra.elapsed_working_days??0};}),
+  recovery_resources:resources.map(r=>{const i=items.find(i=>i.id===r.activity_id),m=mappings.get(r.activity_id),extra=evidence.resources?.find(x=>x.activity_id===r.activity_id)||{},p=normalizeProgress(i?.progress_pct);return {...r,...extra,trade:m?.trade,unit:m?.unit,remaining_quantity:m?.quantity!=null&&p!=null?m.quantity*(1-p):null,source_id:`resource:${r.id}`,mobilization_working_days:r.remobilization_days,elapsed_working_days:extra.elapsed_working_days??0};}),
   source_quality:{schedule_items:items.length,missing_durations:items.filter(i=>!Number.isInteger(i.plan_duration_days)||i.plan_duration_days<0).length,department_mappings:inputs.filter(i=>i.department_id!=null).length,norm_rows:norms.length,calendar_policy_present:!!policy,calendar_reason:calendar?null:'approved calendar certification not recorded',duration_semantics:'Legacy plan_duration_days interpreted as working-day counts; duration records are not independently certified',package_reason:'No approved scope-phasing package definition loaded'}};
 }

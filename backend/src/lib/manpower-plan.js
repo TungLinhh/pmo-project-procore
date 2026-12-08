@@ -3,12 +3,13 @@ import { reconcilePlan, reconcileActuals, reconciliationReport } from './manpowe
 // week_start luôn chuẩn hóa về thứ Hai (giống date_trunc('week')) để plan
 // khớp đúng bucket actual từ daily_manpower.
 import { getDb } from '../db/index.js';
+import { addDaysStr } from './dates.js';
 export function toMonday(dateStr) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return null;
   const d = new Date(String(dateStr) + 'T00:00:00Z');
   if (Number.isNaN(d.getTime())) return null;
   const dow = (d.getUTCDay() + 6) % 7; // Mon=0..Sun=6
-  return new Date(d.getTime() - dow * 86400000).toISOString().slice(0, 10);
+  return addDaysStr(String(dateStr), -dow);
 }
 
 export function validatePlanRow(r) {

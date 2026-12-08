@@ -9,6 +9,7 @@ import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
 import { retiredRoute, projectPath } from '../lib/retired.js';
+import { dateOnly, localDateStr } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -63,7 +64,7 @@ router.patch('/:id', requireRole('admin', 'ceo', 'pm', 'pmo'), async (req, res) 
     if (!dept) return res.status(404).json({ error: 'Department not found' });
   }
   // Validate start <= end on the merged row.
-  const norm = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v);
+  const norm = (v) => dateOnly(v);
   const nextStart = ('start_date' in body ? body.start_date : norm(old.start_date)) || null;
   const nextEnd = ('end_date' in body ? body.end_date : norm(old.end_date)) || null;
   if (nextStart && nextEnd && nextStart > nextEnd) {
@@ -437,7 +438,7 @@ router.post('/:id/schedule-baselines', requireRole('admin', 'ceo', 'pm', 'pmo'),
       action: 'CREATE', resourceType: 'schedule_baseline',
       context: { project_id: Number(req.params.id) },
       before: null,
-      after: { effective_date: effectiveDate || new Date().toISOString().slice(0, 10) },
+      after: { effective_date: effectiveDate || localDateStr() },
       note: `Tạo official schedule baseline cho project ${req.params.id}`,
     }, async (client) => createBaselineVersion(client, {
       projectId: Number(req.params.id),

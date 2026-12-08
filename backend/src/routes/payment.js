@@ -14,6 +14,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { checkTransition, checkLifecycle } from '../lib/transitions.js';
 import { requireFeature } from '../lib/entitlements.js';
 import { errorBody } from '../lib/error-body.js';
+import { dateOnly } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -458,7 +459,7 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
     ? (req.body.retention_due_date || null)
     : (pr.retention_due_date || null);
   const retentionDueDate = retentionDueDateInput instanceof Date
-    ? retentionDueDateInput.toISOString().slice(0, 10)
+    ? dateOnly(retentionDueDateInput)
     : (typeof retentionDueDateInput === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(retentionDueDateInput)
       ? retentionDueDateInput.slice(0, 10)
       : retentionDueDateInput);

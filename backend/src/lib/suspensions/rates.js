@@ -1,5 +1,7 @@
 import {isoDate} from '../schedule-planner/calendar.js';
-export const dateShift=(date,days)=>{isoDate(date);return new Date(Date.parse(date+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);};
+import {addDaysStr} from '../dates.js';
+import {normalizeProgress} from '../progress-presentation.js';
+export const dateShift=(date,days)=>{isoDate(date);return addDaysStr(date,days);};
 export function referenceRates({items,inputs,observations,calendar,holidays=[],endDate}){
  const startDate=dateShift(endDate,-28),signed=calendar?.owner_id&&calendar.calendar_source&&calendar.working_weekdays?.length;
  const weekdayCount=signed?new Set(calendar.working_weekdays).size:null;let working=0;
@@ -8,9 +10,11 @@ export function referenceRates({items,inputs,observations,calendar,holidays=[],e
  const leaves=items.filter(i=>byInput.get(i.id)?.is_leaf!==false);
  function scope(rows,type,id){const missing=[];if(!signed||!working)missing.push('signed working calendar');
   if(!rows.length||rows.some(r=>{const i=byInput.get(r.id);return !i||i.weight_status!=='APPROVED'||!i.weight_signed_by||!(i.weight>0);}))missing.push('approved leaf weights');
-  const values=rows.map(r=>{const points=[startDate,endDate].map(date=>observations.filter(o=>o.work_item_id===r.work_item_id&&o.report_date===date&&o.status==='APPROVED'));return points.map(p=>p.length&&new Set(p.map(o=>Number(o.progress_pct))).size===1&&p.every(o=>o.progress_pct!=null&&o.progress_pct>=0&&o.progress_pct<=1)?Number(p[0].progress_pct):null);});
+  const values=rows.map(r=>{const points=[startDate,endDate].map(date=>observations.filter(o=>o.work_item_id===r.work_item_id&&o.report_date===date&&o.status==='APPROVED'));return points.map(p=>{const ns=p.map(o=>normalizeProgress(o.progress_pct));return p.length&&new Set(ns).size===1&&ns[0]!=null?ns[0]:null;});});
   if(values.some(v=>v.some(x=>x==null)))missing.push('approved progress observations at both endpoints');
   const weight=rows.reduce((n,r)=>n+Number(byInput.get(r.id)?.weight||0),0);
+  // Delta là hiệu hai phân số (không phải một giá trị progress) nên không đi qua
+  // toProgressPct: nó là chênh lệch, và 1.2 phải là 120pp chứ không bị kẹp về 100.
   const delta=missing.length?null:rows.reduce((n,r,i)=>n+byInput.get(r.id).weight*(values[i][1]-values[i][0]),0)/weight*100;
   const daily=delta==null?null:delta/working;
   return {scope:{type,id},status:daily==null?'UNAVAILABLE':'AVAILABLE',per_working_day:daily,per_week:daily==null?null:daily*weekdayCount,unit:'earned-progress pp',start_date:startDate,end_date:endDate,working_days:signed?working:null,provenance:'DERIVED',formula_version:'suspension-reference-1',missing_inputs:missing,source_activity_ids:rows.map(r=>r.id),source_observation_ids:observations.filter(o=>rows.some(r=>r.work_item_id===o.work_item_id)&&[startDate,endDate].includes(o.report_date)).map(o=>o.id)};

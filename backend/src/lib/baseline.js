@@ -1,9 +1,10 @@
 import { archiveBaseline,immutableBaselineItems } from './baseline-history.js';
 import { createHash } from 'node:crypto';
+import { localDateStr } from './dates.js';
 
 const dateValue = (value) => {
   if (value == null) return null;
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (value instanceof Date) return localDateStr(value);
   return String(value).slice(0, 10);
 };
 

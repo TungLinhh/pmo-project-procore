@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { localDateStr } from './dates.js';
 
 const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === 'object'
   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
@@ -11,7 +12,7 @@ export async function proposalFingerprint(db, projectId, tenantId) {
   const schedule = await rows(db, 'SELECT to_jsonb(s) AS data FROM construction_schedule_items s WHERE project_id=$1 ORDER BY id', [projectId]);
   const links = await rows(db, 'SELECT to_jsonb(l) AS data FROM schedule_links l WHERE project_id=$1 ORDER BY id', [projectId]);
   const holidays = await rows(db, 'SELECT to_jsonb(h) AS data FROM site_holidays h WHERE tenant_id IS NULL OR tenant_id=$1 ORDER BY id', [tenantId]);
-  return createHash('sha256').update(JSON.stringify(stable({ project, schedule, links, holidays, anchor: new Date().toISOString().slice(0,10) }))).digest('hex');
+  return createHash('sha256').update(JSON.stringify(stable({ project, schedule, links, holidays, anchor: localDateStr() }))).digest('hex');
 }
 
 export async function requireFreshProposal(db, scenario, tenantId) {

@@ -10,6 +10,7 @@ import { recordFailure, trackDuplicate } from './failures.js';
 import { readSheet, readWorkbook, toText, toInt, toFloat, toDate } from '../../lib/excel.js';
 import { findOrCreateZone } from './index.js';
 import { norm } from '../../lib/classify.js';
+import { normalizeProgress, isCompleteProgress } from '../../lib/progress-presentation.js';
 
 function resolveZone(zoneCode) {
   if (!zoneCode) return { code: 'GEN-TD', name: 'Construction Schedule - General' };
@@ -32,8 +33,8 @@ function parseLevel(stt) {
 // (The old loose regex mapped stray 'x'/'1'/'y' marks to DONE, producing
 //  160 bogus DONE rows on BTE. Raw text now lives in source_status.)
 export function deriveStatus(progress, actualEnd) {
-  if ((progress != null && progress >= 1) || actualEnd != null) return 'DONE';
-  if (progress != null && progress > 0) return 'IN_PROGRESS';
+  if (isCompleteProgress(progress) || actualEnd != null) return 'DONE';
+  if ((normalizeProgress(progress) ?? 0) > 0) return 'IN_PROGRESS';
   return 'PENDING';
 }
 
@@ -42,10 +43,13 @@ function parseRow(row, map, rowIndex) {
   const name = toText(row[map.nameCol]);
   if (!name) return null;
   const progress = map.progressCol != null ? toFloat(row[map.progressCol]) : null;
+  // Store the canonical fraction (0..1). A sheet percent (85) becomes 0.85 so
+  // every reader sees one scale; readers still normalize legacy rows.
+  const progressPct = normalizeProgress(progress);
   // Raw source text kept for reference only — NEVER used for display logic.
   const sourceStatus = toText(row[map.statusCol]) || null;
   const actualEnd = map.actualEnd != null ? toDate(row[map.actualEnd]) : null;
-  const status = deriveStatus(progress, actualEnd);
+  const status = deriveStatus(progressPct, actualEnd);
   // zone-title rows ('BOH', no STT, no progress/status) are labels, not tasks
   if (!stt && /^[A-Z0-9][A-Z0-9 &+.-]{1,11}$/.test(name) && progress == null && sourceStatus == null) return null;
   const { roman, arabic, sublevel } = parseLevel(stt);
@@ -55,7 +59,7 @@ function parseRow(row, map, rowIndex) {
     // dedup stably on re-ingest of the same file version
     ordinal: toInt(stt) ?? rowIndex ?? null,
     name_vi: name, name_en: null,
-    progress_pct: progress,
+    progress_pct: progressPct,
     status,
     source_status: sourceStatus,
     plan_start_date: map.planStart != null ? toDate(row[map.planStart]) : null,

@@ -10,6 +10,7 @@
 // TRƯỚC khi bọc nháy, để dữ liệu gốc vẫn đọc lại được (chỉ thêm một ký tự).
 
 const FORMULA_START = /^[=+\-@\t\r]/;
+import { localDateStr } from './dates.js';
 
 /**
  * @param {unknown} v giá trị ô (Date → YYYY-MM-DD, object → JSON, null → '')
@@ -19,7 +20,7 @@ const FORMULA_START = /^[=+\-@\t\r]/;
 export function csvCell(v, { alwaysQuote = false } = {}) {
   if (v == null) return '';
   const s = v instanceof Date
-    ? v.toISOString().slice(0, 10)
+    ? localDateStr(v)
     : typeof v === 'object'
       ? JSON.stringify(v)
       : String(v);

@@ -1,18 +1,12 @@
 // One overdue collector for the Attention screen and the daily digest. Every
 // row has a destination, so an alert always leads to an action.
 import { getDb } from '../db/index.js';
+import { dateOnly } from './dates.js';
+import { progressFractionSql } from './progress-presentation.js';
 
 const rank = (daysLate, highAfter, mediumAfter = 3) =>
   daysLate >= highAfter ? 'HIGH' : daysLate >= mediumAfter ? 'MED' : 'LOW';
 const daysLate = (value) => Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 86400000));
-const dateOnly = (value) => {
-  if (value == null) return null;
-  if (value instanceof Date) {
-    const pad = (part) => String(part).padStart(2, '0');
-    return `${value.getUTCFullYear()}-${pad(value.getUTCMonth() + 1)}-${pad(value.getUTCDate())}`;
-  }
-  return String(value).slice(0, 10);
-};
 
 const GROUPS = {
   schedule: {
@@ -20,7 +14,7 @@ const GROUPS = {
     from: 'construction_schedule_items s', due: 's.plan_end_date',
     // T12: date-only + chuẩn hoá scale như progress-presentation.isOverdueSchedule
     // (SQL mirror: chuỗi YYYY-MM-DD so sánh tương đương; >1 nghĩa là 0..100).
-    where: "s.project_id = ? AND s.plan_end_date < CURRENT_DATE AND CASE WHEN s.progress_pct > 1 THEN s.progress_pct/100 ELSE COALESCE(s.progress_pct, 0) END < 1 AND COALESCE(s.status, '') != 'DONE'",
+    where: `s.project_id = ? AND s.plan_end_date < CURRENT_DATE AND ${progressFractionSql('s.progress_pct')} < 1 AND COALESCE(s.status, '') != 'DONE'`,
     search: "CAST(s.id AS TEXT) || ' ' || COALESCE(s.name_vi, '') || ' ' || COALESCE(s.name_en, '')",
     select: 's.id, s.id::text AS code, COALESCE(s.name_vi, s.name_en, s.id::text) AS label, s.plan_end_date AS due_date',
     order: 's.plan_end_date, s.id',

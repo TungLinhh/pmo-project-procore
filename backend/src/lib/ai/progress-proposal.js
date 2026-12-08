@@ -1,13 +1,11 @@
 import crypto from 'node:crypto';
 import { getDb } from '../../db/index.js';
+import { dateOnly } from '../dates.js';
+import { normalizeProgress } from '../progress-presentation.js';
 
 export const PROGRESS_PROPOSAL_KIND = 'progress_update';
 const MAX_TEXT = 4000;
-const dateText = (value) => {
-  if (value == null) return null;
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  return String(value).slice(0, 10);
-};
+const dateText = (value) => dateOnly(value);
 const numberOrNull = (value) => (value === '' || value == null || !Number.isFinite(Number(value)) ? null : Number(value));
 const percentToFraction = (value) => {
   const n = Number(value);
@@ -122,7 +120,7 @@ export async function buildProgressProposal({ tenantId, projectId, user, body, i
   if (!workItem) missing.push(candidates.length > 1 ? 'work_item_id' : 'work_item');
   if (!Number.isFinite(progressPercent)) missing.push('progress_pct');
   if (!input.text) missing.push('text');
-  const currentFraction = workItem ? numberOrNull(workItem.progress_pct) : null;
+  const currentFraction = workItem ? normalizeProgress(workItem.progress_pct) : null;
   const proposedFraction = Number.isFinite(progressPercent) ? percentToFraction(progressPercent) : null;
   const lifecycle = missing.length ? 'needs_input' : 'proposed';
   const key = idempotencyKey || input.idempotencyKey || hash([

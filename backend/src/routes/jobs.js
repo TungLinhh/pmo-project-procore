@@ -18,6 +18,7 @@ import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
 import { errorBody } from '../lib/error-body.js';
 import { readPage } from '../lib/pagination.js';
+import { localDateStr } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -232,7 +233,7 @@ router.get('/attention', async (req, res) => {
 router.post('/overdue-digest', requireRole('admin', 'ceo'), async (req, res) => {
   const { runOverdueDigest } = await import('../lib/attention-digest.js');
   const date = typeof req.body?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.date)
-    ? req.body.date : new Date().toISOString().slice(0, 10);
+    ? req.body.date : localDateStr();
   res.json(await runOverdueDigest({
     tenantId: req.user.tenant_id,
     date,

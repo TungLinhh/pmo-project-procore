@@ -12,6 +12,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { need } from '../lib/optional-dep.js';
 import { errorBody } from '../lib/error-body.js';
 import { csvCell } from '../lib/csv.js';
+import { localDateStr } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -107,7 +108,7 @@ router.get('/project-report.xlsx', reportLimiter, async (req, res) => {
     }, null);
     const safe = String(built.code || pid).replace(/[^A-Za-z0-9-_]/g, '_');
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="bao-cao-${safe}-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+    res.setHeader('Content-Disposition', `attachment; filename="bao-cao-${safe}-${localDateStr()}.xlsx"`);
     res.send(buf);
   } catch (e) {
     res.status(e.status || 500).json(errorBody(e));

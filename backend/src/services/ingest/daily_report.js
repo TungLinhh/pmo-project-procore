@@ -4,6 +4,7 @@
 import { getDb, withClientTx } from '../../db/index.js';
 import { fieldFromDbError } from './failures.js';
 import { readSheet, readWorkbook, toDate, toInt, toFloat, toText } from '../../lib/excel.js';
+import { toProgressPct } from '../../lib/progress-presentation.js';
 
 function parseSheetDate(sheetName) {
   const m = sheetName.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
@@ -201,7 +202,7 @@ export async function commit(parsed, projectId) {
       }
       for (const [mIdx, m] of sheet.materials.entries()) {
         try {
-          const notes = [`STT ${m.ordinal ?? '?'}`, [m.start_date, m.finish_date].filter(Boolean).join('→') || null, m.lost_days != null ? `chậm ${m.lost_days} ngày` : null, m.progress_pct != null ? `${m.progress_pct * 100}%` : null].filter(Boolean).join(' · ') || null;
+          const notes = [`STT ${m.ordinal ?? '?'}`, [m.start_date, m.finish_date].filter(Boolean).join('→') || null, m.lost_days != null ? `chậm ${m.lost_days} ngày` : null, m.progress_pct != null ? `${toProgressPct(m.progress_pct)}%` : null].filter(Boolean).join(' · ') || null;
           await db.savepoint(() => db.prepare(`
             INSERT INTO daily_materials (daily_report_id, name_vi, notes)
             VALUES (?, ?, ?)

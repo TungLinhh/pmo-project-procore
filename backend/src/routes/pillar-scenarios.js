@@ -13,6 +13,8 @@ import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { proposalFingerprint, requireFreshProposal } from '../lib/schedule-proposal.js';
 import { SIM_TYPES, simulate, collectSimBaseline } from '../lib/pillar-sim.js';
+import { isCompleteProgress } from '../lib/progress-presentation.js';
+import { dateOnly, localDateStr } from '../lib/dates.js';
 import { errorBody } from '../lib/error-body.js';
 import {
   createBaselineVersion, ensureCurrentBaseline, getCurrentBaseline, lockProject,
@@ -136,14 +138,14 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
 
       const changes = [];
       let skipped = 0;
-      const dateText = (value) => value == null ? null : (value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10));
+      const dateText = (value) => value == null ? null : dateOnly(value);
       const cpmPlan = ['CTL-02', 'CTL-05'].includes(scenario.type) ? previewResult.after?.cpm : null;
       if (cpmPlan?.calendar_updates) {
         // CTL-02 uses the CPM calendar plan captured at simulation time. This
         // preserves dependencies and per-item duration floors; a uniform date
         // shift would make the result depend on row order.
         for (const row of currentRows) {
-          const done = Number(row.progress_pct) >= 1 || String(row.status || '').toUpperCase() === 'DONE';
+          const done = isCompleteProgress(row.progress_pct) || String(row.status || '').toUpperCase() === 'DONE';
           if (done) continue;
           const update = cpmPlan.calendar_updates[String(row.id)];
           if (!update || !row.plan_end_date) { skipped += 1; continue; }
@@ -177,7 +179,7 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
         }
         const prioritySet = priorityIds.length ? new Set(priorityIds) : null;
         for (const row of currentRows) {
-          const done = Number(row.progress_pct) >= 1 || String(row.status || '').toUpperCase() === 'DONE';
+          const done = isCompleteProgress(row.progress_pct) || String(row.status || '').toUpperCase() === 'DONE';
           if (done || (prioritySet && !prioritySet.has(Number(row.id)))) continue;
           if (!row.plan_end_date) { skipped += 1; continue; }
           changes.push({
@@ -207,7 +209,7 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
       const created = await createBaselineVersion(client, {
         projectId: scenario.project_id,
         userId: req.user.id,
-        effectiveDate: new Date().toISOString().slice(0, 10),
+        effectiveDate: localDateStr(),
         notes: `Official baseline from ${scenario.type}: ${scenario.name}`,
         sourceScenarioId: scenario.id,
       });
@@ -358,7 +360,7 @@ router.post('/projects/:id/pillar-scenarios/simulate', ...CAN_SIMULATE, async (r
       const r = await client.query(
         `INSERT INTO pillar_scenarios (project_id, type, name, params, result, status, created_by, baseline_fingerprint)
          VALUES ($1, $2, $3, $4, $5, 'DRAFT', $6, $7) RETURNING *`,
-        [Number(req.params.id), type, name || `${type}-${new Date().toISOString().slice(0, 10)}`,
+        [Number(req.params.id), type, name || `${type}-${localDateStr()}`,
           JSON.stringify(params || {}), JSON.stringify(result), req.user.id, baseline.schedule_fingerprint]
       );
       return r.rows[0];

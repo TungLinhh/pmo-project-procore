@@ -9,6 +9,17 @@ import { ensureWorkItem, linkResourceToWorkItem, listWorkItemLinks } from '../li
 import { listProductivity, normalizeProductivityInput, upsertProductivity } from '../lib/work-item-productivity.js';
 import { applyTenantGuc, resetTenantGuc } from '../lib/tenant.js';
 import { errorBody } from '../lib/error-body.js';
+import { normalizeProgress } from '../lib/progress-presentation.js';
+
+// The stored column is a 0..1 fraction. Accept the legacy 0..100 spelling at
+// the boundary but write the canonical value, so new rows cannot re-create the
+// two-scale bug; reject anything that is not a progress value at all.
+const progressInput = (value) => {
+  if (value == null || value === '') return null;
+  const normalized = normalizeProgress(value);
+  if (normalized == null) throw Object.assign(new Error('progress_pct must be a number 0..100'), { status: 400 });
+  return normalized;
+};
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -110,7 +121,7 @@ router.post('/projects/:id/work-items', requireRole('admin', 'pm', 'pmo', 'techn
       plannedStartDate: body.planned_start_date || null,
       plannedEndDate: body.planned_end_date || null,
       planDurationDays: body.plan_duration_days == null ? null : Number(body.plan_duration_days),
-      progressPct: body.progress_pct == null ? null : Number(body.progress_pct),
+      progressPct: progressInput(body.progress_pct),
     }));
     res.status(201).json(row);
   } catch (error) {
@@ -162,7 +173,7 @@ router.patch('/work-items/:id', requireRole('admin', 'pm', 'pmo', 'technical'), 
       note: `Cập nhật hạng mục ${before.code}`,
     }, async (client) => {
       const sets = fields.map((field, index) => `${field} = $${index + 1}`).join(', ');
-      const values = fields.map((field) => req.body[field]);
+      const values = fields.map((field) => field === 'progress_pct' ? progressInput(req.body[field]) : req.body[field]);
       values.push(req.params.id);
       const result = await client.query(`UPDATE work_items SET ${sets}, updated_at = now() WHERE id = $${fields.length + 1} RETURNING *`, values);
       return result.rows[0];

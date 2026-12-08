@@ -4,6 +4,7 @@ import { getDb } from '../db/index.js';
 import { collectAttention } from './attention.js';
 import { notify } from '../services/notify.js';
 import { runWithTenant } from './tenant.js';
+import { localDateStr } from './dates.js';
 
 // Trạng thái theo tenant. Trước đây `_lastRun` là biến cấp module: tenant 2 chạy
 // digest xong thì admin tenant 1 đọc status lại thấy `tenant_id: 2` và danh sách
@@ -31,7 +32,7 @@ export async function runOverdueDigest(options = {}) {
   return runWithTenant(tenantId, () => digest(tenantId, options));
 }
 
-async function digest(tenantId, { date = new Date().toISOString().slice(0, 10), force = false } = {}) {
+async function digest(tenantId, { date = localDateStr(), force = false } = {}) {
   const db = getDb();
   const [projects, users, memberships] = await Promise.all([
     db.prepare(`SELECT id, code, name_vi, pm_user_id FROM projects WHERE tenant_id = ? AND status = 'ACTIVE' ORDER BY id`).allAsync(tenantId),

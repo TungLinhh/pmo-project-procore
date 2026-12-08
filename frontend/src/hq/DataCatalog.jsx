@@ -9,6 +9,7 @@ import TablePagination from '../components/TablePagination.jsx';
 import { ICON } from '../icons.jsx';
 import { formatApiCurrency, formatApiDate, formatApiDuration, formatApiNumber, isLegacyDateText } from '../utils/datetime.js';
 import { t, useLang } from '../i18n/index.js';
+import { progressPercent } from '../utils/progress.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { DATASETS, DATASET_BY_ID } from './data-catalog-definitions.js';
 import './data-catalog.css';
@@ -35,7 +36,7 @@ function displayValue(row, column) {
   if (format === 'number') return formatApiNumber(value);
   if (format === 'days') return formatApiDuration(value, 'days');
   if (format === 'currency') return formatApiCurrency(value);
-  if (format === 'progress') return `${formatApiNumber(Number(value) <= 1 ? Number(value) * 100 : value, { maximumFractionDigits: 1 })}%`;
+  if (format === 'progress') return `${formatApiNumber(progressPercent(value), { maximumFractionDigits: 1 })}%`;
   if (format === 'bytes') return `${formatApiNumber(Number(value) / 1048576, { maximumFractionDigits: 1 })} MB`;
   if (format === 'recordType') return enumText(value, 'data.type');
   if (format === 'gaps') {

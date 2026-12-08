@@ -10,6 +10,7 @@ import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { validateNewLink, LINK_TYPES } from '../lib/cpm.js';
 import { lockProject } from '../lib/baseline.js';
+import { isCompleteProgress } from '../lib/progress-presentation.js';
 import { errorBody } from '../lib/error-body.js';
 
 // Lỗi mang HTTP status + payload phụ (chu trình tìm được). Tương tự
@@ -138,7 +139,7 @@ router.delete('/schedule-links/:id', requireRole('admin', 'ceo', 'pm', 'pmo'), a
 // propose FS lag-0 chains. Preview by default; {confirm:true} writes.
 // DONE/locked items are SKIPPED as chain middles (they're anchors, not flow)
 // but remain valid endpoints when dates prove adjacency — kept simple: skip
-// items with progress_pct >= 1 entirely, report them as skipped.
+// items whose normalized progress is complete entirely, report them as skipped.
 router.post('/projects/:id/schedule-links/auto-chain', requireRole('admin', 'ceo', 'pm', 'pmo'), async (req, res) => {
   const db = getDb();
   const { confirm = false } = req.body || {};
@@ -156,8 +157,8 @@ router.post('/projects/:id/schedule-links/auto-chain', requireRole('admin', 'ceo
   const proposed = [];
   const skipped = [];
   for (const [, arr] of byZone) {
-    const flow = arr.filter((it) => (it.progress_pct ?? 0) < 1 && it.status !== 'DONE');
-    skipped.push(...arr.filter((it) => !flow.includes(it)).map((it) => ({ id: it.id, name: it.name_vi, reason: 'locked (DONE/progress=1)' })));
+    const flow = arr.filter((it) => !isCompleteProgress(it.progress_pct) && it.status !== 'DONE');
+    skipped.push(...arr.filter((it) => !flow.includes(it)).map((it) => ({ id: it.id, name: it.name_vi, reason: 'locked (DONE/complete progress)' })));
     for (let k = 0; k + 1 < flow.length; k++) {
       const a = flow[k], b = flow[k + 1];
       if (existing.has(`${a.id}→${b.id}`)) continue;

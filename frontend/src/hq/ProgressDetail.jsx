@@ -3,7 +3,7 @@ import { usePermission } from '../hooks/usePermission.js';
 // UI-005: Progress Detail (mục 7)
 import { useEffect, useState } from 'react';
 import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
-import { progressFraction, isComplete } from '../utils/progress.js';
+import { progressFraction, progressPercent, isComplete } from '../utils/progress.js';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { authorizedFetch, projects, construction, exportApi, defaultProjectId, request } from '../api/index.js';
 import { getToken } from '../api/index.js';
@@ -233,8 +233,8 @@ export default function ProgressDetail() {
                     <td style={{ color: 'var(--c-text-2)', fontSize: 11 }}>{item.source_sheet || '—'}</td>
                     <td className="num">
                       <div className="cell-bar" style={{ display: 'inline-flex', minWidth: 100 }}>
-                        <div className="bar"><div className="fill" style={{ width: `${progressFraction(item.progress_pct) * 100}%` }} /></div>
-                        <span style={{ minWidth: 30 }}>{Math.round(progressFraction(item.progress_pct) * 100)}%</span>
+                        <div className="bar"><div className="fill" style={{ width: `${progressPercent(item.progress_pct)}%` }} /></div>
+                        <span style={{ minWidth: 30 }}>{Math.round(progressPercent(item.progress_pct))}%</span>
                       </div>
                     </td>
                     <td style={{ fontSize: 12 }}>{(item.plan_end_date || '').slice(0, 10) || '—'}</td>
@@ -255,7 +255,7 @@ export default function ProgressDetail() {
             Zone {drill.zone_code || '—'} · Level {[drill.level_roman, drill.level_arabic, drill.sublevel].filter(Boolean).join('.') || '—'} · Sheet {drill.source_sheet || '—'}
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 16px', fontSize: 13, marginBottom: 12 }}>
-            <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_progress')}</span><strong>{drill.progress_pct != null ? `${Math.round(drill.progress_pct * 100)}%` : '—'}</strong>
+            <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_progress')}</span><strong>{drill.progress_pct != null ? `${Math.round(progressPercent(drill.progress_pct))}%` : '—'}</strong>
             <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_status')}</span><strong>{drill.status || '—'}</strong>
             <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_plan_start')}</span><span>{(drill.plan_start_date || '').slice(0, 10) || '—'}</span>
             <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_actual_start')}</span><span>{(drill.actual_start_date || '').slice(0, 10) || '—'}</span>
@@ -279,7 +279,7 @@ export default function ProgressDetail() {
             <button className="btn btn-secondary" onClick={() => { setDrill(null); nav(`/hq/issues?project=${selectedProject}`); }}>{t('pd.sec_issues')}</button>
             {canCreateIssue && <button className="btn btn-secondary" onClick={() => setIssueDraft({
               title: drill.name_vi || `Task #${drill.id} zone ${drill.zone_code || ''}`,
-              body: `Zone ${drill.zone_code || '—'} · Sheet ${drill.source_sheet || '—'} · Tiến độ ${drill.progress_pct != null ? Math.round(drill.progress_pct * 100) + '%' : '—'} · KH kết thúc ${((drill.plan_end_date || '').slice(0, 10)) || '—'}`,
+              body: `Zone ${drill.zone_code || '—'} · Sheet ${drill.source_sheet || '—'} · Tiến độ ${drill.progress_pct != null ? Math.round(progressPercent(drill.progress_pct)) + '%' : '—'} · KH kết thúc ${((drill.plan_end_date || '').slice(0, 10)) || '—'}`,
               severity: 'MEDIUM',
             })}>{t('pd.btn_create_issue')}</button>}
             <button className="btn" onClick={() => setDrill(null)}>{t('pd.btn_close')}</button>

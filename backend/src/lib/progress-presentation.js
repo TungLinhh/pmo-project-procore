@@ -15,6 +15,21 @@ export function isCompleteProgress(value) {
   return p != null && p >= 1;
 }
 
+// The ONE conversion from a stored progress value to a display percent
+// (0..100). `normalizeProgress` owns the scale rule (fraction is canonical,
+// >1 is a legacy percent), so callers must not multiply/divide on their own.
+export function toProgressPct(value) {
+  const p = normalizeProgress(value);
+  return p == null ? null : p * 100;
+}
+
+// SQL mirror of the same rule for aggregate queries (COUNT/FILTER cannot call
+// JS). Use `progressFractionSql` when comparing to 1 (complete) and
+// `progressPctSql` when the text output is a percent. One definition, so the
+// SQL and JS views cannot drift.
+export const progressFractionSql = (col) => `(CASE WHEN COALESCE(${col}, 0) > 1 THEN COALESCE(${col}, 0) / 100 ELSE COALESCE(${col}, 0) END)`;
+export const progressPctSql = (col) => `(${progressFractionSql(col)} * 100)`;
+
 export function toDateOnlyT12(value) {
   if (value == null || value === '') return null;
   if (value instanceof Date) {
