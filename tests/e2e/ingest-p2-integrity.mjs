@@ -134,6 +134,19 @@ try {
   ok(parentRow && childRows.length === 2 && childRows.every((c) => Number(c.parent_id) === Number(parentRow.id)),
     `daily_work_items.parent_id của 2 dòng con trỏ cha (got ${childRows.map((c) => c.parent_id).join(',')})`);
 
+  // Báo cáo CLOSED (đã huỷ) không được chặn việc nạp lại cùng ngày: unique
+  // index một phần 9999bv + upsert có conflictWhere. Trước đây upsert khớp bản
+  // CLOSED, ghi đè nó và nhét dòng mới vào một báo cáo đã huỷ.
+  const dailyDate = parsedDaily.sheets[0].report_date;
+  await pool.query("UPDATE daily_reports SET status = 'CLOSED' WHERE project_id = $1 AND report_date = $2", [pid, dailyDate]);
+  const dailyRep2 = await commitDaily(parsedDaily, pid);
+  const reportsAfter = (await pool.query(
+    'SELECT id, status FROM daily_reports WHERE project_id = $1 AND report_date = $2 ORDER BY id', [pid, dailyDate],
+  )).rows;
+  ok(dailyRep2.total.errors === 0 && reportsAfter.length === 2
+    && reportsAfter.some((r) => r.status === 'CLOSED') && reportsAfter.some((r) => r.status !== 'CLOSED'),
+    `nạp lại sau CLOSED tạo báo cáo sống mới (rows=${JSON.stringify(reportsAfter.map((r) => r.status))}, errors=${dailyRep2.total.errors})`);
+
   // ------------------------------------------------------------------
   // 3.3: một dòng hỏng trong transaction không được giết dòng tốt.
   // ------------------------------------------------------------------

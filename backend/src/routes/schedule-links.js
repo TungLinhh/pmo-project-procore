@@ -175,13 +175,27 @@ router.post('/projects/:id/schedule-links/auto-chain', requireRole('admin', 'ceo
     after: { created: proposed.length, skipped: skipped.length },
     note: `Auto-chain: ${proposed.length} links, ${skipped.length} skipped`,
   }, async (client) => {
+    // `proposed` được tính trên ảnh chụp trước transaction. Khoá dự án rồi
+    // **kiểm lại từng cạnh** trên đồ thị sẽ commit: một cạnh ngược được tạo
+    // đồng thời sẽ biến chuỗi này thành chu trình, và chu trình thì `computeCpm`
+    // ném cho mọi preview/apply sau đó. Trước đây ghi thẳng, đo được 3/3 chu trình.
+    await lockProject(client, Number(req.params.id));
+    const graph = await loadGraph(req.params.id, client);
+    const existingNow = new Set(graph.links.map((l) => `${l.predecessor_id}→${l.successor_id}`));
     for (const p of proposed) {
-      await client.query(
+      if (existingNow.has(`${p.predecessor_id}→${p.successor_id}`)) continue;
+      const v = validateNewLink(graph.items, graph.links, p.predecessor_id, p.successor_id, 'FS', 0);
+      if (!v.ok) throw httpError(422, `auto-chain không ghi được: ${v.error}`, { cycle: v.cycle || undefined });
+      const ins = await client.query(
         `INSERT INTO schedule_links (project_id, predecessor_id, successor_id, link_type, lag_days, created_by)
-         VALUES ($1, $2, $3, 'FS', 0, $4) ON CONFLICT DO NOTHING`,
+         VALUES ($1, $2, $3, 'FS', 0, $4) ON CONFLICT DO NOTHING RETURNING id`,
         [req.params.id, p.predecessor_id, p.successor_id, req.user.id]
       );
-      created++;
+      if (ins.rows[0]) {
+        created++;
+        graph.links.push({ predecessor_id: p.predecessor_id, successor_id: p.successor_id, link_type: 'FS', lag_days: 0 });
+        existingNow.add(`${p.predecessor_id}→${p.successor_id}`);
+      }
     }
     return { created };
   });

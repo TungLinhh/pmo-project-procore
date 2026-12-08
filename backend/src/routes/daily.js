@@ -155,8 +155,11 @@ router.post('/projects/:id/daily-reports', async (req, res) => {
   const wAm = weather_am ?? weather ?? null;
   const date = report_date || localDateStr();
   try {
+    // Báo cáo CLOSED (đã huỷ) không đại diện cho ngày đó nữa: trả nó cho
+    // người dùng nghĩa là họ không bao giờ nhập lại được sau khi huỷ. Ngày chỉ
+    // còn một báo cáo "sống" nhờ unique index một phần (9999bv).
     const existing = await db.prepare(
-      'SELECT * FROM daily_reports WHERE project_id = ? AND report_date = ? LIMIT 1',
+      "SELECT * FROM daily_reports WHERE project_id = ? AND report_date = ? AND status <> 'CLOSED' ORDER BY id DESC LIMIT 1",
     ).getAsync(req.params.id, date);
     if (existing) return res.json(existing);
     const r = await withAudit(req, {
@@ -175,7 +178,7 @@ router.post('/projects/:id/daily-reports', async (req, res) => {
   } catch (e) {
     if (e.code === '23505') {
       const existing = await db.prepare(
-        'SELECT * FROM daily_reports WHERE project_id = ? AND report_date = ? LIMIT 1',
+        "SELECT * FROM daily_reports WHERE project_id = ? AND report_date = ? AND status <> 'CLOSED' ORDER BY id DESC LIMIT 1",
       ).getAsync(req.params.id, date);
       if (existing) return res.json(existing);
     }
@@ -301,6 +304,11 @@ router.patch('/daily-reports/:id/work-items/:itemId', async (req, res) => {
     if (activity?.boq_item_id && Number(activity.boq_item_id) !== Number(boqId)) {
       return badField(res, 'activity does not belong to the selected BOQ item', 'ACTIVITY_BOQ_MISMATCH');
     }
+    // `progress_entries.boq_item_id` là NOT NULL: bỏ BOQ khỏi một dòng đã có
+    // bản ghi tiến độ chỉ có thể làm trigger ném 500. Từ chối tường minh.
+    if (boqId == null && item.progress_entry_id) {
+      return badField(res, 'Dòng đã có bản ghi tiến độ nên không bỏ được BOQ; xoá dòng rồi nhập lại', 'BOQ_REQUIRED');
+    }
 
     const qty = b.qty !== undefined || b.quantity !== undefined
       ? asQty(b.qty ?? b.quantity)
@@ -324,6 +332,9 @@ router.patch('/daily-reports/:id/work-items/:itemId', async (req, res) => {
       await assertReportEditable(client, report.id);
       const fresh = await client.query('SELECT * FROM daily_work_items WHERE id = $1 AND daily_report_id = $2 FOR UPDATE', [item.id, report.id]);
       if (!fresh.rows[0]) throw Object.assign(new Error('Daily work item not found'), { status: 404, code: 'WORK_ITEM_NOT_FOUND' });
+      if (boqId == null && fresh.rows[0].progress_entry_id) {
+        throw Object.assign(new Error('Dòng đã có bản ghi tiến độ nên không bỏ được BOQ; xoá dòng rồi nhập lại'), { status: 422, code: 'BOQ_REQUIRED' });
+      }
       if (fresh.rows[0].progress_entry_id) {
         const entry = await client.query('SELECT status FROM progress_entries WHERE id = $1 FOR UPDATE', [fresh.rows[0].progress_entry_id]);
         if (!entry.rows[0] || !EDITABLE_ENTRY_STATUSES.has(entry.rows[0].status)) {
@@ -630,16 +641,37 @@ async function transitionDailyReport(req, res, kind) {
           [id, req.user.id],
         );
       } else if (to === 'APPROVED') {
+        // Dòng không có progress entry là dòng thông tin (nhập Excel) nên không
+        // có khối lượng để duyệt. VERIFIED/VOIDED là trạng thái cuối: đã duyệt
+        // xong hoặc đã huỷ, không còn gì để duyệt lại. Trước đây chỉ chấp nhận
+        // SUBMITTED nên một dòng đã VERIFIED (duyệt riêng qua /progress-entries)
+        // khoá vĩnh viễn báo cáo ở 409 ENTRY_NOT_SUBMITTED.
         const pending = await client.query(
           `SELECT count(*)::int AS n FROM daily_work_items w
-             LEFT JOIN progress_entries p ON p.id = w.progress_entry_id
-            WHERE w.daily_report_id = $1 AND (w.progress_entry_id IS NULL OR p.status <> 'SUBMITTED')`,
+             JOIN progress_entries p ON p.id = w.progress_entry_id
+            WHERE w.daily_report_id = $1 AND p.status NOT IN ('SUBMITTED','VERIFIED','VOIDED')`,
           [id],
         );
         if (pending.rows[0].n > 0) {
           throw Object.assign(new Error('Còn dòng khối lượng chưa ở trạng thái đã trình'), {
             status: 409, code: 'ENTRY_NOT_SUBMITTED',
           });
+        }
+        // Four-eyes từng dòng: header đã chặn người trình báo cáo, nhưng một
+        // dòng có thể được trình riêng qua /progress-entries/:id/submit bởi
+        // chính người đang duyệt.
+        if (!isAdminOrCeo(req.user)) {
+          const own = await client.query(
+            `SELECT count(*)::int AS n FROM daily_work_items w
+               JOIN progress_entries p ON p.id = w.progress_entry_id
+              WHERE w.daily_report_id = $1 AND p.status = 'SUBMITTED' AND p.submitted_by = $2`,
+            [id, req.user.id],
+          );
+          if (own.rows[0].n > 0) {
+            throw Object.assign(new Error('Người trình không tự duyệt dòng khối lượng của chính mình'), {
+              status: 403, code: 'SELF_APPROVAL_FORBIDDEN',
+            });
+          }
         }
         await client.query(
           `UPDATE progress_entries SET status = 'VERIFIED', verified_by = $2, verified_at = now(), updated_at = now()

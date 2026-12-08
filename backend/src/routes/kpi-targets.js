@@ -38,9 +38,28 @@ router.put('/:id', async (req, res) => {
     }, async (client) => {
       // Same serialization as POST /projects/:id/kpi-targets (see routes/kpi.js).
       await client.query(`SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))`, [`kpi:${old.project_id}`, old.kpi_code]);
+      // Đọc lại dưới khoá: `old` lấy ngoài transaction, có thể vừa bị một PUT
+      // khác đóng. Đóng một dòng đã đóng rồi chèn bản mở mới sẽ đụng
+      // `kpi_targets_open_uq` và trả 500 khó hiểu; 409 tường minh chỉ đúng việc
+      // người dùng phải làm (sửa bản đang mở).
+      const fresh = (await client.query(
+        'SELECT id, version, effective_to FROM kpi_targets WHERE id = $1 AND project_id = $2 FOR UPDATE',
+        [old.id, old.project_id],
+      )).rows[0];
+      if (!fresh) throw Object.assign(new Error('KPI target not found'), { status: 404, code: 'KPI_TARGET_NOT_FOUND' });
+      if (fresh.effective_to != null) {
+        const open = (await client.query(
+          'SELECT id, version FROM kpi_targets WHERE project_id = $1 AND kpi_code = $2 AND effective_to IS NULL ORDER BY version DESC LIMIT 1',
+          [old.project_id, old.kpi_code],
+        )).rows[0];
+        throw Object.assign(
+          new Error(`KPI ${old.kpi_code} v${fresh.version} đã đóng${open ? `; bản đang mở là v${open.version} (#${open.id})` : '; không còn bản mở'}`),
+          { status: 409, code: 'KPI_VERSION_CLOSED', open_target_id: open?.id ?? null, open_version: open?.version ?? null },
+        );
+      }
       // Close old
       await client.query(
-        `UPDATE kpi_targets SET effective_to = CURRENT_DATE WHERE id = $1`,
+        `UPDATE kpi_targets SET effective_to = CURRENT_DATE WHERE id = $1 AND effective_to IS NULL`,
         [old.id]
       );
       const lastV = await client.query(

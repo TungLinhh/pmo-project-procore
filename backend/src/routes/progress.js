@@ -367,6 +367,23 @@ activityRouter.patch('/:id', async (req, res) => {
     }
     if (b.name_vi !== undefined) set('name_vi', b.name_vi || null);
     if (b.boq_item_id !== undefined) {
+      const nextBoq = b.boq_item_id === null ? null : Number(b.boq_item_id);
+      const currentBoq = current.boq_item_id == null ? null : Number(current.boq_item_id);
+      // `progress_entries` bắt buộc activity (nếu có) phải cùng BOQ với bản ghi
+      // (trigger 9999bl). Đổi BOQ của activity trong khi còn bản ghi khối lượng
+      // để lại trạng thái không hợp lệ đó, và lần UPDATE kế tiếp của bản ghi
+      // (submit/verify) sẽ nổ 500. Chặn trước, nói rõ số dòng đang vướng.
+      if (nextBoq !== currentBoq) {
+        const linked = await db.prepare(
+          'SELECT count(*)::int AS n FROM progress_entries WHERE activity_id = ? AND tenant_id = ?',
+        ).getAsync(current.id, req.user.tenant_id);
+        if (linked.n > 0) {
+          return res.status(409).json({
+            error: `Hoạt động còn ${linked.n} bản ghi khối lượng; không đổi được BOQ. Void hoặc chuyển các bản ghi trước.`,
+            code: 'ACTIVITY_HAS_PROGRESS_ENTRIES', entries: linked.n,
+          });
+        }
+      }
       if (b.boq_item_id === null) set('boq_item_id', null);
       else {
         const boq = await boqInProject(current.project_id, b.boq_item_id);

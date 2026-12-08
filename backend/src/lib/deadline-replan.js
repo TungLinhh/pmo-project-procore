@@ -74,7 +74,9 @@ export async function runReplanCompression(db, tenantId, rows, links, targetEnd,
       cal[r.id] = { new_start: s(r.plan_start_date), new_end: s(r.plan_end_date) };
     }
   }
-  const calEnd = Object.values(cal).map((c) => c.new_end).sort().pop();
+  const calEnd = Object.entries(cal)
+    .filter(([id]) => !excluded.has(Number(id)))
+    .map(([, c]) => c.new_end).sort().pop();
   const names = new Map(rows.map((r) => [r.id, r.name_vi]));
   let feasible = comp.feasible && calEnd <= targetEnd;
   let bottleneck = comp.bottleneck.map((b) => ({ id: b.id, name: names.get(b.id), locked: b.locked }));

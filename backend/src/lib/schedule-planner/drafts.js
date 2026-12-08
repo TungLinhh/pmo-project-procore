@@ -59,7 +59,12 @@ export async function decideDraft(client,{id,projectId,tenantId,userId,reason,ap
    const hold=(await client.query("SELECT * FROM project_suspensions WHERE id=$1 AND status='ACTIVE' AND project_id=$2 FOR UPDATE",[draft.request.resume_suspension_id,projectId])).rows[0];if(!hold)throw error(409,'Active suspension required');
    await client.query("SELECT set_config('app.resume_suspension',$1,true)",[String(hold.id)]);
   }
-  const plan=draft.result.plan;if(plan?.status!=='FEASIBLE')throw error(422,'UNAVAILABLE or infeasible plan cannot be applied');
+  const plan=draft.result.plan;
+  // ACCEPT_DELAY cố ý chấp nhận một kế hoạch INFEASIBLE (mục tiêu không đạt được):
+  // chặn nó bằng cùng điều kiện với các option khác làm option thành vô dụng.
+  // UNAVAILABLE (không có `after`) vẫn bị chặn.
+  const acceptingDelay=draft.result.option==='ACCEPT_DELAY'&&plan?.status==='INFEASIBLE';
+  if(plan?.status!=='FEASIBLE'&&!acceptingDelay)throw error(422,'UNAVAILABLE or infeasible plan cannot be applied');
   if(plan.calendar.provenance==='ASSUMED'||plan.assumptions?.length)throw error(422,'Approved calendar required before applying');
   for(const change of draft.result.options?.find(o=>o.type===draft.result.option)?.link_changes||[])await client.query('UPDATE schedule_links SET link_type=$1,lag_days=$2 WHERE id=$3 AND project_id=$4',[change.after.link_type,change.after.lag_days,change.link_id,projectId]);
   for(const a of plan.activities)await client.query('UPDATE construction_schedule_items SET plan_start_date=$1,plan_end_date=$2,plan_duration_days=$3 WHERE id=$4 AND project_id=$5',[a.after.start_date,a.after.end_date,a.after.duration_working_days,a.activity_id,projectId]);

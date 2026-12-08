@@ -169,7 +169,9 @@ async function runCompression(db, tenantId, rows, links, targetEnd, policy) {
         calendar[r.id] = { new_start: s2(r.plan_start_date), new_end: s2(r.plan_end_date) };
       }
     }
-    const end = Object.values(calendar).map((x) => x.new_end).sort().pop();
+    const end = Object.entries(calendar)
+      .filter(([key]) => !excluded.has(Number(key)))
+      .map(([, x]) => x.new_end).sort().pop();
     return { comp: c, final: f, cal: calendar, calEnd: end, gaps: g, targetDays: tDays };
   };
 
@@ -476,7 +478,7 @@ router.patch('/schedule-scenarios/:id', ...CAN_APPROVE, async (req, res) => {
   }
   try {
     let out = null;
-    let nextTarget = asDateStr(sc.target_end_date);
+    let nextTarget = sc.target_end_date == null ? null : asDateStr(sc.target_end_date);
     let nextPolicy = sc.policy || {};
     if (wantsRetarget) {
       if (target_end_date !== undefined) {
@@ -511,11 +513,11 @@ router.patch('/schedule-scenarios/:id', ...CAN_APPROVE, async (req, res) => {
     const updated = await withAudit(req, {
       action: 'UPDATE', resourceType: 'schedule_scenario', resourceId: Number(sc.id),
       context: { project_id: sc.project_id },
-      before: { name: sc.name, target_end_date: asDateStr(sc.target_end_date), status: sc.status },
+      before: { name: sc.name, target_end_date: sc.target_end_date == null ? null : asDateStr(sc.target_end_date), status: sc.status },
       after: { name: name?.trim() || sc.name, target_end_date: nextTarget, status: wantsRetarget ? 'DRAFT' : sc.status, feasible: out?.feasible },
       fieldChanges: [
         ...(name ? [{ field: 'name', from: sc.name, to: name.trim() }] : []),
-        ...(wantsRetarget ? [{ field: 'target_end_date', from: asDateStr(sc.target_end_date), to: nextTarget }] : []),
+        ...(wantsRetarget ? [{ field: 'target_end_date', from: sc.target_end_date == null ? null : asDateStr(sc.target_end_date), to: nextTarget }] : []),
       ],
       note: wantsRetarget
         ? `Re-plan scenario #${sc.id} → ${nextTarget}: ${out.feasible ? `khả thi (−${out.days_saved}d)` : 'không khả thi'}`
@@ -556,6 +558,13 @@ router.delete('/schedule-scenarios/:id', ...CAN_APPROVE, async (req, res) => {
       after: null,
       note: `Xóa scenario #${sc.id} (${sc.name})`,
     }, async (client) => {
+      // Kiểm lại **trong** transaction sau khi khoá dự án: status đọc bên ngoài
+      // có thể đã thành APPLIED (apply đang chạy song song). Xoá lúc đó là mất
+      // dấu rollback của một thay đổi đã ghi vào lịch.
+      await lockProject(client, sc.project_id);
+      const locked = (await client.query('SELECT status FROM schedule_scenarios WHERE id = $1 FOR UPDATE', [sc.id])).rows[0];
+      if (!locked) throw httpError(404, 'Not found');
+      if (locked.status !== 'DRAFT') throw httpError(409, `only DRAFT scenarios can be deleted (status=${locked.status})`);
       const d = await client.query(
         `UPDATE ai_drafts SET status = 'dismissed', decided_at = now()
          WHERE kind = 'schedule_replan' AND status = 'pending' AND payload->>'scenario_id' = $1`,

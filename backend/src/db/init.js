@@ -71,10 +71,14 @@ const requiredIndexes = [
   { name: 'suppliers_tenant_name_uq', table: 'suppliers', cols: ['tenant_id', 'name'] },
   { name: 'materials_project_zone_code_uq', table: 'materials', cols: ['project_id', 'zone_id', 'material_code'] },
   { name: 'generic_sheets_uq', table: 'generic_sheets', cols: ['project_id', 'doc_type', 'source_sheet', 'ordinal'] },
-  { name: 'daily_reports_project_date_uq', table: 'daily_reports', cols: ['project_id', 'report_date'] },
+  // Partial: a CLOSED report keeps its day free so the user can file a new one
+  // (see 9999bv). Without the WHERE clause this repair would recreate the full
+  // index and re-block the day.
+  { name: 'daily_reports_project_date_uq', table: 'daily_reports', cols: ['project_id', 'report_date'], where: "status <> 'CLOSED'" },
 ];
 for (const idx of requiredIndexes) {
-  await db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ${idx.name} ON ${idx.table} (${idx.cols.join(', ')})`);
+  const where = idx.where ? ` WHERE ${idx.where}` : '';
+  await db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ${idx.name} ON ${idx.table} (${idx.cols.join(', ')})${where}`);
 }
 console.log(`✓ Ensured ${requiredIndexes.length} unique indexes for upsert()`);
 // Offline outbox dedupe (Wave 2 B1): one PENDING row per (user, client_id).

@@ -185,13 +185,15 @@ try {
   // a generous deadline — proposal auto-excludes it and stays feasible.
   await db.prepare(
     `INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, ordinal, name_vi, progress_pct, status, plan_start_date, plan_end_date)
-     VALUES (?, ?, 'DL', 9, 'TỔNG AUTO TEST', 1, 'DONE', CURRENT_DATE - 100, CURRENT_DATE)`
+     VALUES (?, ?, 'DL', 9, 'TỔNG AUTO TEST', 1, 'DONE', CURRENT_DATE, CURRENT_DATE + 100)`
   ).runAsync(scratchPid, zid);
   const sumRow = await db.prepare(`SELECT id FROM construction_schedule_items WHERE project_id = ? AND ordinal = 9`).getAsync(scratchPid);
   const gen = await call(pmT, 'PATCH', `/api/projects/${scratchPid}`, { end_date: todayPlus(60) });
   const autoEx = gen.j?.replan?.out?.excluded_ids || [];
   ok(gen.s === 200 && gen.j?.replan?.out?.feasible === true && autoEx.includes(sumRow.id),
     `generous deadline feasible despite locked summary (excluded ${JSON.stringify(autoEx)})`);
+  ok((gen.j?.replan?.out?.calendar_end || '9999') <= todayPlus(60),
+    `calendar_end không bị dòng bị loại kéo (got ${gen.j?.replan?.out?.calendar_end}, target ${todayPlus(60)})`);
   if (gen.j?.replan?.scenario?.id) createdScenarios.push(gen.j.replan.scenario.id);
   if (gen.j?.replan?.draft?.id) createdDrafts.push(gen.j.replan.draft.id);
   await db.prepare('DELETE FROM construction_schedule_items WHERE id = ?').runAsync(sumRow.id);

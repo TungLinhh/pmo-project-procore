@@ -373,13 +373,18 @@ export async function withClientTx(fn) {
         const conflictAction = setCols.length > 0
           ? `DO UPDATE SET ${setCols.map((col) => `${col} = EXCLUDED.${col}`).join(', ')}`
           : 'DO NOTHING';
+        // `conflictWhere`: điều kiện của unique index MỘT PHẦN, phải lặp lại y hệt
+        // trong ON CONFLICT thì Postgres mới chọn được index đó (ví dụ
+        // daily_reports: WHERE status <> 'CLOSED').
+        const conflictWhere = typeof opts.conflictWhere === 'string' && opts.conflictWhere.trim()
+          ? ` WHERE ${opts.conflictWhere}` : '';
         const baseSql = `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})
-                     ON CONFLICT (${conflictCols.join(', ')}) ${conflictAction}`;
+                     ON CONFLICT (${conflictCols.join(', ')})${conflictWhere} ${conflictAction}`;
         const hasId = await tableHasId(c, baseSql);
         const r = await c.query(hasId ? `${baseSql} RETURNING id` : baseSql, values);
         if (!hasId) return { lastInsertRowid: undefined, changes: r.rowCount };
         if (r.rows[0]?.id != null) return { lastInsertRowid: Number(r.rows[0].id), changes: r.rowCount };
-        const whereSql = `SELECT id FROM ${table} WHERE ${conflictCols.map((col, i) => `${col} = $${i + 1}`).join(' AND ')}`;
+        const whereSql = `SELECT id FROM ${table} WHERE ${conflictCols.map((col, i) => `${col} = $${i + 1}`).join(' AND ')}${conflictWhere ? ` AND (${opts.conflictWhere})` : ''}`;
         const r2 = await c.query(whereSql, conflictCols.map((col) => row[col]));
         return { lastInsertRowid: r2.rows[0]?.id != null ? Number(r2.rows[0].id) : undefined, changes: r.rowCount };
       },

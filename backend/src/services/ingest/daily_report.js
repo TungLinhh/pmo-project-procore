@@ -125,7 +125,7 @@ export async function commit(parsed, projectId) {
       // Sheet chỉ là bản nháp, nên không được ghi đè giá trị đã có. `setCols`
       // tường minh theo tiền lệ `shop_drawing.js:213`.
       const reportUpsert = await db.upsert('daily_reports',
-        { conflictCols: ['project_id', 'report_date'], setCols: ['source_sheet_name'] },
+        { conflictCols: ['project_id', 'report_date'], conflictWhere: "status <> 'CLOSED'", setCols: ['source_sheet_name'] },
         { project_id: projectId, report_date: sheet.report_date, prepared_by: sheet.prepared_by, source_sheet_name: sheet.sheet }
       );
       const dailyReportId = reportUpsert.lastInsertRowid;
