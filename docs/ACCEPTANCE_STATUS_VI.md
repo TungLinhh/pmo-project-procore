@@ -4,7 +4,10 @@
 > Khi một tài liệu khác nói khác về trạng thái, tài liệu này thắng; chi tiết kỹ thuật
 > vẫn đọc ở tài liệu gốc được dẫn bên dưới.
 >
-> Ảnh chụp: **2026-12-07**, nhánh `redesign/core-clean`, HEAD `abe6111`.
+> Ảnh chụp: **2026-12-08**, nhánh `redesign/core-clean`, HEAD `c1c5538`.
+> Đợt sửa lỗi 2026-12-08 không đổi tầng nào: A vẫn đã chốt, B vẫn **chưa ký**,
+> C vẫn **chưa đạt**. Nó chỉ đóng thêm lỗi sản phẩm và gọn hoá bộ kiểm; xem
+> `docs/PRODUCTION_GAP_MAP_VI.md` mục “Đợt 2026-12-08”.
 > Không có tuyên bố “đã nghiệm thu” nào trong tài liệu này là do agent tự đặt.
 
 ## Cách đọc

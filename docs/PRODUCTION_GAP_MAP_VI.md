@@ -22,11 +22,13 @@ Quy ước trạng thái trong bảng A:
 | Lệnh | Kết quả | Ngày |
 |---|---|---|
 | `git ls-files \| wc -l` | **1628** file | 2026-12-07 |
-| `find tests/e2e -name '*.mjs' \| wc -l` | **340** file | 2026-12-07 |
-| `ls backend/drizzle/*.sql \| wc -l` | **85** file SQL, **72** mục có rank trong `backend/src/db/migrate.js:16` | 2026-12-07 |
+| `find tests/e2e -name '*.mjs' \| wc -l` | **340** file (sau khi gộp 2 bài trùng vào bài lớn hơn) | 2026-12-08 |
+| `ls backend/drizzle/*.sql \| wc -l` | **89** file SQL, **76** mục có rank trong `backend/src/db/migrate.js:orderedMigrationFiles` | 2026-12-08 |
 | `node scripts/check-dead-assets.mjs` | `OK files=1064 no consumers for frontend/src/index.css, frontend/src/App.css; documented components present` (exit 0) | 2026-12-07 |
-| `node scripts/check-docs-status.mjs` | `PASS — 77 file đã quét` (exit 0) | 2026-12-07 |
-| `node scripts/check-test-targets.mjs` | `OK files=474 no violations`, `SUMMARY files=474 violations=0` (exit 0) | 2026-12-07 |
+| `node scripts/check-docs-status.mjs` | `PASS — 79 file đã quét` (exit 0) | 2026-12-08 |
+| `node scripts/with-test-db.mjs --task T51 --ui -- node scripts/run-all-e2e.mjs --group=everything` | **333 PASS · 0 FAIL · 0 BLOCKED · 4 bỏ qua/helper** (exit 0) | 2026-12-08 |
+| `node scripts/check-e2e-manifest.mjs` | `OK files=340 ci=14 release=65 all=331 acceptance=6 helpers=3 skip=0` (exit 0) | 2026-12-08 |
+| `node scripts/check-test-targets.mjs` | `SUMMARY files=485 violations=0` (exit 0) | 2026-12-08 |
 | `node scripts/list-unmatrixed-writes.mjs` | exit 0; nhiều route ghi có `matrix(router.use)` nhưng thiếu role từng route; `Can ra them (that su khong gate)` = **9** route, đều là login/refresh/SSO/stream ticket công khai | 2026-12-07 |
 | `node scripts/check-api-contracts.mjs` | `OK total=213 dynamic=158 unparsed=0` (exit 0) | 2026-12-07 |
 | `stat -c '%a %n' deploy/single-machine/pmo.env` | `600`; `git check-ignore` xác nhận bị bỏ qua (`.gitignore:85`) | 2026-12-07 |

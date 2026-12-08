@@ -604,3 +604,31 @@ không mục nào đã bị xoá, và `ci ⊆ release ⊆ all`.
 
 §6 ở trên còn nhắc `scripts/run-all-e2e.mjs:89` (`NOT_A_TEST`) và `:401-404` (`RUN_AI`);
 nay tương ứng `helpers` và `needsAI` trong manifest.
+
+### 7.1. Nợ cấu trúc đã trả (2026-12-08)
+
+Đo trước/sau trên cùng máy:
+
+| Khoản nợ | Trước | Sau |
+|---|---|---|
+| Build frontend lặp lại mỗi bài `--ui` | 6 bài = 6 lần `vite build` (~25s/lần); lượt đầy đủ 71 lần | Hash sha256 nguồn → cache `/tmp/pmo-e2e-dist/<hash>`; 6 bài = **1 build + 5 tái dùng**; chạy lặp = **0 build** |
+| `stdio:'ignore'` khi spawn server | **44** chỗ (lỗi boot thành "Command failed" hoặc treo) | **0**; `lib.mjs:serverOutput()`/`waitForServerOrDump()` in 2000 ký tự cuối, phát hiện "tiến trình chết nhưng cổng vẫn trả lời" |
+| `sleep(...)` cố định sau spawn | **5** file (3500/3000ms chờ mù) | **0** — chờ `/api/ready` thật; `p2-jwt-auth` giữ nguyên vì nó chờ TTL token, không chờ server |
+| Giành cổng cố định 3107 | **15** chỗ (14 file + `field-site-actions`) | **0** — `freePort()` do OS cấp; sửa thêm 4 file từng lấy `BASE_URL` của harness làm cổng server riêng |
+| Dọn dẹp ngoài `finally` | 3 file (rác khi `process.exit`) | **0** — `finally`/`process.on('exit')` + `lib-cleanup.mjs` |
+| Trần thời gian của bộ chạy | 180s cho mọi bài ⇒ `remediation-T61` (tự chạy audit trình duyệt dài) bị SIGKILL ở 192s | `manifest.longRunning` (T61, `remediation-ui-audit`) được 900s; assertion của bài không đổi |
+| Bài trùng lặp | `phase6-model-preference` ⊂ `nemotron-policy`; `readiness-gap-export` ⊂ `phase5-quality` | Gộp khẳng định vào bài lớn hơn rồi xoá 2 file (đĩa **340** file, `all`=331) |
+| Bài đỏ chỉ trong bộ đầy đủ | `p2-password-auth` đòi MỌI user có hash (SSO-only có hash NULL hợp lệ); `phase6-scale` gát 2s trên một mẫu HTTP nhiễu | Khẳng định đúng bất biến (mọi hash tồn tại là bcrypt); đo 3 mẫu, gát mẫu nhanh nhất, ghi cả 3 mẫu |
+
+## 8. Đo bộ đầy đủ trên HEAD (2026-12-08)
+
+`node scripts/with-test-db.mjs --task Tnn --ui -- node scripts/run-all-e2e.mjs --group=everything`:
+
+- T45: **331 PASS · 2 FAIL** (2 bài đỏ vì phạm vi khẳng định/nhiễu đo ở §7.1) · 4 bỏ qua/helper.
+- T47: **332 PASS · 1 FAIL** (`remediation-T61` bị SIGKILL do trần 180s; chính `remediation-ui-audit` vừa xanh 179s) · 4 bỏ qua/helper.
+- Sau khi cấp trần riêng: T61 xanh lại 211s (T50).
+- **T51 (HEAD `fc76601`, 2026-12-08): 333 PASS · 0 FAIL · 0 BLOCKED · 4 bỏ qua/helper** — lượt
+  đo `--group=everything` xanh trọn trên bộ 340 file.
+
+Đây là số của **nhóm everything** (sản phẩm + audit chấp nhận), không phải UAT. UAT Pha 10 vẫn
+chưa chạy/ký — xem `docs/ACCEPTANCE_STATUS_VI.md`.
