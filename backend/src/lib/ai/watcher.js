@@ -6,22 +6,36 @@ import { getDb } from '../../db/index.js';
 import { callChat } from './providers.js';
 import { getEntitlements, hasFeature } from '../entitlements.js';
 
-let _lastRun = null;
-let _lastResult = null;
-export function aiWatchStatus() {
-  return { last_run: _lastRun, last_result: _lastResult };
+// Trạng thái theo tenant. Trước đây `_lastRun/_lastResult` là biến cấp module
+// dùng chung: tenant 2 chạy watcher xong thì admin tenant 1 đọc GET status lại
+// thấy `tenant_id: 2`, mã submittal và số ngày quá hạn của tenant 2. Khoá theo
+// tenant để mỗi người chỉ đọc được lần chạy của chính mình.
+const _statusByTenant = new Map();
+export function aiWatchStatus(tenantId) {
+  const entry = _statusByTenant.get(Number(tenantId));
+  return { last_run: entry?.last_run ?? null, last_result: entry?.last_result ?? null };
 }
 
 const DRAFT_SYSTEM = `Bạn viết tin nhắn nhắc việc cho quản lý dự án xây dựng.
 - Tiếng Việt, súc tích (≤4 câu), nêu rõ: mã submittal, dự án, quá hạn mấy ngày, hành động cần làm.
 - Không bịa tên người, số liệu ngoài NGỮ CẢNH. Chỉ trả về nội dung tin nhắn.`;
 
-export async function runAiSlaWatch({ maxDrafts = 20 } = {}) {
+// `scopeTenantId`:
+//   • `null` (mặc định) — chạy **toàn hệ thống**. Đây là đường cron, không có ngữ
+//     cảnh tenant, nên nó phải thấy mọi tenant.
+//   • một số tenant — chỉ chạy tenant đó. Nút "Chạy ngay" của admin truyền tenant
+//     của người bấm; trước đây nó gọi không tham số nên chạy cả hệ thống và phản
+//     hồi trả về mã submittal của tenant khác.
+export async function runAiSlaWatch({ maxDrafts = 20, scopeTenantId = null } = {}) {
   const db = getDb();
-  const tenants = await db.prepare(
-    `SELECT DISTINCT tenant_id FROM ai_provider_configs WHERE purpose = 'chat' AND enabled`
-  ).allAsync();
+  const scoped = scopeTenantId == null ? null : Number(scopeTenantId);
+  const tenants = scoped == null
+    ? await db.prepare(
+      `SELECT DISTINCT tenant_id FROM ai_provider_configs WHERE purpose = 'chat' AND enabled`
+    ).allAsync()
+    : [{ tenant_id: scoped }];
   const drafted = [];
+  const draftedByTenant = new Map();
   for (const { tenant_id } of tenants) {
     const entitlements = await getEntitlements(tenant_id);
     if (!hasFeature(entitlements, 'ai-assistant')) continue;
@@ -34,6 +48,7 @@ export async function runAiSlaWatch({ maxDrafts = 20 } = {}) {
     // `SELECT DISTINCT tenant_id` không bảo đảm gì, nên tenant nào bị bỏ là ngẫu nhiên
     // theo lần chạy. Nay đếm riêng từng tenant.
     let draftedForTenant = 0;
+    const tenantItems = [];
     const overdue = await db.prepare(
       `SELECT ms.id, ms.submittal_code, ms.sla_deadline, ms.supervisor_deadline,
               GREATEST(
@@ -87,16 +102,29 @@ export async function runAiSlaWatch({ maxDrafts = 20 } = {}) {
           });
         } catch {}
         draftedForTenant += 1;
-        drafted.push({
+        const item = {
           tenant_id: Number(tenant_id),
           submittal_id: sub.id, submittal_code: sub.submittal_code, days_late: daysLate,
-        });
+        };
+        drafted.push(item);
+        tenantItems.push(item);
       } catch (e) {
         console.error(`[ai-watch] submittal ${sub.id}:`, e.message);
       }
     }
+    draftedByTenant.set(Number(tenant_id), tenantItems);
   }
-  _lastRun = new Date().toISOString();
-  _lastResult = { drafted_count: drafted.length, items: drafted };
-  return _lastResult;
+  const at = new Date().toISOString();
+  for (const [tid, items] of draftedByTenant) {
+    _statusByTenant.set(tid, { last_run: at, last_result: { drafted_count: items.length, items } });
+  }
+  if (scoped != null) {
+    // Tenant được gọi tường minh nhưng không có quyền/không có việc: vẫn trả
+    // trạng thái rỗng của chính nó thay vì rơi về trạng thái tenant khác.
+    if (!_statusByTenant.has(scoped)) {
+      _statusByTenant.set(scoped, { last_run: at, last_result: { drafted_count: 0, items: [] } });
+    }
+    return _statusByTenant.get(scoped).last_result;
+  }
+  return { drafted_count: drafted.length, items: drafted };
 }

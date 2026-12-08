@@ -242,7 +242,8 @@ router.post('/overdue-digest', requireRole('admin', 'ceo'), async (req, res) => 
 
 router.get('/overdue-digest/status', requireRole('admin', 'ceo'), async (req, res) => {
   const { attentionDigestStatus } = await import('../lib/attention-digest.js');
-  res.json({ last_run: attentionDigestStatus() });
+  // Chỉ tóm tắt của tenant người gọi: {at, digest_date, delivered_count} hoặc null.
+  res.json({ last_run: attentionDigestStatus(req.user.tenant_id) });
 });
 
 // Retention: what the sweeper would prune, and run it on demand. Read-only by
@@ -295,14 +296,16 @@ router.post('/retention/run', requireRole('admin', 'ceo'), async (req, res) => {
 
 // AI SLA watcher (v0.7.0): overdue submittals → LLM drafts (human approves).
 // Same hourly cadence as TVGS; drafts never auto-send.
+// Nút "Chạy ngay" chỉ chạy **tenant của người bấm**; cron gọi không tham số nên
+// vẫn quét toàn hệ thống.
 router.post('/ai-sla-watch', requireRole('admin', 'ceo'), async (req, res) => {
   const { runAiSlaWatch } = await import('../lib/ai/watcher.js');
-  res.json(await runAiSlaWatch());
+  res.json(await runAiSlaWatch({ scopeTenantId: req.user.tenant_id }));
 });
 
-router.get('/ai-sla-watch/status', async (req, res) => {
+router.get('/ai-sla-watch/status', requireRole('admin', 'ceo'), async (req, res) => {
   const { aiWatchStatus } = await import('../lib/ai/watcher.js');
-  res.json(aiWatchStatus());
+  res.json(aiWatchStatus(req.user.tenant_id));
 });
 
 // ERP SFTP push, manual (Wave 3 C2): {profile_id, project_id} → ledger CSV upload.

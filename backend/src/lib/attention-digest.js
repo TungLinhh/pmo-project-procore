@@ -5,7 +5,10 @@ import { collectAttention } from './attention.js';
 import { notify } from '../services/notify.js';
 import { runWithTenant } from './tenant.js';
 
-let _lastRun = null;
+// Trạng thái theo tenant. Trước đây `_lastRun` là biến cấp module: tenant 2 chạy
+// digest xong thì admin tenant 1 đọc status lại thấy `tenant_id: 2` và danh sách
+// `deliveries` kèm `user_id` của tenant 2.
+const _lastRunByTenant = new Map();
 
 export const digestHour = () => {
   const value = parseInt(process.env.DIGEST_HOUR);
@@ -109,8 +112,15 @@ async function digest(tenantId, { date = new Date().toISOString().slice(0, 10), 
       throw e;
     }
   }
-  _lastRun = { at: new Date().toISOString(), tenant_id: Number(tenantId), digest_date: date, deliveries };
-  return _lastRun;
+  const summary = {
+    at: new Date().toISOString(),
+    digest_date: date,
+    delivered_count: deliveries.filter((d) => !d.duplicate).length,
+  };
+  _lastRunByTenant.set(Number(tenantId), summary);
+  // Chi tiết người nhận chỉ trả ngay trong response POST của chính tenant đó;
+  // GET status đọc bản tóm tắt nên không lộ `user_id`/`deliveries`.
+  return { ...summary, deliveries };
 }
 
-export const attentionDigestStatus = () => _lastRun;
+export const attentionDigestStatus = (tenantId) => _lastRunByTenant.get(Number(tenantId)) ?? null;
