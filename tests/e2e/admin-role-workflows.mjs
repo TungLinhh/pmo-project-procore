@@ -1,4 +1,8 @@
 // Real browser + API + PostgreSQL writes, only on an attested synthetic harness.
+// B16 lô 4b: tách từ admin-role-workflows.mjs (204s · SIGKILL ở hạn 180s của runner).
+// File này giữ phần "admin core": dashboard, issue, progress drilldown, payment,
+// upload wizard, backup, mobile và legacy reports. Mỗi file tự dựng fixture riêng
+// trên scratch DB của chính nó (with-test-db --task ... --ui) và tự dọn ở finally.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import pg from 'pg';
@@ -8,16 +12,13 @@ import { resolveTestTarget } from '../tools/test-target.mjs';
 import { seedResumeProject } from './fixtures/phase4-project.mjs';
 const target = resolveTestTarget(process.env);
 assert(!['5432', '5433'].includes(target.port) && process.env.TEST_NONCE);
-const output = process.argv.find(arg => arg.startsWith('--output='))?.slice(9) || 'artifacts/role-workflows/browser';
-const filter = process.argv.find(arg => arg.startsWith('--only='))?.slice(7);
-const only = filter ? new Set(filter.split(',')) : null;
+const output = process.argv.find(arg => arg.startsWith('--output='))?.slice(9) || 'artifacts/role-workflows/core-browser';
 mkdirSync(output, { recursive: true });
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const results = [];
-let browser, context, page;
+let browser, context, page, pid;
 const sessions = new Map();
 const test = async (id, fn) => {
-  if (only && !only.has(id)) return;
   try { await fn(); results.push({ id, status: 'PASS' }); }
   catch (e) { results.push({ id, status: 'FAIL', reason: e.message }); await page?.screenshot({ path: `${output}/${id.replace(/[^a-z0-9-]/gi, '_')}.png`, fullPage: true }).catch(() => {}); }
   console.log(JSON.stringify(results.at(-1)));
@@ -40,9 +41,8 @@ const modalChecks = async () => {
 };
 try {
   await db.query("UPDATE tenants SET plan='enterprise' WHERE code='hbg'");
-  const fixture = await seedResumeProject(db);
-  const pid = fixture.project;
-  const zid = (await db.query('SELECT zone_id FROM construction_schedule_items WHERE id=$1', [fixture.activity])).rows[0].zone_id;
+  const fixture = await seedResumeProject(db, '');
+  pid = fixture.project;
   const users = (await db.query("SELECT id,email,role,is_ceo FROM users WHERE tenant_id=1 ORDER BY id")).rows;
   for (const user of users) {
     await db.query('INSERT INTO project_members(project_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [pid, user.id]);
@@ -52,10 +52,6 @@ try {
     sessions.set(user.is_ceo ? 'ceo' : user.role, session);
   }
   const admin = sessions.get('admin');
-  const rejectSubmittal = (await db.query("INSERT INTO material_submittals(project_id,submittal_code,status,sla_days,supervisor_approval_days) VALUES($1,'ROLE-REJECT-MSB','SUBMITTED',7,3) RETURNING id", [pid])).rows[0].id;
-  const readOnlyIssue = (await db.query("INSERT INTO issues(tenant_id,project_id,title,body,severity,status) VALUES(1,$1,'ROLE-READ-ISSUE','Synthetic role inspection','HIGH','OPEN') RETURNING id", [pid])).rows[0].id;
-  await db.query("INSERT INTO materials(project_id,zone_id,material_code,name_vi,procurement_status,progress_pct) VALUES($1,$2,'ROLE-PO','Synthetic PO material','MSB_APPROVED',0),($1,$2,'ROLE-ACCEPT','Synthetic acceptance material','DELIVERED',0)", [pid, zid]);
-  await db.query("INSERT INTO shop_drawings(project_id,zone_id,drawing_code,name_vi,status,approval_date) VALUES($1,$2,'ROLE-ASBUILT','Synthetic approved drawing','APPROVED',CURRENT_DATE),($1,$2,'ROLE-RBAC-DRAWING','Synthetic permission drawing','APPROVED',CURRENT_DATE)", [pid, zid]);
   const contract = await api(admin, `/projects/${pid}/contracts`, { contract_no: 'ROLE-CONTRACT', contract_name: 'Synthetic contract', total_value: 1000 });
   const invoice = await api(admin, `/contracts/${contract.id}/invoices`, { invoice_no: 'ROLE-INVOICE', invoice_date: '2026-10-25', amount: 1000, vat_amount: 0 });
   const payment = await api(admin, `/invoices/${invoice.id}/payment-requests`, { request_no: 'ROLE-PAYMENT', request_date: '2026-10-25', amount: 100, retention_amount: 0, due_date: '2026-10-30' });
@@ -105,30 +101,6 @@ try {
     await dialog.waitFor({ state: 'hidden' });
     assert.equal((await db.query("SELECT count(*)::int n FROM issues WHERE project_id=$1 AND title='ROLE Synthetic browser issue' AND body='Synthetic inspection evidence'", [pid])).rows[0].n, 1);
   });
-  await test('admin-material-add-modal-accessibility', async () => {
-    await visit('/hq/materials'); await page.getByRole('button', { name: 'Add material', exact: true }).click(); await modalChecks();
-  });
-  await test('admin-material-create-persists', async () => {
-    await visit('/hq/materials'); await page.getByRole('button', { name: 'Add material', exact: true }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByTestId('material-code').fill('ROLE-NEW'); await dialog.getByTestId('material-name').fill('Synthetic added material');
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click(); await dialog.waitFor({ state: 'hidden' });
-    assert.equal((await db.query("SELECT count(*)::int n FROM materials WHERE project_id=$1 AND material_code='ROLE-NEW'", [pid])).rows[0].n, 1);
-  });
-  await test('admin-material-po-cancel-no-write', async () => {
-    await visit('/hq/materials');
-    const row = page.locator('tbody tr').filter({ hasText: 'ROLE-PO' });
-    await row.getByTestId('mat-advance').click(); await modalChecks();
-    assert.equal(await page.getByTestId('mat-po-input').inputValue(), '');
-    await page.getByTestId('mat-advance-cancel').click();
-    assert.equal((await db.query("SELECT procurement_status FROM materials WHERE project_id=$1 AND material_code='ROLE-PO'", [pid])).rows[0].procurement_status, 'MSB_APPROVED');
-  });
-  await test('admin-material-po-confirm-persists', async () => {
-    await visit('/hq/materials'); await page.locator('tbody tr').filter({ hasText: 'ROLE-PO' }).getByTestId('mat-advance').click();
-    await page.getByTestId('mat-po-input').fill('ROLE-PO-001'); await page.getByTestId('mat-date-input').fill('2026-11-01');
-    await page.getByTestId('mat-advance-confirm').click(); await page.getByRole('dialog').waitFor({ state: 'hidden' });
-    assert.equal((await db.query("SELECT po_number FROM materials WHERE project_id=$1 AND material_code='ROLE-PO'", [pid])).rows[0].po_number, 'ROLE-PO-001');
-  });
   await test('admin-progress-stacked-modal-escape', async () => {
     await visit('/hq/progress'); await page.locator('.data-table tbody tr').first().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Create issue', exact: true }).click();
@@ -145,12 +117,6 @@ try {
     await visit('/hq/payment'); await page.locator('[data-testid="pay-queue-row"]').filter({ hasText: 'ROLE-PAYMENT' }).getByRole('button', { name: 'Pay', exact: true }).click();
     await modalChecks(); await page.keyboard.press('Escape');
     assert.equal((await db.query('SELECT status FROM payment_requests WHERE id=$1', [payment.id])).rows[0].status, 'APPROVED');
-  });
-  await test('admin-asbuilt-modal-save', async () => {
-    await visit('/hq/shop'); await page.locator('tbody tr').filter({ hasText: 'ROLE-ASBUILT' }).getByRole('button').click();
-    const dialog = page.getByRole('dialog'); await dialog.locator('textarea').fill('Synthetic as-built evidence');
-    await dialog.locator('button').last().click(); await dialog.waitFor({ state: 'hidden' });
-    assert.equal((await db.query("SELECT as_built_status FROM shop_drawings WHERE project_id=$1 AND drawing_code='ROLE-ASBUILT'", [pid])).rows[0].as_built_status, 'RECORDED');
   });
   await test('admin-upload-wizard-keyboard', async () => {
     await page.goto(`${target.httpBase}/upload?project=${pid}`, { waitUntil: 'domcontentloaded' });
@@ -197,7 +163,8 @@ try {
   });
   await test('admin-mobile-modals-fit', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const [path, button] of [['/hq/issues', 'Create issue'], ['/hq/materials', 'Add material'], ['/hq/payment', null]]) {
+    // B16: màn vật tư legacy đã nghỉ; modal tương đương ở v2 là "New MR" (/hq/procurement).
+    for (const [path, button] of [['/hq/issues', 'Create issue'], ['/hq/procurement', 'New request'], ['/hq/payment', null]]) {
       await visit(path);
       if (button) await page.getByRole('button', { name: button, exact: true }).click();
       else await page.locator('.page-header-right button').click();
@@ -210,23 +177,6 @@ try {
     }
     await page.setViewportSize({ width: 1440, height: 900 });
   });
-  await test('admin-material-acceptance-explicit-evidence', async () => {
-    await visit('/hq/materials'); await page.locator('tbody tr').filter({ hasText: 'ROLE-ACCEPT' }).getByTestId('mat-advance').click();
-    assert.equal(await page.getByTestId('mat-result-select').inputValue(), '');
-    await page.getByTestId('mat-advance-confirm').click();
-    assert.equal((await db.query("SELECT procurement_status FROM materials WHERE project_id=$1 AND material_code='ROLE-ACCEPT'", [pid])).rows[0].procurement_status, 'DELIVERED');
-    await page.getByTestId('mat-result-select').selectOption('PASS'); await page.getByTestId('mat-evidence-input').fill('Synthetic inspected delivery evidence');
-    await page.getByTestId('mat-advance-confirm').click(); await page.getByRole('dialog').waitFor({ state: 'hidden' });
-    const row = (await db.query("SELECT procurement_status,acceptance_result FROM materials WHERE project_id=$1 AND material_code='ROLE-ACCEPT'", [pid])).rows[0];
-    assert.equal(row.procurement_status, 'ACCEPTED'); assert.equal(row.acceptance_result, 'PASS');
-  });
-  await test('admin-approval-rejection-modal-persists', async () => {
-    await visit('/hq/approval');
-    await page.getByRole('button', { name: 'Reject', exact: true }).first().click(); await modalChecks();
-    const dialog = page.getByRole('dialog'); await dialog.locator('textarea').fill('Synthetic documented rejection');
-    await dialog.getByRole('button', { name: 'Confirm rejection', exact: true }).click(); await dialog.waitFor({ state: 'hidden' });
-    assert.equal((await db.query('SELECT status FROM material_submittals WHERE id=$1', [rejectSubmittal])).rows[0].status, 'REJECTED');
-  });
   await test('admin-legacy-reports-no-duplicate-center', async () => {
     await visit('/hq'); await page.getByTestId('dashboard-more').locator(':scope > summary').click();
     const legacy = page.getByTestId('legacy-dashboard-reports'); await legacy.locator(':scope > summary').click();
@@ -235,69 +185,19 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await page.getByTestId('pillar-card').count(), 4, 'Legacy reports must not mount a second Control Center');
   });
-  // Every real seeded role gets navigation and its own settings landing checked.
-  for (const role of sessions.keys()) {
-    await asRole(role);
-    await test(`${role}-related-controls`, async () => {
-      const { permissions } = await api(sessions.get(role), '/me/permissions', undefined, 'GET');
-      const privileged = role === 'admin';
-      await visit('/hq/progress'); await page.locator('.data-table tbody tr').first().click();
-      assert.equal(await page.getByRole('dialog').getByRole('button', { name: 'Create issue', exact: true }).count() > 0, privileged || Boolean(permissions.issue?.write), 'Task drilldown obeys issue write permission');
-      await page.keyboard.press('Escape');
-      await visit('/hq/shop');
-      assert.equal(await page.locator('tbody tr').filter({ hasText: 'ROLE-RBAC-DRAWING' }).getByRole('button').count() > 0, privileged || Boolean(permissions.shop?.write), 'As-built obeys shop write permission');
-      await page.goto(`${target.httpBase}/hq/issues/item?project=${pid}&item=${readOnlyIssue}`, { waitUntil: 'domcontentloaded' });
-      await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
-      assert.equal(await page.getByTestId('directive-compose').count() > 0, privileged || Boolean(permissions.directive?.write), 'Directive editor obeys directive write permission');
-    });
-    await test(`${role}-write-controls`, async () => {
-      const permissions = await api(sessions.get(role), '/me/permissions', undefined, 'GET');
-      const privileged = role === 'admin';
-      await visit('/hq/issues');
-      assert.equal(await page.getByRole('button', { name: 'Create issue', exact: true }).count() > 0, privileged || Boolean(permissions.permissions.issue?.write), 'Issue create control follows server permission matrix');
-      await visit('/hq/materials');
-      assert.equal(await page.getByRole('button', { name: 'Add material', exact: true }).count() > 0, privileged || Boolean(permissions.permissions.material?.write), 'Material create control follows server permission matrix');
-      if (privileged || permissions.permissions.material?.write) {
-        await page.getByRole('button', { name: 'Add material', exact: true }).click();
-        const dialog = page.getByRole('dialog');
-        await dialog.getByTestId('material-code').fill(`ROLE-${role}-MAT`);
-        await dialog.getByTestId('material-name').fill('Synthetic role write');
-        await dialog.getByRole('button', { name: 'Save', exact: true }).click(); await dialog.waitFor({ state: 'hidden' });
-        assert.equal((await db.query('SELECT count(*)::int n FROM materials WHERE project_id=$1 AND material_code=$2', [pid, `ROLE-${role}-MAT`])).rows[0].n, 1);
-      } else {
-        const denied = await fetch(`${target.httpBase}/api/projects/${pid}/materials`, { method: 'POST', headers: { Authorization: `Bearer ${sessions.get(role).token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ material_code: `DENIED-${role}`, name_vi: 'Forbidden synthetic write' }) });
-        assert.equal(denied.status, 403, 'Direct material POST is denied too');
-      }
-      if (privileged || permissions.permissions.issue?.write) {
-        await visit('/hq/issues'); await page.getByRole('button', { name: 'Create issue', exact: true }).click();
-        const dialog = page.getByRole('dialog'); await dialog.locator('input').fill(`ROLE-${role}-ISSUE`);
-        await dialog.getByRole('button', { name: 'Create', exact: true }).click(); await dialog.waitFor({ state: 'hidden' });
-        assert.equal((await db.query('SELECT count(*)::int n FROM issues WHERE project_id=$1 AND title=$2', [pid, `ROLE-${role}-ISSUE`])).rows[0].n, 1);
-      } else {
-        const denied = await fetch(`${target.httpBase}/api/projects/${pid}/issues`, { method: 'POST', headers: { Authorization: `Bearer ${sessions.get(role).token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ title: `DENIED-${role}` }) });
-        assert.equal(denied.status, 403, 'Direct issue POST is denied too');
-      }
-    });
-    await test(`${role}-workspace-navigation`, async () => {
-      await visit('/hq');
-      const links = await page.getByTestId('workspace-nav-item').evaluateAll(elements => elements.map(el => ({ id: el.dataset.workspaceId, href: el.getAttribute('href') })));
-      const outcomes = [];
-      for (const link of links) {
-        await page.goto(`${target.httpBase}${link.href}`, { waitUntil: 'domcontentloaded' });
-        await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
-        const alert = page.locator('.workspace-access-error, .workflow-frame [role="alert"]');
-        outcomes.push({ workspace: link.id, path: new URL(page.url()).pathname, alerts: await alert.allTextContents() });
-      }
-      writeFileSync(`${output}/${role}-navigation.json`, JSON.stringify(outcomes, null, 2));
-      assert(outcomes.every(o => !o.alerts.length), JSON.stringify(outcomes.filter(o => o.alerts.length)));
-    });
-    if (!['admin', 'ceo'].includes(role)) await test(`${role}-admin-api-denied`, async () => {
-      const response = await fetch(`${target.httpBase}/api/admin/users`, { headers: { Authorization: `Bearer ${sessions.get(role).token}` } });
-      assert.equal(response.status, 403);
-    });
-  }
 } catch (e) { results.push({ id: 'setup', status: 'FAIL', reason: e.message }); }
 finally {
+  // Scratch DB do with-test-db sở hữu và sẽ bị drop; dọn tường minh các dòng file này tạo.
+  if (pid) {
+    for (const [sql, params] of [
+      ['DELETE FROM payments WHERE payment_request_id IN (SELECT pr.id FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id WHERE c.project_id=$1)', [pid]],
+      ['DELETE FROM payment_requests WHERE id IN (SELECT pr.id FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id WHERE c.project_id=$1)', [pid]],
+      ['DELETE FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id=$1)', [pid]],
+      ['DELETE FROM contracts WHERE project_id=$1', [pid]],
+      ["DELETE FROM issues WHERE project_id=$1 AND title LIKE 'ROLE%'", [pid]],
+      ["DELETE FROM file_uploads WHERE original_filename='ROLE-synthetic.xlsx'", []],
+    ]) await db.query(sql, params).catch((e) => console.error(`cleanup: ${e.message}`));
+  }
   await browser?.close(); await db.end();
   writeFileSync(`${output}/results.json`, JSON.stringify({ dataset: 'SYNTHETIC_SCRATCH', results }, null, 2));
   process.exitCode = results.some(r => r.status === 'FAIL') ? 1 : 0;
