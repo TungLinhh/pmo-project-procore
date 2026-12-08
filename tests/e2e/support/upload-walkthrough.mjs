@@ -82,6 +82,15 @@ export async function runUploadWalkthrough({ base, db, projectId, zipFile, files
       }
       assert(!/\bNaN\b/.test(await page.locator('body').innerText()));
       checks.push('UI route ' + route);
+      if (route === '/hq') {
+        // B16: bấm link trong pillar-card bằng `data-testid`, không bám nhãn dịch
+        // ("View Details →" / "Mở trụ cột →"). Điều hướng phải giữ ?project.
+        const pillar = page.getByTestId('pillar-card').first().getByRole('link').first();
+        await pillar.waitFor();
+        await pillar.click();
+        await page.waitForURL((url) => new URL(url).searchParams.get('project') === String(projectId));
+        checks.push('UI pillar link keeps project');
+      }
     }
     assert.deepEqual(pageErrors, []); assert.deepEqual(httpErrors, []);
     for (const row of uncovered) console.log(`UNCOVERED — ${row.route} ${row.code}: ${row.reason}`);

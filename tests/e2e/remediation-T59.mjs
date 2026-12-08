@@ -4,14 +4,19 @@
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 
-let pass = 0, fail = 0;
+let pass = 0, fail = 0, skip = 0;
 const check = async (name, fn) => {
   try {
-    await fn();
-    pass++;
-    console.log(`PASS — ${name}`);
+    const result = await fn();
+    if (result === 'SKIP') {
+      skip++;
+      console.log(`SKIP — ${name}`);
+    } else {
+      pass++;
+      console.log(`PASS — ${name}`);
+    }
   } catch (e) {
     fail++;
     console.log(`FAIL — ${name}: ${String(e.message).split('\n')[0]}`);
@@ -21,6 +26,7 @@ const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 const BASE = process.env.BASE_URL;
 const nonce = process.env.TEST_NONCE;
 const walk = readFileSync(`${ROOT}/tests/e2e/demo-walkthrough.mjs`, 'utf8');
+const uploadWalk = readFileSync(`${ROOT}/tests/e2e/support/upload-walkthrough.mjs`, 'utf8');
 const field = readFileSync(`${ROOT}/tests/e2e/phase5-field.mjs`, 'utf8');
 
 check('walkthrough: hết ok(true, skipped) lõi + shot artifacts + cleanup exit', () => {
@@ -28,7 +34,13 @@ check('walkthrough: hết ok(true, skipped) lõi + shot artifacts + cleanup exit
   assert.deepEqual(vacuous, [], `còn ok(true, skipped): ${vacuous}`);
   assert.ok(!/\/tmp\/demo-[a-z-]+\.png/.test(walk), 'shot còn ra /tmp (không review được)');
   assert.ok(walk.includes('artifacts/demo-walkthrough'), 'thiếu shot artifacts');
-  assert.ok(walk.includes('pillar-card'), 'pillar link còn bám text dịch');
+  // B16: demo-walkthrough đã chuyển sang support/upload-walkthrough.mjs. Điều hướng
+  // pillar bằng testid nằm ở tests/e2e/support/upload-walkthrough.mjs (khối '/hq').
+  const pillarStart = uploadWalk.indexOf("getByTestId('pillar-card')");
+  const pillarEnd = uploadWalk.indexOf("checks.push('UI pillar link keeps project')");
+  const pillarBlock = pillarStart >= 0 && pillarEnd > pillarStart ? uploadWalk.slice(pillarStart, pillarEnd) : '';
+  assert.ok(pillarBlock.includes('.click()'), 'pillar link còn bám text dịch (không bấm bằng testid)');
+  assert.ok(pillarBlock.includes("searchParams.get('project')"), 'thiếu kiểm điều hướng pillar giữ ?project');
 });
 
 check('field: UI save + SQL exact project + cleanup trên scratch riêng', () => {
@@ -105,16 +117,31 @@ await check('phase5-field xanh (UI + SQL persist)', async () => {
   assert.match(out, /"status":"PASS"/, `thiếu PASS: ${out.slice(-300)}`);
 });
 
-await check('walkthrough shot vào artifacts (không /tmp)', async () => {
+await check('walkthrough: PASS thật (PASS + SCOPE) hoặc SKIP_RESULT hợp lệ', async () => {
   mkdirSync('artifacts/demo-walkthrough', { recursive: true });
   const out = execFileSync(process.execPath, ['tests/e2e/demo-walkthrough.mjs'], { encoding: 'utf8', timeout: 900000 });
-  assert.match(out, /checks passed/, `thiếu tổng kết: ${out.slice(-300)}`);
-  assert.ok(!/FAIL/.test(out.split('checks passed')[0] || ''), 'có check FAIL');
-  const shots = readdirSync('artifacts/demo-walkthrough').filter((f) => f.endsWith('.png'));
-  assert.ok(shots.length >= 7, `thiếu shot artifacts (got ${shots.length}: ${shots.slice(0, 4)})`);
-  for (const f of shots) assert.ok(!f.includes('/tmp'), 'shot lọt /tmp');
-  void existsSync;
+  const skipLine = out.split('\n').find((line) => line.startsWith('SKIP_RESULT '));
+  if (skipLine) {
+    // reference_sheets/ bị gitignore nên CI sạch chỉ có thể SKIP. SKIP không phải
+    // PASS: phải công bố JSON đúng lý do và không được nhận đã xác minh dữ liệu.
+    const skipped = JSON.parse(skipLine.slice('SKIP_RESULT '.length));
+    assert.equal(skipped.status, 'SKIP', 'SKIP_RESULT phải khai status SKIP');
+    assert.equal(skipped.scope, 'local_private_workbook_smoke');
+    assert.ok(Array.isArray(skipped.missing) && skipped.missing.length > 0, 'SKIP phải nêu thiếu workbook nào');
+    assert.equal(skipped.historicalDataVerified, false, 'SKIP không được nhận đã xác minh dữ liệu lịch sử');
+    assert.ok(!/^PASS:/m.test(out), 'SKIP không được in PASS');
+    return 'SKIP';
+  }
+  assert.match(out, /^PASS: both local workbooks imported/m, `thiếu PASS thật: ${out.slice(-300)}`);
+  assert.match(out, /^SCOPE:/m, `thiếu SCOPE: ${out.slice(-300)}`);
+  assert.ok(!/^FAIL/m.test(out), 'có FAIL trong output');
+  // Ảnh: demo-walkthrough chạy capture:false nên không sinh PNG; helper
+  // support/upload-walkthrough.mjs chỉ chụp khi caller bật (synthetic-walkthrough).
+  const receipt = JSON.parse(readFileSync('artifacts/demo-walkthrough/receipt.json', 'utf8'));
+  assert.equal(receipt.status, 'PASS', 'receipt phải ghi PASS');
+  assert.equal(receipt.scope, 'LOCAL_WORKBOOK_SMOKE_ONLY');
+  assert.equal(receipt.historicalDataVerified, false, 'receipt không được nhận đã xác minh dữ liệu lịch sử');
 });
 
-console.log(pass && !fail ? '\nALL PASS' : `\n${fail} FAILURE(S)`);
+console.log(fail ? `\n${fail} FAILURE(S)` : `\nALL PASS${skip ? ` (${skip} SKIP)` : ''}`);
 process.exit(fail ? 1 : 0);

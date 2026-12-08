@@ -6,20 +6,41 @@ import '../tools/require-test-target.mjs';
 import { waitForServer } from './lib.mjs';
 import { spawn } from 'node:child_process';
 import { readFileSync, unlinkSync } from 'node:fs';
+import pg from 'pg';
+import { seedSecondTenant } from '../tools/fixture-data.mjs';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 const BASE = 'http://localhost:3117';
 const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3117' }, stdio: 'ignore' });
+const pool = new pg.Pool({ connectionString: DB });
 await waitForServer(BASE);
+
+// Tenant thứ hai do fixture dựng (không đòi PILOT được provision sẵn), dọn ở finally.
+async function cleanupSecondTenant() {
+  const t = (await pool.query("SELECT id FROM tenants WHERE code = 'PILOT'")).rows[0];
+  if (!t) return;
+  const projects = (await pool.query('SELECT id FROM projects WHERE tenant_id = $1', [t.id])).rows.map((r) => r.id);
+  if (projects.length) {
+    await pool.query('DELETE FROM zones WHERE project_id = ANY($1::int[])', [projects]);
+    await pool.query('DELETE FROM project_members WHERE project_id = ANY($1::int[])', [projects]);
+  }
+  await pool.query('DELETE FROM project_members WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)', [t.id]);
+  await pool.query('DELETE FROM audit_log WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM users WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM projects WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM departments WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM tenants WHERE id = $1', [t.id]);
+}
 
 const stagedKeys = [];
 const uploadIds = [];
 try {
+  const pilotSeed = await seedSecondTenant(pool);
   const loginAs = async (email) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }) }).then(r => r.json()).then(j => j.token);
   const adminT = await loginAs('admin@hbg.com');
-  const pilotT = await loginAs('admin@pilot.test');
+  const pilotT = await loginAs(pilotSeed.adminEmail);
   ok(!!adminT && !!pilotT, 'both logins');
   const H = (t) => ({ Authorization: `Bearer ${t}` });
   const get = (t, p) => fetch(BASE + p, { headers: H(t) }).then(async r => ({ s: r.status, j: await r.json().catch(() => null) }));
@@ -91,6 +112,15 @@ try {
       try { unlinkSync(getFilePath(k)); } catch {}
     }
   }
+  await cleanupSecondTenant().catch((e) => console.error(`cleanup PILOT lỗi: ${e.message}`));
+  // Đếm toàn cục sau dọn, không tin "đã xoá" mà không đo.
+  const pilotLeft = await pool.query("SELECT count(*)::int AS n FROM tenants WHERE code = 'PILOT'").then((r) => r.rows[0].n).catch(() => -1);
+  if (pilotLeft !== 0) { console.log(`FAIL — tenant PILOT còn sót sau dọn (${pilotLeft})`); failures++; }
+  const uploadsLeft = uploadIds.length
+    ? await pool.query('SELECT count(*)::int AS n FROM file_uploads WHERE id = ANY($1::int[])', [uploadIds]).then((r) => r.rows[0].n).catch(() => -1)
+    : 0;
+  if (uploadsLeft !== 0) { console.log(`FAIL — file_uploads còn sót sau dọn (${uploadsLeft})`); failures++; }
+  await pool.end().catch(() => {});
   srv.kill('SIGTERM');
   await new Promise(r => setTimeout(r, 1000));
 }
