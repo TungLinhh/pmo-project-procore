@@ -722,6 +722,16 @@ mrRouter.post('/:id/approve', async (req, res) => {
       defer: true,
       note: `Duyệt yêu cầu vật tư ${current.code}`,
     }, async (client) => {
+      // Cùng thứ tự khoá với đường huỷ/đóng MR (transitionRow khoá dòng MR rồi
+      // mới tới approval_instances). Khoá approval trước rồi mới khoá MR từng
+      // gây `deadlock detected` khi approve và cancel chạy song song.
+      const locked = (await client.query(
+        'SELECT status FROM material_requests WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+        [current.id, req.user.tenant_id],
+      )).rows[0];
+      if (!locked || locked.status !== current.status) {
+        throw Object.assign(new Error('MR đã đổi trạng thái, tải lại rồi thử tiếp'), { status: 409, code: 'STALE_RECORD' });
+      }
       const q = clientQ(client);
       const { instance } = await startApproval(q, {
         tenantId: req.user.tenant_id, projectId: current.project_id,
@@ -770,6 +780,14 @@ mrRouter.post('/:id/reject', async (req, res) => {
       defer: true,
       note: `Từ chối yêu cầu vật tư ${current.code}: ${reason}`,
     }, async (client) => {
+      // Cùng thứ tự khoá với approve và cancel: MR trước, approval sau.
+      const locked = (await client.query(
+        'SELECT status FROM material_requests WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+        [current.id, req.user.tenant_id],
+      )).rows[0];
+      if (!locked || locked.status !== current.status) {
+        throw Object.assign(new Error('MR đã đổi trạng thái, tải lại rồi thử tiếp'), { status: 409, code: 'STALE_RECORD' });
+      }
       const q = clientQ(client);
       const { instance } = await startApproval(q, {
         tenantId: req.user.tenant_id, projectId: current.project_id,
@@ -874,6 +892,21 @@ poRouter.patch('/:id', async (req, res) => {
       if (!locked || locked.status !== 'DRAFT') {
         throw Object.assign(new Error('PO không còn ở trạng thái DRAFT'), { status: 409, code: 'PO_LOCKED' });
       }
+      // Đang chờ duyệt mà sửa nội dung thì cấp sau duyệt một chứng từ khác cấp
+      // trước đã xem. Khoá dòng PO ở trên đã loại đua với bước duyệt (bước duyệt
+      // cũng khoá PO trước), nên chỉ cần đọc trạng thái approval trong cùng tx.
+      // `note` là ghi chú, không đổi nội dung duyệt, nên vẫn cho sửa.
+      const contentChange = lines !== null
+        || ['vendor_id', 'order_date', 'expected_date', 'currency'].some((key) => b[key] !== undefined);
+      if (contentChange) {
+        const open = await openApproval(clientQ(client), req.user.tenant_id, 'purchase_order', current.id);
+        if (open) {
+          throw Object.assign(
+            new Error(`PO đang chờ duyệt (cấp ${open.current_level}/${open.total_levels}), không sửa nội dung`),
+            { status: 409, code: 'PO_LOCKED_FOR_APPROVAL' },
+          );
+        }
+      }
       if (fields.length > 0) {
         params.push(current.id, req.user.tenant_id);
         await client.query(
@@ -931,6 +964,17 @@ poRouter.post('/:id/issue', async (req, res) => {
       defer: true,
       note: `Phát hành đơn đặt hàng ${current.code}`,
     }, async (client) => {
+      // Cùng thứ tự khoá với đường huỷ PO (transitionRow khoá purchase_orders
+      // rồi mới tới approval_instances): dòng PO TRƯỚC, approval SAU. Thứ tự
+      // ngược lại từng gây `deadlock detected` (500) khi approve và cancel
+      // chạy song song. Khoá ở đây cũng chặn PATCH sửa nội dung giữa các cấp.
+      const locked = (await client.query(
+        'SELECT status FROM purchase_orders WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+        [current.id, req.user.tenant_id],
+      )).rows[0];
+      if (!locked || locked.status !== 'DRAFT') {
+        throw Object.assign(new Error('PO không còn ở trạng thái DRAFT'), { status: 409, code: 'PO_LOCKED' });
+      }
       const q = clientQ(client);
       const { instance } = await startApproval(q, {
         tenantId: req.user.tenant_id, projectId: current.project_id,

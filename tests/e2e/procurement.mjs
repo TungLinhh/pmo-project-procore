@@ -322,6 +322,99 @@ try {
   const floatVoid = await api(pmToken, `/api/goods-receipts/${floatGrn.data.id}/void`, { method: 'POST', body: JSON.stringify({ reason: 'Nhập nhầm' }) });
   check('huỷ GRN khi tồn vừa đủ → không GRN_STOCK_CONSUMED oan', floatVoid.status === 200, `${floatVoid.status} ${floatVoid.data.code || ''}`);
 
+  // ── PO đang duyệt: khoá nội dung + approve/cancel không deadlock ─────────
+  // Chain 2 cấp để sau khi duyệt cấp 1 PO vẫn DRAFT: đúng trạng thái "đang chờ
+  // duyệt" mà PATCH từng sửa được. Cấp 1 và 2 đều PROCUREMENT để mọi request
+  // trong bài này dùng cùng một token và đều chạm được bước khoá.
+  const poChain = await api(admin, '/api/approval-chains', {
+    method: 'POST',
+    body: JSON.stringify({ resource_type: 'purchase_order', levels: [{ level: 1, role: 'PROCUREMENT' }, { level: 2, role: 'PROCUREMENT' }] }),
+  });
+  check('cấu hình chain PO 2 cấp', poChain.status === 200, `${poChain.status} ${poChain.data.code || ''}`);
+
+  const makeDraftPo = async (lines) => {
+    const created = await api(procToken, `/api/projects/${pid}/procurement/purchase-orders`, {
+      method: 'POST',
+      body: JSON.stringify({ code: nextCode('PO-LOCK'), vendor_id: vendor.id, order_date: '2026-12-05', lines }),
+    });
+    assert.equal(created.status, 201, `tạo PO khoá: ${JSON.stringify(created.data)}`);
+    return created.data;
+  };
+
+  const poLock = await makeDraftPo([{ material_code: 'LOCK-A', name_vi: 'Khoá duyệt', unit: 'kg', qty: 5, unit_price: 10 }]);
+  const issueLevel1 = await api(procToken, `/api/purchase-orders/${poLock.id}/issue`, { method: 'POST' });
+  check('PO còn DRAFT sau cấp 1/2 (đang chờ duyệt)', issueLevel1.status === 200 && issueLevel1.data.status === 'DRAFT'
+    && issueLevel1.data.approval?.status === 'PENDING',
+  `${issueLevel1.status} ${issueLevel1.data.status} approval=${issueLevel1.data.approval?.status}`);
+
+  const patchLines = await api(procToken, `/api/purchase-orders/${poLock.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ lines: [{ material_code: 'LOCK-A', name_vi: 'Khoá duyệt', unit: 'kg', qty: 999, unit_price: 777 }] }),
+  });
+  check('PO đang chờ duyệt: sửa dòng (qty/giá) → 409 PO_LOCKED_FOR_APPROVAL',
+    patchLines.status === 409 && patchLines.data.code === 'PO_LOCKED_FOR_APPROVAL',
+    `${patchLines.status} ${patchLines.data.code || ''}`);
+  const vendor2 = (await s.db.query(
+    "INSERT INTO vendors (tenant_id, code, name, status) VALUES ($1, $2, $3, 'ACTIVE') RETURNING id",
+    [tenant, `V2-${Date.now()}`, 'NCC thứ hai'],
+  )).rows[0];
+  const patchVendor = await api(procToken, `/api/purchase-orders/${poLock.id}`, {
+    method: 'PATCH', body: JSON.stringify({ vendor_id: vendor2.id }),
+  });
+  check('PO đang chờ duyệt: đổi vendor → 409 PO_LOCKED_FOR_APPROVAL',
+    patchVendor.status === 409 && patchVendor.data.code === 'PO_LOCKED_FOR_APPROVAL',
+    `${patchVendor.status} ${patchVendor.data.code || ''}`);
+  const patchNote = await api(procToken, `/api/purchase-orders/${poLock.id}`, {
+    method: 'PATCH', body: JSON.stringify({ note: 'Ghi chú không đổi nội dung duyệt' }),
+  });
+  check('PO đang chờ duyệt: sửa ghi chú vẫn được', patchNote.status === 200
+    && patchNote.data.note === 'Ghi chú không đổi nội dung duyệt', `${patchNote.status} ${patchNote.data.code || ''}`);
+  const poLockAfter = await api(procToken, `/api/purchase-orders/${poLock.id}`);
+  check('PO bị chặn không đổi qty/giá/vendor', Number(poLockAfter.data.lines[0].qty) === 5
+    && Number(poLockAfter.data.lines[0].unit_price) === 10 && poLockAfter.data.vendor_id === vendor.id,
+  `qty=${poLockAfter.data.lines[0].qty} giá=${poLockAfter.data.lines[0].unit_price} vendor=${poLockAfter.data.vendor_id}`);
+
+  // Đóng vòng duyệt trực tiếp: đường huỷ thật cũng huỷ PO nên PO không quay lại
+  // DRAFT được; đóng instance để chứng minh cổng khoá gắn với approval PENDING.
+  await s.db.query(
+    `UPDATE approval_instances SET status = 'CANCELLED', closed_at = now()
+      WHERE resource_type = 'purchase_order' AND resource_id = $1 AND status = 'PENDING'`,
+    [poLock.id],
+  );
+  const patchAfterClose = await api(procToken, `/api/purchase-orders/${poLock.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ lines: [{ material_code: 'LOCK-A', name_vi: 'Khoá duyệt', unit: 'kg', qty: 6, unit_price: 11 }] }),
+  });
+  check('hết chờ duyệt: sửa lại được (200)', patchAfterClose.status === 200
+    && Number(patchAfterClose.data.lines[0].qty) === 6, `${patchAfterClose.status} ${patchAfterClose.data.code || ''}`);
+
+  // Xen kẽ approve/cancel trên cùng một PO. Hai transaction từng khoá
+  // purchase_orders và approval_instances theo thứ tự ngược nhau → Postgres
+  // `deadlock detected` (500). Không được có 500; trạng thái cuối phải nhất quán.
+  const raceProblems = [];
+  for (let round = 1; round <= 5; round++) {
+    const poRace = await makeDraftPo([{ material_code: `RACE-${round}`, name_vi: 'Đua duyệt', unit: 'kg', qty: 1, unit_price: 1 }]);
+    const opened = await api(procToken, `/api/purchase-orders/${poRace.id}/issue`, { method: 'POST' });
+    assert.equal(opened.status, 200, `mở vòng duyệt: ${JSON.stringify(opened.data)}`);
+    const settled = await Promise.allSettled([
+      api(procToken, `/api/purchase-orders/${poRace.id}/issue`, { method: 'POST' }),
+      api(procToken, `/api/purchase-orders/${poRace.id}/cancel`, { method: 'POST' }),
+    ]);
+    const responses = settled.map((r) => (r.status === 'fulfilled' ? r.value : { status: 0, data: String(r.reason) }));
+    for (const r of responses) {
+      if (r.status >= 500 || /deadlock/i.test(JSON.stringify(r.data))) {
+        raceProblems.push(`vòng ${round}: ${r.status} ${JSON.stringify(r.data).slice(0, 140)}`);
+      }
+    }
+    const finalPo = await api(procToken, `/api/purchase-orders/${poRace.id}`);
+    const approvalStatus = finalPo.data.approval?.status;
+    const consistent = (finalPo.data.status === 'ISSUED' && approvalStatus === 'APPROVED')
+      || (finalPo.data.status === 'CANCELLED' && approvalStatus === 'CANCELLED');
+    if (!consistent) raceProblems.push(`vòng ${round}: cuối ${finalPo.data.status}/${approvalStatus}`);
+  }
+  check('xen kẽ approve/cancel 5 vòng: không 500/deadlock, trạng thái cuối nhất quán',
+    raceProblems.length === 0, raceProblems.join(' ; '));
+
   // ── Cách ly dự án ────────────────────────────────────────────────────────
   const otherProject = await api(admin, '/api/projects', {
     method: 'POST', body: JSON.stringify({ code: `PROC-X-${Date.now()}`, name_vi: 'Dự án khác' }),
