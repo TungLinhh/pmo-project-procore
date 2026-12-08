@@ -19,6 +19,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
 import { summarizeLeadTime } from '../lib/lead-time.js';
+import { toMicros } from '../lib/num.js';
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval,
   clientQ, dbQ,
@@ -471,14 +472,18 @@ projectProcurementRouter.post('/inventory-transactions', async (req, res) => {
         error.status = 404;
         throw error;
       }
-      if (type === 'ISSUE') {
+      // Mọi giao dịch làm giảm tồn đều phải kiểm tồn: ISSUE và cả ADJUSTMENT
+      // âm, nếu không một lần điều chỉnh âm đưa kho xuống dưới 0 mà không ai chặn.
+      if (delta < 0) {
         const balance = await client.query(
           `SELECT COALESCE(SUM(qty_delta), 0) AS qty FROM inventory_transactions
             WHERE tenant_id = $1 AND project_id = $2 AND warehouse_id = $3 AND material_code = $4`,
           [req.user.tenant_id, project.id, warehouseId, materialCode],
         );
-        if (Number(balance.rows[0].qty) + delta < 0) {
-          const error = new Error(`Tồn kho không đủ để xuất ${materialCode}: còn ${Number(balance.rows[0].qty)}`);
+        const onHand = Number(balance.rows[0].qty);
+        if (toMicros(onHand) + toMicros(delta) < 0) {
+          const action = type === 'ISSUE' ? 'xuất' : 'điều chỉnh';
+          const error = new Error(`Tồn kho không đủ để ${action} ${materialCode}: còn ${onHand}`);
           error.status = 422;
           error.code = 'INSUFFICIENT_STOCK';
           throw error;
@@ -1006,6 +1011,7 @@ poRouter.post('/:id/goods-receipts', async (req, res) => {
         GROUP BY gl.purchase_order_line_id`,
     ).allAsync(po.id);
     const receivedByLine = new Map(posted.map((row) => [Number(row.purchase_order_line_id), Number(row.received)]));
+    const receivedThisGrn = new Map();
     const lines = b.lines.map((line) => {
       const poLineId = Number(line.purchase_order_line_id);
       const poLine = byId.get(poLineId);
@@ -1016,18 +1022,26 @@ poRouter.post('/:id/goods-receipts', async (req, res) => {
       }
       const received = Number(line.qty_received || 0);
       const rejected = Number(line.qty_rejected || 0);
-      if (!Number.isFinite(received) || received < 0 || !Number.isFinite(rejected) || rejected < 0 || received + rejected <= 0) {
+      if (!Number.isFinite(received) || received < 0 || !Number.isFinite(rejected) || rejected < 0
+        || toMicros(received) + toMicros(rejected) <= 0) {
         const error = new Error('qty_received/qty_rejected invalid');
         error.status = 422;
         throw error;
       }
+      // Cộng dồn theo PO line trong chính GRN này trước khi kiểm trần: nhiều
+      // dòng có thể cùng trỏ một PO line, nếu kiểm từng dòng thì 6 + 6 trên PO
+      // line 10 vẫn lọt. Cộng dồn dần giữ nguyên thứ tự báo lỗi cũ (dòng đầu
+      // vượt trần vẫn báo trước khi xét dòng sau).
       const already = receivedByLine.get(poLineId) || 0;
-      if (already + received > Number(poLine.qty)) {
-        const error = new Error(`Nhận vượt khối lượng PO cho ${poLine.material_code}: đã nhận ${already}, còn ${Number(poLine.qty) - already}`);
+      const groupMicros = (receivedThisGrn.get(poLineId) || 0) + toMicros(received);
+      const remainingMicros = toMicros(poLine.qty) - toMicros(already);
+      if (groupMicros > remainingMicros) {
+        const error = new Error(`Nhận vượt khối lượng PO cho ${poLine.material_code}: đã nhận ${already}, còn ${remainingMicros / 1e6}`);
         error.status = 422;
         error.code = 'OVER_RECEIPT';
         throw error;
       }
+      receivedThisGrn.set(poLineId, groupMicros);
       return { poLine, qty_received: received, qty_rejected: rejected, note: line.note || null };
     });
     const row = await withAudit(req, {
@@ -1147,11 +1161,22 @@ grnRouter.post('/:id/post', async (req, res) => {
         [current.purchase_order_id, current.id],
       );
       const priorByLine = new Map(priorRows.rows.map((row) => [Number(row.purchase_order_line_id), Number(row.qty)]));
+      // Cộng gộp các dòng cùng PO line trong chính GRN này: dữ liệu có thể được
+      // tạo trước khi bước kiểm lúc tạo được vá, và ghi sổ mới là chốt thật.
+      const thisGrnByLine = new Map();
       for (const line of lines.rows) {
-        const prior = priorByLine.get(Number(line.purchase_order_line_id)) || 0;
-        if (prior + Number(line.qty_received) > Number(line.ordered_qty)) {
+        const poLineId = Number(line.purchase_order_line_id);
+        const entry = thisGrnByLine.get(poLineId)
+          || { qtyMicros: 0, materialCode: line.material_code, orderedQty: Number(line.ordered_qty) };
+        entry.qtyMicros += toMicros(line.qty_received);
+        thisGrnByLine.set(poLineId, entry);
+      }
+      for (const [poLineId, entry] of thisGrnByLine) {
+        const prior = priorByLine.get(poLineId) || 0;
+        const remainingMicros = toMicros(entry.orderedQty) - toMicros(prior);
+        if (entry.qtyMicros > remainingMicros) {
           const error = new Error(
-            `Nhận vượt khối lượng PO cho ${line.material_code}: đặt ${line.ordered_qty}, đã nhận ${prior}, nhận thêm ${line.qty_received}`,
+            `Nhận vượt khối lượng PO cho ${entry.materialCode}: đặt ${entry.orderedQty}, đã nhận ${prior}, nhận thêm ${entry.qtyMicros / 1e6}`,
           );
           error.status = 422;
           error.code = 'OVER_RECEIPT';
@@ -1220,16 +1245,17 @@ grnRouter.post('/:id/void', async (req, res) => {
         for (const line of lines.rows) {
           if (Number(line.qty_received) <= 0) continue;
           const code = line.material_code;
-          reversal.set(code, (reversal.get(code) || 0) + Number(line.qty_received));
+          reversal.set(code, (reversal.get(code) || 0) + toMicros(line.qty_received));
         }
-        for (const [code, qty] of reversal) {
+        for (const [code, qtyMicros] of reversal) {
           const balance = await client.query(
             `SELECT COALESCE(SUM(qty_delta), 0) AS qty FROM inventory_transactions
               WHERE tenant_id = $1 AND project_id = $2 AND warehouse_id = $3 AND material_code = $4`,
             [req.user.tenant_id, current.project_id, current.warehouse_id, code],
           );
-          if (Number(balance.rows[0].qty) - qty < 0) {
-            const error = new Error(`Không thể huỷ ${current.code}: ${code} đã xuất kho, tồn còn ${Number(balance.rows[0].qty)}`);
+          const onHand = Number(balance.rows[0].qty);
+          if (toMicros(onHand) - qtyMicros < 0) {
+            const error = new Error(`Không thể huỷ ${current.code}: ${code} đã xuất kho, tồn còn ${onHand}`);
             error.status = 422;
             error.code = 'GRN_STOCK_CONSUMED';
             throw error;

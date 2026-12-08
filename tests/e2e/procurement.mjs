@@ -239,6 +239,89 @@ try {
   const list = await api(procToken, `/api/projects/${pid}/procurement/material-requests?limit=1`);
   check('danh sách MR có X-Total-Count', list.status === 200 && list.data.length === 1 && Number(list.headers.get('X-Total-Count')) >= 2, `${list.status} rows=${list.data.length} total=${list.headers.get('X-Total-Count')}`);
 
+  // ── Kho: chặn vượt trần, điều chỉnh âm, sai số NUMERIC ───────────────────
+  // Ba lỗi cùng gốc: kiểm theo từng dòng, so sánh bằng float, và chỉ chặn tồn
+  // âm ở nhánh ISSUE. PO phụ không gắn MR, dùng chung kho của dự án.
+  let seq = 0;
+  const nextCode = (prefix) => `${prefix}-${Date.now()}-${++seq}`;
+  const makeIssuedPo = async (lines) => {
+    const created = await api(procToken, `/api/projects/${pid}/procurement/purchase-orders`, {
+      method: 'POST', body: JSON.stringify({ code: nextCode('PO-K'), vendor_id: vendor.id, order_date: '2026-12-05', lines }),
+    });
+    assert.equal(created.status, 201, `tạo PO phụ: ${JSON.stringify(created.data)}`);
+    const issuedPo = await api(procToken, `/api/purchase-orders/${created.data.id}/issue`, { method: 'POST' });
+    assert.equal(issuedPo.status, 200, `phát hành PO phụ: ${JSON.stringify(issuedPo.data)}`);
+    return created.data;
+  };
+  const createGrn = (poId, lines) => api(siteToken, `/api/purchase-orders/${poId}/goods-receipts`, {
+    method: 'POST',
+    body: JSON.stringify({ code: nextCode('GRN-K'), warehouse_id: warehouse.data.id, received_date: '2026-12-10', lines }),
+  });
+
+  // 1. Hai dòng cùng PO line trong MỘT GRN: 6 + 6 trên PO line 10 phải bị chặn.
+  const poCap = await makeIssuedPo([{ material_code: 'CAP-10', name_vi: 'Kiểm trần', unit: 'kg', qty: 10, unit_price: 1 }]);
+  const capLine = poCap.lines[0].id;
+  const grnOver = await createGrn(poCap.id, [
+    { purchase_order_line_id: capLine, qty_received: 6 },
+    { purchase_order_line_id: capLine, qty_received: 6 },
+  ]);
+  check('hai dòng GRN cùng PO line vượt trần → 422', grnOver.status === 422 && grnOver.data.code === 'OVER_RECEIPT', `${grnOver.status} ${grnOver.data.code}`);
+  const capGrns = await api(procToken, `/api/projects/${pid}/procurement/goods-receipts?purchase_order_id=${poCap.id}`);
+  check('GRN vượt trần không được tạo', capGrns.data.length === 0, `rows=${capGrns.data.length}`);
+  check('GRN vượt trần không sinh tồn kho', (await stockOf(procToken, pid, warehouse.data.id, 'CAP-10')) === 0);
+  check('PO chưa nhận vẫn ISSUED', (await api(procToken, `/api/purchase-orders/${poCap.id}`)).data.status === 'ISSUED');
+
+  // Đường ghi sổ vẫn phải chặn GRN cũ (dữ liệu tạo trước khi vá) có hai dòng
+  // cùng PO line vượt trần.
+  const adminId = (await s.db.query("SELECT id FROM users WHERE email = 'admin@hbg.com'")).rows[0].id;
+  const legacyGrn = (await s.db.query(
+    `INSERT INTO goods_receipts (tenant_id, project_id, purchase_order_id, warehouse_id, code, received_date, received_by, created_by)
+     VALUES ($1,$2,$3,$4,$5,'2026-12-10',$6,$6) RETURNING id`,
+    [tenant, pid, poCap.id, warehouse.data.id, nextCode('GRN-LEGACY'), adminId],
+  )).rows[0];
+  for (const q of [6, 6]) {
+    await s.db.query(
+      `INSERT INTO goods_receipt_lines (tenant_id, goods_receipt_id, purchase_order_line_id, qty_received)
+       VALUES ($1,$2,$3,$4)`,
+      [tenant, legacyGrn.id, capLine, q],
+    );
+  }
+  const postLegacy = await api(pmToken, `/api/goods-receipts/${legacyGrn.id}/post`, { method: 'POST' });
+  check('ghi sổ GRN hai dòng cùng PO line vượt trần → 422', postLegacy.status === 422 && postLegacy.data.code === 'OVER_RECEIPT', `${postLegacy.status} ${postLegacy.data.code}`);
+  check('PO vẫn ISSUED sau ghi sổ bị chặn', (await api(procToken, `/api/purchase-orders/${poCap.id}`)).data.status === 'ISSUED');
+
+  // 2. ADJUSTMENT âm không được đưa tồn xuống dưới 0.
+  const negativeAdjust = await api(procToken, `/api/projects/${pid}/procurement/inventory-transactions`, {
+    method: 'POST', body: JSON.stringify({ warehouse_id: warehouse.data.id, material_code: 'ADJ-ZERO', txn_type: 'ADJUSTMENT', qty_delta: -5, note: 'Kiểm kê thiếu' }),
+  });
+  check('điều chỉnh âm khi tồn 0 → 422', negativeAdjust.status === 422 && negativeAdjust.data.code === 'INSUFFICIENT_STOCK', `${negativeAdjust.status} ${negativeAdjust.data.code}`);
+  check('tồn vẫn 0 sau điều chỉnh bị chặn', (await stockOf(procToken, pid, warehouse.data.id, 'ADJ-ZERO')) === 0);
+
+  // 3. NUMERIC(18,4) về JS float: 0.1 + 0.2 không được vượt 0.3.
+  const poFloat = await makeIssuedPo([{ material_code: 'FLOAT-A', name_vi: 'Thép lẻ', unit: 'kg', qty: 0.3, unit_price: 1 }]);
+  const floatLine = poFloat.lines[0].id;
+  const float1 = await createGrn(poFloat.id, [{ purchase_order_line_id: floatLine, qty_received: 0.1 }]);
+  check('nhận 0.1 trên PO 0.3 → 201', float1.status === 201, `${float1.status} ${float1.data.code || ''}`);
+  await api(pmToken, `/api/goods-receipts/${float1.data.id}/post`, { method: 'POST' });
+  const float2 = await createGrn(poFloat.id, [{ purchase_order_line_id: floatLine, qty_received: 0.2 }]);
+  check('nhận tiếp 0.2 trên PO 0.3 → 201, không 422 oan', float2.status === 201, `${float2.status} ${float2.data.code || ''}`);
+  if (float2.status === 201) await api(pmToken, `/api/goods-receipts/${float2.data.id}/post`, { method: 'POST' });
+  check('tồn đúng 0.3', (await stockOf(procToken, pid, warehouse.data.id, 'FLOAT-A')) === 0.3);
+
+  // Huỷ GRN: tổng đảo của nhiều dòng cùng mã (0.1 + 0.2) không được lớn hơn tồn
+  // 0.3 chỉ vì sai số float.
+  const poVoidFloat = await makeIssuedPo([{ material_code: 'FLOAT-B', name_vi: 'Thép lẻ 2', unit: 'kg', qty: 0.3, unit_price: 1 }]);
+  const voidLine = poVoidFloat.lines[0].id;
+  const floatGrn = await createGrn(poVoidFloat.id, [
+    { purchase_order_line_id: voidLine, qty_received: 0.1 },
+    { purchase_order_line_id: voidLine, qty_received: 0.2 },
+  ]);
+  check('GRN 0.1 + 0.2 trên PO 0.3 tạo được', floatGrn.status === 201, `${floatGrn.status} ${floatGrn.data.code || ''}`);
+  const floatPost = await api(pmToken, `/api/goods-receipts/${floatGrn.data.id}/post`, { method: 'POST' });
+  check('ghi sổ GRN 0.1 + 0.2', floatPost.status === 200, `${floatPost.status} ${floatPost.data.code || ''}`);
+  const floatVoid = await api(pmToken, `/api/goods-receipts/${floatGrn.data.id}/void`, { method: 'POST', body: JSON.stringify({ reason: 'Nhập nhầm' }) });
+  check('huỷ GRN khi tồn vừa đủ → không GRN_STOCK_CONSUMED oan', floatVoid.status === 200, `${floatVoid.status} ${floatVoid.data.code || ''}`);
+
   // ── Cách ly dự án ────────────────────────────────────────────────────────
   const otherProject = await api(admin, '/api/projects', {
     method: 'POST', body: JSON.stringify({ code: `PROC-X-${Date.now()}`, name_vi: 'Dự án khác' }),
