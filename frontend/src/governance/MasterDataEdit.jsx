@@ -33,9 +33,10 @@ const RESOURCE_LABEL_KEY = {
 const FIELDS = {
   vendors: [['code', 'md.f_code', true], ['name', 'md.f_name', true], ['tax_id', 'md.f_tax_id'], ['contact', 'md.f_contact'], ['category', 'md.f_category']],
   subcontractors: [['name', 'md.f_name', true], ['capability_summary', 'md.f_capability']],
-  // business_processes requires BOTH code and name server-side; bản cũ chỉ có
-  // `name` nên tạo từ màn này luôn 400.
-  'business-processes': [['code', 'md.f_code', true], ['name', 'md.f_name', true], ['description', 'md.f_description']],
+  // business_processes có cột `name_vi`/`name_en` (không có `name`/`description`);
+  // gửi `name` từng bị server bỏ im lặng rồi lưu dòng không tên. Form phải gửi
+  // đúng cột để không nhận 400.
+  'business-processes': [['code', 'md.f_code', true], ['name_vi', 'md.f_name', true], ['name_en', 'md.f_name_en']],
   suppliers: [['name', 'md.f_name', true], ['system', 'md.f_system'], ['category', 'md.f_category'], ['contact', 'md.f_contact'], ['location', 'md.f_location']],
   workers: [['code', 'md.f_code'], ['full_name', 'md.f_full_name', true], ['phone', 'md.f_phone'], ['role', 'md.f_role']],
   teams: [['code', 'md.f_code'], ['name', 'md.f_name', true]],

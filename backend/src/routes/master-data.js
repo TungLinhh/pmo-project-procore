@@ -152,7 +152,7 @@ router.post('/:resource', async (req, res) => {
   const REQUIRED = {
     vendors: ['name'], subcontractors: ['name'], suppliers: ['name'],
     workers: ['full_name'], teams: ['name'], cost_codes: ['code'],
-    resources: ['name'], business_processes: ['code'], departments: ['code', 'name_vi'],
+    resources: ['name'], business_processes: ['code', 'name_vi'], departments: ['code', 'name_vi'],
   };
   const required = REQUIRED[table] || ['name'];
   const missing = required.filter(c => data[c] == null || String(data[c]).trim() === '');

@@ -271,15 +271,19 @@ try {
   }
 
   // ---------------------------------------------------------------------
-  // 11. Business process: the create form offered only `name` while the
-  //     table requires code too, so creating one from the UI always 400'd.
+  // 11. Business process: bảng dùng name_vi/name_en, không có name/description.
+  //     Form từng gửi `name` và server bỏ im lặng rồi lưu name_vi null.
   // ---------------------------------------------------------------------
   {
-    const r = await api('/api/master-data/business-processes', POST(admin, { code: `REG-${stamp}`, name: 'Quy trình kiểm thử' }));
-    ok(r.status === 200 || r.status === 201, `tạo business process với code+name → 2xx (got ${r.status})`);
+    const r = await api('/api/master-data/business-processes', POST(admin, { code: `REG-${stamp}`, name_vi: 'Quy trình kiểm thử' }));
+    ok(r.status === 200 || r.status === 201, `tạo business process với code+name_vi → 2xx (got ${r.status})`);
     if (r.data?.id) created.businessProcesses.push(r.data.id);
     const bad = await api('/api/master-data/business-processes', POST(admin, { name: 'thiếu code' }));
     ok(bad.status === 400, `thiếu code vẫn bị từ chối 400 (got ${bad.status})`);
+    const dropped = await api('/api/master-data/business-processes', POST(admin, { code: `REG-${stamp}-x`, name: 'Quy trình cũ' }));
+    ok(dropped.status === 400 && /name/.test(dropped.data?.error || ''), `cột name không bị bỏ im lặng (got ${dropped.status} ${dropped.data?.error})`);
+    const nameless = await api('/api/master-data/business-processes', POST(admin, { code: `REG-${stamp}-y` }));
+    ok(nameless.status === 400 && /name_vi/.test(nameless.data?.error || ''), `thiếu name_vi bị từ chối 400 (got ${nameless.status} ${nameless.data?.error})`);
   }
 
   // ---------------------------------------------------------------------

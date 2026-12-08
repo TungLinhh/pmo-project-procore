@@ -957,6 +957,7 @@ export default {
   // Màn Dữ liệu chủ — sửa / ẩn / kích hoạt lại (2026-09-27)
   'md.f_code': 'Mã',
   'md.f_name': 'Tên',
+  'md.f_name_en': 'Tên (EN)',
   'md.f_full_name': 'Họ tên',
   'md.f_dept_name': 'Tên bộ phận',
   'md.f_tax_id': 'MST',

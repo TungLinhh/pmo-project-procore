@@ -325,8 +325,10 @@ router.post('/dsr/:id/resolve', async (req, res) => {
     });
     res.json(out);
   } catch (e) {
-    const code = /admin cuoi cung|apply\.name/.test(e.message || '') ? 422 : 500;
-    res.status(code).json({ error: e.message });
+    // Giữ mã do route/transaction tự đặt: 409 khi người khác đã xử lý xong,
+    // 422 khi chặn admin cuối cùng hoặc apply.name sai. Đoán lại bằng regex
+    // nuốt mất 409 và biến một cuộc đua bình thường thành 500.
+    res.status(e.status || 500).json(errorBody(e));
   }
 });
 

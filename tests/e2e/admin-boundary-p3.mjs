@@ -103,7 +103,25 @@ try {
   ok(resume.status === 201,
     `resume thiếu weekdays không 500 (got ${resume.status} ${JSON.stringify(resume.data).slice(0, 180)})`);
 
-  // ===== 5.8/1: guard "admin cuối" (cuối cùng, có thể xoá admin hiện tại) ==
+  // ===== 3.4: DSR đã xử lý phải 409, không bị catch đoán 500 ==============
+  // catch cũ chỉ giữ 422 nếu message khớp regex, còn lại 500 — nên mã 409 do
+  // chính route ném ra (hai admin cùng giải quyết một yêu cầu) bị nuốt.
+  const dsrUser = Number((await db.query(
+    `INSERT INTO users (tenant_id, email, name, role, password_hash)
+     SELECT tenant_id, $1, 'P3 dsr user', 'site', password_hash FROM users WHERE id = $2 RETURNING id`,
+    [`p3-dsr-${stamp}@hbg.com`, adminId],
+  )).rows[0].id);
+  createdAt.push(['users', dsrUser]);
+  const dsrId = Number((await db.query(
+    `INSERT INTO pdpl_requests (tenant_id, user_id, type, status, detail) VALUES ($1, $2, 'ACCESS', 'PENDING', 'P3 409 probe') RETURNING id`,
+    [tenantId, dsrUser],
+  )).rows[0].id);
+  const once = await api(`/api/admin/dsr/${dsrId}/resolve`, { method: 'POST', ...J(T, { decision: 'REJECTED' }) });
+  const twice = await api(`/api/admin/dsr/${dsrId}/resolve`, { method: 'POST', ...J(T, { decision: 'REJECTED' }) });
+  ok(once.status === 200 && twice.status === 409,
+    `DSR đã xử lý trả 409, không 500 (lần 1 ${once.status}, lần 2 ${twice.status})`);
+
+  // ===== 5.8/1: guard "admin cuối" (cuối cùng, có thể xoá admin hiện tại) =====
   await db.query(
     `INSERT INTO users (tenant_id, email, name, role, password_hash)
      SELECT tenant_id, $1, 'P3 admin 2', 'admin', password_hash FROM users WHERE id = $2`,
@@ -130,6 +148,11 @@ try {
   if (deptIds.length) {
     await db.query('UPDATE users SET department_id = NULL WHERE department_id = ANY($1::int[])', [deptIds])
       .catch((e) => console.error(`cleanup users.department_id: ${e.message}`));
+  }
+  const userIds = createdAt.filter(([table]) => table === 'users').map(([, id]) => id).filter(Boolean);
+  if (userIds.length) {
+    await db.query('DELETE FROM pdpl_requests WHERE user_id = ANY($1::int[])', [userIds])
+      .catch((e) => console.error(`cleanup pdpl_requests: ${e.message}`));
   }
   for (const [table, id] of createdAt) {
     if (id) await db.query(`DELETE FROM ${table} WHERE id = $1`, [id]).catch((e) => console.error(`cleanup ${table}: ${e.message}`));
