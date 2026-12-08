@@ -164,6 +164,15 @@ export function todayLocal(date = new Date()) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+// Calendar day of an API timestamp, in the viewer's timezone, as YYYY-MM-DD.
+// `report_date` is a `date` column but JSON carries it as a full ISO timestamp
+// (`2026-12-08` at +07 becomes `2026-12-07T17:00:00.000Z`); slicing the string
+// yields yesterday and made the field app fail to find today's report.
+export function localDay(value) {
+  const date = parseApiDate(value);
+  return date ? todayLocal(date) : '';
+}
+
 // Monday of the week containing `date`, as YYYY-MM-DD (local).
 export function mondayLocal(date = new Date()) {
   const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());

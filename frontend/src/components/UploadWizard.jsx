@@ -127,6 +127,17 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
     }
   }, [file]);
 
+  // Chọn file mới = phiên configure mới. Giữ doc type/zone của file trước là
+  // gửi nhầm ingestor hoặc zone 404 mà người dùng không thấy mình đã chọn gì.
+  const pickFile = useCallback((next) => {
+    setFile(next || null);
+    setDocType('');
+    setZoneId('');
+    setUploadId(null);
+    setPreview(null);
+    setResult(null);
+  }, []);
+
   const collectFiles = useCallback((fileList) => {
     const arr = Array.from(fileList || []).map(f => ({
       file: f, rel: f.webkitRelativePath || f.name, state: 'queued', upload_id: null, error: null,
@@ -290,7 +301,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   e.preventDefault();
                   e.currentTarget.classList.remove('drag-over');
                   const f = e.dataTransfer.files[0];
-                  if (f) setFile(f);
+                  if (f) pickFile(f);
                 }}
                 onClick={() => document.getElementById('wizard-file-input').click()}
               >
@@ -298,7 +309,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   <div>
                     <div className="wizard-file-name">{file.name}</div>
                     <div className="wizard-file-size">{(file.size / 1024).toFixed(1)} KB</div>
-                    <button className="btn-text" onClick={e => { e.stopPropagation(); setFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>{t('up.pick_other')}</button>
+                    <button className="btn-text" onClick={e => { e.stopPropagation(); pickFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>{t('up.pick_other')}</button>
                   </div>
                 ) : (
                   <div>
@@ -307,7 +318,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                     <div className="wizard-dropzone-hint">.xlsx, .xls</div>
                   </div>
                 )}
-                <input id="wizard-file-input" type="file" ref={fileInputRef} accept=".xlsx,.xls" style={{ display: 'none' }} onChange={e => setFile(e.target.files[0])} />
+                <input id="wizard-file-input" type="file" ref={fileInputRef} accept=".xlsx,.xls" style={{ display: 'none' }} onChange={e => pickFile(e.target.files[0])} />
               </div>
               ) : (
               <div>

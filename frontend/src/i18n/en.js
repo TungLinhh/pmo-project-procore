@@ -1450,6 +1450,7 @@ export default {
   'dr.pick_project_ph': 'Choose a project...',
   'dr.pick_project': 'Choose a project',
   'dr.create_failed': 'Could not create the report. Please try again.',
+  'dr.already_exists': 'A report for {date} already exists — opened it; the weather/note you just typed was not overwritten.',
   'dr.add_manpower_failed': 'Could not add manpower {role} × {count}. Please try again.',
   'dr.photos_failed': "Could not load this report's photos.",
   'dr.create_first': 'Create the report first',
@@ -2228,6 +2229,7 @@ export default {
   'md.no': 'No',
   'toast.err_load_image': 'Could not load the image',
   'obbox.save_failed': '[outbox] could not persist the queue (quota?):',
+  'obbox.corrupt_item': '[outbox] dropped one corrupt entry, kept the rest:',
   'time.just_now': 'Just now',
   // Hướng dẫn Trợ lý AI (đợt 12)
   'ask.sample_submittal': 'Which submittals are overdue?',
@@ -2398,6 +2400,7 @@ export default {
   'login.change_title': 'Change password',
   'login.change_sub': 'is using a temporary password — set a new one (10+ chars) to continue',
   'login.new_pass': 'New password',
+  'login.current_pass': 'Current password (temporary password)',
   'login.new_pass2': 'Repeat new password',
   'login.change_submit': 'CHANGE PASSWORD',
   'login.pass_mismatch': 'Passwords do not match',

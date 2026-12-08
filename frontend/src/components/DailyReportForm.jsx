@@ -10,7 +10,7 @@ import { useState, useEffect, useRef } from 'react';
 import { daily, constructionProgress, getUser } from '../api/index.js';
 import { toast } from './toast.js';
 import { t, useLang } from '../i18n/index.js';
-import { formatApiDay, todayLocal } from '../utils/datetime.js';
+import { formatApiDay, localDay, todayLocal } from '../utils/datetime.js';
 
 const STATUS_LABEL = (status) => `data.status.${status}`;
 const ERROR_MESSAGE = (error) => (error?.message || '').slice(0, 300);
@@ -106,19 +106,25 @@ function DailyReportBody({ onSaved, selectedProject }) {
 
   // Tự lưu nháp: thêm/sửa/xoá dòng lưu ngay khi bấm; phần đầu báo cáo lưu sau
   // 1,2 giây ngừng gõ. Chỉ gửi khi báo cáo còn sửa được.
+  //
+  // Debounce phải FLUSH được: bấm Trình / rời trang ngay sau khi gõ mà không
+  // chờ thì chữ vừa gõ mất, và request PATCH còn có thể chạy sau submit → 409.
+  const pendingHeaderSave = useRef(null);
   useEffect(() => {
-    if (!currentReport?.id || !currentReport.can_edit) return undefined;
+    if (!currentReport?.id || !currentReport.can_edit) { pendingHeaderSave.current = null; return undefined; }
     const saved = lastSaved.current.reportId === currentReport.id ? lastSaved.current : {
       weather: currentReport.weather_am || currentReport.weather || '', note: currentReport.notes || '',
     };
-    if (weather === saved.weather && note === saved.note) return undefined;
+    if (weather === saved.weather && note === saved.note) { pendingHeaderSave.current = null; return undefined; }
     let active = true;
-    const timer = setTimeout(async () => {
+    const run = async () => {
+      if (pendingHeaderSave.current?.run === run) pendingHeaderSave.current = null;
       setSaveState('saving');
       try {
         const updated = await daily.update(currentReport.id, { weather_am: weather, notes: note });
-        if (!active) return;
+        // Ghi nhận đã lưu kể cả khi effect đã dọn: nội dung này thật sự đã lên server.
         lastSaved.current = { reportId: currentReport.id, weather, note };
+        if (!active) return;
         setCurrentReport((prev) => ({ ...prev, ...updated }));
         setSaveState('saved');
       } catch (error) {
@@ -126,9 +132,45 @@ function DailyReportBody({ onSaved, selectedProject }) {
         setSaveState('idle');
         toast.error(t('fi.err_generic') + ERROR_MESSAGE(error));
       }
-    }, 1200);
-    return () => { active = false; clearTimeout(timer); };
+    };
+    const timer = setTimeout(run, 1200);
+    pendingHeaderSave.current = { run, timer };
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      // Không xoá pendingHeaderSave: nếu đây là unmount, effect dọn trang bên
+      // dưới còn cần gửi nốt. Effect kế tiếp sẽ ghi đè nó.
+    };
   }, [weather, note, currentReport, setCurrentReport, setSaveState]);
+
+  const flushHeader = async () => {
+    const pending = pendingHeaderSave.current;
+    if (!pending) return;
+    pendingHeaderSave.current = null;
+    clearTimeout(pending.timer);
+    await pending.run();
+  };
+
+  // Rời trang trong SPA = unmount: gửi nốt phần đầu còn nợ (fetch vẫn chạy tiếp).
+  useEffect(() => () => {
+    const pending = pendingHeaderSave.current;
+    if (!pending) return;
+    pendingHeaderSave.current = null;
+    clearTimeout(pending.timer);
+    pending.run();
+  }, []);
+
+  // Đóng tab / reload: fetch có thể bị cắt, nên vừa gửi vừa hỏi người dùng.
+  useEffect(() => {
+    const onBeforeUnload = (event) => {
+      if (!pendingHeaderSave.current) return;
+      pendingHeaderSave.current.run();
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
 
   const boqResource = useAsyncResource(currentReport?.can_edit && selectedProject ? selectedProject : null,
     async () => (await constructionProgress.listBoq(selectedProject)).rows || [], []);
@@ -140,8 +182,20 @@ function DailyReportBody({ onSaved, selectedProject }) {
   async function createReport() {
     if (!selectedProject) { toast.error(t('dr.pick_project')); return; }
     try {
+      // Server tạo-or-trả-báo-cáo-cũ cho cùng ngày, im lặng bỏ weather/note vừa
+      // nhập. Kiểm trước để mở báo cáo cũ kèm cảnh báo, không đè dữ liệu đã có.
+      const list = await daily.reports(selectedProject);
+      const existing = (Array.isArray(list) ? list : []).find((report) => localDay(report.report_date) === reportDate);
+      if (existing) {
+        toast.error(t('dr.already_exists', { date: reportDate }));
+        await refresh(existing.id);
+        return;
+      }
       const r = await daily.create(selectedProject, { report_date: reportDate, weather, note });
-      await refresh(r.id);
+      const full = await refresh(r.id);
+      if (full && (full.weather_am || full.weather || '') !== weather && weather) {
+        toast.error(t('dr.already_exists', { date: reportDate }));
+      }
       if (onSaved) onSaved(r);
     } catch {
       toast.error(t('dr.create_failed'));
@@ -299,6 +353,9 @@ function DailyReportBody({ onSaved, selectedProject }) {
       toast.error(t('fi.reason_required'));
       return;
     }
+    // Gõ vào phần đầu rồi bấm Trình ngay: lưu nốt trước khi đổi trạng thái,
+    // nếu không chữ vừa gõ mất và PATCH có thể chạy sau submit (409).
+    await flushHeader();
     setTransitionBusy(true);
     try {
       if (kind === 'submit') await daily.submit(currentReport.id);

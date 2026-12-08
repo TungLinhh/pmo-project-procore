@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../../frontend/src/api/index.js', import.meta.url), 'utf8')
-  .replace("import { todayLocal } from '../utils/datetime.js';", "const todayLocal = () => '2026-10-07';")
+  .replace("import { localDay, todayLocal } from '../utils/datetime.js';", "const todayLocal = () => '2026-10-07'; const localDay = (v) => String(v || '').slice(0, 10);")
   .replace("import { t } from '../i18n/index.js';", 'const t = key => key;');
 const savedFetch = globalThis.fetch;
 const storage = new Map([['pmo_token', 'old'], ['pmo_refresh', 'refresh-old']]);
@@ -88,7 +88,8 @@ try {
   assert.deepEqual(accountRequests, ['Bearer user-a']);
   const outboxSource = readFileSync(new URL('../../frontend/src/field/outbox.js', import.meta.url), 'utf8')
     .replace("import { authorizedFetch, getUser } from '../api/index.js';", 'const authorizedFetch = globalThis.testAuthorizedFetch; const getUser = globalThis.testGetUser;')
-    .replace("import { t } from '../i18n/index.js';", 'const t = k => k;');
+    .replace("import { t } from '../i18n/index.js';", 'const t = k => k;')
+    .replace("import { newId } from '../utils/id.js';", 'const newId = () => `c-${Date.now()}-${Math.random().toString(16).slice(2)}`;');
   globalThis.testAuthorizedFetch = first.authorizedFetch;
   globalThis.testGetUser = first.getUser;
   const outbox = await import(`data:text/javascript;base64,${Buffer.from(outboxSource).toString('base64')}`);
@@ -103,7 +104,7 @@ try {
   assert.equal((await outbox.flush())[0].retry, true);
   assert.equal(outbox.loadOutbox()[0].status, 'queued');
   globalThis.fetch = async () => Response.json({ deduped: true });
-  assert.equal((await outbox.flush())[0].ok, true);
+  assert.equal((await outbox.flush({ force: true }))[0].ok, true);
   assert.equal(outbox.loadOutbox().length, 0);
   const oldest = outbox.enqueue({ resource_type: 'daily_report', resource_json: { notes: 'first queued entry' } });
   let releaseFirst, firstStarted;

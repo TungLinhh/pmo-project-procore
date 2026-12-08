@@ -22,6 +22,7 @@ import SourceBadge from '../components/SourceBadge.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
 import { isCeoAdmin, canApproveDraft, canDismissDraft } from '../components/navigation-access.js';
 import { formatApiDate, formatApiDay, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
+import { newId } from '../utils/id.js';
 
 function safePayload(value) {
   if (value && typeof value === 'object') return value;
@@ -145,7 +146,7 @@ function AssistantWorkspace({ projectId }) {
     setProgressBusy(true);
     try {
       const text = progressText.trim();
-      if (!proposalRetry.current || proposalRetry.current.text !== text) proposalRetry.current = { text, key: crypto.randomUUID() };
+      if (!proposalRetry.current || proposalRetry.current.text !== text) proposalRetry.current = { text, key: newId() };
       const idempotencyKey = proposalRetry.current.key;
       const result = await request('/ai/progress-proposals', {
         method: 'POST', body: { project_id: Number(projectId), text: progressText.trim(), idempotency_key: idempotencyKey },

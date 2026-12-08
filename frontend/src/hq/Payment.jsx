@@ -14,6 +14,7 @@ import { toast } from '../components/toast.js';
 import { useConfirm } from '../components/confirm-context.js';
 import TablePagination from '../components/TablePagination.jsx';
 import { formatApiDate, formatApiNumber, isLegacyDateText, todayLocal } from '../utils/datetime.js';
+import { newId } from '../utils/id.js';
 import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
 
@@ -222,9 +223,7 @@ export default function Payment() {
 
   function openPay(req) {
     if (!canPay) return;
-    const key = typeof crypto !== 'undefined' && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `pay-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const key = newId();
     setPayForm({
       request: req,
       paid_amount: Number(req.amount) || 0,

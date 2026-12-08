@@ -1451,6 +1451,7 @@ export default {
   'dr.pick_project_ph': 'Chọn dự án...',
   'dr.pick_project': 'Chọn dự án',
   'dr.create_failed': 'Không tạo được báo cáo. Thử lại.',
+  'dr.already_exists': 'Báo cáo ngày {date} đã tồn tại — đã mở báo cáo cũ; thời tiết/ghi chú vừa nhập không được ghi đè.',
   'dr.add_manpower_failed': 'Không thêm được nhân lực {role} × {count}. Thử lại.',
   'dr.photos_failed': 'Không tải được ảnh của báo cáo này.',
   'dr.create_first': 'Tạo báo cáo trước',
@@ -2229,6 +2230,7 @@ export default {
   'md.no': 'Không',
   'toast.err_load_image': 'Không tải được ảnh',
   'obbox.save_failed': '[outbox] không lưu được hàng đợi (quota?):',
+  'obbox.corrupt_item': '[outbox] bỏ một mục hỏng, giữ các mục còn lại:',
   'time.just_now': 'Vừa xong',
   // Hướng dẫn Trợ lý AI (đợt 12)
   'ask.sample_submittal': 'Submittal nào quá hạn?',
@@ -2399,6 +2401,7 @@ export default {
   'login.change_title': 'Đổi mật khẩu',
   'login.change_sub': 'dùng mật khẩu tạm — đặt mật khẩu mới (≥10 ký tự) để tiếp tục',
   'login.new_pass': 'Mật khẩu mới',
+  'login.current_pass': 'Mật khẩu hiện tại (mật khẩu tạm)',
   'login.new_pass2': 'Nhập lại mật khẩu mới',
   'login.change_submit': 'ĐỔI MẬT KHẨU',
   'login.pass_mismatch': 'Mật khẩu nhập lại không khớp',

@@ -34,11 +34,26 @@ export default function SsoCallback() {
       if (!r?.token) throw new Error(t('sso.failed'));
       setToken(r.token);
       if (r.refresh_token) setRefreshToken(r.refresh_token);
+      if (r.must_change_password || r.user?.must_change_password) {
+        setUser(r.user);
+        nav('/change-password', { replace: true, state: { force_change: { token: r.token, refresh_token: r.refresh_token, user: r.user, needs_old_password: true } } });
+        return;
+      }
       enterApp(r.user);
     }).catch((e) => {
       // 401 + sso_pending = user bat MFA: ve login nhap TOTP (khong mat phien).
       if (e.status === 401 && e.response?.sso_pending) {
         nav('/login', { replace: true, state: { sso_pending: e.response.sso_pending, email: e.response.email || '' } });
+        return;
+      }
+      // 403 + must_change_password = tài khoản phải đổi mật khẩu trước khi dùng
+      // app. Backend đã cấp token trong body; đưa thẳng tới màn đổi mật khẩu
+      // thay vì để người dùng SSO kẹt ở thông báo lỗi.
+      if (e.status === 403 && e.response?.must_change_password && e.response?.token) {
+        setToken(e.response.token);
+        if (e.response.refresh_token) setRefreshToken(e.response.refresh_token);
+        setUser(e.response.user);
+        nav('/change-password', { replace: true, state: { force_change: { token: e.response.token, refresh_token: e.response.refresh_token, user: e.response.user, needs_old_password: true } } });
         return;
       }
       setError(e.message || t('sso.failed'));

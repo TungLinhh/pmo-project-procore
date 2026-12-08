@@ -11,6 +11,7 @@ import { request, requestPage, getUser } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { t, useLang, getLang } from '../i18n/index.js';
 import { formatApiDay, formatApiDuration } from '../utils/datetime.js';
+import { newId } from '../utils/id.js';
 
 // T17: deterministic rationale hiển thị theo locale hiện tại (rationale_vi/en
 // từ backend, không dịch bằng model). Text nguồn model giữ nguyên + nhãn MODEL.
@@ -147,7 +148,7 @@ export default function PlanChange() {
         ? { delay_event: { activity_id: Number(activity), duration_working_days: Number(days), reason } }
         : { target_end_date: target };
       const set = await request(`/projects/${projectId}/decision-sets`, {
-        method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
+        method: 'POST', headers: { 'Idempotency-Key': newId() },
         body: { request: change, reason, model_off: modelOff },
       });
       if (!sameProject(gen)) return;

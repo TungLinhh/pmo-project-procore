@@ -1,5 +1,5 @@
 // API client + auth token management
-import { todayLocal } from '../utils/datetime.js';
+import { localDay, todayLocal } from '../utils/datetime.js';
 import { t } from '../i18n/index.js';
 const BASE = '/api';
 
@@ -455,7 +455,7 @@ export const daily = {
   today: async (projectId) => {
     const today = todayLocal();
     const list = await daily.reports(projectId);
-    return (Array.isArray(list) ? list : []).find((report) => (report.report_date || '').slice(0, 10) === today) || null;
+    return (Array.isArray(list) ? list : []).find((report) => localDay(report.report_date) === today) || null;
   },
   // Field helper: today's report, created on demand so site can log photos/manpower.
   ensureToday: async (projectId) => {

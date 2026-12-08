@@ -5,6 +5,7 @@ import { request, requestPage, getUser } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDay, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
+import { newId } from '../utils/id.js';
 import PageShell from '../components/PageShell.jsx';
 import PageState from '../components/PageState.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
@@ -113,7 +114,7 @@ function ProjectSuspensions({ projectId }) {
     await act(async () => {
       const selectedIds = scope === 'project' ? [] : ids.split(',').map((value) => Number(value.trim()));
       const created = await request(base, {
-        method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
+        method: 'POST', headers: { 'Idempotency-Key': newId() },
         body: { scope, scope_ids: selectedIds, reason, start_date: start, expected_duration_days: duration === '' ? null : Number(duration) },
       });
       setHold(created);
@@ -167,7 +168,7 @@ function ProjectSuspensions({ projectId }) {
     event.preventDefault();
     await act(async () => {
       const set = await request(`${base}/${hold.id}/resume-decision-set`, {
-        method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
+        method: 'POST', headers: { 'Idempotency-Key': newId() },
         body: { resume_date: resumeDate, available_working_days: Number(availableDays), reason },
       });
       setDecisionSet(set);

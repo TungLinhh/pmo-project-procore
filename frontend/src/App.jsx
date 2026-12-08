@@ -85,6 +85,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/change-password" element={<Login />} />
         <Route path="/sso/callback" element={<SsoCallback />} />
         <Route path="/upload" element={<Protected><UploadPage /></Protected>} />
         <Route path="/field/login" element={<Login />} />

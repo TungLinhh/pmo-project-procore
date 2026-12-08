@@ -7,19 +7,28 @@
 // Field offline outbox (Wave 2 B2): localStorage queue + background flush.
 import { authorizedFetch, getUser } from '../api/index.js';
 import { t } from '../i18n/index.js';
+import { newId } from '../utils/id.js';
 // The server validates queued edits. Network/401/429/5xx errors keep them queued;
 // other 4xx errors mark entries dead for review.
 // Photos are NOT queued here (online-only with retry — localStorage fits text).
 const KEY = 'pmo_outbox_v1';
 const DEVKEY = 'pmo_device_id';
+// Một lỗi tạm thời không được biến thành mất dữ liệu: entry còn được thử lại
+// tới ngưỡng này (có backoff) rồi mới DEAD, và DEAD vẫn có đường sống lại.
+const MAX_ATTEMPTS = 5;
+const BACKOFF_BASE_MS = 2000;
+const BACKOFF_MAX_MS = 5 * 60 * 1000;
 const storageKey = () => {
   const user = getUser();
   return user?.id != null && user?.tenant_id != null ? `${KEY}:${user.tenant_id}:${user.id}:` : null;
 };
 
 function uid() {
-  return (crypto.randomUUID ? crypto.randomUUID() : `c-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+  return newId();
 }
+
+const backoffMs = (attempts) => Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.max(0, attempts - 1));
+const isDue = (item, now = Date.now()) => !item.next_attempt_at || Date.parse(item.next_attempt_at) <= now;
 
 export function deviceId() {
   let id = null;
@@ -32,17 +41,27 @@ export function deviceId() {
 
 function readQueue(key) {
   if (!key) return [];
-  try {
-    const items = [];
-    for (let index = 0; index < localStorage.length; index++) {
-      const itemKey = localStorage.key(index);
-      if (!itemKey?.startsWith(key)) continue;
+  const items = [];
+  const broken = [];
+  for (let index = 0; index < localStorage.length; index++) {
+    const itemKey = localStorage.key(index);
+    if (!itemKey?.startsWith(key)) continue;
+    try {
       const item = JSON.parse(localStorage.getItem(itemKey));
       if (item) items.push(item);
+      else broken.push({ itemKey, reason: 'empty entry' });
+    } catch (e) {
+      // Một entry hỏng không được kéo cả hàng đợi xuống: bỏ đúng key đó,
+      // giữ các entry tốt, và để lại dấu vết thay vì im lặng.
+      broken.push({ itemKey, reason: e.message });
     }
-    return items.sort((a, b) => String(a.client_timestamp).localeCompare(String(b.client_timestamp))
-      || a.client_id.localeCompare(b.client_id));
-  } catch { return []; }
+  }
+  for (const { itemKey, reason } of broken) {
+    console.error(t('obbox.corrupt_item'), itemKey, reason);
+    try { localStorage.removeItem(itemKey); } catch { /* quota/denied: entry stays for the next read */ }
+  }
+  return items.sort((a, b) => String(a.client_timestamp).localeCompare(String(b.client_timestamp))
+    || a.client_id.localeCompare(b.client_id));
 }
 
 export const loadOutbox = () => readQueue(storageKey());
@@ -104,16 +123,19 @@ export function enqueue(entry) {
 }
 
 // flush(): push every queued item to /api/sync/enqueue.
-// 2xx → dropped from outbox (server owns it now). 429/5xx/network → stays queued
-// and record the attempt. Other 4xx → dead (shape the server rejects; retry is futile).
-async function drain(key) {
+// 2xx → dropped from outbox (server owns it now). 429/5xx/network/408/425/401
+// → stays queued with exponential backoff; only after MAX_ATTEMPTS does it go
+// dead. Other 4xx → dead immediately (the server rejects the shape; retry is
+// futile) but `retryDead()` can still put it back for review.
+async function drain(key, { force = false } = {}) {
   const results = [];
   for (;;) {
     if (storageKey() !== key) break;
-    const it = readQueue(key).find((i) => i.status === 'queued' || i.status === 'sending');
+    const it = readQueue(key).find((i) => (i.status === 'queued' || i.status === 'sending') && (force || isDue(i)));
     if (!it) break;
     it.status = 'sending';
-    it.attempts += 1;
+    it.attempts = Number(it.attempts || 0) + 1;
+    it.next_attempt_at = null;
     saveItem(it, key);
     try {
       const r = await authorizedFetch('/api/sync/enqueue', {
@@ -132,25 +154,54 @@ async function drain(key) {
       removeItem(it, key);
       results.push({ client_id: it.client_id, ok: true, deduped: !!body.deduped });
     } catch (e) {
-      const retry = !e.status || e.status === 401 || e.status === 429 || e.status >= 500;
+      const transient = !e.status || e.status === 401 || e.status === 408 || e.status === 425 || e.status === 429 || e.status >= 500;
+      const retry = transient && it.attempts < MAX_ATTEMPTS;
       it.status = retry ? 'queued' : 'dead';
       it.last_error = String(e.message || e).slice(0, 120);
+      it.dead_kind = retry ? null : (transient ? 'attempts' : 'validation');
+      if (retry) it.next_attempt_at = new Date(Date.now() + backoffMs(it.attempts)).toISOString();
       saveItem(it, key);
-      results.push({ client_id: it.client_id, ok: false, retry });
-      if (retry) break; // offline: stop draining, wait for the next online event
+      results.push({ client_id: it.client_id, ok: false, retry, attempts: it.attempts, status: it.status });
+      if (retry) break; // wait for the backoff timer / next online event
     }
   }
   return results;
 }
 
+// Dead entries are not a graveyard: the user (or the next online event) can
+// revive them. Reset attempts too, otherwise a revived entry dies on the next
+// failure without a fresh budget.
+export function retryDead() {
+  const key = storageKey();
+  if (!key) return 0;
+  let revived = 0;
+  for (const item of readQueue(key)) {
+    if (item.status !== 'dead') continue;
+    saveItem({ ...item, status: 'queued', attempts: 0, last_error: null, dead_kind: null, next_attempt_at: null }, key);
+    revived++;
+  }
+  if (revived && globalThis.navigator?.onLine) flush({ force: true }).catch(() => {});
+  return revived;
+}
+
+let retryTimer = null;
+function scheduleRetry(key) {
+  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+  const waiting = readQueue(key).filter((i) => i.status === 'queued' && i.next_attempt_at);
+  if (!waiting.length) return;
+  const earliest = Math.min(...waiting.map((i) => Date.parse(i.next_attempt_at)));
+  retryTimer = setTimeout(() => { retryTimer = null; flush().catch(() => {}); }, Math.max(0, earliest - Date.now()));
+  retryTimer.unref?.(); // Node tests must not hang on a pending backoff timer
+}
+
 const flushing = new Map();
-export function flush() {
+export function flush(options = {}) {
   const key = storageKey();
   if (!key) return Promise.resolve([]);
   if (flushing.has(key)) return flushing.get(key);
   const run = globalThis.navigator?.locks
-    ? navigator.locks.request(`pmo-outbox-flush:${key}`, () => drain(key)) : drain(key);
-  const pending = run.finally(() => { flushing.delete(key); });
+    ? navigator.locks.request(`pmo-outbox-flush:${key}`, () => drain(key, options)) : drain(key, options);
+  const pending = run.finally(() => { flushing.delete(key); scheduleRetry(key); });
   flushing.set(key, pending);
   return pending;
 }
@@ -160,12 +211,14 @@ export function clearDead() {
   for (const item of readQueue(key).filter((i) => i.status === 'dead')) removeItem(item, key);
 }
 
-// Auto-flush on reconnect (registered once by field shells).
+// Auto-flush on reconnect (registered once by field shells). Coming back
+// online also revives dead entries: a death caused by a flaky connection must
+// not outlive the connection.
 let wired = false;
 export function wireAutoFlush() {
   if (!wired) {
     wired = true;
-    window.addEventListener('online', () => flush().catch(() => {}));
+    window.addEventListener('online', () => { retryDead(); flush({ force: true }).catch(() => {}); });
   }
   if (navigator.onLine) flush().catch(() => {});
 }

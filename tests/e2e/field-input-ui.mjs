@@ -95,7 +95,10 @@ try {
   const savedText = await page.getByTestId('daily-save-state').textContent();
   assert.ok(savedText.includes('Đã lưu'), `draft auto-save reports saved (got "${savedText}")`);
 
-  // Trình → duyệt.
+  // Gõ ghi chú rồi bấm Trình NGAY (không chờ debounce): phải flush trước khi
+  // đổi trạng thái, nếu không chữ vừa gõ mất và PATCH chạy sau submit → 409.
+  const flushNote = `ghi chú ngay trước submit ${Date.now()}`;
+  await page.getByTestId('daily-note-edit').fill(flushNote);
   await page.getByTestId('daily-submit').click();
   await page.waitForFunction(() => document.querySelector('[data-testid="daily-status"]')?.textContent.includes('Đã trình'));
   await page.getByTestId('daily-approve').click();
@@ -103,12 +106,27 @@ try {
   await page.getByTestId('daily-locked').waitFor();
   assert.equal(await page.getByTestId('daily-submit').count(), 0, 'submit button gone after approval');
 
+  // Tạo báo cáo trùng ngày không được nuốt weather/note vừa nhập mà không báo:
+  // phải cảnh báo và mở báo cáo cũ, dữ liệu cũ giữ nguyên.
+  await page.getByTestId('daily-new-report').click();
+  await page.getByTestId('daily-note').waitFor();
+  await page.getByLabel('Thời tiết (sáng/chiều)').fill('Mưa thử');
+  await page.getByTestId('daily-note').fill('ghi chú không được ghi đè');
+  await page.getByTestId('daily-create').click();
+  await page.locator('.toast-error .toast-msg').filter({ hasText: 'đã tồn tại' }).waitFor();
+  await page.getByTestId('daily-locked').waitFor();
+
   // Số liệu thật trong DB: khối lượng đã VERIFIED, báo cáo APPROVED.
   const status = (await s.db.query(
     'SELECT status, submitted_by, approved_by FROM daily_reports WHERE project_id = $1 ORDER BY id DESC LIMIT 1', [project.id],
   )).rows[0];
   assert.equal(status?.status, 'APPROVED', 'report approved in database');
   assert(status?.submitted_by && status?.approved_by, 'submitter and approver recorded');
+  const header = (await s.db.query(
+    'SELECT weather_am, notes FROM daily_reports WHERE project_id = $1 ORDER BY id DESC LIMIT 1', [project.id],
+  )).rows[0];
+  assert.equal(header?.notes, flushNote, 'note typed right before submit was flushed first');
+  assert.equal(header?.weather_am, 'Nắng sáng', 'existing header data is not overwritten by the duplicate create');
   const items = (await s.db.query(
     `SELECT w.quantity, w.progress_entry_id, p.status
        FROM daily_work_items w JOIN progress_entries p ON p.id = w.progress_entry_id

@@ -20,7 +20,7 @@ export default function Login() {
   const [tenantChoices, setTenantChoices] = useState([]);
   // Forced rotation (Wave 2 A2): login answers 403 + token; collect the new
   // password on this screen instead of entering the app locked-out.
-  const [forceChange, setForceChange] = useState(null); // { token, refresh_token, user }
+  const [forceChange, setForceChange] = useState(() => loc.state?.force_change || null); // { token, refresh_token, user, needs_old_password? }
   const [newPw1, setNewPw1] = useState('');
   const [newPw2, setNewPw2] = useState('');
   // SRS MFA: login answers 401 + mfa_required; collect the 6-digit code here.
@@ -142,9 +142,10 @@ export default function Login() {
       // blank shell with no way back to /login.
       if (r.token) setToken(r.token);
       if (r.refresh_token) setRefreshToken(r.refresh_token);
-      setUser(forceChange.user);
+      const changedUser = r.user || forceChange.user;
+      setUser(changedUser);
       setForceChange(null);
-      const isSiteRole = String(forceChange.user.role || '').toLowerCase() === 'site';
+      const isSiteRole = String(changedUser.role || '').toLowerCase() === 'site';
       nav(isField || isSiteRole ? '/field' : '/hq', { replace: true });
     } catch (err) {
       setError(err.message || t('login.change_failed'));
@@ -192,6 +193,12 @@ export default function Login() {
           <form className="login-card" onSubmit={submitChange}>
             <h2>{t('login.change_title')}</h2>
             <div className="sub">{t('login.mfa_account')} {forceChange.user?.email} {t('login.change_sub')}</div>
+            {forceChange.needs_old_password && (
+              <div className="login-field">
+                <label>{t('login.current_pass')}</label>
+                <input type="password" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" />
+              </div>
+            )}
             <div className="login-field">
               <label>{t('login.new_pass')}</label>
               <input type="password" value={newPw1} onChange={e => setNewPw1(e.target.value)} required autoComplete="new-password" />
