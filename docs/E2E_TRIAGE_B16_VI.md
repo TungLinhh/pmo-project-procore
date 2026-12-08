@@ -585,3 +585,22 @@ khôi phục bằng `cp`, không `git checkout`): bỏ suite `schema.mjs` khỏi
 | `ai-live-openrouter.mjs` | SKIP | `RUN_AI` chưa bật |
 
 SKIP **không** tính là PASS.
+
+## 7. Bước 2–3 gọn hoá e2e (2026-12-08)
+
+Thành viên bộ e2e nay ở một chỗ: `tests/e2e/manifest.mjs`. Ba runner import nó
+(`scripts/run-ci-suites.mjs`, `scripts/release-gate.mjs`, `scripts/run-all-e2e.mjs`);
+`scripts/check-e2e-manifest.mjs` chứng minh mọi file top-level thuộc đúng một nhóm,
+không mục nào đã bị xoá, và `ci ⊆ release ⊆ all`.
+
+Đo trên HEAD `409f030` ngày 2026-12-08: đĩa 339 file top-level → `ci`=14, `release`=65,
+`all`=330, `acceptance`=6, `helpers`=3 (`lib.mjs`, `lib-cleanup.mjs`, `manifest.mjs`),
+`skip`=0.
+
+- `npm test` — 14 suite CI.
+- `node scripts/run-all-e2e.mjs` (hoặc `--group=all`) — nhóm sản phẩm, mặc định; cuối lượt in nhắc chạy acceptance.
+- `npm run audit:acceptance` (`--group=acceptance`) — 6 bài audit chấp nhận: `remediation-T61`, `remediation-ui-audit`, `remediation-T64`, `remediation-T65`, `remediation-T66`, `demo-walkthrough`.
+- `--group=everything` — cả hai nhóm (hành vi cũ của bộ đầy đủ).
+
+§6 ở trên còn nhắc `scripts/run-all-e2e.mjs:89` (`NOT_A_TEST`) và `:401-404` (`RUN_AI`);
+nay tương ứng `helpers` và `needsAI` trong manifest.

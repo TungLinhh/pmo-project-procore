@@ -2,18 +2,21 @@
 import '../tests/tools/require-test-target.mjs';
 import {selectTest,demoExclusion} from './lib/e2e-selection.mjs';
 import { classifyGateResult, parseGateResult } from './lib/release-evidence.mjs';
-// Chạy TẤT CẢ bài e2e, kể cả những bài `release-gate.mjs` không gọi.
+// Chạy bộ e2e, kể cả những bài `release-gate.mjs` không gọi.
 //
-// Vì sao cần: repo có 142 bài `tests/e2e/*.mjs` nhưng gate chỉ gọi 55. 88 bài **chưa
-// từng được chạy** trong đợt này, nên không thể nói "hệ thống ổn" khi phần lớn bài kiểm
-// chưa từng chạy. Bộ này chỉ báo cáo trung thực, không chặn.
+// Thành viên lấy từ `tests/e2e/manifest.mjs` (nguồn duy nhất), không quét thư mục:
+// file mới chưa khai bị `scripts/check-e2e-manifest.mjs` bắt, không tự lọt vào bộ.
+// Bộ này chỉ báo cáo trung thực, không chặn.
 //
-//   node scripts/run-all-e2e.mjs                 # chạy tuần tự
-//   node scripts/run-all-e2e.mjs --filter=step1  # lọc theo tên
-//   node scripts/run-all-e2e.mjs --skip-known-blocked
+//   node scripts/run-all-e2e.mjs                      # nhóm sản phẩm (mặc định)
+//   node scripts/run-all-e2e.mjs --group=acceptance   # audit chấp nhận (npm run audit:acceptance)
+//   node scripts/run-all-e2e.mjs --group=everything   # sản phẩm + chấp nhận
+//   node scripts/run-all-e2e.mjs --filter=step1       # lọc theo tên
+//   node scripts/run-all-e2e.mjs --dry-run            # in kế hoạch, không chạy gì
 //
 // Tuần tự là bắt buộc: các bài dùng chung một database demo, chạy song song sẽ
 // đụng dữ liệu của nhau và làm hỏng đúng những bài đang kiểm.
+import { all, acceptance, runAlone, runLast, needsAI, skip as manifestSkip, ownHarness } from '../tests/e2e/manifest.mjs';
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { spawn, execSync, execFileSync } from 'node:child_process';
 import { join, dirname, resolve as resolvePath } from 'node:path';
@@ -83,78 +86,30 @@ const SHARED_PORT = await (async () => {
 })();
 const SHARED_BASE = `http://127.0.0.1:${SHARED_PORT}`;
 let sharedPid = null;
-const ALL = readdirSync(E2E).filter((f) => f.endsWith('.mjs'));
+// `runAlone` (bài đo phải chạy một mình), `runLast` (bài cố tình dính 429, chạy cuối
+// với hạn mức mặc định), `needsAI`, `skip` và `ownHarness` nằm trong manifest.
 
-// Không phải bài kiểm.
-const NOT_A_TEST = new Set(['lib.mjs', 'lib-cleanup.mjs']);
-
-// Bài **đo** thì phải chạy một mình: chúng dùng server dùng chung `:3000` và khẳng
-// định ngưỡng độ trễ. Chạy chung với 130 bài còn lại thì phép đo bị nhiễu và bài đỏ
-// trông như lỗi hiệu năng sản phẩm. Đo 2026-09-28: `perf.mjs` đỏ khi chạy trong bộ,
-// ALL PASS khi chạy một mình.
-const RUN_ALONE = ['perf.mjs'];
-
-// Chạy **cuối cùng**, và **không** nâng `LOGIN_RATE_MAX`: bài này cố tình dính 429
-// để kiểm giới hạn. Chạy giữa bộ sẽ làm các bài sau nhận 429. Đưa nó vào
-// `NEEDS_EXTERNAL` là né, không phải giải quyết.
-const RUN_LAST = ['auth-rate-limit.mjs'];
+// Lý do bỏ qua của từng file (manifest `skip`; hiện rỗng).
+const SKIP_REASON = new Map(manifestSkip.map((entry) => [entry.file, entry.reason]));
 
 // Cờ phải bật trên **server dùng chung** cho bài này (bài tự dựng IdP giả lập,
 // không cần gì ngoài đời). Đo 2026-09-28: bỏ qua vì lý do 'cần IdP' là sai —
 // bài tự làm IdP; chạy thật với cờ bật là ALL PASS.
 const SHARED_SERVER_ENV = { ALLOW_SSO_INLINE_SECRET: '1' };
 
-// Cần ngoài môi trường này — SKIP, không tính là lỗi sản phẩm.
-//
-// Mỗi lý do dưới đây đều **đã bị kiểm chứng**, không phải phỏng đoán. Đợt 17 phát
-// hiện 10 lý do ở đây là sai và mỗi lý do sai đều giấu một bài chạy được:
-//
-//   - 4 bài `step1-01..04` ghi *"cần file nguồn BTE"* nhưng `step1-01`/`02` **tự dựng
-//     workbook** (0 tham chiếu `BTE_DATA_DIR`) và `step1-03`/`04` chỉ cần dịch tên —
-//     dữ liệu thật nằm ngay trong `reference_sheets/`. Nay cả 4 ALL PASS.
-//   - 2 bài ERP ghi *"cần ERP thật"* nhưng cả hai tự spawn server và bắn vào **HTTP
-//     stub localhost** ("No real network beyond localhost"). Chạy thật: ALL PASS.
-//   - 2 bài AI ghi *"tốn phí"* — đúng, nhưng đã chạy và xanh (8/8 câu hỏi, kể cả câu
-//     hỏi thiếu dữ liệu bị từ chối đúng). Nay là `RUN_AI` bật bằng `RUN_AI=1`.
-//
-// Bài học: một mục trong danh sách bỏ qua là **khẳng định** về môi trường. Sai một lần là
-// một bài chưa từng chạy — và `AGENTS.md` đã ghi đúng lần trước: 87 bài chưa từng chạy là
-// nơi giấu lỗi nặng nhất. Thêm mục mà chưa thử chạy thì đừng ghi lý do.
-const NEEDS_EXTERNAL = {
-  // Rỗng — và đó là kết quả của việc kiểm từng mục thay vì tin lời giải thích.
-  //
-  // Lịch sử: đợt 17 xoá 4 mục có lý do lỗi thời; đợt 18 xoá tiếp 6 mục
-  // (2 ERP tự dựng HTTP stub, 2 AI chạy thật với nhà cung cấp, 4/6 bài `step1` chỉ thiếu
-  // việc dịch tên file nguồn). Đợt 19 xoá nốt 4 bài "Docker" — cả bốn đều **không cần
-  // Docker daemon**, và chính chúng đã ghi rõ ở dòng đầu:
-  //   - `p0-08-docker-context`: "No docker daemon here" — kiểm COPY/lockfile tĩnh
-  //   - `p2-01-docker-build`: "hermetic — no daemon, no /tmp" — kiểm cấu trúc tĩnh
-  //   - `p4-docker`: "no docker daemon here — static + unit checks"
-  //   - `p4-docker-verify`: cần **ứng dụng** ở :3000 + Postgres, không cần container
-  // Cả bốn nay ALL PASS (verify: 27/27).
-  //
-  // Còn lại duy nhất là 2 bài `step1-05`/`step1-06` cần **sổ S&P của khách hàng** — file đó
-  // không có trên máy này (đo: cả 14 file `Vật tư *.xlsx` có cột thanh toán nhưng ô rỗng).
-  // Hai bài tự in đường dẫn cần đặt, nên không cần khai trong danh sách bỏ qua.
-  //
-  // **Bài học giữ lại:** mỗi mục trong danh sách này là một *khẳng định* về môi trường. Từ
-  // 17 → 8 → 2, và 6 mục trong số đó hóa ra sai vì *ai đó tin lời giải thích* thay vì
-  // chạy thử. Trước khi thêm một mục, hãy chạy thử bài đó một lần.
-  //
-  // Nhóm gọi AI thật vẫn nằm ở `RUN_AI` (bật bằng `RUN_AI=1`) — không phải vì thiếu gì, mà
-  // vì chậm và tốn phí; cả hai đã chạy thật và xanh (8/8 câu hỏi, $0).
-};
-
-// Gọi nhà cung cấp AI **thật**: đúng và chậm (>240s) và tốn phí, nên không chạy mặc định.
-// Chạy: `RUN_AI=1 node scripts/run-all-e2e.mjs`. Cần `OPENROUTER_API_KEY` đặt tường
-// minh trong môi trường chạy bộ (runner không đọc backend/.env).
-const RUN_AI = ['demo-real-ai.mjs', 'ai-srs-evaluation.mjs', 'ai-live-openrouter.mjs'];
-// These composite browser suites own a full synthetic project and assume a
-// fresh harness. Keep their fixtures out of the shared demo database.
-const OWN_HARNESS = ['admin-role-workflows.mjs', 'admin-role-workflows-procurement.mjs', 'admin-role-workflows-rbac.mjs', 'admin-role-workflows-rbac-field.mjs', 'role-state-continuation.mjs',
-  ...ALL.filter(file => /^remediation-T\d+\.mjs$/.test(file))];
+// Nhóm gọi AI thật (`needsAI`) chỉ chạy khi `RUN_AI=1`: chậm (>240s) và tốn phí.
+// Cần `OPENROUTER_API_KEY` đặt tường minh trong môi trường chạy bộ (runner không đọc
+// backend/.env). `ownHarness` (bài tự dựng dự án/harness riêng) nằm trong manifest.
 
 const args = process.argv.slice(2);
+// Nhóm chạy: `all` (sản phẩm, mặc định), `acceptance` (audit chấp nhận),
+// `everything` (cả hai = hành vi cũ của bộ đầy đủ).
+const groupArg = (args.find((a) => a.startsWith('--group=')) || '').slice('--group='.length) || 'all';
+if (!['all', 'acceptance', 'everything'].includes(groupArg)) {
+  console.error(`run-all-e2e: --group phải là all|acceptance|everything (got "${groupArg}")`);
+  process.exit(2);
+}
+const GROUP = groupArg === 'acceptance' ? acceptance : groupArg === 'everything' ? [...all, ...acceptance] : all;
 const exact = (args.find((a) => a.startsWith('--exact=')) || '').slice(8).split(',').map((name) => name.trim()).filter(Boolean);
 // T67: --rerun-failed=<report.json> chỉ chạy lại bài FAIL trong report (full suite
 // chạy đúng một lần; mỗi file exec_count=1 trong report chính).
@@ -232,15 +187,15 @@ function run(file, envOverride = {}) {
     // hàng loạt khẳng định `got 401` trong `p2-jwt-auth`, `p1-real-numbers`,
     // `p2-jobs-masterdata`, `p1-project-close`… (đo 2026-09-28: 9 bài đỏ, tất cả vì
     // một nguyên nhân). Bài `auth-rate-limit.mjs` **tự kiểm hạn mức này** nên nó nằm
-    // trong `NEEDS_EXTERNAL` và không bị ảnh hưởng.
+    // trong `runLast` và không bị ảnh hưởng.
     const testArgs = [join(E2E, file)];
     // The nested harness filters parent environment. Pass this evidence path
     // after its command separator so T67 verifies the selected report.
     if (file === 'remediation-T67.mjs' && process.env.E2E_REPORT) {
       testArgs.push(`--report=${resolvePath(process.env.E2E_REPORT)}`);
     }
-    const childArgs = OWN_HARNESS.includes(file)
-      ? ['scripts/with-test-db.mjs', '--task', `T${900 + OWN_HARNESS.indexOf(file)}`, '--ui', '--', process.execPath, ...testArgs]
+    const childArgs = ownHarness.includes(file)
+      ? ['scripts/with-test-db.mjs', '--task', `T${900 + ownHarness.indexOf(file)}`, '--ui', '--', process.execPath, ...testArgs]
       : testArgs;
     const child = spawn('node', childArgs, {
       env: childEnvFor(file, envOverride),
@@ -335,7 +290,7 @@ let pass = 0; let fail = 0; let skip = 0; let blocked = 0;
 // Dùng để khóa coherence (T04) mà không chạy cả bộ.
 if (args.includes('--dry-run')) {
   const pick = (env, keys) => Object.fromEntries(keys.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
-  const tests = ALL.filter((f) => f.endsWith('.mjs') && !NOT_A_TEST.has(f) && selected(f)).map((f) => {
+  const tests = GROUP.filter((f) => selected(f)).map((f) => {
     const env = childEnvFor(f);
     return { file: f, spawns: /\bspawn\s*\(/.test(readFileSync(join(E2E, f), 'utf8')), env: pick(env, ['BASE_URL', 'DATABASE_URL', 'PGHOST', 'PGPORT', 'PGUSER', 'PGDATABASE', 'APP_DATABASE_URL', 'BACKUP_DATABASE_URL', 'AI_MOCK', 'LOGIN_RATE_MAX', 'SP_FILE']) };
   });
@@ -377,8 +332,7 @@ if (['phase0-controls','phase1-metrics','phase1-live-routing','phase2-dashboard'
 }
 
 // Bước 1: các bài đo, chạy một mình, **trước** khi bộ còn lại làm tải hệ thống.
-for (const file of ALL.filter((f) => RUN_ALONE.includes(f) && selected(f))) {
-  if (NOT_A_TEST.has(file)) continue;
+for (const file of GROUP.filter((f) => runAlone.includes(f) && selected(f))) {
   if (rerunOnly && !rerunOnly.has(file)) { skip += 1; report.push({ file, status: 'RERUN-SKIPPED', why: 'xanh ở lượt full', exec_count: 0 }); continue; }
   process.stdout.write(`  … ${file} (chạy một mình)`);
   const r = await run(file);
@@ -391,21 +345,20 @@ for (const file of ALL.filter((f) => RUN_ALONE.includes(f) && selected(f))) {
 }
 
 // Bước 2: toàn bộ bài còn lại (trừ nhóm đo và nhóm chạy cuối).
-for (const file of ALL) {
-  if (RUN_ALONE.includes(file) || RUN_LAST.includes(file)) continue;
-  if (NOT_A_TEST.has(file)) { skip += 1; report.push({ file, status: 'HELPER', exec_count: 0 }); continue; }
+for (const file of GROUP) {
+  if (runAlone.includes(file) || runLast.includes(file)) continue;
   if (!selected(file)) continue;
   if (rerunOnly && !rerunOnly.has(file)) { skip += 1; report.push({ file, status: 'RERUN-SKIPPED', why: 'xanh ở lượt full — T67 chỉ chạy lại bài lỗi', exec_count: 0 }); continue; }
   const demoReason=demoExclusion(file,{demoOnly:process.env.DEMO_ONLY==='1'});
   if(demoReason){skip++;report.push({file,status:'SKIP',why:demoReason,exec_count:0});continue;}
-  if (RUN_AI.includes(file) && !process.env.RUN_AI && !onlyExternal) {
+  if (needsAI.includes(file) && !process.env.RUN_AI && !onlyExternal) {
     skip += 1;
     report.push({ file, status: 'SKIP', why: 'gọi AI thật — bật bằng RUN_AI=1', exec_count: 0 });
     continue;
   }
-  if (NEEDS_EXTERNAL[file] && !onlyExternal) {
+  if (SKIP_REASON.has(file) && !onlyExternal) {
     skip += 1;
-    report.push({ file, status: 'SKIP', why: NEEDS_EXTERNAL[file], exec_count: 0 });
+    report.push({ file, status: 'SKIP', why: SKIP_REASON.get(file), exec_count: 0 });
     continue;
   }
   process.stdout.write(`  … ${file}`);
@@ -421,7 +374,7 @@ for (const file of ALL) {
 }
 
 // Bước 3: nhóm chạy cuối, với hạn mức đăng nhập mặc định.
-for (const file of ALL.filter((f) => (RUN_LAST.includes(f) && selected(f)) && (!rerunOnly || rerunOnly.has(f)))) {
+for (const file of GROUP.filter((f) => (runLast.includes(f) && selected(f)) && (!rerunOnly || rerunOnly.has(f)))) {
   process.stdout.write(`  … ${file} (chạy cuối, hạn mức mặc định)`);
   const r = await run(file, { LOGIN_RATE_MAX: '' });
   const lines = r.out.split('\n').filter((l) => /^FAIL|Error|error:/.test(l)).slice(0, 3);
@@ -443,4 +396,7 @@ if (fail) {
     for (const l of r.lines || []) console.log(`       ${l.slice(0, 150)}`);
   }
 }
+// Audit chấp nhận không chạy trong lượt sản phẩm: chạy riêng để thiếu artefact
+// không làm đỏ bộ sản phẩm mà vẫn có chỗ đo.
+if (groupArg === 'all') console.log(`\nacceptance: ${acceptance.length} bài không chạy ở đây — npm run audit:acceptance`);
 process.exit(fail || blocked ? 1 : 0);

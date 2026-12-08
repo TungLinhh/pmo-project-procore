@@ -6,6 +6,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
+import { ci } from './manifest.mjs';
+
 const reasons = [];
 const findings = [];
 const need = (cond, msg, kind = 'BLOCKED') => { if (!cond) { reasons.push(msg); findings.push({ kind, message: msg }); } };
@@ -43,16 +45,15 @@ for (const [bin, argv] of guards) {
 try { execFileSync(process.execPath, ['tests/e2e/release-evidence-policy.mjs'], { encoding: 'utf8', timeout: 120000, stdio: 'pipe' }); }
 catch { need(false, 'chính sách bằng chứng đỏ: tests/e2e/release-evidence-policy.mjs', 'FAIL'); }
 
-// 3. Phạm vi cổng CI còn nguyên: đúng 14 suite, tất cả tồn tại, không có gate tự chứng minh.
-const ciSource = readFileSync('scripts/run-ci-suites.mjs', 'utf8');
-const suitesBlock = ciSource.match(/const SUITES = \[([^\]]*)\]/);
-const ciSuites = suitesBlock ? [...suitesBlock[1].matchAll(/'([^']+\.mjs)'/g)].map((m) => m[1]) : [];
-need(ciSuites.length === 14, `CI gate phải có 14 suite (thấy ${ciSuites.length})`, 'FAIL');
-const missingSuites = ciSuites.filter((suite) => !existsSync(`tests/e2e/${suite}`));
-need(missingSuites.length === 0, `CI gate trỏ tới suite không tồn tại: ${missingSuites.join(', ')}`, 'FAIL');
+// 3. Phạm vi cổng CI còn nguyên: manifest là nguồn duy nhất, đúng 14 suite,
+// không có gate tự chứng minh, và chính manifest phải chứng minh không mất bài.
+need(ci.length === 14, `CI gate phải có 14 suite (manifest: ${ci.length})`, 'FAIL');
 const gateFiles = ['remediation-T67.mjs', 'remediation-final-gate.mjs'];
-const selfProving = ciSuites.filter((suite) => gateFiles.includes(suite));
+const selfProving = ci.filter((suite) => gateFiles.includes(suite));
 need(selfProving.length === 0, `gate không được nằm trong bộ CI (tự chứng minh): ${selfProving.join(', ')}`, 'FAIL');
+// Gọi file kiểm, không chép logic: phân hoạch/tồn tại/quan hệ tập do nó quyết.
+try { execFileSync(process.execPath, ['scripts/check-e2e-manifest.mjs'], { encoding: 'utf8', timeout: 120000, stdio: 'pipe' }); }
+catch { need(false, 'manifest e2e đỏ: scripts/check-e2e-manifest.mjs', 'FAIL'); }
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 need(/with-test-db\.mjs/.test(pkg.scripts?.test || '') && /run-ci-suites\.mjs/.test(pkg.scripts?.test || ''),
   'npm test phải chạy 14 suite CI trên scratch DB (with-test-db + run-ci-suites)', 'FAIL');

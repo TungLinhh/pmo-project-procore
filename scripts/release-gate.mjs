@@ -8,7 +8,24 @@ import { writeFileSync, unlinkSync, readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import net from 'node:net';
 
+import { release as releaseTests, releaseAiConditional } from '../tests/e2e/manifest.mjs';
+
 const root = fileURLToPath(new URL('..', import.meta.url));
+
+// --help / --dry-run: chứng minh gate đọc danh sách từ manifest mà không chạy
+// (gate đầy đủ mất hàng giờ).
+const args = process.argv.slice(2);
+if (args.includes('--help')) {
+  console.log(`release-gate: cổng phát hành trên scratch DB (${releaseTests.length} mục e2e + các bước lint/build/audit).
+  --help      in trợ giúp này
+  --dry-run   in danh sách bài e2e (tests/e2e/manifest.mjs) rồi thoát, không spawn gì
+  RELEASE_RUN_AI=1 bật mục AI có điều kiện: ${releaseAiConditional.join(', ')}`);
+  process.exit(0);
+}
+if (args.includes('--dry-run')) {
+  console.log(JSON.stringify({ release: releaseTests.length, aiConditional: releaseAiConditional, tests: releaseTests }, null, 2));
+  process.exit(0);
+}
 
 // Chặn chạy hai gate cùng lúc, bằng khoá PID chứ không bằng `pgrep -f`.
 //
@@ -146,149 +163,55 @@ try {
     );
   }
 
-  // Core API, payment, approval and schema contracts.
-  for (const script of ['api.mjs', 'payment-sla.mjs', 'shop-approval.mjs', 'submittals.mjs', 'progress.mjs', 'procurement.mjs', 'quality.mjs', 'control-v2.mjs', 'field-input.mjs', 'approval-engine.mjs', 'legacy-retire.mjs', 'legacy-migration.mjs', 'data-quality.mjs', 'schema.mjs']) await e2e(script);
+  // Frontend phải build xong trước nhóm trình duyệt (browser.mjs nằm trong manifest).
+  await run('frontend lint', 'npm', ['run', 'lint', '--workspace=frontend']);
+  await run('frontend build', 'npm', ['run', 'build', '--workspace=frontend']);
 
-  // Authorization, tenant isolation and project scope.
-  for (const script of [
-    'p2-authz-matrix.mjs', 'p2-tenant-access.mjs', 'auth-tenant.mjs',
-    'cross-tenant-guard.mjs', 'project-list-roles.mjs', 'dashboard-scope.mjs',
-    'file-access.mjs', 'p1-ceo-roles.mjs', 'audit-scope.mjs', 'erp-push-scope.mjs',
-  ]) await e2e(script);
+  // Toàn bộ bài e2e của gate: thành viên và thứ tự lấy từ tests/e2e/manifest.mjs.
+  // Mục AI có điều kiện chỉ chạy khi RELEASE_RUN_AI=1.
+  for (const script of releaseTests) {
+    if (releaseAiConditional.includes(script) && process.env.RELEASE_RUN_AI !== '1') continue;
+    const env = releaseAiConditional.includes(script)
+      ? { AI_EVAL_PROJECT_ID: process.env.AI_EVAL_PROJECT_ID || '1', AI_EVAL_OUTPUT: process.env.AI_EVAL_OUTPUT || '/tmp/opencode/ai-srs-evaluation.json' }
+      : {};
+    await e2e(script, env);
+  }
 
-  // Auth, session, MFA and password rotation. SSO is intentionally excluded.
-  // auth-rate-limit.mjs is run separately because it requires the default
-  // LOGIN_RATE_MAX=10, while the long release gate raises the limit to avoid
-  // unrelated suites tripping the shared limiter.
-  for (const script of [
-    'p2-jwt-auth.mjs', 'p2-password-auth.mjs', 'password-rotation.mjs', 'mfa.mjs',
-    'refresh-reuse.mjs', 'realtime.mjs',
-  ]) await e2e(script);
-
-  // Cron paths: they carry no request, so no app.current_tenant. A broken RLS
-  // hatch makes them fail silently, which is exactly why they need a test.
-  for (const script of ['digest-cron-rls.mjs', 'attention.mjs']) await e2e(script);
-  // Cron KHÔNG có ngữ cảnh tenant ⇒ RLS mở hatch ⇒ truy vấn không khoá tenant trả
-  // dữ liệu mọi tenant. Đã tích luỹ 25 dòng thông báo rò chéo tenant trong DB
-  // (mã dự án, mã submittal, tên PM) trước khi sửa.
-  await e2e('cron-tenant-scope.mjs');
-  // Song song: 6 request tạo bản sửa của cùng bản gốc (từng ra 6 bản "số 1"),
-  // apply song song cùng scenario (khoá FOR UPDATE), và rollback kịch bản cũ khi
-  // đã có kịch bản mới hơn (từng xoá mất lịch không có dấu vết). Bài dựng dự án
-  // thử riêng vì `runCompression` neo vào hôm nay còn lịch demo nằm ở 2019-2020.
-  await e2e('concurrency.mjs');
-  // `entitlements.js` fail-open: plan lạ hoặc tenant đọc lỗi ⇒ mở khoá toàn bộ
-  // feature flag. Nay fail-closed về 'small' có log.
-  await e2e('entitlements-fail-closed.mjs');
-  // Gọi `checkProjectAccess` bên trong transaction sẽ lấy connection thứ hai từ pool
-  // ⇒ đủ PG_POOL_MAX (10) request song song là chết pool. Đo trước khi sửa: 13 699 ms
-  // + `timeout exceeded when trying to connect`. Sau: 87 ms.
-  await e2e('sync-pool.mjs');
-  // Thông báo chéo khách hàng: `notify()` không kiểm tenant của người nhận, và
-  // `user_ids` đi thẳng từ body. `upload-access.js` cũng thiếu so sánh `tenant_id`.
-  await e2e('notify-tenant-scope.mjs');
-  await e2e('upload-tenant-scope.mjs');
-
-  // Transactions, concurrency, sync and schema ledger.
-  for (const script of ['p3-transitions.mjs', 'p3-txaudit.mjs', 'p3-pool.mjs', 'p3-ledger.mjs', 'p1-02-sync.mjs', 'p4-sync-apply.mjs']) await e2e(script);
-
-  // Control Layer and derived metrics.
-  for (const script of ['cpm.mjs', 'pillar-sim.mjs', 'pillar-gates.mjs', 'health-thresholds.mjs', 's-curves.mjs', 'manpower-plan.mjs']) await e2e(script);
-
-  // Money, retention and AI progress safety.
-  for (const script of ['payment-ar.mjs', 'p5-money.mjs', 'p5-golden.mjs', 'sp-ap-unknown-payment.mjs', 'ai-progress-proposals.mjs', 'ai-progress-concurrency.mjs']) await e2e(script);
-
-  // Regression suite for the 2026-09-25/26 fix wave. Each check corresponds to a
-  // shipped defect, so a revert of any single fix turns exactly one check red.
-  await e2e('regression-wave5.mjs');
-
-  // SRS 9.1 value reconciliation. Slow (parses every pilot workbook) and needs
-  // reference_sheets/, so it is a gate step but not part of `npm test`.
-  await e2e('reconcile-values.mjs');
-
-  // Performance, monitoring surface, retention and production checker.
-  await e2e('perf.mjs');
-  await e2e('monitoring.mjs');
-  await e2e('retention.mjs');
-  await e2e('production-readiness.mjs');
+  // Các bước không phải bài e2e (lint/build đã chạy trước nhóm e2e ở trên).
   // Storage hygiene is reported, never auto-fixed: uploads grow without bound
   // and the app never deleted them, so an unreferenced pile-up must be visible
   // in the gate rather than discovered when a volume fills up.
   await run('storage gc (dry run)', 'node', ['scripts/storage-gc.mjs']);
 
-  // Frontend build/lint, browser smoke and schema audit.
-  await run('frontend lint', 'npm', ['run', 'lint', '--workspace=frontend']);
-  await run('frontend build', 'npm', ['run', 'build', '--workspace=frontend']);
-  await e2e('browser.mjs');
-  // Hộp thoại: Escape, ngữ nghĩa dialog, focus vào/ra. Script này chỉ mở rồi
-  // đóng hộp thoại, không ghi gì — khác `ui-verify-control-layer.mjs` bật/tắt
-  // MFA và sửa cấu hình gate nên cố ý không đưa vào gate.
+  // Hộp thoại: Escape, ngữ nghĩa dialog, focus vào/ra (chỉ mở rồi đóng, không ghi gì).
   await run('ui modal semantics', 'node', ['scripts/ui-verify-modal.mjs'], { BASE_URL: base });
-  // Lỗi tải dữ liệu phải hiện ra cho người dùng. Trước đợt 7, `projects.list()` ở 6
-  // màn không `.catch` nên API hỏng là màn trống im lặng, trông y hệt "chưa có dữ
-  // liệu". Script chặn `GET /api/projects` rồi đòi thấy thông báo lỗi.
+  // Lỗi tải dữ liệu phải hiện ra cho người dùng, không thành màn trống im lặng.
   await run('ui load errors visible', 'node', ['scripts/ui-verify-load-error.mjs'], { BASE_URL: base });
   await run('schema audit', 'node', ['tests/tools/schema-audit.mjs']);
-  // Hai lỗi lặp lại dễ quay lại nên phải có máy bắt, không chỉ ghi vào tài liệu:
-  //  · `.then()` không `.catch` — lỗi tải dữ liệu thành màn trống im lặng.
-  //  · nhãn trong sổ tay lệch với mã nguồn — người đọc tìm không thấy nút đó.
+  // Máy bắt hai lỗi dễ quay lại: .then() thiếu .catch, và nhãn sổ tay lệch mã nguồn.
   await run('promise catch coverage', 'node', ['scripts/find-missing-catch.mjs']);
   await run('guide labels in sync', 'node', ['scripts/check-guide-labels.mjs']);
-  // Endpoint có phân trang: kiểm đúng hình dạng body + header tổng, đủ cả biến
-  // thể có bộ lọc. Một truy vấn đếm thiếu JOIN đã làm /payment-requests trả 500
-  // mà chỉ `p5-money.mjs` mới bắt được — quá hẹp.
   await run('paged endpoints shape', 'node', ['scripts/check-paged-endpoints.mjs'], { BASE_URL: base });
-  // 5xx phải đi qua `errorBody()`: bọc trong `res.status(500)` vừa lộ lỗi Postgres ở
-  // production (đo 2026-09-28: `value too long for type character varying(100)` lọt
-  // thẳng ra client), vừa nuốt mất `e.status` mà `lib/baseline.js` cố ý bơm vào.
+  // 5xx phải đi qua errorBody(): không lộ lỗi Postgres, không nuốt e.status.
   await run('5xx bodies go through errorBody', 'node', ['scripts/check-5xx-bodies.mjs']);
+  await run('ui master data edit', 'node', ['scripts/ui-verify-master-data.mjs'], { BASE_URL: base });
+  await run('i18n ratchet + parity', 'node', ['scripts/check-i18n.mjs']);
+  await run('table headers translated', 'node', ['scripts/check-table-headers.mjs']);
+  // oxlint mặc định thoát 0 dù có cảnh báo — bài này biến quy tắc runtime thành lỗi thật.
+  await run('frontend lint (runtime rules)', 'node', ['scripts/check-frontend-lint.mjs']);
+  await run('i18n not shadowed by callback param', 'node', ['scripts/check-i18n-shadow.mjs']);
+  await run('i18n labels not frozen at module scope', 'node', ['scripts/check-i18n-module-scope.mjs']);
+  await run('no hardcoded English labels in JSX', 'node', ['scripts/check-hardcoded-labels.mjs']);
+  await run('every t() key resolves, every th() key in th.js', 'node', ['scripts/check-i18n-keys.mjs']);
+  await run('ui i18n completeness', 'node', ['scripts/ui-verify-i18n.mjs'], { BASE_URL: base });
+  await run('nested confirm guard', 'node', ['scripts/check-nested-confirm.mjs']);
+
   // KHÔNG đặt `check-id-reuse.mjs` ở đây — đã thử và nó **tự đỏ chính mình**: bài kiểm của
   // gate tạo rồi xoá dữ liệu thử, nên mốc `audit_log` dịch lên trong lúc gate chạy, và
   // đến lượt bài canh gác thì nó báo nguy cơ do chính gate tạo ra. Đó là đặc tính của
   // bất biến này (mốc chỉ đúng tại lúc nó được đo), không phải lỗi. Nó thuộc
   // `deploy/single-machine/install.sh`, chạy **trước** khi dịch vụ lên.
-  // Sửa / ẩn / kích hoạt lại danh mục (2026-09-27). Bài e2e chạy trực tiếp trên
-  // server; bài trình duyệt kiểm phần API không soi được — form sửa có điền sẵn
-  // dữ liệu cũ không, và nút ẩn có hỏi trước không.
-  await e2e('master-data-crud.mjs');
-  await run('ui master data edit', 'node', ['scripts/ui-verify-master-data.mjs'], { BASE_URL: base });
-  // i18n: ratchet chặn chuỗi tiếng Việt cứng tăng thêm + parity VI/EN, và một
-  // kiểm thật trên trình duyệt bắt loại "dịch nửa vời" (khung đã dịch, đơn vị còn
-  // tiếng Việt).
-  await run('i18n ratchet + parity', 'node', ['scripts/check-i18n.mjs']);
-  // Tiêu đề bảng gọi `th()` mà thiếu bản dịch: ở chế độ EN cột đó **vẫn hiện tiếng
-  // Việt** mà không có gì báo. `check-i18n.mjs` cố ý bỏ `th("…")` khỏi số đếm nên
-  // không thấy loại này — phải có một bài riêng.
-  await run('table headers translated', 'node', ['scripts/check-table-headers.mjs']);
-  // oxlint mặc định thoát 0 dù có cảnh báo, nên `npm run lint` báo "78 warnings" mà
-  // vẫn xanh. Đã có 8 chỗ dùng `<Modal>` không import: build thành công, gate xanh,
-  // người dùng bấm nút thì trang sập. Bài này biến đúng các quy tắc báo lỗi lúc
-  // chạy thành lỗi thật.
-  await run('frontend lint (runtime rules)', 'node', ['scripts/check-frontend-lint.mjs']);
-  // Tham số callback tên `t` che hàm dịch: build xanh, `no-undef` không báo (vì `t`
-  // đã import ở phạm vi ngoài), `no-unused-vars` cũng không báo (vì `t` còn dùng
-  // chỗ khác). Đã mắc ở Materials, Ops, FieldStubs — mỗi lần đều là màn trắng.
-  await run('i18n not shadowed by callback param', 'node', ['scripts/check-i18n-shadow.mjs']);
-  // `t()` trong biến cấp module ⇒ nhãn đóng băng, không đổi khi bấm [VI|EN]. Đo
-  // được 43 chỗ ở 6 file (STATUS_LABELS, TYPES, METRIC_LABELS, DIR_HINT, STEPS…).
-  await run('i18n labels not frozen at module scope', 'node', ['scripts/check-i18n-module-scope.mjs']);
-  // Điểm mù của bộ đo i18n: nó chỉ đo chuỗi CÓ dấu tiếng Việt, nên nhãn tiếng Anh
-  // (`>Total<`, `placeholder="Search..."`) không bao giờ bị đo. Đo thực tế: 145 chỗ ở 40
-  // file — giao diện tiếng Việt hiện chữ Anh. Lần này là lần thứ hai của cùng điểm mù.
-  await run('no hardcoded English labels in JSX', 'node', ['scripts/check-hardcoded-labels.mjs']);
-  // `t()` trả về chính khoá khi thiếu ⇒ UI hiện `G.FILTER` mà không có lỗi console.
-  // `check-i18n.mjs` không bắt được (nó đếm chuỗi tiếng Việt trong JSX, không phải từ điển).
-  // Đã mắc thật ở đợt 14: 51 khoá ghi sai, chỉ khi chạy trình duyệt mới thấy.
-  await run('every t() key resolves, every th() key in th.js', 'node', ['scripts/check-i18n-keys.mjs']);
-  await run('ui i18n completeness', 'node', ['scripts/ui-verify-i18n.mjs'], { BASE_URL: base });
-  // Hộp thoại gọi confirm() từ bên trong nó = lớp phủ chồng lên nhau. Chưa màn nào
-  // vậy; nếu có thì ngăn xếp Escape trở thành mã quan trọng và cần người biết.
-  await run('nested confirm guard', 'node', ['scripts/check-nested-confirm.mjs']);
 
-  // Real provider evaluation is opt-in because it spends quota and takes minutes.
-  if (process.env.RELEASE_RUN_AI === '1') {
-    await e2e('ai-srs-evaluation.mjs', { AI_EVAL_PROJECT_ID: process.env.AI_EVAL_PROJECT_ID || '1', AI_EVAL_OUTPUT: process.env.AI_EVAL_OUTPUT || '/tmp/opencode/ai-srs-evaluation.json' });
-  }
 } catch (error) {
   results.push({ label: 'release-gate', ok: false, error: error.message });
   console.error(`\nRELEASE GATE FAILED: ${error.message}`);

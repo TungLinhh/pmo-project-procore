@@ -34,6 +34,7 @@
     "test:retention": "node tests/e2e/retention.mjs",
     "test:security": "node tests/e2e/refresh-reuse.mjs && node tests/e2e/realtime.mjs && node tests/e2e/secrets-hygiene.mjs",
     "test:reconcile": "node tests/e2e/reconcile-values.mjs",
+    "audit:acceptance": "node scripts/with-test-db.mjs --task T98 --ui -- node scripts/run-all-e2e.mjs --group=acceptance",
     "storage:gc": "node scripts/storage-gc.mjs",
     "lint": "npm run lint --workspaces --if-present",
     "audit:schema": "node tests/tools/schema-audit.mjs"
