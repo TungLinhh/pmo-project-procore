@@ -99,6 +99,106 @@ const oct = await db.prepare(`SELECT amount FROM ar_lines WHERE project_id = ? A
 ok(oct && Number(oct.amount) === 5072449241, `Tháng 10 paid value (got ${oct?.amount})`);
 }
 
+// ---- Payment chain API: idempotency replay + duplicate request_no ----
+// Hai lỗi đã kiểm chứng: (1) hai POST đồng thời cùng Idempotency-Key nhận 409
+// thay vì replay 200; (2) request_no trùng trả 500 thay vì 409.
+const { apiBase } = await import('../tools/env.mjs');
+const BASE = apiBase();
+const api = async (token, path, opts = {}) => {
+  const res = await fetch(`${BASE}${path}`, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opts.headers || {}) },
+  });
+  const text = await res.text();
+  let data; try { data = JSON.parse(text); } catch { data = text.slice(0, 200); }
+  return { status: res.status, data };
+};
+
+const login = await api(null, '/api/auth/login', {
+  method: 'POST', body: JSON.stringify({ email: 'admin@hbg.com', password: 'admin123' }),
+});
+const token = login.data?.token;
+ok(!!token, `payment API admin login (status=${login.status})`);
+
+if (token) {
+  const stamp = Date.now();
+  let foreignKey = null;
+  try {
+    const contract = await api(token, `/api/projects/${proj.id}/contracts`, { method: 'POST', body: JSON.stringify({
+      contract_no: `PAYAR-C-${stamp}`, contract_name: 'Payment guards', total_value: 1000000,
+    }) });
+    ok(contract.status === 200 && !!contract.data?.id, `payment contract created (${contract.status} ${JSON.stringify(contract.data).slice(0, 140)})`);
+    const contractId = contract.data?.id;
+    const invoice = await api(token, `/api/contracts/${contractId}/invoices`, { method: 'POST', body: JSON.stringify({
+      invoice_no: `PAYAR-I-${stamp}`, invoice_date: '2026-01-10', amount: 1000000, vat_amount: 0,
+    }) });
+    ok(invoice.status === 200 && !!invoice.data?.id, `payment invoice created (${invoice.status})`);
+    const invoiceId = invoice.data?.id;
+
+    // (2) request_no trùng trên cùng invoice = UNIQUE preq_invoice_no_idx.
+    const dupNo = `PR-DUP-${stamp}`;
+    const first = await api(token, `/api/invoices/${invoiceId}/payment-requests`, { method: 'POST', body: JSON.stringify({ request_no: dupNo, amount: 100000 }) });
+    ok(first.status === 200 && !!first.data?.id, `first request_no accepted (${first.status})`);
+    const dup = await api(token, `/api/invoices/${invoiceId}/payment-requests`, { method: 'POST', body: JSON.stringify({ request_no: dupNo, amount: 100000 }) });
+    ok(dup.status === 409, `duplicate request_no -> 409 (got ${dup.status} ${JSON.stringify(dup.data).slice(0, 160)})`);
+    ok(dup.data?.code === 'DUPLICATE_REQUEST_NO', `duplicate request_no code (got ${JSON.stringify(dup.data).slice(0, 160)})`);
+
+    // (1) hai POST đồng thời cùng Idempotency-Key: một 201, một 200 replay.
+    const racePR = await api(token, `/api/invoices/${invoiceId}/payment-requests`, { method: 'POST', body: JSON.stringify({ request_no: `PR-IDEM-${stamp}`, amount: 200000 }) });
+    ok(racePR.status === 200 && !!racePR.data?.id, `idempotency PR created (${racePR.status})`);
+    await api(token, `/api/payment-requests/${racePR.data?.id}`, { method: 'PUT', body: JSON.stringify({ status: 'APPROVED' }) });
+    const key = `payar-idem-${stamp}`;
+    const pay = () => api(token, `/api/payment-requests/${racePR.data.id}/payments`, {
+      method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ paid_amount: 200000 }),
+    });
+    const [a, b] = await Promise.all([pay(), pay()]);
+    const codes = [a.status, b.status].sort((x, y) => x - y);
+    ok(codes[0] === 200 && codes[1] === 201, `concurrent same key: one 201 + one 200 (got ${a.status}/${b.status})`);
+    ok(!!a.data?.id && a.data.id === b.data?.id, `concurrent same key: same payment id (${a.data?.id}/${b.data?.id})`);
+    const paymentId = a.data?.id ?? b.data?.id;
+    const rowCount = await db.prepare('SELECT COUNT(*)::int AS c FROM payments WHERE payment_request_id = ?').getAsync(racePR.data.id);
+    ok(Number(rowCount.c) === 1, `concurrent same key: one payment row (got ${rowCount.c})`);
+    const keyCount = await db.prepare('SELECT COUNT(*)::int AS c FROM payments WHERE idempotency_key = ?').getAsync(key);
+    ok(Number(keyCount.c) === 1, `concurrent same key: one idempotency row (got ${keyCount.c})`);
+    const auditCount = await db.prepare(`SELECT COUNT(*)::int AS c FROM audit_log WHERE resource_type = 'payment' AND resource_id = ?`).getAsync(paymentId);
+    ok(Number(auditCount.c) === 1, `concurrent same key: one audit row (got ${auditCount.c})`);
+    const prAfter = await api(token, `/api/payment-requests/${racePR.data.id}`);
+    ok(prAfter.data?.status === 'PAID', `payment request PAID once (got ${prAfter.data?.status})`);
+    const replay = await pay();
+    ok(replay.status === 200 && replay.data?.id === paymentId, `sequential replay 200 same row (got ${replay.status}/${replay.data?.id})`);
+
+    // Key chéo tenant: payment của tenant khác giữ key. RLS che dòng đó nên
+    // pre-check không thấy; UNIQUE toàn cục phải từ chối 409 (không 200/500).
+    const tenant2Project = await db.prepare(
+      `SELECT p.id FROM projects p JOIN tenants t ON t.id = p.tenant_id WHERE t.code LIKE 't2-%' ORDER BY p.id LIMIT 1`
+    ).getAsync();
+    if (!tenant2Project) {
+      console.log('NOT_RUN — cross-tenant key needs the second-tenant fixture project');
+    } else {
+      const crossPR = await api(token, `/api/invoices/${invoiceId}/payment-requests`, { method: 'POST', body: JSON.stringify({ request_no: `PR-CROSS-${stamp}`, amount: 300000 }) });
+      await api(token, `/api/payment-requests/${crossPR.data?.id}`, { method: 'PUT', body: JSON.stringify({ status: 'APPROVED' }) });
+      foreignKey = `payar-foreign-${stamp}`;
+      await db.prepare(`INSERT INTO payments (project_id, idempotency_key, status, paid_amount) VALUES (?, ?, 'PAID', 1)`)
+        .runAsync(tenant2Project.id, foreignKey);
+      const cross = await api(token, `/api/payment-requests/${crossPR.data.id}/payments`, {
+        method: 'POST', headers: { 'Idempotency-Key': foreignKey }, body: JSON.stringify({ paid_amount: 300000 }),
+      });
+      ok(cross.status === 409, `cross-tenant key -> 409 (got ${cross.status} ${JSON.stringify(cross.data).slice(0, 160)})`);
+      const crossAfter = await api(token, `/api/payment-requests/${crossPR.data.id}`);
+      ok(crossAfter.data?.status === 'APPROVED', `cross-tenant key leaves PR APPROVED (got ${crossAfter.data?.status})`);
+    }
+  } finally {
+    // Dọn chuỗi thanh toán của dự án tạm; không để FK chặn DELETE project bên dưới.
+    if (foreignKey) await db.prepare('DELETE FROM payments WHERE idempotency_key = ?').runAsync(foreignKey);
+    for (const sql of [
+      'DELETE FROM payments WHERE project_id = ?',
+      'DELETE FROM payment_requests WHERE invoice_id IN (SELECT id FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id = ?))',
+      'DELETE FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id = ?)',
+      'DELETE FROM contracts WHERE project_id = ?',
+    ]) await db.prepare(sql).runAsync(proj.id);
+  }
+}
+
 // cleanup
 await db.prepare('DELETE FROM ar_lines WHERE project_id = ?').runAsync(proj.id);
 await db.prepare('DELETE FROM ar_contracts WHERE project_id = ?').runAsync(proj.id);

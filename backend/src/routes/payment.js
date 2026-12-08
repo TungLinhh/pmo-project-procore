@@ -165,6 +165,15 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
     });
     res.json(r);
   } catch (e) {
+    // preq_invoice_no_idx = UNIQUE(invoice_id, request_no): the client retried a
+    // request number that already exists on this invoice. That is a conflict the
+    // caller can fix, not a server fault (it used to surface as a raw 500).
+    if (String(e.code) === '23505' && (!e.constraint || e.constraint === 'preq_invoice_no_idx')) {
+      return res.status(409).json({
+        error: `request_no '${request_no}' đã tồn tại cho hóa đơn này`,
+        code: 'DUPLICATE_REQUEST_NO',
+      });
+    }
     res.status(e.status || 500).json(errorBody(e));
   }
 });
@@ -491,6 +500,23 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
         [pr.id]
       );
       if (upd.rowCount !== 1) {
+        // Same Idempotency-Key sent twice: the loser blocks on the row lock at
+        // UPDATE, the winner commits, and only then rowCount becomes 0. Re-read
+        // the key INSIDE this transaction (READ COMMITTED sees the commit) and
+        // replay the existing payment instead of reporting a conflict.
+        if (idemKey) {
+          const prev = await client.query('SELECT * FROM payments WHERE idempotency_key = $1', [idemKey]);
+          if (prev.rows[0]) {
+            if (Number(prev.rows[0].payment_request_id) === Number(pr.id)) {
+              // withAudit always writes an audit row after the callback returns.
+              // Escape with a tagged error so a replay leaves no second audit
+              // row; the (empty) transaction rolls back and the outer catch
+              // answers 200 with the payment that already exists.
+              throw Object.assign(new Error('idempotent replay'), { replayPayment: prev.rows[0] });
+            }
+            throw Object.assign(new Error('Idempotency-Key đã dùng cho payment request khác'), { status: 409 });
+          }
+        }
         throw Object.assign(new Error('Payment request đã được chi bởi phiên khác (concurrent pay)'), { status: 409 });
       }
       const ins = await client.query(
@@ -508,6 +534,7 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
     });
     res.status(201).json(r);
   } catch (e) {
+    if (e.replayPayment) return res.json(e.replayPayment);
     // 23505 = thua race ở UNIQUE DB (payment_request_id hoặc idempotency_key):
     // replay cùng key → trả payment cũ 200; còn lại 409 để client không retry mù.
     if (String(e.code) === '23505') {
