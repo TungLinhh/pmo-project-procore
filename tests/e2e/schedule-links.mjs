@@ -4,15 +4,63 @@ import '../tools/require-test-target.mjs';
 // Run: node tests/e2e/schedule-links.mjs (spawns its own server, needs dev DB)
 import { waitForServer } from './lib.mjs';
 import { spawn } from 'node:child_process';
+import pg from 'pg';
+import { seedSecondTenant, seedTestProject } from '../tools/fixture-data.mjs';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 const BASE = 'http://localhost:3111';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3111' }, stdio: 'ignore' });
-await waitForServer(BASE);
+const pool = new pg.Pool({ connectionString: DB });
+
+// Dọn mọi thứ seedSecondTenant tạo cho tenant PILOT (không đụng fixture HBG).
+// Bài này còn chèn construction_schedule_items vào dự án PILOT nên xoá chúng
+// (và schedule_links đi kèm) trước zone/project.
+async function cleanupSecondTenant() {
+  const t = (await pool.query("SELECT id FROM tenants WHERE code = 'PILOT'")).rows[0];
+  if (!t) return;
+  const projects = (await pool.query('SELECT id FROM projects WHERE tenant_id = $1', [t.id])).rows.map((r) => r.id);
+  if (projects.length) {
+    await pool.query('DELETE FROM schedule_links WHERE project_id = ANY($1::int[])', [projects]);
+    await pool.query('DELETE FROM construction_schedule_items WHERE project_id = ANY($1::int[])', [projects]);
+    // zones KHÔNG cascade từ projects.
+    await pool.query('DELETE FROM zones WHERE project_id = ANY($1::int[])', [projects]);
+    await pool.query('DELETE FROM project_members WHERE project_id = ANY($1::int[])', [projects]);
+  }
+  await pool.query('DELETE FROM project_members WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)', [t.id]);
+  await pool.query('DELETE FROM audit_log WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM users WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM projects WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM departments WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM tenants WHERE id = $1', [t.id]);
+}
+
+let srvErr = '';
+const srv = spawn('node', ['backend/src/index.js'], {
+  env: { ...process.env, DATABASE_URL: DB, PORT: '3111' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+srv.stdout.on('data', () => {});
+srv.stderr.on('data', (d) => { srvErr += d; });
 
 try {
+  try {
+    await waitForServer(BASE);
+  } catch (e) {
+    console.error(`server stderr:\n${srvErr.slice(-2000)}`);
+    throw e;
+  }
+  await seedTestProject(pool);
+  const pilotSeeded = await seedSecondTenant(pool);
+  // Ba hạng mục lịch trong dự án PILOT để thử CRUD/vòng/auto-chain của links.
+  await pool.query(
+    `INSERT INTO construction_schedule_items
+       (project_id, zone_id, source_sheet, ordinal, name_vi, progress_pct, status, plan_start_date, plan_end_date)
+     VALUES ($1,$2,'PILOT',1,'A',0,'PENDING',CURRENT_DATE,CURRENT_DATE + 4),
+            ($1,$2,'PILOT',2,'B',0,'PENDING',CURRENT_DATE + 4,CURRENT_DATE + 9),
+            ($1,$2,'PILOT',3,'C',0,'PENDING',CURRENT_DATE + 9,CURRENT_DATE + 12)`,
+    [pilotSeeded.projectId, pilotSeeded.zoneIds[0]],
+  );
   const loginAs = async (email) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'admin123' }) }).then(r => r.json()).then(j => j.token);
   const T = await loginAs('admin@pilot.test');
   ok(!!T, 'pilot admin login');
@@ -70,6 +118,8 @@ try {
 
   // cleanup: leave pilot as seeded (links from auto-chain are legit demo graph)
 } finally {
+  await cleanupSecondTenant().catch((e) => console.error(`cleanup PILOT thất bại: ${e.message}`));
+  await pool.end().catch(() => {});
   srv.kill('SIGTERM');
   await new Promise(r => setTimeout(r, 1000));
 }

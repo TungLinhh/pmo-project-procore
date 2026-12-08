@@ -1,13 +1,38 @@
+import '../tools/require-test-target.mjs';
 // DB role audit (Wave 2 A1): the app pool MUST run as least-privilege pmo_app
 // with DML on every app table + USAGE on sequences, and RLS must actually
 // filter (regression: a SUPERUSER app role bypasses even FORCE policies).
 // Run: node tests/e2e/db-role.mjs (needs dev DB, no server)
 import { getDb, closeDb, buildAppDatabaseUrl } from '../../backend/src/db/index.js';
+import pg from 'pg';
+import { seedSecondTenant } from '../tools/fixture-data.mjs';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
+const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
+const pool = new pg.Pool({ connectionString: DB });
+
+// Dọn mọi thứ seedSecondTenant tạo cho tenant PILOT (không đụng fixture HBG).
+async function cleanupSecondTenant() {
+  const t = (await pool.query("SELECT id FROM tenants WHERE code = 'PILOT'")).rows[0];
+  if (!t) return;
+  const projects = (await pool.query('SELECT id FROM projects WHERE tenant_id = $1', [t.id])).rows.map((r) => r.id);
+  if (projects.length) {
+    // zones KHÔNG cascade từ projects.
+    await pool.query('DELETE FROM zones WHERE project_id = ANY($1::int[])', [projects]);
+    await pool.query('DELETE FROM project_members WHERE project_id = ANY($1::int[])', [projects]);
+  }
+  await pool.query('DELETE FROM project_members WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)', [t.id]);
+  await pool.query('DELETE FROM audit_log WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM users WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM projects WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM departments WHERE tenant_id = $1', [t.id]);
+  await pool.query('DELETE FROM tenants WHERE id = $1', [t.id]);
+}
 
 try {
+  // Scratch DB sạch không có tenant PILOT: tự dựng trước khi thử RLS.
+  await seedSecondTenant(pool);
   ok(!/pmo_user/.test(buildAppDatabaseUrl().split('@')[0]), `default app user is not owner (${buildAppDatabaseUrl().split('@')[0].split(':')[0].replace('postgresql://', '')})`);
   const db = getDb();
   const me = await db.prepare('SELECT current_user AS u, (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS super, (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user) AS bypass').getAsync();
@@ -47,6 +72,8 @@ try {
     c.release();
   }
 } finally {
+  await cleanupSecondTenant().catch((e) => console.error(`cleanup PILOT thất bại: ${e.message}`));
+  await pool.end().catch(() => {});
   await closeDb();
 }
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');

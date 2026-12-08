@@ -343,7 +343,47 @@ chuyển corpus sang `submittals` v2 phải sửa cả bài này — ghi ở bac
 `node scripts/with-test-db.mjs --task T74 -- node scripts/run-ci-suites.mjs` → `✅ 14/14 suite CI PASS`.
 
 
-**Nghiệm thu:** 13 file `ALL PASS`; mỗi bài dọn sạch (đếm toàn cục = 0).
+#### Lô 3b — 6 bài còn lại dùng tenant thứ hai (✅ XONG 2026-12-08)
+
+Mỗi bài gọi `seedSecondTenant` **trước** mọi `loginAs('admin@pilot.test')` và trước mọi
+`SELECT … WHERE code='PILOT-001'` (`code='PILOT'` cho departments), rồi tự dọn tenant PILOT ở `finally`
+theo thứ tự zone → project_members → audit_log → users → projects → departments → tenants và đóng pool.
+Bài nào dùng `TEST-PROJECT`/persona HBG thì gọi thêm `seedTestProject`/`seedTestAccounts` (idempotent).
+Bài nào spawn server riêng thì `stdio` đổi sang `['ignore','pipe','pipe']`, gom stderr và in stderr thật
+khi `waitForServer` hỏng. **Không nới khẳng định nào**: không `ok(true…)`, không SKIP, không đổi
+`=== 404` thành `!== 200`.
+
+| Bài | Nguyên nhân gốc (đã xác nhận) | Thay đổi | Kết quả |
+|---|---|---|---|
+| `db-role.mjs` | Scratch DB không có `PILOT-001` để thử RLS ⇒ `Synthetic PILOT project prerequisite missing`. | `seedSecondTenant(pool)` trước khối RLS; dọn tenant ở `finally`. | **ALL PASS** |
+| `deadline-replan.mjs` | Thiếu persona `ceo/pm/pmo/site` lẫn `admin@pilot.test` ⇒ `six logins` đỏ; `PILOT-001` thiếu ⇒ `TypeError`. | `seedTestAccounts` + `seedSecondTenant` trước login; server pipe stderr; dọn tenant. | **ALL PASS** |
+| `erp-roundtrip.mjs` | Thiếu `admin@pilot.test`/`PILOT-001` ⇒ login undefined, `pilot.id` ném `TypeError`. | `seedTestAccounts` + `seedTestProject` + `seedSecondTenant`; server pipe stderr; dọn tenant. | **ALL PASS** |
+| `nested-departments.mjs` | Không có department của tenant `PILOT` ⇒ `pilotDept.id` ném `TypeError`. | `seedTestProject` + `seedSecondTenant`; server pipe stderr; dọn tenant. | **ALL PASS** |
+| `schedule-compress.mjs` | Thiếu `admin@pilot.test`/`PILOT-001` ⇒ `three logins` đỏ rồi `TypeError`; thiếu `site@hbg.com`. | `seedTestAccounts` + `seedTestProject` + `seedSecondTenant`; server pipe stderr; dọn tenant. | **ALL PASS** |
+| `schedule-links.mjs` | Thiếu `admin@pilot.test`/`PILOT-001` ⇒ `pilot admin login` đỏ rồi `TypeError`; dự án PILOT chưa có hạng mục lịch để nối link. | `seedTestProject` + `seedSecondTenant`; chèn 3 `construction_schedule_items` vào dự án PILOT; server pipe stderr; dọn tenant (xoá schedule_links + schedule items trước zone). | **ALL PASS** |
+
+**Bằng chứng đỏ** (sửa tạm bản sao trong `/tmp/opencode/b16-lo3b/red`, chạy, rồi `cp` khôi phục từ
+`/tmp/opencode/b16-lo3b`, không `git checkout`):
+
+1. `db-role` — thêm một dự án thứ hai vào tenant PILOT: `FAIL — RLS filters as pmo_app (saw [5,6])` · `1 FAILURE(S)`
+2. `deadline-replan` — bỏ `seedSecondTenant`: `FAIL — six logins (admin/ceo/pm/pmo/site/pilot)` · `TypeError: Cannot read properties of undefined (reading 'id')`
+3. `erp-roundtrip` — seed PILOT với `plan: 'enterprise'`: `FAIL — small export → 403 (got 200)` · `1 FAILURE(S)`
+4. `nested-departments` — dùng parent cùng tenant thay vì `pilotDept.id`: `FAIL — cross-tenant parent → 404 (got 201)` · `1 FAILURE(S)`
+5. `schedule-compress` — seed PILOT với `plan: 'enterprise'`: `FAIL — small plan preview → 403 (got 422)` · `1 FAILURE(S)`
+6. `schedule-links` — đổi link đầu tiên thành self-link `a→a`: `FAIL — create FS link (got 422)` · `FAIL — duplicate → 422 (got 201)` · `2 FAILURE(S)`
+
+**Khẳng định bị bỏ:** không.
+
+**Phát hiện khi sửa lô 3b:** không có lỗi sản phẩm (không 500, không rò tenant, không sai số). Một ghi chú
+vận hành: sau khi dọn, các bảng trong danh sách dọn đều 0 toàn cục, nhưng `project_history_events` còn
+dòng của tenant PILOT — bảng này có trigger `pmo_history_immutable` chặn UPDATE/DELETE/TRUNCATE theo
+thiết kế (nhật ký bất biến, giống `audit_log` append-only), nên không thể và không nên xoá. Đó là dữ liệu
+lịch sử sản phẩm, không phải rác có thể dọn.
+
+**Nghiệm thu:** 6 file `ALL PASS` chạy riêng (một lượt `with-test-db --task T72`), mỗi bài dọn sạch
+tenant-scoped rows (đếm toàn cục = 0 cho tenants/users/projects/departments/zones/project_members/audit_log).
+
+**Còn lại của Lô 3:** `bim-intake`, `bim-viewer`, `remediation-T59` (chưa sửa trong lô 3b).
 
 ### Lô 4 — phần còn lại (19 file)
 
