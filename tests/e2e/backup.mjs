@@ -81,6 +81,38 @@ const exec = (sql) => psqlQuery(sql).split('\n')[0];
   }
 }
 
+// ── migrate.js phải cấp quyền cho bảng tạo SAU init, không chỉ init.js ──────────
+// Bảng do pmo_user tạo khi role đã tồn tại không được ALTER DEFAULT PRIVILEGES phủ.
+// Chạy lại runMigrations (không có migration mới) vẫn phải cấp quyền.
+{
+  const hasRole = exec(`SELECT count(*) FROM pg_roles WHERE rolname = 'pmo_backup'`) === '1';
+  if (!hasRole) {
+    console.log('  SKIP — chưa có role pmo_backup (xem deploy/production/00-backup-role.sh)');
+  } else {
+    const probe = `zz_backup_grant_probe_${Date.now()}`;
+    psqlQuery(`CREATE TABLE ${probe} (id serial PRIMARY KEY, note text)`);
+    try {
+      const { runMigrations } = await import('../../backend/src/db/migrate.js');
+      const { getOwnerDb } = await import('../../backend/src/db/index.js');
+      await runMigrations(getOwnerDb(), new URL('../../backend/drizzle', import.meta.url).pathname);
+      const unreadable = psqlQuery(
+        `SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public' AND c.relname = '${probe}' AND NOT has_table_privilege('pmo_backup', c.oid, 'SELECT')`
+      ).trim();
+      if (unreadable === '0') ok('migrate.js cấp SELECT cho bảng mới', probe);
+      else ng('migrate.js cấp SELECT cho bảng mới', `thiếu quyền trên ${unreadable} bảng (${probe})`);
+      const seq = psqlQuery(`SELECT pg_get_serial_sequence('${probe}', 'id')`).trim();
+      const seqMissing = psqlQuery(
+        `SELECT CASE WHEN has_sequence_privilege('pmo_backup', '${seq}', 'SELECT') THEN 0 ELSE 1 END`
+      ).trim();
+      if (seqMissing === '0') ok('migrate.js cấp SELECT cho sequence mới', seq);
+      else ng('migrate.js cấp SELECT cho sequence mới', `thiếu quyền trên ${seq}`);
+    } finally {
+      psqlQuery(`DROP TABLE IF EXISTS ${probe}`);
+    }
+  }
+}
+
 try {
   // 0. Pure prune: giữ 7 bản mới nhất trong 10.
   const files = Array.from({ length: 10 }, (_, i) => `pmo-202609${String(i + 1).padStart(2, '0')}-020000.dump`);

@@ -58,6 +58,21 @@ if (!failures) {
     ok(/Adopted/.test(out), 'pre-ledger schema adopted without re-running');
   } catch (e) { ok(false, `adoption run: ${e.message.slice(0, 200)}`); }
   ok(psqlDb(DBNAME, 'SELECT COUNT(*) FROM schema_migrations;') === String(fileCount), 'ledger refilled by adoption');
+
+  // 5. Adoption KHÔNG được ghi ledger mù khi schema cũ hơn danh sách file:
+  // thiếu canary của migration cuối ⇒ phải từ chối kèm hướng dẫn.
+  psqlDb(DBNAME, 'DROP INDEX IF EXISTS submittals_escalated_at_idx;');
+  psqlDb(DBNAME, 'ALTER TABLE submittals DROP COLUMN IF EXISTS escalated_at;');
+  psqlDb(DBNAME, 'DELETE FROM schema_migrations;');
+  let refused = '';
+  try { runInit(); } catch (e) { refused = `${e.stdout || ''}${e.stderr || ''}`; }
+  ok(/ALLOW_LEDGER_ADOPTION/.test(refused),
+    `adoption từ chối khi thiếu canary (${refused.split('\n').filter((l) => /canary|ALLOW/.test(l)).join(' ').slice(0, 160) || 'không ném'})`);
+  ok(psqlDb(DBNAME, 'SELECT COUNT(*) FROM schema_migrations;') === '0', 'ledger không được ghi khi adoption bị từ chối');
+  try {
+    const out = runInit({ ALLOW_LEDGER_ADOPTION: '1' });
+    ok(/Adopted/.test(out), 'adoption chạy khi có cờ ALLOW_LEDGER_ADOPTION=1 tường minh');
+  } catch (e) { ok(false, `adoption với cờ: ${e.message.slice(0, 200)}`); }
 }
 
 adminPsql(`DROP DATABASE IF EXISTS ${DBNAME};`);

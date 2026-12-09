@@ -121,6 +121,89 @@ try {
   await app.end();
 }
 
+// ---- 35. GUC tenant/history không sót trên connection trả về pool ----
+// Trước khi sửa: applyTenantGuc SET tenant xong, SET history ném ⇒ caller thấy
+// reject nên `applied=false`, finally không reset, connection về pool còn tenant
+// của request trước. db.upsert cũng chỉ RESET app.current_tenant.
+const { runWithTenant, applyTenantGuc, resetTenantGuc } = await import('../../backend/src/lib/tenant.js');
+const gucClient = new pg.Client({ connectionString: process.env.APP_DATABASE_URL });
+await gucClient.connect();
+try {
+  const tenantA = Number((await gucClient.query('SELECT id FROM tenants ORDER BY id LIMIT 1')).rows[0].id);
+
+  // 35a. Bước SET history ném sau khi SET tenant đã thành công → phải tự reset.
+  const partial = {
+    query: async (sql, params) => {
+      // Chỉ chặn bước SET history; RESET cũng chứa chữ history_actor nên phải
+      // phân biệt bằng set_config, nếu không chính bước dọn bị chặn.
+      if (/set_config/.test(String(sql)) && /history_actor/.test(String(sql))) throw new Error('history-set-boom');
+      return gucClient.query(sql, params);
+    },
+  };
+  const err = await runWithTenant(tenantA, () => applyTenantGuc(partial).then(() => null, (e) => e));
+  const afterPartial = (await gucClient.query(
+    `SELECT current_setting('app.current_tenant', true) AS t,
+            current_setting('app.history_actor', true) AS a,
+            current_setting('app.history_request', true) AS h`,
+  )).rows[0];
+  ok(err?.message === 'history-set-boom' && !afterPartial.t && !afterPartial.a && !afterPartial.h,
+    `applyTenantGuc tự reset khi bước sau ném (err=${err?.message}, tenant=${JSON.stringify(afterPartial.t)}, actor=${JSON.stringify(afterPartial.a)})`);
+
+  // 35b. resetTenantGuc xoá cả ba GUC.
+  await gucClient.query(`SET app.current_tenant = '${tenantA}'; SET app.history_actor = 'a'; SET app.history_request = 'r'`);
+  await resetTenantGuc(gucClient);
+  const afterReset = (await gucClient.query(
+    `SELECT current_setting('app.current_tenant', true) AS t,
+            current_setting('app.history_actor', true) AS a,
+            current_setting('app.history_request', true) AS h`,
+  )).rows[0];
+  ok(!afterReset.t && !afterReset.a && !afterReset.h,
+    `resetTenantGuc xoá tenant + history (${JSON.stringify(afterReset)})`);
+
+  // 35c. RESET hỏng không được nuốt im lặng.
+  const logged = [];
+  const origError = console.error;
+  console.error = (...args) => logged.push(args.join(' '));
+  try {
+    await resetTenantGuc({ query: async () => { throw new Error('reset-boom'); } });
+  } finally {
+    console.error = origError;
+  }
+  ok(logged.some((l) => /reset-boom/.test(l)),
+    `resetTenantGuc ghi log khi RESET hỏng (${logged.join(' | ').slice(0, 80) || 'không log'})`);
+} finally {
+  await gucClient.end();
+}
+
+// 35d. db.upsert trả connection sạch cả history GUC (không chỉ current_tenant).
+{
+  const { getDb, getPool } = await import('../../backend/src/db/index.js');
+  const pool = getPool();
+  const adminId = Number((await pool.query("SELECT id FROM users WHERE email = 'admin@hbg.com'")).rows[0]?.id || 1);
+  const tenantRow = (await pool.query('SELECT id, code, name FROM tenants ORDER BY id LIMIT 1')).rows[0];
+  const tenantId = Number(tenantRow.id);
+  // Gieo trạng thái cũ lên connection duy nhất của pool này, rồi trả nó về.
+  const c1 = await pool.connect();
+  try { await c1.query(`SET app.current_tenant = '${tenantId}'`); } finally { c1.release(); }
+  await runWithTenant(
+    tenantId,
+    // Dòng đầy đủ để ON CONFLICT thật sự xảy ra: thiếu cột NOT NULL thì
+    // Postgres báo 23502 trước khi xét conflict.
+    () => getDb().upsert('tenants', { conflictCols: ['id'], setCols: [] }, { id: tenantId, code: tenantRow.code, name: tenantRow.name }),
+    { userId: adminId, requestId: 'leak-probe' },
+  );
+  const c2 = await pool.connect();
+  let leak;
+  try {
+    leak = (await c2.query(
+      `SELECT current_setting('app.current_tenant', true) AS t,
+              current_setting('app.history_actor', true) AS a,
+              current_setting('app.history_request', true) AS h`,
+    )).rows[0];
+  } finally { c2.release(); }
+  ok(!leak.t && !leak.a && !leak.h, `db.upsert trả connection sạch GUC (${JSON.stringify(leak)})`);
+}
+
 // Đường HTTP thật: đọc được, vai site không ghi được.
 try {
   const login = async (email) => (await (await fetch(apiBase() + '/api/auth/login', {

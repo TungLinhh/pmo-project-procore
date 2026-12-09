@@ -466,7 +466,10 @@ DbWrapper.prototype.upsert = async function(table, opts, row) {
     const r2 = await c.query(whereSql, whereArgs);
     return { lastInsertRowid: r2.rows[0]?.id != null ? Number(r2.rows[0].id) : undefined, changes: r.rowCount };
   } finally {
-    if (appliedGuc) { try { await c.query('RESET app.current_tenant'); } catch {} }
+    // Phải RESET cả app.history_actor/app.history_request, không chỉ tenant:
+    // applyTenantGuc đặt cả ba, và connection về pool còn history của request
+    // trước là rò trạng thái sang request sau.
+    if (appliedGuc) await resetTenantGuc(c);
     c.release();
   }
 };

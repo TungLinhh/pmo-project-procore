@@ -40,6 +40,34 @@ const PRE_MIGRATION_REPAIRS = {
   },
 };
 
+// Canary cho adoption: một object đại diện cho migration CUỐI. Database trước
+// ledger chỉ được adopt khi nó thật sự có schema của migration cuối; thiếu canary
+// nghĩa là DB có thể cũ hơn danh sách file, và adopt sẽ ghi "đã chạy" cho
+// migration chưa từng chạy. CẬP NHẬT khi thêm migration mới.
+const ADOPTION_CANARY = {
+  sql: `SELECT 1 AS ok FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'submittals' AND column_name = 'escalated_at'`,
+  describe: 'submittals.escalated_at (9999bw_submittal_escalation.sql)',
+};
+
+// Cấp quyền đọc cho role sao lưu sau MỖI lượt migrate. `ALTER DEFAULT PRIVILEGES`
+// không phủ object do role khác tạo (migration chạy bằng pmo_user, script cấp
+// role thường chạy bằng user deploy), nên bảng mới sẽ không đọc được bởi pg_dump.
+// Không có role thì bỏ qua; lỗi cấp quyền chỉ cảnh báo, không chặn boot (giống
+// hành vi cũ ở init.js).
+async function grantBackupRead(db) {
+  try {
+    const hasRole = await db.prepare(`SELECT 1 AS ok FROM pg_roles WHERE rolname = 'pmo_backup'`).getAsync();
+    if (!hasRole?.ok) return false;
+    await db.exec('GRANT SELECT ON ALL TABLES IN SCHEMA public TO pmo_backup');
+    await db.exec('GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO pmo_backup');
+    return true;
+  } catch (e) {
+    console.error(`⚠ cấp quyền pmo_backup thất bại (không chặn boot): ${e.message}`);
+    return false;
+  }
+}
+
 export async function runMigrations(db, drizzleDir) {
   // pgvector (v0.7.0 AI layer) must exist before any migration referencing the
   // `vector` type. Installing an UNTRUSTED extension needs a superuser, so this
@@ -77,11 +105,22 @@ export async function runMigrations(db, drizzleDir) {
       `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'tenants')`
     ).getAsync();
     if (hasSchema?.exists) {
+      // Không ghi ledger mù: chỉ adopt khi canary của migration cuối có mặt,
+      // hoặc người vận hành chủ động cho phép bằng ALLOW_LEDGER_ADOPTION=1.
+      const canary = await db.prepare(ADOPTION_CANARY.sql).getAsync();
+      if (!canary && process.env.ALLOW_LEDGER_ADOPTION !== '1') {
+        throw new Error(
+          `Từ chối adopt ledger: database đã có bảng 'tenants' nhưng thiếu canary ${ADOPTION_CANARY.describe}. `
+          + `Adopt sẽ đánh dấu ${files.length} migration là đã chạy dù schema có thể cũ hơn — sai lệch vĩnh viễn. `
+          + `Hãy chạy migration thật (trên bản sao lưu) trước; nếu đã chắc schema hiện tại là mới nhất, chạy lại với ALLOW_LEDGER_ADOPTION=1.`,
+        );
+      }
       for (const f of files) {
         const sql = readFileSync(join(drizzleDir, f), 'utf8');
         await db.prepare('INSERT INTO schema_migrations (filename, checksum) VALUES (?, ?) RETURNING filename').runAsync(f, checksumOf(sql));
       }
-      console.log(`  Adopted ${files.length} pre-ledger migration(s) into the ledger`);
+      console.log(`  Adopted ${files.length} pre-ledger migration(s) into the ledger${canary ? '' : ' (ALLOW_LEDGER_ADOPTION=1)'}`);
+      await grantBackupRead(db);
       return { ran: 0, skipped: files.length, total: files.length };
     }
   }
@@ -110,5 +149,6 @@ export async function runMigrations(db, drizzleDir) {
     console.log(`  Applied ${f}`);
     ran++;
   }
+  await grantBackupRead(db);
   return { ran, skipped, total: files.length };
 }

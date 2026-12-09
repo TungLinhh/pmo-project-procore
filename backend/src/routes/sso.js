@@ -83,12 +83,16 @@ router.post('/callback', loginLimiter, async (req, res) => {
     let user = await db.prepare('SELECT * FROM users WHERE tenant_id = ? AND email = ?').getAsync(tenantId, info.email);
     if (!user) {
       if (!cfg.auto_provision) return res.status(403).json({ error: 'Tai khoan chua duoc cap — lien he admin' });
-      const ins = await db.prepare(
-        `INSERT INTO users (tenant_id, email, name, role, password_hash) VALUES (?, ?, ?, ?, NULL) RETURNING *`
-      ).runAsync(tenantId, info.email, info.name, cfg.default_role || 'site').catch(() => null);
-      // runAsync khong tra row (chi lastInsertRowid) — doc lai.
+      // Hai callback song song cùng thấy "chưa có user" là chuyện thật (IdP gọi
+      // lại, người dùng mở hai tab). INSERT trần thì kẻ thua nhận 23505 và trả
+      // 500 dù user đã được tạo. ON CONFLICT DO NOTHING + đọc lại: kẻ thua vẫn
+      // đăng nhập được. Unique index: users_tenant_email_idx (tenant_id,email).
+      await db.prepare(
+        `INSERT INTO users (tenant_id, email, name, role, password_hash) VALUES (?, ?, ?, ?, NULL)
+         ON CONFLICT (tenant_id, email) DO NOTHING`
+      ).runAsync(tenantId, info.email, info.name, cfg.default_role || 'site');
       user = await db.prepare('SELECT * FROM users WHERE tenant_id = ? AND email = ?').getAsync(tenantId, info.email);
-      if (!user || !ins) return res.status(500).json({ error: 'Auto-provision that bai' });
+      if (!user) return res.status(500).json({ error: 'Auto-provision that bai' });
       await ssoAudit(db, tenantId, user.id, user.name, user.role, 'SSO_PROVISION', `SSO tu dong cap ${info.email}`, info.email);
     }
     // Subject da link cho sub khac -> chan (chong chiem doat), admin go link roi thu lai.

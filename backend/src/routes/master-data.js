@@ -63,18 +63,46 @@ router.get('/:resource', async (req, res) => {
   withTotal(res, total.n).json(rows.map((r) => decodePii(table, r)));
 });
 
-// Cot PII ma hoa theo bang (ghi: encodePii truoc INSERT).
+// Cot PII ma hoa theo bang (khớp ENCRYPTED_COLUMNS trong lib/crypto.js cho các
+// bảng master-data). Ghi thì mã hoá; trước khi commit phải chứng minh đọc lại được.
+const PII_COLUMNS = {
+  vendors: ['contact'],
+  workers: ['phone'],
+};
+
 function encodePii(table, data) {
   const out = { ...data };
-  if (table === 'vendors' && out.contact != null && out.contact !== '') out.contact = enc(out.contact);
-  if (table === 'workers' && out.phone != null && out.phone !== '') out.phone = enc(out.phone);
+  for (const col of PII_COLUMNS[table] || []) {
+    if (out[col] != null && out[col] !== '') out[col] = enc(out[col]);
+  }
   return out;
 }
 
 function decodePii(table, row) {
-  if (table === 'vendors' && row.contact) return { ...row, contact: dec(row.contact) };
-  if (table === 'workers' && row.phone) return { ...row, phone: dec(row.phone) };
-  return row;
+  const out = { ...row };
+  for (const col of PII_COLUMNS[table] || []) {
+    if (out[col]) out[col] = dec(out[col]);
+  }
+  return out;
+}
+
+// Bất biến: KHÔNG BAO GIỜ commit `enc:v1:` mà `dec()` không mở được. `enc()` chỉ
+// kiểm hình dạng base64, nên ciphertext bị cắt/hỏng hay mã hoá bằng khoá khác vẫn
+// lọt qua và làm GET danh mục 500 vĩnh viễn. Gọi BÊN TRONG transaction, trước
+// INSERT/UPDATE: lỗi thì rollback, dòng không được ghi.
+function assertPiiReadable(table, data) {
+  for (const col of PII_COLUMNS[table] || []) {
+    const v = data[col];
+    if (v == null || v === '') continue;
+    try {
+      dec(v);
+    } catch {
+      const err = new Error(`Giá trị ${col} không hợp lệ: enc:v1 không giải mã được`);
+      err.code = 'INVALID_CIPHERTEXT';
+      err.status = 400;
+      throw err;
+    }
+  }
 }
 
 // ===== Lỗi do người gửi, không phải lỗi máy chủ =====
@@ -179,6 +207,20 @@ router.post('/:resource', async (req, res) => {
     const parent = await db.prepare('SELECT id FROM departments WHERE id = ? AND tenant_id = ?').getAsync(data.parent_id, req.user.tenant_id);
     if (!parent) return res.status(404).json({ error: 'Parent department not found in this tenant' });
   }
+  // Cùng kiểu kiểm với departments.parent_id: khoá ngoại phải trỏ tới dòng CÙNG
+  // tenant. FK đơn cột của Postgres không biết tenant_id, nên nếu không kiểm ở
+  // đây thì workers.team_id nhận đội của tenant khác (201) và teams.lead_worker_id
+  // nhận công nhân tenant khác.
+  const TENANT_FK_CHECKS = {
+    workers: [{ col: 'team_id', table: 'teams', label: 'Team' }],
+    teams: [{ col: 'lead_worker_id', table: 'workers', label: 'Lead worker' }],
+  };
+  for (const fk of TENANT_FK_CHECKS[table] || []) {
+    if (data[fk.col] == null) continue;
+    const ref = await db.prepare(`SELECT id FROM ${fk.table} WHERE id = ? AND tenant_id = ?`)
+      .getAsync(data[fk.col], req.user.tenant_id);
+    if (!ref) return res.status(404).json({ error: `${fk.label} not found in this tenant` });
+  }
   const placeholders = safe.map((_, i) => `$${i + 1}`).join(', ');
   try {
     const r = await withAudit(req, {
@@ -187,6 +229,8 @@ router.post('/:resource', async (req, res) => {
       after: data,
       note: `Tạo ${table}`,
     }, async (client) => {
+      // Trong transaction: ciphertext hỏng phải ném TRƯỚC khi ghi để rollback.
+      assertPiiReadable(table, data);
       const ins = await client.query(
         `INSERT INTO ${table} (${safe.join(', ')}) VALUES (${placeholders}) RETURNING *`,
         // pg doesn't serialize objects — stringify JSON columns (e.g. levels) explicitly.
@@ -320,6 +364,8 @@ router.patch('/:resource/:id', async (req, res) => {
       after: encoded,
       note: `Sửa ${table}#${id}`,
     }, async (client) => {
+      // Trong transaction: ciphertext hỏng phải ném TRƯỚC khi ghi để rollback.
+      assertPiiReadable(table, encoded);
       const r = await client.query(
         `UPDATE ${table} SET ${sets} WHERE id = ${whereId} AND tenant_id = ${whereTenant} RETURNING *`,
         [...cols.map((c) => encoded[c]), id, req.user.tenant_id],

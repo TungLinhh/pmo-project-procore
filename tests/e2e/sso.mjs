@@ -164,6 +164,34 @@ try {
   const pwTry = await api('/api/auth/login', J({ email: mockEmail, password: 'admin123' }));
   (pwTry.status === 401 ? ok : ng)('provision no password login', `status=${pwTry.status}`);
 
+  // 3b. Auto-provision race: nhiều callback song song cùng email mới.
+  // Trước khi sửa: kẻ thua INSERT nhận 23505 và trả 500 dù user đã được tạo.
+  //
+  // Không thể trông chờ thời điểm may mắn: trigger làm chậm INSERT user SSO
+  // (password_hash NULL) đủ để mọi callback đều đã qua SELECT trước khi ai đó
+  // commit. Nếu không, các request thường nối đuôi nhau và race không xảy ra.
+  const raceEmail = `sso-race-${Date.now()}@hbg.com`;
+  mockEmail = raceEmail; mockSub = `mock-sub-race-${Date.now()}`;
+  const stRace = await api('/api/auth/sso/start', J({ email: 'admin@hbg.com' }));
+  const raceState = stateOf(stRace.data.auth_url);
+  exec(`CREATE OR REPLACE FUNCTION tst_slow_user_insert() RETURNS trigger LANGUAGE plpgsql AS $fn$
+         BEGIN IF NEW.password_hash IS NULL THEN PERFORM pg_sleep(1); END IF; RETURN NEW; END $fn$`);
+  exec(`CREATE TRIGGER tst_slow_user_insert BEFORE INSERT ON users FOR EACH ROW EXECUTE FUNCTION tst_slow_user_insert()`);
+  let races;
+  try {
+    races = await Promise.all(
+      Array.from({ length: 4 }, (_, i) => api('/api/auth/sso/callback', J({ code: `race-${i}`, state: raceState }))),
+    );
+  } finally {
+    exec(`DROP TRIGGER IF EXISTS tst_slow_user_insert ON users`);
+    exec(`DROP FUNCTION IF EXISTS tst_slow_user_insert()`);
+  }
+  const raceOk = races.filter((r) => r.status === 200).length;
+  (raceOk === races.length ? ok : ng)('auto-provision race',
+    `${raceOk}/${races.length} 200 (statuses=${races.map((r) => r.status).join(',')})`);
+  const raceId = Number(exec(`SELECT id FROM users WHERE email = '${raceEmail}'`));
+  if (raceId) createdUsers.push(raceId);
+
   // 4. SSO + MFA: bat TOTP cho user rac -> callback 401 sso_pending -> verify.
   const mfaEmail = `sso-mfa-${Date.now()}@hbg.com`;
   mockEmail = mfaEmail; mockSub = 'mock-sub-mfa';

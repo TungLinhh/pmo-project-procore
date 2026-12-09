@@ -71,6 +71,57 @@ if (id) {
   ok((await patch({ status: 'INACTIVE' })).status === 200, 'status hợp lệ → 200');
 }
 
+// ---- N6: ciphertext hỏng không bao giờ được commit ------------------------
+// `enc()` chỉ kiểm hình dạng base64, nên chuỗi dưới đây lọt qua nếu không giải mã thử.
+// Trước khi sửa: POST trả 500 NHƯNG dòng đã commit, và GET danh mục 500 vĩnh viễn.
+const GARBAGE = 'enc:v1:' + Buffer.from('khong-phai-ciphertext-hop-le-0123456789').toString('base64');
+const BAD_CODE = `${CODE}-BAD`;
+const badPost = await api('/api/master-data/vendors', { method: 'POST', ...J(T, {
+  code: BAD_CODE, name: 'NCC ciphertext hỏng', contact: GARBAGE,
+}) });
+ok(badPost.status === 400 && badPost.data?.code === 'INVALID_CIPHERTEXT',
+  `POST ciphertext hỏng → 400 INVALID_CIPHERTEXT (${badPost.status} ${badPost.data?.code})`);
+ok(psql(`SELECT count(*) FROM vendors WHERE code = '${BAD_CODE}'`) === '0',
+  'POST ciphertext hỏng không ghi dòng nào');
+const listAfterBad = await api('/api/master-data/vendors', { headers: H });
+ok(listAfterBad.status === 200, `GET danh mục vẫn đọc được sau POST hỏng (${listAfterBad.status})`);
+// Cùng bất biến cho resource PII còn lại (workers.phone) — không chỉ vendors.
+const W_BAD = `TST-W-BAD-${Date.now()}`;
+const badWorker = await api('/api/master-data/workers', { method: 'POST', ...J(T, { full_name: W_BAD, phone: GARBAGE }) });
+ok(badWorker.status === 400 && badWorker.data?.code === 'INVALID_CIPHERTEXT',
+  `POST worker phone hỏng → 400 INVALID_CIPHERTEXT (${badWorker.status} ${badWorker.data?.code})`);
+ok(psql(`SELECT count(*) FROM workers WHERE full_name = '${W_BAD}'`) === '0', 'worker ciphertext hỏng không ghi dòng nào');
+
+if (id) {
+  const storedBefore = psql(`SELECT contact FROM vendors WHERE id = ${id}`);
+  const badPatch = await patch({ contact: GARBAGE });
+  ok(badPatch.status === 400 && badPatch.data?.code === 'INVALID_CIPHERTEXT',
+    `PATCH ciphertext hỏng → 400 INVALID_CIPHERTEXT (${badPatch.status} ${badPatch.data?.code})`);
+  ok(psql(`SELECT contact FROM vendors WHERE id = ${id}`) === storedBefore,
+    'PATCH ciphertext hỏng không ghi đè giá trị cũ');
+}
+
+// ---- N7: khoá ngoại chéo tenant bị chặn -----------------------------------
+// Dựng tenant thứ hai bằng psql (owner), rồi thử trỏ từ tenant HBG sang.
+const OTHER = `TST-OTHER-${Date.now().toString(36).toUpperCase()}`;
+const otherTenant = Number(psql(`INSERT INTO tenants (code, name) VALUES ('${OTHER}', 'Tenant khác') RETURNING id`));
+try {
+  const otherTeam = Number(psql(`INSERT INTO teams (tenant_id, code, name) VALUES (${otherTenant}, '${OTHER}-TEAM', 'Đội tenant khác') RETURNING id`));
+  const otherWorker = Number(psql(`INSERT INTO workers (tenant_id, full_name) VALUES (${otherTenant}, 'Công nhân tenant khác') RETURNING id`));
+  const W_NAME = `TST-W-${Date.now()}`;
+  const crossWorker = await api('/api/master-data/workers', { method: 'POST', ...J(T, { full_name: W_NAME, team_id: otherTeam }) });
+  ok(crossWorker.status === 404, `worker.team_id chéo tenant → 404 (${crossWorker.status})`);
+  ok(psql(`SELECT count(*) FROM workers WHERE full_name = '${W_NAME}'`) === '0', 'worker chéo tenant không được ghi');
+
+  const crossTeam = await api('/api/master-data/teams', { method: 'POST', ...J(T, { code: `${CODE}-XT`, name: 'Đội chéo', lead_worker_id: otherWorker }) });
+  ok(crossTeam.status === 404, `team.lead_worker_id chéo tenant → 404 (${crossTeam.status})`);
+  ok(psql(`SELECT count(*) FROM teams WHERE code = '${CODE}-XT'`) === '0', 'team chéo tenant không được ghi');
+} finally {
+  psql(`DELETE FROM workers WHERE tenant_id = ${otherTenant}`);
+  psql(`DELETE FROM teams WHERE tenant_id = ${otherTenant}`);
+  psql(`DELETE FROM tenants WHERE id = ${otherTenant}`);
+}
+
 // ---- ẩn (xoá mềm) ---------------------------------------------------------
 if (id) {
   const d1 = await del();

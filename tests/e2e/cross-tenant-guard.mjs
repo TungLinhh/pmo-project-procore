@@ -109,6 +109,20 @@ try {
   const g5 = await get(hbgT, '/api/dashboard/portfolio-kpi');
   ok(g5.s === 200, `enterprise → portfolio-kpi = 200 (got ${g5.s})`);
 
+  // 4b. Cổng `bim-library` chỉ chặn route BIM, không rò sang router mount sau nó.
+  // bimRouter mount tại /api TRƯỚC quality/uploads, nên `router.use(gate)` ở gốc
+  // biến mọi /api/* của tenant small thành 403.
+  const bimSmall = await get(pilotT, '/api/bim/models/1/zone-suggestions');
+  ok(bimSmall.s === 403, `small → route BIM = 403 (got ${bimSmall.s})`);
+  const bimEnt = await get(hbgT, '/api/bim/models/1/zone-suggestions');
+  ok(bimEnt.s !== 403, `enterprise → route BIM qua cổng (got ${bimEnt.s})`);
+  const ncrSmall = await get(pilotT, '/api/ncrs/1');
+  ok(ncrSmall.s === 404 || ncrSmall.s === 200, `small → /api/ncrs/:id không bị cổng BIM (got ${ncrSmall.s})`);
+  const uploadsSmall = await get(pilotT, '/api/uploads');
+  ok(uploadsSmall.s !== 403, `small → /api/uploads không bị cổng BIM (got ${uploadsSmall.s})`);
+  const unknownSmall = await get(pilotT, '/api/khong-ton-tai-xyz');
+  ok(unknownSmall.s === 404, `small → /api/<không tồn tại> = 404 (got ${unknownSmall.s})`);
+
   // 5. RLS at the DB layer (raw client, bypasses app checks)
   const rawPool = getPool();
   const c = await rawPool.connect();

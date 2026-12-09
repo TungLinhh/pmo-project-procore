@@ -23,7 +23,11 @@ import { errorBody } from '../lib/error-body.js';
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
 router.use(permissionMiddleware);
-router.use(requireFeature('bim-library'));
+// Cổng gói BIM gắn vào ĐÚNG nhóm route BIM, không đặt ở gốc router: router này
+// mount tại `/api` trước quality/uploads nên `router.use(...)` ở gốc chặn luôn
+// mọi request /api/* phía sau của tenant small/mid (kể cả /api/ncrs, /api/uploads,
+// và biến /api/<không tồn tại> từ 404 thành 403).
+const bimGate = requireFeature('bim-library');
 router.use('/projects/:id', requireProjectAccess());
 
 const upload = decodeUploadNames(multer({ storage: multer.memoryStorage(), limits: { fileSize: BIM_CAPS.maxBytes } }));
@@ -37,7 +41,7 @@ export function guessZoneFromFilename(name) {
 }
 
 // POST /api/projects/:id/bim/models (multipart `file`, optional zone_code)
-router.post('/projects/:id/bim/models', requireRole('admin', 'ceo', 'pm', 'site'), upload.single('file'), async (req, res) => {
+router.post('/projects/:id/bim/models', bimGate, requireRole('admin', 'ceo', 'pm', 'site'), upload.single('file'), async (req, res) => {
   const db = getDb();
   if (!req.file) return res.status(400).json({ error: 'No file (field: file)' });
   if (!/\.ifc$/i.test(req.file.originalname)) return res.status(400).json({ error: 'BIM library accepts .ifc only' });
@@ -91,7 +95,7 @@ router.post('/projects/:id/bim/models', requireRole('admin', 'ceo', 'pm', 'site'
 });
 
 // GET /api/projects/:id/bim-models — version list for the library table.
-router.get('/projects/:id/bim-models', async (req, res) => {
+router.get('/projects/:id/bim-models', bimGate, async (req, res) => {
   const db = getDb();
   const { limit, offset } = readPage(req.query);
   const projectId = Number(req.params.id);
@@ -112,7 +116,7 @@ router.get('/projects/:id/bim-models', async (req, res) => {
 
 // Authenticated BIM download. Scope the lookup to file_uploads rows that are
 // actually BIM models, then re-check project access before streaming bytes.
-router.get('/bim/models/:id/download', async (req, res) => {
+router.get('/bim/models/:id/download', bimGate, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
   const db = getDb();
@@ -129,7 +133,7 @@ router.get('/bim/models/:id/download', async (req, res) => {
 });
 
 // GET /api/bim/models/:id/zone-suggestions — ranked storey↔zone matches.
-router.get('/bim/models/:id/zone-suggestions', async (req, res) => {
+router.get('/bim/models/:id/zone-suggestions', bimGate, async (req, res) => {
   const db = getDb();
   const f = await db.prepare(`SELECT * FROM file_uploads WHERE id = ? AND expected_doc_type = 'bim_model'`).getAsync(req.params.id);
   if (!f) return res.status(404).json({ error: 'Not found' });
@@ -153,7 +157,7 @@ router.get('/bim/models/:id/zone-suggestions', async (req, res) => {
 });
 
 // POST /api/bim/models/:id/link-zone {zone_id} — user-confirmed assignment.
-router.post('/bim/models/:id/link-zone', requireRole('admin', 'ceo', 'pm'), async (req, res) => {
+router.post('/bim/models/:id/link-zone', bimGate, requireRole('admin', 'ceo', 'pm'), async (req, res) => {
   const db = getDb();
   const { zone_id } = req.body || {};
   if (!Number.isInteger(zone_id)) return res.status(400).json({ error: 'zone_id must be integer' });
