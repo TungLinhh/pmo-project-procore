@@ -192,6 +192,68 @@ try {
   await page.getByTestId('issue-search').fill('UI5-NO-MATCH');
   await page.getByTestId('page-state').waitFor();
   assert.equal(await page.locator('.table-pagination').count(), 0, 'empty incidents hide pagination');
+
+  // ── Issue detail: người phụ trách ──────────────────────────────────────
+  // Nguồn tên phải là chính sự cố (`owner_name` do route join users), không
+  // phải danh sách người nhận chỉ thị — danh sách đó chỉ tải được cho
+  // CEO/Admin/PMO, nên người xem khác luôn thấy "Chưa phân công".
+  const loginAs = async (email) => (await (await fetch(`${base}/api/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: 'admin123' }),
+  })).json());
+  const openAs = async (session) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(({ token, user }) => {
+      localStorage.setItem('pmo_token', token);
+      localStorage.setItem('pmo_user', JSON.stringify(user));
+      localStorage.setItem('pmo_lang', 'vi');
+      window.EventSource = class { addEventListener() {} removeEventListener() {} close() {} };
+    }, { token: session.token, user: session.user });
+    return ctx;
+  };
+  const site = await loginAs('site@hbg.com');
+  assert(site.token, 'site persona login succeeds');
+  await s.db.query('INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [project.id, site.user.id]);
+  const ownedIssue = await (await fetch(`${base}/api/issues`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${site.token}` },
+    body: JSON.stringify({ project_id: project.id, title: 'UI-G issue có người phụ trách', body: 'owner regression', severity: 'NORMAL' }),
+  })).json();
+  assert(ownedIssue.id, 'site creates an issue it owns');
+  const siteContext = await openAs(site);
+  try {
+    const sitePage = await siteContext.newPage();
+    await sitePage.goto(`${base}/hq/issues/item?item=${ownedIssue.id}`, { waitUntil: 'domcontentloaded' });
+    const ownerLine = sitePage.getByTestId('issue-owner');
+    await ownerLine.waitFor();
+    const ownerText = await ownerLine.innerText();
+    assert.match(ownerText, /Site \(test\)/, `issue detail shows the assigned owner's name (got "${ownerText}")`);
+    assert.doesNotMatch(ownerText, /Chưa phân công/, `assigned issue is not reported as unassigned (got "${ownerText}")`);
+  } finally {
+    await siteContext.close();
+  }
+
+  // ── Project overview: bộ phận ──────────────────────────────────────────
+  // Nhánh chỉ-đọc (không phải admin/CEO) từng in thẳng `department_id`.
+  const pm = await loginAs('pm@hbg.com');
+  assert(pm.token, 'pm persona login succeeds');
+  const probeDept = (await s.db.query(
+    "INSERT INTO departments (tenant_id, code, name_vi) VALUES ($1, 'UIG-DEPT', 'Phòng kỹ thuật thử') RETURNING id",
+    [project.tenant_id],
+  )).rows[0];
+  await s.db.query('UPDATE projects SET department_id = $1, pm_user_id = $2 WHERE id = $3', [probeDept.id, pm.user.id, project.id]);
+  const pmContext = await openAs(pm);
+  try {
+    const pmPage = await pmContext.newPage();
+    await pmPage.goto(`${base}/hq/projects/${project.id}`, { waitUntil: 'domcontentloaded' });
+    const deptMeta = pmPage.locator('.page-header .meta').filter({ hasText: 'Bộ phận' });
+    await deptMeta.waitFor();
+    const deptText = await deptMeta.innerText();
+    assert.match(deptText, /UIG-DEPT · Phòng kỹ thuật thử/, `read-only overview shows department code and name (got "${deptText}")`);
+    assert.doesNotMatch(deptText, new RegExp(`\\b${probeDept.id}\\b`), `read-only overview does not print the raw department id (got "${deptText}")`);
+  } finally {
+    await pmContext.close();
+  }
+
   assert.deepEqual(result.apiFailures, [], `no page API failures: ${result.apiFailures.join(' | ')}`);
   assert.deepEqual(result.pageErrors, [], `no browser or console errors: ${result.pageErrors.join(' | ')}`);
   assert.deepEqual(result.writesOnLoad, [], `page load performs no business writes: ${result.writesOnLoad.join(' | ')}`);

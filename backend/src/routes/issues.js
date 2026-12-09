@@ -50,7 +50,14 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   const db = getDb();
   const id = intParam(req.params.id, { name: 'id' });
-  const r = await db.prepare('SELECT * FROM issues WHERE id = $1').getAsync(id);
+  // Tên người phụ trách đi cùng sự cố. Trước đây UI tự dò tên trong danh sách
+  // người nhận chỉ thị, mà danh sách đó chỉ tải được cho CEO/Admin/PMO — người
+  // xem khác thấy "Chưa phân công" dù sự cố có người phụ trách.
+  const r = await db.prepare(
+    `SELECT i.*, COALESCE(u.name, u.email) AS owner_name
+       FROM issues i LEFT JOIN users u ON u.id = i.owner_user_id AND u.tenant_id = i.tenant_id
+      WHERE i.id = $1`,
+  ).getAsync(id);
   if (!r) return res.status(404).json({ error: 'Not found' });
   res.json(r);
 });

@@ -23,18 +23,23 @@ router.get('/', async (req, res) => {
   const db = getDb();
   const { include_closed = '0' } = req.query;
   const globalScope = req.user.role === 'admin' || req.user.is_ceo;
-  let sql = 'SELECT * FROM projects WHERE tenant_id = ?';
+  // Kèm mã/tên bộ phận: màn tổng quan dự án ở nhánh chỉ-đọc từng in thẳng
+  // `department_id`. Trả cùng dòng để mọi vai trò đọc được tên, kể cả vai trò
+  // không có quyền đọc danh mục master-data.
+  let sql = `SELECT p.*, d.code AS department_code, d.name_vi AS department_name_vi
+    FROM projects p LEFT JOIN departments d ON d.id = p.department_id AND d.tenant_id = p.tenant_id
+    WHERE p.tenant_id = ?`;
   const params = [req.user.tenant_id];
   if (!globalScope) {
-    sql += ` AND (pm_user_id = ? OR EXISTS (
+    sql += ` AND (p.pm_user_id = ? OR EXISTS (
       SELECT 1 FROM project_members visible_membership
-      WHERE visible_membership.project_id = projects.id
+      WHERE visible_membership.project_id = p.id
         AND visible_membership.user_id = ?
     ))`;
     params.push(req.user.id, req.user.id);
   }
-  if (include_closed !== '1') sql += " AND status != 'CLOSED'";
-  sql += ' ORDER BY id';
+  if (include_closed !== '1') sql += " AND p.status != 'CLOSED'";
+  sql += ' ORDER BY p.id';
   res.json(await db.prepare(sql).allAsync(...params));
 });
 

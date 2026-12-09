@@ -120,7 +120,9 @@ export default function IssueDetail() {
 
   const sev = SEV_COLORS[issue.severity] || SEV_COLORS.MEDIUM;
   const stat = STATUS_COLORS[issue.status] || STATUS_COLORS.OPEN;
-  const ownerName = recipients.find((u) => String(u.id) === String(issue.owner_user_id))?.name || null;
+  // Tên người phụ trách do API sự cố trả (`owner_name`), không dò trong danh
+  // sách người nhận chỉ thị — danh sách đó chỉ có khi người xem gửi được chỉ thị.
+  const ownerName = issue.owner_name || null;
 
   return (
     <div className="issue-detail-page">
@@ -138,7 +140,7 @@ export default function IssueDetail() {
       <div className="meta-row">
         <span className="badge" style={{ background: sev.bg, color: sev.fg }}>{t(DETAIL_SEVERITY_KEY[issue.severity] || 'g.sev_medium')}</span>
         <span className="badge" style={{ background: stat.bg, color: stat.fg }}>{t(DETAIL_STATUS_KEY[issue.status] || 'g.status')}</span>
-        <span className="stat">{t('iss.owner')}: <code>{ownerName || t('iss.unassigned')}</code></span>
+        <span className="stat" data-testid="issue-owner">{t('iss.owner')}: <code>{ownerName || t('iss.unassigned')}</code></span>
         <span className="stat">{t('id.lbl_source')}: <code>{issue.source_resource || '—'}{issue.source_id ? `:${issue.source_id}` : ''}</code></span>
         <span className="stat">{t('id.lbl_project')}: <code>{issue.project_id}</code></span>
         {issue.due_date && <span className="stat">{t('id.lbl_due')}: <strong>{issue.due_date}</strong></span>}

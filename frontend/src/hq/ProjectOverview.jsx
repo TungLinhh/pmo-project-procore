@@ -150,9 +150,10 @@ export default function ProjectOverview() {
                 <option value="">{t('ov.unassigned')}</option>
                 {departments.map(d => <option key={d.id} value={d.id}>{d.code} · {d.name_vi}</option>)}
               </select>
-            ) : (
-              project.department_id || '—'
-            )}
+            ) : project.department_id ? (
+              // Cùng dạng với ô chọn: mã · tên, không in id thô.
+              [project.department_code, project.department_name_vi].filter(Boolean).join(' · ') || '—'
+            ) : '—'}
           </div>
         </div>
         <div className="page-header-right">
