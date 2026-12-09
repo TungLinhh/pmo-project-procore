@@ -75,8 +75,8 @@ export function legacyOutboxCount() {
 }
 
 // Swallowing a localStorage quota error loses the queue with no trace: the
-// in-memory copy dies with this function and /field/sync then reports "all
-// synced" while the entries are gone. Surface it instead.
+// in-memory copy dies with this function and the queued entries are silently
+// lost. Surface it instead.
 let lastSaveError = null;
 function persist(change) {
   try {

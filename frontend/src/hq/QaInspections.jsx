@@ -6,6 +6,8 @@ import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { usePagination } from '../hooks/usePagination.js';
 import TablePagination from '../components/TablePagination.jsx';
+import DateField from '../components/DateField.jsx';
+import { formatApiDay } from '../utils/datetime.js';
 import { t, th, useLang } from '../i18n/index.js';
 
 function statusMeta() {
@@ -71,7 +73,7 @@ export default function QaInspections() {
     try {
       const updated = await qa.update(row.id, status);
       setItems((prev) => prev.map((item) => item.id === row.id ? updated : item));
-      toast.success(`Đã chuyển ${row.code} sang ${statusMeta()[status].label}`);
+      toast.success(t('qa.moved_to', { code: row.code, status: statusMeta()[status].label }));
     } catch (err) { toast.error(err.message); }
     finally { setBusy(null); }
   }
@@ -117,7 +119,7 @@ export default function QaInspections() {
             <option value="">{t('g.all')}</option>
             {Object.keys(statusMeta()).map((s) => <option key={s} value={s}>{t(statusMeta()[s].label)}</option>)}
           </select></label>
-          <label>{th('Ngày')}<input data-testid="qa-date-filter" type="date" value={filter.date} onChange={(e) => setFilter({ ...filter, date: e.target.value })} /></label>
+          <label>{th('Ngày')}<DateField testId="qa-date-filter" value={filter.date} onChange={(date) => setFilter({ ...filter, date })} aria-label={th('Ngày')} style={{ width: 140 }} /></label>
           <input data-testid="qa-search" placeholder={t('g.ph_search')} value={filter.search} onChange={(e) => setFilter({ ...filter, search: e.target.value })} style={{ flex: 1, minWidth: 140 }} />
         </div>
       </div>
@@ -128,10 +130,11 @@ export default function QaInspections() {
           <input placeholder={t('qa.lbl_item')} value={form.title_vi} onChange={(e) => setForm({ ...form, title_vi: e.target.value })} style={{ flex: 1 }} />
           <input placeholder={t('qa.lbl_inspector')} value={form.inspector} onChange={(e) => setForm({ ...form, inspector: e.target.value })} />
           <select value={form.zone_id || ''} onChange={(e) => setForm({ ...form, zone_id: e.target.value })} style={{ maxWidth: 160 }}>
-            <option value="">-- Zone --</option>
+            <option value="">{t('qa.zone_ph')}</option>
             {zones.map((z) => <option key={z.id} value={z.id}>{z.code}</option>)}
           </select>
-          <input type="date" value={form.inspected_at} onChange={(e) => setForm({ ...form, inspected_at: e.target.value })} title={t('qa.lbl_date')} />
+          <DateField testId="qa-date-create" value={form.inspected_at} onChange={(inspected_at) => setForm({ ...form, inspected_at })}
+            title={t('qa.lbl_date')} aria-label={t('qa.lbl_date')} style={{ width: 140 }} />
           <input placeholder={t('qa.lbl_note')} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} style={{ flex: 1 }} />
           <button className="btn" disabled={busy === 'create'}><ICON.plus size={13} />{busy === 'create' ? t('qa.busy_saving') : t('qa.btn_add')}</button>
         </div>
@@ -142,12 +145,12 @@ export default function QaInspections() {
           {loading && <tr><td colSpan={7}>{t('qa.busy_loading')}</td></tr>}
           {!loading && page.visible.map((row) => {
             const status = statusMeta()[row.status] || statusMeta().OPEN;
-            return <tr key={row.id}>
+            return <tr key={row.id} data-status={row.status}>
               <td><code>{row.code}</code></td><td>{row.title_vi}</td><td>{row.zone_code || '—'}</td>
-              <td>{row.inspector || '—'}</td><td>{String(row.inspected_at || '').slice(0, 10) || '—'}</td>
+              <td>{row.inspector || '—'}</td><td>{row.inspected_at ? formatApiDay(row.inspected_at) : '—'}</td>
               <td><span className={`badge ${status.cls}`}>{status.label}</span></td>
               <td><div style={{ display: 'flex', gap: 6 }}>
-                {canWrite && row.status !== 'PASSED' && <button className="btn btn-sm" data-testid="qa-pass" disabled={busy === row.id} onClick={() => transition(row, 'PASSED')}>{t('qa.st_pass')}</button>}
+                {canWrite && row.status !== 'PASSED' && <button className="btn btn-secondary btn-sm" data-testid="qa-pass" disabled={busy === row.id} onClick={() => transition(row, 'PASSED')}>{t('qa.st_pass')}</button>}
                 {canWrite && row.status === 'OPEN' && <button className="btn btn-secondary" data-testid="qa-fail" disabled={busy === row.id} onClick={() => transition(row, 'FAILED')}>{t('qa.st_fail')}</button>}
                 {canWrite && row.status !== 'OPEN' && <button className="btn btn-secondary" data-testid="qa-reopen" disabled={busy === row.id} onClick={() => transition(row, 'OPEN')}>{t('qa.btn_reopen')}</button>}
               </div></td>
@@ -158,10 +161,10 @@ export default function QaInspections() {
       </table>
       {truncated && (
         <div className="meta" style={{ marginTop: 8, color: 'var(--c-pending)' }}>
-          Đang hiện {items.length} / {serverTotal} hạng mục nghiệm thu.
+          {t('qa.truncated', { shown: items.length, total: serverTotal })}
         </div>
       )}
-      {!loading && (
+      {!loading && (page.pageCount > 1 || page.pageSize !== 25) && (
         <TablePagination
           page={page.page}
           pageCount={page.pageCount}

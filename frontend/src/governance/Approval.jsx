@@ -16,6 +16,7 @@ import PageShell from '../components/PageShell.jsx';
 import PageState from '../components/PageState.jsx';
 import PlannerApprovalQueue from './PlannerApprovalQueue.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import { formatApiDay, formatApiNumber } from '../utils/datetime.js';
 
 const PAGE = 20;
 
@@ -42,6 +43,14 @@ function ApprovalContent({ access }) {
 
   const busyKey = (kind, id) => `${kind}-${id}`;
   const off = (n) => (n - 1) * PAGE;
+  // Nhãn trạng thái hiển thị: mã máy (REVIEWING, PENDING…) chỉ dành cho EN; ở VI
+  // phải ra chữ Việt. Dùng bảng dịch sẵn có của submittal / trạng thái chung.
+  const statusText = (type, status) => {
+    if (!status) return '—';
+    const key = type === 'payment' ? `data.status.${status}` : `subm.status.${status}`;
+    const translated = t(key);
+    return translated === key ? status : translated;
+  };
 
   async function load(projectId) {
     const pid = projectId ?? selectedProject;
@@ -109,8 +118,8 @@ function ApprovalContent({ access }) {
     const ok = await confirm({
       title: t('ap.confirm_approve'),
       message: type === 'payment'
-        ? `Bạn có chắc chắn muốn DUYỆT payment request #${id}?`
-        : `Bạn có chắc chắn muốn DUYỆT hồ sơ #${id}?`,
+        ? t('ap.confirm_approve_payment', { id })
+        : t('ap.confirm_approve_submittal', { id }),
       confirmText: t('ap.btn_approve'),
       confirmStyle: 'primary',
     });
@@ -125,7 +134,7 @@ function ApprovalContent({ access }) {
         const r = await reviewSubmittal(type, id, 'APPROVED');
         if (r?.approval?.status === 'APPROVED') toast.success(`Hồ sơ #${id} ${t('ap.state_approved')}`);
       }
-    } catch (e) { setLoadError(e); setRejectModal(null); }
+    } catch (e) { toast.error(e.message); setRejectModal(null); }
     finally { setBusyId(null); }
   }
 
@@ -149,7 +158,7 @@ function ApprovalContent({ access }) {
       }
       setRejectModal(null);
       setExpandedId(null);
-    } catch (e) { setLoadError(e); setRejectModal(null); }
+    } catch (e) { toast.error(e.message); setRejectModal(null); }
     finally { setBusyId(null); }
   }
 
@@ -192,11 +201,13 @@ function ApprovalContent({ access }) {
                 {type === 'shop' ? t('g.shop') : type === 'submittal' ? t('g.submittal') : t('g.payment')}
               </span>
               <span style={{ fontWeight: 600, fontSize: 13 }}>{label}</span>
-              <span className={`badge workflow-${status}`}>{status}</span>
+              <span className={`badge workflow-${status}`}>{statusText(type, status)}</span>
             </div>
             <div style={{ color: 'var(--c-text-2)', fontSize: 12 }}>
-              {type !== 'payment' && <>{t('ap.level_pending')}: {pendingLevel ?? '—'} · {i.title_vi || i.title_en || '—'}</>}
-              {type === 'payment' && <>Amount: {(i.amount || 0).toLocaleString()} · Due: {i.due_date || 'N/A'}</>}
+              {/* Chỉ nói "cấp đang chờ" khi đã biết thật (chi tiết đã tải); trước đó
+                  hiện "Cấp đang chờ: —" cạnh nút Duyệt là nói dối về dữ liệu. */}
+              {type !== 'payment' && <>{Number.isInteger(pendingLevel) ? `${t('ap.level_pending')}: ${pendingLevel} · ` : ''}{i.title_vi || i.title_en || '—'}</>}
+              {type === 'payment' && <>{t('ap.amount')}: {formatApiNumber(i.amount)} · {t('ap.due')}: {formatApiDay(i.due_date)}</>}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -259,7 +270,7 @@ function ApprovalContent({ access }) {
 
       {sections.map((section) => (
         <div key={section.type}>
-          <h2 style={{ fontSize: 14, marginTop: 20, marginBottom: 8 }}>{section.title} · {t('g.approve')} / {t('g.reject')}</h2>
+          <h2 style={{ fontSize: 14, marginTop: 20, marginBottom: 8 }}>{section.title}</h2>
           {(counts[section.type] ?? 0) > 0 && (
             <TablePagination
               page={pages[section.type]} pageCount={Math.max(1, Math.ceil(counts[section.type] / PAGE))} total={counts[section.type]}

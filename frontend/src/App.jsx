@@ -35,7 +35,7 @@ import DataCatalogTable, { DataCatalogHub } from './hq/DataCatalog.jsx';
 import FieldHome from './field/FieldHome.jsx';
 import DailyReportForm from './components/DailyReportForm.jsx';
 import DailyReportForm_css from './components/DailyReportForm.css?inline';
-import { FieldMaterial, FieldManpower, FieldIssue, FieldReview, FieldSync } from './field/FieldStubs.jsx';
+import { FieldMaterial, FieldManpower, FieldIssue, FieldReview } from './field/FieldStubs.jsx';
 import Settings from './governance/Settings.jsx';
 import Approval from './governance/Approval.jsx';
 import { t } from './i18n/index.js';
@@ -150,7 +150,6 @@ export default function App() {
           <Route path="manpower" element={<FieldManpower />} />
           <Route path="issue" element={<FieldIssue />} />
           <Route path="review/:id" element={<FieldReview />} />
-          <Route path="sync" element={<FieldSync />} />
           <Route path="*" element={<NotFound home="/field" homeLabel={t('app.not_found_home_field')} />} />
         </Route>
 

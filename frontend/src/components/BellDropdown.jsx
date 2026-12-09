@@ -140,7 +140,7 @@ export default function BellDropdown() {
     <div className="bell-wrap" ref={wrapRef}>
       <button
         className="field-icon-btn"
-        style={{ padding: 6, minHeight: 32, position: 'relative' }}
+        style={{ padding: 6, position: 'relative' }}
         onClick={() => setOpen(!open)}
         title={t('bell.title')}
       >

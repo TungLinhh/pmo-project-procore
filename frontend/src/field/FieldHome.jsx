@@ -64,10 +64,6 @@ export default function FieldHome() {
           </ul>
         )}
       </div>
-
-      <button className="field-button secondary" onClick={() => nav('/field/sync')}>
-        <ICON.sync size={14} /> {t('fld.h2_queue')}
-      </button>
     </div>
   );
 }

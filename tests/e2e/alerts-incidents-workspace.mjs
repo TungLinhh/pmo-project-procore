@@ -2,6 +2,15 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { scratch } from './support/scratch.mjs';
+import { attentionDefaultGroup } from '../../frontend/src/hq/attention-groups.js';
+
+// Chọn tab mặc định là hàm thuần: ca biên "nhóm đầu rỗng nhưng nhóm khác có
+// việc" không phải lúc nào cũng dựng được bằng dữ liệu mẫu, nhưng đó đúng là
+// lỗi người dùng thấy ("Chưa có dữ liệu" trong khi 2 việc nằm ở tab khác).
+assert.equal(attentionDefaultGroup(null, { schedule: { total: 0 }, shop: { total: 2 } }), 'shop');
+assert.equal(attentionDefaultGroup('payment', { schedule: { total: 3 } }), 'payment', 'requested tab wins');
+assert.equal(attentionDefaultGroup(null, { schedule: { total: 0 }, shop: { total: 0 }, material: { total: 0 }, payment: { total: 0 } }), 'schedule');
+assert.equal(attentionDefaultGroup(null, null), 'schedule', 'unknown totals fall back to schedule while loading');
 
 const s = await scratch({ prefix: 'alerts_incidents_workspace', port: 3508, fixture: true });
 const base = 'http://127.0.0.1:3508';
@@ -141,6 +150,23 @@ try {
   assert(attentionPage.page.total > 25, 'attention page metadata reports all overdue rows');
   assert(attentionPage.groups.find((group) => group.key === 'schedule').items.length > 0, 'second overdue page contains rows');
 
+  // Regression: nhóm "schedule" rỗng nhưng nhóm khác có việc ⇒ tab mặc định
+  // phải là nhóm có việc. Đẩy hạn các hạng mục tiến độ ra tương lai rồi khôi phục
+  // đúng từng dòng (không đoán lại bằng CURRENT_DATE - 20).
+  const scheduleDates = (await s.db.query(`SELECT id, plan_end_date FROM construction_schedule_items WHERE project_id=$1`, [project.id])).rows;
+  await s.db.query(`UPDATE construction_schedule_items SET plan_end_date = CURRENT_DATE + 30 WHERE project_id=$1`, [project.id]);
+  try {
+    await page.goto(`${base}/hq/attention?project=${project.id}`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('attention-group-tabs').waitFor();
+    const selectedGroup = () => page.evaluate(() => document.querySelector('[data-testid="attention-group-tab"][aria-selected="true"]')?.getAttribute('data-group'));
+    await page.waitForFunction(() => document.querySelector('[data-testid="attention-group-tab"][aria-selected="true"]')?.getAttribute('data-group') === 'shop', null, { timeout: 15000 })
+      .catch(async () => assert.fail(`attention opens on "${await selectedGroup()}" (empty) instead of the group that has overdue rows`));
+    await page.getByTestId('attention-table').waitFor();
+    assert(await page.getByTestId('attention-row').count() > 0, 'default tab shows the rows that exist in another group');
+  } finally {
+    for (const row of scheduleDates) await s.db.query('UPDATE construction_schedule_items SET plan_end_date=$1 WHERE id=$2', [row.plan_end_date, row.id]);
+  }
+
   await page.goto(`${base}/hq/issues?project=${project.id}`, { waitUntil: 'domcontentloaded' });
   await page.getByTestId('issue-total').waitFor();
   assert.equal(await page.locator('.project-picker').count(), 1, 'only the top-bar project selector remains on the incident page');
@@ -159,8 +185,10 @@ try {
   await page.getByTestId('issue-owner-filter').selectOption(String(session.user.id));
   await page.waitForFunction(() => document.querySelector('.table-pagination-count')?.textContent.includes('31'));
   await page.getByTestId('issue-age-filter').selectOption('30');
-  await page.waitForFunction(() => document.querySelector('.table-pagination-count')?.textContent.includes('2'));
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="incident-table"] tbody tr').length === 2);
   assert.equal(await page.locator('[data-testid="incident-table"] tbody tr').count(), 2, 'age filter applies on the server and returns the full match set');
+  // 2 dòng = 1 trang: thanh phân trang ("Trang 1/1") phải biến mất, không chỉ đổi số.
+  assert.equal(await page.locator('.table-pagination').count(), 0, 'single page hides pagination');
   await page.getByTestId('issue-search').fill('UI5-NO-MATCH');
   await page.getByTestId('page-state').waitFor();
   assert.equal(await page.locator('.table-pagination').count(), 0, 'empty incidents hide pagination');

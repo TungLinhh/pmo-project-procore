@@ -161,7 +161,7 @@ export default function Manpower() {
         <div className="kpi-card">
           <div className="label">{t('mp.lbl_plan_week')}</div>
           <div className="value">{thisWeekPlan ?? t('mp.unavailable')}</div>
-          <div className="sub">PMO nhập · tuần {thisWeek.slice(5)}</div>
+          <div className="sub">{t('mp.plan_week_meta', { week: thisWeek.slice(5) })}</div>
         </div>
         <div className={`kpi-card ${loadPct >= 90 ? 'on-track' : loadPct >= 50 ? 'watch' : 'critical'}`}>
           <div className="label">{t('mp.lbl_mobilization')}</div>
@@ -299,12 +299,12 @@ export default function Manpower() {
           {curve.total && <p>{t('mp.worker_days')}: {curve.total.worker_days ?? t('mp.unavailable')} · {t('mp.equipment_days')}: {curve.equipment_total?.equipment_days ?? t('mp.unavailable')}</p>}
           {curve.total && (
             <p className="empty" style={{ marginTop: 8, fontSize: 12 }}>
-              Tổng {curve.weeks.length} tuần: KH <strong>{curve.total.planned ?? t('mp.unavailable')}</strong> · TT <strong>{curve.total.actual ?? t('mp.unavailable')}</strong>{t('mp.suffix_mobilized')}<strong>{curve.total.pct == null ? t('mp.unavailable') : `${curve.total.pct}%`}</strong>
+              {t('mp.curve_total', { weeks: curve.weeks.length })}: {t('mp.short_plan')} <strong>{curve.total.planned ?? t('mp.unavailable')}</strong> · {t('mp.short_actual')} <strong>{curve.total.actual ?? t('mp.unavailable')}</strong>{t('mp.suffix_mobilized')}<strong>{curve.total.pct == null ? t('mp.unavailable') : `${curve.total.pct}%`}</strong>
             </p>
           )}
           {/* Thiết bị tuần đang xem (kind=equipment — không trộn vào % huy động) */}
           <div className="data-table" style={{ marginTop: 12 }}><div className="data-table-body"><table>
-            <thead><tr><th>Thiết bị (tuần {String(planWeek).slice(5)})</th><th className="num">{th("Số lượng")}</th></tr></thead>
+            <thead><tr><th>{t('mp.equipment_week_title', { week: String(planWeek).slice(5) })}</th><th className="num">{th("Số lượng")}</th></tr></thead>
             <tbody>
               {weekEquipment.length === 0
                 ? <tr><td colSpan={2} style={{ color: 'var(--c-text-3)', fontSize: 12 }}>{t('mp.empty_equip_week')}</td></tr>
@@ -347,10 +347,10 @@ export default function Manpower() {
             </label>
             <label>{t('mp.lbl_to')}<input type="date" value={prodEnd} onChange={(e) => setProdEnd(e.target.value)} style={{ marginLeft: 6 }} />
             </label>
-            <label>KH
+            <label>{t('mp.short_plan')}
               <input type="number" min="0" value={prodPlanned} onChange={(e) => setProdPlanned(e.target.value)} style={{ marginLeft: 6, width: 85 }} />
             </label>
-            <label>TT
+            <label>{t('mp.short_actual')}
               <input type="number" min="0" value={prodActual} onChange={(e) => setProdActual(e.target.value)} style={{ marginLeft: 6, width: 85 }} />
             </label>
             <label>{t('g.headcount_plan')}

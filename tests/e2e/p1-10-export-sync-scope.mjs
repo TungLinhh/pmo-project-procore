@@ -1,5 +1,6 @@
 import '../tools/require-test-target.mjs';
-// P1-10: scope call — xlsx export HIDDEN (no dead downloads), offline-sync VISIBLE (works).
+// P1-10: scope call — xlsx export HIDDEN (no dead downloads), sync API kept but
+// the field "Hàng đợi đồng bộ" screen REMOVED (online-only product).
 // Run: DATABASE_URL=postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo node tests/e2e/p1-10-export-sync-scope.mjs
 import { waitForServerOrDump } from './lib.mjs';
 import { spawn, execSync } from 'node:child_process';
@@ -40,13 +41,16 @@ try {
   const { token } = await login.json();
   const H = { Authorization: `Bearer ${token}` };
   const q = await fetch(BASE + '/api/sync/queue', { headers: H });
-  ok(q.status === 200 && Array.isArray(await q.json()), 'sync queue view-source works (stays visible)');
-  const fs = readFileSync('frontend/src/field/FieldStubs.jsx', 'utf8');
-  // `FieldStubs.jsx` gọi qua helper `request('/sync/queue')` — helper tự tiền tố `/api`.
-// Khẳng định cũ đòi chuỗi `/api/sync/queue` nên đỏ dù endpoint vẫn đúng; chấp nhận
-// cả hai dạng để không ghim vào cách viết.
-ok(fs.includes('FieldSync') && (fs.includes("request('/api/sync/queue')") || fs.includes("request('/sync/queue')")),
-  'FieldSync view still wired to working endpoint');
+  ok(q.status === 200 && Array.isArray(await q.json()), 'sync queue API still works (backend kept to drain legacy devices)');
+  // Sản phẩm đã chốt online-only: màn "Hàng đợi đồng bộ" không còn lối vào.
+  // Backend `/api/sync/*` và `field/outbox.js` vẫn giữ để xả hàng đợi do bản
+  // cũ để lại, nên khẳng định trên API ở trên vẫn có nghĩa.
+  const stubs = readFileSync('frontend/src/field/FieldStubs.jsx', 'utf8');
+  const app = readFileSync('frontend/src/App.jsx', 'utf8');
+  const home = readFileSync('frontend/src/field/FieldHome.jsx', 'utf8');
+  ok(!stubs.includes('FieldSync'), 'FieldStubs.jsx không còn component FieldSync');
+  ok(!/path="sync"/.test(app), 'App.jsx không còn route /field/sync');
+  ok(!home.includes('/field/sync'), 'FieldHome.jsx không còn nút mở /field/sync');
 } finally {
   srv.kill('SIGTERM');
   await new Promise(r => setTimeout(r, 1000));

@@ -210,9 +210,29 @@ try {
       if (!allowed) { await api(role, `/projects/${pid}/qa-inspections`, { code, title_vi: 'Synthetic read-only rejection' }, 'POST', 403); return; }
       const form = page.getByTestId('qa-create-form');
       await form.getByPlaceholder('Code', { exact: true }).fill(code); await form.getByPlaceholder('Work item', { exact: true }).fill('Synthetic state cycle');
+      // Ngày nhập theo dd/mm/yyyy (ô chữ), không phải input date native vẽ
+      // mm/dd/yyyy theo locale trình duyệt.
+      const createDate = form.getByTestId('qa-date-create');
+      assert.equal(await createDate.getAttribute('type'), 'text', 'create date is a text field');
+      assert.equal(await createDate.getAttribute('placeholder'), 'dd/mm/yyyy', 'create date advertises dd/mm/yyyy');
+      await createDate.fill('07/12/2026');
       const created = page.waitForResponse(r => r.url().endsWith('/qa-inspections') && r.request().method() === 'POST');
       await form.getByRole('button').click(); assert.equal((await created).status(), 201);
+      assert.equal(await scalar("SELECT to_char(inspected_at,'YYYY-MM-DD') FROM qa_inspections WHERE project_id=$1 AND code=$2", [pid, code]), '2026-12-07',
+        'dd/mm/yyyy input is parsed to the stored ISO date');
       const row = page.locator('tr').filter({ hasText: code });
+      // Placeholder khu vực không còn sentinel tiếng Anh "-- Zone --".
+      const zonePlaceholder = form.locator('select').first().locator('option').first();
+      assert.doesNotMatch((await zonePlaceholder.innerText()).trim(), /^--\s*Zone\s*--$/, 'zone placeholder is localized');
+      // Một dòng thì không dựng thanh phân trang "Trang 1/1".
+      assert.equal(await page.locator('.table-pagination').count(), 0, 'single row does not render pagination');
+      // "Đạt" là chuyển trạng thái, không phải nút primary.
+      assert.ok(!(await row.getByTestId('qa-pass').getAttribute('class')).includes('btn-primary'), 'pass is not the primary action');
+      // Bộ lọc ngày dùng đúng định dạng hiển thị dd/mm/yyyy.
+      const dateFilter = page.getByTestId('qa-date-filter');
+      assert.equal(await dateFilter.getAttribute('placeholder'), 'dd/mm/yyyy', 'date filter advertises dd/mm/yyyy');
+      await dateFilter.fill('01/01/2030'); await row.waitFor({ state: 'detached' });
+      await dateFilter.fill(''); await row.waitFor();
       for (const [button, status] of [['qa-fail', 'FAILED'], ['qa-reopen', 'OPEN'], ['qa-pass', 'PASSED'], ['qa-reopen', 'OPEN']]) {
         const changed = page.waitForResponse(r => r.url().includes('/api/qa-inspections/') && r.request().method() === 'PATCH');
         await row.getByTestId(button).click(); assert.equal((await changed).status(), 200);
@@ -222,6 +242,23 @@ try {
           if (role === 'admin') await page.screenshot({ path: `${output}/qa-passed-actions.png`, fullPage: true });
         }
       }
+    });
+    await run(`${role}-bim-file-picker`, async () => {
+      await visit('/hq/bim');
+      const input = page.getByTestId('bim-file-input');
+      await input.waitFor();
+      assert.equal(await input.getAttribute('type'), 'file', 'file input stays the real control');
+      assert.equal(await input.evaluate((el) => el.closest('label')?.getAttribute('data-testid')), 'bim-file-label',
+        'native picker is wrapped in a styled label');
+      assert.equal(await input.evaluate((el) => getComputedStyle(el).opacity), '0', 'native "No file chosen" text is visually hidden');
+      assert.ok((await page.getByTestId('bim-file-label').innerText()).trim().length > 0, 'label shows its own text');
+      // VI: placeholder khu vực không còn từ tiếng Anh "Zone".
+      await page.getByRole('button', { name: 'VI', exact: true }).click();
+      await page.getByRole('button', { name: 'EN', exact: true }).waitFor();
+      assert.doesNotMatch(await page.getByTestId('bim-zone-code').getAttribute('placeholder') || '', /\bZone\b/,
+        'VI placeholder is fully Vietnamese');
+      await page.getByRole('button', { name: 'EN', exact: true }).click();
+      await page.getByRole('button', { name: 'VI', exact: true }).waitFor();
     });
     await run(`${role}-ai-draft-authority-and-state`, async () => {
       const generic = await scalar("INSERT INTO ai_drafts(tenant_id,project_id,kind,title,body,payload) VALUES(1,$1,'sla_nudge',$2,'Synthetic pending reminder','{}') RETURNING id", [pid, `STATE-DRAFT-${role}`]);

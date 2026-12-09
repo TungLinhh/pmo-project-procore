@@ -2,6 +2,7 @@
 //   node scripts/with-test-db.mjs --task T39 -- node tests/e2e/remediation-T39.mjs
 import assert from 'node:assert/strict';
 import { assertLocalized } from './support/localized-source.mjs';
+import { chromium } from 'playwright';
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -135,6 +136,35 @@ await check('lỗi mang mã yêu cầu (kể cả 503-shape)', async () => {
   assert.ok(nf.headers.get('x-request-id'), 'thiếu X-Request-ID trên lỗi');
   const bad = await post(`/api/upload/${uploadId}/commit`, {}, randomUUID());
   assert.ok([400, 409].includes(bad.status), `commit lại phải từ chối, got ${bad.status}`);
+});
+
+// File vừa ghi xong rơi khỏi bộ lọc mặc định "Cần review": nếu không có lối
+// thoát, người dùng tưởng dữ liệu biến mất. Kiểm bằng trình duyệt thật.
+await check('review queue: file đã ghi không biến mất sau bộ lọc mặc định', async () => {
+  const pmLogin = await (await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'pm@hbg.com', password: 'admin123' }),
+  })).json();
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await context.addInitScript(({ token, user }) => {
+      localStorage.setItem('pmo_token', token);
+      localStorage.setItem('pmo_user', JSON.stringify(user));
+      localStorage.setItem('pmo_lang', 'vi');
+      window.EventSource = class { addEventListener() {} removeEventListener() {} close() {} };
+    }, { token: pmLogin.token, user: pmLogin.user });
+    const page = await context.newPage();
+    await page.goto(`${BASE}/hq/uploads?project=${pid}`, { waitUntil: 'domcontentloaded' });
+    const row = page.locator(`[data-testid=upload-review-row][data-upload-id="${uploadId}"]`);
+    await page.getByTestId('review-filter-hint').waitFor();
+    assert.equal(await row.count(), 0, 'default filter hides the committed upload');
+    assert.match(await page.locator('[data-testid=review-filter] option[value=done]').innerText(), /\(1\)/,
+      'the done filter advertises how many files it holds');
+    await page.getByTestId('review-filter-hint').getByRole('button').click();
+    await row.waitFor();
+  } finally {
+    await browser.close();
+  }
 });
 await owner.end();
 

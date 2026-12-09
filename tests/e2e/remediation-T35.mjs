@@ -6,6 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import viDict from '../../frontend/src/i18n/vi.js';
+import enDict from '../../frontend/src/i18n/en.js';
 
 let pass = 0, fail = 0;
 const check = async (name, fn) => {
@@ -31,7 +33,7 @@ await check('một picker shell, không select thứ hai trong form', () => {
   assert.ok(shell.includes('ProjectPicker'), 'shell phải có picker duy nhất');
   const dupes = (stubs.match(/setProjectId\(Number\(e\.target\.value\)\)/g) || []).length;
   assert.equal(dupes, 0, `còn ${dupes} select dự án thứ hai trong form`);
-  assert.ok(!/const \[projectList, setProjectList\]/.test(stubs.split('ProjectWbsSelection')[0]), 'form còn projectList riêng (trừ wizard WBS)');
+  assert.ok(!/const \[projectList, setProjectList\]/.test(stubs), 'form còn projectList riêng');
   assert.ok(/const \[projectId\] = useProjectSelection\(\)/.test(prog), 'DailyReport phải dùng context chung');
   assert.ok(!prog.includes('ProjectPicker') && !prog.includes('setSelectedProject'), 'DailyReport không picker riêng');
 });
@@ -39,7 +41,11 @@ await check('một picker shell, không select thứ hai trong form', () => {
 await check('review chặn lẫn context: banner + mã dự án nguồn', () => {
   assert.ok(stubs.includes('field-review-mismatch'), 'thiếu banner mismatch');
   assert.ok(stubs.includes('report.project_id') && stubs.includes('contextProject'), 'phải so nguồn vs context');
-  assert.ok(/different from selected project/.test(stubs) && /khác dự án đang chọn/.test(stubs), 'thiếu song ngữ VI/EN');
+  // Câu báo lệch dự án phải đi qua i18n: khoá có ở CẢ hai từ điển, source gọi
+  // `t()`, và không còn câu VI/EN cứng nằm thẳng trong component.
+  assert.ok(Object.hasOwn(viDict, 'fld.record_mismatch') && Object.hasOwn(enDict, 'fld.record_mismatch'), 'thiếu khoá fld.record_mismatch ở vi.js/en.js');
+  assert.ok(stubs.includes("t('fld.record_mismatch'"), 'banner mismatch không gọi t(fld.record_mismatch)');
+  assert.ok(!stubs.includes('khác dự án đang chọn') && !stubs.includes('different from selected project'), 'còn câu báo lệch dự án cứng trong FieldStubs');
 });
 
 await check('NULL headcount hiện lý do, không gộp 0', () => {

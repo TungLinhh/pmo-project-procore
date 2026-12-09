@@ -419,6 +419,9 @@
 .pillar-card .view-link { font-size: 10.5px; color: var(--c-accent); margin-top: 5px; display: inline-flex; align-items: center; gap: 3px; }
 
 /* Data table */
+/* Bảng nghiệp vụ rộng hơn card ở khổ điện thoại: cho card cuộn ngang thay vì
+   cắt mất cột cuối (cột thao tác). */
+.card.table-scroll { overflow-x: auto; }
 .data-table {
   background: var(--c-surface);
   border-radius: var(--r-lg);
@@ -709,6 +712,69 @@ table code { background: var(--c-surface-2); padding: 1px 5px; border-radius: 3p
 @media (max-width: 520px) {
   .pillar-grid.layer-stack { grid-template-columns: 1fr !important; }
   .pillar-card .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ====== Mobile ergonomics (390×844) ======
+   Đo thật trên 25 màn HQ: 616 vùng chạm <44px, 95 ô nhập cỡ chữ <16px, 298
+   nhãn <12px. Ba nhóm lỗi dưới đây là hệ thống nên sửa ở shell dùng chung:
+   - ô nhập <16px làm iOS tự zoom khi focus và phóng to cả trang;
+   - nút/liên kết <44px là bấm trượt bằng ngón tay;
+   - nhãn phụ <12px không đọc được trên điện thoại.
+   Quy tắc chỉ đặt trong @media hẹp để bố cục desktop giữ nguyên. */
+@media (max-width: 767px) {
+  /* !important: nhiều màn đặt cỡ chữ riêng (11,5–14px) cho ô lọc/bảng; trên
+     điện thoại ngưỡng 16px của iOS phải thắng các quy tắc đó. */
+  .shell input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .shell select,
+  .shell textarea { font-size: 16px !important; }
+  .shell input[type="checkbox"],
+  .shell input[type="radio"] { inline-size: 20px; block-size: 20px; }
+  .shell .btn,
+  .shell .btn-sm,
+  .shell .btn-text,
+  .shell .field-icon-btn,
+  .shell .shell-hamburger,
+  .shell .drawer-close,
+  .shell .rail-toggle,
+  .shell .project-picker-input,
+  .shell .table-pagination .btn-sm,
+  .shell .table-page-size select,
+  .shell .ai-guide-chip,
+  .shell .workspace-tabs a,
+  .shell .attention-group-tabs button,
+  .shell .approval-tabs button,
+  .shell .assistant-tabs button,
+  .shell .assistant-workspace-tab,
+  .shell .settings-nav a,
+  .shell .settings-subnav a,
+  .shell .shell-menu a,
+  .shell .bell-wrap .field-icon-btn { min-height: 44px; }
+  .shell .field-icon-btn,
+  .shell .shell-hamburger,
+  .shell .drawer-close,
+  .shell .rail-toggle,
+  .shell .bell-wrap .field-icon-btn { min-width: 44px; }
+  /* operations.css đặt .workspace-project .project-picker-input 38px với cùng
+     độ ưu tiên; thêm .workspace-project để ngưỡng 44px thắng. */
+  .shell .workspace-project .project-picker-input { min-height: 44px; }
+  .shell .shell-hamburger { width: 44px; height: 44px; }
+  .shell .btn-text,
+  .shell a.btn { display: inline-flex; align-items: center; }
+  /* Liên kết trong bảng dày: nới vùng chạm theo chiều dọc, không ép cả hàng 44px. */
+  .shell table a,
+  .shell .data-table a { display: inline-block; padding-block: 10px; }
+  .shell .meta,
+  .shell .sub,
+  .shell small,
+  .shell label,
+  .shell table th,
+  .shell .kpi-card .label,
+  .shell .kpi-card .sub,
+  .shell .section-title,
+  .shell .filter-bar label,
+  .shell .shell-user-role { font-size: 12px; }
+  .shell .attention-group-tabs button { font-size: 12px; }
+  .shell .workspace-tabs { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

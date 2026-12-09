@@ -13,7 +13,7 @@ import PieTooltip from '../components/PieTooltip.jsx';
 import { toast } from '../components/toast.js';
 import { useConfirm } from '../components/confirm-context.js';
 import TablePagination from '../components/TablePagination.jsx';
-import { formatApiDate, formatApiNumber, isLegacyDateText, todayLocal } from '../utils/datetime.js';
+import { formatApiCurrency, formatApiDay, formatApiNumber, isLegacyDateText, todayLocal } from '../utils/datetime.js';
 import { newId } from '../utils/id.js';
 import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
@@ -129,12 +129,19 @@ export default function Payment() {
   const kpiOverdue = sumB('overdue') ? sumB('overdue').count : null;
   const totalValue = ['requested', 'approved', 'paid', 'rejected'].reduce((s, k) => s + (sumB(k)?.amount ?? 0), 0);
   const paidValuePct = totalValue > 0 ? Math.round((paidValue / totalValue) * 1000) / 10 : null;
+  // Đơn vị tiền tự chọn theo độ lớn: "0 ₫" thay vì "0 tỷ", "850 triệu" thay vì
+  // "0,85 tỷ". Con số 0 kèm đơn vị "tỷ" đọc như thể có tiền nhưng bị làm tròn mất.
+  const shortVnd = (n) => {
+    const v = Number(n) || 0;
+    if (v === 0) return formatApiCurrency(0);
+    if (Math.abs(v) >= 1e9) return `${formatApiNumber(v / 1e9, { maximumFractionDigits: 2 })} ${t('pay.unit_billion_vnd')}`;
+    return `${formatApiNumber(v / 1e6, { maximumFractionDigits: 1 })} ${t('pay.unit_million_vnd')}`;
+  };
   const kpiTotalText = (() => {
+    if (!summary) return '…';
     const b = sumB('requested');
-    const fmt = (n) => `${formatApiNumber(Number(n) / 1e9, { maximumFractionDigits: 2 })} ${t('pay.unit_billion_vnd')}`;
-    if (!b) return fmt(totalValue);
-    if (b.amount == null) return '—';
-    return fmt(b.amount);
+    if (b && b.amount == null) return '—';
+    return shortVnd(b ? b.amount : totalValue);
   })();
   const kpiTotalTitle = sumB('requested')?.reason || '';
   // T34: chi tiết hợp đồng đang mở (gộp, một lúc một cái) — nạp tươi theo hợp
@@ -329,7 +336,11 @@ export default function Payment() {
       <div className="page-header">
         <div>
           <h1>{t('pay.lbl_payment')}</h1>
-          <div className="meta">{contracts.length} {t('pay.unit_contract')} · {queueTotal ?? '…'} {t('pay.unit_request')} · {kpiTotalText}</div>
+          <div className="meta">
+            {[`${contracts.length} ${t('pay.unit_contract')}`,
+              `${queueTotal ?? '…'} ${t('pay.unit_request')}`,
+              summary && kpiTotalText !== '—' ? kpiTotalText : null].filter(Boolean).join(' · ')}
+          </div>
         </div>
         <div className="page-header-right">
           <Link className="btn btn-secondary" to={`/hq/data/tables/payments?project=${selectedProject}`}>{t('dashboard.table_open')}</Link>
@@ -349,7 +360,7 @@ export default function Payment() {
         <div className="kpi-card">
           <div className="label">{t('pay.lbl_total_value')}</div>
           <div className="value" data-testid="pay-kpi-total" title={kpiTotalTitle}>{kpiTotalText}</div>
-          <div className="sub">{t('pay.paid_summary', { amount: totalFmt(paidValue), pct: paidValuePct == null ? '—' : `${paidValuePct}%` })}</div>
+          <div className="sub">{t('pay.paid_summary', { amount: shortVnd(paidValue), pct: paidValuePct == null ? '…' : `${paidValuePct}%` })}</div>
         </div>
         <div className="kpi-card on-track">
           <div className="label">{t('pay.st_approved')}</div>
@@ -442,7 +453,7 @@ export default function Payment() {
                         <td><span className="badge" style={{ background: 'var(--c-surface-2)', color: 'var(--c-text-2)' }}>{l.kind}</span></td>
                         <td style={{ maxWidth: 320 }}>{l.label || '—'}</td>
                         <td><code>{l.ref_no || '—'}</code></td>
-                        <td>{formatApiDate(l.ref_date)}</td>
+                        <td>{formatApiDay(l.ref_date)}</td>
                         <td className="num">{vnd(l.amount)}</td>
                         <td style={{ fontSize: 11 }}>{l.note || ''}</td>
                       </tr>
@@ -470,7 +481,7 @@ export default function Payment() {
                <td><code>{req.request_no}</code></td>
                <td><button className="btn-text" data-testid="pay-contract-open" title={referenceTitle(req.contract_no)} onClick={() => selectContract(req.contract_id)}><code>{referenceText(req.contract_no)}</code></button></td>
                <td className="num">{vnd(req.amount)}</td>
-               <td>{formatApiDate(req.due_date)}</td>
+               <td>{formatApiDay(req.due_date)}</td>
                <td><span className={`badge workflow-${req.status || 'PENDING'}`}>{statusLabels()[req.status] || req.status || statusLabels().PENDING}</span></td>
                <td>
                  {['PENDING', 'SUBMITTED'].includes(req.status) && canManageRequest && (
@@ -505,10 +516,10 @@ export default function Payment() {
           {detailLoading ? <div className="empty">{t('pay.busy_loading')}</div> :
            (openContractDetail().invoices || []).map((inv) => (
              <div key={inv.id} style={{ marginBottom: 8 }}>
-               <div className="meta"><code>{inv.invoice_no}</code> · {formatApiDate(inv.invoice_date)} · <span className="num">{vnd(inv.amount)} VND</span></div>
+               <div className="meta"><code>{inv.invoice_no}</code> · {formatApiDay(inv.invoice_date)} · <span className="num">{vnd(inv.amount)} VND</span></div>
                {(inv.requests || []).map((req) => (
                  <div key={req.id} style={{ fontSize: 12, paddingLeft: 12 }}>
-                   <code>{req.request_no}</code> · <span className="num">{vnd(req.amount)} VND</span> · {formatApiDate(req.due_date)} · {statusLabels()[req.status] || req.status}
+                   <code>{req.request_no}</code> · <span className="num">{vnd(req.amount)} VND</span> · {formatApiDay(req.due_date)} · {statusLabels()[req.status] || req.status}
                  </div>
                ))}
              </div>
@@ -531,7 +542,7 @@ export default function Payment() {
                 <td><code title={referenceTitle(p.contract_no)}>{referenceText(p.contract_no)}</code></td>
                 <td>{p.invoice_no || '—'}</td>
                 <td className="num">{vnd(p.paid_amount)}</td>
-                <td>{formatApiDate(p.paid_at)}</td>
+                <td>{formatApiDay(p.paid_at)}</td>
                 <td>{p.paid_method || '—'}</td>
                 <td className="num">{vnd(p.retention_held)}</td>
                 <td className="num">{vnd(p.retention_released_amount)}</td>
@@ -590,7 +601,7 @@ export default function Payment() {
               <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pay.invoice_required')}</div>
               <select value={addForm.invoice_id} onChange={e => setAddForm({...addForm, invoice_id: e.target.value})} style={{ width: '100%', padding: 6 }} disabled={!addForm.contract_id}>
                 <option value="">{t('pay.pick_invoice')}</option>
-                {availableInvoices.map(inv => <option key={inv.id} value={inv.id}>{inv.invoice_no} ({formatApiDate(inv.invoice_date)})</option>)}
+                {availableInvoices.map(inv => <option key={inv.id} value={inv.id}>{inv.invoice_no} ({formatApiDay(inv.invoice_date)})</option>)}
               </select>
             </label>
             <label style={{ gridColumn: 'span 2' }}>
@@ -706,8 +717,8 @@ function ErpPanel({ projectId, profiles, setProfiles, pushProfile, setPushProfil
         <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
           <ICON.upload size={12} />{t('pay.btn_import_vendor')}<input type="file" accept=".csv" hidden onChange={importVendors} />
         </label>
-        <select value={pushProfile} onChange={e => setPushProfile(e.target.value)} style={{ padding: 6 }}>
-          <option value="">— profile SFTP —</option>
+        <select value={pushProfile} onChange={e => setPushProfile(e.target.value)} style={{ padding: 6 }} aria-label={t('pay.lbl_sftp_profile')}>
+          <option value="">{t('pay.pick_sftp_profile')}</option>
           {profiles.map(p => <option key={p.id} value={p.id}>{p.name} → {p.sftp_user}@{p.sftp_host}</option>)}
         </select>
         <button className="btn btn-secondary" onClick={pushNow} disabled={erpBusy || !pushProfile}>{t('pay.btn_sftp')}</button>

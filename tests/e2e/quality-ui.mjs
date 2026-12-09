@@ -48,6 +48,19 @@ try {
   await page.getByTestId('quality-summary').waitFor();
   gate.allowWrites = true;
 
+  // Phụ đề là câu mô tả thật, không phải placeholder "Mô tả"/"Description";
+  // KPI là dải thẻ ngang có giá trị.
+  const subtitle = (await page.locator('.page-header p.meta').first().innerText()).trim();
+  assert.ok(!['Mô tả', 'Description'].includes(subtitle), `subtitle is real copy, not a placeholder (got "${subtitle}")`);
+  const kpiStrip = page.getByTestId('quality-kpi-strip');
+  const kpiCards = kpiStrip.locator('.kpi-card');
+  assert.ok(await kpiCards.count() >= 4, `quality KPI strip has at least 4 cards (got ${await kpiCards.count()})`);
+  const kpiValues = (await kpiStrip.locator('.value').allInnerTexts()).map((value) => value.trim());
+  assert.equal(kpiValues.length, await kpiCards.count(), 'every quality KPI card renders a value');
+  assert.ok(kpiValues.every(Boolean), 'no quality KPI value is empty');
+  const kpiTops = await kpiCards.evaluateAll((cards) => cards.slice(0, 2).map((card) => Math.round(card.getBoundingClientRect().top)));
+  assert.equal(kpiTops[0], kpiTops[1], 'quality KPI cards sit on one row');
+
   // ── Nghiệm thu + checklist ─────────────────────────────────────────────
   const insCode = `UI-INS-${Date.now()}`;
   await page.getByTestId('qual-new-inspection').click();
@@ -56,6 +69,8 @@ try {
   await insForm.getByLabel('Nội dung').fill('Nghiệm thu cốt thép giao diện');
   await page.getByTestId('qual-submit-inspection').click();
   await page.getByTestId('qual-inspection-table').getByText(insCode, { exact: true }).waitFor();
+  assert.equal(await page.getByTestId('qual-inspection-table').locator('xpath=..').evaluate((el) => getComputedStyle(el).overflowX), 'auto',
+    'wide quality table scrolls on narrow screens instead of clipping the action column');
 
   const insRow = page.getByTestId('qual-inspection-row').filter({ hasText: insCode });
   await insRow.getByTestId('qual-open-inspection').click();
@@ -69,13 +84,25 @@ try {
   await page.keyboard.press('Escape');
 
   await insRow.getByTestId('qual-fail').click();
-  // Chờ đúng dòng của bài này và đúng **badge trạng thái**: nút "Không đạt" cũng
-  // nằm trong dòng, nên so textContent sẽ khớp ngay cả khi PATCH chưa xong.
+  // Chờ đúng dòng của bài này và đúng trạng thái nghiệp vụ (data-status), không
+  // dựa vào class trang trí.
   await page.waitForFunction((code) => {
     const row = [...document.querySelectorAll('[data-testid="qual-inspection-row"]')]
       .find((r) => r.textContent.includes(code));
-    return !!row && !!row.querySelector('.badge-failed');
+    return row?.dataset.status === 'FAILED';
   }, insCode);
+  // Badge trạng thái phải có nền màu thật.
+  assert.notEqual(await insRow.locator('.badge').first().evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)',
+    'failed inspection badge has a semantic background');
+  // "Đạt" là một chuyển trạng thái, không được là nút primary cạnh các hành động khác.
+  assert.ok(!(await insRow.getByTestId('qual-pass').getAttribute('class')).includes('btn-primary'),
+    'pass is not styled as the primary action');
+  // Nhãn nút NCR tự sinh không nhồi mã sinh tự động vào chữ hiển thị.
+  const autoNcr = insRow.getByTestId('qual-inspection-ncr');
+  await autoNcr.waitFor();
+  const autoNcrLabel = (await autoNcr.innerText()).trim();
+  assert.doesNotMatch(autoNcrLabel, /NCR-\S+/i, `auto-NCR button label stays short (got "${autoNcrLabel}")`);
+  assert.match(await autoNcr.getAttribute('title') || '', /^NCR-/, 'the generated code remains available as a tooltip');
 
   // ── NCR từ nghiệm thu ──────────────────────────────────────────────────
   // B1: nghiệm thu FAILED tự sinh đúng một NCR. Không lập thêm NCR thứ hai

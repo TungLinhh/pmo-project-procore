@@ -12,6 +12,7 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { usePermission } from '../hooks/usePermission.js';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDay, todayLocal } from '../utils/datetime.js';
+import { severityBadge, workflowBadge } from '../utils/status-tone.js';
 import PageShell from '../components/PageShell.jsx';
 import DataState from '../components/PageState.jsx';
 import Modal from '../components/Modal.jsx';
@@ -33,7 +34,7 @@ const typeLabel = (type) => tr(`qual.type.${type}`, type);
 const resultLabel = (result) => tr(`qual.result.${result}`, result);
 
 function StatusBadge({ status }) {
-  return <span className={`badge badge-${String(status || '').toLowerCase()}`}>{statusLabel(status)}</span>;
+  return <span className={workflowBadge(status)}>{statusLabel(status)}</span>;
 }
 
 function DetailRow({ label, children }) {
@@ -317,17 +318,29 @@ export default function Quality() {
   const dqText = (code) => (tr(`qual.dq.${code}`, code));
 
   return (
-    <PageShell title={t('qual.title')} description={t('qual.description')}>
+    <PageShell title={t('qual.title')} description={t('qual.page_desc')}>
       {error && <DataState kind="error" error={error} retry={refresh} />}
       {!error && !projectId && !loading && <DataState kind="empty" reason={t('qual.need_project')} />}
 
       {!error && projectId && summary && (
         <section className="card" data-testid="quality-summary">
-          <div className="kpi-row">
-            <div><div className="meta">{t('qual.open_inspection')}</div><strong data-testid="qual-open-inspections">{(summary.inspections?.OPEN || 0) + (summary.inspections?.FAILED || 0)}</strong></div>
-            <div><div className="meta">{t('qual.open_ncr')}</div><strong data-testid="qual-open-ncr">{summary.open_ncr || 0}</strong></div>
-            <div><div className="meta">{t('qual.open_incident')}</div><strong data-testid="qual-open-incidents">{summary.open_incidents || 0}</strong></div>
-            <div><div className="meta">{t('qual.failed_inspection')}</div><strong>{summary.inspections?.FAILED || 0}</strong></div>
+          <div className="kpi-strip" data-testid="quality-kpi-strip">
+            <div className="kpi-card">
+              <div className="label">{t('qual.open_inspection')}</div>
+              <div className="value" data-testid="qual-open-inspections">{(summary.inspections?.OPEN || 0) + (summary.inspections?.FAILED || 0)}</div>
+            </div>
+            <div className="kpi-card watch">
+              <div className="label">{t('qual.open_ncr')}</div>
+              <div className="value" data-testid="qual-open-ncr">{summary.open_ncr || 0}</div>
+            </div>
+            <div className="kpi-card critical">
+              <div className="label">{t('qual.open_incident')}</div>
+              <div className="value" data-testid="qual-open-incidents">{summary.open_incidents || 0}</div>
+            </div>
+            <div className="kpi-card">
+              <div className="label">{t('qual.failed_inspection')}</div>
+              <div className="value" data-testid="qual-failed-inspections">{summary.inspections?.FAILED || 0}</div>
+            </div>
           </div>
           {dq.length > 0 && (
             <p className="meta" data-testid="quality-data-quality">
@@ -362,7 +375,7 @@ export default function Quality() {
           {loading && <DataState kind="loading" />}
 
           {!loading && tab === 'inspection' && (inspections.length === 0 ? <DataState kind="empty" reason={t('qual.empty_inspection')} /> : (
-            <div className="card">
+            <div className="card table-scroll">
               <table className="table" data-testid="qual-inspection-table">
                 <thead><tr>
                   <th>{t('qual.code')}</th><th>{t('qual.item')}</th><th>{t('qual.zone')}</th>
@@ -372,7 +385,7 @@ export default function Quality() {
                   {inspections.map((row) => {
                     const linkedNcr = ncrByInspection.get(row.id);
                     return (
-                    <tr key={row.id} data-testid="qual-inspection-row">
+                    <tr key={row.id} data-testid="qual-inspection-row" data-status={row.status}>
                       <td><strong>{row.code}</strong></td>
                       <td>{row.title_vi}</td>
                       <td>{row.zone_code || '—'}</td>
@@ -382,8 +395,8 @@ export default function Quality() {
                       <td><div className="toolbar">
                         <button className="btn btn-secondary" data-testid="qual-open-inspection" onClick={() => openInspection(row)}>{t('qual.checklist')}</button>
                         {linkedNcr && (
-                          <button className="btn btn-secondary" data-testid="qual-inspection-ncr" onClick={() => { setTab('ncr'); openNcr(linkedNcr); }}>
-                            {t('qual.auto_ncr')}: {linkedNcr.code}
+                          <button className="btn btn-secondary" data-testid="qual-inspection-ncr" title={linkedNcr.code} onClick={() => { setTab('ncr'); openNcr(linkedNcr); }}>
+                            {t('qual.auto_ncr')}
                           </button>
                         )}
                         {canWrite && row.status === 'FAILED' && !linkedNcr && (
@@ -398,7 +411,7 @@ export default function Quality() {
                           }}>{t('qual.new_ncr')}</button>
                         )}
                         {canWrite && row.status !== 'PASSED' && (
-                          <button className="btn btn-primary" disabled={busy} data-testid="qual-pass" onClick={() => transitionInspection(row, 'PASSED')}>{t('qual.pass')}</button>
+                          <button className="btn btn-secondary" disabled={busy} data-testid="qual-pass" onClick={() => transitionInspection(row, 'PASSED')}>{t('qual.pass')}</button>
                         )}
                         {canWrite && row.status === 'OPEN' && (
                           <button className="btn btn-secondary" disabled={busy} data-testid="qual-fail" onClick={() => transitionInspection(row, 'FAILED')}>{t('qual.fail')}</button>
@@ -416,7 +429,7 @@ export default function Quality() {
           ))}
 
           {!loading && tab === 'ncr' && (ncrs.length === 0 ? <DataState kind="empty" reason={t('qual.empty_ncr')} /> : (
-            <div className="card">
+            <div className="card table-scroll">
               <table className="table" data-testid="qual-ncr-table">
                 <thead><tr>
                   <th>{t('qual.code')}</th><th>{t('qual.item')}</th><th>{t('qual.severity')}</th>
@@ -427,7 +440,7 @@ export default function Quality() {
                     <tr key={row.id} data-testid="qual-ncr-row">
                       <td><strong>{row.code}</strong></td>
                       <td>{row.title_vi}</td>
-                      <td><span className={`badge badge-${String(row.severity).toLowerCase()}`}>{severityLabel(row.severity)}</span></td>
+                      <td><span className={severityBadge(row.severity)}>{severityLabel(row.severity)}</span></td>
                       <td>{row.due_date ? formatApiDay(row.due_date) : '—'}</td>
                       <td>{Number(row.done_count || 0)}/{Number(row.action_count || 0)}</td>
                       <td><StatusBadge status={row.status} /></td>
@@ -440,7 +453,7 @@ export default function Quality() {
           ))}
 
           {!loading && tab === 'incident' && (incidents.length === 0 ? <DataState kind="empty" reason={t('qual.empty_incident')} /> : (
-            <div className="card">
+            <div className="card table-scroll">
               <table className="table" data-testid="qual-incident-table">
                 <thead><tr>
                   <th>{t('qual.code')}</th><th>{t('qual.item')}</th><th>{t('qual.type')}</th><th>{t('qual.severity')}</th>
@@ -452,7 +465,7 @@ export default function Quality() {
                       <td><strong>{row.code}</strong></td>
                       <td>{row.title_vi}</td>
                       <td>{typeLabel(row.incident_type)}</td>
-                      <td><span className={`badge badge-${String(row.severity).toLowerCase()}`}>{severityLabel(row.severity)}</span></td>
+                      <td><span className={severityBadge(row.severity)}>{severityLabel(row.severity)}</span></td>
                       <td>{row.occurred_at ? formatApiDay(row.occurred_at) : '—'}</td>
                       <td>{Number(row.lost_days || 0)}</td>
                       <td><StatusBadge status={row.status} /></td>

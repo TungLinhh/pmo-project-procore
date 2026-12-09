@@ -204,6 +204,66 @@ try {
   const rawIso = issueText.match(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/);
   assert.equal(rawIso, null, `field issue shows a readable date, not "${rawIso?.[0]}"`);
 
+  // Mã trạng thái/mức độ thô (F2): bảng nhãn dùng chung đã có (`g.*`,
+  // `mobile.*`, `data.status.*`) nên màn hiện trường phải dùng nó thay vì in mã
+  // của API. Khẳng định bám DOM (`.field-list`), không bám nhãn hiển thị.
+  // Gom lỗi thay vì assert ngay: một lượt chạy đỏ phải phơi ra MỌI màn hỏng,
+  // không chỉ màn đầu tiên.
+  const VIET = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+  const RAW_CODE = /(?<![A-Za-z])[A-Z][A-Z_]{2,}(?![A-Za-z])/g;
+  const rawCodes = async (locator) => [...new Set((await locator.innerText()).match(RAW_CODE) || [])];
+  const f2 = [];
+  const f2check = (cond, msg) => { if (!cond) f2.push(msg); };
+  const post = (path, body) => fetch(base + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
+    body: JSON.stringify(body),
+  });
+
+  // Danh sách rỗng thì khẳng định "không có mã thô" luôn xanh một cách vô nghĩa:
+  // dựng đúng một bản ghi thật qua API trước rồi khẳng định trên dòng đó.
+  const issueSeed = await post('/api/issues', { project_id: project.id, title: 'Sự cố thử', body: 'Kiểm tra nhãn', severity: 'NORMAL' });
+  assert.equal(issueSeed.status, 200, `seed issue: ${issueSeed.status}`);
+  await page.goto(`${base}/field/issue?project=${project.id}`);
+  const issueRow = page.locator('.field-list li').filter({ hasText: 'Sự cố thử' }).first();
+  await issueRow.waitFor();
+  const issueCodes = await rawCodes(issueRow);
+  f2check(issueCodes.length === 0, `field issue row has raw API codes: ${issueCodes.join(',')}`);
+
+  const mrSeed = await post(`/api/projects/${project.id}/procurement/material-requests`, {
+    code: `MR-${Date.now()}`, lines: [{ material_code: 'XM-PCB40', name_vi: 'Xi măng', unit: 'bao', qty: 5 }],
+  });
+  assert.equal(mrSeed.status, 201, `seed material request: ${mrSeed.status}`);
+  await page.goto(`${base}/field/material?project=${project.id}`);
+  await page.locator('.field-list li').first().waitFor();
+  const materialCodes = await rawCodes(page.locator('.field-list li').first());
+  f2check(materialCodes.length === 0, `field material row has raw API codes: ${materialCodes.join(',')}`);
+
+  // Review: badge trạng thái phải là chữ Việt ở chế độ VI.
+  await page.goto(`${base}/field/review/${reportId}`);
+  const reviewBadge = page.locator('.field-stat .badge').first();
+  await reviewBadge.waitFor();
+  const viBadge = (await reviewBadge.innerText()).trim();
+  f2check(VIET.test(viBadge), `review status badge is not Vietnamese: "${viBadge}"`);
+  f2check(!/^[A-Z_]+$/.test(viBadge), `review status badge is a raw code: "${viBadge}"`);
+  // Màu badge phải theo trạng thái thật (báo cáo này APPROVED), không luôn DRAFT.
+  const viBadgeClass = (await reviewBadge.getAttribute('class')) || '';
+  f2check(/workflow-APPROVED/.test(viBadgeClass), `review badge has workflow-APPROVED (got "${viBadgeClass}")`);
+  f2check(!/workflow-DRAFT/.test(viBadgeClass), `review badge is not styled DRAFT (got "${viBadgeClass}")`);
+
+  // Review lỗi: tiếng Việt ở chế độ VI, và chuyển [VI|EN] ngay trên màn thì
+  // thông điệp phải thành tiếng Anh (không còn câu Việt nào lẫn vào).
+  // Id không hợp lệ (không phải số) để không sinh 404 giả trong `apiFailures`.
+  await page.goto(`${base}/field/review/khong-phai-so`);
+  const reviewAlert = page.locator('[role="alert"]').first();
+  await reviewAlert.waitFor();
+  const viAlert = (await reviewAlert.innerText()).trim();
+  f2check(VIET.test(viAlert), `VI review error is not Vietnamese: "${viAlert}"`);
+  await page.locator('.field-language-toggle').click();
+  await page.waitForTimeout(150);
+  const alertText = (await reviewAlert.innerText()).trim();
+  f2check(!VIET.test(alertText), `EN review error still has Vietnamese: "${alertText}"`);
+
   // Tiêu đề tab là ngữ cảnh người dùng thấy ở mọi màn: đổi ngôn ngữ phải đổi theo.
   await page.goto(`${base}/field/daily-report?project=${project.id}`);
   await page.getByTestId('daily-form').waitFor();
@@ -213,6 +273,8 @@ try {
   assert.match(titleEn, /Project management/i, `EN tab title is translated (got "${titleEn}")`);
   assert.ok(!/[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/i.test(titleEn),
     `EN tab title has no Vietnamese text (got "${titleEn}")`);
+
+  assert.deepEqual(f2, [], `F2 raw status codes / untranslated field screens: ${f2.join(' | ')}`);
 
   // /login ở 390px: ô nhập không được <16px (iOS tự zoom) và nút ≥44px.
   await page.goto(`${base}/login`);

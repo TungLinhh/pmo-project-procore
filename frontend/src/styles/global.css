@@ -444,6 +444,12 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--c-text); }
   cursor: pointer;
   padding: 0 4px;
   line-height: 1;
+  /* Nút đóng là vùng chạm thật: 19×18px là dưới ngưỡng ngón tay. */
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .toast-close:hover { color: var(--c-text); }
 
@@ -459,6 +465,7 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--c-text); }
     max-width: none;
   }
   .toast { min-width: 0; width: 100%; }
+  .toast-close { min-width: 44px; min-height: 44px; }
   .modal-backdrop { padding: 24px 12px; }
 }
 @keyframes toast-in { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }

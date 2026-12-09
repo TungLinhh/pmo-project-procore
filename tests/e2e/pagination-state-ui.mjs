@@ -16,14 +16,22 @@ try {
 import React, {useState} from ${JSON.stringify(join(root, 'node_modules/react/index.js'))};
 import {createRoot} from ${JSON.stringify(join(root, 'node_modules/react-dom/client.js'))};
 import {usePagination,useServerPage} from ${JSON.stringify(join(root, 'frontend/src/hooks/usePagination.js'))};
+import TablePagination from ${JSON.stringify(join(root, 'frontend/src/components/TablePagination.jsx'))};
+// Module dùng chung không import React (app build dùng automatic runtime);
+// probe build kiểu classic nên đặt React lên global cho nó.
+window.React = React;
 function Probe(){
   const [length,setLength]=useState(100),[total,setTotal]=useState(100),[tick,setTick]=useState(0);
   const local=usePagination(Array.from({length},(_,i)=>i));
   const remote=useServerPage(total);
   window.pagination={setLength,setTotal,localPage:local.setPage,remotePage:remote.setPage,
     localSize:local.changePageSize,remoteSize:remote.changePageSize,rerender:()=>setTick(v=>v+1)};
-  return <pre id="state">{JSON.stringify({tick,local:{page:local.page,visible:local.visible,total:local.total,pageSize:local.pageSize},
-    remote:{page:remote.page,params:remote.params,total:remote.total,pageSize:remote.pageSize}})}</pre>;
+  return <>
+    <pre id="state">{JSON.stringify({tick,local:{page:local.page,visible:local.visible,total:local.total,pageSize:local.pageSize},
+      remote:{page:remote.page,params:remote.params,total:remote.total,pageSize:remote.pageSize}})}</pre>
+    <div id="pager-one"><TablePagination page={1} pageCount={1} total={3} pageSize={25} onPageChange={()=>{}} unitKey="unit.item"/></div>
+    <div id="pager-two"><TablePagination page={1} pageCount={2} total={30} pageSize={25} onPageChange={()=>{}} unitKey="unit.item"/></div>
+  </>;
 }
 createRoot(document.getElementById('root')).render(<Probe/>);
 `);
@@ -46,7 +54,10 @@ createRoot(document.getElementById('root')).render(<Probe/>);
     await page.evaluate(({name,value}) => window.pagination[name](value),{name,value});
     await page.evaluate(() => new Promise(requestAnimationFrame));
   };
-  await page.waitForFunction(() => !!window.pagination);
+  await page.waitForFunction(() => !!window.pagination).catch((error) => {
+    throw new Error(`probe did not render: ${errors.join(' | ') || error.message}`);
+  });
+  assert.deepEqual(errors, [], 'probe renders without browser errors');
   await action('localPage',3);
   assert.equal((await state()).local.visible[0],50);
   await action('rerender');
@@ -71,6 +82,10 @@ createRoot(document.getElementById('root')).render(<Probe/>);
   assert.equal((await state()).remote.params.offset,100);
   await action('setTotal',0);
   assert.equal((await state()).remote.page,1);
+  // Một trang dữ liệu thì thanh phân trang không được hiện ("Trang 1/1" chỉ
+  // chiếm chỗ và mời bấm vào thứ không đi đâu).
+  assert.equal(await page.locator('#pager-one .table-pagination').count(), 0, 'one page hides pagination');
+  assert.equal(await page.locator('#pager-two .table-pagination').count(), 1, 'two pages shows pagination');
   assert.deepEqual(errors,[]);
   console.log('PASS client filter reset, same-count render, size changes, persistent server clamp and unknown totals in React/Chromium');
 } finally {

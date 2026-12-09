@@ -59,7 +59,19 @@ try {
   await page.getByText(code, { exact: true }).waitFor();
   assert.equal(await page.locator('[data-testid="submittal-row"]').count(), 1, 'new submittal appears in the list');
 
-  await page.locator('[data-testid="submittal-row"]').first().click();
+  // Mỗi dòng phải có control mở hồ sơ rõ ràng (không chỉ click ngầm vào <tr>),
+  // cột cấp duyệt là tiến độ đã duyệt/tổng, và badge trạng thái có nền màu thật.
+  const listRow = page.getByTestId('submittal-row').first();
+  const openButton = listRow.getByTestId('submittal-open');
+  assert.equal(await openButton.count(), 1, 'each row exposes an explicit open control');
+  assert.match((await listRow.getByTestId('submittal-levels').innerText()).trim(), /^\d+\/\d+$/,
+    'review level cell shows approved/total progress, not only the total');
+  assert.equal(await page.getByTestId('submittals-table').locator('xpath=..').evaluate((el) => getComputedStyle(el).overflowX), 'auto',
+    'wide table scrolls on narrow screens instead of clipping the action column');
+  const statusBadge = listRow.locator('.badge').first();
+  assert.notEqual(await statusBadge.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)',
+    'status badge has a semantic background colour');
+  await openButton.click();
   await page.getByTestId('submittal-detail').waitFor();
   await page.getByTestId('submittal-add-revision').click();
   await page.waitForFunction(() => document.querySelector('[data-testid="submittal-detail"]')?.textContent.includes('Đã trình'));
@@ -71,6 +83,8 @@ try {
   await page.getByTestId('submittal-detail').getByRole('button', { name: 'Đóng', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('[data-testid="submittal-detail"]'));
   await page.locator('[data-testid="submittals-table"]').getByText('Đã duyệt', { exact: true }).waitFor();
+  assert.equal((await page.getByTestId('submittal-levels').first().innerText()).trim(), '1/1',
+    'level progress counts the recorded review');
 
   const row = await s.db.query('SELECT id, status, current_revision_no FROM submittals WHERE code=$1', [code]);
   assert.equal(row.rows[0]?.status, 'APPROVED', 'database status is APPROVED');
@@ -119,6 +133,15 @@ try {
   await pmoContext.close();
   await s.db.query('DELETE FROM project_members WHERE user_id = $1', [pmo.id]);
   await s.db.query('DELETE FROM users WHERE id = $1', [pmo.id]);
+
+  // Mobile: bảng rộng hơn khung nhưng card cuộn ngang được, nên cột thao tác
+  // vẫn tới được thay vì bị cắt mất.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileAction = page.getByTestId('submittal-open').first();
+  await mobileAction.scrollIntoViewIfNeeded();
+  const actionBox = await mobileAction.boundingBox();
+  assert.ok(actionBox && actionBox.x >= 0 && actionBox.x + actionBox.width <= 390,
+    `row action is reachable on mobile by scrolling the table (got ${JSON.stringify(actionBox)})`);
 
   assert.deepEqual(result.apiFailures, [], `no API failures: ${result.apiFailures.join(' | ')}`);
   assert.deepEqual(result.pageErrors, [], `no browser errors: ${result.pageErrors.join(' | ')}`);

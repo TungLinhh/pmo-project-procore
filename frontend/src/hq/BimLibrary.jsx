@@ -54,7 +54,7 @@ export default function BimLibrary() {
       const r = await bim.upload(selectedProject, file, zoneCode.trim());
       if (r.error) throw new Error(r.error);
       const meta = typeof r.report_json === 'string' ? JSON.parse(r.report_json) : r.report_json;
-      toast.success(`Đã lưu ${r.original_filename} (${(meta?.storeys || []).length} tầng)`);
+      toast.success(t('bim.toast_saved', { name: r.original_filename, levels: (meta?.storeys || []).length }));
       setFile(null);
       setZoneCode('');
       load(selectedProject);
@@ -120,8 +120,18 @@ export default function BimLibrary() {
       <div className="section">
         <div className="section-title"><span>{t('bim.btn_new_model')}</span></div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input type="file" accept=".ifc" onChange={e => setFile(e.target.files?.[0] || null)} />
-          <input value={zoneCode} onChange={e => setZoneCode(e.target.value)} placeholder={t('bim.zone_ph')} style={{ padding: 6, width: 280 }} />
+          <label className="btn btn-secondary" data-testid="bim-file-label" style={{ cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>
+            <ICON.upload size={12} />{file ? file.name : t('bim.btn_choose_file')}
+            <input
+              type="file"
+              accept=".ifc"
+              aria-label={t('bim.btn_choose_file')}
+              data-testid="bim-file-input"
+              onChange={e => setFile(e.target.files?.[0] || null)}
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }}
+            />
+          </label>
+          <input data-testid="bim-zone-code" value={zoneCode} onChange={e => setZoneCode(e.target.value)} placeholder={t('bim.zone_ph')} style={{ padding: 6, width: 280 }} />
           <button className="btn" onClick={upload} disabled={busy || !file}>
             <ICON.upload size={12} />{busy ? t('bim.busy_loading') : t('bim.btn_upload')}
           </button>
@@ -163,7 +173,7 @@ export default function BimLibrary() {
       </table>
       {truncated && (
         <div className="meta" style={{ marginTop: 8, color: 'var(--c-pending)' }}>
-          Đang hiện {models.length} / {serverTotal} model.
+          {t('bim.truncated', { shown: models.length, total: serverTotal })}
         </div>
       )}
       {!loading && (

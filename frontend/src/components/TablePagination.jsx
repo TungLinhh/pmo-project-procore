@@ -13,6 +13,9 @@ export default function TablePagination({
   // thanh phân trang là thứ duy nhất còn tiếng Việt trên trang khi bật EN.
   useLang();
   if (!total) return null;
+  // Một trang thì thanh phân trang chỉ chiếm chỗ và mời người dùng bấm vào
+  // thứ không đi đâu: "Trang 1/1" với 1 dòng trông như dữ liệu bị cắt.
+  if (pageCount <= 1) return null;
   const safePage = Math.min(Math.max(1, page), pageCount);
   const start = (safePage - 1) * pageSize + 1;
   const end = Math.min(total, safePage * pageSize);

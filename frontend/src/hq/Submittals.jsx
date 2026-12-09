@@ -10,6 +10,7 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { usePermission } from '../hooks/usePermission.js';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDay } from '../utils/datetime.js';
+import { workflowBadge } from '../utils/status-tone.js';
 import PageShell from '../components/PageShell.jsx';
 import DataState from '../components/PageState.jsx';
 import Modal from '../components/Modal.jsx';
@@ -29,7 +30,7 @@ function label(kind, value) {
 }
 
 function StatusBadge({ status }) {
-  return <span className={`badge badge-${String(status || '').toLowerCase()}`}>{label('status', status)}</span>;
+  return <span className={workflowBadge(status)}>{label('status', status)}</span>;
 }
 
 const emptyCreate = { type: 'SHOP_DRAWING', code: '', title_vi: '', required_levels: 1 };
@@ -148,7 +149,7 @@ export default function Submittals() {
       {!error && projectId && !loading && rows.length === 0 && <DataState kind="empty" reason={t('subm.empty')} />}
 
       {rows.length > 0 && (
-        <div className="card">
+        <div className="card table-scroll">
           <table className="table" data-testid="submittals-table">
             <thead>
               <tr>
@@ -159,18 +160,25 @@ export default function Submittals() {
                 <th>{t('subm.revision')}</th>
                 <th>{t('subm.levels')}</th>
                 <th>{t('subm.updated')}</th>
+                <th>{t('subm.actions')}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id} data-testid="submittal-row" onClick={() => openDetail(row.id)} style={{ cursor: 'pointer' }}>
+                <tr key={row.id} data-testid="submittal-row" data-status={row.status} onClick={() => openDetail(row.id)} style={{ cursor: 'pointer' }}>
                   <td><strong>{row.code}</strong></td>
                   <td>{label('type', row.type)}</td>
                   <td>{row.title_vi || t('g.no_data')}</td>
                   <td><StatusBadge status={row.status} /></td>
                   <td>{row.revision_count ?? 0}</td>
-                  <td>{row.required_levels}</td>
+                  <td data-testid="submittal-levels">{Number(row.review_count || 0)}/{Number(row.required_levels || 1)}</td>
                   <td>{formatApiDay(row.updated_at)}</td>
+                  <td>
+                    <button type="button" className="btn btn-secondary" data-testid="submittal-open"
+                      onClick={(e) => { e.stopPropagation(); openDetail(row.id); }}>
+                      {t('subm.open')}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

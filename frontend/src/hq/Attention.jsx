@@ -10,9 +10,8 @@ import DataState from '../components/PageState.jsx';
 import TablePagination from '../components/TablePagination.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
-import { formatApiCurrency, formatApiDate, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
-
-const GROUP_KEYS = ['schedule', 'shop', 'material', 'payment'];
+import { formatApiCurrency, formatApiDay, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
+import { ATTENTION_GROUP_KEYS as GROUP_KEYS, attentionDefaultGroup } from './attention-groups.js';
 const PAGE_SIZE = 25;
 const PRIORITY_KEY = { HIGH: 'att.sev_high', MED: 'att.sev_medium', LOW: 'att.sev_low' };
 
@@ -21,7 +20,6 @@ export default function Attention() {
   const [projectId, setProjectId] = useProjectSelection();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedGroup = searchParams.get('group');
-  const groupKey = GROUP_KEYS.includes(requestedGroup) ? requestedGroup : 'schedule';
   const offset = Math.max(Number.parseInt(searchParams.get('offset'), 10) || 0, 0);
   const page = Math.floor(offset / PAGE_SIZE) + 1;
   const [filters, setFilters] = useState({
@@ -39,6 +37,12 @@ export default function Attention() {
       .catch((e) => setProjectError(e));
   }, [setProjectId]);
 
+  // Breakdown tải trước: nó quyết định tab mặc định (không có ?group= thì mở
+  // tab đầu tiên thật sự có việc; chỉ khi tất cả đều 0 mới rơi về "schedule").
+  const { data: breakdown } = useAsyncResource(projectId ? `${projectId}:${reloadTick}` : null,
+    () => attention.get(projectId, { breakdown: 1 }).then(body => body.breakdown || null));
+  const groupKey = attentionDefaultGroup(requestedGroup, breakdown);
+
   const { data, loading, error: requestError } = useAsyncResource(projectId ? JSON.stringify([projectId, groupKey, offset, filters, reloadTick]) : null,
     () => attention.get(projectId, {
       group: groupKey,
@@ -49,9 +53,6 @@ export default function Attention() {
       min_late_days: filters.minLateDays || undefined,
     }));
   const error = projectError || requestError;
-
-  const { data: breakdown } = useAsyncResource(projectId ? `${projectId}:${reloadTick}` : null,
-    () => attention.get(projectId, { breakdown: 1 }).then(body => body.breakdown || null));
 
   const updateRoute = (changes) => {
     const next = new URLSearchParams(searchParams);
@@ -76,7 +77,7 @@ export default function Attention() {
     { key: 'total', label: t('att.total'), value: bdGroups ? formatApiNumber(totalCount) : '…' },
     { key: 'critical', label: t('att.sev_high'), value: kpi((g) => g.severity.HIGH) },
     { key: 'late7', label: t('att.at_least_days', { days: formatApiNumber(7) }), value: kpi((g) => g.late7) },
-    { key: 'unassigned', label: t('iss.owner'), value: kpi((g) => g.unassigned) },
+    { key: 'unassigned', label: t('att.unassigned'), value: kpi((g) => g.unassigned) },
   ];
   const tabs = GROUP_KEYS.map((key) => ({
     key,
@@ -134,7 +135,7 @@ export default function Attention() {
             <tbody>{selected.items.map((item) => <tr key={`${selected.key}-${item.id}`} data-testid="attention-row">
               <td><code>{item.code}</code></td>
               <td className="attention-title" title={item.label}><EntitySafeText>{item.amount != null ? formatApiCurrency(item.amount) : item.label}</EntitySafeText></td>
-              <td>{formatApiDate(item.due_date)}</td>
+              <td>{formatApiDay(item.due_date)}</td>
               <td className="num">{formatApiDuration(item.days_late, 'days')}</td>
               <td>{t('att.owner_unset')}</td>
               <td><StatusBadge label={t(PRIORITY_KEY[item.priority] || PRIORITY_KEY.LOW)} status={item.priority === 'HIGH' ? 'CRITICAL' : item.priority === 'MED' ? 'WARNING' : 'ON_TRACK'} /></td>

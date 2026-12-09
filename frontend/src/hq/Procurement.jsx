@@ -9,7 +9,8 @@ import { procurement, masterData } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { usePermission } from '../hooks/usePermission.js';
 import { t, useLang } from '../i18n/index.js';
-import { formatApiDay, formatApiNumber, todayLocal } from '../utils/datetime.js';
+import { formatApiCurrency, formatApiDay, formatApiNumber, todayLocal } from '../utils/datetime.js';
+import { workflowBadge } from '../utils/status-tone.js';
 import PageShell from '../components/PageShell.jsx';
 import DataState from '../components/PageState.jsx';
 import Modal from '../components/Modal.jsx';
@@ -27,7 +28,7 @@ const statusLabel = (status) => tr(`proc.status.${status}`, status);
 const priorityLabel = (priority) => tr(`proc.priority.${priority}`, priority);
 
 function StatusBadge({ status }) {
-  return <span className={`badge badge-${String(status || '').toLowerCase()}`}>{statusLabel(status)}</span>;
+  return <span className={workflowBadge(status)}>{statusLabel(status)}</span>;
 }
 
 const emptyLine = () => ({ material_code: '', name_vi: '', unit: '', qty: '', unit_price: '' });
@@ -317,11 +318,23 @@ export default function Procurement() {
 
       {!error && projectId && summary && (
         <section className="card" data-testid="procurement-summary">
-          <div className="kpi-row">
-            <div><div className="meta">{t('proc.open_mr')}</div><strong data-testid="proc-open-mr">{summary.open_material_requests || 0}</strong></div>
-            <div><div className="meta">{t('proc.overdue_po')}</div><strong data-testid="proc-overdue-po">{summary.overdue_purchase_orders || 0}</strong></div>
-            <div><div className="meta">{t('proc.po_value')}</div><strong data-testid="proc-po-value">{formatApiNumber(summary.po_value || 0)}</strong></div>
-            <div><div className="meta">{t('proc.stock_lines')}</div><strong data-testid="proc-stock-lines">{summary.stock_lines || 0}</strong></div>
+          <div className="kpi-strip" data-testid="proc-kpi-strip">
+            <div className="kpi-card">
+              <div className="label">{t('proc.open_mr')}</div>
+              <div className="value" data-testid="proc-open-mr">{summary.open_material_requests || 0}</div>
+            </div>
+            <div className={`kpi-card${Number(summary.overdue_purchase_orders) > 0 ? ' critical' : ''}`}>
+              <div className="label">{t('proc.overdue_po')}</div>
+              <div className="value" data-testid="proc-overdue-po">{summary.overdue_purchase_orders || 0}</div>
+            </div>
+            <div className="kpi-card">
+              <div className="label">{t('proc.po_value')}</div>
+              <div className="value" data-testid="proc-po-value">{formatApiCurrency(summary.po_value || 0)}</div>
+            </div>
+            <div className="kpi-card">
+              <div className="label">{t('proc.stock_lines')}</div>
+              <div className="value" data-testid="proc-stock-lines">{summary.stock_lines || 0}</div>
+            </div>
           </div>
           {summary.lead_time && (
             <div data-testid="proc-lead-time">
@@ -393,7 +406,7 @@ export default function Procurement() {
           </div>
 
           {tab === 'mr' && (mrs.length === 0 ? <DataState kind="empty" reason={t('proc.empty_mr')} /> : (
-            <div className="card">
+            <div className="card table-scroll">
               <table className="table" data-testid="proc-mr-table">
                 <thead><tr>
                   <th>{t('proc.code')}</th><th>{t('proc.need_date')}</th><th>{t('proc.priority')}</th>
@@ -438,7 +451,7 @@ export default function Procurement() {
           ))}
 
           {tab === 'po' && (pos.length === 0 ? <DataState kind="empty" reason={t('proc.empty_po')} /> : (
-            <div className="card">
+            <div className="card table-scroll">
               <table className="table" data-testid="proc-po-table">
                 <thead><tr>
                   <th>{t('proc.code')}</th><th>{t('proc.vendor')}</th><th>{t('proc.order_date')}</th>
@@ -452,7 +465,7 @@ export default function Procurement() {
                       <td>{row.vendor_name}</td>
                       <td>{formatApiDay(row.order_date)}</td>
                       <td>{row.expected_date ? formatApiDay(row.expected_date) : '—'}</td>
-                      <td>{formatApiNumber(row.total_value || 0)}</td>
+                      <td>{formatApiCurrency(row.total_value || 0)}</td>
                       <td>{formatApiNumber(row.received_qty || 0)}</td>
                       <td><StatusBadge status={row.status} /></td>
                       <td><div className="toolbar">
@@ -479,7 +492,7 @@ export default function Procurement() {
           ))}
 
           {tab === 'grn' && (grns.length === 0 ? <DataState kind="empty" reason={t('proc.empty_grn')} /> : (
-            <div className="card">
+            <div className="card table-scroll">
               <table className="table" data-testid="proc-grn-table">
                 <thead><tr>
                   <th>{t('proc.code')}</th><th>{t('proc.po')}</th><th>{t('proc.warehouse')}</th>
@@ -516,7 +529,7 @@ export default function Procurement() {
           ))}
 
           {tab === 'stock' && (stock.length === 0 ? <DataState kind="empty" reason={t('proc.empty_stock')} /> : (
-            <div className="card">
+            <div className="card table-scroll">
               <table className="table" data-testid="proc-stock-table">
                 <thead><tr>
                   <th>{t('proc.warehouse')}</th><th>{t('proc.material_code')}</th><th>{t('proc.material_name')}</th>

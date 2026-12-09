@@ -1,15 +1,43 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
-// Field stubs cho Material, Manpower, Issue, Review, Sync, WBS
-// Updated: gọi API thật cho material_submittals, area_hierarchy, issues (mục 43.4/43.8)
-import { useEffect, useState } from 'react';
+// Field stubs cho Material, Manpower, Issue, Review, Sync
+// Updated: gọi API thật cho material_submittals, issues (mục 43.4/43.8)
+import { useState } from 'react';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useNavigate, useParams } from 'react-router-dom';
-import { projects, issues as issuesApi, procurement, daily, request } from '../api/index.js';
+import { issues as issuesApi, procurement, daily } from '../api/index.js';
 import { toast } from '../components/toast.js';
-import { useConfirm } from '../components/confirm-context.js';
 import { ICON } from '../icons.jsx';
-import { t, useLang, getLang } from '../i18n/index.js';
+import { t, useLang } from '../i18n/index.js';
 import { formatApiDate, formatApiDay } from '../utils/datetime.js';
+
+// Nhãn trạng thái/mức độ dùng chung một nguồn với các bảng khác (`g.*`,
+// `mobile.*`, `data.status.*`) thay vì in mã thô của API: chế độ VI từng hiện
+// "NORMAL · OPEN". Bảng ở đây chỉ là ánh xạ mã → khoá, ghép với Issues.jsx.
+const ISSUE_SEVERITY_KEY = { NORMAL: 'mobile.NORMAL', HIGH: 'mobile.HIGH', CRITICAL: 'mobile.CRITICAL', MEDIUM: 'g.sev_medium', LOW: 'g.sev_low' };
+const ISSUE_STATUS_KEY = { OPEN: 'g.open', ACK: 'g.ack', IN_PROGRESS: 'g.in_progress', RESOLVED: 'g.resolved', CLOSED: 'g.closed' };
+
+function mappedLabel(map, value) {
+  const code = String(value || '').toUpperCase();
+  return map[code] ? t(map[code]) : (value || '');
+}
+
+// Trạng thái nghiệp vụ: dùng bảng `data.status.*`; trạng thái lạ thì hiện đúng
+// giá trị gốc, không bịa nhãn.
+function statusLabel(status) {
+  const code = String(status || '').toUpperCase();
+  if (!code) return '';
+  const key = `data.status.${code}`;
+  const label = t(key);
+  return label === key ? code : label;
+}
+
+// Các trạng thái có màu badge trong `styles/global.css` (`.badge.workflow-*`).
+// Trạng thái lạ/rỗng rơi về DRAFT thay vì một class không tồn tại (badge mất màu).
+const WORKFLOW_STATUSES = new Set(['DRAFT', 'PENDING', 'SUBMITTED', 'REVIEW', 'REVISION', 'IN_PROGRESS', 'APPROVED', 'DONE', 'PAID', 'REJECTED', 'OVERDUE', 'CLOSED']);
+function workflowClass(status) {
+  const code = String(status || '').toUpperCase();
+  return `workflow-${WORKFLOW_STATUSES.has(code) ? code : 'DRAFT'}`;
+}
 
 // ===== Material Usage (mục 43.4) =====
 export function FieldMaterial() {
@@ -55,13 +83,13 @@ export function FieldMaterial() {
         <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.material_title')}</p>
         <div className="field-stat"><span className="k">{t('fld.mat_db_count')}</span><span className="v">{loading ? '...' : items.length} {t('fld.unit_code')}</span></div>
         <label className="field-label">{t('fld.lbl_material_code')}</label>
-        <input className="field-input" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="VD: XI-MANG-PCB40" />
+        <input className="field-input" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder={t('fld.mat_ph_code')} />
         <label className="field-label">{t('fld.lbl_material_name')}</label>
         <input className="field-input" value={form.name_vi} onChange={e => setForm({ ...form, name_vi: e.target.value })} placeholder={t('fld.mat_ph_name')} />
         {/* Khối lượng là số thật trên dòng yêu cầu vật tư (v2), không còn là
             ghi chú tự do của danh mục dẹt cũ. */}
         <label className="field-label">{t('fld.material_qty')}</label>
-        <input className="field-input" type="number" value={form.qty} onChange={e => setForm({ ...form, qty: e.target.value })} placeholder="VD: 50" />
+        <input className="field-input" type="number" value={form.qty} onChange={e => setForm({ ...form, qty: e.target.value })} placeholder={t('fld.ph_qty')} />
         <button className="field-button" style={{ marginTop: 12 }} onClick={add} disabled={busy}>
           <ICON.plus size={14} />{busy ? t('fld.busy_saving') : t('fld.sec_material')}
         </button>
@@ -71,7 +99,7 @@ export function FieldMaterial() {
               <li key={m.id}>
                 <div>
                   <div className="label">{m.code}</div>
-                  <div className="meta">{m.status}{m.note ? ` · ${m.note}` : ''}</div>
+                  <div className="meta">{statusLabel(m.status)}{m.note ? ` · ${m.note}` : ''}</div>
                 </div>
                 <span className="v">{m.line_count ?? ''}</span>
               </li>
@@ -102,7 +130,7 @@ export function FieldManpower() {
 
   async function add() {
     if (!projectId) { toast.error(t('fld.pick_project')); return; }
-    if (!form.role_name.trim() || !form.headcount) { toast.error(`Nhập tên + số ${form.kind === 'equipment' ? t('fld.unit_machines') : t('fld.unit_people')}`); return; }
+    if (!form.role_name.trim() || !form.headcount) { toast.error(t(form.kind === 'equipment' ? 'fld.err_equip_required' : 'fld.err_team_required')); return; }
     setBusy(true);
     try {
       const rep = await daily.ensureToday(projectId);
@@ -132,8 +160,8 @@ export function FieldManpower() {
         </select>
         <label className="field-label">{form.kind === 'equipment' ? t('fld.lbl_equip') : t('fld.lbl_team')}</label>
         <input className="field-input" value={form.role_name} onChange={e => setForm({ ...form, role_name: e.target.value })} placeholder={form.kind === 'equipment' ? t('fld.lbl_equip_ph') : t('fld.lbl_team_ph')} />
-        <label className="field-label">Số {form.kind === 'equipment' ? t('fld.unit_machines') : t('fld.unit_people')} *</label>
-        <input className="field-input" type="number" value={form.headcount} onChange={e => setForm({ ...form, headcount: e.target.value })} placeholder="VD: 12" />
+        <label className="field-label">{t('fld.lbl_headcount', { unit: form.kind === 'equipment' ? t('fld.unit_machines') : t('fld.unit_people') })}</label>
+        <input className="field-input" type="number" value={form.headcount} onChange={e => setForm({ ...form, headcount: e.target.value })} placeholder={t('fld.ph_headcount')} />
         <button className="field-button" style={{ marginTop: 12 }} onClick={add} disabled={busy}>
           <ICON.plus size={14} />{busy ? t('fld.busy_adding') : t('fld.btn_add_team')}
         </button>
@@ -188,7 +216,7 @@ export function FieldIssue() {
       if (r.error) throw new Error(r.error);
       const list = await daily.listPhotos(rep.id);
       setPhotos(Array.isArray(list) ? list : []);
-      toast.success(`Đã upload ${files.length} ảnh vào báo cáo hôm nay`);
+      toast.success(t('fld.toast_photo_uploaded', { n: files.length }));
     } catch (err) { toast.error(t('fld.err_generic') + err.message); } finally { setUploading(false); e.target.value = ''; }
   }
 
@@ -228,9 +256,9 @@ export function FieldIssue() {
               <li key={it.id}>
                 <div>
                   <div className="label">{it.title}</div>
-                  <div className="meta">{it.severity} · {it.status}</div>
+                  <div className="meta">{mappedLabel(ISSUE_SEVERITY_KEY, it.severity)} · {mappedLabel(ISSUE_STATUS_KEY, it.status)}</div>
                 </div>
-                <span className="badge" style={{ fontSize: 10 }}>{it.severity}</span>
+                <span className="badge" style={{ fontSize: 10 }}>{mappedLabel(ISSUE_SEVERITY_KEY, it.severity)}</span>
               </li>
             ))}
           </ul>
@@ -251,23 +279,27 @@ export function FieldReview() {
   const validId = /^\d+$/.test(String(id || ''));
   const resource = useAsyncResource(validId ? id : null, () => daily.get(id));
   const report = resource.data, loading = resource.loading, setReloadKey = resource.reload;
-  const error = !validId ? 'Đường dẫn không chứa mã báo cáo hợp lệ.' : resource.error
-    ? resource.error.status === 404 ? 'Báo cáo này không tồn tại hoặc đã được xóa.' : 'Không tải được báo cáo: ' + resource.error.message : null;
+  // Phân loại lỗi bằng cấu trúc, không bằng cách dò chữ trong thông điệp đã dịch:
+  // bản cũ so regex với chính câu tiếng Việt nên ở chế độ EN nút "Thử lại" biến mất.
+  const errorKind = !validId ? 'bad_id' : resource.error ? (resource.error.status === 404 ? 'gone' : 'load') : null;
+  const error = errorKind === 'bad_id' ? t('fld.err_bad_report_id')
+    : errorKind === 'gone' ? t('fld.err_report_gone')
+      : errorKind === 'load' ? t('fld.err_report_load') + resource.error.message : null;
 
-  if (loading) return <div className="field-card" aria-live="polite">Đang tải báo cáo...</div>;
+  if (loading) return <div className="field-card" aria-live="polite">{t('fld.loading_report')}</div>;
   if (!report) {
-    const canRetry = Boolean(error && !/không tồn tại|không chứa mã báo cáo hợp lệ/i.test(error));
+    const canRetry = errorKind === 'load';
     return (
       <div className="field-card" role="alert">
-        <h2>Không tìm thấy báo cáo</h2>
+        <h2>{t('fld.no_report_title')}</h2>
         <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>
-          {error || `Báo cáo #${id} không còn tồn tại.`}
+          {error || t('fld.no_report_body', { id })}
         </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="field-button" onClick={() => nav('/field/daily-report')}>Mở báo cáo hôm nay</button>
-          <button className="field-button secondary" onClick={() => nav('/field')}>Về trang công trường</button>
+          <button className="field-button" onClick={() => nav('/field/daily-report')}>{t('fld.open_today_report')}</button>
+          <button className="field-button secondary" onClick={() => nav('/field')}>{t('fld.back_to_site')}</button>
           {canRetry && (
-            <button className="field-button secondary" onClick={() => setReloadKey((value) => value + 1)}>Thử lại</button>
+            <button className="field-button secondary" onClick={() => setReloadKey((value) => value + 1)}>{t('fld.retry')}</button>
           )}
         </div>
       </div>
@@ -276,7 +308,6 @@ export function FieldReview() {
 
   const labor = (report.manpower || []).filter((row) => (row.kind || 'labor') === 'labor');
   const equipment = (report.manpower || []).filter((row) => row.kind === 'equipment');
-  const statusLabels = { DRAFT: 'Bản nháp', SUBMITTED: 'Đã gửi', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', PAID: 'Đã thanh toán' };
   // T35: báo cáo thuộc dự án khác với context đang chọn → banner, không render lẫn.
   const projectMismatch = contextProject != null && contextProject !== ''
     && report.project_id != null && Number(report.project_id) !== Number(contextProject);
@@ -287,168 +318,18 @@ export function FieldReview() {
         <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.lbl_project')}: <code>#{report.project_id}</code></p>
         {projectMismatch && (
           <p role="alert" data-testid="field-review-mismatch" style={{ color: 'var(--c-behind)', fontSize: 12, marginBottom: 12 }}>
-            {getLang() === 'vi'
-              ? `Báo cáo thuộc dự án #${report.project_id}, khác dự án đang chọn #${contextProject} — kiểm tra lại trước khi ghi nhận.`
-              : `Report belongs to project #${report.project_id}, different from selected project #${contextProject} — verify before recording.`}
+            {t('fld.record_mismatch', { report: report.project_id, selected: contextProject })}
           </p>
         )}
-        <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>Bản ghi thực tế, không có bước duyệt giả</p>
+        <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.real_record')}</p>
         <div style={{ padding: 12, background: 'var(--c-surface-2)', border: '1px solid var(--c-border)', borderRadius: 6, marginBottom: 12 }}>
-          <div className="field-stat"><span className="k">Trạng thái</span><span className="v"><span className="badge workflow-DRAFT">{statusLabels[report.status] || report.status || 'Bản nháp'}</span></span></div>
-          <div className="field-stat"><span className="k">{t('fld.lbl_labour')}</span><span className="v">{labor.reduce((s, row) => s + Number(row.headcount || 0), 0)} người</span></div>
-          <div className="field-stat"><span className="k">{t('fld.lbl_equipment')}</span><span className="v">{equipment.reduce((s, row) => s + Number(row.headcount || 0), 0)} máy</span></div>
-          <div className="field-stat"><span className="k">Ảnh</span><span className="v">{(report.photos || []).length}</span></div>
+          <div className="field-stat"><span className="k">{t('fld.lbl_status')}</span><span className="v"><span className={`badge ${workflowClass(report.status)}`}>{statusLabel(report.status)}</span></span></div>
+          <div className="field-stat"><span className="k">{t('fld.lbl_labour')}</span><span className="v">{labor.reduce((s, row) => s + Number(row.headcount || 0), 0)} {t('fld.unit_people')}</span></div>
+          <div className="field-stat"><span className="k">{t('fld.lbl_equipment')}</span><span className="v">{equipment.reduce((s, row) => s + Number(row.headcount || 0), 0)} {t('fld.unit_machines')}</span></div>
+          <div className="field-stat"><span className="k">{t('fld.lbl_photos')}</span><span className="v">{(report.photos || []).length}</span></div>
         </div>
         {report.note && <p style={{ whiteSpace: 'pre-wrap', marginBottom: 12 }}>{report.notes || report.note}</p>}
         <button className="field-button secondary" onClick={() => nav('/field')}><ICON.back size={14} />{t('fld.btn_back_plain')}</button>
-      </div>
-    </div>
-  );
-}
-
-// ===== Sync Queue (mục 43.7) =====
-export function FieldSync() {
-  useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
-  const confirm = useConfirm();
-
-  const [busy, setBusy] = useState(null);
-  // Manual resolve is governance, not field work: foremen only SEE the queue
-  // status (Procore syncs transparently). Admin/CEO keep the buttons.
-  // Hidden, not deleted — backend POST /api/sync/resolve still enforces owner/admin.
-  // Note: CEO is role='pmo' + is_ceo flag (there is no 'ceo' role value).
-  const me = (() => { try { return JSON.parse(localStorage.getItem('pmo_user') || '{}'); } catch { return {}; } })();
-  const role = (me.role || '').toLowerCase();
-  // PMO was never in the route's canResolve — showing it the buttons guaranteed a 403.
-  const canResolve = role === 'admin' || !!me.is_ceo;
-  const resource = useAsyncResource('sync-queue', async () => {
-    const rows = await request('/sync/queue');
-    return Array.isArray(rows) ? rows : [];
-  }, []);
-  const items = resource.data, loading = resource.loading, reload = resource.reload;
-
-  async function resolve(id, winner) {
-    const ok = await confirm({
-      title: winner === 'CLIENT' ? 'Ghi đè bản server?' : 'Giữ bản server?',
-      message: winner === 'CLIENT'
-        ? 'Bản offline trên máy này sẽ thay thế bản trên máy chủ. Bản server cũ không giữ lại.'
-        : 'Bản trên máy chủ sẽ được giữ, bản offline trên máy này bị bỏ.',
-      confirmText: winner === 'CLIENT' ? 'Ghi đè server' : 'Giữ bản server',
-      confirmStyle: 'danger',
-    });
-    if (!ok) return;
-    setBusy(id);
-    try {
-      await request('/sync/resolve', { method: 'POST', body: { queue_id: id, winner } });
-      reload();
-    } catch (e) { toast.error('Resolve thất bại: ' + e.message); } finally { setBusy(null); }
-  }
-  return (
-    <div>
-      <div className="field-card">
-        <h2>{t('fld.h2_queue')}</h2>
-        <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.sync_note')}</p>
-        <ul className="field-list">
-          <li>
-            <div>
-              <div className="label">{t('fld.sync_lbl_network')}</div>
-              <div className="meta">{t('fld.sync_now')}</div>
-            </div>
-            <span className="badge" style={{ background: navigator.onLine ? 'var(--c-on-track-bg)' : 'var(--c-behind-bg)', color: navigator.onLine ? 'var(--c-on-track)' : 'var(--c-behind)' }}>
-              {navigator.onLine ? 'ONLINE' : 'OFFLINE'}
-            </span>
-          </li>
-          <li>
-            <div>
-              <div className="label">{t('fs.in_queue')}</div>
-              <div className="meta">{t('fld.sync_waiting')}</div>
-            </div>
-            <span className="v">{loading ? '...' : items.length}</span>
-          </li>
-          <li>
-            <div>
-              <div className="label">{t('fld.sync_lbl_conflicts')}</div>
-              <div className="meta">{t('fs.lww_log')}</div>
-            </div>
-            <span className="v">{items.filter(i => i.conflict_resolution === 'SERVER_NEWER' || i.conflict_resolution === 'SERVER').length}</span>
-          </li>
-        </ul>
-        {!loading && items.length > 0 && (
-          <ul className="field-list" style={{ marginTop: 12 }}>
-            {items.slice(0, 10).map(it => (
-              <li key={it.id} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div className="label" style={{ fontSize: 11 }}>{it.resource_type} #{it.server_record_id || '?'}</div>
-                    <div className="meta">{it.conflict_resolution || '\u2014'}</div>
-                  </div>
-                  <span className="badge" style={{ fontSize: 10 }}>{it.status || 'PENDING'}</span>
-                </div>
-                {canResolve && (
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button className="field-button secondary" style={{ fontSize: 11, padding: '6px 8px' }}
-                    disabled={busy === it.id} onClick={() => resolve(it.id, 'SERVER')}>
-                    Giữ server
-                  </button>
-                  <button className="field-button" style={{ fontSize: 11, padding: '6px 8px' }}
-                    disabled={busy === it.id} onClick={() => resolve(it.id, 'CLIENT')}>
-                    Dùng offline
-                  </button>
-                </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ===== Project / Area hierarchy (mục 43.8) =====
-export function ProjectWbsSelection() {
-  useLang(); // nhãn đổi theo nút [VI|EN] khi đang mở
-  const [step, setStep] = useState(1);
-  const [projectList, setProjectList] = useState([]);
-  const [hierarchy, setHierarchy] = useState([]);
-  const [selected, setSelected] = useState(null);
-  useEffect(() => {
-    projects.list().then(d => setProjectList(Array.isArray(d) ? d : [])).catch(() => {});
-  }, []);
-  useEffect(() => {
-    if (step === 2 && selected) {
-      request(`/projects/${selected}/area-hierarchy`)
-        .then(d => setHierarchy(Array.isArray(d) ? d : [])).catch(() => {});
-    }
-  }, [step, selected]);
-  return (
-    <div>
-      <div className="field-card">
-        <h2>{t('fs.project_area')}</h2>
-        {step === 1 ? (
-          <>
-            <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.step1_pick_project')}{projectList.length} projects)</p>
-            {projectList.map(p => (
-              <button key={p.id} className="field-button" onClick={() => { setSelected(p.id); setStep(2); }}>
-                {p.code} <span style={{ fontSize: 11, opacity: 0.7 }}>· {p.name_vi || p.name_en}</span>
-              </button>
-            ))}
-            {projectList.length === 0 && <div className="empty">{t('fld.busy_loading')}</div>}
-          </>
-        ) : (
-          <>
-            <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>
-              Bước 2: Chọn khu vực (mục 43.8 - 6 cấp) · {hierarchy.length} nodes
-            </p>
-            {hierarchy.filter(n => n.level === 'zone').map(z => (
-              <button key={z.id} className="field-button secondary" onClick={() => setStep(3)}>
-                {z.code} <span style={{ fontSize: 11, opacity: 0.7 }}>· {z.name_vi || ''}</span>
-              </button>
-            ))}
-            {hierarchy.filter(n => n.level === 'zone').length === 0 && <div className="empty">{t('fld.empty_zone')}</div>}
-            <button className="field-button" style={{ marginTop: 12, background: 'var(--c-surface-2)' }} onClick={() => setStep(1)}>{t('fld.back')}</button>
-            <p className="empty" style={{ marginTop: 16, fontSize: 11 }}>{t('fld.hierarchy_note')}</p>
-          </>
-        )}
       </div>
     </div>
   );

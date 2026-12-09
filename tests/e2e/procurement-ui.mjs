@@ -53,6 +53,21 @@ try {
   await page.getByTestId('procurement-summary').waitFor();
   gate.allowWrites = true;
 
+  // KPI là dải thẻ ngang, mỗi thẻ có giá trị; tiền phải có đơn vị; câu lead-time
+  // không được nhét vào một ô KPI.
+  const kpiStrip = page.getByTestId('proc-kpi-strip');
+  const kpiCards = kpiStrip.locator('.kpi-card');
+  assert.ok(await kpiCards.count() >= 4, `KPI strip has at least 4 cards (got ${await kpiCards.count()})`);
+  const kpiValues = (await kpiStrip.locator('.value').allInnerTexts()).map((value) => value.trim());
+  assert.equal(kpiValues.length, await kpiCards.count(), 'every KPI card renders a value');
+  assert.ok(kpiValues.every(Boolean), 'no KPI value is empty');
+  const kpiTops = await kpiCards.evaluateAll((cards) => cards.slice(0, 2).map((card) => Math.round(card.getBoundingClientRect().top)));
+  assert.equal(kpiTops[0], kpiTops[1], 'KPI cards sit on one row, not a vertical list');
+  assert.match((await page.getByTestId('proc-po-value').innerText()).trim(), /[₫$]|VND/,
+    'money KPI carries a currency unit');
+  assert.equal(await page.getByTestId('proc-lead-time').evaluate((el) => !!el.closest('.kpi-card')), false,
+    'lead-time sentence is not crammed into a KPI cell');
+
   // ── Kho ─────────────────────────────────────────────────────────────────
   const whCode = `UI-WH-${Date.now()}`;
   await page.getByTestId('proc-new-warehouse').click();
@@ -70,6 +85,8 @@ try {
   await page.getByTestId('proc-mr-line-qty-0').fill('100');
   await page.getByTestId('proc-mr-save').click();
   await page.getByTestId('proc-mr-table').getByText(mrCode, { exact: true }).waitFor();
+  assert.equal(await page.getByTestId('proc-mr-table').locator('xpath=..').evaluate((el) => getComputedStyle(el).overflowX), 'auto',
+    'wide procurement table scrolls on narrow screens instead of clipping the action column');
   await page.waitForFunction(() => document.querySelector('[data-testid="proc-mr-row"]')?.textContent.includes('Bản nháp'));
 
   await page.getByTestId('proc-mr-submit').click();

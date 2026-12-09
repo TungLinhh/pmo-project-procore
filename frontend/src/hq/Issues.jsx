@@ -14,7 +14,7 @@ import PageShell from '../components/PageShell.jsx';
 import DataState from '../components/PageState.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
-import { formatApiDate, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
+import { formatApiDay, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
 
 const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 const STATUS_KEY = {
@@ -177,7 +177,7 @@ export default function Issues() {
               <td>{issue.owner_name || t('iss.unassigned')}</td>
               <td className="num">{age == null ? t('g.no_data') : formatApiDuration(age, 'days')}</td>
               <td><StatusBadge label={t(STATUS_KEY[status] || 'g.status')} status={STATUS_TONE[status] || 'NO_DATA'} /></td>
-              <td>{formatApiDate(issue.created_at)}</td>
+              <td>{formatApiDay(issue.created_at)}</td>
             </tr>;
           })}</tbody>
         </table>

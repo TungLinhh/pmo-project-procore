@@ -37,6 +37,10 @@ try {
     assert.equal(await page.locator('[role=alert]').count(), 0, `${route} loads without errors`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} fits viewport`);
   }
+  // Nhãn phụ của Manpower ở EN không được còn câu tiếng Việt viết cứng.
+  await page.goto(`${base}/hq/manpower?project=${project.id}`); await page.waitForLoadState('networkidle');
+  const manpowerSubs = await page.locator('.kpi-card .sub').allInnerTexts();
+  assert.ok(manpowerSubs.every((text) => !/PMO nhập|tuần \d/.test(text)), `manpower EN labels leak VI: ${manpowerSubs.join(' | ')}`);
   // /hq/progress tải danh sách kịch bản nén; quyền Enterprise về sau lần render
   // đầu không được làm request đang bay bị huỷ.
   assert.equal(abortedScenarioLoads.length, 0, `schedule-scenarios request was aborted: ${abortedScenarioLoads.join(', ')}`);
@@ -69,10 +73,19 @@ try {
   await page.unroute('**/api/ai/ask');
   await page.setViewportSize({ width: 390, height: 844 });
   // B16: `/field/daily-progress` đã nghỉ hưu (chuyển hướng sang `/field/daily-report`); đi thẳng màn v2.
-  for (const route of ['hq', 'hq/progress', 'hq/construction', 'hq/attention', 'hq/payment', 'hq/assistant', 'field/home', 'field/daily-report']) {
+  for (const route of ['hq', 'hq/progress', 'hq/construction', 'hq/attention', 'hq/issues', 'hq/approval', 'hq/payment', 'hq/manpower', 'hq/settings', 'hq/assistant', 'field/home', 'field/daily-report']) {
     await page.goto(`${base}/${route}?project=${project.id}`); await page.waitForLoadState('networkidle');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} fits phone`);
   }
+  // Tap target của điều khiển trong header và cỡ chữ ô nhập trên điện thoại.
+  await page.goto(`${base}/hq/payment?project=${project.id}`); await page.waitForLoadState('networkidle');
+  for (const selector of ['.shell-header-right .bell-wrap .field-icon-btn', '.shell-hamburger']) {
+    const box = await page.locator(selector).first().boundingBox();
+    assert.ok(box && box.width >= 44 && box.height >= 44, `${selector} tap target is ${box?.width}x${box?.height}, expected >=44`);
+  }
+  const mobileInputFonts = await page.evaluate(() => [...document.querySelectorAll('.shell-content input, .shell-content select, .shell-content textarea')]
+    .filter((el) => el.offsetParent !== null).map((el) => parseFloat(getComputedStyle(el).fontSize)));
+  assert.ok(mobileInputFonts.length === 0 || mobileInputFonts.every((size) => size >= 16), `mobile inputs below 16px: ${mobileInputFonts.join(',')}`);
   await page.screenshot({ path: `${output}/mobile-field.png`, fullPage: true });
   await page.goto(`${base}/hq?project=${project.id}`); await page.waitForLoadState('networkidle');
   await page.screenshot({ path: `${output}/mobile-control.png`, fullPage: true });
@@ -81,6 +94,53 @@ try {
   await page.getByRole('button', { name: 'VI', exact: true }).click();
   await page.getByRole('button', { name: 'EN', exact: true }).waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'), 'vi');
+
+  // ── UX governance: 7 màn HQ của workstream, ở chế độ VI ────────────────────
+  // addInitScript đặt pmo_lang=en sau MỖI navigation, nên phải bấm VI lại trên
+  // trang vừa mở trước khi kiểm chữ tiếng Việt.
+  const ensureVi = async () => {
+    const toVi = page.getByRole('button', { name: 'VI', exact: true });
+    if (await toVi.count()) {
+      await toVi.click();
+      await page.getByRole('button', { name: 'EN', exact: true }).waitFor();
+    }
+  };
+  for (const route of ['hq/approval', 'hq/issues', 'hq/manpower', 'hq/settings']) {
+    await page.goto(`${base}/${route}?project=${project.id}`); await page.waitForLoadState('networkidle');
+    await ensureVi();
+    assert.equal(await page.locator('[role=alert]').count(), 0, `${route} loads without errors`);
+  }
+  // Payment: phụ đề không treo dấu phân cách, cột ngày không kèm giờ, phân trang ẩn khi một trang.
+  await page.goto(`${base}/hq/payment?project=${project.id}`); await page.waitForLoadState('networkidle');
+  const paymentMeta = (await page.locator('.page-header .meta').first().innerText()).replace(/\s+/g, ' ');
+  assert.doesNotMatch(paymentMeta, /·\s*[—…]\s*$/, `payment subtitle has a dangling separator: ${paymentMeta}`);
+  for (const text of await page.locator('[data-testid="pay-queue"] tbody tr td:nth-child(4)').allInnerTexts()) {
+    assert.doesNotMatch(text, /\d{1,2}:\d{2}/, `payment due date carries a clock: ${text}`);
+  }
+  assert.equal(await page.locator('.table-pagination').filter({ hasText: /1\/1/ }).count(), 0, 'single-page pagination is hidden');
+  // Approval: không lọt mã trạng thái EN, không bịa "cấp đang chờ", tiêu đề nhóm không trộn nhãn hành động.
+  await page.goto(`${base}/hq/approval?project=${project.id}`); await page.waitForLoadState('networkidle');
+  await ensureVi();
+  const approvalText = await page.locator('.shell-content').innerText();
+  assert.doesNotMatch(approvalText, /\bREVIEWING\b|\bPENDING\b/, 'approval VI leaks raw status codes');
+  assert.doesNotMatch(approvalText, /Cấp đang chờ:\s*[—–-]/, 'approval claims an unknown pending level');
+  assert.doesNotMatch(approvalText, /·\s*Duyệt\s*\/\s*Từ chối/, 'approval group heading mixes the action labels into the title');
+  // Attention: tab mặc định phải có việc nếu tổng > 0; KPI "chưa gán" không được đặt nhãn như bộ lọc.
+  await page.goto(`${base}/hq/attention?project=${project.id}`); await page.waitForLoadState('networkidle');
+  await ensureVi();
+  const attention = await page.evaluate(() => {
+    const selected = document.querySelector('[data-testid="attention-group-tab"][aria-selected="true"]');
+    const totalText = document.querySelector('[data-testid="attention-kpi-total"] .value')?.textContent || '';
+    return { group: selected?.dataset.group, total: Number((totalText.match(/\d+/) || [0])[0]), rows: document.querySelectorAll('[data-testid="attention-row"]').length };
+  });
+  if (attention.total > 0) assert.ok(attention.rows > 0, `attention opens on an empty tab (${attention.group}) while ${attention.total} items are overdue`);
+  assert.notEqual((await page.locator('[data-testid="attention-kpi-unassigned"] .label').innerText()).trim(), 'Người phụ trách', 'unassigned KPI is labelled like a filter');
+  // Issues: cột ngày không kèm giờ; không có "1/1".
+  await page.goto(`${base}/hq/issues?project=${project.id}`); await page.waitForLoadState('networkidle');
+  for (const text of await page.locator('[data-testid="incident-table"] tbody tr td:nth-child(8)').allInnerTexts()) {
+    assert.doesNotMatch(text, /\d{1,2}:\d{2}/, `issue created column carries a clock: ${text}`);
+  }
+  assert.equal(await page.locator('.table-pagination').filter({ hasText: /1\/1/ }).count(), 0, 'single-page pagination is hidden on issues');
   assert.equal(errors.length, 0, errors.join('\n'));
   console.log(`PASS — operations routes, project context, recovery, AI sources, language switching, desktop/mobile; screenshots: ${output}`);
 } finally { await browser.close(); }

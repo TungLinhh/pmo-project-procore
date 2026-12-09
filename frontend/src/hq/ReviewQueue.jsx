@@ -126,14 +126,16 @@ export default function ReviewQueue() {
     finally { setBusy(false); }
   }
 
-  const visible = rows.filter(r => {
-    if (filter === 'all') return true;
-    if (filter === 'needs-review') return ['STAGED', 'CONFIGURED'].includes(r.status) && (!r.classification || r.classification.family === 'unknown');
-    if (filter === 'staged') return ['STAGED', 'CONFIGURED'].includes(r.status);
-    if (filter === 'skipped') return (r.status || '').startsWith('SKIPPED');
-    if (filter === 'done') return ['SUCCESS', 'PARTIAL', 'FAILED'].includes(r.status);
+  const inFilter = (r, f) => {
+    if (f === 'all') return true;
+    if (f === 'needs-review') return ['STAGED', 'CONFIGURED'].includes(r.status) && (!r.classification || r.classification.family === 'unknown');
+    if (f === 'staged') return ['STAGED', 'CONFIGURED'].includes(r.status);
+    if (f === 'skipped') return (r.status || '').startsWith('SKIPPED');
+    if (f === 'done') return ['SUCCESS', 'PARTIAL', 'FAILED'].includes(r.status);
     return true;
-  });
+  };
+  const countFor = (f) => rows.filter(r => inFilter(r, f)).length;
+  const visible = rows.filter(r => inFilter(r, filter));
 
   return (
     <div>
@@ -164,17 +166,26 @@ export default function ReviewQueue() {
       <div className="filter-bar">
         <label>{t('rq.filter')}</label>
         <select data-testid="review-filter" value={filter} onChange={e => setFilter(e.target.value)}>
-          <option value="needs-review">{t('rq.filter_needs_review')}</option>
-          <option value="staged">{t('rq.filter_staged')}</option>
-          <option value="skipped">{t('rq.filter_skipped')}</option>
-          <option value="done">{t('rq.filter_done')}</option>
-          <option value="all">{t('rq.filter_all')}</option>
+          <option value="needs-review">{t('rq.filter_needs_review')} ({countFor('needs-review')})</option>
+          <option value="staged">{t('rq.filter_staged')} ({countFor('staged')})</option>
+          <option value="skipped">{t('rq.filter_skipped')} ({countFor('skipped')})</option>
+          <option value="done">{t('rq.filter_done')} ({countFor('done')})</option>
+          <option value="all">{t('rq.filter_all')} ({countFor('all')})</option>
         </select>
       </div>
 
+      {visible.length < rows.length && (
+        // Mặc định "Cần review" ẩn file vừa ghi xong; không có lối thoát thì
+        // người dùng vừa commit xong tưởng dữ liệu biến mất.
+        <div className="meta" data-testid="review-filter-hint" style={{ marginBottom: 8 }}>
+          {t('rq.filter_hidden', { count: rows.length - visible.length })}{' '}
+          <button type="button" className="btn-text" onClick={() => setFilter('all')}>{t('rq.filter_show_all')}</button>
+        </div>
+      )}
+
       <div className="data-table">
         {loading ? <div className="empty">{t('g.loading')}</div> :
-          visible.length === 0 ? <div className="empty">{t('rq.empty')}</div> :
+          visible.length === 0 ? <div className="empty">{rows.length ? t('rq.no_match_filter') : t('rq.empty')}</div> :
           visible.map(r => {
             const c = r.classification || {};
             return (
