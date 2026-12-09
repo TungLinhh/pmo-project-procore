@@ -33,7 +33,13 @@ export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toIS
     // collectV2Metrics (prepare → getAsync/allAsync, '?' → '$N').
     const txDb={prepare(sql){let n=0;const text=sql.replace(/\?/g,()=>`$${++n}`);return{getAsync:(...args)=>client.query(text,args).then(r=>r.rows[0]),allAsync:(...args)=>client.query(text,args).then(r=>r.rows)};}};
     const v2=await collectV2Metrics(projectId,txDb);
-    const useShop=v2.detected.submittals,useMaterial=v2.detected.procurement,useSchedule=v2.detected.progress;
+    // Mỗi miền một nguồn (lib/source-of-truth.js). `useShop` chỉ nói về shop
+    // submittal; material submittal (MSB) và mua hàng có quyết định riêng.
+    const resolved=v2.sources.resolved;
+    const useShop=resolved.shop_submittals.source==='v2';
+    const useMsb=resolved.material_submittals.source==='v2';
+    const useMaterial=resolved.procurement.source==='v2';
+    const useSchedule=resolved.progress.source==='v2';
     const policy=(await read('SELECT * FROM project_metric_policies WHERE project_id=$1 AND tenant_id=$2'))[0] || null;
     // Miền shop/material/schedule: dự án đã có dòng v2 thì đọc v2, chưa có mới
     // đọc bảng phẳng legacy. Không cộng gộp hai nguồn (sẽ đếm trùng).
@@ -65,7 +71,7 @@ export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toIS
     const issues=visibleModules.includes('issue')?await read('SELECT * FROM issues WHERE project_id=$1 AND tenant_id=$2 ORDER BY id'):[];
     // Submittal v2 giữ nguyên mã/trạng thái; chỉ đổi nhãn trình bày mà
     // classifyShopDrawing hiểu (REVIEWING là "đang duyệt"), phần còn lại để nguyên.
-    const submittalV2=useShop&&(visibleModules.includes('shop')||visibleModules.includes('material'))
+    const submittalV2=(useShop||useMsb)&&(visibleModules.includes('shop')||visibleModules.includes('material'))
       ?await read(`SELECT s.id, s.code, s.title_vi, s.type, s.status, s.submitted_at, s.approved_at
           FROM submittals s WHERE s.project_id=$1 AND s.tenant_id=$2 AND s.status<>'VOID' ORDER BY s.id`,[projectId,tenantId])
       :[];
@@ -100,7 +106,7 @@ export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toIS
             procurement_status:done?'DELIVERED':received>0?'PARTIAL':'ORDERED'};
         })
       :await scoped('materials');
-    const submittals=!visibleModules.includes('material')?[]:useShop
+    const submittals=!visibleModules.includes('material')?[]:useMsb
       ?submittalV2.filter(r=>r.type==='MATERIAL').map(r=>({id:r.id,submittal_code:r.code,status:r.status,schedule_item_id:null}))
       :await scoped('material_submittals');
     const contracts=visibleModules.includes('payment')?await scoped('contracts'):[];
@@ -109,7 +115,7 @@ export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toIS
     const departments=await read('SELECT * FROM departments WHERE tenant_id=$1 ORDER BY id',[tenantId]);
     const scheduleTables=!visibleModules.includes('schedule')?[]:useSchedule?['activities','boq_items','progress_entries','project_metric_policies','kpi_targets']:['construction_schedule_items','schedule_links','schedule_baselines','schedule_baseline_items','activity_metric_inputs','project_metric_policies','kpi_targets'];
     const shopTables=!visibleModules.includes('shop')?[]:useShop?['submittals']:['shop_drawings'];
-    const materialTables=[...(visibleModules.includes('material')?useMaterial?['purchase_orders','purchase_order_lines','goods_receipts','goods_receipt_lines']:['materials']:[]),...(visibleModules.includes('material')&&!useShop?['material_submittals']:[])];
+    const materialTables=[...(visibleModules.includes('material')?useMaterial?['purchase_orders','purchase_order_lines','goods_receipts','goods_receipt_lines']:['materials']:[]),...(visibleModules.includes('material')&&!useMsb?['material_submittals']:[])];
     const eventTables=['projects',...scheduleTables,...shopTables,...materialTables,...(visibleModules.includes('payment')?['payments','payment_requests','payment_request_items','contracts','invoices']:[]),...(visibleModules.includes('daily_report')?['daily_reports','daily_work_items','daily_manpower','manpower_plans','manual_productivity_norms']:[]),...(visibleModules.includes('issue')?['issues']:[])];
     const changes=visibleModules.includes('audit')?await read(`SELECT id,operation AS action,source_table,source_key,content_hash,recorded_at AS created_at,
       CASE WHEN source_table='construction_schedule_items' THEN 'schedule_item' ELSE source_table END AS resource_type,

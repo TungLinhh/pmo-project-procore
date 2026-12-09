@@ -5,7 +5,6 @@
 import { getDb } from '../db/index.js';
 import { collectGateMetrics } from './pillar-gates.js';
 import { collectV2Metrics } from './control-v2.js';
-import { progressFractionSql } from './progress-presentation.js';
 
 export const THRESHOLDS = [
   { metric: 'overdue_items', direction: 'high_bad', yellow_at: 1, red_at: 6, label_vi: 'Hạng mục trễ tiến độ' },
@@ -65,40 +64,24 @@ const eff = (overrides, metric) => {
   };
 };
 
-// Số liệu bổ sung ngoài collectGateMetrics: payment quá hạn + vật tư chậm.
-// Vật tư chậm: dùng PO/GRN v2 khi dự án đã có đơn đặt hàng; chưa có thì giữ
-// định nghĩa cũ (materials quá 30 ngày) để dự án legacy không đổi hành vi.
+// Số liệu bổ sung ngoài collectGateMetrics: payment quá hạn.
+// Shop/vật tư/tiến độ đã do `source-of-truth` quyết định nguồn trong
+// `collectGateMetrics` (mỗi miền đúng một nguồn, không cộng gộp).
 export async function collectHealthMetrics(projectId, v2 = null) {
   const db = getDb();
   const metricsV2 = v2 || await collectV2Metrics(projectId);
   const gates = await collectGateMetrics(projectId, metricsV2);
-  const [payOverdue, legacyMatDelayed, legacyOverdue] = await Promise.all([
-    db.prepare(
-      `SELECT COUNT(*) AS c FROM payment_requests pr
-       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
-       WHERE c.project_id = ? AND pr.status != 'PAID'
-         AND pr.due_date IS NOT NULL AND pr.due_date < CURRENT_DATE`
-    ).getAsync(projectId).then((r) => Number(r?.c || 0)),
-    gates.sources?.material === 'legacy'
-      ? db.prepare(
-        `SELECT COUNT(*) AS c FROM materials
-         WHERE project_id = ? AND procurement_status NOT IN ('DELIVERED', 'ACCEPTED')
-           AND COALESCE(expected_delivery_at, created_at::date) < CURRENT_DATE - INTERVAL '30 days'`
-      ).getAsync(projectId).then((r) => Number(r?.c || 0))
-      : 0,
-    gates.sources?.schedule === 'legacy'
-      ? db.prepare(
-        `SELECT COUNT(*) AS c FROM construction_schedule_items
-         WHERE project_id = ? AND ${progressFractionSql('progress_pct')} < 1
-           AND plan_end_date IS NOT NULL AND plan_end_date < CURRENT_DATE`
-      ).getAsync(projectId).then((r) => Number(r?.c || 0))
-      : 0,
-  ]);
+  const payOverdue = await db.prepare(
+    `SELECT COUNT(*) AS c FROM payment_requests pr
+     JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
+     WHERE c.project_id = ? AND pr.status != 'PAID'
+       AND pr.due_date IS NOT NULL AND pr.due_date < CURRENT_DATE`
+  ).getAsync(projectId).then((r) => Number(r?.c || 0));
   return {
     ...gates,
     payment_overdue: payOverdue,
-    material_delayed: gates.material_delayed ?? legacyMatDelayed,
-    overdue_items: gates.overdue_items ?? legacyOverdue,
+    material_delayed: gates.material_delayed ?? 0,
+    overdue_items: gates.overdue_items ?? 0,
     v2: metricsV2,
   };
 }
@@ -151,11 +134,11 @@ export async function getProjectHealth(tenantId, projectId, v2 = null) {
       shop_total: metrics.shop_total ?? null,
       shop_approved: metrics.shop_approved ?? null,
       shop_approved_pct: metrics.shop_approved_pct,
-      shop_pending: metrics.v2?.submittals?.pending ?? null,
+      shop_pending: metrics.shop_pending ?? null,
       material_total: metrics.material_total ?? null,
       material_arrived: metrics.material_arrived ?? null,
       material_arrived_pct: metrics.material_arrived_pct,
-      material_lines_overdue: metrics.v2?.procurement?.lines_overdue ?? null,
+      material_lines_overdue: metrics.material_delayed ?? null,
       ncr_overdue: metrics.ncr_overdue ?? null,
       incidents_open: metrics.incidents_open ?? null,
     },

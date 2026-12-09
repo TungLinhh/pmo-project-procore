@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { callEmbed } from './providers.js';
 import { canAccess } from '../permissions.js';
 import { progressPctSql } from '../progress-presentation.js';
+import { v2ExistsSql } from '../source-of-truth.js';
 
 // Every indexed source must be readable through the same module matrix as its
 // REST counterpart. Project membership alone is not enough: SITE, for example,
@@ -77,8 +78,7 @@ const SOURCES = {
                  ' BQL:' || COALESCE(sd.bql_l1_response,'') || '/' || COALESCE(sd.bql_l2_response,'') || '/' || COALESCE(sd.bql_l3_response,'') ||
                  ' ly-do-tra:' || COALESCE(sd.rejected_reason,'') || ' ' || COALESCE(sd.notes,'') AS text
           FROM shop_drawings sd JOIN projects p ON p.id = sd.project_id AND p.tenant_id = ?
-         WHERE NOT EXISTS (SELECT 1 FROM submittals s
-                            WHERE s.project_id = sd.project_id AND s.status <> 'VOID' AND s.type <> 'MATERIAL')`,
+         WHERE NOT ${v2ExistsSql('shop_submittals', 'sd.project_id')}`,
   },
   material: {
     sql: `SELECT p.tenant_id, m.project_id, m.id,
@@ -86,8 +86,7 @@ const SOURCES = {
                  ' tien-do:' || CAST(CAST(${progressPctSql('m.progress_pct')} AS INTEGER) AS TEXT) || '%' ||
                  ' ' || COALESCE(m.notes,'') AS text
           FROM materials m JOIN projects p ON p.id = m.project_id AND p.tenant_id = ?
-         WHERE NOT EXISTS (SELECT 1 FROM purchase_orders po
-                            WHERE po.project_id = m.project_id AND po.status <> 'CANCELLED')`,
+         WHERE NOT ${v2ExistsSql('procurement', 'm.project_id')}`,
   },
   schedule_item: {
     sql: `SELECT p.tenant_id, csi.project_id, csi.id,
@@ -95,7 +94,7 @@ const SOURCES = {
                  ' tien-do:' || CAST(CAST(${progressPctSql('csi.progress_pct')} AS INTEGER) AS TEXT) || '%' ||
                  ' KH:' || COALESCE(CAST(csi.plan_start_date AS TEXT),'') || '->' || COALESCE(CAST(csi.plan_end_date AS TEXT),'') AS text
           FROM construction_schedule_items csi JOIN projects p ON p.id = csi.project_id AND p.tenant_id = ?
-         WHERE NOT EXISTS (SELECT 1 FROM activities a WHERE a.project_id = csi.project_id)`,
+         WHERE NOT ${v2ExistsSql('progress', 'csi.project_id')}`,
   },
   ar_line: {
     sql: `SELECT p.tenant_id, al.project_id, al.id,
@@ -113,8 +112,7 @@ const SOURCES = {
           FROM material_submittals ms
           JOIN projects p ON p.id = ms.project_id AND p.tenant_id = ?
           LEFT JOIN materials m ON m.id = ms.material_id
-         WHERE NOT EXISTS (SELECT 1 FROM submittals s
-                            WHERE s.project_id = ms.project_id AND s.status <> 'VOID' AND s.type = 'MATERIAL')`,
+         WHERE NOT ${v2ExistsSql('material_submittals', 'ms.project_id')}`,
   },
   // ── Nguồn v2 ────────────────────────────────────────────────────────────
   // Mỗi dòng legacy ở trên tự ẩn khi dự án của nó đã có nguồn v2 tương ứng:

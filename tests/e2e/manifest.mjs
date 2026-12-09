@@ -421,6 +421,7 @@ export const all = [
   "settings-hub.mjs",
   "shop-approval.mjs",
   "solo-decisions.mjs",
+  "source-resolution.mjs",
   "sp-ap-unknown-payment.mjs",
   "sso.mjs",
   "step0-01-upload-status.mjs",

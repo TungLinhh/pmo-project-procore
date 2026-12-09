@@ -160,8 +160,11 @@ try {
     hm.earned_progress_pct === 50 && hm.weight_basis === 'VALUE', `pct=${hm.earned_progress_pct} basis=${hm.weight_basis}`);
   check('hoạt động quá hạn đọc từ activities',
     hm.activities_total === 2 && hm.overdue_items === 2, `total=${hm.activities_total} overdue=${hm.overdue_items}`);
-  check('submittal đọc từ bảng mới',
-    hm.shop_total === 2 && hm.shop_approved === 1 && hm.shop_pending === 1, `total=${hm.shop_total} approved=${hm.shop_approved} pending=${hm.shop_pending}`);
+  // Miền shop chỉ đếm submittal loại shop: sub2 là MATERIAL (DRAFT) nên thuộc miền
+  // material_submittals, không cộng vào shop. Trước đây total=2/pending=1 vì
+  // gộp hai miền và tính cả DRAFT là "pending".
+  check('submittal shop đọc từ bảng mới, không lấn miền material',
+    hm.shop_total === 1 && hm.shop_approved === 1 && hm.shop_pending === 0, `total=${hm.shop_total} approved=${hm.shop_approved} pending=${hm.shop_pending}`);
   check('vật tư đọc từ PO + GRN',
     hm.material_total === 2 && hm.material_arrived === 1 && hm.material_lines_overdue === 1,
     `total=${hm.material_total} arrived=${hm.material_arrived} overdue=${hm.material_lines_overdue}`);
@@ -189,15 +192,18 @@ try {
   // ── Pillar gate: điểm % duyệt / vật tư / tiến độ dùng v2 ─────────────────
   const gates = await api(admin, `/api/projects/${pid}/pillar-gates`);
   const gm = gates.data?.metrics || {};
+  // shop_total=1: chỉ submittal SHOP_DRAWING; MATERIAL thuộc miền material.
   check('pillar gate đọc v2',
-    gm.shop_total === 2 && gm.material_total === 2 && gm.schedule_done_pct === 50,
+    gm.shop_total === 1 && gm.material_total === 2 && gm.schedule_done_pct === 50,
     `shop=${gm.shop_total} material=${gm.material_total} sched=${gm.schedule_done_pct}`);
   check('pillar gate công bố nguồn', gm.sources?.schedule === 'progress_v2', JSON.stringify(gm.sources));
 
   // ── Dashboard + control-summary + portfolio (additive) ───────────────────
   const dash = await api(admin, '/api/dashboard');
+  // submittals_v2_pending đếm hồ sơ chờ duyệt (SUBMITTED/REVIEWING): sub2 là
+  // MATERIAL DRAFT nên không còn được tính như trước.
   check('dashboard đếm NCR/submittal/PO v2',
-    dash.status === 200 && dash.data?.ncrs_open === 1 && dash.data?.submittals_v2_pending === 1 && dash.data?.po_lines_overdue === 1,
+    dash.status === 200 && dash.data?.ncrs_open === 1 && dash.data?.submittals_v2_pending === 0 && dash.data?.po_lines_overdue === 1,
     `ncr=${dash.data?.ncrs_open} sub=${dash.data?.submittals_v2_pending} po=${dash.data?.po_lines_overdue}`);
 
   const summary = await api(admin, `/api/projects/${pid}/control-summary`);
@@ -243,7 +249,7 @@ try {
 
   // ── Không đếm trùng: dự án v2 không cộng thêm bảng legacy ────────────────
   const recheck = await api(admin, `/api/projects/${pid}/health`);
-  check('không cộng gộp hai nguồn', recheck.data?.metrics?.shop_total === 2, String(recheck.data?.metrics?.shop_total));
+  check('không cộng gộp hai nguồn', recheck.data?.metrics?.shop_total === 1, String(recheck.data?.metrics?.shop_total));
 
   const failed = checks.filter((c) => !c.ok);
   console.log(`\n=== Control layer v2: ${checks.length - failed.length}/${checks.length} PASS ===\n`);

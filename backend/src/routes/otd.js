@@ -8,6 +8,7 @@ import { requireAuth } from '../lib/auth.js';
 import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
 import { collectV2Metrics } from '../lib/control-v2.js';
+import { progressOtdSourceSql } from '../lib/source-of-truth.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -40,18 +41,11 @@ router.get('/', async (req, res) => {
   // Một nguồn sự thật: dự án đã có activities/BOQ v2 thì OTD tính trên
   // activities + khối lượng VERIFIED; chưa có mới đọc bảng legacy.
   const v2 = await collectV2Metrics(req.params.id);
-  const useV2 = v2.detected.progress;
+  const progressSource = v2.sources.resolved.progress;
+  const useV2 = progressSource.source === 'v2';
   // Ngày hoàn thành thực tế của activity = ngày khối lượng được VERIFY cuối
   // cùng, chỉ khi activity đã DONE. Không có bản ghi thì để NULL (không đoán).
-  const source = useV2
-    ? `(SELECT a.id, a.project_id, a.zone_id, a.planned_end AS plan_end_date,
-              CASE WHEN a.status = 'DONE' THEN (
-                SELECT MAX(pe.entry_date) FROM progress_entries pe
-                 WHERE pe.activity_id = a.id AND pe.status = 'VERIFIED'
-              ) END AS actual_end_date
-         FROM activities a)`
-    : `(SELECT csi.id, csi.project_id, csi.zone_id, csi.plan_end_date, csi.actual_end_date
-         FROM construction_schedule_items csi)`;
+  const source = progressOtdSourceSql(progressSource);
 
   // OTD = số work item hoàn thành ON-TIME / tổng số work item có planned
   //  - on-time: actual_end_date IS NOT NULL AND actual_end_date <= plan_end_date + grace_days

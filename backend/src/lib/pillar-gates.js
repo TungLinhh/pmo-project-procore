@@ -16,6 +16,10 @@
 import { getDb } from '../db/index.js';
 import { v2MetricValues } from './control-v2.js';
 import { progressFractionSql } from './progress-presentation.js';
+import {
+  aliasLabel, classifySubmittal, resolveSources, sourceDetail,
+  readMaterialSubmittals, readProcurementLines, readProgressActivities, readShopSubmittals,
+} from './source-of-truth.js';
 
 export const PILLARS = ['shop', 'material', 'manpower', 'payment'];
 
@@ -73,34 +77,25 @@ export async function loadGateConfigs(tenantId, projectId) {
 
 // Metrics thật từ DB cho 1 project. Toàn COUNT/SUM — rẻ, chạy song song.
 //
-// `v2` (tuỳ chọn) là kết quả `collectV2Metrics()` đã đo trước. Khi dự án có dữ
-// liệu mới, ba miền shop/material/schedule lấy từ bảng mới; chưa có thì đọc bảng
-// cũ. Nhờ vậy không cần quét legacy khi dự án đã chuyển, và cũng không cộng gộp
+// `v2` (tuỳ chọn) là kết quả `collectV2Metrics()` đã đo trước. Mỗi miền đọc
+// đúng một nguồn do `lib/source-of-truth.js` quyết định (shop submittal,
+// material submittal, mua hàng, tiến độ); không tự chọn bảng và không cộng gộp
 // hai nguồn (đếm trùng).
 export async function collectGateMetrics(projectId, v2 = null) {
   const db = getDb();
+  const resolved = v2?.sources?.resolved ?? await resolveSources(projectId, db);
   const m2 = v2 ? v2MetricValues(v2) : null;
-  const useShop = m2?.shop_total != null;
-  const useMaterial = m2?.material_total != null;
-  const useSchedule = m2?.earned_progress_pct != null || m2?.activities_total != null;
   const q = (sql, ...params) => db.prepare(sql).getAsync(...params).then((r) => Number(r?.c || 0));
 
   const [
-    legacyShopTotal, legacyShopApproved,
-    msbTotal, msbApproved,
-    legacyMatTotal, legacyMatArrived,
-    legacySchedTotal, legacySchedDone,
+    shopRows, msbRows, procurementRows, progressRows,
     manpower7d, reports7d,
     prTotal, prPaid,
   ] = await Promise.all([
-    useShop ? 0 : q('SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = ?', projectId),
-    useShop ? 0 : q("SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = ? AND status = 'APPROVED'", projectId),
-    q('SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = ?', projectId),
-    q("SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = ? AND status IN ('APPROVED', 'CLOSED')", projectId),
-    useMaterial ? 0 : q('SELECT COUNT(*) AS c FROM materials WHERE project_id = ?', projectId),
-    useMaterial ? 0 : q("SELECT COUNT(*) AS c FROM materials WHERE project_id = ? AND procurement_status IN ('DELIVERED', 'ACCEPTED')", projectId),
-    useSchedule ? 0 : q('SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = ?', projectId),
-    useSchedule ? 0 : q(`SELECT COUNT(*) AS c FROM construction_schedule_items WHERE project_id = ? AND (${progressFractionSql('progress_pct')} >= 1 OR status = ?)`, projectId, 'DONE'),
+    readShopSubmittals(projectId, db, resolved),
+    readMaterialSubmittals(projectId, db, resolved),
+    readProcurementLines(projectId, db, resolved),
+    readProgressActivities(projectId, db, resolved),
     db.prepare(
       `SELECT COALESCE(SUM(dm.headcount), 0) AS c FROM daily_manpower dm
        JOIN daily_reports dr ON dr.id = dm.daily_report_id
@@ -122,52 +117,64 @@ export async function collectGateMetrics(projectId, v2 = null) {
     ).getAsync(projectId).then((r) => Number(r?.c || 0)),
   ]);
 
-  const shopTotal = useShop ? m2.shop_total : legacyShopTotal;
-  const shopApproved = useShop ? m2.shop_approved : legacyShopApproved;
-  const matTotal = useMaterial ? m2.material_total : legacyMatTotal;
-  const matArrived = useMaterial ? m2.material_arrived : legacyMatArrived;
+  const shopClass = shopRows.map((row) => classifySubmittal(row));
+  const msbClass = msbRows.map((row) => classifySubmittal(row));
+  const shopTotal = shopRows.length;
+  const shopApproved = shopClass.filter((c) => c.isApproved).length;
+  const shopPending = shopClass.filter((c) => c.isPending).length;
+  const msbTotal = msbRows.length;
+  const msbApproved = msbClass.filter((c) => c.isApproved).length;
+  const matTotal = procurementRows.length;
+  const matArrived = procurementRows.filter((r) => r.delivered).length;
+  const matDelayed = procurementRows.filter((r) => r.is_overdue).length;
+  const schedTotal = progressRows.length;
+  const schedDone = progressRows.filter((r) => r.is_done).length;
+  const overdueItems = progressRows.filter((r) => r.is_overdue).length;
+  const progressV2 = resolved.progress?.source === 'v2';
   // Tiến độ v2 đã là % trọng số (VALUE/DURATION); quy đổi về số hạng mục để giữ
   // shape cũ (`schedule_done`/`schedule_total`) mà không bịa danh sách.
-  const schedTotal = useSchedule
-    ? (m2.activities_total || v2?.progress?.totals?.boq_items || 0)
-    : legacySchedTotal;
-  const schedPct = useSchedule
-    ? m2.earned_progress_pct
-    : pct(legacySchedDone, legacySchedTotal);
-  const schedDone = useSchedule
-    ? (m2.activities_done ?? (schedTotal > 0 && schedPct != null ? Math.round(schedTotal * schedPct / 100) : 0))
-    : legacySchedDone;
+  const schedPct = progressV2
+    ? (m2?.earned_progress_pct ?? pct(schedDone, schedTotal))
+    : pct(schedDone, schedTotal);
 
   return {
     shop_total: shopTotal,
     shop_approved: shopApproved,
-    shop_approved_pct: useShop ? (m2.shop_approved_pct ?? pct(shopApproved, shopTotal)) : pct(shopApproved, shopTotal),
+    shop_pending: shopPending,
+    shop_approved_pct: pct(shopApproved, shopTotal),
     msb_total: msbTotal, msb_approved: msbApproved, msb_approved_pct: pct(msbApproved, msbTotal),
     material_total: matTotal,
     material_arrived: matArrived,
-    material_arrived_pct: useMaterial ? (m2.material_arrived_pct ?? pct(matArrived, matTotal)) : pct(matArrived, matTotal),
+    material_arrived_pct: pct(matArrived, matTotal),
     schedule_total: schedTotal,
     schedule_done: schedDone,
     schedule_done_pct: schedPct ?? 0,
     earned_progress_pct: m2?.earned_progress_pct ?? null,
     weight_basis: m2?.weight_basis ?? null,
-    activities_total: m2?.activities_total ?? null,
-    activities_done: m2?.activities_done ?? null,
-    overdue_items: m2?.overdue_items ?? null,
+    activities_total: progressV2 ? schedTotal : (m2?.activities_total ?? null),
+    activities_done: progressV2 ? schedDone : (m2?.activities_done ?? null),
+    overdue_items: overdueItems,
     ncr_open: m2?.ncr_open ?? null,
     ncr_overdue: m2?.ncr_overdue ?? null,
     incidents_open: m2?.incidents_open ?? null,
-    material_delayed: m2?.material_delayed ?? null,
+    material_delayed: matDelayed,
     manpower_7d: manpower7d, reports_7d: reports7d,
     pr_total: prTotal, pr_paid: prPaid, payment_paid_pct: pct(prPaid, prTotal),
     sources: {
-      shop: useShop ? 'submittals_v2' : 'legacy',
-      material: useMaterial ? 'procurement_v2' : 'legacy',
-      schedule: useSchedule ? 'progress_v2' : 'legacy',
+      // Khoá CŨ (UI đang đọc) — giữ nhãn, thêm khoá tường minh bên dưới.
+      shop: aliasLabel('shop_submittals', resolved.shop_submittals),
+      material: aliasLabel('procurement', resolved.procurement),
+      schedule: aliasLabel('progress', resolved.progress),
       manpower: 'daily_reports',
       // NCR/sự cố chỉ có ở bảng mới — không có bảng legacy tương đương.
       quality: 'quality_v2',
       payment: 'legacy',
+      // Khoá TƯỜNG MINH theo miền.
+      shop_submittals: sourceDetail(resolved.shop_submittals),
+      material_submittals: sourceDetail(resolved.material_submittals),
+      procurement: sourceDetail(resolved.procurement),
+      progress: sourceDetail(resolved.progress),
+      payment: sourceDetail(resolved.payment),
     },
   };
 }

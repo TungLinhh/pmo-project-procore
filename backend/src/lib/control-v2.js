@@ -7,14 +7,19 @@
 // `materials`, `construction_schedule_items` — nên nhập ở màn mới không làm
 // thay đổi con số nào trên dashboard.
 //
-// Quy tắc chọn nguồn: **theo từng miền**, nếu dự án đã có dòng v2 thì dùng v2;
-// chưa có thì fallback legacy. Không cộng gộp hai nguồn (sẽ đếm trùng), và mỗi
-// kết quả trả kèm `sources` để UI nói rõ đang đọc nguồn nào.
+// Quy tắc chọn nguồn: **theo từng miền dữ liệu** (shop submittal, material
+// submittal, mua hàng, tiến độ), không theo cả dự án. Quyết định đó nằm ở
+// `lib/source-of-truth.js`; file này chỉ tổng hợp số đo từ adapter của nó.
+// Không cộng gộp hai nguồn (sẽ đếm trùng), và mỗi kết quả trả kèm `sources`.
 //
 // Hàm này chỉ đọc. Mọi truy vấn lọc `project_id`; RLS là lớp thứ hai.
 
 import { getDb } from '../db/index.js';
 import { computeProgress } from './progress.js';
+import {
+  classifySubmittal, resolveSources, sourceDetail, aliasLabel,
+  readShopSubmittals, readMaterialSubmittals, readProcurementLines, readProgressActivities,
+} from './source-of-truth.js';
 
 const num = (value) => {
   if (value == null || value === '') return null;
@@ -27,79 +32,45 @@ async function one(db, sql, params) {
   return (await db.prepare(sql).getAsync(...params)) || {};
 }
 
+const countBy = (rows, fn) => rows.reduce((n, row) => n + (fn(row) ? 1 : 0), 0);
+const aggregateSubmittals = (rows, reviewDays) => {
+  const classified = rows.map((row) => ({ row, c: classifySubmittal(row, { reviewDays }) }));
+  return {
+    total: rows.length,
+    approved: classified.filter(({ c }) => c.isApproved).length,
+    pending: classified.filter(({ c }) => c.isPending).length,
+    overdue: classified.filter(({ c }) => c.isOverdue).length,
+  };
+};
+
 /**
- * Đo dữ liệu v2 của một dự án.
+ * Đo dữ liệu của một dự án.
  *
  * Trả về:
- *   detected  — miền nào có dữ liệu v2 (boolean)
- *   sources   — nhãn nguồn để UI hiển thị
- *   submittals/procurement/progress/quality — số đo hoặc null
+ *   sources   — nhãn nguồn cũ cho UI (giữ hợp đồng) + `resolved` tường minh
+ *               theo từng miền (source/v2_count/legacy_count/hidden_legacy/reason)
+ *   submittals/material_submittals/procurement/progress/quality — số đo hoặc null
  *   data_quality — danh sách việc cần xử lý (không chặn tính toán)
+ *   detected  — @deprecated; giữ cho call site chưa chuyển. Đọc `sources.resolved`.
  */
 export async function collectV2Metrics(projectId, db = getDb()) {
   const pid = Number(projectId);
 
+  const resolved = await resolveSources(pid, db);
   const [
-    submittalRow,
-    poCount,
-    poRow,
-    poOverdueRow,
-    activityRow,
-    activityOverdueRow,
+    shopRows,
+    materialRows,
+    procurementRows,
+    progressRows,
     ncrRow,
     incidentRow,
     unverifiedRow,
     boqItems,
   ] = await Promise.all([
-    one(db,
-      `SELECT COUNT(*)::int AS all_count,
-              COUNT(*) FILTER (WHERE status <> 'VOID')::int AS total,
-              COUNT(*) FILTER (WHERE status IN ('APPROVED','APPROVED_WITH_COMMENTS','IFC','AS_BUILT'))::int AS approved,
-              COUNT(*) FILTER (WHERE status IN ('DRAFT','INTERNAL_REVIEW','SUBMITTED','REVIEWING'))::int AS pending,
-              COUNT(*) FILTER (WHERE status IN ('SUBMITTED','REVIEWING')
-                                AND submitted_at IS NOT NULL
-                                AND submitted_at < now() - interval '14 days')::int AS overdue
-         FROM submittals
-        WHERE project_id = ?`, [pid]),
-    one(db, 'SELECT COUNT(*)::int AS c FROM purchase_orders WHERE project_id = ?', [pid]),
-    one(db,
-      `WITH lines AS (
-         SELECT pol.id, pol.qty,
-                COALESCE(SUM(grl.qty_received) FILTER (WHERE gr.status = 'POSTED'), 0) AS received
-           FROM purchase_order_lines pol
-           JOIN purchase_orders po ON po.id = pol.purchase_order_id
-           LEFT JOIN goods_receipt_lines grl ON grl.purchase_order_line_id = pol.id
-           LEFT JOIN goods_receipts gr ON gr.id = grl.goods_receipt_id
-          WHERE po.project_id = ? AND po.status <> 'CANCELLED'
-          GROUP BY pol.id, pol.qty
-       )
-       SELECT COUNT(*)::int AS total,
-              COUNT(*) FILTER (WHERE received >= qty)::int AS arrived,
-              COUNT(*) FILTER (WHERE received > 0 AND received < qty)::int AS partial,
-              COUNT(*) FILTER (WHERE received = 0)::int AS not_started
-         FROM lines`, [pid]),
-    one(db,
-      `WITH lines AS (
-         SELECT pol.id, pol.qty,
-                COALESCE(SUM(grl.qty_received) FILTER (WHERE gr.status = 'POSTED'), 0) AS received,
-                po.expected_date
-           FROM purchase_order_lines pol
-           JOIN purchase_orders po ON po.id = pol.purchase_order_id
-           LEFT JOIN goods_receipt_lines grl ON grl.purchase_order_line_id = pol.id
-           LEFT JOIN goods_receipts gr ON gr.id = grl.goods_receipt_id
-          WHERE po.project_id = ? AND po.status IN ('ISSUED','PARTIALLY_RECEIVED')
-            AND po.expected_date IS NOT NULL AND po.expected_date < CURRENT_DATE
-          GROUP BY pol.id, pol.qty, po.expected_date
-       )
-       SELECT COUNT(*)::int AS c FROM lines WHERE received < qty`, [pid]),
-    one(db,
-      `SELECT COUNT(*)::int AS total,
-              COUNT(*) FILTER (WHERE status = 'DONE')::int AS done
-         FROM activities WHERE project_id = ?`, [pid]),
-    one(db,
-      `SELECT COUNT(*)::int AS c FROM activities
-        WHERE project_id = ? AND status <> 'DONE'
-          AND planned_end IS NOT NULL AND planned_end < CURRENT_DATE`, [pid]),
+    readShopSubmittals(pid, db, resolved),
+    readMaterialSubmittals(pid, db, resolved),
+    readProcurementLines(pid, db, resolved),
+    readProgressActivities(pid, db, resolved),
     one(db,
       `SELECT COUNT(*)::int AS all_count,
               COUNT(*) FILTER (WHERE status IN ('OPEN','ACTION','VERIFY'))::int AS open_count,
@@ -130,18 +101,17 @@ export async function collectV2Metrics(projectId, db = getDb()) {
     ).allAsync(pid),
   ]);
 
-  const submittalTotal = int(submittalRow.total);
-  const poTotal = int(poRow.total);
-  const activityTotal = int(activityRow.total);
   const progress = computeProgress(boqItems);
+  const qualityDetected = int(ncrRow.all_count) + int(incidentRow.all_count) > 0;
 
+  // @deprecated Cờ mức DỰ ÁN từng làm cả dự án rơi sang v2 vì một dòng bất kỳ.
+  // Không reader nào được dùng nữa (scripts/check-source-selection.mjs cấm);
+  // giữ tạm để call site ngoài danh sách chưa chuyển không vỡ.
   const detected = {
-    // VOID là dòng đã bị xoá (mềm): nó không chứng minh dự án đã dùng v2, nếu
-    // không một submittal VOID sẽ làm rơi toàn bộ dữ liệu legacy khỏi màn hình.
-    submittals: int(submittalRow.total) > 0,
-    procurement: int(poCount.c) > 0,
-    progress: activityTotal > 0 || boqItems.length > 0,
-    quality: int(ncrRow.all_count) + int(incidentRow.all_count) > 0,
+    submittals: resolved.shop_submittals.source === 'v2' || resolved.material_submittals.source === 'v2',
+    procurement: resolved.procurement.source === 'v2',
+    progress: resolved.progress.source === 'v2',
+    quality: qualityDetected,
   };
 
   const dataQuality = [];
@@ -152,8 +122,18 @@ export async function collectV2Metrics(projectId, db = getDb()) {
     dataQuality.push({ code: 'PROGRESS_OVERRUN', count: progress.overruns.length });
   }
   if (int(unverifiedRow.c)) dataQuality.push({ code: 'PROGRESS_UNVERIFIED', count: int(unverifiedRow.c) });
-  if (int(submittalRow.overdue)) dataQuality.push({ code: 'SUBMITTAL_OVERDUE', count: int(submittalRow.overdue) });
-  if (int(poOverdueRow.c)) dataQuality.push({ code: 'PO_OVERDUE', count: int(poOverdueRow.c) });
+  // Dòng legacy bị ẩn vì miền đã chọn v2: công bố, không ẩn im lặng.
+  for (const resolution of Object.values(resolved)) {
+    if (resolution.hidden_legacy > 0) {
+      dataQuality.push({ code: 'HIDDEN_LEGACY_ROWS', domain: resolution.domain, count: resolution.hidden_legacy });
+    }
+  }
+  const shopAgg = resolved.shop_submittals.source === 'v2' ? aggregateSubmittals(shopRows, 14) : null;
+  const materialAgg = resolved.material_submittals.source === 'v2' ? aggregateSubmittals(materialRows, 14) : null;
+  if (shopAgg?.overdue) dataQuality.push({ code: 'SUBMITTAL_OVERDUE', count: shopAgg.overdue });
+  if (materialAgg?.overdue) dataQuality.push({ code: 'MATERIAL_SUBMITTAL_OVERDUE', count: materialAgg.overdue });
+  const procurementOverdue = countBy(procurementRows, (r) => r.is_overdue);
+  if (procurementOverdue) dataQuality.push({ code: 'PO_OVERDUE', count: procurementOverdue });
   if (int(ncrRow.overdue)) dataQuality.push({ code: 'NCR_OVERDUE', count: int(ncrRow.overdue) });
   if (int(ncrRow.no_action)) dataQuality.push({ code: 'NCR_NO_ACTION', count: int(ncrRow.no_action) });
   if (int(incidentRow.open_count)) dataQuality.push({ code: 'INCIDENT_OPEN', count: int(incidentRow.open_count) });
@@ -162,32 +142,41 @@ export async function collectV2Metrics(projectId, db = getDb()) {
     project_id: pid,
     detected,
     sources: {
-      shop: detected.submittals ? 'submittals_v2' : 'legacy',
-      material: detected.procurement ? 'procurement_v2' : 'legacy',
-      progress: detected.progress ? 'progress_v2' : 'legacy',
+      // Khoá CŨ — giữ nguyên nhãn/ý nghĩa để UI và bài kiểm cũ không đổi:
+      //   shop     = submittals v2 (vẫn gộp shop+material như trước)
+      //   material = mua hàng (procurement), KHÔNG phải material_submittals
+      //   progress = activities v2
+      shop: aliasLabel('shop_submittals', resolved.shop_submittals),
+      material: aliasLabel('procurement', resolved.procurement),
+      progress: aliasLabel('progress', resolved.progress),
       // Không có bảng quality legacy tương đương: chưa có dòng nào là 'none',
       // không phải 'legacy'.
-      quality: detected.quality ? 'quality_v2' : 'none',
+      quality: qualityDetected ? 'quality_v2' : 'none',
       payment: 'legacy',
+      // Khoá TƯỜNG MINH theo miền. Nằm dưới `resolved` để không đè khoá cũ
+      // `progress` ở trên (cùng tên, khác kiểu).
+      resolved: {
+        shop_submittals: sourceDetail(resolved.shop_submittals),
+        material_submittals: sourceDetail(resolved.material_submittals),
+        procurement: sourceDetail(resolved.procurement),
+        progress: sourceDetail(resolved.progress),
+        payment: sourceDetail(resolved.payment),
+      },
     },
-    submittals: detected.submittals ? {
-      total: submittalTotal,
-      approved: int(submittalRow.approved),
-      pending: int(submittalRow.pending),
-      overdue: int(submittalRow.overdue),
+    submittals: shopAgg,
+    material_submittals: materialAgg,
+    procurement: resolved.procurement.source === 'v2' ? {
+      lines_total: procurementRows.length,
+      lines_arrived: countBy(procurementRows, (r) => r.delivered),
+      lines_partial: countBy(procurementRows, (r) => r.received > 0 && !r.delivered),
+      lines_not_started: countBy(procurementRows, (r) => !(r.received > 0)),
+      lines_overdue: procurementOverdue,
     } : null,
-    procurement: detected.procurement ? {
-      lines_total: poTotal,
-      lines_arrived: int(poRow.arrived),
-      lines_partial: int(poRow.partial),
-      lines_not_started: int(poRow.not_started),
-      lines_overdue: int(poOverdueRow.c),
-    } : null,
-    progress: detected.progress ? {
+    progress: resolved.progress.source === 'v2' ? {
       ...progress,
-      activities_total: activityTotal,
-      activities_done: int(activityRow.done),
-      activities_overdue: int(activityOverdueRow.c),
+      activities_total: progressRows.length,
+      activities_done: countBy(progressRows, (r) => r.is_done),
+      activities_overdue: countBy(progressRows, (r) => r.is_overdue),
       entries_unverified: int(unverifiedRow.c),
     } : null,
     quality: {
@@ -215,6 +204,7 @@ export function v2MetricValues(v2) {
     shop_total: shop ? shop.total : null,
     shop_approved: shop ? shop.approved : null,
     shop_approved_pct: shop ? pct(shop.approved, shop.total) : null,
+    shop_pending: shop ? shop.pending : null,
     material_total: material ? material.lines_total : null,
     material_arrived: material ? material.lines_arrived : null,
     material_arrived_pct: material ? pct(material.lines_arrived, material.lines_total) : null,

@@ -109,7 +109,11 @@ try {
      VALUES($1,$2,'CLOSED-NCR','Closed NCR','CLOSED',$3)`, [tenant, pid, user.id],
   );
   const health = await get('health');
-  check('cancelled POs do not resurrect legacy material totals', health.metrics.material_total, 0);
+  // Bất biến mới (source-of-truth): PO CANCELLED không phải dòng có nghĩa ⇒ miền
+  // mua hàng vẫn là legacy và 1 dòng materials hiển thị. Trước đây chỉ cần có PO
+  // (kể cả đã huỷ) là miền thành v2 và legacy bị ẩn.
+  check('cancelled POs do not force v2; legacy material stays visible', health.metrics.material_total, 1);
+  check('cancelled POs leave procurement on legacy', health.sources.material, 'legacy');
   // Bug 2026-12-07: submittal VOID là dòng đã xoá mềm, không chứng minh dự án
   // đã dùng v2; nếu tính nó là v2 thì shop drawing legacy bị bỏ và gate về 0.
   check('voided submittals fall back to the legacy source', health.sources.shop, 'legacy');

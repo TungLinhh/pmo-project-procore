@@ -1,79 +1,43 @@
 // One overdue collector for the Attention screen and the daily digest. Every
 // row has a destination, so an alert always leads to an action.
+//
+// Nguồn của mỗi nhóm do `lib/source-of-truth.js` quyết định theo MIỀN: tiến độ
+// (activities v2 | construction_schedule_items legacy), shop submittal
+// (submittals v2 | shop_drawings legacy), mua hàng (PO/GRN v2 | materials
+// legacy). Nhờ vậy `attention.schedule` và `health.overdue_items` đếm cùng một
+// tập dòng, không màn nào tự chọn bảng.
 import { getDb } from '../db/index.js';
 import { dateOnly } from './dates.js';
-import { progressFractionSql } from './progress-presentation.js';
+import { classifySubmittal, readProgressActivities, readProcurementLines, readShopSubmittals } from './source-of-truth.js';
 
 const rank = (daysLate, highAfter, mediumAfter = 3) =>
   daysLate >= highAfter ? 'HIGH' : daysLate >= mediumAfter ? 'MED' : 'LOW';
-const daysLate = (value) => Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 86400000));
+const daysLate = (value) => (value == null ? 0 : Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 86400000)));
 
 const GROUPS = {
   schedule: {
     title: 'Tiến độ quá hạn', href: (pid) => `/hq/progress?project=${pid}`, highAfter: 14,
-    from: 'construction_schedule_items s', due: 's.plan_end_date',
-    // T12: date-only + chuẩn hoá scale như progress-presentation.isOverdueSchedule
-    // (SQL mirror: chuỗi YYYY-MM-DD so sánh tương đương; >1 nghĩa là 0..100).
-    where: `s.project_id = ? AND s.plan_end_date < CURRENT_DATE AND ${progressFractionSql('s.progress_pct')} < 1 AND COALESCE(s.status, '') != 'DONE'`,
-    search: "CAST(s.id AS TEXT) || ' ' || COALESCE(s.name_vi, '') || ' ' || COALESCE(s.name_en, '')",
-    select: 's.id, s.id::text AS code, COALESCE(s.name_vi, s.name_en, s.id::text) AS label, s.plan_end_date AS due_date',
-    order: 's.plan_end_date, s.id',
     itemHref: (pid, row) => `/hq/progress?project=${pid}&focus=${row.id}`,
   },
   shop: {
-    // Pha 9: UI shop đã nghỉ hưu — hàng chờ đọc thẳng `submittals` v2. Mốc 3
-    // ngày tính từ lúc trình bản sửa, không dùng cột `bql_l1..5` legacy.
+    // Pha 9: UI shop đã nghỉ hưu. Hàng chờ đọc submittals v2 khi miền shop là v2,
+    // còn shop_drawings legacy khi chưa có. Mốc 3 ngày giữ như cũ.
     title: 'Hồ sơ chờ duyệt quá 3 ngày', href: (pid) => `/hq/submittals?project=${pid}`, highAfter: 7,
-    from: 'submittals s', due: 'COALESCE(s.submitted_at, s.created_at)::date',
-    where: "s.project_id = ? AND s.status IN ('SUBMITTED','REVIEWING') AND COALESCE(s.submitted_at, s.created_at)::date < CURRENT_DATE - 3",
-    search: "CAST(s.id AS TEXT) || ' ' || COALESCE(s.code, '') || ' ' || COALESCE(s.title_vi, '') || ' ' || COALESCE(s.title_en, '')",
-    select: "s.id, s.code, COALESCE(s.title_vi, s.title_en, s.code) AS label, COALESCE(s.submitted_at, s.created_at)::date AS due_date",
-    order: 'COALESCE(s.submitted_at, s.created_at)::date, s.id',
     itemHref: (pid, row) => `/hq/submittals?project=${pid}&submittal=${row.id}`,
   },
   material: {
-    // Mua hàng v2: PO đã phát hành, quá ngày giao mà còn dòng chưa nhận đủ.
-    // Dòng đã nhận một phần vẫn quá hạn cho tới khi đủ — không đánh dấu xong sớm.
+    // Mua hàng: PO đã phát hành quá ngày giao mà còn dòng chưa nhận đủ; dự án
+    // legacy thì là vật tư chậm (cùng định nghĩa với health).
     title: 'PO quá hạn giao', href: (pid) => `/hq/procurement?project=${pid}`, highAfter: 7,
-    from: 'purchase_orders p', due: 'p.expected_date',
-    where: "p.project_id = ? AND p.status IN ('ISSUED','PARTIALLY_RECEIVED') AND p.expected_date IS NOT NULL AND p.expected_date < CURRENT_DATE AND EXISTS (SELECT 1 FROM purchase_order_lines l WHERE l.purchase_order_id = p.id AND COALESCE((SELECT SUM(g.qty_received) FROM goods_receipt_lines g JOIN goods_receipts gr ON gr.id = g.goods_receipt_id WHERE g.purchase_order_line_id = l.id AND gr.status = 'POSTED'), 0) < l.qty)",
-    search: "CAST(p.id AS TEXT) || ' ' || COALESCE(p.code, '')",
-    select: 'p.id, p.code, p.code AS label, p.expected_date AS due_date',
-    order: 'p.expected_date, p.id',
-    itemHref: (pid, row) => `/hq/procurement?project=${pid}&po=${row.id}`,
+    itemHref: (pid, row) => `/hq/procurement?project=${pid}${row.purchase_order_id ? `&po=${row.purchase_order_id}` : ''}`,
   },
   payment: {
     title: 'Thanh toán quá hạn', href: (pid) => `/hq/payment?project=${pid}`, highAfter: 14,
-    from: 'payment_requests pr JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id', due: 'pr.due_date',
-    where: "c.project_id = ? AND pr.due_date < CURRENT_DATE AND pr.status NOT IN ('PAID', 'REJECTED')",
-    search: "CAST(pr.id AS TEXT) || ' ' || COALESCE(pr.request_no, '')",
-    select: 'pr.id, pr.request_no AS code, pr.amount, pr.due_date, pr.due_date AS due_date',
-    order: 'pr.due_date, pr.id',
     itemHref: (pid) => `/hq/payment?project=${pid}`,
   },
 };
 
-const countQuery = (db, config, projectId) => db.prepare(
-  `SELECT count(*)::int AS c FROM ${config.from} WHERE ${config.where}`
-).getAsync(projectId).then((row) => Number(row?.c || 0));
-
-function filteredWhere(config, { search, priority, minLateDays }) {
-  const clauses = [config.where];
-  const params = [];
-  if (search) {
-    clauses.push(`${config.search} ILIKE ?`);
-    params.push(`%${search}%`);
-  }
-  if (minLateDays) {
-    clauses.push(`CURRENT_DATE - ${config.due} >= ?`);
-    params.push(minLateDays);
-  }
-  if (priority) {
-    clauses.push(`CASE WHEN CURRENT_DATE - ${config.due} >= ${config.highAfter} THEN 'HIGH' WHEN CURRENT_DATE - ${config.due} >= 3 THEN 'MED' ELSE 'LOW' END = ?`);
-    params.push(priority);
-  }
-  return { sql: clauses.join(' AND '), params };
-}
+const normLabel = (row, ...fields) => String(fields.map((f) => row[f]).find((v) => v != null && v !== '') ?? row.id);
 
 export async function collectAttention(projectId, itemLimit = 5, paging = null) {
   const db = getDb();
@@ -90,22 +54,65 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null) 
     minLateDays: Math.min(Math.max(Number.parseInt(paging?.minLateDays, 10) || 0, 0), 3650),
   };
 
-  const entries = await Promise.all(Object.entries(GROUPS).map(async ([key, config]) => {
-    const count = await countQuery(db, config, pid);
-    if (selectedGroup && key !== selectedGroup) return [key, { count, rows: [], filteredTotal: count }];
+  const [progressRows, shopRows, procurementRows, paymentRows] = await Promise.all([
+    readProgressActivities(pid, db),
+    readShopSubmittals(pid, db),
+    readProcurementLines(pid, db),
+    db.prepare(
+      `SELECT pr.id, pr.request_no AS code, pr.amount, pr.due_date
+         FROM payment_requests pr
+         JOIN invoices i ON i.id = pr.invoice_id
+         JOIN contracts c ON c.id = i.contract_id
+        WHERE c.project_id = ? AND pr.due_date < CURRENT_DATE AND pr.status <> 'PAID'
+        ORDER BY pr.due_date, pr.id`
+    ).allAsync(pid),
+  ]);
+
+  const rawRows = {
+    schedule: progressRows.filter((r) => r.is_overdue).map((r) => ({
+      id: r.id, code: r.code || r.id, label: normLabel(r, 'name'), due_date: r.planned_end,
+    })),
+    shop: shopRows
+      .filter((r) => classifySubmittal(r, { reviewDays: 3 }).isOverdue)
+      .map((r) => ({ id: r.id, code: r.code, label: normLabel(r, 'title'), due_date: r.due_date ?? r.submitted_at ?? r.created_at })),
+    material: procurementRows.filter((r) => r.is_overdue).map((r) => ({
+      id: r.id, purchase_order_id: r.purchase_order_id ?? null,
+      code: r.code, label: normLabel(r, 'name'), due_date: r.expected_date,
+    })),
+    payment: paymentRows.map((r) => ({
+      id: r.id, code: r.code, amount: Number(r.amount), due_date: r.due_date,
+    })),
+  };
+
+  const filterRows = (rows, config) => rows.filter((row) => {
+    const late = daysLate(row.due_date);
+    if (filters.search) {
+      const haystack = `${row.id} ${row.code ?? ''} ${row.label ?? ''}`.toLowerCase();
+      if (!haystack.includes(filters.search.toLowerCase())) return false;
+    }
+    if (filters.minLateDays && late < filters.minLateDays) return false;
+    if (filters.priority && rank(late, config.highAfter) !== filters.priority) return false;
+    return true;
+  });
+
+  const groups = [];
+  const pageOf = {};
+  for (const [key, config] of Object.entries(GROUPS)) {
+    const all = rawRows[key];
+    const count = all.length;
     const selected = selectedGroup === key;
-    const { sql, params } = selected ? filteredWhere(config, filters) : { sql: config.where, params: [] };
-    const filteredTotal = selected
-      ? Number((await db.prepare(`SELECT count(*)::int AS c FROM ${config.from} WHERE ${sql}`).getAsync(pid, ...params))?.c || 0)
-      : count;
-    const rowParams = [pid, ...params, limit, selected ? offset : 0];
-    const rows = await db.prepare(`SELECT ${config.select} FROM ${config.from} WHERE ${sql} ORDER BY ${config.order} LIMIT ? OFFSET ?`).allAsync(...rowParams);
-    return [key, { count, rows, filteredTotal }];
-  }));
-  const groupResults = Object.fromEntries(entries);
-  const groups = Object.entries(GROUPS).map(([key, config]) => {
-    const { count, rows, filteredTotal } = groupResults[key];
-    return {
+    const filtered = selected ? filterRows(all, config) : all;
+    const rows = selectedGroup && !selected
+      ? []
+      : filtered.slice(selected ? offset : 0, (selected ? offset : 0) + limit);
+    if (selected) {
+      pageOf[key] = {
+        limit, offset, total: filtered.length,
+        page: Math.floor(offset / limit) + 1,
+        page_count: Math.ceil(filtered.length / limit),
+      };
+    }
+    groups.push({
       key, title: config.title, count, href: config.href(pid),
       items: rows.map((row) => {
         const late = daysLate(row.due_date);
@@ -121,21 +128,14 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null) 
           label: `${Number(row.amount).toLocaleString('vi-VN')} VND`,
         } : base;
       }),
-      ...(selectedGroup === key ? {
-        page: { limit, offset, total: filteredTotal, page: Math.floor(offset / limit) + 1, page_count: Math.ceil(filteredTotal / limit) },
-      } : {}),
-    };
-  });
+      ...(selected ? { page: pageOf[key] } : {}),
+    });
+  }
+
   return {
     project_id: pid,
     total: groups.reduce((sum, group) => sum + group.count, 0),
-    ...(selectedGroup ? {
-      page: {
-        group: selectedGroup, limit, offset, total: groupResults[selectedGroup].filteredTotal,
-        page: Math.floor(offset / limit) + 1,
-        page_count: Math.ceil(groupResults[selectedGroup].filteredTotal / limit),
-      },
-    } : {}),
+    ...(selectedGroup ? { page: { group: selectedGroup, ...pageOf[selectedGroup] } } : {}),
     groups,
   };
 }

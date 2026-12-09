@@ -14,6 +14,9 @@ import { getDb } from '../db/index.js';
 import { scheduleFingerprint, scheduleLinksFingerprint } from './baseline.js';
 import { compressSchedule, computeCpm, mapToCalendar, rowDurationDays } from './cpm.js';
 import { collectV2Metrics } from './control-v2.js';
+import {
+  aliasLabel, classifySubmittal, sourceDetail, readMaterialSubmittals, readShopSubmittals,
+} from './source-of-truth.js';
 
 export const SIM_TYPES = ['CTL-01', 'CTL-02', 'CTL-03', 'CTL-04', 'CTL-05', 'CTL-06'];
 
@@ -377,6 +380,7 @@ const SIM_FN = { 'CTL-01': simCTL01, 'CTL-02': simCTL02, 'CTL-03': simCTL03, 'CT
 export async function collectSimBaseline(projectId) {
   const db = getDb();
   const v2 = await collectV2Metrics(projectId);
+  const resolved = v2.sources.resolved;
   const [items, links, manpower, outstanding, proj, cashflow, gates] = await Promise.all([
     db.prepare(
       `SELECT id, name_vi, zone_id, plan_start_date, plan_end_date, plan_duration_days, progress_pct, status, actual_start_date
@@ -406,24 +410,8 @@ export async function collectSimBaseline(projectId) {
        FROM ar_contracts WHERE project_id = ?`
     ).getAsync(projectId),
     Promise.all([
-      v2.detected.submittals
-        ? db.prepare(
-          `SELECT COUNT(*) AS c FROM submittals
-            WHERE project_id = ? AND type <> 'MATERIAL'
-              AND status NOT IN ('APPROVED','APPROVED_WITH_COMMENTS','IFC','AS_BUILT','VOID')`
-        ).getAsync(projectId).then((r) => Number(r?.c || 0))
-        : db.prepare(
-          `SELECT COUNT(*) AS c FROM shop_drawings WHERE project_id = ? AND approval_date IS NULL`
-        ).getAsync(projectId).then((r) => Number(r?.c || 0)),
-      v2.detected.submittals
-        ? db.prepare(
-          `SELECT COUNT(*) AS c FROM submittals
-            WHERE project_id = ? AND type = 'MATERIAL'
-              AND status NOT IN ('APPROVED','APPROVED_WITH_COMMENTS','IFC','AS_BUILT','VOID')`
-        ).getAsync(projectId).then((r) => Number(r?.c || 0))
-        : db.prepare(
-          `SELECT COUNT(*) AS c FROM material_submittals WHERE project_id = ? AND status NOT IN ('APPROVED')`
-        ).getAsync(projectId).then((r) => Number(r?.c || 0)),
+      readShopSubmittals(projectId, db, resolved).then((rows) => rows.filter((r) => classifySubmittal(r).isPending).length),
+      readMaterialSubmittals(projectId, db, resolved).then((rows) => rows.filter((r) => classifySubmittal(r).isPending).length),
     ]),
   ]);
   const open = items.filter((i) => !(Number(i.progress_pct) >= 1 || String(i.status).toUpperCase() === 'DONE'));
@@ -466,10 +454,20 @@ export async function collectSimBaseline(projectId) {
     // đường apply ghi vào construction_schedule_items; khi dự án đã có
     // activities v2 thì cờ schedule_v2_available nói rõ phần đó chưa dùng.
     sources: {
-      shop: v2.detected.submittals ? 'submittals_v2' : 'legacy',
-      material: v2.detected.submittals ? 'submittals_v2' : 'legacy',
+      // Khoá CŨ (UI đang đọc) — giữ nguyên nhãn.
+      //   shop     = shop submittals
+      //   material = MATERIAL submittals (không phải mua hàng)
+      shop: aliasLabel('shop_submittals', resolved.shop_submittals),
+      material: aliasLabel('material_submittals', resolved.material_submittals),
+      // Lịch mô phỏng vẫn đọc bảng legacy vì đường apply ghi vào
+      // construction_schedule_items.
       schedule: 'legacy',
-      schedule_v2_available: v2.detected.progress,
+      schedule_v2_available: resolved.progress.source === 'v2',
+      // Khoá TƯỜNG MINH theo miền.
+      shop_submittals: sourceDetail(resolved.shop_submittals),
+      material_submittals: sourceDetail(resolved.material_submittals),
+      procurement: sourceDetail(resolved.procurement),
+      progress: sourceDetail(resolved.progress),
     },
   };
 }

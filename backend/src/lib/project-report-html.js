@@ -6,6 +6,9 @@ import { getProjectHealth } from './health.js';
 import { getPillarGates } from './pillar-gates.js';
 import { collectV2Metrics } from './control-v2.js';
 import { normalizeProgress } from './progress-presentation.js';
+import {
+  readMaterialSubmittals, readProcurementLines, readProgressActivities, readShopSubmittals,
+} from './source-of-truth.js';
 
 const esc = (value) => String(value ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -50,78 +53,33 @@ export async function buildProjectPrintHtml(projectId, lang = 'vi', autoPrint = 
   if (!project) return null;
   // Cùng quy tắc chọn nguồn với health/gate và báo cáo Excel.
   const v2 = await collectV2Metrics(projectId);
-  const [schedule, shop, materials, submittals, ledger, gates, health] = await Promise.all([
-    v2.detected.progress
-      ? db.prepare(
-        `SELECT a.name_vi, z.code AS zone, a.status,
-                a.planned_end AS plan_end_date,
-                CASE WHEN a.status = 'DONE' THEN (
-                  SELECT MAX(pe.entry_date) FROM progress_entries pe
-                   WHERE pe.activity_id = a.id AND pe.status = 'VERIFIED'
-                ) END AS actual_end_date,
-                CASE WHEN b.contract_qty > 0 THEN LEAST(1,
-                  COALESCE((SELECT SUM(pe.qty) FROM progress_entries pe
-                             WHERE pe.activity_id = a.id AND pe.status = 'VERIFIED'), 0) / b.contract_qty)
-                  ELSE NULL END AS progress_pct
-           FROM activities a
-           LEFT JOIN zones z ON z.id = a.zone_id
-           LEFT JOIN boq_items b ON b.id = a.boq_item_id
-          WHERE a.project_id = ? ORDER BY a.planned_end NULLS LAST, a.id LIMIT 2000`
-      ).allAsync(projectId)
-      : db.prepare(
-        `SELECT csi.name_vi, z.code AS zone, csi.progress_pct, csi.status,
-                csi.plan_start_date, csi.plan_end_date, csi.actual_end_date
-         FROM construction_schedule_items csi LEFT JOIN zones z ON z.id = csi.zone_id
-         WHERE csi.project_id = ? ORDER BY csi.plan_end_date LIMIT 2000`
-      ).allAsync(projectId),
-    v2.detected.submittals
-      ? db.prepare(
-        `SELECT s.code AS drawing_code, s.title_vi AS name_vi, z.code AS zone, s.status,
-                NULL::date AS planned_submit_date, s.approved_at AS approval_date
-           FROM submittals s LEFT JOIN zones z ON z.id = s.zone_id
-          WHERE s.project_id = ? AND s.status <> 'VOID' AND s.type <> 'MATERIAL' ORDER BY s.id LIMIT 2000`
-      ).allAsync(projectId)
-      : db.prepare(
-        `SELECT sd.drawing_code, sd.name_vi, z.code AS zone, sd.status, sd.planned_submit_date, sd.approval_date
-         FROM shop_drawings sd LEFT JOIN zones z ON z.id = sd.zone_id
-         WHERE sd.project_id = ? ORDER BY sd.id LIMIT 2000`
-      ).allAsync(projectId),
-    v2.detected.procurement
-      ? db.prepare(
-        `WITH lines AS (
-           SELECT pol.id, pol.material_code, pol.name_vi, pol.qty, po.expected_date,
-                  COALESCE(SUM(grl.qty_received) FILTER (WHERE gr.status = 'POSTED'), 0) AS received,
-                  MAX(gr.received_date) FILTER (WHERE gr.status = 'POSTED') AS last_received
-             FROM purchase_order_lines pol
-             JOIN purchase_orders po ON po.id = pol.purchase_order_id
-             LEFT JOIN goods_receipt_lines grl ON grl.purchase_order_line_id = pol.id
-             LEFT JOIN goods_receipts gr ON gr.id = grl.goods_receipt_id
-            WHERE po.project_id = ? AND po.status <> 'CANCELLED'
-            GROUP BY pol.id, po.expected_date)
-         SELECT material_code, name_vi, NULL::text AS zone,
-                CASE WHEN qty > 0 THEN LEAST(1, received / qty) ELSE 0 END AS progress_pct,
-                last_received AS delivery_date_1
-           FROM lines ORDER BY id LIMIT 2000`
-      ).allAsync(projectId)
-      : db.prepare(
-        `SELECT m.material_code, m.name_vi, z.code AS zone, m.progress_pct, m.delivery_date_1
-         FROM materials m LEFT JOIN zones z ON z.id = m.zone_id
-         WHERE m.project_id = ? ORDER BY m.id LIMIT 2000`
-      ).allAsync(projectId),
-    v2.detected.submittals
-      ? db.prepare(
-        `SELECT code AS submittal_code, status, NULL::date AS sla_deadline,
-                submitted_at AS submitted_date, approved_at AS approved_date
-           FROM submittals WHERE project_id = ? AND type = 'MATERIAL' AND status <> 'VOID' ORDER BY id LIMIT 2000`
-      ).allAsync(projectId)
-      : db.prepare(
-        `SELECT submittal_code, status, sla_deadline, submitted_date, approved_date
-         FROM material_submittals WHERE project_id = ? ORDER BY id LIMIT 2000`
-      ).allAsync(projectId),
+  const resolved = v2.sources.resolved;
+  const [scheduleRaw, shopRaw, materialsRaw, submittalsRaw, ledger, gates, health] = await Promise.all([
+    readProgressActivities(projectId, db, resolved),
+    readShopSubmittals(projectId, db, resolved),
+    readProcurementLines(projectId, db, resolved),
+    readMaterialSubmittals(projectId, db, resolved),
     import('../routes/export.js').then((mod) => mod.buildApLedger(projectId)),
     getPillarGates(project.tenant_id, projectId),
     getProjectHealth(project.tenant_id, projectId, v2),
   ]);
+  // Chuẩn hoá adapter về shape template đang đọc (hợp đồng cột giữ nguyên).
+  const schedule = scheduleRaw.map((r) => ({
+    name_vi: r.name, zone: r.zone, status: r.status, progress_pct: r.progress_pct,
+    plan_end_date: r.planned_end, actual_end_date: r.actual_date,
+  }));
+  const shop = shopRaw.map((r) => ({
+    drawing_code: r.code, name_vi: r.title, zone: r.zone, status: r.status,
+    planned_submit_date: r.planned_date, approval_date: r.approved_at,
+  }));
+  const materials = materialsRaw.map((r) => ({
+    material_code: r.code, name_vi: r.name, zone: r.zone,
+    progress_pct: r.progress_pct, delivery_date_1: r.actual_date,
+  }));
+  const submittals = submittalsRaw.map((r) => ({
+    submittal_code: r.code, status: r.status, sla_deadline: r.sla_deadline ?? r.due_date ?? null,
+    submitted_date: r.submitted_at, approved_date: r.approved_at,
+  }));
 
   const gateRows = (gates?.gates || []).map((gate) => `<tr>
     <td>${esc(gate.id)}</td><td>${esc(`${gate.from} → ${gate.to}`)}</td>
