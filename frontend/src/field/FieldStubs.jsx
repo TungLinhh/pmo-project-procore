@@ -9,7 +9,7 @@ import { toast } from '../components/toast.js';
 import { useConfirm } from '../components/confirm-context.js';
 import { ICON } from '../icons.jsx';
 import { t, useLang, getLang } from '../i18n/index.js';
-import { formatApiDay } from '../utils/datetime.js';
+import { formatApiDate, formatApiDay } from '../utils/datetime.js';
 
 // ===== Material Usage (mục 43.4) =====
 export function FieldMaterial() {
@@ -215,8 +215,8 @@ export function FieldIssue() {
             {photos.slice(0, 5).map(p => (
               <li key={p.id}>
                 <div>
-                  <div className="label" style={{ fontSize: 11 }}>{p.file_name}</div>
-                  <div className="meta">{p.uploaded_at ? String(p.uploaded_at).slice(0, 16) : ''}</div>
+                  <div className="label" style={{ fontSize: 12 }}>{p.file_name}</div>
+                  <div className="meta">{p.uploaded_at ? formatApiDate(p.uploaded_at) : ''}</div>
                 </div>
               </li>
             ))}

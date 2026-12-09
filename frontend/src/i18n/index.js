@@ -34,16 +34,21 @@ export function setLang(l) {
   const next = DICTS[l] ? l : 'vi';
   if (next === lang) return;
   lang = next;
-  try {
-    document.documentElement.lang = next;
-    localStorage.setItem('pmo_lang', next);
-  } catch { /* non-browser */ }
+  try { localStorage.setItem('pmo_lang', next); } catch { /* non-browser */ }
+  applyDocumentLang();
   emit();
 }
 
-try {
-  document.documentElement.lang = lang;
-} catch { /* non-browser */ }
+// Tiêu đề tab là thứ người dùng thấy ở mọi màn (và trong lịch sử/bookmark).
+// Trước đây nó cứng trong index.html nên ở chế độ EN vẫn là tiếng Việt.
+function applyDocumentLang() {
+  try {
+    document.documentElement.lang = lang;
+    document.title = t('app.title');
+  } catch { /* non-browser */ }
+}
+
+applyDocumentLang();
 
 // Dich 1 key; thieu -> roi ve VI -> roi ve chinh key (khong bao gio trang).
 //

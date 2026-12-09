@@ -12,8 +12,27 @@ import { ICON } from '../icons.jsx';
 import { HEALTH } from '../constants.js';
 import CompressPanel from '../components/CompressPanel.jsx';
 import TablePagination from '../components/TablePagination.jsx';
-import { t, th, useLang } from '../i18n/index.js';
+import { t, th, getLang, useLang } from '../i18n/index.js';
+import { formatApiDay } from '../utils/datetime.js';
 import Modal from '../components/Modal.jsx';
+
+// Nhãn sức khỏe là chữ nghiệp vụ, không phải mã máy: mọi giá trị đều có bản dịch
+// (trước đây badge in thẳng 'ON TRACK' / 'BEHIND' cả ở chế độ VI).
+const HEALTH_LABEL = {
+  [HEALTH.ON_TRACK]: { key: 'data.status.ON_TRACK', status: 'ON_TRACK' },
+  [HEALTH.WATCH]: { key: 'dashboard.state.watch', status: 'WARNING' },
+  [HEALTH.BEHIND]: { key: 'data.status.DELAYED', status: 'DELAYED' },
+  [HEALTH.CRITICAL]: { key: 'g.critical', status: 'CRITICAL' },
+  OVERDUE: { key: 'data.status.OVERDUE', status: 'CRITICAL' },
+};
+function healthText(value) {
+  const entry = HEALTH_LABEL[value];
+  return entry ? t(entry.key) : value;
+}
+function HealthBadge({ value }) {
+  const entry = HEALTH_LABEL[value] || { status: 'NO_DATA' };
+  return <span className={`badge health-${entry.status}`}>{healthText(value)}</span>;
+}
 
 export default function ProgressDetail() {
   const canCreateIssue = usePermission('issue', 'write');
@@ -142,7 +161,7 @@ export default function ProgressDetail() {
   }
 
   // Zone options
-  const zones = Array.from(new Set(items.map(i => i.zone_code))).sort();
+  const zones = Array.from(new Set(items.map(i => i.zone_code).filter(Boolean))).sort();
   const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
   const safePage = Math.min(page, pageCount);
   const visibleItems = items.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -193,7 +212,7 @@ export default function ProgressDetail() {
         <div className="stat"><div className="label">{t('pd.st_doing')}</div><div className="value" style={{ color: 'var(--c-watch)' }}>{statsAvailable ? total - done - overdue : '—'}</div></div>
         <div className="stat"><div className="label">{t('pd.st_overdue')}</div><div className="value" style={{ color: 'var(--c-behind)' }}>{statsAvailable ? overdue : '—'}</div></div>
         <div className="stat"><div className="label">{t('pd.lbl_late')}</div><div className="value" style={{ color: 'var(--c-behind)' }}>{statsAvailable ? behind : '—'}</div></div>
-        <div className="stat"><div className="label">{t('pd.lbl_completion')}</div><div className="value">{statsAvailable ? `${total > 0 ? Math.round(done / total * 100) : 0}%` : '—'}</div></div>
+        <div className="stat"><div className="label">{t('pd.lbl_completion')}</div><div className="value">{statsAvailable ? (total > 0 ? `${Math.round(done / total * 100)}%` : '—') : '—'}</div></div>
       </div>
 
       <CompressPanel projectId={selectedProject} onApplied={() => setReloadTick(t => t + 1)} />
@@ -229,7 +248,7 @@ export default function ProgressDetail() {
                   <tr key={item.id} className={cls} onClick={() => openDrill(item)} style={{ cursor: 'pointer' }}>
                     <td><code>{item.zone_code}</code></td>
                     <td>{item.level_roman || item.level_arabic || '—'}</td>
-                    <td style={{ maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name_vi || '—'}</td>
+                    <td style={{ maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(getLang() === 'en' ? item.name_en || item.name_vi : item.name_vi || item.name_en) || '—'}</td>
                     <td style={{ color: 'var(--c-text-2)', fontSize: 11 }}>{item.source_sheet || '—'}</td>
                     <td className="num">
                       <div className="cell-bar" style={{ display: 'inline-flex', minWidth: 100 }}>
@@ -237,8 +256,8 @@ export default function ProgressDetail() {
                         <span style={{ minWidth: 30 }}>{Math.round(progressPercent(item.progress_pct))}%</span>
                       </div>
                     </td>
-                    <td style={{ fontSize: 12 }}>{(item.plan_end_date || '').slice(0, 10) || '—'}</td>
-                    <td><span className={`badge health-${h.replace(/\s+/g, '_')}`}>{h.replace(/_/g, ' ')}</span></td>
+                    <td style={{ fontSize: 12 }}>{item.plan_end_date ? formatApiDay(item.plan_end_date) : '—'}</td>
+                    <td><HealthBadge value={h} /></td>
                   </tr>
                 );
               })}
@@ -250,22 +269,22 @@ export default function ProgressDetail() {
 
       {drill && (
         <Modal onClose={() => setDrill(null)} maxWidth={560}>
-          <h3 style={{ marginBottom: 4 }}>{drill.name_vi || `Item #${drill.id}`}</h3>
+          <h3 style={{ marginBottom: 4 }}>{(getLang() === 'en' ? drill.name_en || drill.name_vi : drill.name_vi || drill.name_en) || `${t('pd.lbl_work_item')} #${drill.id}`}</h3>
           <p className="meta" style={{ marginBottom: 12 }}>
-            Zone {drill.zone_code || '—'} · Level {[drill.level_roman, drill.level_arabic, drill.sublevel].filter(Boolean).join('.') || '—'} · Sheet {drill.source_sheet || '—'}
+            {th('Khu vực')} {drill.zone_code || '—'} · {th('Cấp')} {[drill.level_roman, drill.level_arabic, drill.sublevel].filter(Boolean).join('.') || '—'} · {th('Sheet nguồn')} {drill.source_sheet || '—'}
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 16px', fontSize: 13, marginBottom: 12 }}>
             <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_progress')}</span><strong>{drill.progress_pct != null ? `${Math.round(progressPercent(drill.progress_pct))}%` : '—'}</strong>
             <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_status')}</span><strong>{drill.status || '—'}</strong>
-            <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_plan_start')}</span><span>{(drill.plan_start_date || '').slice(0, 10) || '—'}</span>
-            <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_actual_start')}</span><span>{(drill.actual_start_date || '').slice(0, 10) || '—'}</span>
-            <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_plan_finish')}</span><span>{(drill.plan_end_date || '').slice(0, 10) || '—'}</span>
-            <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_actual_finish')}</span><span>{(drill.actual_end_date || '').slice(0, 10) || '—'}</span>
+            <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_plan_start')}</span><span>{drill.plan_start_date ? formatApiDay(drill.plan_start_date) : '—'}</span>
+            <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_actual_start')}</span><span>{drill.actual_start_date ? formatApiDay(drill.actual_start_date) : '—'}</span>
+            <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_plan_finish')}</span><span>{drill.plan_end_date ? formatApiDay(drill.plan_end_date) : '—'}</span>
+            <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_actual_finish')}</span><span>{drill.actual_end_date ? formatApiDay(drill.actual_end_date) : '—'}</span>
             <span style={{ color: 'var(--c-text-2)' }}>{t('pd.lbl_plan_days')}</span><span>{drill.plan_duration_days ?? '—'}</span>
-            <span style={{ color: 'var(--c-text-2)' }}>{t('g.health')}</span><span>{healthOf(drill).replace('_', ' ')}</span>
+            <span style={{ color: 'var(--c-text-2)' }}>{t('g.health')}</span><span>{healthText(healthOf(drill))}</span>
           </div>
           <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginBottom: 12 }}>
-            Nguồn: {drillFile ? (
+            {t('pd.lbl_source')} {drillFile ? (
               <>{drillFile.relative_path || drillFile.original_filename} (<button className="btn-text" onClick={() => downloadOriginal(drill.upload_id, drillFile.original_filename)}>{t('pd.link_source')}</button>)</>
             ) : drill.upload_id && drillFileError ? (
               <span className="login-error">{t('pd.err_file_info')}{drillFileError}</span>
@@ -278,8 +297,8 @@ export default function ProgressDetail() {
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button className="btn btn-secondary" onClick={() => { setDrill(null); nav(`/hq/issues?project=${selectedProject}`); }}>{t('pd.sec_issues')}</button>
             {canCreateIssue && <button className="btn btn-secondary" onClick={() => setIssueDraft({
-              title: drill.name_vi || `Task #${drill.id} zone ${drill.zone_code || ''}`,
-              body: `Zone ${drill.zone_code || '—'} · Sheet ${drill.source_sheet || '—'} · Tiến độ ${drill.progress_pct != null ? Math.round(progressPercent(drill.progress_pct)) + '%' : '—'} · KH kết thúc ${((drill.plan_end_date || '').slice(0, 10)) || '—'}`,
+              title: (getLang() === 'en' ? drill.name_en || drill.name_vi : drill.name_vi || drill.name_en) || `${t('pd.lbl_work_item')} #${drill.id}`,
+              body: `${th('Khu vực')} ${drill.zone_code || '—'} · ${th('Sheet nguồn')} ${drill.source_sheet || '—'} · ${t('pd.lbl_progress')} ${drill.progress_pct != null ? Math.round(progressPercent(drill.progress_pct)) + '%' : '—'} · ${t('pd.lbl_plan_finish')} ${drill.plan_end_date ? formatApiDay(drill.plan_end_date) : '—'}`,
               severity: 'MEDIUM',
             })}>{t('pd.btn_create_issue')}</button>}
             <button className="btn" onClick={() => setDrill(null)}>{t('pd.btn_close')}</button>
@@ -308,7 +327,7 @@ export default function ProgressDetail() {
               <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pd.f_desc')}</div>
               <textarea value={issueDraft.body} onChange={e => setIssueDraft({ ...issueDraft, body: e.target.value })} rows={3} style={{ width: '100%', padding: 6, fontFamily: 'inherit' }} />
             </label>
-            <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pd.lbl_source')}<code>schedule:{drill?.id}</code> · Category: PROGRESS</div>
+            <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pd.lbl_source')}<code>schedule:{drill?.id}</code> · {th('Phân loại')}: PROGRESS</div>
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 16, justifyContent: 'flex-end' }}>
             <button className="btn btn-secondary" onClick={() => setIssueDraft(null)} disabled={issueBusy}>{t('pd.btn_cancel')}</button>

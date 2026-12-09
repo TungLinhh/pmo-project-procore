@@ -134,7 +134,7 @@ export function SCurveChart({ curve, unit, title }) {
       <div className="s-curve-legend">
         <span>┄ {t('cc.legend_planned_short')}</span>
         <span>━ {t('cc.legend_actual')}</span>
-        {unit === '%' ? <span>%</span> : unit === 'count' ? <span>{t('metrics.unit.items')}</span> : null}
+        {unit === '%' ? <span>%</span> : unit === 'count' ? <span>{t('metrics.unit.items')}</span> : unit === 'VND' ? <span>VND</span> : null}
       </div>
     </div>
   );

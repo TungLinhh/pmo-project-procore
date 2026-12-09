@@ -9,7 +9,7 @@ import StatusBadge from './StatusBadge.jsx';
 import EntitySafeText from './EntitySafeText.jsx';
 import { RemoteSection, MetricValue } from './MetricsPanel.jsx';
 import { SCurveChart } from '../hq/ControlCenter.jsx';
-import { formatApiDate, formatApiDay, formatApiDuration, formatApiNumber, formatApiMetric } from '../utils/datetime.js';
+import { formatApiCurrency, formatApiDate, formatApiDay, formatApiDuration, formatApiNumber, formatApiMetric } from '../utils/datetime.js';
 import DataState from './DataState.jsx';
 import { t, useLang, getLang } from '../i18n/index.js';
 
@@ -198,7 +198,17 @@ function PillarChart({ pillar, metrics, dashboard, curves }) {
     if (earnedNull && Array.isArray(actual?.labels)) {
       let li = -1;
       for (let i = 0; i < actual.labels.length; i++) if (actual.values?.[i] != null) li = i;
-      if (li >= 0) note = `${t('cc.legend_actual')}: ${formatApiNumber(actual.values[li])} ${t('cc.work_item')} · ${formatApiDay(actual.labels[li])}`;
+      if (li >= 0) {
+        // Đơn vị của đường cong do server công bố (VND / % / count…). Trước đây
+        // luôn gắn "Hạng mục" nên một số tiền 112.500.000 đọc thành hạng mục.
+        const unit = curves?.unit?.construction;
+        const raw = actual.values[li];
+        const shown = unit === 'VND' ? formatApiCurrency(raw)
+          : unit === '%' ? `${formatApiNumber(raw)}%`
+            : unit === 'count' ? `${formatApiNumber(raw)} ${t('cc.work_item')}`
+              : formatApiNumber(raw);
+        note = `${t('cc.legend_actual')}: ${shown} · ${formatApiDay(actual.labels[li])}`;
+      }
     }
     return <><SCurveChart curve={curves?.construction} unit={curves?.unit?.construction} title={t('dashboard.construction_curve')} />{note && <p className="dashboard-curve-note" title={t('cc.scurve')}>{note}</p>}</>;
   }
@@ -369,6 +379,7 @@ function DigestBody({ data }) {
 }
 
 const SEV_RANK = { HIGH: 0, MED: 1, LOW: 2 };
+const SEV_KEY = { HIGH: 'att.sev_high', MED: 'att.sev_medium', LOW: 'att.sev_low' };
 function ActionQueue({ projectId, attention, error, retry }) {
   if (error) return <div className="dashboard-section-state"><DataState kind="error" reason={error.message} requestId={error.requestId} retry={retry}/></div>;
   if (!attention) return <p role="status">{t('g.loading')}</p>;
@@ -382,11 +393,11 @@ function ActionQueue({ projectId, attention, error, retry }) {
   if (!rows.length) return <p role="status" data-testid="attention-empty">{t('dashboard.no_attention')}</p>;
   return <>
     <div className="dashboard-action-queue" data-testid="dashboard-queue">{rows.map((item) => <div key={`${item.group}-${item.id}`} className="dashboard-action-row" data-testid="attention-row" data-severity={item.priority} data-group={item.group}>
-      <span className="dashboard-action-title" title={item.label}>{item.code ? <code>{item.code}</code> : null} {item.label}</span>
+      <span className="dashboard-action-title" title={item.label}>{item.code && item.code !== item.label ? <code>{item.code}</code> : null} {item.amount != null ? formatApiCurrency(item.amount) : item.label}</span>
       <Link className="dashboard-action-type" to={`/hq/attention?project=${projectId}&group=${item.group}`}>{t(`att.group.${item.group}`)}</Link>
       <span className="dashboard-action-due">{item.due_date ? formatApiDay(item.due_date) : t('g.no_data')}</span>
       <strong className="dashboard-action-late">{formatApiDuration(item.days_late ?? 0, 'days')}</strong>
-      <span className={`badge sev-${item.priority}`}>{item.priority}</span>
+      <span className={`badge sev-${item.priority}`}>{t(SEV_KEY[item.priority] || 'att.sev_low')}</span>
       <Link className="dashboard-action-link" to={item.href}>{t('demo.open_action')} →</Link>
     </div>)}</div>
     <Link className="dashboard-all-attention" to={`/hq/attention?project=${projectId}`}>{t('dashboard.attention_all')} →</Link>

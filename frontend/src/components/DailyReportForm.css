@@ -20,6 +20,7 @@
 }
 
 .daily-report-form input,
+.daily-report-form select,
 .daily-report-form textarea {
   width: 100%;
   padding: 8px 12px;
@@ -187,6 +188,8 @@
 
 @media (max-width: 600px) {
   .daily-report-form { padding: 12px; min-width: 0; }
-  .daily-report-form input, .daily-report-form textarea, .daily-report-form button { min-height: 44px; font-size: 16px; max-width: 100%; box-sizing: border-box; }
+  .daily-report-form input, .daily-report-form select, .daily-report-form textarea, .daily-report-form button { min-height: 44px; font-size: 16px; max-width: 100%; box-sizing: border-box; }
   .daily-report-form .report-info { overflow-wrap: anywhere; }
+  /* Link hành động ("Xoá", "Tạo báo cáo mới") là nút chạm thật: nới đủ 44px. */
+  .daily-report-form .btn-link { min-width: 44px; min-height: 44px; padding: 0 8px; }
 }

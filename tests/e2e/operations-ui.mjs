@@ -10,6 +10,14 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage();
 const errors = []; page.on('pageerror', e => errors.push(e.message));
+// Request bị huỷ giữa đường không phải lỗi mạng của server, nhưng là dấu hiệu
+// UI tự huỷ việc đang tải (effect dọn dẹp rồi gọi lại) — người dùng thấy màn
+// nhấp nháy và log mạng đầy ERR_ABORTED. Chỉ theo dõi đúng endpoint một lần.
+const abortedScenarioLoads = [];
+page.on('requestfailed', request => {
+  const failure = request.failure()?.errorText || '';
+  if (request.url().includes('/schedule-scenarios') && failure.includes('ERR_ABORTED')) abortedScenarioLoads.push(request.url());
+});
 try {
   const login = await (await context.request.post(`${base}/api/auth/login`, { data: { email: 'admin@hbg.com', password: 'admin123' } })).json();
   assert.ok(login.token, 'admin login');
@@ -29,6 +37,9 @@ try {
     assert.equal(await page.locator('[role=alert]').count(), 0, `${route} loads without errors`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} fits viewport`);
   }
+  // /hq/progress tải danh sách kịch bản nén; quyền Enterprise về sau lần render
+  // đầu không được làm request đang bay bị huỷ.
+  assert.equal(abortedScenarioLoads.length, 0, `schedule-scenarios request was aborted: ${abortedScenarioLoads.join(', ')}`);
   await page.route('**/api/me/locale', route => route.fulfill({ status: 204, body: '' }));
   await page.goto(`${base}/hq/notifications?project=${project.id}`); await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'VI', exact: true }).click();
@@ -58,7 +69,7 @@ try {
   await page.unroute('**/api/ai/ask');
   await page.setViewportSize({ width: 390, height: 844 });
   // B16: `/field/daily-progress` đã nghỉ hưu (chuyển hướng sang `/field/daily-report`); đi thẳng màn v2.
-  for (const route of ['hq', 'hq/payment', 'hq/assistant', 'field/home', 'field/daily-report']) {
+  for (const route of ['hq', 'hq/progress', 'hq/construction', 'hq/attention', 'hq/payment', 'hq/assistant', 'field/home', 'field/daily-report']) {
     await page.goto(`${base}/${route}?project=${project.id}`); await page.waitForLoadState('networkidle');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} fits phone`);
   }

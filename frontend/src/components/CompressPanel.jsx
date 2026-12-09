@@ -30,7 +30,9 @@ function CompressPanelBody({ projectId, onApplied }) {
   const [newType, setNewType] = useState('FS');
   const [newLag, setNewLag] = useState(0);
   // Compression scenarios (P1: list + rollback existed server-side only).
-  const { data: scenarios, reload: refreshScenarios } = useAsyncResource(projectId?`${projectId}:${canCompress}`:null, async signal => {
+  // Chờ biết quyền rồi mới tải: key đổi khi `canCompress` về sẽ huỷ request
+  // đang bay (ERR_ABORTED) rồi gọi lại — một request thừa, log mạng đỏ.
+  const { data: scenarios, reload: refreshScenarios } = useAsyncResource(projectId && canCompress ? projectId : null, async signal => {
     const rows = await request(`/projects/${projectId}/schedule-scenarios`, { signal });
     return Array.isArray(rows) ? rows : [];
   }, []);
@@ -261,7 +263,7 @@ function CompressPanelBody({ projectId, onApplied }) {
       <summary className="section-title">
         <span><ICON.progress size={13} />{t('cmp.tab_link2')}</span>
         <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
-          {linkCount === null ? '' : `${linkCount} links`}
+          {linkCount === null ? '' : t('cmp.links_count', { n: linkCount })}
         </span>
       </summary>
       {/* Deadline propose (CEO/PM/PMO): PATCH end_date → AI auto-proposes scenario+draft. */}

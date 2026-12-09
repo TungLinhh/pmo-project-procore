@@ -152,7 +152,7 @@ export async function collectSCurves(projectId, v2 = null) {
     unit: {
       shop: 'count',
       material: useProcurement ? 'VND' : 'count',
-      construction: useProgress ? 'VND_OR_COUNT' : 'count',
+      construction: useProgress ? (basis === 'VALUE' ? 'VND' : 'count') : 'count',
       payment: 'VND',
     },
     sources: {

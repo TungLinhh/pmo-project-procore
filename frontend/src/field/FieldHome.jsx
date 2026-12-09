@@ -46,7 +46,7 @@ export default function FieldHome() {
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nav(`/field/review/${r.id}`); } }}>
                 <div>
                   <div className="label">{t('fh.daily_report')} {formatApiDay(r.report_date)}</div>
-                  <div className="meta">{r.prepared_by_name || r.prepared_by || '—'} · {r.work_items_count || 0} items · {r.manpower_count || 0} manpower</div>
+                  <div className="meta">{r.prepared_by_name || r.prepared_by || '—'} · {t('fh.meta_items', { n: r.work_items_count || 0 })} · {t('fh.meta_manpower', { n: r.manpower_total ?? r.manpower_count ?? 0 })}</div>
                 </div>
                 <span className={`badge workflow-${r.status || 'DRAFT'}`}>{r.status || 'DRAFT'}</span>
               </li>

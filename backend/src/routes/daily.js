@@ -80,6 +80,7 @@ async function touchDailyCounts(client, reportId) {
     `UPDATE daily_reports SET
        work_items_count = (SELECT count(*) FROM daily_work_items WHERE daily_report_id = $1),
        materials_count = (SELECT count(*) FROM daily_materials WHERE daily_report_id = $1),
+       manpower_count = (SELECT count(*) FROM daily_manpower WHERE daily_report_id = $1),
        updated_at = now()
      WHERE id = $1`,
     [reportId],
@@ -108,7 +109,10 @@ router.get('/projects/:id/daily-reports', async (req, res) => {
   const db = getDb();
   const { limit, offset } = readPage(req.query, { defaultLimit: null, maxLimit: 500 });
   const rows = await db.prepare(
-    'SELECT * FROM daily_reports WHERE project_id = ? ORDER BY report_date DESC, id DESC LIMIT ? OFFSET ?'
+    `SELECT dr.*,
+            (SELECT COALESCE(SUM(m.headcount), 0) FROM daily_manpower m
+              WHERE m.daily_report_id = dr.id AND COALESCE(m.kind, 'labor') = 'labor')::int AS manpower_total
+       FROM daily_reports dr WHERE dr.project_id = ? ORDER BY dr.report_date DESC, dr.id DESC LIMIT ? OFFSET ?`
   ).allAsync(req.params.id, limit, offset);
   const total = await db.prepare('SELECT count(*)::int AS n FROM daily_reports WHERE project_id = ?').getAsync(req.params.id);
   withTotal(res, total.n);
@@ -745,6 +749,7 @@ router.post('/daily-reports/:id/manpower', async (req, res) => {
         `INSERT INTO daily_manpower (daily_report_id, role_code, role_name_vi, headcount, notes, kind) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
         [req.params.id, role_code, role_name_vi, headcount || 0, notes, kind]
       );
+      await touchDailyCounts(client, report.id);
       return ins.rows[0];
     });
     res.status(201).json(r);
@@ -810,6 +815,7 @@ router.delete('/daily-reports/:id/manpower/:logId', async (req, res) => {
     }, async (client) => {
       await assertReportEditable(client, report.id);
       await client.query('DELETE FROM daily_manpower WHERE id = $1', [item.id]);
+      await touchDailyCounts(client, report.id);
       return { ok: true };
     });
     res.json({ ok: true });

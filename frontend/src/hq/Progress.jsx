@@ -135,8 +135,9 @@ export default function Progress() {
     >
       {error && <DataState kind="error" error={error} retry={refresh} />}
       {!error && !projectId && !loading && <DataState kind="empty" reason={t('cons.need_project')} />}
+      {!error && projectId && loading && <DataState kind="loading" />}
 
-      {!error && projectId && summary && (
+      {!error && projectId && !loading && summary && (
         <section className="card" data-testid="progress-summary">
           <div className="kpi-row">
             <div>
@@ -163,14 +164,16 @@ export default function Progress() {
           {summary.unavailable_reason && <p className="meta" data-testid="progress-reason">{t('cons.reason.' + summary.unavailable_reason)}</p>}
           {(summary.missing?.length > 0 || summary.overruns?.length > 0) && (
             <p className="meta" data-testid="progress-quality">
-              {summary.missing?.map((m) => `${m.code}: ${t('cons.missing_reason.' + m.reason)}`).join(' · ')}
-              {summary.overruns?.length > 0 && ` · ${summary.overruns.map((o) => `${o.code}: ${o.earned_pct}%`).join(' · ')}`}
+              {[
+                ...(summary.missing || []).map((m) => `${m.code}: ${t('cons.missing_reason.' + m.reason)}`),
+                ...(summary.overruns || []).map((o) => `${o.code}: ${o.earned_pct}%`),
+              ].join(' · ')}
             </p>
           )}
         </section>
       )}
 
-      {!error && projectId && (
+      {!error && projectId && !loading && (
         <section>
           <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ margin: 0 }}>{t('cons.boq')}</h2>
@@ -209,7 +212,7 @@ export default function Progress() {
         </section>
       )}
 
-      {!error && projectId && (
+      {!error && projectId && !loading && (
         <section>
           <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ margin: 0 }}>{t('cons.entries')}</h2>

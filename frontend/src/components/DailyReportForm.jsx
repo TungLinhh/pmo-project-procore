@@ -172,7 +172,10 @@ function DailyReportBody({ onSaved, selectedProject }) {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
-  const boqResource = useAsyncResource(currentReport?.can_edit && selectedProject ? selectedProject : null,
+  // BOQ chỉ để chọn khi sửa được, nhưng vẫn phải NẠP khi báo cáo đã khoá: nếu
+  // không, danh sách rỗng giả tạo và màn báo "Dự án chưa có BOQ" ngay trên một
+  // báo cáo đã có dòng khối lượng gắn BOQ.
+  const boqResource = useAsyncResource(selectedProject || null,
     async () => (await constructionProgress.listBoq(selectedProject)).rows || [], []);
   const boqList = boqResource.data, boqError = boqResource.error ? ERROR_MESSAGE(boqResource.error) : '';
   const activityResource = useAsyncResource(boqId && selectedProject ? `${selectedProject}:${boqId}` : null,
@@ -505,7 +508,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
           <section className="field-step" data-testid="field-step-work">
             <h4>{t('fi.step_work')}</h4>
             {boqError && <div className="empty">{t('fi.boq_error')} {boqError}</div>}
-            {boqList.length === 0 && !boqError && <div className="empty">{t('fi.no_boq')}</div>}
+            {!boqResource.loading && boqList.length === 0 && !boqError && editable && <div className="empty">{t('fi.no_boq')}</div>}
             {boqList.length > 0 && editable && (
               <div className="field-grid">
                 <label>

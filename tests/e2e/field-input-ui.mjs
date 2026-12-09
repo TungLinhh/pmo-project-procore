@@ -77,6 +77,55 @@ try {
   await addWork(60);
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="daily-work-row"]').length === 2);
 
+  // Nhân lực qua API thủ công (không qua ingestor Excel): FieldHome phải thấy
+  // tổng số người, và bộ đếm của báo cáo không được đứng ở 0.
+  await page.getByTestId('daily-mp-role').fill('Thợ chính');
+  await page.getByTestId('daily-mp-heads').fill('12');
+  await page.getByTestId('daily-mp-add').click();
+  await page.getByTestId('daily-manpower-list').waitFor();
+  const reportId = (await s.db.query(
+    'SELECT id FROM daily_reports WHERE project_id = $1 ORDER BY id DESC LIMIT 1', [project.id],
+  )).rows[0].id;
+  {
+    const stored = (await s.db.query('SELECT manpower_count FROM daily_reports WHERE id = $1', [reportId])).rows[0];
+    assert.equal(Number(stored?.manpower_count), 1, `manpower_count updated after manual entry (got ${stored?.manpower_count})`);
+  }
+
+  // Ảnh hiện trường cho báo cáo hôm nay: màn /field/issue hiện ngày chụp.
+  {
+    const photo = new FormData();
+    photo.append('photos', new Blob(['Synthetic field photo'], { type: 'image/png' }), 'hien-truong.png');
+    const uploaded = await fetch(`${base}/api/daily-reports/${reportId}/photos`, {
+      method: 'POST', headers: { Authorization: `Bearer ${session.token}` }, body: photo,
+    });
+    assert.equal(uploaded.status, 200, `seed photo: ${uploaded.status}`);
+  }
+
+  // Ergonomics ở 390px: mọi ô nhập ≥16px (Safari iOS không tự zoom) và mọi
+  // nút/link chạm được ≥44px (công nhân đeo găng, đứng ngoài nắng).
+  const mobileErgonomics = async (where) => {
+    const bad = await page.evaluate(() => {
+      const visible = (el) => {
+        const r = el.getBoundingClientRect();
+        const st = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && st.display !== 'none' && st.visibility !== 'hidden';
+      };
+      const name = (el) => (el.getAttribute('data-testid') || el.getAttribute('aria-label') || el.textContent || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 40);
+      return [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button]')]
+        .filter(visible)
+        // Toast là lớp phủ tạm thời dùng chung toàn app, không phải màn hiện trường.
+        .filter((el) => !el.closest('[class*="toast"]'))
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          const st = getComputedStyle(el);
+          return { tag: el.tagName.toLowerCase(), label: name(el), w: Math.round(r.width), h: Math.round(r.height), font: parseFloat(st.fontSize) };
+        })
+        .filter((x) => (['input', 'select', 'textarea'].includes(x.tag) ? x.font < 16 || x.h < 44 : x.h < 44 || x.w < 44));
+    });
+    assert.deepEqual(bad, [], `${where}: tap target ≥44px và ô nhập ≥16px: ${JSON.stringify(bad)}`);
+  };
+  await mobileErgonomics('field daily report 390px');
+
   // Bước 4: vật tư + an toàn.
   await page.getByTestId('daily-mat-name').fill('Xi măng PCB40');
   await page.getByTestId('daily-mat-unit').fill('bao');
@@ -115,6 +164,43 @@ try {
   await page.getByTestId('daily-create').click();
   await page.locator('.toast-error .toast-msg').filter({ hasText: 'đã tồn tại' }).waitFor();
   await page.getByTestId('daily-locked').waitFor();
+
+  // Báo cáo đã duyệt (khoá sửa) mà vẫn có dòng khối lượng gắn BOQ: màn không
+  // được nói "Dự án chưa có BOQ" — đó là lời khuyên cho báo cáo còn sửa được.
+  await page.getByTestId('daily-work-list').waitFor();
+  assert.equal(await page.getByText('Dự án chưa có BOQ').count(), 0,
+    'locked report with BOQ lines does not claim the project has no BOQ');
+
+  // FieldHome: báo cáo gần đây phải hiện 12 nhân lực (không phải 0), bằng tiếng Việt.
+  await page.goto(`${base}/field/home?project=${project.id}`);
+  await page.locator('.field-list li').first().waitFor();
+  await mobileErgonomics('field home 390px');
+  const homeMeta = await page.locator('.field-list .meta').first().textContent();
+  assert.ok(/12 nhân lực/.test(homeMeta), `FieldHome shows the 12-person manpower total (got "${homeMeta}")`);
+  assert.ok(!/\bitems?\b|\bmanpower\b/.test(homeMeta), `FieldHome meta is Vietnamese, not raw English (got "${homeMeta}")`);
+
+  // /field/issue: ngày chụp ảnh phải là ngày đọc được, không phải ISO thô.
+  await page.goto(`${base}/field/issue?project=${project.id}`);
+  await page.getByText('hien-truong.png').waitFor();
+  await mobileErgonomics('field issue 390px');
+  const issueText = await page.locator('body').innerText();
+  const rawIso = issueText.match(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/);
+  assert.equal(rawIso, null, `field issue shows a readable date, not "${rawIso?.[0]}"`);
+
+  // Tiêu đề tab là ngữ cảnh người dùng thấy ở mọi màn: đổi ngôn ngữ phải đổi theo.
+  await page.goto(`${base}/field/daily-report?project=${project.id}`);
+  await page.getByTestId('daily-form').waitFor();
+  await page.locator('.field-language-toggle').click();
+  await page.waitForTimeout(150);
+  const titleEn = await page.title();
+  assert.match(titleEn, /Project management/i, `EN tab title is translated (got "${titleEn}")`);
+  assert.ok(!/[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/i.test(titleEn),
+    `EN tab title has no Vietnamese text (got "${titleEn}")`);
+
+  // /login ở 390px: ô nhập không được <16px (iOS tự zoom) và nút ≥44px.
+  await page.goto(`${base}/login`);
+  await page.locator('.login-card').waitFor();
+  await mobileErgonomics('login 390px');
 
   // Số liệu thật trong DB: khối lượng đã VERIFIED, báo cáo APPROVED.
   const status = (await s.db.query(

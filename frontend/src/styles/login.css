@@ -185,6 +185,10 @@
   .login-side { display: none; }
   .login-form { box-sizing: border-box; width: 100%; padding: 24px 16px; }
   .login-card { box-sizing: border-box; width: min(100%, 420px); }
-  .demo-chip { min-width: 0; }
+  .demo-chip { min-width: 44px; min-height: 44px; }
   .demo-email { overflow-wrap: anywhere; }
+  /* 13px làm iOS tự zoom khi focus; 37px/39px thấp hơn ngưỡng ngón tay 44px. */
+  .login-field input { font-size: 16px; min-height: 44px; }
+  .login-submit { min-height: 44px; }
+  .login-field label { font-size: 12px; }
 }

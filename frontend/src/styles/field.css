@@ -120,10 +120,12 @@
   .field-header .brand .text { width: max-content; flex: none; min-width: max-content; }
   .field-header .brand .text h1 { white-space: nowrap; }
   .field-header .brand .text .role { display: none; }
+  /* 16px là ngưỡng Safari iOS tự zoom khi focus; 44px là ngưỡng ngón tay.
+     Trước đây ô này 11px/30px và hai nút đầu trang 34px — dưới cả hai ngưỡng. */
   .field-project-context { grid-column: 1 / -1; grid-row: 2; width: 100%; min-width: 0; max-width: none; margin: 0; }
-  .field-project-context .project-picker-input { padding: 8px 6px; font-size: 11px; }
+  .field-project-context .project-picker-input { padding: 10px 8px; font-size: 16px; min-height: 44px; }
   .field-header-actions { grid-column: 2; grid-row: 1; gap: 4px; }
-  .field-header-actions .field-back, .field-header-actions .field-language-toggle { min-width: 34px; min-height: 34px; padding: 6px; justify-content: center; }
+  .field-header-actions .field-back, .field-header-actions .field-language-toggle { min-width: 44px; min-height: 44px; padding: 6px; justify-content: center; }
   .field-action-label { display: none; }
 }
 
@@ -139,7 +141,7 @@
 }
 .field-list li:last-child { border-bottom: none; }
 .field-list .label { font-size: 13px; font-weight: 500; }
-.field-list .meta { font-size: 11px; color: var(--c-text-2); margin-top: 2px; }
+.field-list .meta { font-size: 12px; color: var(--c-text-2); margin-top: 2px; }
 
 .field-tabs {
   display: flex;
@@ -197,3 +199,9 @@
 }
 .field-stat .k { color: var(--c-text-2); }
 .field-stat .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Ô nhập 14px làm Safari iOS tự phóng to trang khi chạm vào; 16px chặn việc đó.
+   Đặt SAU các rule gốc: cùng độ ưu tiên nên rule đứng sau mới thắng. */
+@media (max-width: 480px) {
+  .field-input { font-size: 16px; }
+}

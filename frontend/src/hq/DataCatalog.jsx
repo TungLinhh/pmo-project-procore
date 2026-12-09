@@ -7,7 +7,7 @@ import { DataState } from '../components/DataState.jsx';
 import PageShell from '../components/PageShell.jsx';
 import TablePagination from '../components/TablePagination.jsx';
 import { ICON } from '../icons.jsx';
-import { formatApiCurrency, formatApiDate, formatApiDuration, formatApiNumber, isLegacyDateText } from '../utils/datetime.js';
+import { formatApiCurrency, formatApiDate, formatApiDay, formatApiDuration, formatApiNumber, isLegacyDateText } from '../utils/datetime.js';
 import { t, useLang } from '../i18n/index.js';
 import { progressPercent } from '../utils/progress.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
@@ -32,7 +32,9 @@ function displayValue(row, column) {
   const value = row[key];
   if (value == null || value === '') return t('g.no_data');
   if (isLegacyDateText(value)) return t('g.no_data');
-  if (format === 'date') return formatApiDate(value);
+  // Cột khai báo format 'date' là ngày lịch: API trả timestamp đầy đủ nên in
+  // kèm giờ (07:00 do múi giờ) là nhiễu, không phải dữ liệu người dùng cần.
+  if (format === 'date') return formatApiDay(value);
   if (format === 'number') return formatApiNumber(value);
   if (format === 'days') return formatApiDuration(value, 'days');
   if (format === 'currency') return formatApiCurrency(value);

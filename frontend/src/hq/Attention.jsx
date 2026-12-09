@@ -10,7 +10,7 @@ import DataState from '../components/PageState.jsx';
 import TablePagination from '../components/TablePagination.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
-import { formatApiDate, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
+import { formatApiCurrency, formatApiDate, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
 
 const GROUP_KEYS = ['schedule', 'shop', 'material', 'payment'];
 const PAGE_SIZE = 25;
@@ -133,10 +133,10 @@ export default function Attention() {
             </tr></thead>
             <tbody>{selected.items.map((item) => <tr key={`${selected.key}-${item.id}`} data-testid="attention-row">
               <td><code>{item.code}</code></td>
-              <td className="attention-title" title={item.label}><EntitySafeText>{item.label}</EntitySafeText></td>
+              <td className="attention-title" title={item.label}><EntitySafeText>{item.amount != null ? formatApiCurrency(item.amount) : item.label}</EntitySafeText></td>
               <td>{formatApiDate(item.due_date)}</td>
               <td className="num">{formatApiDuration(item.days_late, 'days')}</td>
-              <td title={t('history.owner_unset')}>—</td>
+              <td>{t('att.owner_unset')}</td>
               <td><StatusBadge label={t(PRIORITY_KEY[item.priority] || PRIORITY_KEY.LOW)} status={item.priority === 'HIGH' ? 'CRITICAL' : item.priority === 'MED' ? 'WARNING' : 'ON_TRACK'} /></td>
               <td><Link className="btn btn-secondary btn-sm" to={item.href}>{t('att.open_item')} →</Link></td>
             </tr>)}</tbody>

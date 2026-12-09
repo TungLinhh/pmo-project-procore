@@ -33,8 +33,8 @@ const has = (name) => args.includes(name);
 const task = opt('--task') || '';
 const buildOnly = has('--build-only');
 const ui = has('--ui');
-if (!/^T\d+$/.test(task)) {
-  console.error('with-test-db: cần --task Tnn (vd --task T03)');
+if (!/^(T|UR)\d+$/.test(task)) {
+  console.error('with-test-db: cần --task Tnn (hoặc URn cho lượt UI review)');
   process.exit(2);
 }
 const sep = args.indexOf('--');

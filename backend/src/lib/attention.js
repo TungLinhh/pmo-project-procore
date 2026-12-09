@@ -116,7 +116,9 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null) 
         };
         return key === 'payment' ? {
           ...base, amount: Number(row.amount), due: base.due_date,
-          label: `${Number(row.amount).toLocaleString('vi-VN')} VND · hạn ${base.due_date}`,
+          // Số tiền để UI tự định dạng theo ngôn ngữ; không nhét ngày ISO thô
+          // và chữ Việt vào label (trước đây EN vẫn đọc "hạn 2026-12-05").
+          label: `${Number(row.amount).toLocaleString('vi-VN')} VND`,
         } : base;
       }),
       ...(selectedGroup === key ? {

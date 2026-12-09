@@ -76,7 +76,7 @@ export function formatApiMetric(metric, locale = activeLocale()) {
     : formatApiNumber(metric.value, { maximumFractionDigits: 2 }, locale);
   if (metric.unit === 'VND') return formatApiCurrency(metric.value, 'VND', locale);
   if (metric.unit === '%') return `${value}%`;
-  if (metric.unit === 'count') return `${value} ${t('metrics.unit.items')}`;
+  if (metric.unit === 'count') return `${value} ${t(!Array.isArray(metric.value) && Number(metric.value) === 1 ? 'metrics.unit.item_one' : 'metrics.unit.items')}`;
   if (metric.unit === 'calendar-days' || metric.unit === 'days') return formatApiDuration(metric.value, 'days', locale);
   if (metric.unit === 'ratio') return `${value}×`;
   if (metric.unit === 'pp') return `${value} ${t('dashboard.unit.pp')}`;
