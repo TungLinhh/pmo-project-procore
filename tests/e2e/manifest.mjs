@@ -155,6 +155,7 @@ export const all = [
   "crypto.mjs",
   "csv-injection.mjs",
   "daily-photo-dedupe.mjs",
+  "daily-reupload-guard.mjs",
   "daily-wizard-configure.mjs",
   "dashboard-pillar-fallback.mjs",
   "dashboard-redesign.mjs",

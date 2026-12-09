@@ -38,7 +38,7 @@ export async function getManpowerLoading(projectId, weeks=8) {
   const plans=await db.prepare('SELECT * FROM manpower_plans WHERE project_id=? ORDER BY week_start,id').allAsync(projectId);
   const actuals=await db.prepare(`SELECT dm.*,dr.project_id,dr.report_date::text AS report_date,
     date_trunc('week',dr.report_date)::date::text AS week_start
-    FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id WHERE dr.project_id=? ORDER BY dr.report_date,dm.id`).allAsync(projectId);
+    FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id WHERE dr.project_id=? AND dr.status IS DISTINCT FROM 'CLOSED' ORDER BY dr.report_date,dm.id`).allAsync(projectId);
   const normalized = reconcileActuals(actuals);
   const norm = v=>v instanceof Date ? `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}` : String(v).slice(0,10);
   const report = reconciliationReport(plans,actuals);

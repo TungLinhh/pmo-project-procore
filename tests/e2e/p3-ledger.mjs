@@ -7,6 +7,8 @@ import '../tools/require-test-target.mjs';
 // Run: node tests/e2e/p3-ledger.mjs
 import { adminPsql } from '../tools/env.mjs';
 import { execSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { orderedMigrationFiles } from '../../backend/src/db/migrate.js';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
@@ -61,8 +63,24 @@ if (!failures) {
 
   // 5. Adoption KHÔNG được ghi ledger mù khi schema cũ hơn danh sách file:
   // thiếu canary của migration cuối ⇒ phải từ chối kèm hướng dẫn.
-  psqlDb(DBNAME, 'DROP INDEX IF EXISTS submittals_escalated_at_idx;');
-  psqlDb(DBNAME, 'ALTER TABLE submittals DROP COLUMN IF EXISTS escalated_at;');
+  //
+  // 5a. Canary phải luôn trỏ migration MỚI NHẤT. Thêm migration mà quên cập nhật
+  // ADOPTION_CANARY thì adoption sẽ đánh dấu file chưa chạy là "đã chạy". Đọc
+  // `describe` từ nguồn thay vì export thêm từ migrate.js: canary là chi tiết
+  // nội bộ, không nên nới API production chỉ để test đọc được.
+  const migrateSource = readFileSync(new URL('../../backend/src/db/migrate.js', import.meta.url), 'utf8');
+  const canaryDescribe = migrateSource.match(/const ADOPTION_CANARY\s*=\s*\{[\s\S]*?describe:\s*'([^']*)'/)?.[1] || '';
+  const latestMigration = orderedMigrationFiles(
+    readdirSync(new URL('../../backend/drizzle', import.meta.url)).filter((f) => f.endsWith('.sql')),
+  ).at(-1);
+  ok(canaryDescribe.includes(latestMigration),
+    `ADOPTION_CANARY trỏ migration mới nhất (describe="${canaryDescribe}", latest=${latestMigration})`);
+
+  // 5b. Tái hiện "DB cũ hơn danh sách file" đúng ca thật: DB đã chạy tới 9999bw
+  // nhưng chưa có 9999bx ⇒ index còn predicate cũ `status <> 'CLOSED'`.
+  // (Drop hẳn index cũng làm canary mất, nhưng đó là schema hỏng, không phải
+  // schema cũ; giữ predicate cũ sát thực tế hơn.)
+  psqlDb(DBNAME, "DROP INDEX IF EXISTS daily_reports_project_date_uq; CREATE UNIQUE INDEX daily_reports_project_date_uq ON daily_reports (project_id, report_date) WHERE status <> 'CLOSED';");
   psqlDb(DBNAME, 'DELETE FROM schema_migrations;');
   let refused = '';
   try { runInit(); } catch (e) { refused = `${e.stdout || ''}${e.stderr || ''}`; }

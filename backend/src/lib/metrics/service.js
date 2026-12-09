@@ -66,7 +66,7 @@ export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toIS
     const observations=visibleModules.includes('daily_report')?await read(`SELECT dw.*,dr.report_date::text AS report_date FROM daily_work_items dw JOIN daily_reports dr ON dr.id=dw.daily_report_id JOIN projects p ON p.id=dr.project_id
       WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.status IN ('SUBMITTED','REVIEW','APPROVED') ORDER BY dr.report_date,dw.id`,[projectId,tenantId,date]):[];
     const actuals=visibleModules.includes('daily_report')?await read(`SELECT dm.*,dr.project_id,dr.report_date::text AS report_date FROM daily_manpower dm JOIN daily_reports dr ON dr.id=dm.daily_report_id JOIN projects p ON p.id=dr.project_id
-      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 ORDER BY dr.report_date,dm.id`,[projectId,tenantId,date]):[];
+      WHERE p.id=$1 AND p.tenant_id=$2 AND dr.report_date<=$3 AND dr.status IS DISTINCT FROM 'CLOSED' ORDER BY dr.report_date,dm.id`,[projectId,tenantId,date]):[];
     const plans=visibleModules.includes('daily_report')?await read('SELECT * FROM manpower_plans WHERE project_id=$1 AND tenant_id=$2 ORDER BY id'):[];
     const issues=visibleModules.includes('issue')?await read('SELECT * FROM issues WHERE project_id=$1 AND tenant_id=$2 ORDER BY id'):[];
     // Submittal v2 giữ nguyên mã/trạng thái; chỉ đổi nhãn trình bày mà

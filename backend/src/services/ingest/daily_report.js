@@ -5,6 +5,7 @@ import { getDb, withClientTx } from '../../db/index.js';
 import { fieldFromDbError } from './failures.js';
 import { readSheet, readWorkbook, toDate, toInt, toFloat, toText } from '../../lib/excel.js';
 import { toProgressPct } from '../../lib/progress-presentation.js';
+import { isDailyReportEditable, dailyReportLocked } from '../../lib/daily-report-status.js';
 
 function parseSheetDate(sheetName) {
   const m = sheetName.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
@@ -124,8 +125,23 @@ export async function commit(parsed, projectId) {
       // (`routes/daily.js:77`), và nó đi ra báo cáo Excel (`routes/export.js:27`).
       // Sheet chỉ là bản nháp, nên không được ghi đè giá trị đã có. `setCols`
       // tường minh theo tiền lệ `shop_drawing.js:213`.
+      // Cùng luật khoá với route: báo cáo ngoài DRAFT/REJECTED thì không nạp lại.
+      // Kiểm **trước** upsert và trước mọi DELETE dòng con, trong cùng transaction,
+      // và khoá dòng bằng FOR UPDATE để trạng thái không đổi giữa lúc kiểm và lúc ghi.
+      // `IS DISTINCT FROM` (không phải `<>`) để dòng status NULL cũng bị khoá thay vì
+      // lọt lưới rồi bị nhân bản (D2).
+      const existing = await db.prepare(
+        `SELECT id, status FROM daily_reports
+          WHERE project_id = ? AND report_date = ? AND status IS DISTINCT FROM 'CLOSED'
+          FOR UPDATE`,
+      ).getAsync(projectId, sheet.report_date);
+      if (existing && !isDailyReportEditable(existing.status)) throw dailyReportLocked(existing.status);
+
+      // `conflictWhere` phải trùng khít predicate của unique index một phần
+      // (9999bx): status NULL-safe. `status <> 'CLOSED'` trả NULL khi status NULL
+      // nên cả ON CONFLICT lẫn index đều bỏ qua dòng đó.
       const reportUpsert = await db.upsert('daily_reports',
-        { conflictCols: ['project_id', 'report_date'], conflictWhere: "status <> 'CLOSED'", setCols: ['source_sheet_name'] },
+        { conflictCols: ['project_id', 'report_date'], conflictWhere: "status IS DISTINCT FROM 'CLOSED'", setCols: ['source_sheet_name'] },
         { project_id: projectId, report_date: sheet.report_date, prepared_by: sheet.prepared_by, source_sheet_name: sheet.sheet }
       );
       const dailyReportId = reportUpsert.lastInsertRowid;
@@ -153,8 +169,21 @@ export async function commit(parsed, projectId) {
       ].filter(([, n]) => Number(n) > 0).map(([tbl]) => tbl);
       // `daily_safety` / `daily_recommendations` cố ý KHÔNG nằm trong danh sách:
       // sheet không bao giờ cung cấp chúng nên không được phép xoá.
+      let keptLinkedWorkItems = 0;
       for (const tbl of fromSheet) {
-        await db.prepare(`DELETE FROM ${tbl} WHERE daily_report_id = ?`).runAsync(dailyReportId);
+        if (tbl !== 'daily_work_items') {
+          await db.prepare(`DELETE FROM ${tbl} WHERE daily_report_id = ?`).runAsync(dailyReportId);
+          continue;
+        }
+        // Dòng do ứng dụng nhập có `progress_entry_id`: xoá nó không xoá progress
+        // entry (FK chỉ SET NULL) mà chỉ **cắt liên kết nguồn** — tiến độ còn số
+        // nhưng không còn dòng báo cáo nào sinh ra nó. Sheet Excel không đại diện
+        // cho các dòng đó, nên giữ lại và chỉ thay các dòng chưa nối.
+        const linked = await db.prepare(
+          'SELECT count(*)::int AS n FROM daily_work_items WHERE daily_report_id = ? AND progress_entry_id IS NOT NULL',
+        ).getAsync(dailyReportId);
+        keptLinkedWorkItems = Number(linked?.n || 0);
+        await db.prepare('DELETE FROM daily_work_items WHERE daily_report_id = ? AND progress_entry_id IS NULL').runAsync(dailyReportId);
       }
 
       let ok = 0, errors = 0;
@@ -232,11 +261,15 @@ export async function commit(parsed, projectId) {
       // rollup counts (FieldHome "N items · M manpower" reads these)
       await db.prepare('UPDATE daily_reports SET work_items_count = ?, materials_count = ?, manpower_count = ?, acceptance_count = ? WHERE id = ?')
         .runAsync(nWork, nMat, nMp, nAcc, dailyReportId);
-      report.sheets.push({ sheet: sheet.sheet, status: errors ? 'PARTIAL' : 'OK', daily_report_id: dailyReportId, ok, errors, failures });
+      report.sheets.push({ sheet: sheet.sheet, status: errors ? 'PARTIAL' : 'OK', daily_report_id: dailyReportId, ok, errors, failures,
+        ...(keptLinkedWorkItems ? { kept_linked_work_items: keptLinkedWorkItems } : {}) });
       report.total.ok += ok;
       report.total.errors += errors;
       });
     } catch (e) {
+      // Khoá báo cáo là lỗi của cả lượt nạp, không phải lỗi từng dòng: phải ra
+      // tới route để trả 409 DAILY_REPORT_LOCKED thay vì bị nuốt thành FAILED/200.
+      if (e?.code === 'DAILY_REPORT_LOCKED') throw e;
       report.sheets.push({ sheet: sheet.sheet, status: 'FAILED', error: e.message });
       report.total.errors++;
     }

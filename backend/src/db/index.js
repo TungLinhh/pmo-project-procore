@@ -375,7 +375,7 @@ export async function withClientTx(fn) {
           : 'DO NOTHING';
         // `conflictWhere`: điều kiện của unique index MỘT PHẦN, phải lặp lại y hệt
         // trong ON CONFLICT thì Postgres mới chọn được index đó (ví dụ
-        // daily_reports: WHERE status <> 'CLOSED').
+        // daily_reports: WHERE status IS DISTINCT FROM 'CLOSED').
         const conflictWhere = typeof opts.conflictWhere === 'string' && opts.conflictWhere.trim()
           ? ` WHERE ${opts.conflictWhere}` : '';
         const baseSql = `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})

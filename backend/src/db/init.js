@@ -49,7 +49,7 @@ const requiredIndexes = [
   // Partial: a CLOSED report keeps its day free so the user can file a new one
   // (see 9999bv). Without the WHERE clause this repair would recreate the full
   // index and re-block the day.
-  { name: 'daily_reports_project_date_uq', table: 'daily_reports', cols: ['project_id', 'report_date'], where: "status <> 'CLOSED'" },
+  { name: 'daily_reports_project_date_uq', table: 'daily_reports', cols: ['project_id', 'report_date'], where: "status IS DISTINCT FROM 'CLOSED'" },
 ];
 for (const idx of requiredIndexes) {
   const where = idx.where ? ` WHERE ${idx.where}` : '';

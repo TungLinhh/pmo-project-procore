@@ -11,6 +11,7 @@ import { requireProjectAccess, requireResourceProject, checkProjectAccess } from
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
+import { isDailyReportEditable, dailyReportLocked } from '../lib/daily-report-status.js';
 import { saveFile, fileExists, storage } from '../lib/storage.js';
 import { errorBody } from '../lib/error-body.js';
 import { localDateStr } from '../lib/dates.js';
@@ -28,7 +29,6 @@ const upload = decodeUploadNames(multer({ storage: multer.memoryStorage(), limit
 // `progress_entries` DRAFT. Trình báo cáo = trình các dòng; duyệt báo cáo =
 // VERIFIED các dòng. Sửa sau khi duyệt bị chặn (409 DAILY_REPORT_LOCKED), sai
 // thì huỷ báo cáo (CLOSED + lý do) rồi nhập bản mới.
-const EDITABLE_REPORT_STATUSES = new Set(['DRAFT', 'REJECTED']);
 const EDITABLE_ENTRY_STATUSES = new Set(['DRAFT', 'REJECTED']);
 const isAdminOrCeo = (user) => user?.role === 'admin' || Number(user?.is_ceo) === 1;
 const asQty = (value) => {
@@ -39,9 +39,6 @@ const dateKey = (value) => value instanceof Date
   ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
   : String(value).slice(0, 10);
 const badField = (res, message, code = 'INVALID_DAILY_INPUT') => res.status(422).json({ error: message, code });
-const lockedError = () => Object.assign(new Error('Báo cáo đã được duyệt hoặc đã huỷ; không sửa được'), {
-  status: 409, code: 'DAILY_REPORT_LOCKED',
-});
 
 async function loadDailyReport(id) {
   return getDb().prepare(
@@ -57,7 +54,7 @@ async function editableReport(req, res) {
     res.status(404).json({ error: 'Daily report not found', code: 'DAILY_REPORT_NOT_FOUND' });
     return null;
   }
-  if (!EDITABLE_REPORT_STATUSES.has(report.status)) {
+  if (!isDailyReportEditable(report.status)) {
     res.status(409).json({
       error: `Báo cáo đang ở trạng thái ${report.status}; không sửa được. Huỷ báo cáo rồi nhập bản mới.`,
       code: 'DAILY_REPORT_LOCKED',
@@ -72,7 +69,7 @@ async function editableReport(req, res) {
 async function assertReportEditable(client, reportId) {
   const r = await client.query('SELECT status FROM daily_reports WHERE id = $1 FOR UPDATE', [reportId]);
   if (!r.rows[0]) throw Object.assign(new Error('Daily report not found'), { status: 404, code: 'DAILY_REPORT_NOT_FOUND' });
-  if (!EDITABLE_REPORT_STATUSES.has(r.rows[0].status)) throw lockedError();
+  if (!isDailyReportEditable(r.rows[0].status)) throw dailyReportLocked(r.rows[0].status);
 }
 
 async function touchDailyCounts(client, reportId) {
@@ -111,7 +108,8 @@ router.get('/projects/:id/daily-reports', async (req, res) => {
   const rows = await db.prepare(
     `SELECT dr.*,
             (SELECT COALESCE(SUM(m.headcount), 0) FROM daily_manpower m
-              WHERE m.daily_report_id = dr.id AND COALESCE(m.kind, 'labor') = 'labor')::int AS manpower_total
+              WHERE m.daily_report_id = dr.id AND dr.status IS DISTINCT FROM 'CLOSED'
+                AND COALESCE(m.kind, 'labor') = 'labor')::int AS manpower_total
        FROM daily_reports dr WHERE dr.project_id = ? ORDER BY dr.report_date DESC, dr.id DESC LIMIT ? OFFSET ?`
   ).allAsync(req.params.id, limit, offset);
   const total = await db.prepare('SELECT count(*)::int AS n FROM daily_reports WHERE project_id = ?').getAsync(req.params.id);
@@ -143,8 +141,8 @@ router.get('/daily-reports/:id/full', async (req, res) => {
   ]);
   res.json({
     ...dr, items, materials, manpower, photos, recommendations, safety, infos,
-    can_edit: EDITABLE_REPORT_STATUSES.has(dr.status),
-    can_submit: EDITABLE_REPORT_STATUSES.has(dr.status),
+    can_edit: isDailyReportEditable(dr.status),
+    can_submit: isDailyReportEditable(dr.status),
     can_approve: dr.status === 'SUBMITTED',
     can_void: ['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED'].includes(dr.status),
   });
@@ -163,7 +161,7 @@ router.post('/projects/:id/daily-reports', async (req, res) => {
     // người dùng nghĩa là họ không bao giờ nhập lại được sau khi huỷ. Ngày chỉ
     // còn một báo cáo "sống" nhờ unique index một phần (9999bv).
     const existing = await db.prepare(
-      "SELECT * FROM daily_reports WHERE project_id = ? AND report_date = ? AND status <> 'CLOSED' ORDER BY id DESC LIMIT 1",
+      "SELECT * FROM daily_reports WHERE project_id = ? AND report_date = ? AND status IS DISTINCT FROM 'CLOSED' ORDER BY id DESC LIMIT 1",
     ).getAsync(req.params.id, date);
     if (existing) return res.json(existing);
     const r = await withAudit(req, {
@@ -182,7 +180,7 @@ router.post('/projects/:id/daily-reports', async (req, res) => {
   } catch (e) {
     if (e.code === '23505') {
       const existing = await db.prepare(
-        "SELECT * FROM daily_reports WHERE project_id = ? AND report_date = ? AND status <> 'CLOSED' ORDER BY id DESC LIMIT 1",
+        "SELECT * FROM daily_reports WHERE project_id = ? AND report_date = ? AND status IS DISTINCT FROM 'CLOSED' ORDER BY id DESC LIMIT 1",
       ).getAsync(req.params.id, date);
       if (existing) return res.json(existing);
     }
@@ -980,6 +978,7 @@ router.get('/manpower/rollup', async (req, res) => {
     JOIN daily_reports dr ON dr.id = dm.daily_report_id
     JOIN projects p ON p.id = dr.project_id
     WHERE dr.report_date BETWEEN $2 AND $3
+      AND dr.status IS DISTINCT FROM 'CLOSED'
       AND ($4::int IS NULL OR dr.project_id = $4)
     GROUP BY 1, dr.project_id, p.code, dm.role_code, dm.role_name_vi, COALESCE(dm.kind, 'labor')
     ORDER BY 1 DESC, total_workers DESC

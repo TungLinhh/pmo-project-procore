@@ -100,6 +100,7 @@ export async function collectGateMetrics(projectId, v2 = null) {
       `SELECT COALESCE(SUM(dm.headcount), 0) AS c FROM daily_manpower dm
        JOIN daily_reports dr ON dr.id = dm.daily_report_id
        WHERE dr.project_id = ? AND dr.report_date >= CURRENT_DATE - INTERVAL '7 days'
+         AND dr.status IS DISTINCT FROM 'CLOSED'
          AND COALESCE(dm.kind, 'labor') = 'labor'`
     ).getAsync(projectId).then((r) => Number(r?.c || 0)),
     db.prepare(
