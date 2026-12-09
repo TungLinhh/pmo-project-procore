@@ -1846,6 +1846,7 @@ export default {
   // Trích tự động từ frontend/src/hq/ProjectOverview.jsx
   'ov.unassigned': '— chưa gán —',
   'ov.btn_open_detail': 'Mở chi tiết tiến độ',
+  'ov.no_zones': 'Chưa có khu vực nào có khối lượng thi công.',
   'ov.toast_downloaded': 'Đã tải về ',
   'ov.toast_dept_set': 'Đã gán bộ phận',
   'ov.err_load': 'Lỗi: ',
@@ -1857,7 +1858,9 @@ export default {
   // Trích tự động từ frontend/src/hq/OTDPage.jsx
   'otd.subtitle': 'Tỷ lệ công việc hoàn thành đúng hạn theo kế hoạch',
   'otd.lbl_project': 'Dự án',
-  'otd.lbl_grace': 'Grace days (cho phép trễ tối đa)',
+  'otd.lbl_grace': 'Cho phép trễ tối đa (ngày)',
+  'otd.on_time': 'đúng hạn',
+  'otd.late': 'trễ hạn',
   'otd.busy_loading': 'Đang tải...',
   'otd.sec_trend': 'Xu hướng 6 tháng gần đây',
   'otd.pick_project_ph': 'Chọn dự án...',

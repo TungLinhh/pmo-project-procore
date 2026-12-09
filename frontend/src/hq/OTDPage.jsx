@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { projects, otd, defaultProjectId } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { t, th, useLang, getLang } from '../i18n/index.js';
+import { formatApiDay } from '../utils/datetime.js';
 
 export default function OTDPage() {
   useLang(); // re-render table headers on VI/EN toggle
@@ -61,7 +62,7 @@ export default function OTDPage() {
           {/* T36: cửa sổ 6 tháng hoàn tất hiện rõ; pct null (thiếu dữ liệu) hiện
               lý do, không 0% giả. */}
           <p className="muted" data-testid="otd-window">
-            {t('g.from')} {data.window_start || data.from} → {data.window_end_exclusive ? `${data.window_end_exclusive} (${t('otd.completed_months')})` : data.to}
+            {t('g.from')} {formatApiDay(data.window_start || data.from)} → {data.window_end_exclusive ? `${formatApiDay(data.window_end_exclusive)} (${t('otd.completed_months')})` : formatApiDay(data.to)}
           </p>
           {data.otd_pct == null ? (
             <p role="status" data-testid="otd-no-data">{getLang() === 'vi' ? data.reason_vi : data.reason_en}</p>
@@ -71,9 +72,9 @@ export default function OTDPage() {
               {data.otd_pct}%
             </div>
             <div className="otd-detail">
-              <div><strong>{data.on_time}</strong> / {data.total} đúng hạn</div>
-              <div className="muted">{t('g.from')} {data.from} → {data.to}</div>
-              {data.late > 0 && <div style={{ color: '#ef4444' }}>{data.late} trễ hạn</div>}
+              <div><strong>{data.on_time}</strong> / {data.total} {t('otd.on_time')}</div>
+              <div className="muted">{t('g.from')} {formatApiDay(data.from)} → {formatApiDay(data.to)}</div>
+              {data.late > 0 && <div style={{ color: '#ef4444' }}>{data.late} {t('otd.late')}</div>}
               {data.pending_overdue > 0 && <div className="muted" data-testid="otd-pending">{data.pending_overdue} · {getLang() === 'vi' ? data.reason_vi : data.reason_en}</div>}
               {data.unknown_plan > 0 && <div className="muted" data-testid="otd-unknown">? {data.unknown_plan}</div>}
             </div>

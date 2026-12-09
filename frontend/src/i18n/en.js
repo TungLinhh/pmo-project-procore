@@ -1845,6 +1845,7 @@ export default {
   // Trích tự động từ frontend/src/hq/ProjectOverview.jsx
   'ov.unassigned': '— unassigned —',
   'ov.btn_open_detail': 'Open progress detail',
+  'ov.no_zones': 'No zone has construction quantities yet.',
   'ov.toast_downloaded': 'Downloaded ',
   'ov.toast_dept_set': 'Department assigned',
   'ov.err_load': 'Failed: ',
@@ -1856,7 +1857,9 @@ export default {
   // Trích tự động từ frontend/src/hq/OTDPage.jsx
   'otd.subtitle': 'Share of work completed on time against the plan',
   'otd.lbl_project': 'Project',
-  'otd.lbl_grace': 'Grace days (maximum lateness allowed)',
+  'otd.lbl_grace': 'Maximum lateness allowed (days)',
+  'otd.on_time': 'on time',
+  'otd.late': 'late',
   'otd.busy_loading': 'Loading...',
   'otd.sec_trend': 'Trend over the last 6 months',
   'otd.pick_project_ph': 'Choose a project...',

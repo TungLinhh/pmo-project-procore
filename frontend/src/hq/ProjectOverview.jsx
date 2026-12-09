@@ -215,6 +215,9 @@ export default function ProjectOverview() {
                 </tr>
               </thead>
               <tbody>
+                {Object.keys(byZone).length === 0 && (
+                  <tr><td colSpan={7} className="muted" data-testid="zones-empty">{t('ov.no_zones')}</td></tr>
+                )}
                 {Object.entries(byZone).map(([zone, info]) => {
                   const pct = info.total > 0 ? Math.round(info.done / info.total * 100) : 0;
                   const health = info.overdue > 0 ? 'CRITICAL' : (pct >= 90 ? 'ON_TRACK' : pct >= 70 ? 'WATCH' : pct >= 50 ? 'BEHIND' : 'CRITICAL');
