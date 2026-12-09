@@ -1451,7 +1451,7 @@ export default {
   'dr.btn_create_new': 'Tạo mới',
   'dr.btn_add_people': '+ Thêm nhân sự',
   'dr.weather_ph': 'Nắng, mưa nhẹ, ...',
-  'dr.role_code_ph': 'Mã vai trò (VD: tho, mason, electrician)',
+  'dr.role_code_ph': 'Mã vai trò (VD: thợ chính, thợ phụ, máy đào)',
   'dr.role_name_ph': 'Tên vai trò tiếng Việt (VD: Thợ hồ)',
   'dr.ask_headcount': 'Số người?',
   'dr.pick_project_ph': 'Chọn dự án...',
@@ -1506,6 +1506,7 @@ export default {
   'fi.info_desc': 'Nội dung',
   'fi.add_info': 'Thêm thông tin',
   'fi.info_saved': 'Đã thêm thông tin',
+  'fi.none': 'Không ghi nhận',
   'fi.recommendation': 'Kiến nghị',
   'fi.recommendation_text': 'Nội dung kiến nghị',
   'fi.add_recommendation': 'Thêm kiến nghị',
@@ -1844,7 +1845,7 @@ export default {
   'lg.multi_tenant_sso': 'Email này thuộc nhiều đơn vị. Chọn tenant để tiếp tục SSO.',
   // Trích tự động từ frontend/src/hq/ProjectOverview.jsx
   'ov.unassigned': '— chưa gán —',
-  'ov.btn_open_detail': 'Mở Progress Detail',
+  'ov.btn_open_detail': 'Mở chi tiết tiến độ',
   'ov.toast_downloaded': 'Đã tải về ',
   'ov.toast_dept_set': 'Đã gán bộ phận',
   'ov.err_load': 'Lỗi: ',
@@ -2213,6 +2214,12 @@ export default {
   'app.lbl_project': 'Dự án',
   'app.title': 'PMO — Quản lý dự án',
   'app.loading_3d': 'Đang tải viewer 3D...',
+  'app.not_found_title': 'Không tìm thấy trang',
+  'app.not_found_hint':
+    'Đường dẫn này không tồn tại hoặc đã được chuyển sang màn khác. Kiểm tra lại địa chỉ, hoặc quay về bảng điều khiển.',
+  'app.not_found_home': 'Về bảng điều khiển',
+  'app.not_found_home_field': 'Về trang hiện trường',
+  'app.not_found_login': 'Về trang đăng nhập',
   'guide.sec_info': 'Thông tin',
   'guide.sec_howto': 'Viết thế nào',
   // Trích tự động từ frontend/src/components/CompressPanel.jsx

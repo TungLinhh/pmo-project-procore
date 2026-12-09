@@ -63,7 +63,9 @@ const definitions = [
     severity: 'HIGH',
     href: (pid) => `/hq/construction?project=${pid}`,
     itemHref: (pid, row) => `/hq/construction?project=${pid}&boq=${row.id}`,
-    query: `SELECT b.id, b.code, COALESCE(b.description_vi, b.code) AS label,
+    // `label` KHÔNG lặp lại `code`: màn hình đã in mã riêng, nên bản cũ cho ra
+    // "UX-PO-02 UX-PO-02" khi dòng không có mô tả. Không có mô tả ⇒ để rỗng.
+    query: `SELECT b.id, b.code, COALESCE(b.description_vi, '') AS label,
                    NULL::text AS due_date, count(*) OVER ()::int AS __total
               FROM boq_items b
              WHERE b.tenant_id = ? AND b.project_id = ?
@@ -77,7 +79,7 @@ const definitions = [
     severity: 'HIGH',
     href: (pid) => `/hq/construction?project=${pid}`,
     itemHref: (pid, row) => `/hq/construction?project=${pid}&boq=${row.id}`,
-    query: `SELECT b.id, b.code, COALESCE(b.description_vi, b.code) AS label,
+    query: `SELECT b.id, b.code, COALESCE(b.description_vi, '') AS label,
                    NULL::text AS due_date, count(*) OVER ()::int AS __total
               FROM boq_items b
              WHERE b.tenant_id = ? AND b.project_id = ?
@@ -92,7 +94,7 @@ const definitions = [
     href: (pid) => `/hq/construction?project=${pid}`,
     itemHref: (pid, row) => `/hq/construction?project=${pid}&entry=${row.id}`,
     query: `SELECT p.id, 'PE-' || p.id AS code,
-                   COALESCE(b.code, '') || ' · ' || COALESCE(b.description_vi, b.code, '') AS label,
+                   COALESCE(b.description_vi, '') AS label,
                    to_char(p.entry_date, 'YYYY-MM-DD') AS due_date, p.status,
                    count(*) OVER ()::int AS __total
               FROM progress_entries p
@@ -144,7 +146,7 @@ const definitions = [
                 FROM lines WHERE received < qty
                GROUP BY id, code, expected_date
             )
-            SELECT id, code, code AS label,
+            SELECT id, code, '' AS label,
                    to_char(expected_date, 'YYYY-MM-DD') AS due_date,
                    late_lines, count(*) OVER ()::int AS __total
               FROM late

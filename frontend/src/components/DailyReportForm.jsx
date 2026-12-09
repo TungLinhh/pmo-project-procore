@@ -477,7 +477,9 @@ function DailyReportBody({ onSaved, selectedProject }) {
           {/* 2. Nhân lực & thiết bị */}
           <section className="field-step" data-testid="field-step-manpower">
             <h4>{t('fi.step_manpower')}</h4>
-            <div className="field-inline">
+            {/* Báo cáo đã duyệt/huỷ: không hiện ô nhập đã khoá. Ô disabled trông
+                y như ô sửa được nên người dùng gõ vào rồi tưởng app hỏng. */}
+            {editable && <div className="field-inline">
               <input data-testid="daily-mp-role" aria-label={t('dr.role_code_ph')} value={mpRole}
                 onChange={(e) => setMpRole(e.target.value)} placeholder={t('dr.role_code_ph')} disabled={!editable} />
               <input data-testid="daily-mp-heads" aria-label={t('dr.ask_headcount')} value={mpHeads}
@@ -488,9 +490,9 @@ function DailyReportBody({ onSaved, selectedProject }) {
                 <option value="labor">{t('mp.lbl_workforce')}</option>
                 <option value="equipment">{t('mp.lbl_equipment')}</option>
               </select>
-              <button data-testid="daily-mp-add" type="button" onClick={addManpower} disabled={mpBusy || !editable}
+              <button data-testid="daily-mp-add" type="button" onClick={addManpower} disabled={mpBusy}
                 className="btn-secondary">{t('dr.btn_add_people')}</button>
-            </div>
+            </div>}
             {manpower.length > 0 && (
               <ul className="line-list" data-testid="daily-manpower-list">
                 {manpower.map((row) => (
@@ -576,7 +578,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                 <button data-testid="daily-mat-add" type="button" className="btn-secondary" onClick={addMaterial} disabled={matBusy}>{t('fi.add_material')}</button>
               </div>
             )}
-            {materials.length > 0 && (
+            {materials.length > 0 ? (
               <ul className="line-list" data-testid="daily-material-list">
                 {materials.map((row) => (
                   <li key={row.id} className="line-row">
@@ -586,7 +588,9 @@ function DailyReportBody({ onSaved, selectedProject }) {
                   </li>
                 ))}
               </ul>
-            )}
+            ) : (!editable && (
+              <div className="empty" data-testid="daily-material-empty">{t('fi.none')}</div>
+            ))}
 
             <h5>{t('fi.safety')}</h5>
             {editable && (
@@ -596,7 +600,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                 <button data-testid="daily-safety-add" type="button" className="btn-secondary" onClick={addSafety} disabled={safetyBusy}>{t('fi.add_safety')}</button>
               </div>
             )}
-            {safety.length > 0 && (
+            {safety.length > 0 ? (
               <ul className="line-list" data-testid="daily-safety-list">
                 {safety.map((row) => (
                   <li key={row.id} className="line-row">
@@ -606,7 +610,9 @@ function DailyReportBody({ onSaved, selectedProject }) {
                   </li>
                 ))}
               </ul>
-            )}
+            ) : (!editable && (
+              <div className="empty" data-testid="daily-safety-empty">{t('fi.none')}</div>
+            ))}
 
             <h5>{t('fi.info')}</h5>
             {editable && (
@@ -616,7 +622,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                 <button data-testid="daily-info-add" type="button" className="btn-secondary" onClick={addInfo} disabled={infoBusy}>{t('fi.add_info')}</button>
               </div>
             )}
-            {infos.length > 0 && (
+            {infos.length > 0 ? (
               <ul className="line-list" data-testid="daily-info-list">
                 {infos.map((row) => (
                   <li key={row.id} className="line-row">
@@ -626,7 +632,9 @@ function DailyReportBody({ onSaved, selectedProject }) {
                   </li>
                 ))}
               </ul>
-            )}
+            ) : (!editable && (
+              <div className="empty" data-testid="daily-info-empty">{t('fi.none')}</div>
+            ))}
 
             <h5>{t('fi.recommendation')}</h5>
             {editable && (
@@ -635,7 +643,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                 <button data-testid="daily-rec-add" type="button" className="btn-secondary" onClick={addRecommendation} disabled={recBusy}>{t('fi.add_recommendation')}</button>
               </div>
             )}
-            {recommendations.length > 0 && (
+            {recommendations.length > 0 ? (
               <ul className="line-list" data-testid="daily-rec-list">
                 {recommendations.map((row) => (
                   <li key={row.id} className="line-row">
@@ -644,7 +652,9 @@ function DailyReportBody({ onSaved, selectedProject }) {
                   </li>
                 ))}
               </ul>
-            )}
+            ) : (!editable && (
+              <div className="empty" data-testid="daily-rec-empty">{t('fi.none')}</div>
+            ))}
           </section>
 
           {/* Ảnh */}

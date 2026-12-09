@@ -29,6 +29,18 @@
   font-size: 14px;
 }
 
+/* Trường bị khoá vì báo cáo đã duyệt phải TRÔNG như bị khoá. Trước đây nền
+   giống hệt ô sửa được ⇒ người dùng gõ vào, không thấy gì xảy ra, tưởng app
+   hỏng. */
+.daily-report-form input:disabled,
+.daily-report-form select:disabled,
+.daily-report-form textarea:disabled {
+  background: var(--c-surface-2);
+  color: var(--c-text-3);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
 .daily-report-form .btn-primary {
   background: var(--c-accent);
   color: var(--c-text-i);

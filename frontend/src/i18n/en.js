@@ -1505,6 +1505,7 @@ export default {
   'fi.info_desc': 'Content',
   'fi.add_info': 'Add information',
   'fi.info_saved': 'Information added',
+  'fi.none': 'None recorded',
   'fi.recommendation': 'Recommendation',
   'fi.recommendation_text': 'Recommendation content',
   'fi.add_recommendation': 'Add recommendation',
@@ -1843,7 +1844,7 @@ export default {
   'lg.multi_tenant_sso': 'This email belongs to several organisations. Choose a tenant to continue with SSO.',
   // Trích tự động từ frontend/src/hq/ProjectOverview.jsx
   'ov.unassigned': '— unassigned —',
-  'ov.btn_open_detail': 'Open Progress Detail',
+  'ov.btn_open_detail': 'Open progress detail',
   'ov.toast_downloaded': 'Downloaded ',
   'ov.toast_dept_set': 'Department assigned',
   'ov.err_load': 'Failed: ',
@@ -2212,6 +2213,12 @@ export default {
   'app.lbl_project': 'Project',
   'app.title': 'PMO — Project management',
   'app.loading_3d': 'Loading the 3D viewer...',
+  'app.not_found_title': 'Page not found',
+  'app.not_found_hint':
+    'This address does not exist, or the screen has moved. Check the URL, or go back to the dashboard.',
+  'app.not_found_home': 'Back to dashboard',
+  'app.not_found_home_field': 'Back to field home',
+  'app.not_found_login': 'Back to sign in',
   'guide.sec_info': 'Information',
   'guide.sec_howto': 'How to write',
   // Trích tự động từ frontend/src/components/CompressPanel.jsx

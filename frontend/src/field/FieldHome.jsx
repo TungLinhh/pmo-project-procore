@@ -8,6 +8,16 @@ import { ICON } from '../icons.jsx';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDay } from '../utils/datetime.js';
 
+// Nhãn trạng thái phải đi qua i18n: trước đây in thẳng `r.status`, nên chế độ
+// VI hiện "APPROVED". Dùng chung bảng `data.status.*` (cùng nguồn với bảng dữ
+// liệu và tổng quan) để một trạng thái chỉ có một cách gọi.
+function statusLabel(status) {
+  const code = String(status || 'DRAFT').toUpperCase();
+  const key = `data.status.${code}`;
+  const label = t(key);
+  return label === key ? code : label;
+}
+
 export default function FieldHome() {
   useLang(); // trang chủ field — đổi [VI|EN] phải thấy ngay
   const [selectedProject] = useProjectSelection();
@@ -48,7 +58,7 @@ export default function FieldHome() {
                   <div className="label">{t('fh.daily_report')} {formatApiDay(r.report_date)}</div>
                   <div className="meta">{r.prepared_by_name || r.prepared_by || '—'} · {t('fh.meta_items', { n: r.work_items_count || 0 })} · {t('fh.meta_manpower', { n: r.manpower_total ?? r.manpower_count ?? 0 })}</div>
                 </div>
-                <span className={`badge workflow-${r.status || 'DRAFT'}`}>{r.status || 'DRAFT'}</span>
+                <span className={`badge workflow-${r.status || 'DRAFT'}`}>{statusLabel(r.status)}</span>
               </li>
             ))}
           </ul>

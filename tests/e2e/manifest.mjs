@@ -410,6 +410,7 @@ export const all = [
   "remediation-route-actions.mjs",
   "retention.mjs",
   "role-state-continuation.mjs",
+  "route-fallback-ui.mjs",
   "s-curves.mjs",
   "schedule-calendar-budget.mjs",
   "schedule-compress.mjs",

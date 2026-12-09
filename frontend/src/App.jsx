@@ -41,6 +41,7 @@ import Approval from './governance/Approval.jsx';
 import { t } from './i18n/index.js';
 import { getToken } from './api/index.js';
 import UploadWizard from './components/UploadWizard.jsx';
+import NotFound from './components/NotFound.jsx';
 import { SETTINGS_LEGACY_PATHS } from './governance/settings-pages.js';
 
 function LegacySettings({section}) {const location=useLocation();const path=SETTINGS_LEGACY_PATHS[section]||'ai-models';return <Navigate replace to={`/hq/settings/${path}${location.search}`}/>;}
@@ -132,6 +133,10 @@ export default function App() {
           <Route path="ai-config" element={<LegacySettings section="ai-config" />} />
           <Route path="audit" element={<LegacySettings section="audit" />} />
           <Route path="otd" element={<OTDPage />} />
+          {/* URL lạ trong khu HQ phải nói "không tìm thấy", không đẩy người
+              đang đăng nhập về màn đăng nhập (bookmark cũ → tưởng bị đăng
+              xuất). Trang 404 render bên trong shell nên vẫn còn menu. */}
+          <Route path="*" element={<NotFound home="/hq" />} />
         </Route>
 
         {/* Field shell */}
@@ -146,10 +151,21 @@ export default function App() {
           <Route path="issue" element={<FieldIssue />} />
           <Route path="review/:id" element={<FieldReview />} />
           <Route path="sync" element={<FieldSync />} />
+          <Route path="*" element={<NotFound home="/field" homeLabel={t('app.not_found_home_field')} />} />
         </Route>
 
-        <Route path="/" element={<Navigate to="/login" replace />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        {/* `/` và URL lạ ở cấp gốc: người đã có phiên vào thẳng bảng điều
+            khiển thay vì bị ném về form đăng nhập. */}
+        <Route path="/" element={<Navigate to={getToken() ? '/hq' : '/login'} replace />} />
+        <Route
+          path="*"
+          element={
+            <NotFound
+              home={getToken() ? '/hq' : '/login'}
+              homeLabel={getToken() ? undefined : t('app.not_found_login')}
+            />
+          }
+        />
       </Routes>
     </BrowserRouter>
     <ToastContainer />

@@ -171,6 +171,20 @@ try {
   assert.equal(await page.getByText('Dự án chưa có BOQ').count(), 0,
     'locked report with BOQ lines does not claim the project has no BOQ');
 
+  // Báo cáo đã khoá: mục không có dòng nào thì phải nói "Không ghi nhận". Bốn
+  // tiêu đề trơ trọi (Vật tư/An toàn/Thông tin/Kiến nghị) trông như màn hỏng.
+  for (const [listId, emptyId] of [
+    ['daily-material-list', 'daily-material-empty'],
+    ['daily-safety-list', 'daily-safety-empty'],
+    ['daily-info-list', 'daily-info-empty'],
+    ['daily-rec-list', 'daily-rec-empty'],
+  ]) {
+    const hasList = await page.getByTestId(listId).count();
+    const hasEmpty = await page.getByTestId(emptyId).count();
+    assert.equal(hasList + hasEmpty, 1,
+      `locked report: ${listId} hoặc ${emptyId} phải có đúng một (list=${hasList}, empty=${hasEmpty})`);
+  }
+
   // FieldHome: báo cáo gần đây phải hiện 12 nhân lực (không phải 0), bằng tiếng Việt.
   await page.goto(`${base}/field/home?project=${project.id}`);
   await page.locator('.field-list li').first().waitFor();
@@ -178,6 +192,9 @@ try {
   const homeMeta = await page.locator('.field-list .meta').first().textContent();
   assert.ok(/12 nhân lực/.test(homeMeta), `FieldHome shows the 12-person manpower total (got "${homeMeta}")`);
   assert.ok(!/\bitems?\b|\bmanpower\b/.test(homeMeta), `FieldHome meta is Vietnamese, not raw English (got "${homeMeta}")`);
+  // Nhãn trạng thái phải dịch: trước đây in thẳng mã nên chế độ VI hiện "APPROVED".
+  const homeBadge = (await page.locator('.field-list li .badge').first().textContent())?.trim();
+  assert.doesNotMatch(homeBadge, /^[A-Z_]+$/, `FieldHome status badge is translated, not a raw code (got "${homeBadge}")`);
 
   // /field/issue: ngày chụp ảnh phải là ngày đọc được, không phải ISO thô.
   await page.goto(`${base}/field/issue?project=${project.id}`);

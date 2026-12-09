@@ -35,6 +35,10 @@ const OUT = resolve(opt('--out') || 'artifacts/ui-review');
 const LANGS = String(opt('--langs') || 'vi,en').split(',').map((s) => s.trim()).filter(Boolean);
 const VIEWS = String(opt('--views') || 'desktop,mobile').split(',').map((s) => s.trim()).filter(Boolean);
 const SCREEN_FILTER = new Set(String(opt('--screens') || '').split(',').map((s) => s.trim()).filter(Boolean));
+// `pinned` = sidebar mở rộng đẩy layout (mặc định khi chụp: nhãn menu hiện đủ,
+// nội dung không bị lớp phủ che). `rail` = trạng thái thu gọn mặc định của
+// người dùng. `hover` giữ nguyên hành vi cũ (bung phủ 240px) để soi chính nó.
+const SIDEBAR = String(opt('--sidebar') || 'pinned');
 const SEED_ONLY = has('--seed-only');
 const NO_SEED = has('--no-seed');
 const BASE = String(process.env.BASE_URL || opt('--base') || '').replace(/\/+$/, '');
@@ -64,6 +68,10 @@ for (const view of VIEWS) {
     console.error(`ui-review: --views chỉ nhận desktop,mobile (got ${view})`);
     process.exit(2);
   }
+}
+if (!['rail', 'pinned', 'hover'].includes(SIDEBAR)) {
+  console.error(`ui-review: --sidebar chỉ nhận rail,pinned,hover (got ${SIDEBAR})`);
+  process.exit(2);
 }
 
 // ── HTTP helpers ────────────────────────────────────────────────────────────
@@ -566,17 +574,19 @@ async function seedAll(session) {
 }
 
 // ── Khai báo màn ────────────────────────────────────────────────────────────
-// Đường dẫn lấy từ frontend/src/App.jsx. Màn không tồn tại (/hq/control) vẫn
-// được giữ trong danh sách: redirect là phát hiện, không phải lý do bỏ.
+// Danh sách phải phủ **mọi route** khai trong `frontend/src/App.jsx` (bên dưới
+// hai shell). Màn tự chuyển hướng có chủ đích thì khai `expectPath` để công cụ
+// không báo nhầm; màn không tồn tại thì khai `expectNotFound`.
 const SCREENS = [
   { screen: 'hq-dashboard', path: '/hq' },
-  { screen: 'hq-projects', path: '/hq/projects' },
-  { screen: 'hq-control', path: '/hq/control' },
+  { screen: 'hq-projects', path: '/hq/projects', expectPath: '/hq/data/tables/projects' },
   { screen: 'hq-progress', path: '/hq/progress' },
+  { screen: 'hq-project-overview', path: '/hq/projects/{project}' },
   { screen: 'hq-construction', path: '/hq/construction' },
   { screen: 'hq-submittals', path: '/hq/submittals' },
   { screen: 'hq-procurement', path: '/hq/procurement' },
   { screen: 'hq-quality', path: '/hq/quality' },
+  { screen: 'hq-qa', path: '/hq/qa' },
   { screen: 'hq-payment', path: '/hq/payment' },
   { screen: 'hq-issues', path: '/hq/issues' },
   { screen: 'hq-attention', path: '/hq/attention' },
@@ -584,8 +594,17 @@ const SCREENS = [
   { screen: 'hq-uploads', path: '/hq/uploads' },
   { screen: 'hq-assistant', path: '/hq/assistant' },
   { screen: 'hq-approval', path: '/hq/approval' },
-  { screen: 'hq-settings', path: '/hq/settings' },
+  { screen: 'hq-settings', path: '/hq/settings', expectPath: '/hq/settings/ai-models' },
   { screen: 'hq-data', path: '/hq/data' },
+  { screen: 'hq-data-readiness', path: '/hq/data-readiness' },
+  { screen: 'hq-suspensions', path: '/hq/suspensions' },
+  { screen: 'hq-plan-change', path: '/hq/plan-change' },
+  { screen: 'hq-bim', path: '/hq/bim' },
+  { screen: 'hq-otd', path: '/hq/otd' },
+  { screen: 'hq-daily-report', path: '/hq/daily-report' },
+  // Đường dẫn không tồn tại: người đã đăng nhập phải thấy trang "không tìm
+  // thấy" trong shell, KHÔNG bị ném về /login (tưởng bị đăng xuất).
+  { screen: 'hq-not-found', path: '/hq/khong-ton-tai', expectNotFound: true },
   { screen: 'field-home', path: '/field/home' },
   { screen: 'field-daily-report', path: '/field/daily-report' },
   { screen: 'field-issue', path: '/field/issue' },
@@ -614,10 +633,25 @@ async function collectSignals(page) {
     const emptyStates = [...new Set([...document.querySelectorAll('.empty, .empty-state, [data-testid*="empty"]')]
       .map((el) => (el.innerText || '').trim())
       .filter(Boolean))];
+    // Tiêu đề trang là thứ đầu tiên người dùng đọc. Sidebar rail bung phủ khi
+    // hover đã từng che nó; đo bằng elementFromPoint để không đoán từ ảnh.
+    const h1 = document.querySelector('.shell-content h1, main h1, h1');
+    let titleCovered = false;
+    let titleRect = null;
+    if (h1) {
+      const r = h1.getBoundingClientRect();
+      titleRect = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) };
+      const x = r.left < 0 ? 2 : Math.min(r.right - 2, r.left + 2);
+      const el = document.elementFromPoint(x, r.top + r.height / 2);
+      titleCovered = r.left < 0 || (!!el && el !== h1 && !h1.contains(el));
+    }
     return {
       lines,
       brokenImages,
       emptyStates,
+      titleCovered,
+      titleRect,
+      hasNotFound: !!document.querySelector('[data-testid="not-found"]'),
       overflow: {
         documentScrollWidth: document.documentElement.scrollWidth,
         documentClientWidth: document.documentElement.clientWidth,
@@ -630,8 +664,9 @@ async function collectSignals(page) {
 async function capture(browser, spec, { lang, view, session }) {
   const started = Date.now();
   const viewport = VIEWPORTS[view];
-  const requested = spec.path + (session && !spec.anonymous && seeded.project_id
-    ? `${spec.path.includes('?') ? '&' : '?'}project=${seeded.project_id}` : '');
+  const specPath = spec.path.replace('{project}', String(seeded.project_id ?? ''));
+  const requested = specPath + (session && !spec.anonymous && seeded.project_id && !specPath.includes('{project}')
+    ? `${specPath.includes('?') ? '&' : '?'}project=${seeded.project_id}` : '');
   const file = `${spec.screen}-${lang}-${view}.png`;
   const entry = {
     screen: spec.screen, path: requested, lang, view, file,
@@ -646,12 +681,17 @@ async function capture(browser, spec, { lang, view, session }) {
       locale: lang === 'vi' ? 'vi-VN' : 'en-US',
       timezoneId: 'Asia/Ho_Chi_Minh',
     });
-    await context.addInitScript(({ lang, token, user }) => {
+    await context.addInitScript(({ lang, token, user, sidebar }) => {
       localStorage.setItem('pmo_lang', lang);
       if (token) localStorage.setItem('pmo_token', token);
       if (user) localStorage.setItem('pmo_user', JSON.stringify(user));
+      // Ghim sidebar = bố cục tĩnh, nhãn menu hiện đủ và KHÔNG phủ lên nội dung.
+      if (sidebar === 'pinned' && user) {
+        localStorage.setItem(`pmo_sidebar_pin:${user.id ?? user.email ?? 'guest'}`, '1');
+      }
     }, {
       lang,
+      sidebar: SIDEBAR,
       token: spec.anonymous ? null : session?.token,
       user: spec.anonymous ? null : session?.user,
     });
@@ -686,7 +726,12 @@ async function capture(browser, spec, { lang, view, session }) {
       entry.findings.push('networkidle: quá 20s vẫn còn request (polling/SSE) — ảnh có thể chưa ổn định');
     }
     await page.waitForSelector('main, [data-testid], form', { timeout: 6000 }).catch(() => {});
-    await page.waitForTimeout(500);
+    // Chuột mặc định nằm ở (0,0) — đúng chỗ sidebar rail bung phủ. Ảnh chụp khi
+    // đó là ảnh của trạng thái hover: sidebar 240px đè lên tiêu đề trang. Đưa
+    // chuột ra khỏi sidebar rồi mới đo/chụp, nếu không mọi kết luận về bố cục
+    // đều sai một cách hệ thống (đã mắc: 84 ảnh đầu tiên đều bị đè tiêu đề).
+    await page.mouse.move(viewport.width - 8, Math.min(viewport.height - 8, 300));
+    await page.waitForTimeout(350);
 
     entry.finalPath = await page.evaluate(() => `${location.pathname}${location.search}`);
     entry.title = await page.title();
@@ -697,11 +742,28 @@ async function capture(browser, spec, { lang, view, session }) {
     }
     const requestedPath = requested.split('?')[0];
     const finalPath = entry.finalPath.split('?')[0];
-    if (finalPath !== requestedPath) entry.findings.push(`redirect: ${requestedPath} → ${entry.finalPath}`);
+    if (spec.expectPath) {
+      entry.expectedRedirect = spec.expectPath;
+      if (finalPath !== spec.expectPath) {
+        entry.findings.push(`chuyển hướng sai: ${requestedPath} → ${entry.finalPath} (mong đợi ${spec.expectPath})`);
+      }
+    } else if (spec.expectNotFound) {
+      // Đường dẫn lạ phải ở nguyên URL và hiện trang 404 trong shell.
+      if (finalPath !== requestedPath) {
+        entry.findings.push(`đường dẫn lạ bị chuyển hướng thay vì hiện 404: ${requestedPath} → ${entry.finalPath}`);
+      }
+    } else if (finalPath !== requestedPath) {
+      entry.findings.push(`redirect: ${requestedPath} → ${entry.finalPath}`);
+    }
 
     const signals = await collectSignals(page);
+    if (spec.expectNotFound && !signals.hasNotFound) {
+      entry.findings.push('không thấy khối data-testid="not-found" cho đường dẫn không tồn tại');
+    }
     entry.emptyStates = [...new Set(signals.emptyStates.map((text) => text.replace(/\s+/g, ' ').slice(0, 160)))].slice(0, 10);
     entry.textLength = signals.lines.join(' ').length;
+    entry.titleRect = signals.titleRect;
+    if (signals.titleCovered) entry.findings.push('tiêu đề trang bị phần tử khác che (sidebar/lớp phủ)');
     entry.horizontalOverflow = signals.overflow.documentScrollWidth > signals.overflow.documentClientWidth + 1;
     if (entry.horizontalOverflow) {
       entry.findings.push(`tràn ngang: scrollWidth ${signals.overflow.documentScrollWidth} > clientWidth ${signals.overflow.documentClientWidth}`);
