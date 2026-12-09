@@ -65,12 +65,24 @@ projectSubmittalsRouter.get('/', async (req, res) => {
     }
     const total = await db.prepare(`SELECT count(*)::int AS n FROM submittals s WHERE ${where.join(' AND ')}`).getAsync(...params);
     const rows = await db.prepare(
+      // Người trình = submitted_by của bản sửa MỚI NHẤT. LATERAL + LIMIT 1 giữ
+      // quan hệ 1-1 (không nhân dòng, không N+1); users join theo khoá chính.
       `SELECT s.*,
               (SELECT count(*)::int FROM submittal_revisions r WHERE r.submittal_id = s.id) AS revision_count,
               (SELECT count(*)::int FROM submittal_reviews v
                  JOIN submittal_revisions r ON r.id = v.revision_id
-                WHERE r.submittal_id = s.id) AS review_count
+                WHERE r.submittal_id = s.id) AS review_count,
+              latest.submitted_by, latest.submitted_at AS latest_submitted_at,
+              u.name AS submitted_by_name
          FROM submittals s
+         LEFT JOIN LATERAL (
+           SELECT r.submitted_by, r.submitted_at
+             FROM submittal_revisions r
+            WHERE r.submittal_id = s.id
+            ORDER BY r.revision_no DESC
+            LIMIT 1
+         ) latest ON true
+         LEFT JOIN users u ON u.id = latest.submitted_by
         WHERE ${where.join(' AND ')}
         ORDER BY s.id DESC
         LIMIT ? OFFSET ?`,

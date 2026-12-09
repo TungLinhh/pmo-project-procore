@@ -108,6 +108,7 @@ function CatalogCard({ dataset, record, projectId }) {
       <h2>{t(dataset.title)}</h2>
       <p>{t(dataset.description)}</p>
       <small>{record?.last_record ? t('data.last_record', { date: formatApiDate(record.last_record) }) : t('data.no_timestamp')}</small>
+      {record?.hidden_legacy > 0 && <small data-testid="data-hidden-legacy">{t('data.hidden_legacy', { count: formatApiNumber(record.hidden_legacy) })}</small>}
       {record?.quality_count > 0 && <span className="data-catalog-warning" title={t('data.quality_warning', { count: formatApiNumber(record.quality_count) })}>{t('data.quality_warning', { count: formatApiNumber(record.quality_count) })}</span>}
       {needsProject && <span className="data-catalog-card-reason">{t('data.no_project')}</span>}
       {!available && record?.reason === 'feature_unavailable' && <span className="data-catalog-card-reason">{t('data.feature_unavailable')}</span>}

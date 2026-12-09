@@ -26,6 +26,35 @@ try {
   const projects = await projectResponse.json();
   const project = projects.find((row) => row.code === 'TEST-PROJECT') || projects[0];
   assert(project?.id, 'fixture project is present');
+  const tenantId = (await s.db.query('SELECT tenant_id FROM projects WHERE id = $1', [project.id])).rows[0].tenant_id;
+  const adminId = (await s.db.query("SELECT id FROM users WHERE tenant_id = $1 AND email = 'admin@hbg.com'", [tenantId])).rows[0].id;
+
+  // F1: dữ liệu v2 (activities/progress_entries). Miền `progress` chuyển sang
+  // v2 khi dự án có ít nhất một activity, nên thẻ "Kế hoạch thi công" và
+  // "Hạng mục tiến độ" phải đếm nguồn v2, không đếm bảng legacy.
+  const legacyCounts = (await s.db.query(
+    `SELECT (SELECT count(*)::int FROM construction_schedule_items WHERE project_id=$1) AS schedule,
+            (SELECT count(*)::int FROM work_items WHERE project_id=$1) AS work_items`,
+    [project.id],
+  )).rows[0];
+  assert(legacyCounts.schedule > 0 && legacyCounts.work_items > 0, 'fixture still has legacy progress rows to hide');
+  const boq = await s.db.query(
+    `INSERT INTO boq_items (tenant_id, project_id, code, description_vi, unit, contract_qty, unit_rate, created_by)
+     VALUES ($1,$2,'CAT-BOQ-1','Bê tông','m3',100,50,$3) RETURNING id`,
+    [tenantId, project.id, adminId],
+  );
+  for (let n = 1; n <= 3; n++) {
+    const activity = await s.db.query(
+      `INSERT INTO activities (tenant_id, project_id, boq_item_id, code, name_vi, planned_start, planned_end, duration_days, status, created_by)
+       VALUES ($1,$2,$3,$4,$5,CURRENT_DATE-10,CURRENT_DATE+10,20,$6,$7) RETURNING id`,
+      [tenantId, project.id, boq.rows[0].id, `CAT-ACT-${n}`, `Hoạt động v2 ${n}`, n === 2 ? 'IN_PROGRESS' : 'PLANNED', adminId],
+    );
+    await s.db.query(
+      `INSERT INTO progress_entries (tenant_id, project_id, boq_item_id, activity_id, entry_date, qty, status, created_by)
+       VALUES ($1,$2,$3,$4,CURRENT_DATE,$5,'DRAFT',$6)`,
+      [tenantId, project.id, boq.rows[0].id, activity.rows[0].id, n * 10, adminId],
+    );
+  }
 
   const noProjectSummary = await request('/api/data-catalog');
   assert.equal(noProjectSummary.status, 200, 'hub can load without a selected project');
@@ -36,6 +65,22 @@ try {
   const summaryResponse = await request(`/api/data-catalog?project_id=${project.id}`);
   assert.equal(summaryResponse.status, 200, 'selected project summary loads');
   const summary = await summaryResponse.json();
+  // F1: nguồn do lib/source-of-truth.js quyết; đếm theo nguồn đó, không cộng gộp.
+  const scheduleCard = summary.datasets.find((row) => row.id === 'schedule');
+  const workItemsCard = summary.datasets.find((row) => row.id === 'work-items');
+  assert.deepEqual({
+    source: summary.sources?.progress?.source,
+    scheduleTotal: scheduleCard.total,
+    workItemsTotal: workItemsCard.total,
+    scheduleHidden: scheduleCard.hidden_legacy,
+    workItemsHidden: workItemsCard.hidden_legacy,
+  }, {
+    source: 'v2',
+    scheduleTotal: 3,
+    workItemsTotal: 3,
+    scheduleHidden: legacyCounts.schedule,
+    workItemsHidden: legacyCounts.work_items,
+  }, 'progress cards follow the resolved v2 source and hide legacy rows');
   assert.deepEqual(summary.datasets.map((row) => row.id), DATASETS.map((row) => row.id), 'every data card has a matching server dataset');
   assert(summary.datasets.every((row) => row.available), 'fixture makes each catalog table available');
   for (const dataset of DATASETS) {
@@ -50,14 +95,20 @@ try {
     assert(total === 0 || rows.length > 0 || total <= 7, `${dataset.id} offset page is consistent with its total`);
     result.tables.push({ id: dataset.id, total, pageRows: rows.length });
   }
+  // F1: bảng chi tiết phải cùng nguồn với thẻ, nếu không thẻ đếm 3 mà mở ra
+  // hàng trăm dòng legacy (hoặc ngược lại).
+  for (const id of ['schedule', 'work-items']) {
+    const response = await request(`/api/data-catalog/tables/${id}?project_id=${project.id}&limit=25&offset=0&sort=id&direction=asc`);
+    assert.equal(response.status, 200);
+    assert.equal(Number(response.headers.get('X-Total-Count')), 3, `${id} table total follows the same v2 source as its card`);
+    assert.equal((await response.json()).length, 3, `${id} table returns the v2 rows it counts`);
+  }
   const projectSearch = await request(`/api/data-catalog/tables/projects?search=TEST-PROJECT&limit=25&offset=0&sort=code&direction=asc`);
   assert.equal(projectSearch.status, 200);
   assert.equal(Number(projectSearch.headers.get('X-Total-Count')), 1, 'server search narrows the exact project total');
   // B16: dataset `shop-drawings` đã đổi tên thành `submittals`
   // (backend/src/routes/data-catalog.js:69). Seed hai trạng thái để khẳng định
   // lọc status không thể xanh rỗng khi bảng chưa có dòng nào.
-  const tenantId = (await s.db.query('SELECT tenant_id FROM projects WHERE id = $1', [project.id])).rows[0].tenant_id;
-  const adminId = (await s.db.query("SELECT id FROM users WHERE tenant_id = $1 AND email = 'admin@hbg.com'", [tenantId])).rows[0].id;
   const submittalTag = `CAT-${Date.now()}`;
   await s.db.query(
     `INSERT INTO submittals (tenant_id, project_id, type, code, title_vi, status, created_by) VALUES
@@ -109,6 +160,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="data-catalog-card"]') || document.querySelector('[data-testid="page-state"][role="alert"]'));
   assert.equal(await page.locator('h1:visible').count(), 1, 'data hub shows one primary title');
   assert.equal(await page.getByTestId('data-catalog-card').count(), DATASETS.length, 'hub presents each table as a card');
+  assert.equal(await page.getByTestId('data-hidden-legacy').count(), 2, 'both progress cards note the hidden legacy rows');
   assert.equal(await page.locator('.workspace-project').count(), 1, 'project selector appears only in the shared top bar');
   mkdirSync('artifacts/ui/v2-after/data-hub', { recursive: true });
   await page.screenshot({ path: 'artifacts/ui/v2-after/data-hub/hub-vi-1440x900.png' });

@@ -157,6 +157,7 @@ export default function Submittals() {
                 <th>{t('subm.type')}</th>
                 <th>{t('subm.name')}</th>
                 <th>{t('subm.status')}</th>
+                <th>{t('subm.submitter')}</th>
                 <th>{t('subm.revision')}</th>
                 <th>{t('subm.levels')}</th>
                 <th>{t('subm.updated')}</th>
@@ -170,6 +171,7 @@ export default function Submittals() {
                   <td>{label('type', row.type)}</td>
                   <td>{row.title_vi || t('g.no_data')}</td>
                   <td><StatusBadge status={row.status} /></td>
+                  <td data-testid="submittal-submitter">{row.submitted_by_name || '—'}</td>
                   <td>{row.revision_count ?? 0}</td>
                   <td data-testid="submittal-levels">{Number(row.review_count || 0)}/{Number(row.required_levels || 1)}</td>
                   <td>{formatApiDay(row.updated_at)}</td>

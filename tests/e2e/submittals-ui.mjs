@@ -85,6 +85,13 @@ try {
   await page.locator('[data-testid="submittals-table"]').getByText('Đã duyệt', { exact: true }).waitFor();
   assert.equal((await page.getByTestId('submittal-levels').first().innerText()).trim(), '1/1',
     'level progress counts the recorded review');
+  // F2: danh sách phải nói ai đã trình bản sửa mới nhất, không bắt người dùng
+  // mở từng hồ sơ. Một dòng = một ô (join 1-1, không nhân dòng).
+  const submittedRow = page.getByTestId('submittal-row').first();
+  assert.equal(await submittedRow.getByTestId('submittal-submitter').count(), 1,
+    'each row has exactly one submitter cell');
+  assert.equal((await submittedRow.getByTestId('submittal-submitter').innerText()).trim(), session.user.full_name,
+    'submitter cell names the user who submitted the latest revision');
 
   const row = await s.db.query('SELECT id, status, current_revision_no FROM submittals WHERE code=$1', [code]);
   assert.equal(row.rows[0]?.status, 'APPROVED', 'database status is APPROVED');

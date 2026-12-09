@@ -8,6 +8,7 @@ import { errorBody } from '../lib/error-body.js';
 import { qualityGapRows } from '../lib/data-readiness/quality.js';
 import { getEntitlements, hasFeature } from '../lib/entitlements.js';
 import { canAccess } from '../lib/permissions.js';
+import { resolveSources, sourceDetail } from '../lib/source-of-truth.js';
 
 // T37: dataset → matrix module (cùng ánh xạ với permission-middleware).
 // Summary chỉ trả total cho dataset mà role được đọc — vai trò bị ẩn thấy
@@ -144,6 +145,44 @@ const TABLES = {
   },
 };
 
+// Hai dataset đọc cùng miền `progress`. Nguồn của miền đó do
+// lib/source-of-truth.js quyết (một miền, một nguồn) — route không tự đoán.
+const PROGRESS_DATASETS = new Set(['schedule', 'work-items']);
+
+// Bảng đọc cho miền `progress` khi Resolution nói 'v2'. Cùng shape với TABLES
+// để countRows/summaryRecord/table endpoint dùng chung; chỉ được chọn qua
+// source của Resolution, không bao giờ cộng thêm vào bảng legacy.
+const PROGRESS_V2_TABLES = {
+  schedule: {
+    scope: 'project',
+    from: 'activities a LEFT JOIN zones z ON z.id = a.zone_id LEFT JOIN boq_items b ON b.id = a.boq_item_id',
+    where: () => ({ sql: 'a.project_id = ?', params: [] }),
+    select: `a.id, a.code, a.name_vi, a.status, z.code AS zone_code,
+             CASE WHEN b.contract_qty > 0 THEN LEAST(1, COALESCE((
+               SELECT SUM(pe.qty) FROM progress_entries pe
+                WHERE pe.activity_id = a.id AND pe.status = 'VERIFIED'), 0) / b.contract_qty)
+                  WHEN a.status = 'DONE' THEN 1 END AS progress_pct,
+             a.planned_start AS plan_start_date, a.planned_end AS plan_end_date,
+             a.duration_days AS plan_duration_days, a.created_at`,
+    search: ['a.code', 'a.name_vi', 'z.code'],
+    sort: { id: 'a.id', code: 'a.code', name: 'a.name_vi', status: 'a.status', start: 'a.planned_start', end: 'a.planned_end', progress: 'progress_pct', created: 'a.created_at' },
+    filters: { status: 'a.status' },
+    last: 'a.created_at',
+  },
+  'work-items': {
+    scope: 'project',
+    from: 'progress_entries pe JOIN boq_items b ON b.id = pe.boq_item_id LEFT JOIN activities a ON a.id = pe.activity_id LEFT JOIN zones z ON z.id = a.zone_id',
+    where: () => ({ sql: 'pe.project_id = ?', params: [] }),
+    select: `pe.id, b.code, COALESCE(a.name_vi, b.description_vi) AS name_vi,
+             pe.status AS item_type, b.unit, b.contract_qty AS planned_qty, pe.qty AS actual_qty,
+             CASE WHEN pe.status = 'VERIFIED' THEN 1 ELSE 0 END AS progress_pct,
+             pe.entry_date, pe.created_at`,
+    search: ['b.code', 'a.name_vi', 'pe.status'],
+    sort: { id: 'pe.id', code: 'b.code', name: 'name_vi', type: 'pe.status', progress: 'progress_pct', created: 'pe.created_at' },
+    last: 'pe.created_at',
+  },
+};
+
 const QUALITY_QUERY = `
   SELECT s.id, s.work_item_id, w.item_type, s.plan_duration_days,
          i.is_leaf, i.weight, i.department_id, COALESCE(i.quantity,w.planned_qty) quantity,
@@ -227,9 +266,14 @@ router.get('/', async (req, res) => {
     const projectId = rawProjectId == null || rawProjectId === '' ? null : Number(rawProjectId);
     if (rawProjectId != null && (!Number.isSafeInteger(projectId) || projectId <= 0)) return res.status(400).json({ error: 'project_id must be a positive integer' });
     if (projectId && !await checkProjectAccess(req.user, projectId)) return res.status(404).json({ error: 'Project not found' });
+    // Một lượt resolve cho cả hai dataset của miền progress; legacy vẫn là
+    // cấu hình mặc định khi miền chưa có dữ liệu v2.
+    const progressResolution = projectId ? (await resolveSources(projectId, db)).progress : null;
+    const activeTables = progressResolution?.source === 'v2' ? { ...TABLES, ...PROGRESS_V2_TABLES } : TABLES;
     const datasets = [];
     const role = req.user.is_ceo ? 'CEO' : req.user.role;
-    for (const [id, config] of Object.entries(TABLES)) {
+    for (const [id, legacyConfig] of Object.entries(TABLES)) {
+      const config = activeTables[id] || legacyConfig;
       if (id === 'bim-models' && !hasFeature(entitlements, 'bim-library')) {
         datasets.push({ id, available: false, total: null, last_record: null, quality_count: null, reason: 'feature_unavailable' });
         continue;
@@ -253,7 +297,15 @@ router.get('/', async (req, res) => {
         const warning = await db.prepare(`SELECT count(*)::int AS total FROM ${config.from} WHERE ${configWhere.sql} AND (${id === 'uploads' ? 'COALESCE(f.error_rows, 0) > 0 OR f.status = \'FAILED\'' : 'f.status = \'FAILED\''})`).getAsync(projectId, ...configWhere.params);
         quality_count = Number(warning.total);
       }
-      datasets.push({ id, available: true, total, last_record, quality_count, reason: null });
+      const record = { id, available: true, total, last_record, quality_count, reason: null };
+      if (PROGRESS_DATASETS.has(id)) {
+        record.source = progressResolution?.source || null;
+        // Dòng legacy bị ẩn vì miền đã chọn v2: đếm riêng, KHÔNG cộng vào total.
+        record.hidden_legacy = progressResolution?.source === 'v2'
+          ? await countRows(db, legacyConfig, req, projectId)
+          : 0;
+      }
+      datasets.push(record);
     }
     if (projectId) {
       const gaps = await qualityRows(db, projectId, req.user.tenant_id);
@@ -262,7 +314,12 @@ router.get('/', async (req, res) => {
       quality.quality_count = gaps.length;
       quality.last_record = (await db.prepare('SELECT max(created_at) last_record FROM construction_schedule_items WHERE project_id = ?').getAsync(projectId)).last_record || null;
     }
-    res.json({ datasets });
+    res.json({
+      datasets,
+      // Nguồn đã dùng cho miền progress (Resolution đầy đủ: source, counts,
+      // hidden_legacy, reason) — cùng quy ước với control-v2.
+      ...(progressResolution ? { sources: { progress: sourceDetail(progressResolution) } } : {}),
+    });
   } catch (e) {
     res.status(e.status || 500).json(errorBody(e));
   }
@@ -271,16 +328,21 @@ router.get('/', async (req, res) => {
 router.get('/tables/:dataset', async (req, res) => {
   try {
     const id = String(req.params.dataset || '');
-    const config = TABLES[id];
-    if (!config) return res.status(404).json({ error: 'Unknown data table' });
+    const legacyConfig = TABLES[id];
+    if (!legacyConfig) return res.status(404).json({ error: 'Unknown data table' });
     const db = getDb();
     if (id === 'bim-models' && !hasFeature(await getEntitlements(req.user.tenant_id), 'bim-library')) return res.status(403).json({ error: 'This data table is not included in the current plan' });
     const rawProjectId = req.query.project_id;
     const projectId = rawProjectId == null || rawProjectId === '' ? null : Number(rawProjectId);
-    if (config.scope === 'project') {
+    if (legacyConfig.scope === 'project') {
       if (!Number.isSafeInteger(projectId) || projectId <= 0) return res.status(400).json({ error: 'Select a project before opening this table' });
       if (!await checkProjectAccess(req.user, projectId)) return res.status(404).json({ error: 'Project not found' });
     }
+    // Cùng nguồn với thẻ trên hub: chọn qua Resolution, không đếm bảng legacy
+    // trong khi thẻ đã báo nguồn v2 (pagination sẽ lệch ngay).
+    const progressResolution = projectId && PROGRESS_DATASETS.has(id)
+      ? (await resolveSources(projectId, db)).progress : null;
+    const config = progressResolution?.source === 'v2' ? PROGRESS_V2_TABLES[id] : legacyConfig;
     let rows;
     let total;
     const { limit, offset } = readPage(req.query, { defaultLimit: 25, maxLimit: 100 });
