@@ -8,6 +8,7 @@ import { requireAuth, requireRole } from '../lib/auth.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
+import { intParam } from '../lib/params.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -34,8 +35,7 @@ router.get('/users', async (req, res) => {
 
 router.patch('/users/:id', async (req, res) => {
   const db = getDb();
-  const id = parseInt(req.params.id, 10);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
+  const id = intParam(req.params.id, { name: 'id' });
   const body = req.body || {};
   // Chỉ chạm cột nào body có khoá đó. Trước đây `{ department_id = null }`
   // biến một PATCH rỗng thành "xoá phòng ban", và `department_id: 'abc'`
@@ -67,7 +67,7 @@ router.patch('/users/:id', async (req, res) => {
   }
   try {
     const result = await withAudit(req, {
-      action: 'UPDATE', resourceType: 'user', resourceId: Number(req.params.id),
+      action: 'UPDATE', resourceType: 'user', resourceId: id,
       before: { department_id: target.department_id },
       after: { department_id },
       fieldChanges: [{ field: 'department_id', from: target.department_id, to: department_id }],
@@ -75,7 +75,7 @@ router.patch('/users/:id', async (req, res) => {
     }, async (client) => {
       const r = await client.query(
         `UPDATE users SET department_id = $1 WHERE id = $2 RETURNING id, email, name, role, is_ceo, department_id`,
-        [department_id, req.params.id]
+        [department_id, id]
       );
       return r.rows[0];
     });
@@ -90,8 +90,7 @@ router.patch('/users/:id', async (req, res) => {
 // (all sessions die), revokes refresh rows, audit-logged. Tenant-scoped 404.
 router.post('/users/:id/reset-password', async (req, res) => {
   const db = getDb();
-  const id = parseInt(req.params.id, 10);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
+  const id = intParam(req.params.id, { name: 'id' });
   const target = await db.prepare('SELECT * FROM users WHERE id = ? AND tenant_id = ?').getAsync(id, req.user.tenant_id);
   if (!target) return res.status(404).json({ error: 'Not found' });
   const temp = randomBytes(9).toString('base64url');
@@ -260,8 +259,7 @@ router.get('/dsr', async (req, res) => {
 // RECTIFY+DONE + apply.name = doi ten. ACCESS+DONE = xac nhan da cap export.
 router.post('/dsr/:id/resolve', async (req, res) => {
   const db = getDb();
-  const id = parseInt(req.params.id, 10);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
+  const id = intParam(req.params.id, { name: 'id' });
   const { decision, note, apply } = req.body || {};
   if (!['DONE', 'REJECTED'].includes(decision)) return res.status(400).json({ error: 'decision DONE|REJECTED' });
   const r = await db.prepare('SELECT * FROM pdpl_requests WHERE id = ? AND tenant_id = ?').getAsync(id, req.user.tenant_id);

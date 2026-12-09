@@ -10,6 +10,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
 import { retiredRoute, projectPath } from '../lib/retired.js';
 import { dateOnly, localDateStr } from '../lib/dates.js';
+import { intParam } from '../lib/params.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -544,7 +545,8 @@ router.put('/:id/health-thresholds', requireRole('admin', 'ceo', 'pmo'), async (
 
 router.get('/:id/schedule-baselines/:version', async (req, res) => {
   const db = getDb();
-  const r = await db.prepare('SELECT * FROM schedule_baselines WHERE project_id = ? AND version = ?').getAsync(req.params.id, req.params.version);
+  const version = intParam(req.params.version, { name: 'version' });
+  const r = await db.prepare('SELECT * FROM schedule_baselines WHERE project_id = ? AND version = ?').getAsync(req.params.id, version);
   if (!r) return res.status(404).json({ error: 'Not found' });
   const items = await db.prepare('SELECT * FROM schedule_baseline_items WHERE baseline_id = ? ORDER BY schedule_item_id').allAsync(r.id);
   res.json({ ...r, items });

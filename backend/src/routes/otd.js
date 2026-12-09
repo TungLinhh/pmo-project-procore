@@ -9,6 +9,7 @@ import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
 import { collectV2Metrics } from '../lib/control-v2.js';
 import { progressOtdSourceSql } from '../lib/source-of-truth.js';
+import { intQuery, dateQuery } from '../lib/params.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -34,10 +35,10 @@ export function completedMonthsWindow(months = 6, now = new Date()) {
 }
 router.get('/', async (req, res) => {
   const db = getDb();
-  const graceDays = parseInt(req.query.grace_days) || 0;
+  const graceDays = intQuery(req.query.grace_days, { name: 'grace_days', min: 0, max: 3650 }) ?? 0;
   const win = completedMonthsWindow(6);
-  const to = req.query.to || win.to;
-  const from = req.query.from || win.window_start;
+  const to = dateQuery(req.query.to, { name: 'to' }) || win.to;
+  const from = dateQuery(req.query.from, { name: 'from' }) || win.window_start;
   // Một nguồn sự thật: dự án đã có activities/BOQ v2 thì OTD tính trên
   // activities + khối lượng VERIFIED; chưa có mới đọc bảng legacy.
   const v2 = await collectV2Metrics(req.params.id);

@@ -14,12 +14,26 @@ import { checkTransition } from '../lib/transitions.js';
 import { isDailyReportEditable, dailyReportLocked } from '../lib/daily-report-status.js';
 import { saveFile, fileExists, storage } from '../lib/storage.js';
 import { errorBody } from '../lib/error-body.js';
+import { intParam } from '../lib/params.js';
 import { localDateStr } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
 router.use('/projects/:id', requireProjectAccess());
 router.use('/daily-reports/:id', requireResourceProject({ table: 'daily_reports' }));
+// Mọi tham số id trên đường dẫn của báo cáo ngày phải là số nguyên dương kiểu
+// int4 trước khi xuống SQL. `router.param` chạy trước handler của mọi route
+// trong file này (kể cả route sinh trong vòng lặp), nên một chỗ là đủ.
+for (const name of ['id', 'itemId', 'logId', 'photoId']) {
+  router.param(name, (req, res, next, value) => {
+    try {
+      req.params[name] = String(intParam(value, { name }));
+      next();
+    } catch (e) {
+      next(e);
+    }
+  });
+}
 router.use(permissionMiddleware);
 
 const upload = decodeUploadNames(multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } })); // 10MB

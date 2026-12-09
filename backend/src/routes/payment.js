@@ -14,6 +14,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { checkTransition, checkLifecycle } from '../lib/transitions.js';
 import { requireFeature } from '../lib/entitlements.js';
 import { errorBody } from '../lib/error-body.js';
+import { intParam } from '../lib/params.js';
 import { dateOnly } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
@@ -24,6 +25,17 @@ router.use('/projects/:id', requireProjectAccess());
 router.use('/contracts/:id', requireResourceProject({ table: 'contracts' }));
 router.use('/invoices/:id', requireResourceProject({ table: 'invoices', via: { table: 'contracts', from: 'contract_id' } }));
 router.use('/payment-requests/:id', requireResourceProject({ table: 'payment_requests', via: [{ table: 'invoices', from: 'invoice_id' }, { table: 'contracts', from: 'contract_id' }] }));
+// Mọi :id trên đường dẫn phải là số nguyên dương kiểu int4 trước khi xuống SQL.
+// `router.param` chạy trước handler của mọi route trong file này (kể cả route
+// thêm sau), nên một chỗ là đủ thay vì lặp ở 16 handler.
+router.param('id', (req, res, next, value) => {
+  try {
+    req.params.id = String(intParam(value, { name: 'id' }));
+    next();
+  } catch (e) {
+    next(e);
+  }
+});
 router.use(permissionMiddleware);
 
 // Step 1: Create contract

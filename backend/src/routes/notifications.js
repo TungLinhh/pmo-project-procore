@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from '../lib/auth.js';
 import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
 import { notify, notifyMany } from '../services/notify.js';
+import { intParam } from '../lib/params.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -27,7 +28,8 @@ router.get('/', async (req, res) => {
 
 router.post('/:id/read', async (req, res) => {
   const db = getDb();
-  await db.prepare('UPDATE notifications SET read_at = now() WHERE id = ? AND user_id = ? AND read_at IS NULL').runAsync(req.params.id, req.user.id);
+  const id = intParam(req.params.id, { name: 'id' });
+  await db.prepare('UPDATE notifications SET read_at = now() WHERE id = ? AND user_id = ? AND read_at IS NULL').runAsync(id, req.user.id);
   res.json({ ok: true });
 });
 

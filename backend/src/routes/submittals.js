@@ -16,6 +16,7 @@ import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
+import { intQuery } from '../lib/params.js';
 import { SUBMITTAL_TYPES, REVIEW_RESULTS, REVISABLE_FROM, REVIEWABLE_FROM } from '../lib/submittals.js';
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval,
@@ -55,7 +56,7 @@ projectSubmittalsRouter.get('/', async (req, res) => {
       }
     }
     if (req.query.type) { where.push('s.type = ?'); params.push(String(req.query.type)); }
-    if (req.query.zone_id) { where.push('s.zone_id = ?'); params.push(Number(req.query.zone_id)); }
+    if (req.query.zone_id) { where.push('s.zone_id = ?'); params.push(intQuery(req.query.zone_id, { name: 'zone_id' })); }
     if (req.query.search) {
       // Escape `%`/`_` để người dùng tìm đúng ký tự, không mở rộng mẫu ILIKE.
       const term = `%${String(req.query.search).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;

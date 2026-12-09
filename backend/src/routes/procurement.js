@@ -18,6 +18,7 @@ import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
+import { intQuery } from '../lib/params.js';
 import { summarizeLeadTime } from '../lib/lead-time.js';
 import { parseDateOnly } from '../lib/dates.js';
 import { toMicros } from '../lib/num.js';
@@ -289,7 +290,7 @@ projectProcurementRouter.get('/purchase-orders', async (req, res) => {
     const where = ['p.tenant_id = ?', 'p.project_id = ?'];
     const params = [req.user.tenant_id, project.id];
     if (req.query.status) { where.push('p.status = ?'); params.push(String(req.query.status)); }
-    if (req.query.vendor_id) { where.push('p.vendor_id = ?'); params.push(Number(req.query.vendor_id)); }
+    if (req.query.vendor_id) { where.push('p.vendor_id = ?'); params.push(intQuery(req.query.vendor_id, { name: 'vendor_id' })); }
     if (req.query.search) {
       const term = escapeLike(req.query.search);
       where.push('(p.code ILIKE ? OR v.name ILIKE ?)');
@@ -414,7 +415,7 @@ projectProcurementRouter.get('/goods-receipts', async (req, res) => {
     const where = ['g.tenant_id = ?', 'g.project_id = ?'];
     const params = [req.user.tenant_id, project.id];
     if (req.query.status) { where.push('g.status = ?'); params.push(String(req.query.status)); }
-    if (req.query.purchase_order_id) { where.push('g.purchase_order_id = ?'); params.push(Number(req.query.purchase_order_id)); }
+    if (req.query.purchase_order_id) { where.push('g.purchase_order_id = ?'); params.push(intQuery(req.query.purchase_order_id, { name: 'purchase_order_id' })); }
     const total = await db.prepare(`SELECT count(*)::int AS n FROM goods_receipts g WHERE ${where.join(' AND ')}`)
       .getAsync(...params);
     const rows = await db.prepare(
@@ -507,7 +508,7 @@ projectProcurementRouter.get('/inventory-transactions', async (req, res) => {
     const { limit, offset } = readPage(req.query);
     const where = ['t.tenant_id = ?', 't.project_id = ?'];
     const params = [req.user.tenant_id, project.id];
-    if (req.query.warehouse_id) { where.push('t.warehouse_id = ?'); params.push(Number(req.query.warehouse_id)); }
+    if (req.query.warehouse_id) { where.push('t.warehouse_id = ?'); params.push(intQuery(req.query.warehouse_id, { name: 'warehouse_id' })); }
     if (req.query.material_code) { where.push('t.material_code = ?'); params.push(String(req.query.material_code)); }
     const total = await db.prepare(`SELECT count(*)::int AS n FROM inventory_transactions t WHERE ${where.join(' AND ')}`)
       .getAsync(...params);
@@ -530,7 +531,7 @@ projectProcurementRouter.get('/stock', async (req, res) => {
     const db = getDb();
     const where = ['s.tenant_id = ?', 's.project_id = ?', 's.qty <> 0'];
     const params = [req.user.tenant_id, project.id];
-    if (req.query.warehouse_id) { where.push('s.warehouse_id = ?'); params.push(Number(req.query.warehouse_id)); }
+    if (req.query.warehouse_id) { where.push('s.warehouse_id = ?'); params.push(intQuery(req.query.warehouse_id, { name: 'warehouse_id' })); }
     if (req.query.material_code) { where.push('s.material_code = ?'); params.push(String(req.query.material_code)); }
     const rows = await db.prepare(
       `SELECT s.*, w.code AS warehouse_code, w.name_vi AS warehouse_name

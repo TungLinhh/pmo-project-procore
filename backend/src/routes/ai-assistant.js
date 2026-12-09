@@ -21,6 +21,7 @@ import { notify } from '../services/notify.js';
 import { deriveStatus } from '../services/ingest/construction_schedule.js';
 import { normalizeProgress } from '../lib/progress-presentation.js';
 import { checkProjectAccess } from '../lib/project-access.js';
+import { intQuery } from '../lib/params.js';
 import {composeMetricAnswer,routeMetricIntent} from '../lib/ai/metric-qa.js';
 import {enqueueAnswer,isRateLimited} from '../lib/ai/answer-jobs.js';
 import { aiLimiter,qaLimiter } from '../lib/rate-limit.js';
@@ -125,7 +126,7 @@ router.post('/progress-proposals', aiLimiter, async (req, res) => {
 // GET /api/ai/progress-proposals?project_id=&status= — scoped proposal inbox.
 router.get('/progress-proposals', async (req, res) => {
   const db = getDb();
-  const projectId = req.query.project_id ? Number(req.query.project_id) : null;
+  const projectId = intQuery(req.query.project_id, { name: 'project_id' }) ?? null;
   if (projectId && !(await checkProjectAccess(req.user, projectId))) return res.status(404).json({ error: 'Project not found' });
   const status = req.query.status || 'pending';
   if (!['pending', 'approved', 'dismissed'].includes(status)) return res.status(400).json({ error: 'bad status' });

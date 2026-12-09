@@ -9,6 +9,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { validateLevels, CHAINABLE_RESOURCES } from '../lib/approval.js';
 import { requireFeature } from '../lib/entitlements.js';
 import { errorBody } from '../lib/error-body.js';
+import { intParam } from '../lib/params.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -74,17 +75,16 @@ router.post('/', requireRole('admin', 'ceo'), requireFeature('chains'), async (r
 
 router.delete('/:id', requireRole('admin', 'ceo'), requireFeature('chains'), async (req, res) => {
   const db = getDb();
-  const id = parseInt(req.params.id, 10);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
+  const id = intParam(req.params.id, { name: 'id' });
   const old = await db.prepare('SELECT * FROM approval_chains WHERE id = ? AND tenant_id = ?').getAsync(id, req.user.tenant_id);
   if (!old) return res.status(404).json({ error: 'Not found' });
   try {
     await withAudit(req, {
-      action: 'CONFIG', resourceType: 'approval_chain', resourceId: Number(req.params.id),
+      action: 'CONFIG', resourceType: 'approval_chain', resourceId: id,
       before: old, after: null,
       note: `Xóa chain ${old.resource_type} (về legacy single-step)`,
     }, async (client) => {
-      await client.query(`DELETE FROM approval_chains WHERE id = $1`, [req.params.id]);
+      await client.query(`DELETE FROM approval_chains WHERE id = $1`, [id]);
       return { ok: true };
     });
     res.json({ ok: true });

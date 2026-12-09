@@ -18,6 +18,7 @@ import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
 import { errorBody } from '../lib/error-body.js';
 import { readPage } from '../lib/pagination.js';
+import { intQuery } from '../lib/params.js';
 import { localDateStr } from '../lib/dates.js';
 import {
   classifySubmittal, markSubmittalEscalated, resolveSourcesForTenant,
@@ -236,7 +237,7 @@ router.get('/escalate-tvgs/status', async (req, res) => {
 // GET /api/jobs/attention?project_id= — gom việc quá hạn theo dự án.
 // Mọi dòng đều có href deep-link (quy tắc U5). 404 khi không có quyền project.
 router.get('/attention', async (req, res) => {
-  const pid = Number(req.query.project_id);
+  const pid = intQuery(req.query.project_id, { name: 'project_id' });
   if (!pid) return res.status(400).json({ error: 'project_id required' });
   const { checkProjectAccess } = await import('../lib/project-access.js');
   if (!(await checkProjectAccess(req.user, pid))) return res.status(404).json({ error: 'Project not found' });

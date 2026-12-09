@@ -20,6 +20,7 @@ import { requireResourceProject, checkProjectAccess } from '../lib/project-acces
 import { getDb } from '../db/index.js';
 import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
+import { intQuery } from '../lib/params.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
 import { computeProgress } from '../lib/progress.js';
@@ -139,8 +140,8 @@ projectConstructionRouter.get('/activities', async (req, res) => {
     const { limit, offset } = readPage(req.query, { defaultLimit: null, maxLimit: 2000 });
     const where = ['a.tenant_id = ?', 'a.project_id = ?'];
     const params = [req.user.tenant_id, project.id];
-    if (req.query.zone_id) { where.push('a.zone_id = ?'); params.push(Number(req.query.zone_id)); }
-    if (req.query.boq_item_id) { where.push('a.boq_item_id = ?'); params.push(Number(req.query.boq_item_id)); }
+    if (req.query.zone_id) { where.push('a.zone_id = ?'); params.push(intQuery(req.query.zone_id, { name: 'zone_id' })); }
+    if (req.query.boq_item_id) { where.push('a.boq_item_id = ?'); params.push(intQuery(req.query.boq_item_id, { name: 'boq_item_id' })); }
     if (req.query.status) { where.push('a.status = ?'); params.push(String(req.query.status)); }
     const total = await db.prepare(`SELECT count(*)::int AS n FROM activities a WHERE ${where.join(' AND ')}`).getAsync(...params);
     const rows = await db.prepare(
@@ -211,8 +212,8 @@ projectConstructionRouter.get('/progress-entries', async (req, res) => {
     const where = ['p.tenant_id = ?', 'p.project_id = ?'];
     const params = [req.user.tenant_id, project.id];
     if (req.query.status) { where.push('p.status = ?'); params.push(String(req.query.status)); }
-    if (req.query.boq_item_id) { where.push('p.boq_item_id = ?'); params.push(Number(req.query.boq_item_id)); }
-    if (req.query.activity_id) { where.push('p.activity_id = ?'); params.push(Number(req.query.activity_id)); }
+    if (req.query.boq_item_id) { where.push('p.boq_item_id = ?'); params.push(intQuery(req.query.boq_item_id, { name: 'boq_item_id' })); }
+    if (req.query.activity_id) { where.push('p.activity_id = ?'); params.push(intQuery(req.query.activity_id, { name: 'activity_id' })); }
     const total = await db.prepare(`SELECT count(*)::int AS n FROM progress_entries p WHERE ${where.join(' AND ')}`).getAsync(...params);
     const rows = await db.prepare(
       `SELECT p.*, b.code AS boq_code, b.unit, a.code AS activity_code

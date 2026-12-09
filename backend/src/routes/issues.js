@@ -8,15 +8,22 @@ import { getDb } from '../db/index.js';
 import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
+import { intParam, intQuery } from '../lib/params.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
 router.use('/:id', requireResourceProject({ table: 'issues' }));
 router.use(async (req, res, next) => {
   if (req.path === '/' && req.query.project_id) {
-    const allowed = await checkProjectAccess(req.user, Number(req.query.project_id));
+    let projectId;
+    try {
+      projectId = intQuery(req.query.project_id, { name: 'project_id' });
+    } catch (e) {
+      return res.status(e.status || 400).json(errorBody(e));
+    }
+    const allowed = await checkProjectAccess(req.user, projectId);
     if (!allowed) return res.status(404).json({ error: 'Project not found' });
-    req.resourceProjectId = Number(req.query.project_id);
+    req.resourceProjectId = projectId;
   }
   next();
 });
@@ -42,7 +49,8 @@ router.get('/', async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   const db = getDb();
-  const r = await db.prepare('SELECT * FROM issues WHERE id = $1').getAsync(req.params.id);
+  const id = intParam(req.params.id, { name: 'id' });
+  const r = await db.prepare('SELECT * FROM issues WHERE id = $1').getAsync(id);
   if (!r) return res.status(404).json({ error: 'Not found' });
   res.json(r);
 });

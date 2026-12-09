@@ -9,6 +9,7 @@ import { ensureWorkItem, linkResourceToWorkItem, listWorkItemLinks } from '../li
 import { listProductivity, normalizeProductivityInput, upsertProductivity } from '../lib/work-item-productivity.js';
 import { applyTenantGuc, resetTenantGuc } from '../lib/tenant.js';
 import { errorBody } from '../lib/error-body.js';
+import { intParam } from '../lib/params.js';
 import { normalizeProgress } from '../lib/progress-presentation.js';
 
 // The stored column is a 0..1 fraction. Accept the legacy 0..100 spelling at
@@ -76,7 +77,8 @@ router.get('/work-items/:id/productivity', async (req, res) => {
 
 router.post('/work-items/:id/productivity', requireRole('admin', 'pm', 'pmo', 'technical', 'site'), async (req, res) => {
   const db = getDb();
-  const workItem = await db.prepare('SELECT id, project_id, code FROM work_items WHERE id = ?').getAsync(req.params.id);
+  const id = intParam(req.params.id, { name: 'id' });
+  const workItem = await db.prepare('SELECT id, project_id, code FROM work_items WHERE id = ?').getAsync(id);
   if (!workItem) return res.status(404).json({ error: 'Work item not found' });
   let input;
   try { input = normalizeProductivityInput(req.body || {}); } catch (error) {
@@ -136,7 +138,7 @@ router.get('/work-items/:id/links', async (req, res) => {
   let tenantApplied = false;
   try {
     tenantApplied = await applyTenantGuc(client);
-    res.json(await listWorkItemLinks(client, Number(req.params.id)));
+    res.json(await listWorkItemLinks(client, intParam(req.params.id, { name: 'id' })));
   } finally {
     if (tenantApplied) await resetTenantGuc(client);
     client.release();
@@ -145,10 +147,11 @@ router.get('/work-items/:id/links', async (req, res) => {
 
 router.patch('/work-items/:id', requireRole('admin', 'pm', 'pmo', 'technical'), async (req, res) => {
   const db = getDb();
+  const id = intParam(req.params.id, { name: 'id' });
   const allowed = ['code', 'name_vi', 'name_en', 'item_type', 'zone_id', 'planned_start_date', 'planned_end_date', 'plan_duration_days', 'progress_pct', 'wbs_id'];
   const fields = Object.keys(req.body || {}).filter((key) => allowed.includes(key));
   if (!fields.length) return res.status(400).json({ error: 'no editable fields provided' });
-  const before = await db.prepare('SELECT * FROM work_items WHERE id = ?').getAsync(req.params.id);
+  const before = await db.prepare('SELECT * FROM work_items WHERE id = ?').getAsync(id);
   if (!before) return res.status(404).json({ error: 'Work item not found' });
   // Same-project guard as the create path (see lib/work-items.js:ensureWorkItem).
   try {
@@ -165,7 +168,7 @@ router.patch('/work-items/:id', requireRole('admin', 'pm', 'pmo', 'technical'), 
   }
   try {
     const row = await withAudit(req, {
-      action: 'UPDATE', resourceType: 'work_item', resourceId: Number(req.params.id),
+      action: 'UPDATE', resourceType: 'work_item', resourceId: id,
       context: { project_id: before.project_id },
       before,
       after: { ...before, ...req.body },
@@ -174,7 +177,7 @@ router.patch('/work-items/:id', requireRole('admin', 'pm', 'pmo', 'technical'), 
     }, async (client) => {
       const sets = fields.map((field, index) => `${field} = $${index + 1}`).join(', ');
       const values = fields.map((field) => field === 'progress_pct' ? progressInput(req.body[field]) : req.body[field]);
-      values.push(req.params.id);
+      values.push(id);
       const result = await client.query(`UPDATE work_items SET ${sets}, updated_at = now() WHERE id = $${fields.length + 1} RETURNING *`, values);
       return result.rows[0];
     });
@@ -188,17 +191,18 @@ router.post('/work-items/:id/links', requireRole('admin', 'pm', 'pmo', 'technica
   const body = req.body || {};
   if (!body.resource_type || body.resource_id == null) return res.status(400).json({ error: 'resource_type and resource_id are required' });
   const db = getDb();
-  const current = await db.prepare('SELECT project_id, code FROM work_items WHERE id = ?').getAsync(req.params.id);
+  const id = intParam(req.params.id, { name: 'id' });
+  const current = await db.prepare('SELECT project_id, code FROM work_items WHERE id = ?').getAsync(id);
   if (!current) return res.status(404).json({ error: 'Work item not found' });
   try {
     const result = await withAudit(req, {
-      action: 'LINK', resourceType: 'work_item', resourceId: Number(req.params.id),
+      action: 'LINK', resourceType: 'work_item', resourceId: id,
       context: { project_id: current.project_id, resource_type: body.resource_type, resource_id: body.resource_id },
       before: null,
-      after: { work_item_id: Number(req.params.id), resource_type: body.resource_type, resource_id: Number(body.resource_id) },
+      after: { work_item_id: id, resource_type: body.resource_type, resource_id: Number(body.resource_id) },
       note: `Liên kết ${body.resource_type} #${body.resource_id} vào hạng mục ${current.code}`,
     }, async (client) => linkResourceToWorkItem(client, {
-      workItemId: Number(req.params.id),
+      workItemId: id,
       projectId: current.project_id,
       resourceType: body.resource_type,
       resourceId: body.resource_id,

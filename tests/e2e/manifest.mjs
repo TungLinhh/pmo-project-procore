@@ -118,6 +118,7 @@ export const acceptance = [
 // Bài sản phẩm còn lại: ⊇ release, giao rỗng với acceptance/helpers.
 export const all = [
   "admin-boundary-p3.mjs",
+  "boundary-validation.mjs",
   "admin-role-workflows-procurement.mjs",
   "admin-role-workflows-rbac-field.mjs",
   "admin-role-workflows-rbac.mjs",

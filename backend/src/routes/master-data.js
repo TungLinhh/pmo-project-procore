@@ -9,6 +9,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { enc, dec } from '../lib/crypto.js';
 import { errorBody } from '../lib/error-body.js';
 import { readPage, withTotal } from '../lib/pagination.js';
+import { intParam } from '../lib/params.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -249,8 +250,7 @@ router.post('/:resource', async (req, res) => {
 // parent_id validated same-tenant + acyclic; null detaches to root.
 router.patch('/departments/:id', async (req, res) => {
   const db = getDb();
-  const id = parseInt(req.params.id, 10);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
+  const id = intParam(req.params.id, { name: 'id' });
   const old = await db.prepare('SELECT * FROM departments WHERE id = ? AND tenant_id = ?').getAsync(id, req.user.tenant_id);
   if (!old) return res.status(404).json({ error: 'Not found' });
   const { code, name_vi, parent_id = undefined } = req.body || {};
@@ -316,8 +316,7 @@ router.patch('/:resource/:id', async (req, res) => {
   const table = TABLES[resource];
   if (!table) return res.status(404).json({ error: `Unknown resource: ${resource}` });
   const db = getDb();
-  const id = Number.parseInt(req.params.id, 10);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
+  const id = intParam(req.params.id, { name: 'id' });
 
   const before = await db.prepare(`SELECT * FROM ${table} WHERE id = ? AND tenant_id = ?`)
     .getAsync(id, req.user.tenant_id);
@@ -395,8 +394,7 @@ router.delete('/:resource/:id', async (req, res) => {
     });
   }
   const db = getDb();
-  const id = Number.parseInt(req.params.id, 10);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
+  const id = intParam(req.params.id, { name: 'id' });
 
   const before = await db.prepare(`SELECT * FROM ${table} WHERE id = ? AND tenant_id = ?`)
     .getAsync(id, req.user.tenant_id);
@@ -438,8 +436,7 @@ router.post('/:resource/:id/restore', async (req, res) => {
     return res.status(409).json({ error: `Danh mục "${resource}" không có cột trạng thái.` });
   }
   const db = getDb();
-  const id = Number.parseInt(req.params.id, 10);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
+  const id = intParam(req.params.id, { name: 'id' });
   const before = await db.prepare(`SELECT * FROM ${table} WHERE id = ? AND tenant_id = ?`)
     .getAsync(id, req.user.tenant_id);
   if (!before) return res.status(404).json({ error: 'Not found' });
