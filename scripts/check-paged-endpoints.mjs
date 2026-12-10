@@ -22,11 +22,13 @@ if (!token) { console.error('  Không đăng nhập được'); process.exit(1);
 
 const CASES = [
   // [mô tả, path, có phải endpoint phân trang không]
-  ['shop-drawings cơ bản', '/api/projects/1/shop-drawings?limit=25', true],
-  ['shop-drawings + status', '/api/projects/1/shop-drawings?status=APPROVED&limit=25', true],
-  ['shop-drawings + search', '/api/projects/1/shop-drawings?search=BOH&limit=25', true],
-  ['shop-drawings trang sau', '/api/projects/1/shop-drawings?limit=25&offset=175', true],
-  ['shop-drawings offset vượt', '/api/projects/1/shop-drawings?limit=25&offset=9999', true],
+  // Endpoint legacy đã nghỉ hưu ở Pha 9 (410 GONE, xem legacy-retire.mjs) —
+  // bộ này đo hình dạng phân trang của đầu mối v2 thay thế.
+  ['submittals shop cơ bản', '/api/projects/1/submittals?type=SHOP_DRAWING&limit=25', true],
+  ['submittals shop + status', '/api/projects/1/submittals?type=SHOP_DRAWING&status=APPROVED&limit=25', true],
+  ['submittals shop + search', '/api/projects/1/submittals?type=SHOP_DRAWING&search=BOH&limit=25', true],
+  ['submittals shop trang sau', '/api/projects/1/submittals?type=SHOP_DRAWING&limit=25&offset=175', true],
+  ['submittals shop offset vượt', '/api/projects/1/submittals?type=SHOP_DRAWING&limit=25&offset=9999', true],
   ['issues', '/api/projects/1/issues?limit=25', true],
   ['issues + status', '/api/projects/1/issues?status=OPEN&limit=25', true],
   ['issues + severity', '/api/projects/1/issues?severity=HIGH&limit=25', true],
@@ -35,11 +37,11 @@ const CASES = [
   ['bim-models', '/api/projects/1/bim-models?limit=25', true],
   ['audit', '/api/audit?limit=25', true],
   ['audit + lọc', '/api/audit?resource_type=issue&limit=25', true],
-  ['material-submittals', '/api/material-submittals?project_id=1&status=SUBMITTED&limit=20', true],
+  ['submittals material', '/api/projects/1/submittals?type=MATERIAL&status=SUBMITTED&limit=20', true],
   ['payment-requests', '/api/projects/1/payment-requests?status=PENDING&limit=20', true],
   ['payment-requests không lọc', '/api/projects/1/payment-requests?limit=25', true],
   // Route cũ, không phân trang: vẫn phải trả mảng.
-  ['shop-drawings route cũ', '/api/shop-drawings?project_id=1', false],
+  ['submittals route cũ', '/api/submittals?project_id=1&limit=25', false],
   ['issues route cũ', '/api/issues?project_id=1', false],
 ];
 
@@ -80,12 +82,12 @@ console.log(bad ? `\n  ${bad}/${CASES.length} endpoint lỗi` : `\n  ${CASES.len
 // ---------------------------------------------------------------------------
 const HOSTILE = [
   // [nhãn, path không kèm query]
-  ['projects/:id/materials', '/api/projects/1/materials'],
+  ['projects/:id/procurement/material-requests', '/api/projects/1/procurement/material-requests'],
   ['projects/:id/manpower', '/api/projects/1/manpower'],
   ['projects/:id/construction-schedule', '/api/projects/1/construction-schedule'],
-  ['projects/:id/material-submittals', '/api/projects/1/material-submittals'],
+  ['projects/:id/submittals?type=MATERIAL', '/api/projects/1/submittals?type=MATERIAL'],
   ['projects/:id/invoices', '/api/projects/1/invoices'],
-  ['shop-drawings', '/api/projects/1/shop-drawings'],
+  ['projects/:id/submittals?type=SHOP_DRAWING', '/api/projects/1/submittals?type=SHOP_DRAWING'],
   ['issues', '/api/projects/1/issues'],
   ['qa-inspections', '/api/projects/1/qa-inspections'],
   ['payment-requests', '/api/projects/1/payment-requests'],
