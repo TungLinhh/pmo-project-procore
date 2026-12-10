@@ -27,6 +27,7 @@ import DataReadiness from './hq/DataReadiness.jsx';
 import Suspensions from './hq/Suspensions.jsx';
 import PlanChange from './hq/PlanChange.jsx';
 import Assistant from './hq/Assistant.jsx';
+import EntityExplorer from './hq/EntityExplorer.jsx';
 import CommandCenter from './hq/CommandCenter.jsx';
 import BimLibrary from './hq/BimLibrary.jsx';
 // BIM viewer lazy: three + web-ifc (~1MB) must never join the main bundle.
@@ -133,6 +134,7 @@ export default function App() {
           <Route path="backups" element={<LegacySettings section="backups" />} />
           <Route path="assistant" element={<Assistant />} />
           <Route path="command" element={<CommandCenter />} />
+          <Route path="explorer" element={<EntityExplorer />} />
           <Route path="bim" element={<BimLibrary />} />
           <Route path="bim/:uploadId" element={<Suspense fallback={<div className="empty">{t('app.loading_3d')}</div>}><BimViewer /></Suspense>} />
           <Route path="settings/*" element={<Settings />} />

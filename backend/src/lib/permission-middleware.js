@@ -21,6 +21,10 @@ const ROUTE_MODULE_MAP = [
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/payments$/, module:'payment', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/(manpower|daily-reports)$/, module:'daily_report', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/departments$/, module:'master_data', action:'read' },
+  // Explorer + lineage đọc xuyên miền theo tenant (handler tự khoá tenant):
+  // control/read là cổng tối thiểu cho demo; siết theo từng entity là việc sau.
+  { method:'GET', pattern:/^\/api\/entities(?:\/|$)/, module:'control', action:'read' },
+  { method:'GET', pattern:/^\/api\/lineage(?:\/|$)/, module:'control', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/department-mappings$/, module:'work_item', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/(uploads|bim-models)$/, module:'file_upload', action:'read' },
   { method:'GET', pattern:/^\/api\/planner\/approval-queue$/, module:'control', action:'read' },

@@ -47,7 +47,7 @@ const WORKSPACES = [
     { to: '/hq/suspensions', labelKey: 'susp.title' },
     { to: '/hq/approval', labelKey: 'nav.approval' },
   ] },
-  { id: 'data', to: '/hq/data', labelKey: 'workspace.data', icon: ICON.database, pinned: true, routes: ['/hq/data', '/hq/projects', '/hq/uploads', '/hq/data-readiness', '/hq/bim', '/hq/otd'] },
+  { id: 'data', to: '/hq/data', labelKey: 'workspace.data', icon: ICON.database, pinned: true, routes: ['/hq/data', '/hq/projects', '/hq/uploads', '/hq/data-readiness', '/hq/bim', '/hq/otd', '/hq/explorer'] },
   { id: 'settings', to: '/hq/settings', labelKey: 'ux.settings', icon: ICON.settings, pinned: true,
     routes: ['/hq/settings', '/hq/notifications', '/hq/audit', '/hq/ai-config', '/hq/health-config', '/hq/approval-chains', '/hq/master-data', '/hq/security', '/hq/data-security', '/hq/ops', '/hq/backups'] },
 ];

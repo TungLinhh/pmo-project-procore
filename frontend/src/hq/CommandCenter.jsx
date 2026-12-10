@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { construction, constructionProgress, dashboard, getUser, projects, request } from '../api/index.js';
+import { construction, constructionProgress, dashboard, getUser, procurement, projects, request, submittals } from '../api/index.js';
 import ScheduleGantt from '../components/ScheduleGantt.jsx';
 import ZoneMap from '../components/ZoneMap.jsx';
 import DependencyGraph from '../components/DependencyGraph.jsx';
 import DataState from '../components/DataState.jsx';
 import PageShell from '../components/PageShell.jsx';
+import PillarControlPanel from '../components/PillarControlPanel.jsx';
+import VisualBuilder from '../components/VisualBuilder.jsx';
 import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { t, useLang } from '../i18n/index.js';
-import { formatApiDate, formatApiDay, formatApiNumber } from '../utils/datetime.js';
+import { formatApiCurrency, formatApiDate, formatApiDay, formatApiNumber } from '../utils/datetime.js';
 import '../styles/command-center.css';
 
 // Portfolio health order: worst first (red, yellow, unknown, green).
@@ -239,6 +241,26 @@ export default function CommandCenter() {
     },
     { items: [], zones: [], links: [] },
   );
+  // VisualBuilder datasets beyond the schedule: nạp khi mount section, lỗi
+  // một nguồn không kéo sập nguồn còn lại (allSettled, thiếu thì rỗng).
+  const visualRes = useAsyncResource(
+    privileged && projectId ? `command-visual:${projectId}` : null,
+    async () => {
+      const [subResult, mrResult] = await Promise.allSettled([
+        submittals.list(projectId, { limit: 200 }),
+        procurement.listMaterialRequests(projectId, { limit: 200 }),
+      ]);
+      const rowsOf = (r) => (r.status === 'fulfilled' ? r.value?.rows || [] : []);
+      return { submittals: rowsOf(subResult), materialRequests: rowsOf(mrResult) };
+    },
+    { submittals: [], materialRequests: [] },
+  );
+  // Thẻ đề xuất AI là trạng thái cục bộ: đóng thẻ chỉ ẩn ở màn này, không
+  // gọi endpoint ghi nào. Đổi dự án thì thẻ thuộc dự án cũ tự biến mất.
+  const [aiCard, setAiCard] = useKeyedState(projectId, null);
+  const [aiError, setAiError] = useKeyedState(projectId, null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [showPillarPanel, setShowPillarPanel] = useKeyedState(projectId, false);
 
   if (!privileged) {
     return (
@@ -312,10 +334,92 @@ export default function CommandCenter() {
   const overdueIds = scheduleItems.filter((i) => isItemOverdue(i, todayStr)).map((i) => i.id);
   const focusActivityId = selectedActivityId || overdueIds[0] || scheduleItems[0]?.id || null;
 
+  // --- AI staged proposal (CTL-02): chỉ simulate + giữ thẻ ở state cục bộ.
+  // Simulate endpoint tự lưu một DRAFT kịch bản phía server (route cũ của
+  // PillarControlPanel), nhưng panel này không bao giờ gọi apply/rollback.
+  const aiResult = aiCard?.result || null;
+  const aiCost = aiResult?.after?.estimated_cost_vnd ?? aiResult?.after?.cost_estimate
+    ?? aiResult?.after?.estimated_cost ?? aiResult?.deltas?.estimated_cost_vnd ?? null;
+  const aiDaysSaved = aiResult?.deltas?.cut_days
+    ?? (aiResult?.before?.remaining_days != null && aiResult?.after?.remaining_days != null
+      ? aiResult.before.remaining_days - aiResult.after.remaining_days
+      : null);
+  const aiCriticalIds = (() => {
+    const cpm = aiResult?.after?.cpm;
+    const fromCpm = Array.isArray(cpm?.critical_item_ids) ? cpm.critical_item_ids : [];
+    const fromPerItem = Array.isArray(cpm?.per_item)
+      ? cpm.per_item.map((p) => (p && typeof p === 'object' ? p.id : p)).filter((id) => id != null)
+      : [];
+    return [...new Set([...fromCpm, ...fromPerItem].map(Number).filter((id) => Number.isFinite(id)))];
+  })();
+  const aiEvidence = aiCriticalIds
+    .map((id) => scheduleItems.find((item) => Number(item.id) === id))
+    .filter(Boolean)
+    .slice(0, 6)
+    .map((item) => {
+      const endDay = String(item.end || '').slice(0, 10);
+      const lateDays = /^\d{4}-\d{2}-\d{2}$/.test(endDay) && !isItemDone(item)
+        ? Math.round((new Date(`${todayStr}T00:00:00Z`) - new Date(`${endDay}T00:00:00Z`)) / 86400000)
+        : 0;
+      return { item, lateDays: lateDays > 0 ? lateDays : 0 };
+    });
+
+  const proposeAi = async () => {
+    if (!projectId || aiBusy) return;
+    setAiBusy(true);
+    setAiError(null);
+    setShowPillarPanel(false);
+    try {
+      const row = await request(`/projects/${projectId}/pillar-scenarios/simulate`, {
+        method: 'POST',
+        body: { type: 'CTL-02', params: { cut_days: 7 } },
+      });
+      let result = row?.result;
+      if (result && typeof result !== 'object') {
+        try { result = JSON.parse(result); } catch { result = {}; }
+      }
+      setAiCard({ scenarioId: row?.id ?? null, result: result && typeof result === 'object' ? result : {} });
+    } catch (e) {
+      // 422 INSUFFICIENT_DATA: errorBody mang message của server trong
+      // e.message — DataState hiển thị nguyên văn cho 422.
+      setAiError(e);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+  const dismissAi = () => {
+    setAiCard(null);
+    setShowPillarPanel(false);
+  };
+  const focusEvidence = (item) => {
+    setSelectedZoneId(null);
+    setSelectedActivityId(item.id);
+    document.querySelector('[data-testid="command-schedule-panel"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const visualDatasets = [
+    {
+      id: 'submittals', label: t('cmd.visual_ds_submittals'),
+      rows: visualRes.data?.submittals || [],
+      groupOf: (r) => String(r?.status || ''),
+    },
+    {
+      id: 'material-requests', label: t('cmd.visual_ds_material_requests'),
+      rows: visualRes.data?.materialRequests || [],
+      groupOf: (r) => String(r?.status || ''),
+    },
+    {
+      id: 'schedule', label: t('cmd.visual_ds_schedule'),
+      rows: scheduleItems,
+      groupOf: (r) => String(r?.status || ''),
+    },
+  ];
+
   const refresh = () => {
     portfolioRes.reload();
     curvesRes.reload();
     zonesRes.reload();
+    visualRes.reload();
   };
   const toggleCard = (filterKey) => setFilter((prev) => (prev === filterKey ? null : filterKey));
 
@@ -560,6 +664,133 @@ export default function CommandCenter() {
                   </div>
                 </div>
               </div>
+            )}
+          </section>
+
+          <section className="command-panel" data-testid="command-ai-panel">
+            <div className="section-title">
+              <span>{t('cmd.ai_panel_title')}</span>
+              {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
+            </div>
+            {!projectId ? (
+              <DataState kind="empty" reason={t('cmd.select_project')} />
+            ) : (
+              <>
+                <div className="command-ai-row">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={proposeAi}
+                    disabled={aiBusy}
+                    data-testid="command-ai-propose"
+                  >
+                    {aiBusy && <span className="spinner" aria-hidden="true" />}
+                    {t('cmd.ai_propose')}
+                  </button>
+                </div>
+                {aiError && (
+                  <div style={{ marginTop: 'var(--space-3)' }}>
+                    <DataState kind="error" error={aiError} requestId={aiError.requestId} retry={proposeAi} />
+                  </div>
+                )}
+                {aiCard && aiResult && (
+                  <div className="command-ai-card" data-testid="command-ai-card">
+                    <div className="command-ai-card-head">
+                      <strong>{t('cmd.ai_card_title')}</strong>
+                      <span className="command-ai-lines" style={{ marginTop: 0 }}>
+                        <span>
+                          {`${t('cmd.ai_risk_label')}: `}
+                          <span className={`badge ${aiResult.risk === 'HIGH' ? 'workflow-OVERDUE' : aiResult.risk === 'MED' ? 'workflow-PENDING' : 'workflow-APPROVED'}`}>
+                            {aiResult.risk || t('g.no_data')}
+                          </span>
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        className="command-ai-dismiss"
+                        aria-label={t('cmd.ai_dismiss_aria')}
+                        onClick={dismissAi}
+                      >
+                        {'×'}
+                      </button>
+                    </div>
+                    <div className="command-ai-lines">
+                      <span>
+                        {t('cmd.ai_completion', {
+                          before: aiResult.before?.completion ? formatApiDay(aiResult.before.completion) : t('g.no_data'),
+                          after: aiResult.after?.completion ? formatApiDay(aiResult.after.completion) : t('g.no_data'),
+                        })}
+                      </span>
+                      {aiDaysSaved != null && Number.isFinite(Number(aiDaysSaved)) && (
+                        <span>{t('cmd.ai_days_saved', { days: formatApiNumber(Number(aiDaysSaved)) })}</span>
+                      )}
+                      {aiCost != null && (
+                        <span>{t('cmd.ai_cost', { cost: formatApiCurrency(aiCost) })}</span>
+                      )}
+                    </div>
+                    {(aiResult.notes_vi || []).length > 0 && (
+                      <ul className="command-ai-notes">
+                        {(aiResult.notes_vi || []).slice(0, 2).map((note, i) => (
+                          <li key={i}>{note}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {aiEvidence.length > 0 && (
+                      <div className="command-ai-chips">
+                        <span className="command-ai-chips-label">{t('cmd.ai_evidence')}</span>
+                        {aiEvidence.map(({ item, lateDays }) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={`command-ai-chip${lateDays > 0 ? ' command-ai-chip-late' : ''}`}
+                            onClick={() => focusEvidence(item)}
+                          >
+                            {lateDays > 0
+                              ? `${item.name} · ${t('cmd.ai_overdue_days', { days: formatApiNumber(lateDays) })}`
+                              : item.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="command-ai-actions">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        aria-expanded={showPillarPanel}
+                        onClick={() => setShowPillarPanel((v) => !v)}
+                      >
+                        {t('cmd.ai_open')}
+                      </button>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={dismissAi}>
+                        {t('g.cancel')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {showPillarPanel && aiCard && (
+                  <PillarControlPanel
+                    projectId={projectId}
+                    projectCode={selectedRow?.project?.code}
+                    onApplied={refresh}
+                  />
+                )}
+              </>
+            )}
+          </section>
+
+          <section className="command-panel" data-testid="command-visual-panel">
+            <div className="section-title">
+              <span>{t('cmd.visual_title')}</span>
+              {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
+            </div>
+            {!projectId ? (
+              <DataState kind="empty" reason={t('cmd.select_project')} />
+            ) : visualRes.error ? (
+              <DataState kind="error" reason={visualRes.error.message} requestId={visualRes.error.requestId} retry={visualRes.reload} />
+            ) : visualRes.loading && !visualRes.data?.submittals?.length && !visualRes.data?.materialRequests?.length && scheduleItems.length === 0 ? (
+              <DataState kind="loading" />
+            ) : (
+              <VisualBuilder datasets={visualDatasets} emptyText={t('cmd.visual_empty')} />
             )}
           </section>
         </>

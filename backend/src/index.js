@@ -42,6 +42,8 @@ import {
 } from './routes/rfis.js';
 import { projectCorrespondencesRouter, correspondenceResourceRouter } from './routes/correspondence.js';
 import { projectLegalTemplatesRouter, legalTemplatesRouter } from './routes/legal-templates.js';
+import entitiesRouter from './routes/entities.js';
+import lineageRouter from './routes/lineage.js';
 import { projectConstructionRouter, boqRouter, activityRouter, progressEntryRouter } from './routes/progress.js';
 import {
   projectProcurementRouter,
@@ -247,6 +249,8 @@ app.use('/api/projects/:id/correspondences', projectCorrespondencesRouter); // s
 app.use('/api/correspondences', correspondenceResourceRouter);     // sổ văn bản (P0-6, resource)
 app.use('/api/projects/:id/legal-template', projectLegalTemplatesRouter); // mẫu biểu áp dụng cho dự án (P0-1)
 app.use('/api/legal-templates', legalTemplatesRouter);              // bộ mẫu biểu theo version (P0-1)
+app.use('/api/entities', entitiesRouter);                             // Object Explorer-lite: registry thực thể theo tenant (showcase)
+app.use('/api/lineage', lineageRouter);                               // truy vết file->dòng->bản ghi->audit (showcase)
 app.use('/api/shop-drawings', shopRouter);
 app.use('/api/material-submittals', materialSubmittalsRouter);
 app.use('/api', paymentRouter);                                // /api/projects/:id/contracts (POST), /api/contracts/:id/invoices, /api/invoices/:id/payment-requests, /api/payment-requests/:id

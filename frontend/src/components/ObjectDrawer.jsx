@@ -1,0 +1,246 @@
+import { useAsyncResource } from '../hooks/useAsyncResource.js';
+import { useEscape } from '../hooks/useEscape.js';
+import { authorizedFetch } from '../api/index.js';
+import { DataState } from './DataState.jsx';
+import { t, useLang } from '../i18n/index.js';
+import { formatApiDate, formatApiDay, formatApiNumber } from '../utils/datetime.js';
+
+// Nhãn cột ưu tiên khoá i18n có sẵn; cột lạ suy từ tên cột do API trả
+// (data-driven) thay vì thêm khoá dịch mới cho từng entity.
+const COLUMN_LABEL_KEYS = {
+  status: 'pay.lbl_status',
+  type: 'subm.type',
+  kind: 'subm.type',
+  severity: 'g.severity',
+  category: 'g.category',
+  zone_id: 'data.zone',
+  project_id: 'g.project',
+  vendor_id: 'proc.vendor',
+  code: 'data.code',
+  name_vi: 'data.project_name',
+  begin_date: 'data.start_date',
+  start_date: 'data.start_date',
+  end_date: 'data.end_date',
+  report_date: 'data.report_date',
+  amount: 'data.amount',
+  due_date: 'data.due_date',
+};
+
+function entityColumnLabel(column) {
+  const key = COLUMN_LABEL_KEYS[column];
+  if (key) {
+    const translated = t(key);
+    if (translated !== key) return translated;
+  }
+  return String(column || '')
+    .replace(/_id$/, '')
+    .split('_')
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+function formatEntityValue(value) {
+  if (value == null || value === '') return t('g.no_data');
+  if (typeof value === 'boolean') return value ? t('approval.yes') : t('approval.no');
+  if (typeof value === 'number') return formatApiNumber(value);
+  const text = String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return formatApiDay(text);
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+    return /T00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/.test(text)
+      ? formatApiDay(text)
+      : formatApiDate(text);
+  }
+  return text;
+}
+
+function entityRowTitle(row, entity) {
+  if (!row) return '';
+  const preferred = [entity?.titleColumn, entity?.subtitleColumn,
+    'name_vi', 'title_vi', 'title', 'contract_name', 'request_no',
+    'code', 'description_vi', 'report_date'];
+  for (const column of preferred) {
+    if (!column) continue;
+    const value = row[column];
+    if (value != null && value !== '') return formatEntityValue(value);
+  }
+  return `#${row.id ?? ''}`;
+}
+
+function entityLinkLabel(link, lang) {
+  if (link?.labelKey) {
+    const translated = t(link.labelKey);
+    if (translated !== link.labelKey) return translated;
+  }
+  return (lang === 'en' ? link?.labelEn : link?.labelVi)
+    || link?.label
+    || link?.toEntity
+    || '';
+}
+
+// apiBasePath nhận dạng '/api/entities' (mặc định theo spec); cũng chấp
+// nhận '/entities' để nơi gọi nối bằng requestPage không bị lặp '/api/api'.
+function entityApiUrl(apiBasePath, suffix = '') {
+  const base = String(apiBasePath || '/api/entities').replace(/\/+$/, '');
+  const full = base.startsWith('/api/')
+    ? base
+    : `/api${base.startsWith('/') ? base : `/${base}`}`;
+  return `${full}${suffix}`;
+}
+
+async function fetchEntityJson(url) {
+  const response = await authorizedFetch(url);
+  return response.json();
+}
+
+function isScalar(value) {
+  return value == null || ['string', 'number', 'boolean'].includes(typeof value);
+}
+
+export default function ObjectDrawer({
+  entityType,
+  entityId,
+  open,
+  onClose,
+  apiBasePath = '/api/entities',
+  onNavigate,
+}) {
+  const lang = useLang();
+  const canFetch = Boolean(open && entityType && entityId != null && entityId !== '');
+  const resource = useAsyncResource(
+    canFetch ? JSON.stringify([apiBasePath, entityType, entityId]) : null,
+    async () => {
+      const detailPromise = fetchEntityJson(
+        entityApiUrl(apiBasePath, `/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`),
+      );
+      // History là phụ: lỗi của nó không được làm mất phần chi tiết.
+      const historyPromise = fetchEntityJson(
+        entityApiUrl(apiBasePath, `/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}/history`),
+      ).then((data) => (Array.isArray(data) ? data : data?.history || [])).catch(() => []);
+      const [detail, history] = await Promise.all([detailPromise, historyPromise]);
+      return { detail, history };
+    },
+    { detail: null, history: [] },
+  );
+  useEscape(Boolean(open), onClose);
+
+  if (!open) return null;
+
+  const entity = resource.data?.detail?.entity || null;
+  const links = Array.isArray(resource.data?.detail?.links) ? resource.data.detail.links : [];
+  const history = Array.isArray(resource.data?.history) ? resource.data.history : [];
+  const title = entityRowTitle(entity, null) || `#${entityId ?? ''}`;
+  const fields = entity
+    ? Object.entries(entity).filter(([key, value]) => key !== 'tenant_id' && isScalar(value))
+    : [];
+
+  return (
+    <div
+      data-testid="object-drawer-backdrop"
+      onClick={onClose}
+      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 1000 }}
+    >
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        data-testid="object-drawer"
+        onClick={(event) => event.stopPropagation()}
+        style={{
+          position: 'fixed', right: 0, top: 0, height: '100%',
+          width: 'min(480px, 92vw)', overflowY: 'auto', padding: 16,
+          background: 'var(--surface, #fff)', color: 'var(--text, inherit)',
+          borderLeft: '1px solid var(--border, #ddd)',
+          boxShadow: '-8px 0 24px rgba(0,0,0,0.18)',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+          <div>
+            <h2 style={{ margin: '0 0 4px' }}>{title}</h2>
+            <small>{entityType} #{String(entityId ?? '')}</small>
+          </div>
+          <button type="button" className="btn btn-secondary" onClick={onClose} data-testid="object-drawer-close">
+            {t('g.close')}
+          </button>
+        </div>
+
+        {resource.loading ? <DataState kind="loading" /> : null}
+        {!resource.loading && resource.error ? (
+          <DataState kind="error" reason={resource.error.message} requestId={resource.error.requestId} retry={resource.reload} />
+        ) : null}
+        {!resource.loading && !resource.error && !entity ? (
+          <DataState kind="empty" reason={t('data.no_rows_reason')} />
+        ) : null}
+
+        {entity ? (
+          <>
+            <section aria-label={t('workspace.data')} style={{ marginTop: 16 }}>
+              <h3 style={{ margin: '0 0 8px' }}>{t('workspace.data')}</h3>
+              <dl style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 40%) 1fr', gap: '6px 12px', margin: 0 }}>
+                {fields.map(([key, value]) => (
+                  <div key={key} style={{ display: 'contents' }}>
+                    <dt style={{ fontWeight: 600 }}>{entityColumnLabel(key)}</dt>
+                    <dd style={{ margin: 0, overflowWrap: 'anywhere' }}>{formatEntityValue(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section aria-label={t('cmp.links_count', { n: links.length })} style={{ marginTop: 20 }}>
+              <h3 style={{ margin: '0 0 8px' }}>{t('cmp.links_count', { n: links.length })}</h3>
+              {links.length === 0 ? <DataState kind="empty" reason={t('g.no_data')} /> : (
+                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 }}>
+                  {links.map((link, index) => {
+                    const samples = Array.isArray(link.sample) ? link.sample : [];
+                    return (
+                      <li key={`${link.toEntity}:${link.fk || index}:${index}`}>
+                        <strong>{entityLinkLabel(link, lang)}</strong>{' '}
+                        <span>({formatApiNumber(Number(link.total) || 0)})</span>
+                        {samples.length > 0 && (
+                          <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                            {samples.map((sample) => (
+                              <li key={sample.id}>
+                                {onNavigate ? (
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    onClick={() => onNavigate(link.toEntity, sample.id)}
+                                    data-testid="object-drawer-link"
+                                    data-entity-type={link.toEntity}
+                                    data-entity-id={sample.id}
+                                  >
+                                    {formatEntityValue(sample.title ?? `#${sample.id}`)}
+                                  </button>
+                                ) : formatEntityValue(sample.title ?? `#${sample.id}`)}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            <section aria-label={t('exec.view_history')} style={{ marginTop: 20 }}>
+              <h3 style={{ margin: '0 0 8px' }}>{t('exec.view_history')}</h3>
+              {history.length === 0 ? <DataState kind="empty" reason={t('g.no_data')} /> : (
+                <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 8 }}>
+                  {history.map((entry) => (
+                    <li key={entry.id ?? `${entry.recorded_at || entry.created_at}-${entry.action}`}>
+                      <strong>{formatEntityValue(entry.action)}</strong>
+                      {entry.user_name ? <> · {formatEntityValue(entry.user_name)}</> : null}
+                      <div><small>{formatEntityValue(entry.recorded_at || entry.created_at)}</small></div>
+                      {entry.note ? <div style={{ overflowWrap: 'anywhere' }}>{formatEntityValue(entry.note)}</div> : null}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          </>
+        ) : null}
+      </aside>
+    </div>
+  );
+}
