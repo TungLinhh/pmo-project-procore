@@ -173,6 +173,10 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--c-text); }
 .badge.health-BEHIND { background: var(--c-behind-bg); color: var(--c-behind); }
 .badge.health-CRITICAL { background: var(--c-critical-bg); color: var(--c-critical); }
 .badge.health-OVERDUE { background: var(--c-overdue-bg); color: var(--c-overdue); font-weight: 600; }
+.badge.health-GREEN { background: var(--c-on-track-bg); color: var(--c-on-track); }
+.badge.health-YELLOW { background: var(--c-watch-bg); color: var(--c-watch); }
+.badge.health-RED { background: var(--c-behind-bg); color: var(--c-behind); }
+.badge.health-UNKNOWN { background: var(--c-surface-2); color: var(--c-text-2); }
 .badge.sev-HIGH { background: var(--c-critical-bg); color: var(--c-critical); }
 .badge.sev-MED { background: var(--c-watch-bg); color: var(--c-watch); }
 .badge.sev-LOW { background: var(--c-on-track-bg); color: var(--c-on-track); }

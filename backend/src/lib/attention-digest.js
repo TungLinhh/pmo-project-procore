@@ -42,7 +42,7 @@ async function digest(tenantId, { date = localDateStr(), force = false } = {}) {
   const [projects, users, memberships] = await Promise.all([
     // Dự án đã đóng vẫn vào digest (gắn nhãn "đã dừng") — nghĩa vụ quá hạn
     // của dự án dừng vẫn cần người thấy, trước đây bị lọc im lặng theo ACTIVE.
-    db.prepare(`SELECT id, code, name_vi, pm_user_id, status FROM projects WHERE tenant_id = ? ORDER BY id`).allAsync(tenantId),
+    db.prepare(`SELECT id, code, name_vi, pm_user_id, status FROM projects WHERE tenant_id = ? AND status IN ('ACTIVE', 'CLOSED') ORDER BY id`).allAsync(tenantId),
     db.prepare(`SELECT id, role, is_ceo, name FROM users WHERE tenant_id = ? AND (role = 'admin' OR is_ceo OR role = 'pm') ORDER BY id`).allAsync(tenantId),
     db.prepare(`SELECT m.project_id, m.user_id FROM project_members m JOIN projects p ON p.id = m.project_id WHERE p.tenant_id = ?`).allAsync(tenantId),
   ]);

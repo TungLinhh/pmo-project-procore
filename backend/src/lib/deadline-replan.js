@@ -225,7 +225,7 @@ export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy 
     const r = await client.query(
       `INSERT INTO ai_drafts (tenant_id, project_id, kind, title, body, payload)
        VALUES ($1, $2, 'schedule_replan', $3, $4, $5) RETURNING *`,
-      [tenantId, projectId, `[AI] Đề xuất timeline về deadline ${targetEnd} (${projectCode || 'project ' + projectId})`,
+      [tenantId, projectId, `${provider === 'template' ? '' : '[AI] '}Đề xuất timeline về deadline ${targetEnd} (${projectCode || 'project ' + projectId})`,
        body, JSON.stringify({
          scenario_id: scenario.id, target_end_date: targetEnd,
          feasible: out.feasible, days_saved: out.days_saved,
@@ -246,9 +246,10 @@ export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy 
     const approvers = await db.prepare(
       `SELECT id FROM users WHERE tenant_id = ? AND (role = 'admin' OR is_ceo) ORDER BY id`
     ).allAsync(tenantId);
+    const aiPrefix = provider === 'template' ? '' : '[AI] ';
     const title = out.feasible
-      ? `[AI] Đề xuất timeline mới cho ${projectCode} (kịp deadline ${targetEnd})`
-      : `[AI] Deadline ${targetEnd} (${projectCode}) KHÔNG khả thi — cần CEO quyết`;
+      ? `${aiPrefix}Đề xuất timeline mới cho ${projectCode} (kịp deadline ${targetEnd})`
+      : `${aiPrefix}Deadline ${targetEnd} (${projectCode}) KHÔNG khả thi — cần CEO quyết`;
     await notifyMany(approvers.map((u) => u.id), {
       tenantId, projectId: Number(projectId),
       title, body: String(body).slice(0, 500),

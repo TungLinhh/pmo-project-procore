@@ -174,5 +174,12 @@ const loginAfterKill = await loginRaw(EMAIL_EXT, 'ExtProv456!');
 ok(loginAfterKill.status === 403 && loginAfterKill.data?.error === 'ACCOUNT_EXPIRED' && !loginAfterKill.data?.token,
   `login sau hết hạn -> 403 ACCOUNT_EXPIRED, không cấp token (got ${loginAfterKill.status} ${loginAfterKill.data?.error})`);
 
+// 9. Chặn tự khoá: admin tự PATCH role/hạn của chính mình -> 422 (verify H1).
+const adminId = Number((await db.prepare("SELECT id FROM users WHERE email = 'admin@hbg.com'").getAsync())?.id);
+const selfPatch = await patch(`/api/admin/users/${adminId}`, adminToken, { role: 'site' });
+ok(selfPatch.status === 422, `admin tu ha role cua minh -> 422 (got ${selfPatch.status})`);
+const selfExpire = await patch(`/api/admin/users/${adminId}`, adminToken, { expires_at: new Date(Date.now() - 60000).toISOString() });
+ok(selfExpire.status === 422, `admin tu dat han qua khu cho minh -> 422 (got ${selfExpire.status})`);
+
 await closeDb();
 summary();

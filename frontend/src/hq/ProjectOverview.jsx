@@ -55,6 +55,7 @@ export default function ProjectOverview() {
   }
 
   async function closeEvmPeriod() {
+    evmReqSeq.current += 1;
     const ok = confirm ? await confirm({
       title: t('evm.close_title'),
       message: t('evm.close_message', { date: evmAsOf }),
@@ -75,7 +76,7 @@ export default function ProjectOverview() {
   }
 
   const resource = useAsyncResource(`${id}:${canEdit}`, async () => {
-    const [list, rows, submittalPage, departments, dq] = await Promise.all([projects.list(), construction.schedule(id, { limit: 5000 }), submittals.list(id, { limit: 500 }),
+    const [list, rows, submittalPage, departments, dq] = await Promise.all([projects.listAll(), construction.schedule(id, { limit: 5000 }), submittals.list(id, { limit: 500 }),
       canEdit ? masterData.departments() : [],
       // Khối "việc cần xử lý" là phụ: lỗi quyền/route không được làm hỏng
       // toàn bộ trang tổng quan dự án.
@@ -297,9 +298,9 @@ export default function ProjectOverview() {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
           <label>{t('evm.as_of')}{' '}
             <input type="date" data-testid="evm-as-of" value={evmAsOf} max={todayLocal()}
-              onChange={e => { setEvmAsOf(e.target.value); setEvm(null); setEvmError(''); }} />
+              onChange={e => { evmReqSeq.current += 1; setEvmAsOf(e.target.value); setEvm(null); setEvmError(''); }} />
           </label>
-          <button className="btn btn-secondary btn-sm" data-testid="evm-load" disabled={evmLoading || !evmAsOf} onClick={() => loadEvm(evmAsOf)}>{t('evm.load')}</button>
+          <button className="btn btn-secondary btn-sm" data-testid="evm-load" disabled={evmLoading || evmClosing || !evmAsOf} onClick={() => loadEvm(evmAsOf)}>{t('evm.load')}</button>
           {canCloseEvm && !evm?.period_closed && (
             <button className="btn btn-secondary btn-sm" data-testid="evm-close" disabled={evmClosing || evmLoading || !evmAsOf || evmAsOf > todayLocal()} onClick={closeEvmPeriod}>{t('evm.close_period')}</button>
           )}

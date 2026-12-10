@@ -291,6 +291,8 @@ export const audit = {
 // Projects & related data
 export const projects = {
   list: (opts = {}) => request('/projects', opts),
+  // Cả dự án đã đóng (màn tổng quan cần mở lại được dự án CLOSED bằng URL).
+  listAll: () => request('/projects?include_closed=1'),
   get: (id) => request(`/projects/${id}`),
   zones: (id) => request(`/projects/${id}/zones`),
   areaHierarchy: (id) => request(`/projects/${id}/area-hierarchy`),
@@ -429,7 +431,7 @@ export const rfis = {
   list: (projectId, params) => requestPage(`/projects/${projectId}/rfis${qs(params)}`),
   create: (projectId, body) => request(`/projects/${projectId}/rfis`, { method: 'POST', body }),
   get: (id) => request(`/rfis/${id}`),
-  // extra gồm {answer} khi toStatus=ANSWERED; {reason} khi VOID (backend bỏ qua).
+  // extra gồm {answer} khi toStatus=ANSWERED; {reason} bắt buộc + được lưu khi VOID.
   transition: (id, toStatus, extra = {}) => request(`/rfis/${id}/transition`, { method: 'POST', body: { to_status: toStatus, ...extra } }),
 };
 

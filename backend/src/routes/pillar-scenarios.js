@@ -201,7 +201,8 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
              SET plan_end_date = plan_end_date + $1::int,
                  plan_start_date = CASE WHEN plan_start_date > ${BUSINESS_TODAY_SQL} THEN plan_start_date + $1::int ELSE plan_start_date END,
                  plan_duration_days = GREATEST(1, COALESCE(plan_duration_days,
-                   CASE WHEN plan_start_date IS NOT NULL THEN (plan_end_date - plan_start_date + 1)::integer ELSE 1 END))
+                   CASE WHEN plan_start_date IS NOT NULL THEN (plan_end_date - plan_start_date + 1)::integer ELSE 1 END)
+                   + CASE WHEN plan_start_date > ${BUSINESS_TODAY_SQL} THEN 0 ELSE $1::int END)
              WHERE id = $2 AND project_id = $3`,
             [shiftDays, change.id, scenario.project_id],
           );
@@ -368,11 +369,12 @@ router.post('/projects/:id/pillar-scenarios/simulate', ...CAN_SIMULATE, async (r
     const sourceFingerprint = await proposalFingerprint(getDb(),Number(req.params.id),req.user.tenant_id);
     const baseline = await collectSimBaseline(Number(req.params.id));
     const out = simulate(type, baseline, params || {});
-    if (!out.ok) return res.status(400).json({ error: out.error });
-    // Thiếu dữ liệu nền: không lưu DRAFT rỗng không áp được — trả 422 rõ ràng.
+    // Thiếu dữ liệu nền: không lưu DRAFT rỗng không áp được — trả 422 rõ ràng
+    // (kiểm trước !ok để nhánh ok:false+INSUFFICIENT_DATA không thành 400 sai).
     if (out.status === 'INSUFFICIENT_DATA') {
-      return res.status(422).json({ error: out.notes_vi?.[0] || 'Chưa đủ dữ liệu để mô phỏng', status: out.status, reasons: out.data_quality });
+      return res.status(422).json({ error: out.notes_vi?.[0] || out.error || 'Chưa đủ dữ liệu để mô phỏng', status: out.status, reasons: out.data_quality });
     }
+    if (!out.ok) return res.status(400).json({ error: out.error });
     const { items: _items, all_items: _allItems, links: _links, ...baselineMeta } = baseline;
     const result = { ...out, baseline: baselineMeta, synthetic_baseline: baseline.synthetic, source_fingerprint:sourceFingerprint };
     if (baseline.synthetic) {

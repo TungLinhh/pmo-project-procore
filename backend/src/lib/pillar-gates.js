@@ -187,7 +187,8 @@ export async function collectGateMetrics(projectId, v2 = null) {
 }
 
 function metricValue(metrics, name) {
-  return Number(metrics[name] ?? 0);
+  const v = metrics[name];
+  return v == null ? null : Number(v);
 }
 
 // Đánh giá 1 gate: DISABLED | OPEN | WAITING. Project chưa có dữ liệu nguồn
@@ -209,7 +210,7 @@ export function evaluateGate(def, metrics, override) {
   if (value >= threshold) {
     return { ...def, enabled, threshold_pct: threshold, metric_value: value, state: 'OPEN', reason_vi: `Đạt ${value}% ≥ ngưỡng ${threshold}%.`, scope };
   }
-  return { ...def, enabled, threshold_pct: threshold, metric_value: value, state: 'WAITING', reason_vi: `Mới ${value}% < ngưỡng ${threshold}% (${def.delay_vi}).`, scope };
+  return { ...def, enabled, threshold_pct: threshold, metric_value: value, state: 'WAITING', reason_vi: `Mới ${value ?? 0}% < ngưỡng ${threshold}% (${def.delay_vi}).`, scope };
 }
 
 function hasSourceData(metric, m) {

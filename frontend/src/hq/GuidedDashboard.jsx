@@ -25,7 +25,7 @@ export default function GuidedDashboard() {
   const privileged = me.role === 'admin' || me.is_ceo;
   const portfolioRes = useAsyncResource(privileged ? `portfolio:${reload}` : null, async () => {
     const [rows, summary] = await Promise.all([
-      dashboard.portfolio().catch(() => []),
+      dashboard.portfolio(true).catch(() => []),
       dashboard.summary().catch(() => null),
     ]);
     const order = { red: 0, yellow: 1, unknown: 2, green: 3 };
@@ -54,7 +54,7 @@ export default function GuidedDashboard() {
             {portfolioRes.data.rows.slice(0, 8).map((row) => (
               <Link key={row.project.id} className="stat" to={`/hq/projects/${row.project.id}`}>
                 <div className="label">{row.project.code}</div>
-                <div className="value" style={{ color: row.health?.overall === 'red' ? 'var(--c-behind)' : row.health?.overall === 'yellow' ? 'var(--c-watch)' : 'var(--c-on-track)' }}>
+                <div className="value" style={{ color: row.health?.overall === 'red' ? 'var(--c-behind)' : row.health?.overall === 'yellow' ? 'var(--c-watch)' : row.health?.overall === 'unknown' ? 'var(--c-text-2)' : 'var(--c-on-track)' }}>
                   {row.health?.overall || 'unknown'}
                 </div>
               </Link>

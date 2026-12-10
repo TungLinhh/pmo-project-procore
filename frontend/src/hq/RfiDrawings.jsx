@@ -400,6 +400,7 @@ export default function RfiDrawings() {
               </p>
               <p><strong>{t('rfi.question')}:</strong> {detail.question}</p>
               {detail.answer && <p><strong>{t('rfi.answer_label')}:</strong> {detail.answer}</p>}
+              {detail.void_reason && <p className="meta">{t('rfi.void_reason')}: {detail.void_reason}</p>}
 
               {canWrite && (
                 <div className="toolbar">
@@ -464,11 +465,11 @@ export default function RfiDrawings() {
           <form onSubmit={submitVoid} className="form-grid">
             <label>
               <span>{t('rfi.void_reason')}</span>
-              <textarea className="input" data-testid="rfi-void-reason" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} />
+              <textarea className="input" data-testid="rfi-void-reason" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} required />
             </label>
             <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setVoidOpen(false)}>{t('g.cancel')}</button>
-              <button type="submit" className="btn btn-primary" data-testid="rfi-void-save" disabled={busy}>{t('rfi.void_save')}</button>
+              <button type="submit" className="btn btn-primary" data-testid="rfi-void-save" disabled={busy || !voidReason.trim()}>{t('rfi.void_save')}</button>
             </div>
           </form>
         </Modal>

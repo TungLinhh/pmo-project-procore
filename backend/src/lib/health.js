@@ -80,11 +80,18 @@ export async function collectHealthMetrics(projectId, v2 = null) {
      WHERE c.project_id = ? AND pr.status NOT IN ('PAID', 'REJECTED')
        AND pr.due_date IS NOT NULL AND pr.due_date < ${BUSINESS_TODAY_SQL}`
   ).getAsync(projectId).then((r) => Number(r?.c || 0));
+  const hasPayments = await db.prepare(
+    `SELECT 1 FROM payment_requests pr
+     JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
+     WHERE c.project_id = ? LIMIT 1`,
+  ).getAsync(projectId).then(Boolean);
   return {
     ...gates,
-    payment_overdue: payOverdue,
-    material_delayed: gates.material_delayed ?? 0,
-    overdue_items: gates.overdue_items ?? 0,
+    // Nguồn vắng mặt (tổng mẫu bằng 0) -> null (unknown) thay vì 0 xanh giả:
+    // dự án trống phải hiện unknown ở mọi tín hiệu không có dữ liệu.
+    payment_overdue: hasPayments ? payOverdue : null,
+    material_delayed: gates.material_total > 0 ? (gates.material_delayed ?? 0) : null,
+    overdue_items: gates.schedule_total > 0 ? (gates.overdue_items ?? 0) : null,
     v2: metricsV2,
   };
 }
@@ -108,7 +115,7 @@ export async function getProjectHealth(tenantId, projectId, v2 = null) {
     approval_pct: metrics.shop_approved_pct,
     payment_overdue: metrics.payment_overdue,
     material_delayed: metrics.material_delayed,
-    ncr_open: metrics.ncr_open ?? 0,
+    ncr_open: metrics.ncr_open ?? null,
   };
   const pillars = {
     shop: 'approval_pct',

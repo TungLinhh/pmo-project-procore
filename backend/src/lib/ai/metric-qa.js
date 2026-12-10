@@ -92,7 +92,8 @@ export async function composeMetricAnswer({bundle,intent,question,locale='vi',na
  // Taking the first rows in SQL order silently hid later matching reports/issues.
  const terms=[...new Set(normalized(question).match(/[a-z]{3,}/g)||[])];
  const score=n=>terms.reduce((total,term)=>total+(normalized(n.text).includes(term)?1:0),0);
- const ranked=relevantNarratives.map((n,index)=>({n,index,score:score(n)})).sort((a,b)=>b.score-a.score||a.index-b.index).map(r=>r.n);
+ const dedupedNarratives=[...new Map(relevantNarratives.map(n=>[n.source_id,n])).values()];
+ const ranked=dedupedNarratives.map((n,index)=>({n,index,score:score(n)})).sort((a,b)=>b.score-a.score||a.index-b.index).map(r=>r.n);
  const narrativeInputs=ranked.slice(0,12).map(n=>({...n,text:narrativeText(n.text)})).filter(n=>!proseHasFigure(n.text));
  const template={summary:workflow?workflowSummary(intent,locale,narrativeInputs.length>0):locale==='vi'?'Kết quả từ dữ liệu trong phạm vi dự án.':'Results from recorded project data.',
   claims:selected.map(m=>({metric_id:m.id,value:m.value,source_ids:m.source_records.slice(0,3).map(sourceId)})),

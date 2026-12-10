@@ -67,10 +67,11 @@ async function visibleClosedCount(db, user) {
     ).getAsync(user.tenant_id);
     return Number(row?.n || 0);
   }
+  const isPm = user.role === 'pm';
   const row = await db.prepare(
     `SELECT count(*)::int AS n FROM projects p
      WHERE p.tenant_id = ? AND p.status = 'CLOSED'
-       AND (p.pm_user_id = ? OR EXISTS (
+       AND ((${isPm} AND p.pm_user_id = ?) OR EXISTS (
          SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = ?))`,
   ).getAsync(user.tenant_id, user.id, user.id);
   return Number(row?.n || 0);
