@@ -265,7 +265,9 @@ export const directives = {
 
 // Notifications (Bell dropdown)
 export const notifications = {
-  list: (unreadOnly = false) => request(`/notifications${unreadOnly ? '?unread_only=1' : ''}`),
+  list: (params = {}) => request(`/notifications${qs(params)}`),
+  // Bản phân trang: màn thông báo cần `X-Total-Count` để biết còn bao nhiêu.
+  listPage: (params = {}) => requestPage(`/notifications${qs(params)}`),
   markRead: (id) => request(`/notifications/${id}/read`, { method: 'POST' }),
   markAllRead: () => request('/notifications/mark-all-read', { method: 'POST' }),
 };
@@ -593,6 +595,9 @@ export const masterData = {
   // Nạp một danh mục theo tên — form sửa dùng để điền sẵn. Chỉ có một route GET
   // chung, nên phải lọc tại chỗ; danh mục nhỏ nên tải hết rồi tìm là hợp lý.
   list: (resource) => request(`/master-data/${resource}`),
+  // Bản phân trang: danh mục dài hơn một trang phải biết tổng thật, nếu không
+  // màn hình coi 500 dòng đầu là cả danh mục.
+  page: (resource, params) => requestPage(`/master-data/${resource}${qs(params)}`),
   create: (resource, data) => request(`/master-data/${resource}`, { method: 'POST', body: data }),
   // Sửa / ẩn / kích hoạt lại (2026-09-27). Xoá là **xoá mềm**: server đặt
   // `status = 'INACTIVE'`, bản ghi còn nguyên nên hợp đồng / báo cáo đã tham chiếu

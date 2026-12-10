@@ -129,6 +129,21 @@ try {
   writes.length = 0;
   await page.getByRole('heading', { name: /Mô hình AI & khóa kết nối/ }).waitFor();
   await page.screenshot({ path: 'artifacts/ui/v2-after/settings/settings-vi-390x844.png', fullPage: true });
+  // ── Danh mục không cắt cụt ở trần 500 của API ──────────────────────────
+  // Route master-data trả tối đa 500 dòng mỗi lần + X-Total-Count. Màn hình
+  // phải tải hết các trang; trước đây nó coi trang đầu là cả danh mục.
+  const tenantId = (await s.db.query("SELECT tenant_id FROM users WHERE email='admin@hbg.com'")).rows[0].tenant_id;
+  await s.db.query(
+    `INSERT INTO vendors (tenant_id, code, name)
+     SELECT $1, 'PG-V-' || g, 'Phân trang ' || g FROM generate_series(1, 510) g`,
+    [tenantId],
+  );
+  const vendorsSecondPage = page.waitForResponse((r) => r.url().includes('/master-data/vendors') && r.url().includes('offset=500') && r.status() === 200);
+  await page.goto(`${base}/hq/settings/catalogs?r=vendors`, { waitUntil: 'domcontentloaded' });
+  await vendorsSecondPage;
+  await page.getByTestId('table-pagination').waitFor();
+  assert.match(await page.getByTestId('table-pagination-count').innerText(), /\/ 510 bản ghi/, 'catalog loads every server page, not just the first 500');
+
   assert(english.includes('AI'), 'settings page includes translated AI configuration content');
   assert.equal(writes.length, 0, `page loading must not write to the API: ${writes.join(', ')}`);
   assert.deepEqual(apiFailures, [], `settings routes load without API errors: ${apiFailures.join(' | ')}`);

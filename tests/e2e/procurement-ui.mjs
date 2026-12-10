@@ -140,6 +140,29 @@ try {
   );
   assert.equal(Number(stock.rows[0]?.qty), 100, 'stock ledger sums to 100');
 
+  // ── Phân trang danh sách MR ở server ────────────────────────────────────
+  // Trước đây chỉ tải trang đầu (50 dòng) và không có điều khiển chuyển trang:
+  // MR thứ 51 không hiện ra và cũng không có dấu hiệu nào cho biết còn nữa.
+  await s.db.query(
+    `INSERT INTO material_requests (tenant_id, project_id, code, created_by, status)
+     SELECT p.tenant_id, p.id, 'PG-MR-' || g, $2, 'DRAFT'
+     FROM projects p, generate_series(1, 60) g WHERE p.id = $1`,
+    [project.id, session.user.id],
+  );
+  const mrFirstPage = page.waitForResponse((r) => r.url().includes('/procurement/material-requests?') && r.url().includes('offset=0') && r.status() === 200);
+  await page.reload();
+  const mrTotal = Number((await mrFirstPage).headers()['x-total-count']);
+  assert.ok(mrTotal >= 60, `MR total comes from X-Total-Count (got ${mrTotal})`);
+  await page.getByTestId('proc-mr-table').waitFor();
+  assert.equal(await page.getByTestId('proc-mr-row').count(), 50, 'MR table renders one server page');
+  assert.match(await page.getByTestId('table-pagination-count').innerText(), new RegExp(`/ ${mrTotal} `), 'MR pager shows the server total');
+  const mrSecondPage = page.waitForResponse((r) => r.url().includes('/procurement/material-requests?') && r.url().includes('offset=50') && r.status() === 200);
+  await page.getByTestId('table-pagination-next').click();
+  await mrSecondPage;
+  // Chờ React vẽ lại: ngay sau response bảng còn ở trạng thái đang tải.
+  await page.waitForFunction((expected) => document.querySelectorAll('[data-testid="proc-mr-row"]').length === expected, mrTotal - 50);
+  assert.equal(await page.getByTestId('proc-mr-row').count(), mrTotal - 50, 'MR page 2 shows the remaining rows');
+
   assert.deepEqual(result.apiFailures, [], `no API failures: ${result.apiFailures.join(' | ')}`);
   assert.deepEqual(result.pageErrors, [], `no browser errors: ${result.pageErrors.join(' | ')}`);
   assert.deepEqual(result.writesOnLoad, [], `page load performs no business writes: ${result.writesOnLoad.join(' | ')}`);

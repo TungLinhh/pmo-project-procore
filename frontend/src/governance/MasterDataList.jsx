@@ -22,6 +22,12 @@ const CREATEABLE = ['vendors', 'workers', 'teams', 'subcontractors', 'suppliers'
 const EDITABLE = CREATEABLE;
 // Không có cột `status` → không ẩn/kích hoạt lại được (server trả 409).
 const NO_STATUS = new Set(['business-processes']);
+// Danh mục đi qua route master-data chung: route trả tối đa 500 dòng mỗi lần
+// nhưng có `offset` + `X-Total-Count`, nên màn này tải hết các trang chứ không
+// coi trang đầu là cả danh mục. Giữ cách này thay vì phân trang server-side vì
+// ô tìm và công tắc "hiện bản đã ẩn" lọc trên toàn bộ danh mục; lọc một trang
+// đang tải thì tìm một nhà cung cấp ở trang 3 sẽ ra "không có".
+const PAGED_RESOURCES = new Set(['vendors', 'workers', 'teams', 'subcontractors', 'suppliers', 'business-processes', 'departments']);
 
 const RESOURCES = [
   { key: 'vendors',       label: () => t('md.res_vendors'),  icon: ICON.database,  fetch: () => masterData.vendors() },
@@ -109,7 +115,19 @@ export default function MasterDataList() {
       const r = RESOURCES.find(x => x.key === resource);
       if (!r || r.custom) { setItems([]); return; }
       if (r.needsProject && !kpiProject) { setItems([]); return; }
-      const data = await r.fetch(kpiProject);
+      let data;
+      if (PAGED_RESOURCES.has(resource)) {
+        data = [];
+        for (let offset = 0; ;) {
+          const { rows, total } = await masterData.page(resource, { limit: 500, offset });
+          data.push(...rows);
+          offset += rows.length;
+          // `total` null (route cũ chưa gắn header) ⇒ dừng sau trang đầu thay vì lặp mãi.
+          if (!rows.length || total == null || offset >= total) break;
+        }
+      } else {
+        data = await r.fetch(kpiProject);
+      }
       setItems(Array.isArray(data) ? data : []);
     } catch (e) {
       setLoadError(e);

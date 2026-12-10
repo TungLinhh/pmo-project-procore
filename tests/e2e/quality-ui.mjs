@@ -168,6 +168,29 @@ try {
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="qual-incident-row"]')].some((row) => row.textContent.includes('Đã đóng')));
 
+  // ── Phân trang danh sách NCR ở server ─────────────────────────────────
+  // Trước đây màn tải một lần `limit: 200`: NCR thứ 201 biến mất mà không có
+  // dấu hiệu nào. Nay đặt đủ dòng để vượt cả trần cũ, rồi kiểm tổng và trang 2.
+  await s.db.query(
+    `INSERT INTO ncrs (tenant_id, project_id, code, title_vi, created_by)
+     SELECT p.tenant_id, p.id, 'PG-NCR-' || g, 'Phân trang NCR ' || g, $2
+     FROM projects p, generate_series(1, 230) g WHERE p.id = $1`,
+    [project.id, session.user.id],
+  );
+  const ncrFirstPage = page.waitForResponse((r) => r.url().includes('/quality/ncrs?') && r.url().includes('offset=0') && r.status() === 200);
+  await page.reload();
+  const ncrTotal = Number((await ncrFirstPage).headers()['x-total-count']);
+  assert.ok(ncrTotal >= 230, `NCR total comes from X-Total-Count (got ${ncrTotal})`);
+  await page.getByTestId('qual-tab-ncr').click();
+  await page.getByTestId('table-pagination').waitFor();
+  assert.equal(await page.getByTestId('qual-ncr-row').count(), 25, 'NCR table renders one server page');
+  assert.match(await page.getByTestId('table-pagination-count').innerText(), new RegExp(`/ ${ncrTotal} `), 'NCR pager shows the server total');
+  const firstNcr = await page.getByTestId('qual-ncr-row').first().innerText();
+  const ncrSecondPage = page.waitForResponse((r) => r.url().includes('/quality/ncrs?') && r.url().includes('offset=25') && r.status() === 200);
+  await page.getByTestId('table-pagination-next').click();
+  await ncrSecondPage;
+  await page.waitForFunction((before) => document.querySelector('[data-testid="qual-ncr-row"]')?.textContent !== before, firstNcr);
+
   // ── DB xác nhận ────────────────────────────────────────────────────────
   const ncr = (await s.db.query('SELECT status, root_cause FROM ncrs WHERE code=$1', [ncrCode])).rows[0];
   assert.equal(ncr?.status, 'CLOSED', 'NCR closed');

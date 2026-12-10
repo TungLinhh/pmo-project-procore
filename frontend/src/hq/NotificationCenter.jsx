@@ -7,6 +7,8 @@ import { notifications } from '../api/index.js';
 import { formatNotificationText, notificationPreview, relativeTimeVi } from '../utils/datetime.js';
 import { t, useLang } from '../i18n/index.js';
 import { toast } from '../components/toast.js';
+import { useServerPage } from '../hooks/usePagination.js';
+import TablePagination from '../components/TablePagination.jsx';
 
 function navFor(n) {
   if (n.resource_type === 'issue' && n.resource_id) return `/hq/issues/item?item=${n.resource_id}`;
@@ -19,29 +21,37 @@ export default function NotificationCenter() {
   useLang();
   const [filter, setFilter] = useState('all');
   const nav = useNavigate();
+  // Trang 50 dòng như trần cũ, nhưng giờ đi tiếp được: tổng lấy từ
+  // X-Total-Count thay vì coi trang đầu là tất cả.
+  const [total, setTotal] = useState(null);
+  const page = useServerPage(total, { initialSize: 50 });
 
   // Bộ đếm đặt `null` nghĩa là "chưa biết", khác với 0 nghĩa là "không có". Không
   // phân biệt hai thứ thì hỏng token ⇒ màn hiện "không có thông báo" và mọi thẻ
   // thống kê đọc `0`, tức người dùng tin là không có gì trong khi thực ra không gọi
   // được API. `BellDropdown.jsx` đã có chốt này; ở đây thì thiếu.
-  const resource = useAsyncResource(filter, async () => {
-      const d = await notifications.list(filter === 'unread');
+  const resource = useAsyncResource(JSON.stringify([filter, page.page, page.pageSize]), async signal => {
+      const params = { limit: page.pageSize, offset: (page.page - 1) * page.pageSize };
+      if (filter === 'unread') params.unread_only = 1;
+      if (['critical', 'warning', 'info'].includes(filter)) params.severity = filter;
+      const { rows, total: count } = await notifications.listPage(params);
+      if (!signal.aborted) setTotal(count);
       // Normalize: backend trả array thẳng
-      const items = Array.isArray(d) ? d : (d?.items || []);
+      const items = Array.isArray(rows) ? rows : (rows?.items || []);
       const unread = items.filter(n => !n.read_at).length;
       const critical = items.filter(n => n.severity === 'critical' || n.severity === 'CRITICAL').length;
       const warning = items.filter(n => n.severity === 'warning' || n.severity === 'WARNING').length;
-      return { items, counts: { total: items.length, unread, critical, warning } };
+      return { items, counts: { total: count ?? items.length, unread, critical, warning } };
   }, { items: [], counts: { total: 0, unread: 0, critical: 0, warning: 0 } });
   const data = { ...resource.data, failed: !!resource.error };
   const load = resource.reload;
 
   const items = data.items;
   const c = data.counts;
-  const filtered = filter === 'critical' ? items.filter(n => n.severity === 'critical') :
-                    filter === 'warning' ? items.filter(n => n.severity === 'warning') :
-                    filter === 'info' ? items.filter(n => n.severity === 'info') :
-                    items;
+  const sev = (n) => String(n.severity || '').toLowerCase();
+  // Server đã lọc theo `severity`; lọc lại ở đây chỉ để không hiện dòng lạ nếu
+  // API cũ chưa hiểu tham số (không phân biệt hoa/thường).
+  const filtered = ['critical', 'warning', 'info'].includes(filter) ? items.filter(n => sev(n) === filter) : items;
 
   // `markRead` lỗi thì `nav()` phía dưới **không chạy** ⇒ bấm thông báo không điều
   // hướng, không báo lỗi, không phản hồi gì. Đánh dấu đã đọc là việc phụ, điều
@@ -83,7 +93,7 @@ export default function NotificationCenter() {
 
       <div className="filter-bar">
         <label>{t('g.filter')}</label>
-        <select value={filter} onChange={e => setFilter(e.target.value)}>
+        <select data-testid="notification-filter" value={filter} onChange={e => { setFilter(e.target.value); page.setPage(1); }}>
           <option value="all">{t('g.all')} ({c.total})</option>
           <option value="unread">{t('g.unread')} ({c.unread})</option>
           <option value="critical">{t('g.critical')} ({items.filter(n => n.severity === 'critical').length})</option>
@@ -145,6 +155,8 @@ export default function NotificationCenter() {
           })
         }
       </div>
+      <TablePagination page={page.page} pageCount={page.pageCount} total={page.total} pageSize={page.pageSize}
+        onPageChange={page.setPage} onPageSizeChange={page.changePageSize} unitKey="unit.item" />
       <p className="empty" style={{ marginTop: 16, fontSize: 11 }}>{t('bell.channels_note')}</p>
     </div>
   );

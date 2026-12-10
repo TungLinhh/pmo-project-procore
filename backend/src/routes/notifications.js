@@ -1,7 +1,7 @@
 // Notifications routes
 
 import { Router } from 'express';
-import { readPage } from '../lib/pagination.js';
+import { readPage, withTotal } from '../lib/pagination.js';
 import { requireAuth, requireRole } from '../lib/auth.js';
 import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
@@ -14,16 +14,21 @@ router.use(permissionMiddleware);
 
 router.get('/', async (req, res) => {
   const db = getDb();
-  const { unread_only } = req.query;
+  const { unread_only, severity } = req.query;
   // `?limit=-1` trước đây thành `LIMIT -1` ⇒ Postgres trả 500.
   const { limit: lim, offset } = readPage(req.query, { defaultLimit: 50, maxLimit: 200 });
   const where = ['user_id = ?'];
   const params = [req.user.id];
   if (unread_only === '1') where.push("read_at IS NULL");
-  params.push(lim, offset);
-  res.json(await db.prepare(
-    `SELECT * FROM notifications WHERE ${where.join(' AND ')} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
-  ).allAsync(...params));
+  // Bộ lọc mức độ của chuông/màn thông báo: không có tham số này thì màn chỉ
+  // lọc được trang đang tải, và thanh phân trang báo tổng của danh sách chưa lọc.
+  if (severity) { where.push('lower(severity) = ?'); params.push(String(severity).toLowerCase()); }
+  const clause = where.join(' AND ');
+  const total = await db.prepare(`SELECT count(*)::int AS n FROM notifications WHERE ${clause}`).getAsync(...params);
+  const rows = await db.prepare(
+    `SELECT * FROM notifications WHERE ${clause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
+  ).allAsync(...params, lim, offset);
+  withTotal(res, total.n).json(rows);
 });
 
 router.post('/:id/read', async (req, res) => {

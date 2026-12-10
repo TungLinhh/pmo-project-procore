@@ -17,6 +17,8 @@ import PageShell from '../components/PageShell.jsx';
 import DataState from '../components/PageState.jsx';
 import Modal from '../components/Modal.jsx';
 import ApprovalTrail from '../components/ApprovalTrail.jsx';
+import TablePagination from '../components/TablePagination.jsx';
+import { useServerPage } from '../hooks/usePagination.js';
 import { toast } from '../components/toast.js';
 
 const SEVERITIES = ['MINOR', 'MAJOR', 'CRITICAL'];
@@ -62,6 +64,10 @@ export default function Quality() {
   const [tab, setTab] = useState('inspection');
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
+  // Mỗi tab là một danh sách server-side riêng: tổng do X-Total-Count báo, và
+  // trang cắt ở server nên danh sách dài không còn bị ẩn sau trần 200/500.
+  const [totals, setTotals] = useState({ inspection: null, ncr: null, incident: null });
+  const page = useServerPage(totals[tab], { initialSize: 25 });
 
   const [inspectionOpen, setInspectionOpen] = useState(false);
   const [inspectionForm, setInspectionForm] = useState(emptyInspection());
@@ -85,15 +91,30 @@ export default function Quality() {
     return Array.isArray(list) ? list : [];
   }, []);
   const { data: { summary, inspections, ncrs, incidents }, loading, error } = useAsyncResource(
-    projectId ? JSON.stringify([projectId, reload]) : null, async () => {
+    projectId ? JSON.stringify([projectId, reload, tab, page.page, page.pageSize]) : null, async signal => {
+    const listParams = { limit: page.pageSize, offset: (page.page - 1) * page.pageSize };
     const jobs = [
       quality.summary(projectId),
-      qa.listPage(projectId, { limit: 500 }),
-      quality.listNcrs(projectId, { limit: 200 }),
-      quality.listIncidents(projectId, { limit: 200 }),
+      qa.listPage(projectId, listParams),
+      quality.listNcrs(projectId, listParams),
+      quality.listIncidents(projectId, listParams),
+      // Bản đồ NCR↔nghiệm thu (nút "NCR tự sinh" trên dòng nghiệm thu) cần nhìn
+      // rộng hơn một trang. Đây là tra cứu, không phải danh sách hiển thị, nên
+      // vẫn đọc một lượt 200 như trước trong khi bảng NCR đã phân trang thật.
+      tab === 'inspection' ? quality.listNcrs(projectId, { limit: 200 }) : null,
     ];
-    const [summaryRow, inspectionPage, ncrPage, incidentPage] = await Promise.all(jobs);
-    return { summary: summaryRow, inspections: inspectionPage?.rows || [], ncrs: ncrPage?.rows || [], incidents: incidentPage?.rows || [] };
+    const [summaryRow, inspectionPage, ncrPage, incidentPage, ncrMapPage] = await Promise.all(jobs);
+    if (!signal.aborted) setTotals({
+      inspection: inspectionPage?.total ?? null,
+      ncr: ncrPage?.total ?? null,
+      incident: incidentPage?.total ?? null,
+    });
+    return {
+      summary: summaryRow,
+      inspections: inspectionPage?.rows || [],
+      ncrs: tab === 'inspection' ? (ncrMapPage?.rows || []) : (ncrPage?.rows || []),
+      incidents: incidentPage?.rows || [],
+    };
   }, { summary: null, inspections: [], ncrs: [], incidents: [] });
 
   // NCR "còn sống" theo nghiệm thu — dùng cho liên kết trên dòng nghiệm thu và
@@ -356,7 +377,7 @@ export default function Quality() {
             {tabs.map((item) => (
               <button key={item.id} role="tab" aria-selected={tab === item.id}
                 className={`btn ${tab === item.id ? 'btn-primary' : 'btn-secondary'}`}
-                data-testid={`qual-tab-${item.id}`} onClick={() => setTab(item.id)}>
+                data-testid={`qual-tab-${item.id}`} onClick={() => { setTab(item.id); page.setPage(1); }}>
                 {item.label}
               </button>
             ))}
@@ -425,6 +446,8 @@ export default function Quality() {
                   })}
                 </tbody>
               </table>
+              <TablePagination page={page.page} pageCount={page.pageCount} total={page.total} pageSize={page.pageSize}
+                onPageChange={page.setPage} onPageSizeChange={page.changePageSize} unitKey="unit.item" />
             </div>
           ))}
 
@@ -449,6 +472,8 @@ export default function Quality() {
                   ))}
                 </tbody>
               </table>
+              <TablePagination page={page.page} pageCount={page.pageCount} total={page.total} pageSize={page.pageSize}
+                onPageChange={page.setPage} onPageSizeChange={page.changePageSize} unitKey="unit.record" />
             </div>
           ))}
 
@@ -474,6 +499,8 @@ export default function Quality() {
                   ))}
                 </tbody>
               </table>
+              <TablePagination page={page.page} pageCount={page.pageCount} total={page.total} pageSize={page.pageSize}
+                onPageChange={page.setPage} onPageSizeChange={page.changePageSize} unitKey="unit.issue" />
             </div>
           ))}
         </section>

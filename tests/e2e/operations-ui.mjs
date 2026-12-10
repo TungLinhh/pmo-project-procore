@@ -45,9 +45,35 @@ try {
   // đầu không được làm request đang bay bị huỷ.
   assert.equal(abortedScenarioLoads.length, 0, `schedule-scenarios request was aborted: ${abortedScenarioLoads.join(', ')}`);
   await page.route('**/api/me/locale', route => route.fulfill({ status: 204, body: '' }));
+  // Đủ thông báo để vượt một trang (50): màn cũ chỉ tải trang đầu nên phần dư
+  // biến mất im lặng. Tạo qua API chứ không sửa DB trực tiếp (bài này chỉ có BASE_URL).
+  for (let i = 0; i < 60; i += 1) {
+    const seed = await context.request.post(`${base}/api/notifications`, {
+      headers: { Authorization: `Bearer ${login.token}` },
+      data: { user_ids: [login.user.id], title: `Pagination probe ${i}` },
+    });
+    assert.equal(seed.status(), 200, `seed notification ${i}`);
+  }
+  // Khớp đúng request của màn danh sách (limit=50) — chuông trên shell cũng gọi
+  // cùng endpoint nhưng có thể đang bay từ trang trước, với tổng cũ hơn.
+  const notificationPage = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/notifications' && r.url().includes('limit=50') && r.status() === 200);
   await page.goto(`${base}/hq/notifications?project=${project.id}`); await page.waitForLoadState('networkidle');
+  const notificationTotal = Number((await notificationPage).headers()['x-total-count']);
+  assert.ok(notificationTotal >= 60, `notifications total comes from X-Total-Count (got ${notificationTotal})`);
+  assert.equal(await page.getByTestId('notification-row').count(), 50, 'notifications render one server page');
   await page.getByRole('button', { name: 'VI', exact: true }).click();
+  assert.match(await page.getByTestId('table-pagination-count').innerText(), new RegExp(`/ ${notificationTotal} mục`), 'notification pager shows the server total');
   assert.doesNotMatch(await page.locator('.data-table').innerText(), /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/, 'Vietnamese notifications localize embedded weekday and month names');
+  const notificationSecondPage = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/notifications' && r.url().includes('offset=50') && r.status() === 200);
+  await page.getByTestId('table-pagination-next').click();
+  await notificationSecondPage;
+  assert.equal(await page.getByTestId('notification-row').count(), notificationTotal - 50, 'notification page 2 shows the remaining rows');
+  // Bộ lọc mức độ đi xuống server: tổng trên thanh phân trang là tổng của tập
+  // đã lọc, không phải của danh sách chưa lọc.
+  const infoPage = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/notifications' && r.url().includes('severity=info') && r.status() === 200);
+  await page.getByTestId('notification-filter').selectOption('info');
+  const infoTotal = Number((await infoPage).headers()['x-total-count']);
+  await page.waitForFunction((total) => document.querySelector('[data-testid="table-pagination-count"]')?.textContent.includes(`/ ${total} `), infoTotal);
   await page.getByRole('button', { name: 'EN', exact: true }).click(); await page.unroute('**/api/me/locale');
   await page.screenshot({ path: `${output}/desktop-ai-config.png`, fullPage: true });
   await page.goto(`${base}/hq/materials?project=${project.id}`); await page.waitForLoadState('networkidle');

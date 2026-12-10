@@ -21,8 +21,8 @@ export default function TablePagination({
   const end = Math.min(total, safePage * pageSize);
 
   return (
-    <div className="table-pagination" aria-label={t('pag.aria')}>
-      <span className="table-pagination-count">
+    <div className="table-pagination" aria-label={t('pag.aria')} data-testid="table-pagination">
+      <span className="table-pagination-count" data-testid="table-pagination-count">
         {t('pag.showing', { start, end, total, unit: t(unitKey) })}
       </span>
       <div className="table-pagination-controls">
@@ -44,6 +44,7 @@ export default function TablePagination({
           onClick={() => onPageChange(safePage - 1)}
           disabled={safePage <= 1}
           aria-label={t('pag.prev')}
+          data-testid="table-pagination-prev"
         >
           ‹
         </button>
@@ -54,6 +55,7 @@ export default function TablePagination({
           onClick={() => onPageChange(safePage + 1)}
           disabled={safePage >= pageCount}
           aria-label={t('pag.next')}
+          data-testid="table-pagination-next"
         >
           ›
         </button>

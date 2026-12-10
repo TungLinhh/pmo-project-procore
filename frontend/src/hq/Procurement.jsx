@@ -15,6 +15,8 @@ import PageShell from '../components/PageShell.jsx';
 import DataState from '../components/PageState.jsx';
 import Modal from '../components/Modal.jsx';
 import ApprovalTrail from '../components/ApprovalTrail.jsx';
+import TablePagination from '../components/TablePagination.jsx';
+import { useServerPage } from '../hooks/usePagination.js';
 import { toast } from '../components/toast.js';
 
 const PAGE_SIZE = 50;
@@ -99,6 +101,10 @@ export default function Procurement() {
   const [vendors, setVendors] = useState([]);
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
+  // Tổng số dòng từng tab do X-Total-Count báo; danh sách cắt ở server nên
+  // tab dài hơn một trang vẫn đi tới được thay vì dừng im lặng ở 50 dòng.
+  const [totals, setTotals] = useState({});
+  const page = useServerPage(totals[tab], { initialSize: PAGE_SIZE });
 
   const [mrOpen, setMrOpen] = useState(false);
   const [mrForm, setMrForm] = useState(emptyMr());
@@ -115,17 +121,19 @@ export default function Procurement() {
   const [vendorForm, setVendorForm] = useState({ code: '', name: '' });
 
   const { data: { summary, warehouses, mrs, pos, grns, stock }, loading, error } = useAsyncResource(
-    projectId ? JSON.stringify([projectId, tab, reload]) : null, async () => {
+    projectId ? JSON.stringify([projectId, tab, reload, page.page, page.pageSize]) : null, async () => {
+    const listParams = { limit: page.pageSize, offset: (page.page - 1) * page.pageSize };
     const jobs = [procurement.summary(projectId), procurement.listWarehouses(projectId)];
-    if (tab === 'mr') jobs.push(procurement.listMaterialRequests(projectId, { limit: PAGE_SIZE }));
-    if (tab === 'po') jobs.push(procurement.listPurchaseOrders(projectId, { limit: PAGE_SIZE }));
-    if (tab === 'grn') jobs.push(procurement.listGoodsReceipts(projectId, { limit: PAGE_SIZE }));
+    if (tab === 'mr') jobs.push(procurement.listMaterialRequests(projectId, listParams));
+    if (tab === 'po') jobs.push(procurement.listPurchaseOrders(projectId, listParams));
+    if (tab === 'grn') jobs.push(procurement.listGoodsReceipts(projectId, listParams));
     if (tab === 'stock') jobs.push(procurement.listStock(projectId));
     const results = await Promise.all(jobs);
-    const page = results[2];
+    const listPage = results[2];
+    if (tab !== 'stock') setTotals((previous) => ({ ...previous, [tab]: listPage?.total ?? null }));
     return { summary: results[0], warehouses: Array.isArray(results[1]) ? results[1] : [],
-      mrs: tab === 'mr' ? page?.rows || [] : [], pos: tab === 'po' ? page?.rows || [] : [],
-      grns: tab === 'grn' ? page?.rows || [] : [], stock: tab === 'stock' && Array.isArray(page) ? page : [] };
+      mrs: tab === 'mr' ? listPage?.rows || [] : [], pos: tab === 'po' ? listPage?.rows || [] : [],
+      grns: tab === 'grn' ? listPage?.rows || [] : [], stock: tab === 'stock' && Array.isArray(listPage) ? listPage : [] };
   }, { summary: null, warehouses: [], mrs: [], pos: [], grns: [], stock: [] });
 
   useEffect(() => {
@@ -389,7 +397,7 @@ export default function Procurement() {
             {tabs.map((item) => (
               <button key={item.id} role="tab" aria-selected={tab === item.id}
                 className={`btn ${tab === item.id ? 'btn-primary' : 'btn-secondary'}`}
-                data-testid={`proc-tab-${item.id}`} onClick={() => setTab(item.id)}>
+                data-testid={`proc-tab-${item.id}`} onClick={() => { setTab(item.id); page.setPage(1); }}>
                 {item.label}
               </button>
             ))}
@@ -447,6 +455,8 @@ export default function Procurement() {
                   ))}
                 </tbody>
               </table>
+              <TablePagination page={page.page} pageCount={page.pageCount} total={page.total} pageSize={page.pageSize}
+                onPageChange={page.setPage} onPageSizeChange={page.changePageSize} unitKey="unit.row" />
             </div>
           ))}
 
@@ -488,6 +498,8 @@ export default function Procurement() {
                   ))}
                 </tbody>
               </table>
+              <TablePagination page={page.page} pageCount={page.pageCount} total={page.total} pageSize={page.pageSize}
+                onPageChange={page.setPage} onPageSizeChange={page.changePageSize} unitKey="unit.row" />
             </div>
           ))}
 
@@ -525,6 +537,8 @@ export default function Procurement() {
                   ))}
                 </tbody>
               </table>
+              <TablePagination page={page.page} pageCount={page.pageCount} total={page.total} pageSize={page.pageSize}
+                onPageChange={page.setPage} onPageSizeChange={page.changePageSize} unitKey="unit.row" />
             </div>
           ))}
 

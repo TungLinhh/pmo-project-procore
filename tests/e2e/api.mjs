@@ -154,6 +154,14 @@ log('directive create', dir.status === 200, `id=${dir.data?.id}`);
 const notifs = await api(T, '/api/notifications?limit=5');
 log('notifications list', notifs.status === 200, `count=${notifs.data?.length}`);
 
+// 26b. X-Total-Count = tổng thật: màn thông báo dựa vào header này để phân trang,
+// thiếu nó thì trang đầu (50 dòng) trông như toàn bộ danh sách.
+const notifRaw = await fetch(`${BASE}/api/notifications?limit=1`, { headers: { Authorization: `Bearer ${T}` } });
+const notifHeader = notifRaw.headers.get('X-Total-Count');
+await notifRaw.json();
+const notifDbTotal = psqlQuery(`SELECT count(*) FROM notifications WHERE user_id = ${login.data.user.id}`);
+log('notifications X-Total-Count', notifHeader === notifDbTotal, `header=${notifHeader} db=${notifDbTotal}`);
+
 // 27. Contracts list
 const contracts = await api(T, `/api/projects/${PID}/contracts`);
 log('contracts list', contracts.status === 200, `count=${contracts.data?.length}`);
