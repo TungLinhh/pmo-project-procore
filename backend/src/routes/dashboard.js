@@ -15,9 +15,37 @@ router.use(permissionMiddleware);
 
 // Roll-up đa dự án: cache ngắn theo tenant (10s). NFR cho phép KPI trễ nên
 // cache trong-memory là hợp lệ; key gồm tenant, user, role nên PM/PMO không nhận dữ liệu của người khác.
-// Evict thủ công không cần — TTL expiry + ?fresh=1 cho test/assert nội dung.
+//
+// Map không tự hết hạn: bản cũ chỉ `.set()` nên mỗi tenant/user/kỳ nằm lại
+// vĩnh viễn (bug 5.7). Nay entry hết TTL bị quét mỗi lần ghi và bị xoá khi đọc
+// trượt, nên kích thước Map chỉ quanh số request trong 10 giây, không phình
+// theo thời gian chạy. ?fresh=1 vẫn bỏ qua cache hoàn toàn.
 const _portfolioCache = new Map();
 const PORTFOLIO_TTL_MS = 10_000;
+
+const _expired = (entry, now) => now - entry.at >= PORTFOLIO_TTL_MS;
+
+// Quét khi ghi thay vì timer nền: mỗi lần ghi là một lần dọn, chi phí O(số entry
+// còn sống). Export để bài kiểm đo được kích thước Map mà không cần chọc vào
+// tiến trình server.
+export function sweepPortfolioCache(now = Date.now()) {
+  for (const [key, entry] of _portfolioCache) if (_expired(entry, now)) _portfolioCache.delete(key);
+  return _portfolioCache.size;
+}
+
+export function portfolioCacheGet(key, now = Date.now()) {
+  const entry = _portfolioCache.get(key);
+  if (!entry) return undefined;
+  if (_expired(entry, now)) { _portfolioCache.delete(key); return undefined; }
+  return entry;
+}
+
+export function portfolioCacheSet(key, data, now = Date.now()) {
+  sweepPortfolioCache(now);
+  _portfolioCache.set(key, { at: now, data });
+}
+
+export function portfolioCacheSize() { return _portfolioCache.size; }
 
 async function visibleProjects(db, user) {
   const projects = await db.prepare(
@@ -92,7 +120,7 @@ router.get('/portfolio-kpi', requireAnyFeature('portfolio-read', 'portfolio'), a
   const fresh = req.query.fresh === '1';
   const key = `t:${req.user.tenant_id}:u:${req.user.id}:r:${req.user.is_ceo ? 'ceo' : req.user.role}`;
   const now = Date.now();
-  const hit = _portfolioCache.get(key);
+  const hit = portfolioCacheGet(key, now);
   // NFR cho phép KPI trễ (tối thiểu 24h GĐ1) — cache 10s/tenant cắt toàn bộ
   // truy vấn lặp khi CEO/PMO mở roll-up đa dự án liên tục. ?fresh=1 bỏ qua
   // cache (cho test/assert nội dung). Key theo tenant nên không leak chéo.
@@ -185,7 +213,7 @@ router.get('/portfolio-kpi', requireAnyFeature('portfolio-read', 'portfolio'), a
       health,
     };
   });
-  _portfolioCache.set(key, { at: now, data: out });
+  portfolioCacheSet(key, out, now);
   res.set('X-Cache', 'MISS');
   res.set('Cache-Control', 'private, max-age=10');
   res.json(out);

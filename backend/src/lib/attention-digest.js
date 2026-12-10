@@ -11,6 +11,11 @@ import { localDateStr } from './dates.js';
 // `deliveries` kèm `user_id` của tenant 2.
 const _lastRunByTenant = new Map();
 
+// Dòng `pending` không có tiến trình nào đang gửi (chết giữa chừng) chỉ được thử
+// lại sau khoảng này. Ngắn hơn thì hai cron chồng nhau có thể gửi đôi; dài hơn
+// thì một lần chết giữ digest kẹt lâu. Dòng `failed` thì thử lại ngay.
+const PENDING_RETRY_SECONDS = 15 * 60;
+
 export const digestHour = () => {
   const value = parseInt(process.env.DIGEST_HOUR);
   return Number.isInteger(value) && value >= 0 && value <= 23 ? value : 7;
@@ -61,17 +66,31 @@ async function digest(tenantId, { date = localDateStr(), force = false } = {}) {
       await db.prepare('DELETE FROM attention_digest_runs WHERE tenant_id = ? AND digest_date = ? AND user_id = ?')
         .runAsync(tenantId, date, user.id);
     }
-    let runId;
-    try {
-      const inserted = await db.prepare(
-        `INSERT INTO attention_digest_runs (tenant_id, digest_date, user_id, project_id, item_count)
-         VALUES (?, ?, ?, ?, ?) RETURNING id`
-      ).getAsync(tenantId, date, user.id, sections[0].id, itemCount);
-      runId = Number(inserted.id);
-    } catch (e) {
-      if (String(e.code) === '23505') { deliveries.push({ user_id: user.id, duplicate: true, item_count: itemCount }); continue; }
-      throw e;
-    }
+    // Thứ tự có ý nghĩa: claim → gửi → ghi kết quả. Bản cũ INSERT trước rồi mới
+    // gửi; một lần gửi lỗi để lại dòng `failed`, và mọi lần chạy sau cùng ngày
+    // đụng UNIQUE (tenant, date, user) nên bị coi là "đã có" và không bao giờ
+    // thử lại. Nay:
+    //   • dòng `sent`    → bỏ qua (không gửi trùng);
+    //   • dòng `failed`  → thử lại ngay;
+    //   • dòng `pending` cũ hơn PENDING_RETRY_SECONDS → thử lại (tiến trình chết
+    //     giữa chừng); `pending` còn mới → bỏ qua để hai cron không gửi đôi.
+    // UPSERT ... WHERE là bước claim nguyên tử: chỉ một tiến trình thắng.
+    // Chỉ xét `in_app_status`: đã `sent` in-app là người dùng đã thấy, kể cả
+    // email lỗi — thử lại sẽ nhân đôi thông báo in-app.
+    const claimed = await db.prepare(
+      `INSERT INTO attention_digest_runs (tenant_id, digest_date, user_id, project_id, item_count)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (tenant_id, digest_date, user_id) DO UPDATE
+         SET in_app_status = 'pending', email_status = 'pending', error = NULL,
+             completed_at = NULL, project_id = EXCLUDED.project_id, item_count = EXCLUDED.item_count
+         WHERE attention_digest_runs.in_app_status <> 'sent'
+           AND (attention_digest_runs.in_app_status = 'failed'
+                OR (attention_digest_runs.in_app_status = 'pending'
+                    AND attention_digest_runs.created_at < now() - make_interval(secs => ?)))
+       RETURNING id`
+    ).getAsync(tenantId, date, user.id, sections[0].id, itemCount, PENDING_RETRY_SECONDS);
+    if (!claimed) { deliveries.push({ user_id: user.id, duplicate: true, item_count: itemCount }); continue; }
+    const runId = Number(claimed.id);
 
     const lines = sections.flatMap((project) => {
       const attention = attentionByProject.get(project.id);

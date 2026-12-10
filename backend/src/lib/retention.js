@@ -13,6 +13,7 @@
 //   RETENTION_MIN_ROWS   10000   never prune a table smaller than this, so a
 //                                test/UAT database keeps its evidence
 import { getDb } from '../db/index.js';
+import { runWithTenant } from './tenant.js';
 
 const days = (name, fallback) => {
   const raw = process.env[name];
@@ -29,25 +30,25 @@ const MIN_DAYS = 1;
 const TARGETS = [
   {
     table: 'auth_refresh_tokens',
-    where: 'expires_at < now() - make_interval(days => $1)',
+    where: 'expires_at < now() - make_interval(days => ?)',
     arg: () => Math.max(MIN_DAYS, days('SESSION_RETENTION_DAYS', 30)),
     describe: (n) => `phiên đã hết hạn > ${n} ngày`,
   },
   {
     table: 'auth_revoked_jti',
-    where: 'expires_at < now() - make_interval(days => $1)',
+    where: 'expires_at < now() - make_interval(days => ?)',
     arg: () => Math.max(MIN_DAYS, days('SESSION_RETENTION_DAYS', 30) - 1),
     describe: (n) => `jti thu hồi quá hạn > ${n} ngày`,
   },
   {
     table: 'ai_calls',
-    where: 'created_at < now() - make_interval(days => $1)',
+    where: 'created_at < now() - make_interval(days => ?)',
     arg: () => Math.max(MIN_DAYS, days('AI_LOG_RETENTION_DAYS', 90)),
     describe: (n) => `log AI > ${n} ngày`,
   },
   {
     table: 'audit_log',
-    where: 'created_at < now() - make_interval(days => $1)',
+    where: 'created_at < now() - make_interval(days => ?)',
     arg: () => Math.max(MIN_DAYS, days('AUDIT_RETENTION_DAYS', 0)),
     enabled: () => days('AUDIT_RETENTION_DAYS', 0) > 0,
     describe: (n) => `audit log > ${n} ngày`,
@@ -85,27 +86,63 @@ export function retentionPlan() {
   }));
 }
 
+// Dọn dẹp là việc **toàn hệ thống**, kể cả khi nó chạy trong request của một
+// tenant (admin bấm "Chạy ngay"): RLS sẽ lọc theo GUC của người gọi. Bản cũ
+// `DELETE` không có `tenant_id` nên qua HTTP chỉ tenant của admin bị dọn (đo:
+// 10.001 dòng tenant 2 còn nguyên). Nay:
+//   • liệt kê tenant dưới `runWithTenant(null)` — đây là thao tác hệ thống,
+//     không phải đọc dữ liệu của tenant nào; bảng `tenants` cũng có RLS
+//     (`id = app_current_tenant`);
+//   • bảng có `tenant_id` được đếm/xoá **theo từng tenant** trong
+//     `runWithTenant(tenantId)` và câu lệnh vẫn khoá `tenant_id` tường minh;
+//   • bảng phiên toàn cục (`auth_refresh_tokens`, `auth_revoked_jti`) cũng bị
+//     RLS lọc qua `users.tenant_id`, nên đếm/xoá dưới `runWithTenant(null)`.
+// Sàn 1 ngày và `RETENTION_MIN_ROWS` không đổi; sàn so với tổng toàn cục để
+// không phụ thuộc tenant nào đang gọi.
 export async function runRetention() {
   const db = getDb();
   const floor = retentionMinRows();
+  const tenantIds = (await runWithTenant(null, () =>
+    db.prepare('SELECT id FROM tenants ORDER BY id').allAsync())).map((r) => Number(r.id));
   const results = [];
   for (const target of TARGETS) {
     if (target.enabled && !target.enabled()) continue;
     const keep = target.arg();
-    // getAsync() resolves to the row itself (or undefined), not { rows }.
-    const counted = await db.prepare(`SELECT count(*)::int AS n FROM ${target.table}`).getAsync();
-    const total = counted?.n ?? 0;
+    const tenantScoped = TENANT_SCOPED.has(target.table);
+    let total = 0;
+    if (tenantScoped) {
+      for (const tenantId of tenantIds) {
+        const row = await runWithTenant(tenantId, () => db.prepare(
+          `SELECT count(*)::int AS n FROM ${target.table} WHERE tenant_id = ?`).getAsync(tenantId));
+        total += row?.n ?? 0;
+      }
+    } else {
+      total = (await runWithTenant(null, () =>
+        db.prepare(`SELECT count(*)::int AS n FROM ${target.table}`).getAsync()))?.n ?? 0;
+    }
     if (total < floor) {
       results.push({ table: target.table, deleted: 0, total, skipped: `dưới ngưỡng ${floor} dòng (giữ nguyên cho dữ liệu thử nghiệm/UAT)` });
       continue;
     }
-    // One statement: DELETE inside a CTE so the count and the delete cannot
-    // disagree, and the wrapper's auto-LIMIT stays out of the way.
-    const gone = await db.prepare(
-      `WITH deleted AS (DELETE FROM ${target.table} WHERE ${target.where} RETURNING 1)
-       SELECT count(*)::int AS n FROM deleted`
-    ).getAsync(keep);
-    results.push({ table: target.table, deleted: gone?.n ?? 0, total, describe: target.describe(keep) });
+    let deleted = 0;
+    if (tenantScoped) {
+      for (const tenantId of tenantIds) {
+        // One statement: DELETE inside a CTE so the count and the delete cannot
+        // disagree, and the wrapper's auto-LIMIT stays out of the way.
+        const gone = await runWithTenant(tenantId, () => db.prepare(
+          `WITH deleted AS (DELETE FROM ${target.table} WHERE tenant_id = ? AND ${target.where} RETURNING 1)
+           SELECT count(*)::int AS n FROM deleted`
+        ).getAsync(tenantId, keep));
+        deleted += gone?.n ?? 0;
+      }
+    } else {
+      const gone = await runWithTenant(null, () => db.prepare(
+        `WITH deleted AS (DELETE FROM ${target.table} WHERE ${target.where} RETURNING 1)
+         SELECT count(*)::int AS n FROM deleted`
+      ).getAsync(keep));
+      deleted = gone?.n ?? 0;
+    }
+    results.push({ table: target.table, deleted, total, describe: target.describe(keep) });
   }
   return { ran_at: new Date().toISOString(), min_rows: floor, results };
 }

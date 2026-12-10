@@ -342,6 +342,9 @@ router.get('/retention', requireRole('admin', 'ceo'), async (req, res) => {
 // Chạy tay. Cố ý **không** giới hạn theo tenant: đây là việc của người vận hành và
 // nó dọn giống hệt cron lúc 00:00 (cron cũng gọi không tham số). Chỉ có `requireRole`
 // bảo vệ — giống hệt các route vận hành khác như `/escalate-tvgs`.
+// `runRetention()` tự lo phạm vi: nó liệt kê tenant ở chế độ hệ thống rồi đếm/xoá
+// từng tenant dưới `runWithTenant` + `tenant_id` tường minh, nên request này của
+// admin tenant A vẫn dọn được tenant B (RLS của request không thu hẹp lượt dọn).
 //
 // LƯU Ý: route này từng bị tôi xoá nhầm khi sửa `GET /retention` — bản thay thế chỉ
 // giữ lại GET, và `tests/e2e/monitoring.mjs` đỏ với 404. Bài kiểm gate bắt được.
