@@ -21,34 +21,35 @@ Quy ước trạng thái trong bảng A:
 
 | Lệnh | Kết quả | Ngày |
 |---|---|---|
-| `git ls-files \| wc -l` | **1668** file | 2026-12-10 |
-| `find tests/e2e -name '*.mjs' \| wc -l` | **360** file | 2026-12-10 |
-| `ls backend/drizzle/*.sql \| wc -l` | **91** file SQL, **78** mục có rank trong `backend/src/db/migrate.js:orderedMigrationFiles` (mới nhất `9999by_payments_paid_at_timestamptz.sql`) | 2026-12-10 |
-| `node scripts/check-e2e-manifest.mjs` | `OK files=349 ci=14 release=65 all=340 acceptance=6 helpers=3 skip=0` (exit 0) | 2026-12-10 |
-| `node scripts/check-test-targets.mjs` | `SUMMARY files=498 violations=0` (exit 0) | 2026-12-10 |
+| `git ls-files \| wc -l` | **1698** file | 2026-12-10 |
+| `find tests/e2e -name '*.mjs' \| wc -l` | **382** file | 2026-12-10 |
+| `ls backend/drizzle/*.sql \| wc -l` | **94** file SQL, **81** mục có rank trong `backend/src/db/migrate.js:orderedMigrationFiles` (mới nhất `9999cb_payments_idem_project_uq.sql`) | 2026-12-10 |
+| `node scripts/check-e2e-manifest.mjs` | `OK files=371 ci=14 release=65 all=362 acceptance=6 helpers=3 skip=0` (exit 0) | 2026-12-10 |
+| `node scripts/check-test-targets.mjs` | `SUMMARY files=520 violations=0` (exit 0) | 2026-12-10 |
 | `node scripts/check-api-contracts.mjs` | `OK total=215 dynamic=160 unparsed=0` (exit 0) | 2026-12-10 |
-| `node scripts/check-5xx-bodies.mjs` | `232 chỗ trả 5xx không nội suy .message` (exit 0) | 2026-12-10 |
+| `node scripts/check-5xx-bodies.mjs` | `233` chỗ trả 5xx không nội suy `.message` (exit 0) | 2026-12-10 |
 | `node scripts/check-source-selection.mjs` | 0 `detected.*` ngoài allowlist, 0 tên bảng nguồn ngoài allowlist (exit 0) | 2026-12-10 |
-| 6 script i18n (`check-i18n`, `-module-scope`, `-hardcoded-labels`, `-i18n-keys`, `-i18n-shadow`) | parity VI/EN **3194/3194**, 0 chuỗi cứng trong JSX, 2080 khoá `t()` đủ hai ngữ (exit 0) | 2026-12-10 |
+| 6 script i18n (`check-i18n`, `-module-scope`, `-hardcoded-labels`, `-i18n-keys`, `-i18n-shadow`) | parity VI/EN **3259/3259**, 0 chuỗi cứng trong JSX, **2145** khoá `t()` đủ hai ngữ (exit 0) | 2026-12-10 |
 | `node scripts/check-docs-status.mjs` | `PASS — 81 file đã quét` (exit 0) | 2026-12-10 |
 | `node scripts/with-test-db.mjs --task T43 -- node tests/e2e/port-isolation.mjs` | **3/3 PASS** — hai `scratch()` song song nhận hai cổng khác nhau, `--http-port` ghim cứng vẫn fail ngay khi bận, cổng cấm 3000 vẫn bị từ chối | 2026-12-10 |
-| 20 bài hồi quy đợt 2026-12-09 (procurement, quality, progress, field-input, daily-reupload, payment-sla, s-curves, project-report, p3-ledger, control-v2, attention, quality-ui, procurement-ui, settings-hub, operations-ui, phase2-history, pagination-state-ui, submittals-ui, data-catalog, alerts-incidents) | **20/20 OK** (mỗi bài dưới `with-test-db.mjs`) | 2026-12-10 |
+| `node scripts/with-test-db.mjs --task T99 -- node scripts/run-all-e2e.mjs --group=everything` | **364 PASS · 0 FAIL · 0 BLOCKED · 4 bỏ qua/helper** — lần đầu bộ đầy đủ xanh trọn trên HEAD | 2026-12-10 |
+| `curl http://127.0.0.1:3000/api/ready` (server vận hành) | **HTTP 200**, `status: ok`, 94 migration đã áp — trước đó **503** `migration_pending` với 3 file mới (`9999bz`, `9999ca`, `9999cb`); backup `data/backups/pmo-pre-migrate-20261210-111325.dump` (sha256 `3831c397…92f59`) | 2026-12-10 |
 | `node scripts/check-dead-assets.mjs` | `OK files=1064 no consumers for frontend/src/index.css, frontend/src/App.css; documented components present` (exit 0) | 2026-12-07 |
 | `node scripts/list-unmatrixed-writes.mjs` | exit 0; nhiều route ghi có `matrix(router.use)` nhưng thiếu role từng route; `Can ra them (that su khong gate)` = **9** route, đều là login/refresh/SSO/stream ticket công khai | 2026-12-07 |
 | `stat -c '%a %n' deploy/single-machine/pmo.env` | `600`; `git check-ignore` xác nhận bị bỏ qua (`.gitignore:85`) | 2026-12-07 |
 
 **SKIP có lý do (không tính PASS):**
 
-- `curl http://127.0.0.1:3000/api/ready` — **SKIP**: ràng buộc của đợt này là không chạm cổng
-  `3000`. Số đo đã có trong `docs/PRODUCTION_READINESS_VI.md:76-84`: HTTP **503**,
-  `status: migration_pending`, `pending: 10`, `total: 85`, `drift: []`.
-- `scripts/run-all-e2e.mjs --group=everything` (bộ đầy đủ, ~340 bài) — **SKIP đợt này**: chỉ chạy
-  20 bài hồi quy liên quan + `npm test`. Số đo gần nhất của bộ đầy đủ là **333 PASS · 0 FAIL ·
-  0 BLOCKED · 4 bỏ qua/helper** (2026-12-08, trên HEAD trước đợt 12-09; 51 file đỏ cũ trong
-  `docs/PRODUCT_AUDIT_2026-12.md:110-115` là số của audit trước B16, không phải hiện trạng).
-  `npm test` đo lại 2026-12-10: **14/14 suite CI PASS**.
-- Restore drill, TLS handshake, Docker build, cảnh báo thật — **SKIP**: cần môi trường/quyền
-  không có trên máy này (xem `docs/PRODUCTION_READINESS_VI.md:372-381`).
+- Restore drill lần này, TLS handshake, Docker build/fresh boot, cảnh báo thật, đo tải nhiều người
+  dùng — **SKIP**: cần môi trường/quyền không có trên máy này (xem
+  `docs/PRODUCTION_READINESS_VI.md:372-381`). Diễn tập `pg_restore` đã có receipt 2026-12-07;
+  chưa có lịch định kỳ.
+- SSO end-to-end với IdP thật — **SKIP**: repo chỉ có bài với provider giả lập; chưa có IdP.
+- `flush` `beforeunload` trong Chromium — **SKIP**: hành vi trình duyệt không mô phỏng được
+  đáng tin trong Playwright headless; đường an toàn (outbox + báo "chưa gửi") đã có bài kiểm.
+
+Ghi chú: mục "10 migration vận hành chưa áp dụng" trong các tài liệu readiness cũ đã lỗi thời —
+đo 2026-12-10 ledger **94** file, `/api/ready` **200**.
 
 ### 0.1 Đợt 2026-12-09 → 12-10 (bất biến theo miền, không patch call site)
 

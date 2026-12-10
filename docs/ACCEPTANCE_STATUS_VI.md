@@ -59,6 +59,10 @@ Hệ quả cần nhớ:
 - `docs/UAT_PHASE10_VI.md` mới là **checklist**. Nó chưa được chạy trọn và chưa có
   dòng “Đạt” nào trong bảng ký.
 - `npm test` hiện chạy **14 suite CI**; đây là kiểm tự động, không phải UAT nghiệp vụ.
+- Đo lại 2026-12-10 trên HEAD `a135d12`: `npm test` **14/14 suite CI PASS**;
+  `run-all-e2e --group=everything` **364 PASS · 0 FAIL · 0 BLOCKED · 4 bỏ qua/helper**.
+  Đây là bằng chứng **hành vi phần mềm**, không phải biên bản UAT: bảng ký trong
+  `docs/UAT_PHASE10_VI.md` vẫn trống và tầng B vẫn **CHƯA KÝ**.
 - Không được suy `SIGNED` từ việc test tự động xanh, từ quyết định dữ liệu, hay từ
   gói R2 `SOURCE_ACCEPTED`.
 
@@ -67,10 +71,14 @@ Hệ quả cần nhớ:
 Gói R2 (2026-12-05) chấp nhận **nguồn** trong phạm vi hạn chế, không chấp nhận
 production. Các giới hạn được gói ghi rõ:
 
-- ~~`/api/ready` = 503 vì migration chờ~~ **đã migrate 2026-12-07 04:50, 2026-12-08 14:14 và 2026-12-10 08:29**
+- ~~`/api/ready` = 503 vì migration chờ~~ **đã migrate 2026-12-07 04:50, 2026-12-08 14:14, 2026-12-10 08:29 và 2026-12-10 11:13**
   (đợt sau: 4 migration `9999bt`–`9999bw`, backup `data/backups/pmo-pre-migrate-20261208-141422.dump`,
   ledger 89 file, `/api/ready` **200**; đợt 2026-12-10: `9999bx` + `9999by`, backup
-  `data/backups/pmo-pre-migrate-20261210-082812.dump`, ledger 91 file, `/api/ready` **200**): backup
+  `data/backups/pmo-pre-migrate-20261210-082812.dump`, ledger 91 file, `/api/ready` **200**;
+  đợt 2026-12-10 11:13: 3 migration `9999bz` (FK ghép tenant cho `workers.team_id`/`teams.lead_worker_id`),
+  `9999ca` (`daily_reports.status` NOT NULL), `9999cb` (idempotency payment theo `(project_id, idempotency_key)`),
+  điều kiện trước đo được 0 dòng vi phạm, backup `data/backups/pmo-pre-migrate-20261210-111325.dump`
+  (sha256 `3831c397…92f59`), ledger **94** file, `/api/ready` **200**): backup
   `data/backups/pmo-pre-migrate-20261207-044856.dump` (21,6 MB, sha256 ghi kèm), diễn tập
   restore PASS (94 bảng, 46.255 dòng, 0 bảng lệch), `init.js` applied 10/85, `/api/ready`
   **HTTP 200**. Tầng C **vẫn CHƯA ĐẠT** vì các mục còn lại bên dưới (TLS, fresh boot,
