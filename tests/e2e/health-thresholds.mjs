@@ -34,15 +34,16 @@ if (!PID) { ng('create project', JSON.stringify(proj.data).slice(0, 120)); proce
 ok('create project', `id=${PID}`);
 
 try {
-  // 1. Defaults trên project trống: overdue=0 green; approval=0% red; 4 pillars + overall.
+  // 1. Defaults trên project trống: KHÔNG có nguồn thì mọi tín hiệu là
+  // unknown (không xanh/đỏ giả như hành vi cũ) và overall=unknown.
   const h0 = await api(T, `/api/projects/${PID}/health`);
   if (h0.status !== 200) ng('GET health', `status=${h0.status}`);
   else {
     const s = h0.data?.signals || {};
     const pills = ['shop', 'material', 'manpower', 'payment'];
     (pills.every((p) => s[p]?.level) ? ok : ng)('4 pillar signals', pills.map((p) => `${p}=${s[p]?.level}`).join(' '));
-    (s.manpower?.level === 'green' && s.shop?.level === 'red' ? ok : ng)('default levels', `manpower=${s.manpower?.level} shop=${s.shop?.level}`);
-    (['green', 'yellow', 'red'].includes(h0.data?.overall) ? ok : ng)('overall', h0.data?.overall);
+    (pills.every((p) => s[p]?.level === 'unknown') ? ok : ng)('default levels on empty project = unknown', pills.map((p) => `${p}=${s[p]?.level}`).join(' '));
+    (h0.data?.overall === 'unknown' ? ok : ng)('overall unknown on empty project', h0.data?.overall);
   }
 
   // 2. Ngưỡng hiệu lực mặc định scope=default, đủ 5 metrics.
@@ -50,7 +51,16 @@ try {
   (t0.status === 200 && t0.data?.length === 5 && t0.data.every((t) => t.scope === 'default') ? ok : ng)(
     'effective defaults', `rows=${t0.data?.length}`);
 
-  // 3. PUT override project: approval {yellow 90, red 0} → red thành yellow.
+  // 3. Seed shop 0% duyệt (1 submittal đã trình, chưa duyệt) để tín hiệu shop
+  // có nguồn: mặc định đỏ, PUT override {yellow 90, red 0} → vàng.
+  const sub = await api(T, `/api/projects/${PID}/submittals`, {
+    method: 'POST', body: JSON.stringify({ type: 'SHOP_DRAWING', code: `HEALTH-SUB-${Date.now()}`, title_vi: 'Bản vẽ health' }),
+  });
+  if (sub.data?.id) await api(T, `/api/submittals/${sub.data.id}/revisions`, {
+    method: 'POST', body: JSON.stringify({ note: 'Trình lần 1', files: [{ name: 'a.pdf' }] }),
+  });
+  const hSeed = await api(T, `/api/projects/${PID}/health`);
+  (hSeed.data?.signals?.shop?.level === 'red' ? ok : ng)('seeded shop 0% -> red mac dinh', `shop=${hSeed.data?.signals?.shop?.level} value=${hSeed.data?.signals?.shop?.value}`);
   const put = await api(T, `/api/projects/${PID}/health-thresholds`, {
     method: 'PUT', body: JSON.stringify({ thresholds: [{ metric: 'approval_pct', yellow_at: 90, red_at: 0 }] }),
   });
@@ -81,6 +91,9 @@ try {
   const audit = await api(T, `/api/audit?resource_type=health_threshold&limit=5`);
   (Array.isArray(audit.data) && audit.data.length >= 2 ? ok : ng)('audit thresholds', `rows=${audit.data?.length ?? '?'}`);
 } finally {
+  exec(`DELETE FROM submittal_reviews WHERE revision_id IN (SELECT r.id FROM submittal_revisions r JOIN submittals s ON s.id = r.submittal_id WHERE s.project_id = ${PID})`);
+  exec(`DELETE FROM submittal_revisions WHERE submittal_id IN (SELECT id FROM submittals WHERE project_id = ${PID})`);
+  exec(`DELETE FROM submittals WHERE project_id = ${PID}`);
   exec(`DELETE FROM health_thresholds WHERE tenant_id = (SELECT tenant_id FROM projects WHERE id = ${PID}) AND (project_id = ${PID} OR project_id = 0)`);
   exec(`DELETE FROM projects WHERE id = ${PID}`);
   ok('cleanup', `project ${PID} removed`);
