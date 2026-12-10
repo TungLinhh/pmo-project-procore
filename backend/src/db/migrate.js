@@ -90,8 +90,16 @@ const ADOPTION_CANARY = {
           AND EXISTS (SELECT 1 FROM information_schema.columns
                        WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'expires_at')
           AND EXISTS (SELECT 1 FROM information_schema.columns
-                       WHERE table_schema = 'public' AND table_name = 'payment_requests' AND column_name = 'kind')`,
-  describe: 'workers_team_tenant_fk + payments.paid_at timestamptz + daily_reports.status NOT NULL + payments_idem_project_uq + contracts.legal_regime (9999cc) + users.expires_at (9999cd) + drawing_sheets (9999ce) + submittals.current_holder_role (9999cf) + project_period_closes (9999cg) + correspondences (9999ch) + ai_decisions (9999ci) + submittals.tvgs_escalated_at (9999ck) + payment_requests.kind (9999cl) + rfis.void_reason (9999cm) + contracts.end_date (9999cn_contract_end_date.sql) + schedule_baseline_items.item_source (9999co) + legal_templates (9999cp)',
+                       WHERE table_schema = 'public' AND table_name = 'payment_requests' AND column_name = 'kind')
+          AND EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'rfis' AND column_name = 'void_reason')
+          AND EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'contracts' AND column_name = 'end_date')
+          AND EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'schedule_baseline_items' AND column_name = 'item_source')
+          AND EXISTS (SELECT 1 FROM information_schema.tables
+                       WHERE table_schema = 'public' AND table_name = 'legal_templates')`,
+  describe: 'workers_team_tenant_fk + payments.paid_at timestamptz + daily_reports.status NOT NULL + payments_idem_project_uq + contracts.legal_regime (9999cc) + users.expires_at (9999cd) + drawing_sheets (9999ce) + submittals.current_holder_role (9999cf) + project_period_closes (9999cg) + correspondences (9999ch) + ai_decisions (9999ci) + submittals.tvgs_escalated_at (9999ck) + payment_requests.kind (9999cl) + rfis.void_reason (9999cm) + contracts.end_date (9999cn_contract_end_date.sql) + schedule_baseline_items.item_source (9999co_baseline_items_v2.sql) + legal_templates (9999cp_legal_templates.sql)',
 };
 
 // Cấp quyền đọc cho role sao lưu sau MỖI lượt migrate. `ALTER DEFAULT PRIVILEGES`
