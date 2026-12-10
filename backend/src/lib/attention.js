@@ -194,7 +194,7 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null, 
           // Số tiền để UI tự định dạng theo ngôn ngữ; không nhét ngày ISO thô
           // và chữ Việt vào label (trước đây EN vẫn đọc "hạn 2026-12-05").
           // Không có quyền payment: amount null -> label không bịa số 0 VND.
-          label: row.amount != null ? `${Number(row.amount).toLocaleString('vi-VN')} VND` : (row.code || 'Phiếu quá hạn'),
+          label: row.amount != null ? `${Number(row.amount).toLocaleString('vi-VN')} VND` : (row.code || String(row.id)),
         } : base;
       }),
       ...(selected ? { page: pageOf[key] } : {}),

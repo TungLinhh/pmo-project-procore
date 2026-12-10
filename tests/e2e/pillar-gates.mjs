@@ -207,10 +207,10 @@ try {
   const gO = await api(T, `/api/projects/${PID2}/pillar-gates`);
   const g2o = gO.data?.gates?.find((g) => g.id === 'G2');
   (g2o?.scope === 'project' ? ok : ng)('project beats tenant', `scope=${g2o?.scope}`);
-  // Dự án trống: tín hiệu shop/vật tư/tiến độ/thanh toán là unknown (không giả
-  // xanh/đỏ); overall không được đỏ giả. (Quality = 0 NCR thật ở tenant đã có module thì xanh là đúng.)
+  // Dự án trống: mọi tín hiệu không có nguồn là unknown (không giả xanh/đỏ),
+  // overall unknown. (Quality = 0 NCR thật khi đã có dòng NCR/HSE thì xanh là đúng.)
   const healthEmpty = await api(T, `/api/projects/${PID2}/health`);
-  (healthEmpty.data?.overall !== 'red' && healthEmpty.data?.signals?.shop?.level === 'unknown' ? ok : ng)('project trong -> shop unknown, overall khong do gia', `overall=${healthEmpty.data?.overall} shop=${healthEmpty.data?.signals?.shop?.level}`);
+  (healthEmpty.data?.overall === 'unknown' && healthEmpty.data?.signals?.shop?.level === 'unknown' && healthEmpty.data?.signals?.manpower?.level === 'unknown' ? ok : ng)('project trong -> overall unknown (khong xanh/do gia)', `overall=${healthEmpty.data?.overall} shop=${healthEmpty.data?.signals?.shop?.level} manpower=${healthEmpty.data?.signals?.manpower?.level}`);
   exec(`DELETE FROM pillar_gate_configs WHERE project_id = ${PID2}`);
   exec(`DELETE FROM projects WHERE id = ${PID2}`);
 } finally {

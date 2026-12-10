@@ -397,9 +397,10 @@ export function simCTL05(base, { delta_pct }) {
       }));
       const anchor = businessToday();
       const calendarUpdates = mapToCalendar(dateRows, compression.durations, afterCpm.es, anchor, businessToday(), base.gaps || []);
-      const completion = Math.max(...Object.entries(calendarUpdates)
-        .filter(([id]) => !isItemDone(sourceItems.find((r) => Number(r.id) === Number(id))))
-        .map(([, update]) => update.new_end).filter(Boolean));
+      const openUpdates = Object.entries(calendarUpdates)
+        .filter(([id]) => !isItemDone(sourceItems.find((r) => Number(r.id) === Number(id))));
+      const openEnds = openUpdates.map(([, update]) => update.new_end).filter(Boolean);
+      const completion = openEnds.length ? Math.max(...openEnds) : null;
       const extraPct = Math.round((1 - 1 / (1 + p / 100)) * 1000) / 10;
       return {
         ok: true,
@@ -410,7 +411,7 @@ export function simCTL05(base, { delta_pct }) {
           remaining_days: newRemaining,
           material_need_shift_days: -cutDays,
           required_extra_pct: extraPct,
-          affected_items: Object.keys(calendarUpdates).length,
+          affected_items: openUpdates.length,
           cpm: {
             before_duration_days: compression.before,
             after_duration_days: compression.after,
@@ -420,7 +421,7 @@ export function simCTL05(base, { delta_pct }) {
             calendar_updates: calendarUpdates,
           },
         },
-        deltas: { completion_shift_days: -cutDays, headcount_change_pct: p, affected_items: Object.keys(calendarUpdates).length },
+        deltas: { completion_shift_days: -cutDays, headcount_change_pct: p, affected_items: openUpdates.length },
         // Same risk function as every other axis: a deeper compression can
         // never report a lower risk than a shallower one.
         risk: riskOf(cutDays, base.float_days),
@@ -504,7 +505,7 @@ export async function collectSimBaseline(projectId) {
     db.prepare(
       `SELECT COALESCE(SUM(pr.amount), 0) AS c FROM payment_requests pr
        JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
-       WHERE c.project_id = ? AND pr.status != 'PAID'`
+       WHERE c.project_id = ? AND pr.status NOT IN ('PAID', 'REJECTED')`
     ).getAsync(projectId).then((r) => Number(r?.c || 0)),
     db.prepare('SELECT end_date, tenant_id FROM projects WHERE id = ?').getAsync(projectId),
     // Gate chưa sẵn sàng cho CTL-02: bản vẽ chưa duyệt (L1) + submittal chưa duyệt (L2).

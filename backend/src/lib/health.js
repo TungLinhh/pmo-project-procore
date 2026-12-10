@@ -111,7 +111,7 @@ export async function getProjectHealth(tenantId, projectId, v2 = null) {
   const valueOf = {
     // v2 đã trả số hạng mục trễ theo `activities`; legacy tính trong
     // collectHealthMetrics. Không đọc lại bảng cũ khi v2 đã có nguồn.
-    overdue_items: metrics.overdue_items ?? 0,
+    overdue_items: metrics.overdue_items ?? null,
     approval_pct: metrics.shop_approved_pct,
     payment_overdue: metrics.payment_overdue,
     material_delayed: metrics.material_delayed,

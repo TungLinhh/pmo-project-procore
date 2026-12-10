@@ -56,6 +56,7 @@ export default function ProjectOverview() {
 
   async function closeEvmPeriod() {
     evmReqSeq.current += 1;
+    setEvmLoading(false); // lượt load đang bay bị huỷ bởi bump: tắt loading luôn, không kẹt
     const ok = confirm ? await confirm({
       title: t('evm.close_title'),
       message: t('evm.close_message', { date: evmAsOf }),
@@ -298,7 +299,7 @@ export default function ProjectOverview() {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
           <label>{t('evm.as_of')}{' '}
             <input type="date" data-testid="evm-as-of" value={evmAsOf} max={todayLocal()}
-              onChange={e => { evmReqSeq.current += 1; setEvmAsOf(e.target.value); setEvm(null); setEvmError(''); }} />
+              onChange={e => { evmReqSeq.current += 1; setEvmLoading(false); setEvmAsOf(e.target.value); setEvm(null); setEvmError(''); }} />
           </label>
           <button className="btn btn-secondary btn-sm" data-testid="evm-load" disabled={evmLoading || evmClosing || !evmAsOf} onClick={() => loadEvm(evmAsOf)}>{t('evm.load')}</button>
           {canCloseEvm && !evm?.period_closed && (

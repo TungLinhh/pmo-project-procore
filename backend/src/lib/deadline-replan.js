@@ -115,9 +115,12 @@ function fallbackBody({ projectCode, targetEnd, out, autoExcluded = [] }) {
   const exclNote = autoExcluded.length
     ? `Đã tự loại ${autoExcluded.length} dòng tổng hợp khỏi tính toán (không phải việc thật): ${autoExcluded.map((c) => c.name || `#${c.id}`).join(', ')}.`
     : '';
+  const hasNumbers = out.before_days > 0 && Number.isFinite(out.targetDays);
   const head = out.feasible
     ? `Đề xuất điều chỉnh tiến độ để kịp deadline mới ${targetEnd} (dự án ${projectCode}): rút ${out.days_saved} ngày (${out.before_days}d → ${out.after_days}d, dự kiến xong ${out.calendar_end || 'chưa xác định'}).`
-    : `Deadline mới ${targetEnd} (dự án ${projectCode}) KHÔNG khả thi: việc thật cần ${out.before_days}d nhưng chỉ còn ${out.targetDays}d (dự kiến xong ${out.calendar_end || 'chưa xác định'}). Nguyên nhân là các nút thắt bị khóa bên dưới — không phải do thiếu thời gian chung.`;
+    : hasNumbers
+      ? `Deadline mới ${targetEnd} (dự án ${projectCode}) KHÔNG khả thi: việc thật cần ${out.before_days}d nhưng chỉ còn ${out.targetDays}d (dự kiến xong ${out.calendar_end || 'chưa xác định'}). Nguyên nhân là các nút thắt bị khóa bên dưới — không phải do thiếu thời gian chung.`
+      : `Deadline mới ${targetEnd || 'chưa đặt'} (dự án ${projectCode}) KHÔNG khả thi: ${out.infeasible_reason || 'chưa đủ dữ liệu lịch để tính'}.`;
   const lines = (out.per_item || []).slice(0, 15).map((p) => `- #${p.id} ${p.name || ''}: ${p.old_dur}d → ${p.new_dur}d (${p.new_start}→${p.new_end})${p.at_floor ? ' [sàn]' : ''}${p.was_critical ? ' [KEY]' : ''}`);
   const bn = (out.bottleneck || []).slice(0, 5).map((b) => `${b.locked ? '🔒 ' : ''}${b.name || '#' + b.id}`).join(', ');
   return [head, exclNote,
@@ -187,13 +190,13 @@ export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy 
     defer: true,
     action: 'PREVIEW', resourceType: 'schedule_scenario',
     context: { project_id: Number(projectId), trigger: 'deadline_change' },
-    note: `Deadline ${targetEnd}: ${out.feasible ? `khả thi (−${out.days_saved}d)` : 'không khả thi'} — chờ CEO/Admin duyệt`,
+    note: `Deadline ${targetEnd || 'chưa đặt'}: ${out.feasible ? `khả thi (−${out.days_saved}d)` : 'không khả thi'} — chờ CEO/Admin duyệt`,
   }, async (client) => {
     if (sourceFingerprint !== await proposalFingerprint(client, projectId, tenantId)) throw Object.assign(new Error('Source changed during preview'), { status: 409 });
     const r = await client.query(
       `INSERT INTO schedule_scenarios (project_id, name, target_end_date, policy, result, status, created_by)
        VALUES ($1, $2, $3, $4, $5, 'DRAFT', $6) RETURNING *`,
-      [projectId, `Deadline → ${targetEnd}`, targetEnd, JSON.stringify(cleanPolicy),
+      [projectId, `Deadline → ${targetEnd || 'chưa đặt'}`, targetEnd, JSON.stringify(cleanPolicy),
        JSON.stringify(out), req.user.id]
     );
     const row = r.rows[0];

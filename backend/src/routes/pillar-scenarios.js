@@ -200,9 +200,11 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
             `UPDATE construction_schedule_items
              SET plan_end_date = plan_end_date + $1::int,
                  plan_start_date = CASE WHEN plan_start_date > ${BUSINESS_TODAY_SQL} THEN plan_start_date + $1::int ELSE plan_start_date END,
-                 plan_duration_days = GREATEST(1, COALESCE(plan_duration_days,
-                   CASE WHEN plan_start_date IS NOT NULL THEN (plan_end_date - plan_start_date + 1)::integer ELSE 1 END)
-                   + CASE WHEN plan_start_date > ${BUSINESS_TODAY_SQL} THEN 0 ELSE $1::int END)
+                 plan_duration_days = CASE
+                   WHEN plan_start_date IS NULL AND plan_duration_days IS NULL THEN NULL
+                   ELSE GREATEST(1, COALESCE(plan_duration_days, (plan_end_date - plan_start_date + 1)::integer)
+                     + CASE WHEN plan_start_date IS NULL OR plan_start_date > ${BUSINESS_TODAY_SQL} THEN 0 ELSE $1::int END)
+                 END
              WHERE id = $2 AND project_id = $3`,
             [shiftDays, change.id, scenario.project_id],
           );
@@ -229,7 +231,7 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
         const outst = await client.query(
           `SELECT COALESCE(SUM(pr.amount), 0) AS s FROM payment_requests pr
            JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
-           WHERE c.project_id = $1 AND pr.status != 'PAID'`, [scenario.project_id],
+           WHERE c.project_id = $1 AND pr.status NOT IN ('PAID', 'REJECTED')`, [scenario.project_id],
         );
         const capacity = Math.max(0, Number(cash.rows[0]?.cash_in || 0) - Math.max(0, Number(cash.rows[0]?.due_now || 0)));
         ctl04Fresh = {
