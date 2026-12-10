@@ -40,7 +40,7 @@ export default function Attention() {
   // Breakdown tải trước: nó quyết định tab mặc định (không có ?group= thì mở
   // tab đầu tiên thật sự có việc; chỉ khi tất cả đều 0 mới rơi về "schedule").
   const { data: breakdown } = useAsyncResource(projectId ? `${projectId}:${reloadTick}` : null,
-    () => attention.get(projectId, { breakdown: 1 }).then(body => body.breakdown || null));
+    async () => { const body = await attention.get(projectId, { breakdown: 1 }); return body.breakdown || null; });
   const groupKey = attentionDefaultGroup(requestedGroup, breakdown);
 
   const { data, loading, error: requestError } = useAsyncResource(projectId ? JSON.stringify([projectId, groupKey, offset, filters, reloadTick]) : null,

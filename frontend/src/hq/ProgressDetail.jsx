@@ -71,7 +71,7 @@ export default function ProgressDetail() {
 
   const scope = JSON.stringify([selectedProject, zone, search, statusFilter]);
   const { data: items, loading, error } = useAsyncResource(selectedProject ? `${scope}:${reloadTick}` : null,
-    () => construction.schedule(selectedProject, { zone, search: search || undefined, status: statusFilter || undefined }).then(rows => Array.isArray(rows) ? rows : []), []);
+    async () => { const rows = await construction.schedule(selectedProject, { zone, search: search || undefined, status: statusFilter || undefined }); return Array.isArray(rows) ? rows : []; }, []);
   const loadError = projectError || error?.message || '';
   const focusIndex = focusId ? items.findIndex(item => String(item.id) === focusId) : -1;
   const [chosenPage, setPage] = useKeyedState(scope, null);

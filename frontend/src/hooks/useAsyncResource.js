@@ -32,16 +32,18 @@ export function useAsyncResource(key, load, initialData = null) {
     let active = true;
     const controller = new AbortController();
     const fallback = empty();
-    // The async boundary also turns a synchronous loader exception into a
-    // rejected promise. The loader itself starts immediately.
-    const request = async () => read(controller.signal);
-    request().then((data) => {
-      if (active) setResult({ key, generation, revision, data, error: null });
-    }, (error) => {
-      if (active) setResult((previous) => ({
-        key, generation, revision, data: previous.key === key && previous.generation === generation ? previous.data : fallback, error,
-      }));
-    });
+    // Async boundary: loi dong bo cua loader cung roi vao catch. Loader bat
+    // dau ngay (than ham async chay dong bo toi await dau tien).
+    (async () => {
+      try {
+        const data = await read(controller.signal);
+        if (active) setResult({ key, generation, revision, data, error: null });
+      } catch (error) {
+        if (active) setResult((previous) => ({
+          key, generation, revision, data: previous.key === key && previous.generation === generation ? previous.data : fallback, error,
+        }));
+      }
+    })();
     return () => { active = false; controller.abort(); };
   }, [key, revision, generation]);
 

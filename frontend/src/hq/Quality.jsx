@@ -155,19 +155,18 @@ export default function Quality() {
   }
 
   // ── Nghiệm thu ─────────────────────────────────────────────────────────
-  function submitInspection(event) {
+  async function submitInspection(event) {
     event.preventDefault();
     if (!inspectionForm.code.trim() || !inspectionForm.title_vi.trim()) { toast.error(t('qual.required')); return; }
-    act(() => qa.create(projectId, {
+    const ok = await act(() => qa.create(projectId, {
       code: inspectionForm.code.trim(),
       title_vi: inspectionForm.title_vi.trim(),
       inspector: inspectionForm.inspector.trim() || null,
       zone_id: inspectionForm.zone_id ? Number(inspectionForm.zone_id) : null,
       inspected_at: inspectionForm.inspected_at || null,
       note: inspectionForm.note.trim() || null,
-    }), 'qual.inspection_created').then((ok) => {
-      if (ok) { setInspectionOpen(false); setInspectionForm(emptyInspection()); }
-    });
+    }), 'qual.inspection_created');
+    if (ok) { setInspectionOpen(false); setInspectionForm(emptyInspection()); }
   }
 
   async function openInspection(row) {
@@ -268,10 +267,10 @@ export default function Quality() {
   }
 
   // ── NCR ────────────────────────────────────────────────────────────────
-  function submitNcr(event) {
+  async function submitNcr(event) {
     event.preventDefault();
     if (!ncrForm.code.trim() || !ncrForm.title_vi.trim()) { toast.error(t('qual.required')); return; }
-    act(() => quality.createNcr(projectId, {
+    const ok = await act(() => quality.createNcr(projectId, {
       code: ncrForm.code.trim(),
       title_vi: ncrForm.title_vi.trim(),
       severity: ncrForm.severity,
@@ -279,9 +278,8 @@ export default function Quality() {
       due_date: ncrForm.due_date || null,
       description: ncrForm.description.trim() || null,
       root_cause: ncrForm.root_cause.trim() || null,
-    }), 'qual.ncr_created').then((ok) => {
-      if (ok) { setNcrOpen(false); setNcrForm(emptyNcr()); }
-    });
+    }), 'qual.ncr_created');
+    if (ok) { setNcrOpen(false); setNcrForm(emptyNcr()); }
   }
 
   async function openNcr(row) {
@@ -328,10 +326,10 @@ export default function Quality() {
   }
 
   // ── AT/VS ──────────────────────────────────────────────────────────────
-  function submitIncident(event) {
+  async function submitIncident(event) {
     event.preventDefault();
     if (!incidentForm.code.trim() || !incidentForm.title_vi.trim()) { toast.error(t('qual.required')); return; }
-    act(() => quality.createIncident(projectId, {
+    const ok = await act(() => quality.createIncident(projectId, {
       code: incidentForm.code.trim(),
       title_vi: incidentForm.title_vi.trim(),
       incident_type: incidentForm.incident_type,
@@ -341,9 +339,8 @@ export default function Quality() {
       lost_days: Number(incidentForm.lost_days || 0),
       description: incidentForm.description.trim() || null,
       immediate_action: incidentForm.immediate_action.trim() || null,
-    }), 'qual.incident_created').then((ok) => {
-      if (ok) { setIncidentOpen(false); setIncidentForm(emptyIncident()); }
-    });
+    }), 'qual.incident_created');
+    if (ok) { setIncidentOpen(false); setIncidentForm(emptyIncident()); }
   }
 
   async function openIncident(row) {

@@ -182,7 +182,7 @@ export default function Procurement() {
     } finally { setBusy(false); }
   }
 
-  function submitMr(event) {
+  async function submitMr(event) {
     event.preventDefault();
     const lines = mrForm.lines.map((line) => ({
       material_code: line.material_code.trim(), name_vi: line.name_vi.trim(),
@@ -193,10 +193,10 @@ export default function Procurement() {
       toast.error(t('proc.lines_required'));
       return;
     }
-    act(() => procurement.createMaterialRequest(projectId, {
+    const ok = await act(() => procurement.createMaterialRequest(projectId, {
       code: mrForm.code.trim(), need_date: mrForm.need_date || null,
       priority: mrForm.priority, note: mrForm.note.trim() || null, lines,
-    }), 'proc.mr_created').then((ok) => { if (ok) { setMrOpen(false); setMrForm(emptyMr()); } });
+    }), 'proc.mr_created'); if (ok) { setMrOpen(false); setMrForm(emptyMr()); }
   }
 
   async function pickMrForPo(mrId) {
@@ -214,7 +214,7 @@ export default function Procurement() {
     } catch (e) { toast.error(`${t('proc.err')}: ${e.message}`); }
   }
 
-  function submitPo(event) {
+  async function submitPo(event) {
     event.preventDefault();
     if (!poForm.vendor_id) { toast.error(t('proc.vendor_required')); return; }
     if (!poForm.lines.length) { toast.error(t('proc.lines_required')); return; }
@@ -227,11 +227,11 @@ export default function Procurement() {
       toast.error(t('proc.lines_required'));
       return;
     }
-    act(() => procurement.createPurchaseOrder(projectId, {
+    const ok = await act(() => procurement.createPurchaseOrder(projectId, {
       code: poForm.code.trim(), vendor_id: Number(poForm.vendor_id),
       material_request_id: poForm.material_request_id ? Number(poForm.material_request_id) : null,
       order_date: poForm.order_date, expected_date: poForm.expected_date || null, lines,
-    }), 'proc.po_created').then((ok) => { if (ok) { setPoOpen(false); setPoForm(emptyPo()); } });
+    }), 'proc.po_created'); if (ok) { setPoOpen(false); setPoForm(emptyPo()); }
   }
 
   async function openGrn(po) {
@@ -255,7 +255,7 @@ export default function Procurement() {
     } catch (e) { toast.error(`${t('proc.err')}: ${e.message}`); }
   }
 
-  function submitGrn(event) {
+  async function submitGrn(event) {
     event.preventDefault();
     if (!grnForm.warehouse_id) { toast.error(t('proc.warehouse_required')); return; }
     const lines = grnForm.lines
@@ -267,13 +267,13 @@ export default function Procurement() {
       }))
       .filter((line) => line.qty_received + line.qty_rejected > 0);
     if (!lines.length) { toast.error(t('proc.lines_required')); return; }
-    act(() => procurement.createGoodsReceipt(grnTarget.id, {
+    const ok = await act(() => procurement.createGoodsReceipt(grnTarget.id, {
       code: grnForm.code.trim(), warehouse_id: Number(grnForm.warehouse_id),
       received_date: grnForm.received_date, lines,
-    }), 'proc.grn_created').then((ok) => { if (ok) setGrnTarget(null); });
+    }), 'proc.grn_created'); if (ok) setGrnTarget(null);
   }
 
-  function submitStock(event) {
+  async function submitStock(event) {
     event.preventDefault();
     const isIssue = stockForm.txn_type === 'ISSUE';
     const qty = Number(isIssue ? stockForm.qty : stockForm.qty_delta);
@@ -282,28 +282,28 @@ export default function Procurement() {
       return;
     }
     if (!isIssue && !stockForm.note.trim()) { toast.error(t('proc.note_required')); return; }
-    act(() => procurement.createTransaction(projectId, {
+    const ok = await act(() => procurement.createTransaction(projectId, {
       warehouse_id: Number(stockForm.warehouse_id), material_code: stockForm.material_code.trim(),
       name_vi: stockForm.name_vi.trim() || null, unit: stockForm.unit.trim() || null,
       txn_type: stockForm.txn_type, ...(isIssue ? { qty: Math.abs(qty) } : { qty_delta: qty }),
       note: stockForm.note.trim() || null,
-    }), 'proc.stock_saved').then((ok) => { if (ok) { setStockOpen(false); setStockForm(emptyStock(warehouses)); } });
+    }), 'proc.stock_saved'); if (ok) { setStockOpen(false); setStockForm(emptyStock(warehouses)); }
   }
 
-  function submitWarehouse(event) {
+  async function submitWarehouse(event) {
     event.preventDefault();
     if (!warehouseForm.code.trim() || !warehouseForm.name_vi.trim()) { toast.error(t('proc.warehouse_fields_required')); return; }
-    act(() => procurement.createWarehouse(projectId, {
+    const ok = await act(() => procurement.createWarehouse(projectId, {
       code: warehouseForm.code.trim(), name_vi: warehouseForm.name_vi.trim(), type: warehouseForm.type,
-    }), 'proc.warehouse_created').then((ok) => { if (ok) { setWarehouseOpen(false); setWarehouseForm({ code: '', name_vi: '', type: 'SITE' }); } });
+    }), 'proc.warehouse_created'); if (ok) { setWarehouseOpen(false); setWarehouseForm({ code: '', name_vi: '', type: 'SITE' }); }
   }
 
-  function createVendor(event) {
+  async function createVendor(event) {
     event.preventDefault();
     if (!vendorForm.name.trim()) { toast.error(t('proc.vendor_required')); return; }
-    act(() => masterData.create('vendors', {
+    const ok = await act(() => masterData.create('vendors', {
       code: vendorForm.code.trim() || null, name: vendorForm.name.trim(), status: 'ACTIVE',
-    }), 'proc.vendor_created').then((ok) => { if (ok) setVendorForm({ code: '', name: '' }); });
+    }), 'proc.vendor_created'); if (ok) setVendorForm({ code: '', name: '' });
   }
 
   const tabs = [
