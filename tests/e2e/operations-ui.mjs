@@ -54,12 +54,23 @@ try {
     });
     assert.equal(seed.status(), 200, `seed notification ${i}`);
   }
-  // Khớp đúng request của màn danh sách (limit=50) — chuông trên shell cũng gọi
-  // cùng endpoint nhưng có thể đang bay từ trang trước, với tổng cũ hơn.
-  const notificationPage = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/notifications' && r.url().includes('limit=50') && r.status() === 200);
+  // Khớp đúng request của màn danh sách: `limit=50&offset=0`. Chuông trên shell
+  // cũng gọi cùng endpoint với `limit=50` nhưng KHÔNG có `offset`, và nó tự tải
+  // lại theo SSE trong lúc seed 60 thông báo — nếu chỉ lọc `limit=50` thì race
+  // bắt được response của chuông với tổng cũ hơn (đo trong bộ đầy đủ: got 59).
+  const notificationPage = page.waitForResponse((r) => {
+    if (r.status() !== 200) return false;
+    const u = new URL(r.url());
+    return u.pathname === '/api/notifications' && u.searchParams.get('limit') === '50' && u.searchParams.get('offset') === '0';
+  });
   await page.goto(`${base}/hq/notifications?project=${project.id}`); await page.waitForLoadState('networkidle');
   const notificationTotal = Number((await notificationPage).headers()['x-total-count']);
   assert.ok(notificationTotal >= 60, `notifications total comes from X-Total-Count (got ${notificationTotal})`);
+  // Xác minh độc lập: cùng token, gọi thẳng API và đọc X-Total-Count. Không so
+  // bằng tuyệt đối vì job nền có thể chèn thông báo mới giữa hai lần đọc; tổng
+  // server chỉ tăng, nên khẳng định quan hệ mới là bất biến ổn định.
+  const apiTotal = Number((await context.request.get(`${base}/api/notifications?limit=1`, { headers: { Authorization: `Bearer ${login.token}` } })).headers()['x-total-count']);
+  assert.ok(apiTotal >= notificationTotal, `server total ${apiTotal} must be at least the page total ${notificationTotal}`);
   assert.equal(await page.getByTestId('notification-row').count(), 50, 'notifications render one server page');
   await page.getByRole('button', { name: 'VI', exact: true }).click();
   assert.match(await page.getByTestId('table-pagination-count').innerText(), new RegExp(`/ ${notificationTotal} mục`), 'notification pager shows the server total');

@@ -19,7 +19,9 @@ async function visit(role,path,configure,lang='en'){
  await page.waitForLoadState('networkidle',{timeout:3000}).catch(()=>{});
 }
 async function denied(){await page.locator('[data-testid="page-state"][data-state="forbidden"]').waitFor();assert.equal(await page.locator('form').count(),0);assert(!/cannot read|Forbidden:|All-pillar|role 'SITE'|INTERNAL_DENIED/i.test(await page.innerText('body')));}
-const reject=(pattern,status=403)=>async p=>p.route(pattern,r=>r.fulfill({status,contentType:'application/json',headers:{'X-Request-ID':'ux-denied-probe'},body:JSON.stringify({error:'INTERNAL_DENIED: Forbidden role or project policy'})}));
+// Đếm số request thật sự khớp pattern: glob trượt (ví dụ thiếu query string)
+// thì trang tải 200 bình thường và bài sẽ xanh giả nếu không kiểm bộ đếm.
+const reject=(pattern,status=403)=>{const hits={n:0};const configure=p=>p.route(pattern,r=>{hits.n+=1;return r.fulfill({status,contentType:'application/json',headers:{'X-Request-ID':'ux-denied-probe'},body:JSON.stringify({error:'INTERNAL_DENIED: Forbidden role or project policy'})});});configure.hits=hits;return configure;};
 try{
  await db.query("UPDATE tenants SET plan='enterprise' WHERE code='hbg'");({project}=await seedResumeProject(db));
  for(const role of ['admin','site']){const email=`${role}@hbg.com`;const s=await(await fetch(process.env.BASE_URL+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:'admin123'})})).json();sessions[role]=s;await db.query('INSERT INTO project_members(project_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[project,s.user.id]);}
@@ -40,10 +42,10 @@ try{
  for(const lang of ['vi','en'])await check(`site-settings-denied-${lang}`,async()=>{await visit('site','/hq/settings/ai-models',null,lang);await denied();});
  for(const [name,path,pattern]of [
   ['norms','/hq/settings/productivity','**/api/projects/*/manual-norms'],
-  ['catalog','/hq/settings/catalogs?r=subcontractors','**/api/master-data/subcontractors'],
+  ['catalog','/hq/settings/catalogs?r=subcontractors','**/api/master-data/subcontractors?*'],
   ['catalog-edit','/hq/settings/catalogs/edit?r=subcontractors&id=1','**/api/master-data/subcontractors'],
   ['settings-entitlements','/hq/settings/ai-models','**/api/me/entitlements'],
- ])await check(`admin-${name}-403`,async()=>{await visit('admin',path,reject(pattern));await denied();});
+ ])await check(`admin-${name}-403`,async()=>{const rejectRoute=reject(pattern);await visit('admin',path,rejectRoute);assert.ok(rejectRoute.hits.n>0,`pattern ${pattern} không khớp request nào — 403 giả`);await denied();});
  await check('admin-plan-post-denied-removes-form',async()=>{
   await visit('admin','/hq/plan-change',reject('**/api/projects/*/decision-sets'));
   await page.getByTestId('planner-activity').fill('1');await page.getByTestId('planner-days').fill('2');await page.getByTestId('planner-reason').fill('Synthetic denied proposal');await page.getByTestId('planner-submit').click();await denied();

@@ -9,7 +9,11 @@ let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 
 const src = readFileSync('frontend/src/components/ProjectPicker.jsx', 'utf8');
-ok(!src.includes('p.id === value') && !src.includes('value === p.id'), 'no raw string-vs-number comparison');
+// So chuỗi con bắt nhầm `p.id === valueId` (đúng, đã qua Number(value)). Regex có
+// ranh giới từ chỉ bắt so sánh trực tiếp với `value` thô.
+const rawIdCompare = s => /\bp\.id\s*===?\s*value\b/.test(s) || /\bvalue\s*===?\s*p\.id\b/.test(s);
+ok(!rawIdCompare(src), 'no raw string-vs-number comparison');
+ok(rawIdCompare('p.id === value') && !rawIdCompare('p.id === valueId'), 'raw comparison detector distinguishes value from valueId');
 ok(src.includes('Number(value)'), 'value normalized with Number()');
 ok(/const activeIndex = Math.min\(highlight, Math.max\(0, options.length - 1\)\)/.test(src), 'highlight clamped to rendered options including all-projects');
 

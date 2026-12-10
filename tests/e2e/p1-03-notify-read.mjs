@@ -45,7 +45,24 @@ try {
     const src = readFileSync(f, 'utf8');
     ok(!src.includes('is_read'), `${f} has no is_read`);
   }
-  ok(readFileSync('frontend/src/api/index.js', 'utf8').includes('unread_only=1'), 'api client sends ?unread_only=1');
+  // Client là hàm chung `request(`/notifications${qs(params)}`)` nên không nhúng
+  // chuỗi; đo đường đi thật: màn hình gắn tham số → client serialize qua qs.
+  const apiSrc = readFileSync('frontend/src/api/index.js', 'utf8');
+  const centerSrc = readFileSync('frontend/src/hq/NotificationCenter.jsx', 'utf8');
+  ok(/filter\s*===\s*['"]unread['"][^;]{0,120}params[^;]{0,40}unread_only\s*[:=]\s*1\b/.test(centerSrc),
+    'unread filter sets params.unread_only = 1');
+  const notificationsBlock = apiSrc.match(/export const notifications = \{([\s\S]*?)\n\};/)?.[1] ?? '';
+  ok(/list:\s*[^\n]*qs\(params\)/.test(notificationsBlock), 'notifications.list passes params through qs()');
+  // Chạy thật hàm qs trích từ nguồn: phải sinh ra unread_only=1.
+  const qsSrc = apiSrc.match(/function\s+qs\s*\([^)]*\)\s*\{[\s\S]*?\n\}/)?.[0] ?? '';
+  let qs = null;
+  try { qs = new Function(`${qsSrc}; return qs;`)(); } catch { /* để khẳng định dưới báo đỏ */ }
+  if (typeof qs === 'function') {
+    ok(qs({ unread_only: 1 }) === '?unread_only=1', `qs({unread_only:1}) → ${qs({ unread_only: 1 })}`);
+    ok(qs({ unread_only: undefined }) === '', 'qs drops undefined params');
+  } else {
+    ok(false, `CANNOT-VERIFY qs could not be extracted from frontend/src/api/index.js (match: ${qsSrc ? 'yes' : 'no'})`);
+  }
 } finally {
   srv.kill('SIGTERM');
   await new Promise(r => setTimeout(r, 1000));

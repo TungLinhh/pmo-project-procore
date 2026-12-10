@@ -6,6 +6,7 @@
 // SHOP_DRAWING | MATERIAL), queue duyệt đọc `/api/projects/:id/submittals`.
 import assert from 'node:assert/strict';
 import { assertLocalized } from './support/localized-source.mjs';
+import vi from '../../frontend/src/i18n/vi.js';
 import pg from 'pg';
 import { readFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -39,8 +40,23 @@ await check('heading/label theo đúng status đã query', () => {
   for (const q of ['type=SHOP_DRAWING&status_in=SUBMITTED,REVIEWING', 'type=MATERIAL&status_in=SUBMITTED,REVIEWING']) {
     assert.ok(src.includes(q), `queue phải query đúng trạng thái đang chờ (${q})`);
   }
-  assert.ok(src.includes('workflow-${status}') && src.includes('>{status}</span>'), 'badge phải hiện status thật của dòng');
+  // Badge phải bám status của dòng: class nội suy, nội dung đi qua statusText
+  // (đã dịch) thay vì in mã thô; statusText tra khoá theo chính status và
+  // fallback về mã thô khi thiếu bản dịch. Không bám nhãn hiển thị cụ thể.
+  assert.ok(/badge workflow-\$\{status\}/.test(src), 'badge class phải nội suy từ status của dòng');
+  assert.ok(/\{statusText\(type, status\)\}/.test(src), 'badge phải hiện qua statusText(type, status)');
+  const statusFn = src.slice(src.indexOf('const statusText'), src.indexOf('async function load'));
+  assert.ok(statusFn, 'thiếu hàm statusText');
+  assert.ok(/subm\.status\.\$\{status\}/.test(statusFn), 'statusText phải tra khoá subm.status.<status>');
+  assert.ok(/t\(key\)/.test(statusFn), 'statusText phải dịch qua t(key)');
+  assert.ok(/translated\s*===\s*key\s*\?\s*status\s*:\s*translated/.test(statusFn), 'statusText phải fallback về status thô khi thiếu bản dịch');
   assert.ok(!/\? 'REVIEW'/.test(src), 'fallback REVIEW khác query SUBMITTED');
+  // Query chỉ lấy SUBMITTED/REVIEWING ⇒ mỗi status phải có bản dịch VI thật.
+  for (const status of ['SUBMITTED', 'REVIEWING']) {
+    const label = vi[`subm.status.${status}`];
+    assert.equal(typeof label, 'string', `thiếu bản dịch VI subm.status.${status}`);
+    assert.ok(label.trim(), `bản dịch VI rỗng cho subm.status.${status}`);
+  }
 });
 await check('chain-state lỗi hiện lỗi, không fallback legacy im lặng', () => {
   const start = src.indexOf('async function currentLevel');

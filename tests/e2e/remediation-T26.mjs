@@ -1,6 +1,8 @@
 // T26 — attention workspace. Chạy dưới harness:
 //   node scripts/with-test-db.mjs --task T26 -- node tests/e2e/remediation-T26.mjs
 import assert from 'node:assert/strict';
+import vi from '../../frontend/src/i18n/vi.js';
+import en from '../../frontend/src/i18n/en.js';
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -37,8 +39,17 @@ check('B3 filters/4KPI/cột rõ/URL state', () => {
   assert.ok(src.includes('DataState kind="error"'), 'error phải mã yêu cầu + retry');
   assert.ok(src.includes('kind="empty"'), 'empty phải có');
 });
-check('owner chưa gán hiển thị — không 0/trống, empty không pager', () => {
-  assert.ok(/<td title=\{t\('history\.owner_unset'\)\}>—<\/td>/.test(src), 'owner phải — + lý do');
+check('owner chưa gán hiển thị nhãn rõ — không 0/trống, empty không pager', () => {
+  // Không bám dấu "—" hay nhãn cứng: ô owner chưa gán phải render
+  // t('att.owner_unset') và nhãn đó phải có thật, khác rỗng, không phải
+  // placeholder ở cả VI lẫn EN.
+  assert.ok(/<td(?:\s[^>]*)?>\{t\('att\.owner_unset'\)\}<\/td>/.test(src), 'owner chưa gán phải render t(att.owner_unset)');
+  for (const [locale, dict] of [['vi', vi], ['en', en]]) {
+    const label = dict['att.owner_unset'];
+    assert.equal(typeof label, 'string', `thiếu nhãn ${locale} att.owner_unset`);
+    assert.ok(label.trim(), `nhãn ${locale} att.owner_unset rỗng`);
+    assert.ok(!/^[0—\-\s]+$/.test(label), `nhãn ${locale} att.owner_unset chỉ là placeholder: ${JSON.stringify(label)}`);
+  }
   const emptyBlock = src.slice(src.indexOf('kind="empty"') - 200, src.indexOf('kind="empty"') + 200);
   assert.ok(!emptyBlock.includes('TablePagination'), 'empty không pager');
 });

@@ -127,7 +127,8 @@ try {
   });
   await test('admin-upload-keyboard-file-and-stage', async () => {
     await page.goto(`${target.httpBase}/upload?project=${pid}`, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: '1 file', exact: true }).click();
+    // Nhãn nút dịch theo pmo_lang ('en' ở đây) nên bám testid, không bám '1 file'.
+    await page.getByTestId('upload-single-mode').click();
     const workbook = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['Code', 'Name'], ['SYNTHETIC-1', 'Synthetic upload row']]), 'Synthetic');
     const chooser = page.waitForEvent('filechooser');
     await page.locator('.wizard-dropzone').focus(); await page.keyboard.press('Enter');

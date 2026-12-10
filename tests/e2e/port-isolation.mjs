@@ -12,18 +12,27 @@ import { scratch } from './support/scratch.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const results = [];
+// Ca treo là ca đỏ tệ nhất: biến nó thành lỗi có thời hạn, không treo cả bộ.
+// Hạn chờ phải ngắn hơn trần 180s của run-all-e2e để báo lỗi kịp trước khi bị kill.
+const CHECK_TIMEOUT_MS = 120000;
 async function check(name, fn) {
+  let timer;
   try {
-    // Ca treo là ca đỏ tệ nhất: biến nó thành lỗi có thời hạn, không treo cả bộ.
     await Promise.race([
       fn(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('quá hạn 180s')), 180000)),
+      // Hẹn giờ phải được clear trong finally: để lại thì mỗi ca giữ event loop
+      // sống thêm đủ hạn chờ, và bộ chạy (trần 180s/bài) SIGKILL đúng tiến trình
+      // đã in "3/3 PASS" (đo 2026-12-10: SIGKILL ở 184s, log đã có PASS; ba hẹn
+      // giờ 180s còn treo là nguyên nhân, không phải bài chậm).
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`quá hạn ${CHECK_TIMEOUT_MS / 1000}s`)), CHECK_TIMEOUT_MS); }),
     ]);
     results.push({ name, ok: true });
     console.log(`  ✅ ${name}`);
   } catch (e) {
     results.push({ name, ok: false, detail: e.message });
     console.log(`  ❌ ${name}: ${e.message}`);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
