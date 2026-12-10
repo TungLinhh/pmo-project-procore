@@ -1,10 +1,61 @@
 // UI-001: Login (HQ + Field). Không hiển thị tài khoản mẫu; đăng nhập bằng tài khoản do admin tạo.
 // Task 10: song ngu VI/EN + nut SSO (IdP ngoai) + nhan sso_pending tu /sso/callback.
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { auth, sso, request, setToken, setRefreshToken, setUser } from '../api/index.js';
 import { t, useLang, setLang, getLang } from '../i18n/index.js';
+import { ICON } from '../icons.jsx';
 import '../styles/login.css';
+
+// Ô mật khẩu có nút mở/ẩn. Đổi `type` giữa password/text làm trình duyệt dựng lại
+// phần hiển thị của input, nên phải tự chốt giá trị và vị trí con trỏ rồi trả lại
+// sau khi đổi — nếu không người dùng đang gõ dở sẽ nhảy về cuối chuỗi.
+function PasswordField({ label, value, onChange, autoComplete, testId }) {
+  const [visible, setVisible] = useState(false);
+  const inputRef = useRef(null);
+  const selection = useRef(null);
+  // `selection.current` giữ vùng chọn đọc được TRƯỚC khi cú click trên nút làm
+  // input mất vùng chọn (mousedown đã thu hẹp về 0 dù focus được giữ).
+  const captureSelection = () => {
+    if (selection.current) return;
+    const input = inputRef.current;
+    if (input && typeof input.selectionStart === 'number') {
+      selection.current = [input.selectionStart, input.selectionEnd];
+    }
+  };
+  const toggle = () => {
+    captureSelection();
+    setVisible((v) => !v);
+  };
+  useLayoutEffect(() => {
+    if (!selection.current) return undefined;
+    const [start, end] = selection.current;
+    selection.current = null;
+    // Đặt lại sau khi trình duyệt xử lý xong cú click: trong chính lượt dispatch,
+    // setSelectionRange đọc lại thì đúng nhưng bị reset về 0 ngay sau đó.
+    const id = setTimeout(() => {
+      const input = inputRef.current;
+      if (!input) return;
+      try { input.setSelectionRange(start, end); } catch { /* type không hỗ trợ selection */ }
+    }, 0);
+    return () => clearTimeout(id);
+  }, [visible]);
+  const action = visible ? t('login.hide_password') : t('login.show_password');
+  return (
+    <div className="login-field">
+      <label>{label}</label>
+      <div className="login-password">
+        <input ref={inputRef} type={visible ? 'text' : 'password'} value={value} onChange={onChange}
+          required autoComplete={autoComplete} />
+        <button type="button" className="login-password-toggle" data-testid={testId}
+          aria-pressed={visible} aria-label={action} title={action}
+          onMouseDown={(e) => { e.preventDefault(); captureSelection(); }} onClick={toggle}>
+          <ICON.eye size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 // Không có tài khoản mẫu, không prefill. Người dùng nhập tài khoản do quản trị
 // viên cấp sau khi cài đặt (`npm run setup` in ra email admin bootstrap).
@@ -154,6 +205,24 @@ export default function Login() {
     }
   }
 
+  // Huỷ đổi mật khẩu bắt buộc = bỏ phiên vừa mở. Chỉ xoá state React thì token
+  // (và refresh token) vẫn nằm trong localStorage, nên tab sau vẫn vào được app
+  // bằng một phiên nửa vời. Phải thu hồi phía server rồi mới xoá token.
+  async function cancelForceChange() {
+    setBusy(true);
+    try {
+      await auth.logout();
+    } finally {
+      setForceChange(null);
+      setError(null);
+      setPassword('');
+      setNewPw1('');
+      setNewPw2('');
+      setBusy(false);
+      nav('/login', { replace: true });
+    }
+  }
+
   return (
     <div className="login-page">
       <div className="login-side">
@@ -194,26 +263,23 @@ export default function Login() {
             <h2>{t('login.change_title')}</h2>
             <div className="sub">{t('login.mfa_account')} {forceChange.user?.email} {t('login.change_sub')}</div>
             {forceChange.needs_old_password && (
-              <div className="login-field">
-                <label>{t('login.current_pass')}</label>
-                <input type="password" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" />
-              </div>
+              <PasswordField label={t('login.current_pass')} value={password}
+                onChange={e => setPassword(e.target.value)} autoComplete="current-password"
+                testId="password-visibility-toggle-current" />
             )}
-            <div className="login-field">
-              <label>{t('login.new_pass')}</label>
-              <input type="password" value={newPw1} onChange={e => setNewPw1(e.target.value)} required autoComplete="new-password" />
-            </div>
-            <div className="login-field">
-              <label>{t('login.new_pass2')}</label>
-              <input type="password" value={newPw2} onChange={e => setNewPw2(e.target.value)} required autoComplete="new-password" />
-            </div>
+            <PasswordField label={t('login.new_pass')} value={newPw1}
+              onChange={e => setNewPw1(e.target.value)} autoComplete="new-password"
+              testId="password-visibility-toggle-new" />
+            <PasswordField label={t('login.new_pass2')} value={newPw2}
+              onChange={e => setNewPw2(e.target.value)} autoComplete="new-password"
+              testId="password-visibility-toggle-confirm" />
             <button className="login-submit" type="submit" disabled={busy}>
               {busy ? t('login.busy') : t('login.change_submit')}
             </button>
             {/* Without this the form is a dead end: the temporary password is
                 still valid, so going back to sign-in and trying again works. */}
             <div className="login-alt">
-              <a href="#" onClick={(e) => { e.preventDefault(); setForceChange(null); setError(null); setNewPw1(''); setNewPw2(''); }}>{t('login.mfa_back')}</a>
+              <a href="#" data-testid="cancel-forced-change" onClick={(e) => { e.preventDefault(); cancelForceChange(); }}>{t('login.mfa_back')}</a>
             </div>
             {error && <div className="login-error">{error}</div>}
           </form>
@@ -234,10 +300,9 @@ export default function Login() {
               </select>
             </div>
           )}
-          <div className="login-field">
-            <label>{t('login.password')}</label>
-            <input type="password" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" />
-          </div>
+          <PasswordField label={t('login.password')} value={password}
+            onChange={e => setPassword(e.target.value)} autoComplete="current-password"
+            testId="password-visibility-toggle" />
           <button className="login-submit" type="submit" disabled={busy}>
             {busy ? t('login.busy') : t('login.submit')}
           </button>

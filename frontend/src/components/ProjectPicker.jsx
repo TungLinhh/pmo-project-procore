@@ -23,7 +23,14 @@ export default function ProjectPicker({ value, onChange, placeholder, allowAll =
     return projects.filter(p => !q || [p.code, p.name_vi, p.name_en].some(s => String(s || '').toLowerCase().includes(q)));
   }, [search, projects]);
   const options = allowAll ? [{ id: null, code: '', name_vi: t('pp.lbl_all') }, ...filtered] : filtered;
-  const selected = projects.find(p => p.id === Number(value));
+  // `value` rỗng ('' hoặc null/undefined) là "tất cả dự án" khi allowAll bật;
+  // quy về một giá trị chuẩn để so sánh, tránh Number('') === 0 làm sai lựa chọn.
+  const valueId = value == null || value === '' ? null : Number(value);
+  const selected = valueId == null ? null : projects.find(p => p.id === valueId);
+  const isChosen = p => (p.id == null ? valueId == null : p.id === valueId);
+  const inputValue = open ? search
+    : selected ? `${selected.code} — ${selected.name_vi || selected.name_en || ''}`
+      : allowAll && valueId == null ? t('pp.lbl_all') : '';
   useEffect(() => {
     const outside = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
     document.addEventListener('mousedown', outside);
@@ -43,7 +50,7 @@ export default function ProjectPicker({ value, onChange, placeholder, allowAll =
     <input type="text" className="project-picker-input" role="combobox" aria-label={placeholder || t('pp.pick_project_ph')}
       aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
       aria-activedescendant={open && options.length ? `${listId}-${activeIndex}` : undefined}
-      value={open ? search : selected ? `${selected.code} — ${selected.name_vi || selected.name_en || ''}` : ''}
+      value={inputValue}
       placeholder={loading ? t('pp.busy_loading') : placeholder || t('pp.pick_project_ph')}
       onChange={e => { setSearch(e.target.value); setOpen(true); setHighlight(0); }}
       onFocus={() => { setOpen(true); setSearch(''); }} onKeyDown={onKeyDown}
@@ -53,8 +60,8 @@ export default function ProjectPicker({ value, onChange, placeholder, allowAll =
       <div id={listId} role="listbox" aria-label={t('g.project')}>
         {!error && !options.length && <div className="project-picker-empty">{t('pp.empty')}</div>}
         {options.map((p, index) => <div key={p.id ?? 'all'} id={`${listId}-${index}`} role="option"
-          aria-selected={p.id === (value == null ? null : Number(value))}
-          className={`project-picker-item${p.id === Number(value) ? ' active' : ''}${activeIndex === index ? ' highlight' : ''}`}
+          aria-selected={isChosen(p)}
+          className={`project-picker-item${isChosen(p) ? ' active' : ''}${activeIndex === index ? ' highlight' : ''}`}
           onMouseDown={e => { e.preventDefault(); choose(p.id); }} onMouseEnter={() => setHighlight(index)}>
           {p.code && <span className="pp-code">{p.code}</span>}
           <span className="pp-name">{p.name_vi || p.name_en || p.code}</span>

@@ -109,6 +109,30 @@
 }
 .login-field input:focus { border-color: var(--c-accent); }
 
+/* Ô mật khẩu + nút mở/ẩn: nút nằm trong ô nhưng vẫn là tab-stop riêng. */
+.login-password { position: relative; }
+.login-password input { padding-right: 40px; }
+.login-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+.login-password-toggle:hover { color: var(--c-text); background: var(--c-surface-2); }
+.login-password-toggle:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 1px; }
+.login-password-toggle[aria-pressed="true"] { color: var(--c-accent); }
+
 .login-submit {
   width: 100%;
   margin-top: 8px;
@@ -189,6 +213,8 @@
   .demo-email { overflow-wrap: anywhere; }
   /* 13px làm iOS tự zoom khi focus; 37px/39px thấp hơn ngưỡng ngón tay 44px. */
   .login-field input { font-size: 16px; min-height: 44px; }
+  .login-password input { padding-right: 50px; }
+  .login-password-toggle { width: 44px; height: 44px; right: 0; }
   .login-submit { min-height: 44px; }
   .login-field label { font-size: 12px; }
 }
