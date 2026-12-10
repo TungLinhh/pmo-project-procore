@@ -718,6 +718,18 @@ async function transitionDailyReport(req, res, kind) {
         );
       } else if (to === 'REJECTED') {
         await client.query(
+          `SELECT id FROM progress_entries WHERE id IN (${linked}) ORDER BY id FOR UPDATE`, [id],
+        );
+        const verified = await client.query(
+          `SELECT count(*)::int AS n FROM progress_entries
+            WHERE id IN (${linked}) AND status = 'VERIFIED'`, [id],
+        );
+        if (verified.rows[0].n > 0) {
+          throw Object.assign(new Error('Còn dòng khối lượng đã được duyệt riêng qua màn thi công; không thể từ chối báo cáo — hãy huỷ báo cáo hoặc xử lý các dòng đã duyệt trước'), {
+            status: 409, code: 'ENTRY_VERIFIED_EXISTS',
+          });
+        }
+        await client.query(
           `UPDATE progress_entries SET status = 'REJECTED', rejected_by = $2, rejected_at = now(),
                   rejection_reason = $3, updated_at = now()
             WHERE id IN (${linked}) AND status = 'SUBMITTED'`,

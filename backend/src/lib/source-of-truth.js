@@ -640,7 +640,7 @@ export async function readProgressCurve(projectId, db = getDb(), sources = null)
     const [boqRows, entries] = await Promise.all([
       db.prepare(
         `SELECT b.id, b.contract_qty, b.unit_rate,
-                MAX(a.planned_end) AS planned_date, SUM(a.duration_days) AS duration_days
+                MAX(a.planned_end) AS planned_date, CASE WHEN COUNT(a.id) = 0 OR COUNT(a.duration_days) = COUNT(a.id) THEN SUM(a.duration_days) END AS duration_days
            FROM boq_items b
            LEFT JOIN activities a ON a.boq_item_id = b.id
           WHERE b.project_id = ?

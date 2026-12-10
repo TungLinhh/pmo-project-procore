@@ -457,7 +457,9 @@ export const daily = {
   today: async (projectId) => {
     const today = todayLocal();
     const list = await daily.reports(projectId);
-    return (Array.isArray(list) ? list : []).find((report) => localDay(report.report_date) === today) || null;
+    // Báo cáo đã huỷ (CLOSED) không chặn tạo bản sống mới cùng ngày (backend
+    // partial unique đã thiết kế vậy) — bỏ qua CLOSED khi tìm bản của hôm nay.
+    return (Array.isArray(list) ? list : []).find((report) => localDay(report.report_date) === today && report.status !== 'CLOSED') || null;
   },
   // Field helper: today's report, created on demand so site can log photos/manpower.
   ensureToday: async (projectId) => {

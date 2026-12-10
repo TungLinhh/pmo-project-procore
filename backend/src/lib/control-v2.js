@@ -94,8 +94,9 @@ export async function collectV2Metrics(projectId, db = getDb()) {
       `SELECT b.id, b.code, b.contract_qty, b.unit_rate,
               COALESCE((SELECT SUM(p.qty) FROM progress_entries p
                          WHERE p.boq_item_id = b.id AND p.status = 'VERIFIED'), 0) AS verified_qty,
-              COALESCE((SELECT SUM(a.duration_days) FROM activities a
-                         WHERE a.boq_item_id = b.id), 0) AS duration_days
+              (SELECT CASE WHEN COUNT(a.id) > 0 AND COUNT(a.duration_days) = COUNT(a.id)
+                         THEN SUM(a.duration_days) END FROM activities a
+                         WHERE a.boq_item_id = b.id) AS duration_days
          FROM boq_items b
         WHERE b.project_id = ?
         ORDER BY b.code`,

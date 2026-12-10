@@ -135,10 +135,10 @@ function DailyReportBody({ onSaved, selectedProject }) {
         const fresh = await daily.get(currentReport.id);
         if (lastServerVersion.current && fresh?.updated_at
           && fresh.updated_at !== lastServerVersion.current) {
-          if (!active) return;
+          if (!active) return false;
           setSaveState('idle');
           setStaleConflict(true);
-          return;
+          return false;
         }
         setSaveState('saving');
         const updated = await daily.update(currentReport.id, { weather_am: weather, notes: note });
@@ -147,10 +147,12 @@ function DailyReportBody({ onSaved, selectedProject }) {
         if (!active) return;
         setCurrentReport((prev) => ({ ...prev, ...updated }));
         setSaveState('saved');
+        return true;
       } catch (error) {
-        if (!active) return;
+        if (!active) return false;
         setSaveState('idle');
         toast.error(t('fi.err_generic') + ERROR_MESSAGE(error));
+        return false;
       }
     };
     const timer = setTimeout(run, 1200);
@@ -165,10 +167,10 @@ function DailyReportBody({ onSaved, selectedProject }) {
 
   const flushHeader = async () => {
     const pending = pendingHeaderSave.current;
-    if (!pending) return;
+    if (!pending) return true;
     pendingHeaderSave.current = null;
     clearTimeout(pending.timer);
-    await pending.run();
+    return pending.run();
   };
 
   // Rời trang trong SPA = unmount: gửi nốt phần đầu còn nợ (fetch vẫn chạy tiếp).
@@ -208,7 +210,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
       // Server tạo-or-trả-báo-cáo-cũ cho cùng ngày, im lặng bỏ weather/note vừa
       // nhập. Kiểm trước để mở báo cáo cũ kèm cảnh báo, không đè dữ liệu đã có.
       const list = await daily.reports(selectedProject);
-      const existing = (Array.isArray(list) ? list : []).find((report) => localDay(report.report_date) === reportDate);
+      const existing = (Array.isArray(list) ? list : []).find((report) => localDay(report.report_date) === reportDate && report.status !== 'CLOSED');
       if (existing) {
         toast.error(t('dr.already_exists', { date: reportDate }));
         await refresh(existing.id);
@@ -377,8 +379,10 @@ function DailyReportBody({ onSaved, selectedProject }) {
       return;
     }
     // Gõ vào phần đầu rồi bấm Trình ngay: lưu nốt trước khi đổi trạng thái,
-    // nếu không chữ vừa gõ mất và PATCH có thể chạy sau submit (409).
-    await flushHeader();
+    // nếu không chữ vừa gõ mất và PATCH có thể chạy sau submit (409). Lưu
+    // thất bại/xung đột thì KHÔNG submit — tránh nộp bản của tab kia.
+    const flushed = await flushHeader();
+    if (!flushed) { toast.error(t('dr.stale_conflict')); return; }
     setTransitionBusy(true);
     try {
       if (kind === 'submit') await daily.submit(currentReport.id);
@@ -470,7 +474,19 @@ function DailyReportBody({ onSaved, selectedProject }) {
             <div className="locked-banner" role="alert" data-testid="daily-stale-banner">
               {t('dr.stale_conflict')}{' '}
               <button type="button" className="btn-link" data-testid="daily-stale-reload"
-                onClick={async () => { setStaleConflict(false); await refresh(); }}>{t('opsui.retry')}</button>
+                onClick={async () => {
+                  // Nạp lại cả phần đầu đang gõ về bản server mới nhất và reset
+                  // mốc đã lưu — nếu không autosave sẽ ghi đè tab đã thắng.
+                  const full = await refresh();
+                  if (full) {
+                    const w = full.weather_am || full.weather || '';
+                    const n = full.notes || '';
+                    setWeather(w); setNote(n);
+                    lastSaved.current = { reportId: full.id, weather: w, note: n };
+                    lastServerVersion.current = full.updated_at || null;
+                  }
+                  setStaleConflict(false);
+                }}>{t('opsui.retry')}</button>
             </div>
           )}
 

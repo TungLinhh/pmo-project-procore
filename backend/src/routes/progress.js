@@ -276,8 +276,9 @@ projectConstructionRouter.get('/progress-summary', async (req, res) => {
       `SELECT b.id, b.code, b.contract_qty, b.unit_rate,
               COALESCE((SELECT SUM(p.qty) FROM progress_entries p
                          WHERE p.boq_item_id = b.id AND p.status = 'VERIFIED'), 0) AS verified_qty,
-              COALESCE((SELECT SUM(a.duration_days) FROM activities a
-                         WHERE a.boq_item_id = b.id), 0) AS duration_days
+              (SELECT CASE WHEN COUNT(a.id) > 0 AND COUNT(a.duration_days) = COUNT(a.id)
+                         THEN SUM(a.duration_days) END FROM activities a
+                         WHERE a.boq_item_id = b.id) AS duration_days
          FROM boq_items b
         WHERE b.tenant_id = ? AND b.project_id = ?
         ORDER BY b.code`,
@@ -519,6 +520,21 @@ progressEntryRouter.patch('/:id', async (req, res) => {
         params,
       );
       if (!upd.rows[0]) throw Object.assign(new Error('Bản ghi đã đổi trạng thái, tải lại rồi thử tiếp'), { status: 409, code: 'STALE_ENTRY' });
+      // Đồng bộ dòng báo cáo ngày liên kết trong cùng tx (1 dòng = 1 entry là
+      // bất biến của miền hiện trường; PATCH entry trực tiếp trước đây làm
+      // lệch quantity/activity/note giữa hai màn).
+      const sets = [];
+      const syncParams = [];
+      if (b.qty !== undefined) { syncParams.push(quantize4(asNumber(b.qty))); sets.push(`quantity = $${syncParams.length}`); }
+      if (b.activity_id !== undefined) { syncParams.push(b.activity_id ? Number(b.activity_id) : null); sets.push(`activity_id = $${syncParams.length}`); }
+      if (b.note !== undefined) { syncParams.push(b.note || null); sets.push(`notes = $${syncParams.length}`); }
+      if (sets.length) {
+        syncParams.push(current.id);
+        await client.query(
+          `UPDATE daily_work_items SET ${sets.join(', ')} WHERE progress_entry_id = $${syncParams.length}`,
+          syncParams,
+        );
+      }
       return upd.rows[0];
     });
     res.json(row);
@@ -568,15 +584,28 @@ progressEntryRouter.post('/:id/submit', async (req, res) => {
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
 });
 
+// Bốn mắt trong transaction: đọc lại submitted_by của dòng đã khoá — kiểm
+// ngoài tx dùng bản đã stale có thể bị lách bằng reject+resubmit song song.
+async function fourEyesGuard(client, current, req) {
+  const fresh = (await client.query(
+    'SELECT submitted_by FROM progress_entries WHERE id = $1 FOR UPDATE', [current.id],
+  )).rows[0];
+  if (fresh?.submitted_by != null && Number(fresh.submitted_by) === Number(req.user.id) && !isAdminOrCeo(req.user)) {
+    throw Object.assign(new Error('Người trình không được tự duyệt khối lượng của chính mình'), {
+      status: 403, code: 'SELF_VERIFICATION_FORBIDDEN',
+    });
+  }
+}
+
 progressEntryRouter.post('/:id/verify', async (req, res) => {
   try {
     const current = await loadEntry(req, res);
     if (!current) return;
-    if (!fourEyes(current, req, res)) return;
     const row = await transitionEntry(req, res, {
       to: 'VERIFIED',
       extraSet: 'verified_by = $2, verified_at = now()',
       extraParams: [req.user.id],
+      guard: (client, cur) => fourEyesGuard(client, cur, req),
     });
     if (row) res.json(row);
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
@@ -593,6 +622,7 @@ progressEntryRouter.post('/:id/reject', async (req, res) => {
       to: 'REJECTED',
       extraSet: 'rejected_by = $2, rejected_at = now(), rejection_reason = $3',
       extraParams: [req.user.id, reason],
+      guard: (client, cur) => fourEyesGuard(client, cur, req),
     });
     if (row) res.json(row);
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
