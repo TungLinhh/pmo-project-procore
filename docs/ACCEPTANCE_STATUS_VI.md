@@ -105,6 +105,9 @@ production. Các giới hạn được gói ghi rõ:
 - Migrate tiếp `9999co` (baseline lịch cho dự án v2 — đóng nợ legacy của planner/pillar-sim):
   backup `data/backups/pmo-pre-migrate-20261210-planning-v2.dump`
   (sha256 `d78afd9a…9b3c0338`), 107 file SQL / rank 94, `/api/ready` **200**.
+- Migrate tiếp `9999cp` (bộ mẫu biểu pháp lý — schema + cổng phát hành chờ văn bản luật sư):
+  backup `data/backups/pmo-pre-migrate-20261210-legal-templates.dump`
+  (sha256 `5e00b175…c6d47f06`), 108 file SQL / rank 95, `/api/ready` **200**.
 - Chưa TLS; chưa diễn tập khôi phục backup production; chưa build image/fresh boot;
   chưa có cảnh báo tự động (hiện chỉ ghi log); đo tải mới ở mức một tiến trình.
 - Các PASS của gói chỉ có hiệu lực trong phạm vi đã ghi: golden snapshot bất biến,

@@ -17,7 +17,7 @@ const esc = (v) => String(v ?? '')
  * Kèm dấu thời gian xuất và hash từng file đính kèm — bằng chứng tại thời
  * điểm in, không phải file PDF ký số byte-level.
  */
-export function buildCorrespondencePrintHtml({ letter, files = [], exportedAt } = {}) {
+export function buildCorrespondencePrintHtml({ letter, files = [], exportedAt, legalLine } = {}) {
   const row = (k, v) => (v ? `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>` : '');
   const fileRows = files.map((f) => `<li>${esc(f.original_filename || f.storage_key || f.upload_id || '')} — sha256: ${esc(f.file_hash || '—')}</li>`).join('');
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(letter?.code || 'Văn bản')}</title>
@@ -34,6 +34,7 @@ ${row('Ngày giao nhận', letter?.delivered_at)}
 ${row('Xác nhận đã nhận', letter?.acknowledged_at)}
 ${row('Số chứng từ giao nhận', letter?.proof_no)}
 ${row('Trả lời văn bản', letter?.parent_code)}
+${row('Luật áp dụng', legalLine)}
 </table>
 <pre>${esc(letter?.body || '')}</pre>
 ${files.length ? `<h2>File đính kèm</h2><ul>${fileRows}</ul>` : ''}

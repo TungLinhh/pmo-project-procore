@@ -22,6 +22,7 @@ import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
 import { parseDateOnly, businessToday } from '../lib/dates.js';
 import { CORRESPONDENCE_KINDS, CORRESPONDENCE_METHODS, correspondenceCode, buildCorrespondencePrintHtml } from '../lib/correspondence.js';
+import { resolveLegalTemplate, legalLineText } from '../lib/legal-templates.js';
 
 const bad = (res, message, code = 'INVALID_CORRESPONDENCE') => res.status(422).json({ error: message, code });
 
@@ -328,8 +329,14 @@ correspondenceResourceRouter.get('/:id/print.html', async (req, res) => {
       parentCode = parent?.code || null;
     }
     const exportedAt = `${businessToday()} (Asia/Ho_Chi_Minh)`;
+    // "Luật đang áp dụng" trên bản in (P0-1): regime của dự án + mẫu ACTIVE
+    // đã qua cổng luật sư nếu có; chưa có mẫu thì chỉ nêu regime, không bịa mẫu.
+    const proj = await db.prepare('SELECT legal_regime FROM projects WHERE id = ?').getAsync(row.project_id);
+    const regime = proj?.legal_regime === 'pre_2026_07' ? 'pre_2026_07' : 'post_2026_07';
+    const legalTemplate = await resolveLegalTemplate(db, { tenantId: req.user.tenant_id, code: 'correspondence_letter', regime, asOf: businessToday() });
     const html = buildCorrespondencePrintHtml({
       letter: { ...row, parent_code: parentCode }, files, exportedAt,
+      legalLine: legalLineText(legalTemplate, regime),
     });
     await withAudit(req, {
       action: 'EXPORT', resourceType: 'correspondence', resourceId: row.id,

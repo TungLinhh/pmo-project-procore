@@ -41,6 +41,7 @@ import {
   drawingSheetResourceRouter, drawingRevisionResourceRouter,
 } from './routes/rfis.js';
 import { projectCorrespondencesRouter, correspondenceResourceRouter } from './routes/correspondence.js';
+import { projectLegalTemplatesRouter, legalTemplatesRouter } from './routes/legal-templates.js';
 import { projectConstructionRouter, boqRouter, activityRouter, progressEntryRouter } from './routes/progress.js';
 import {
   projectProcurementRouter,
@@ -244,6 +245,8 @@ app.use('/api/drawing-sheets', drawingSheetResourceRouter);        // sổ bản
 app.use('/api/drawing-revisions', drawingRevisionResourceRouter);  // revision bản vẽ (P0-3)
 app.use('/api/projects/:id/correspondences', projectCorrespondencesRouter); // sổ văn bản (P0-6)
 app.use('/api/correspondences', correspondenceResourceRouter);     // sổ văn bản (P0-6, resource)
+app.use('/api/projects/:id/legal-template', projectLegalTemplatesRouter); // mẫu biểu áp dụng cho dự án (P0-1)
+app.use('/api/legal-templates', legalTemplatesRouter);              // bộ mẫu biểu theo version (P0-1)
 app.use('/api/shop-drawings', shopRouter);
 app.use('/api/material-submittals', materialSubmittalsRouter);
 app.use('/api', paymentRouter);                                // /api/projects/:id/contracts (POST), /api/contracts/:id/invoices, /api/invoices/:id/payment-requests, /api/payment-requests/:id
