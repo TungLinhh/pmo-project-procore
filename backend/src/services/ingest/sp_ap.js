@@ -129,8 +129,10 @@ export async function commit(parsed, projectId, zoneCode) {
           let contract = await db.prepare('SELECT id FROM contracts WHERE project_id = ? AND contract_no = ?').getAsync(projectId, contractNo);
           if (!contract) {
             const ins = await db.prepare(
-              `INSERT INTO contracts (project_id, contract_no, contract_name, signed_date, total_value) VALUES (?, ?, ?, ?, ?)`
-            ).runAsync(projectId, contractNo, row.description, row.contract_date, b.payment?.value ?? null);
+              `INSERT INTO contracts (project_id, contract_no, contract_name, signed_date, total_value, legal_regime) VALUES (?, ?, ?, ?, ?, ?)`
+            ).runAsync(projectId, contractNo, row.description, row.contract_date, b.payment?.value ?? null,
+              // Chế độ luật suy từ ngày ký hợp đồng trong sổ (9999cc).
+              row.contract_date && String(row.contract_date).slice(0, 10) < '2026-07-01' ? 'pre_2026_07' : 'post_2026_07');
             contract = { id: Number(ins.lastInsertRowid) };
           }
           if (!contract) throw new Error(`Cannot resolve contract ${contractNo}`);

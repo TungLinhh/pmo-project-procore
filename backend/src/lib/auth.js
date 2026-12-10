@@ -72,10 +72,14 @@ export async function rotateRefresh(raw) {
     // an in-flight replacement token.
     const user = (await client.query(
       `SELECT id, email, name, role, is_ceo, tenant_id, token_version,
-              must_change_password, mfa_enabled, locale FROM users WHERE id = $1 FOR UPDATE`,
+              must_change_password, mfa_enabled, locale, expires_at FROM users WHERE id = $1 FOR UPDATE`,
       [candidate.user_id],
     )).rows[0];
     if (!user) return null;
+    // P0-7: tài khoản hết hạn (cộng tác viên ngoài) không xoay vòng được nữa.
+    // Trả null trước khi claim token — detectRefreshReuse thấy token chưa
+    // bị revoked nên không kích hoạt báo động tái sử dụng giả.
+    if (isAccountExpired(user)) return null;
     const claim = (await client.query(
       `UPDATE auth_refresh_tokens SET revoked_at = now()
        WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now()
@@ -157,6 +161,12 @@ export async function revokeAllSessions(userId) {
   });
 }
 
+// P0-7: hạn tài khoản cộng tác viên ngoài (9999cd). expires_at là instant
+// timestamptz — so với now() của tiến trình, không cắt chuỗi ngày nghiệp vụ.
+export function isAccountExpired(user) {
+  return !!user?.expires_at && new Date(user.expires_at).getTime() <= Date.now();
+}
+
 // The session lookup shared by access tokens and stream tickets: fresh row,
 // denylist, and token_version (so logout-everywhere still applies).
 async function userForToken(payload) {
@@ -164,6 +174,9 @@ async function userForToken(payload) {
   const user = await db.prepare('SELECT * FROM users WHERE id = ?').getAsync(payload.sub).catch(() => null);
   if (!user) return null;
   if ((user.token_version ?? 0) !== (payload.v ?? 0)) return null;
+  // P0-7: hạn tài khoản kiểm ở đây — một chỗ phủ cả access token lẫn stream
+  // ticket, và chạy trước cổng must_change_password trong requireAuth.
+  if (isAccountExpired(user)) return null;
   return user;
 }
 

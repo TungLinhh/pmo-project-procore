@@ -3,7 +3,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import {
   requireAuth, issueAccess, createRefreshToken, rotateRefresh,
-  revokeRefresh, revokeAccess, revokeAllSessions, destroySession,
+  revokeRefresh, revokeAccess, revokeAllSessions, destroySession, isAccountExpired,
 } from '../lib/auth.js';
 import { verifyTotp, devPasswordAllowed, DEV_PASSWORD } from '../lib/mfa.js';
 import { dec } from '../lib/crypto.js';
@@ -60,6 +60,10 @@ async function passwordOk(db, user, password) {
 }
 
 async function issueLoginPair(db, user) {
+  // P0-7: không cấp token cho tài khoản đã hết hạn (login/MFA đều qua đây).
+  if (isAccountExpired(user)) {
+    return { status: 403, body: { error: 'ACCOUNT_EXPIRED', message: 'Tài khoản đã hết hạn — liên hệ quản trị viên' } };
+  }
   const token = issueAccess(user);
   const refresh_token = await createRefreshToken(user.id);
   const body = { token, refresh_token, user: publicUser(user) };

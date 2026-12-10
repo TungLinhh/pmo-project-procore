@@ -3,7 +3,7 @@
 // frontend /sso/callback lay {code,state} -> POST /callback -> tokens
 // (hoac 401 MFA_REQUIRED + sso_pending khi user bat TOTP).
 import { Router } from 'express';
-import { issueAccess, createRefreshToken } from '../lib/auth.js';
+import { issueAccess, createRefreshToken, isAccountExpired } from '../lib/auth.js';
 import { getDb } from '../db/index.js';
 import { loginLimiter } from '../lib/rate-limit.js';
 import {
@@ -17,6 +17,9 @@ const router = Router({ mergeParams: true });
 const publicUser = (u) => ({ id: u.id, email: u.email, full_name: u.name, role: u.role, is_ceo: !!u.is_ceo, tenant_id: u.tenant_id, must_change_password: !!u.must_change_password, mfa_enabled: !!u.mfa_enabled, locale: u.locale || 'vi' });
 
 async function issueLoginPair(db, user) {
+  if (isAccountExpired(user)) {
+    return { status: 403, body: { error: 'ACCOUNT_EXPIRED', message: 'Tài khoản đã hết hạn — liên hệ quản trị viên' } };
+  }
   const token = issueAccess(user);
   const refresh_token = await createRefreshToken(user.id);
   const body = { token, refresh_token, user: publicUser(user) };

@@ -17,6 +17,7 @@ import { errorBody } from '../lib/error-body.js';
 import { intParam } from '../lib/params.js';
 import { dateOnly, parseDateOnly, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 import { toMicros, fromMicros } from '../lib/num.js';
+import { computeContractDueDate } from '../lib/payment-due.js';
 
 // Ngày ở biên thanh toán. Có hai loại cột khác nhau:
 //  - cột `date` (signed_date, invoice_date, request_date, due_date,
@@ -91,9 +92,11 @@ router.post('/projects/:id/contracts', async (req, res) => {
       after: { contract_no, contract_name, vendor_id, signed_date: signedDate ?? null, total_value },
       note: `Tạo hợp đồng ${contract_no}`,
     }, async (client) => {
+      // Chế độ luật suy từ ngày ký (9999cc): ký trước 01/7/2026 -> pre.
+      const legalRegime = signedDate && signedDate < '2026-07-01' ? 'pre_2026_07' : 'post_2026_07';
       const ins = await client.query(
-        `INSERT INTO contracts (project_id, vendor_id, contract_no, contract_name, signed_date, total_value) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [req.params.id, vendor_id || null, contract_no, contract_name || null, signedDate ?? null, totalValue]
+        `INSERT INTO contracts (project_id, vendor_id, contract_no, contract_name, signed_date, total_value, legal_regime) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        [req.params.id, vendor_id || null, contract_no, contract_name || null, signedDate ?? null, totalValue, legalRegime]
       );
       return ins.rows[0];
     });
@@ -178,16 +181,33 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
   const retention = Number(retention_amount || 0);
   if (!Number.isFinite(requestAmount) || requestAmount <= 0) return res.status(400).json({ error: 'amount must be > 0' });
   if (!Number.isFinite(retention) || retention < 0) return res.status(400).json({ error: 'retention_amount must be >= 0' });
-  const invoice = await db.prepare('SELECT amount FROM invoices WHERE id = ?').getAsync(req.params.id);
+  const invoice = await db.prepare(
+    `SELECT i.amount, i.invoice_date, c.legal_regime
+     FROM invoices i JOIN contracts c ON c.id = i.contract_id WHERE i.id = ?`,
+  ).getAsync(req.params.id);
   if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
   if (requestAmount + retention > Number(invoice.amount) + 0.01) {
     return res.status(422).json({ error: 'amount + retention_amount cannot exceed invoice amount' });
+  }
+  // P0-2: hợp đồng hậu-01/7/2026 có đồng hồ 14 ngày làm việc từ mốc neo
+  // (request_date, thiếu thì invoice_date); hạn client gửi bị ghi đè. Chế độ
+  // pre giữ hạn nhập tay như cũ. due_basis_date chụp mốc neo để giải thích
+  // hạn sau này (lib/payment-due.js).
+  const legalRegime = invoice.legal_regime === 'pre_2026_07' ? 'pre_2026_07' : 'post_2026_07';
+  let effectiveDueDate = dueDate ?? null;
+  let dueBasisDate = null;
+  if (legalRegime === 'post_2026_07') {
+    const anchor = requestDate ?? dateOnly(invoice.invoice_date) ?? null;
+    if (anchor) {
+      effectiveDueDate = await computeContractDueDate(db, { anchorDate: anchor, tenantId: req.user.tenant_id });
+      dueBasisDate = anchor;
+    }
   }
   try {
     const r = await withAudit(req, {
       action: 'CREATE', resourceType: 'payment_request',
       context: { invoice_id: Number(req.params.id) },
-      after: { request_no, request_date: requestDate ?? null, amount: requestAmount, retention_amount: retention, retention_due_date: retentionDueDate ?? null },
+      after: { request_no, request_date: requestDate ?? null, amount: requestAmount, retention_amount: retention, retention_due_date: retentionDueDate ?? null, due_date: effectiveDueDate, due_basis_date: dueBasisDate, legal_regime: legalRegime },
       note: `Tạo yêu cầu thanh toán ${request_no}`,
     }, async (client) => {
       // Serialize request creation per invoice. Individual requests may be
@@ -211,9 +231,9 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
         throw Object.assign(new Error('active payment requests exceed invoice amount'), { status: 422 });
       }
       const ins = await client.query(
-        `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, retention_due_date, due_date, status, retention_status, notes, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING', $8, $9, now()) RETURNING *`,
-        [req.params.id, request_no, requestDate ?? null, requestAmount, retention, retentionDueDate ?? null, dueDate ?? null,
+        `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, retention_due_date, due_date, due_basis_date, status, retention_status, notes, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PENDING', $9, $10, now()) RETURNING *`,
+        [req.params.id, request_no, requestDate ?? null, requestAmount, retention, retentionDueDate ?? null, effectiveDueDate ?? null, dueBasisDate,
           retention > 0 ? 'PENDING' : 'NOT_APPLICABLE', notes || null]
       );
       return ins.rows[0];

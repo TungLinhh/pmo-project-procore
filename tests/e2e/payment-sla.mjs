@@ -132,7 +132,10 @@ if (c4.data?.contract_no === contractNo) pass('Payment stores the real contract_
 else fail('Payment stores the real contract_no', `got=${c4.data?.contract_no} expected=${contractNo}`);
 if (Number(c4.data?.vat_amount) === 50000) pass('Payment carries the invoice VAT basis', `vat=${c4.data?.vat_amount}`);
 else fail('Payment carries the invoice VAT basis', `vat=${c4.data?.vat_amount}`);
-if (businessDay(c4.data?.due_date) === '2026-10-01') pass('Payment stores due_date (S-curve planned event)', `${c4.data?.due_date}`);
+// Hợp đồng ký 2026-09-01 thuộc chế độ hậu-01/7/2026: hạn do đồng hồ 14 ngày
+// làm việc tính từ request_date 20/9 (CN) -> 08/10, ghi đè hạn client gửi
+// 01/10 (P0-2). payments.due_date sao chép từ PR nên sự kiện S-curve vẫn đúng.
+if (businessDay(c4.data?.due_date) === '2026-10-08') pass('Payment stores due_date (S-curve planned event)', `${c4.data?.due_date}`);
 else fail('Payment stores due_date (S-curve planned event)', `due=${c4.data?.due_date}`);
 
 // Verify pr status = PAID
