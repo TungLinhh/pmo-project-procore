@@ -1,5 +1,5 @@
 import { t, useLang } from '../i18n/index.js';
-export function DataState({ kind = 'empty', reason, retry, requestId, error }) {
+export function DataState({ kind = 'empty', reason, retry, requestId, error, action }) {
   useLang();
   const status = error?.status;
   const state = status === 403 ? 'forbidden' : status === 404 ? 'not-found' : error ? 'error' : kind;
@@ -9,6 +9,7 @@ export function DataState({ kind = 'empty', reason, retry, requestId, error }) {
   return <div className="operation-state" role={state === 'error' || state === 'forbidden' ? 'alert' : 'status'} data-testid="page-state" data-state={state}>
     <strong>{t(title)}</strong>{explanation && <p>{explanation}</p>}
     {(requestId || error?.requestId) && <small>{t('opsui.request_id')}: {requestId || error.requestId}</small>}
+    {action}
     {retry && allowRetry && <button className="btn btn-secondary" onClick={retry}>{t('opsui.retry')}</button>}
   </div>;
 }

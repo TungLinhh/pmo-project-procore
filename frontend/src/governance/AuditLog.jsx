@@ -98,8 +98,8 @@ export default function AuditLog() {
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {/* T46: nhãn Xuất CSV/JSON song ngữ tại chỗ (i18n ngoài phạm vi). */}
-          <button className="btn-secondary" onClick={() => exportAudit('csv', filters)}>📥 {t('aud.export_csv')}</button>
-          <button className="btn-secondary" onClick={() => exportAudit('json', filters)}>📥 {t('aud.export_json')}</button>
+          <button className="btn btn-secondary" onClick={() => exportAudit('csv', filters)}>📥 {t('aud.export_csv')}</button>
+          <button className="btn btn-secondary" onClick={() => exportAudit('json', filters)}>📥 {t('aud.export_json')}</button>
         </div>
       </div>
 

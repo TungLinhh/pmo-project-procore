@@ -3,7 +3,8 @@
 // Khác màn "Bản vẽ shop" cũ: trạng thái được suy ra từ **lượt duyệt của bản sửa
 // hiện tại**, không phải từ 5 cột `bql_l1..l5`. Nhờ vậy cùng một màn hình dùng
 // được cho bản vẽ, vật tư, biện pháp thi công, RFI, mẫu và as-built.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
 import { submittals } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
@@ -40,6 +41,8 @@ export default function Submittals() {
   const canWrite = usePermission('shop', 'write');
   const canApprove = usePermission('shop', 'approve');
   const [projectId] = useProjectSelection();
+  const [searchParams] = useSearchParams();
+  const deepLinked = useRef(false);
   const [status, setStatus] = useState('');
   const [type, setType] = useState('');
   const [search, setSearch] = useState('');
@@ -88,6 +91,16 @@ export default function Submittals() {
     if (detail?.id) await openDetail(detail.id);
     setReload((n) => n + 1);
   }
+
+  // Deep-link từ thông báo chuông (?submittal=<id>): mở đúng hồ sơ khi đã chọn dự án.
+  useEffect(() => {
+    const sid = Number(searchParams.get('submittal'));
+    if (!deepLinked.current && projectId && Number.isInteger(sid) && sid > 0) {
+      deepLinked.current = true;
+      openDetail(sid);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, searchParams]);
 
   async function run(fn, successKey) {
     if (busy) return;
@@ -313,7 +326,7 @@ export default function Submittals() {
                   <div className="toolbar">
                     <label className="field">
                       <span>{t('subm.review_level')}</span>
-                      <input className="input" type="number" min="1" max={detail.approval?.total_levels || detail.required_levels} value={reviewForm.level}
+                      <input className="input" type="number" min="1" max={detail.approval?.total_levels || detail.required_levels} value={reviewForm.level} readOnly
                         onChange={(e) => setReviewForm({ ...reviewForm, level: e.target.value })} />
                     </label>
                     <label className="field">

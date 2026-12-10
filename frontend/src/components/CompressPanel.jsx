@@ -8,6 +8,7 @@ import { toast } from './toast.js';
 import { ICON } from '../icons.jsx';
 import { useConfirm } from './confirm-context.js';
 import { t, th, useLang } from '../i18n/index.js';
+import { formatApiTime } from '../utils/datetime.js';
 
 // AI proposal bodies can be long — show a 2-line gist, full text in <details>.
 const gist = (s, n = 220) => {
@@ -445,7 +446,7 @@ function CompressPanelBody({ projectId, onApplied }) {
                     ) : (s.target_end_date || '').slice(0, 10)}
                   </td>
                   <td><span className="badge">{s.status}</span></td>
-                  <td style={{ fontSize: 12 }}>{(s.created_at || '').slice(0, 16).replace('T', ' ')}</td>
+                  <td style={{ fontSize: 12 }}>{formatApiTime(s.created_at)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {editingId === s.id ? (<>
                       <button className="btn btn-secondary btn-sm" onClick={() => saveEdit(s.id)} disabled={busy}>{t('cmp.save')}</button>{' '}

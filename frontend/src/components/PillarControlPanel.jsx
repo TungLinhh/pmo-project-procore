@@ -8,6 +8,7 @@ import { toast } from './toast.js';
 import { useConfirm } from './confirm-context.js';
 import { t, th, useLang } from '../i18n/index.js';
 import { isComplete } from '../utils/progress.js';
+import { formatApiTime } from '../utils/datetime.js';
 
 function typeList() {
   return [
@@ -266,7 +267,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
                   <td>{s.type}</td>
                   <td><span className="badge">{s.status}</span></td>
                   <td><RiskBadge risk={r.risk} /></td>
-                  <td style={{ fontSize: 11 }}>{String(s.created_at || '').slice(0, 16).replace('T', ' ')}</td>
+                  <td style={{ fontSize: 11 }}>{formatApiTime(s.created_at)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {canDecide && s.status !== 'APPLIED' && <button className="btn btn-sm" disabled={busy} onClick={() => applyScenario(s.id)}>{t('g.apply')}</button>}
                     {canDecide && s.status === 'APPLIED' && <button className="btn btn-sm" disabled={busy} onClick={() => rollbackScenario(s.id)}>{t('g.rollback')}</button>}

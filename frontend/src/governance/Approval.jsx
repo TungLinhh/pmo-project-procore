@@ -15,6 +15,7 @@ import Modal from '../components/Modal.jsx';
 import PageShell from '../components/PageShell.jsx';
 import PageState from '../components/PageState.jsx';
 import PlannerApprovalQueue from './PlannerApprovalQueue.jsx';
+import ApprovalTrail from '../components/ApprovalTrail.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { formatApiDay, formatApiNumber } from '../utils/datetime.js';
 
@@ -169,7 +170,7 @@ function ApprovalContent({ access }) {
       }
       setRejectModal(null);
       setExpandedId(null);
-    } catch (e) { toast.error(e.message); setRejectModal(null); }
+    } catch (e) { toast.error(e.message); /* giữ hộp từ chối + lý do để sửa/thử lại */ }
     finally { setBusyId(null); }
   }
 
@@ -237,11 +238,14 @@ function ApprovalContent({ access }) {
           <div style={{ padding: '0 14px 14px 14px', background: 'var(--c-surface-2)', borderTop: '1px solid var(--c-border)' }}>
             <div style={{ padding: '12px 0', fontSize: 12, color: 'var(--c-text-2)' }}>
               {detailLoading && !detail ? t('ap.busy_detail') :
-                detail?.error ? <span style={{ color: 'var(--c-critical)' }}>Lỗi: {detail.error}</span> :
+                detail?.error ? <span style={{ color: 'var(--c-critical)' }}>{t('ap.detail_error')}: {detail.error}</span> :
                 !detail ? t('ap.empty_detail') :
-                <pre style={{ background: 'var(--c-surface)', padding: 10, borderRadius: 4, fontSize: 11, maxHeight: 300, overflow: 'auto', margin: 0 }}>
-                  {JSON.stringify(detail, null, 2)}
-                </pre>}
+                detail.approval ? <ApprovalTrail approval={detail.approval} /> :
+                <div style={{ fontSize: 12 }}>
+                  <div>{detail.request_no || detail.code || ''}</div>
+                  <div>{t('ap.amount_label')}: {detail.amount ?? '—'}</div>
+                  <div>{t('ap.state_label')}: {detail.status || ''}</div>
+                </div>}
             </div>
             <div style={{ display: 'flex', gap: 6, paddingBottom: 12, borderTop: '1px dashed var(--c-border)', paddingTop: 10 }}>
               {canDecide(type) && <button className="btn" onClick={() => approve(type, i.id)} disabled={busyId === busyKey(type, i.id)}>
@@ -274,9 +278,9 @@ function ApprovalContent({ access }) {
 
       <div className="stat-strip">
         <div className="stat"><div className="label">{t('g.pending')}</div><div className="value" data-testid="approval-kpi-pending" style={{ color: 'var(--c-watch)' }}>{totalPending}</div></div>
-        <div className="stat"><div className="label">{t('ap.shop_review')}</div><div className="value">{shopItems.length}</div></div>
-        <div className="stat"><div className="label">{t('ap.material_submittal')}</div><div className="value">{submittalItems.length}</div></div>
-        <div className="stat"><div className="label">{t('ap.payment_request')}</div><div className="value">{paymentItems.length}</div></div>
+        <div className="stat"><div className="label">{t('ap.shop_review')}</div><div className="value" data-testid="approval-kpi-shop">{counts.shop ?? shopItems.length}</div></div>
+        <div className="stat"><div className="label">{t('ap.material_submittal')}</div><div className="value" data-testid="approval-kpi-submittal">{counts.submittal ?? submittalItems.length}</div></div>
+        <div className="stat"><div className="label">{t('ap.payment_request')}</div><div className="value" data-testid="approval-kpi-payment">{counts.payment ?? paymentItems.length}</div></div>
       </div>
 
       {sections.map((section) => (

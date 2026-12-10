@@ -13,7 +13,7 @@ import PieTooltip from '../components/PieTooltip.jsx';
 import { toast } from '../components/toast.js';
 import { useConfirm } from '../components/confirm-context.js';
 import TablePagination from '../components/TablePagination.jsx';
-import { formatApiCurrency, formatApiDay, formatApiNumber, isLegacyDateText, todayLocal } from '../utils/datetime.js';
+import { formatApiCurrency, formatApiDay, formatApiNumber, formatApiTime, isLegacyDateText, todayLocal } from '../utils/datetime.js';
 import { newId } from '../utils/id.js';
 import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
@@ -547,6 +547,9 @@ export default function Payment() {
 
       <div className="section">
         <div className="section-title">{t('pay.sec_ledger')}</div>
+        {(payments.length >= 2000 || Object.values(invoices).reduce((s, arr) => s + arr.length, 0) >= 1000) && (
+          <div className="locked-banner" role="alert" data-testid="pay-list-truncated">{t('pay.list_truncated')}</div>
+        )}
         {lastPayment && (
           <div className="gate-banner" style={{ marginBottom: 8 }}>{t('pay.st_just_written')}<a href={`#payment-${lastPayment.id}`}>#{lastPayment.id}</a> · {vnd(lastPayment.paid_amount)} VND
           </div>
@@ -729,7 +732,7 @@ function ErpPanel({ projectId, profiles, setProfiles, pushProfile, setPushProfil
 
   return (
     <div className="section" style={{ marginTop: 16 }}>
-      <div className="section-title"><span>🔗 ERP round-trip</span></div>
+      <div className="section-title"><span>{t('pay.erp_roundtrip')}</span></div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
         <button className="btn btn-secondary" onClick={downloadCsv}><ICON.download size={12} />{t('pay.btn_export_ap')}</button>
         <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
@@ -762,7 +765,7 @@ function ErpPanel({ projectId, profiles, setProfiles, pushProfile, setPushProfil
           <tbody>
             {pushLog.slice(0, 5).map(l => (
               <tr key={l.id}>
-                <td style={{ fontSize: 11 }}>{(l.created_at || '').slice(0, 16).replace('T', ' ')}</td>
+                <td style={{ fontSize: 11 }}>{formatApiTime(l.created_at)}</td>
                 <td>{l.profile_name || `#${l.profile_id}`}</td>
                 <td style={{ fontSize: 11, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.remote_file || '—'}</td>
                 <td className="num">{l.bytes}</td>

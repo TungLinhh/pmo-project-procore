@@ -185,7 +185,7 @@ function AssistantWorkspace({ projectId }) {
       requireReason: true,
       title: t('ai.c_rollback_title'),
       message: t('ai.c_rollback_msg'),
-      confirmText: 'Rollback', confirmStyle: 'danger',
+      confirmText: t('ai.c_rollback_confirm'), confirmStyle: 'danger',
     });
     if (!approved) return;
     setProgressBusy(true);

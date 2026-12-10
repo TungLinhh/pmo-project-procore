@@ -12,7 +12,7 @@ import PieChart from '../components/PieChart.jsx';
 import PillarControlPanel from '../components/PillarControlPanel.jsx';
 import { toast } from '../components/toast.js';
 import { t, th, useLang } from '../i18n/index.js';
-import { formatApiDay } from '../utils/datetime.js';
+import { formatApiDay, formatApiTime } from '../utils/datetime.js';
 import Modal from '../components/Modal.jsx';
 
 // Helper: get date range from period value
@@ -753,7 +753,7 @@ export default function ProjectControlCenter() {
                   <tr><td colSpan={4} style={{ color: 'var(--c-text-2)' }}>{t('cc.empty_no_activity')}</td></tr>
                 ) : recentActivity.map(a => (
                   <tr key={a.id}>
-                    <td style={{ color: 'var(--c-text-2)' }}>{String(a.created_at || '').slice(0, 16).replace('T', ' ')}</td>
+                    <td style={{ color: 'var(--c-text-2)' }}>{formatApiTime(a.created_at)}</td>
                     <td>{a.action}{a.resource_type ? ` · ${a.resource_type}` : ''}</td>
                     <td><code>{(a.note || '').slice(0, 80)}</code></td>
                     <td><span className="badge workflow-DRAFT">{a.user_name || t('cc.suffix_system')}</span></td>

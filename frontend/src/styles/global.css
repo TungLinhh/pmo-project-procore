@@ -15,7 +15,7 @@
 
   --c-text: #0f172a;
   --c-text-2: #475569;
-  --c-text-3: #94a3b8;
+  --c-text-3: #5b6b82;
   --c-text-inverse: #ffffff;
   /* Chữ đặt trên nền đặc/sáng (primary, accent, chip màu). Ở dark mode các nền
      đó hoá thành màu sáng nên token này bị đảo lại trong body.theme-dark. */

@@ -500,6 +500,10 @@ export default function Procurement() {
                           <button className="btn btn-primary" disabled={busy} data-testid="proc-po-receive"
                             onClick={() => openGrn(row)}>{t('proc.receive')}</button>
                         )}
+                        {canApprove && row.status === 'PARTIALLY_RECEIVED' && (
+                          <button className="btn btn-secondary" disabled={busy} data-testid="proc-po-close"
+                            onClick={() => { if (window.confirm(t('proc.confirm_close_po'))) act(() => procurement.closePurchaseOrder(row.id), 'proc.closed'); }}>{t('proc.close_po')}</button>
+                        )}
                         {canApprove && ['DRAFT', 'ISSUED'].includes(row.status) && (
                           <button className="btn btn-secondary" disabled={busy}
                             onClick={() => { if (window.confirm(t('proc.confirm_cancel'))) act(() => procurement.cancelPurchaseOrder(row.id), 'proc.cancelled'); }}>{t('proc.cancel')}</button>
@@ -679,7 +683,7 @@ export default function Procurement() {
             <div className="card" style={{ padding: 8 }}>
               <table className="table">
                 <thead><tr>
-                  <th>{t('proc.material_code')}</th><th>{t('proc.ordered')}</th><th>{t('proc.received')}</th><th>{t('proc.receive_now')}</th>
+                  <th>{t('proc.material_code')}</th><th>{t('proc.ordered')}</th><th>{t('proc.received')}</th><th>{t('proc.receive_now')}</th><th>{t('proc.qty_rejected')}</th>
                 </tr></thead>
                 <tbody>
                   {grnForm.lines.map((line, index) => (
@@ -693,6 +697,14 @@ export default function Procurement() {
                           onChange={(e) => setGrnForm({
                             ...grnForm,
                             lines: grnForm.lines.map((l, i) => (i === index ? { ...l, qty_received: e.target.value } : l)),
+                          })} />
+                      </td>
+                      <td>
+                        <input className="input" data-testid={`proc-grn-line-rejected-${index}`} type="number" min="0" step="any"
+                          value={line.qty_rejected}
+                          onChange={(e) => setGrnForm({
+                            ...grnForm,
+                            lines: grnForm.lines.map((l, i) => (i === index ? { ...l, qty_rejected: e.target.value } : l)),
                           })} />
                       </td>
                     </tr>

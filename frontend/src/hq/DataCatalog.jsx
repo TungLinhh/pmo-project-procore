@@ -75,8 +75,18 @@ function useCatalogTable(id, projectId) {
   const setPage = (value) => { setPageState(value); writeUrl({ page: value }); };
 
   const debouncedSearch = useDebouncedValue(search, 220);
-  const resource = useAsyncResource(actionProjectRoutes.has(id) && !projectId ? null : JSON.stringify([id,projectId,page,pageSize,debouncedSearch,status,sort,direction]),
-    () => dataCatalog.table(id, projectId, { limit: pageSize, offset: (page - 1) * pageSize, search: debouncedSearch, status, sort, direction }),
+  // Kẹp trang vượt tổng ngay khi render (deep-link ?page=99 / tổng co lại):
+  // không kẹp thì rơi vào bẫy rỗng — bảng 0 dòng và thanh phân trang không
+  // được dựng. Trang hiệu lực suy từ total đã biết, không setState trong effect.
+  const [knownTotal, setKnownTotal] = useState(null);
+  const pageCount = knownTotal != null ? Math.max(1, Math.ceil(knownTotal / pageSize)) : 1;
+  const effectivePage = Math.min(page, pageCount);
+  const resource = useAsyncResource(actionProjectRoutes.has(id) && !projectId ? null : JSON.stringify([id,projectId,effectivePage,pageSize,debouncedSearch,status,sort,direction]),
+    async () => {
+      const result = await dataCatalog.table(id, projectId, { limit: pageSize, offset: (effectivePage - 1) * pageSize, search: debouncedSearch, status, sort, direction });
+      setKnownTotal(result.total ?? null);
+      return result;
+    },
     { rows: [], total: null });
   const { rows, total } = resource.data;
   const loading = resource.loading, error = resource.error;

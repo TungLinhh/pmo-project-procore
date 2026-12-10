@@ -10,7 +10,6 @@ import { t, th, useLang } from '../i18n/index.js';
 
 const RESOURCES = [
   'submittal', 'material_request', 'purchase_order', 'ncr', 'hse_incident',
-  'shop_drawing', 'material_submittal',
 ];
 const ROLES = ['PM', 'PMO', 'SITE', 'TECHNICAL', 'PROCUREMENT', 'ACCOUNTING', 'ADMIN', 'CEO'];
 // T44: CEO không phải role value (role='pmo' + is_ceo=1) nhưng backend
@@ -35,7 +34,7 @@ const roleLabel = (role) => t(`settings.role.${String(role || '').toLowerCase()}
 export default function ChainConfig() {
   useLang(); // re-render table headers on VI/EN toggle
   const confirm = useConfirm();
-  const [form, setForm] = useState({ department_id: '', resource_type: 'shop_drawing', levels: [{ level: 1, role: 'PM', label: '' }] });
+  const [form, setForm] = useState({ department_id: '', resource_type: 'submittal', levels: [{ level: 1, role: 'PM', label: '' }] });
   const [busy, setBusy] = useState(false);
 
   const { data, reload: load } = useAsyncResource('approval-chains', async () => {

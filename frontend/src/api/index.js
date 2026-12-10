@@ -376,6 +376,7 @@ export const procurement = {
   getGoodsReceipt: (id) => request(`/goods-receipts/${id}`),
   postGoodsReceipt: (id) => request(`/goods-receipts/${id}/post`, { method: 'POST' }),
   voidGoodsReceipt: (id, reason) => request(`/goods-receipts/${id}/void`, { method: 'POST', body: { reason } }),
+  closePurchaseOrder: (id) => request(`/purchase-orders/${id}/close`, { method: 'POST' }),
 
   listStock: (projectId, params) => request(`/projects/${projectId}/procurement/stock${qs(params)}`),
   listTransactions: (projectId, params) => requestPage(`/projects/${projectId}/procurement/inventory-transactions${qs(params)}`),

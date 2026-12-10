@@ -256,7 +256,7 @@ export default function Login() {
             <div className="login-forgot">
               <a href="#" onClick={e => { e.preventDefault(); setMfaStep(null); setError(null); }}>{t('login.mfa_back')}</a>
             </div>
-            {error && <div className="login-error">{error}</div>}
+            {error && <div className="login-error" role="alert">{error}</div>}
           </form>
         ) : forceChange ? (
           <form className="login-card" onSubmit={submitChange}>
@@ -281,7 +281,7 @@ export default function Login() {
             <div className="login-alt">
               <a href="#" data-testid="cancel-forced-change" onClick={(e) => { e.preventDefault(); cancelForceChange(); }}>{t('login.mfa_back')}</a>
             </div>
-            {error && <div className="login-error">{error}</div>}
+            {error && <div className="login-error" role="alert">{error}</div>}
           </form>
         ) : (
         <form className="login-card" onSubmit={submit}>
@@ -311,7 +311,7 @@ export default function Login() {
             style={{ marginTop: 8, background: 'transparent', color: 'var(--c-text)', border: '1px solid var(--c-border)' }}>
             {t('login.sso')}
           </button>
-          {error && <div className="login-error">{error}</div>}
+          {error && <div className="login-error" role="alert">{error}</div>}
           <div className="login-forgot">
             {/* There is no self-service reset endpoint (only
                 POST /api/admin/users/:id/reset-password), so this used to be a

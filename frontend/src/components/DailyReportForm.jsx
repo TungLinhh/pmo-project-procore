@@ -7,20 +7,13 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Dùng chung cho /field/daily-report và /hq/daily-report (390px vẫn chạy).
 
 import { useState, useEffect, useRef } from 'react';
-import { daily, constructionProgress, getUser } from '../api/index.js';
+import { daily, constructionProgress } from '../api/index.js';
 import { toast } from './toast.js';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDay, localDay, todayLocal } from '../utils/datetime.js';
 
 const STATUS_LABEL = (status) => `data.status.${status}`;
 const ERROR_MESSAGE = (error) => (error?.message || '').slice(0, 300);
-
-function canApproveReports() {
-  const user = getUser();
-  if (!user) return false;
-  if (user.role === 'admin' || Number(user.is_ceo) === 1) return true;
-  return ['pm', 'pmo'].includes(String(user.role || '').toLowerCase());
-}
 
 export default function DailyReportForm(props) {
   const [projectId] = useProjectSelection();
@@ -438,8 +431,6 @@ function DailyReportBody({ onSaved, selectedProject }) {
   const safety = currentReport?.safety || [];
   const infos = currentReport?.infos || [];
   const recommendations = currentReport?.recommendations || [];
-  const approver = canApproveReports();
-
   return (
     <div className="daily-report-form" data-testid="daily-form">
       <h3>{t('dr.h1')}</h3>
@@ -730,12 +721,12 @@ function DailyReportBody({ onSaved, selectedProject }) {
                 {t('fi.submit')}
               </button>
             )}
-            {currentReport.can_approve && approver && (
+            {currentReport.can_approve && (
               <button data-testid="daily-approve" type="button" className="btn-primary" onClick={() => transition('approve')} disabled={transitionBusy}>
                 {t('fi.approve')}
               </button>
             )}
-            {currentReport.can_approve && approver && (
+            {currentReport.can_approve && (
               <>
                 <input data-testid="daily-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('fi.reason_ph')} />
                 <button data-testid="daily-reject" type="button" className="btn-secondary" onClick={() => transition('reject')} disabled={transitionBusy}>

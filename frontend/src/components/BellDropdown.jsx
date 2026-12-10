@@ -104,8 +104,17 @@ export default function BellDropdown() {
     function onClick(e) {
       if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
     }
-    if (open) document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
+    function onKey(e) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    if (open) {
+      document.addEventListener('mousedown', onClick);
+      document.addEventListener('keydown', onKey);
+    }
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [open]);
 
   async function handleItemClick(n) {
@@ -146,6 +155,9 @@ export default function BellDropdown() {
         style={{ padding: 6, position: 'relative' }}
         onClick={() => setOpen(!open)}
         title={t('bell.title')}
+        aria-label={t('bell.title')}
+        aria-expanded={open}
+        aria-haspopup="true"
       >
         <ICON.bell size={15} />
         {c.unread > 0 && (

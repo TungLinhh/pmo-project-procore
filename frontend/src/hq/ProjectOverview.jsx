@@ -16,16 +16,16 @@ export default function ProjectOverview() {
   const canEdit = me.role === 'admin' || me.is_ceo;
 
   const resource = useAsyncResource(`${id}:${canEdit}`, async () => {
-    const [list, rows, submittalPage, departments, dq] = await Promise.all([projects.list(), construction.schedule(id), submittals.list(id, { limit: 500 }),
+    const [list, rows, submittalPage, departments, dq] = await Promise.all([projects.list(), construction.schedule(id, { limit: 5000 }), submittals.list(id, { limit: 500 }),
       canEdit ? masterData.departments() : [],
       // Khối "việc cần xử lý" là phụ: lỗi quyền/route không được làm hỏng
       // toàn bộ trang tổng quan dự án.
       projects.dataQuality(id, { limit: 3 }).catch(() => null)]);
       const current = list.find(x => x.id === Number(id));
       if (!current) throw new Error('Not found');
-      return { project: current, schedule: rows, shopData: submittalPage?.rows || [], departments, dq };
+      return { project: current, schedule: rows, shopData: submittalPage?.rows || [], shopTotal: submittalPage?.total ?? (submittalPage?.rows || []).length, departments, dq };
   });
-  const { project = null, schedule = [], shopData = [], departments = [], dq = null } = resource.data || {};
+  const { project = null, schedule = [], shopData = [], shopTotal = null, departments = [], dq = null } = resource.data || {};
   const loading = resource.loading, loadError = resource.error?.message || '';
   const setRetry = resource.reload;
   const setProject = (project) => resource.setData(current => ({ ...current, project }));
@@ -166,7 +166,7 @@ export default function ProjectOverview() {
         <div className="stat"><div className="label">{t('g.completed')}</div><div className="value" style={{ color: 'var(--c-on-track)' }}>{totalDone}</div></div>
         <div className="stat"><div className="label">{t('po.in_progress')}</div><div className="value" style={{ color: 'var(--c-watch)' }}>{totalItems - totalDone}</div></div>
         <div className="stat"><div className="label">{t('g.overdue')}</div><div className="value" style={{ color: 'var(--c-behind)' }}>{totalOverdue}</div></div>
-        <div className="stat"><div className="label">{t('po.shop_drawings')}</div><div className="value">{shopData.length}</div></div>
+        <div className="stat"><div className="label">{t('po.shop_drawings')}</div><div className="value">{shopTotal ?? shopData.length}</div></div>
         {/* API submittals v2 đánh dấu duyệt bằng `approved_at` (timestamp),
             không còn `approval_date` của bảng legacy — đếm theo trường cũ
             luôn ra 0 dù đã duyệt. */}

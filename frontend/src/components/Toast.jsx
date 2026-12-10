@@ -32,7 +32,7 @@ function ToastItem({ item, onClose }) {
   const c = colors[item.type] || colors.info;
 
   return (
-    <div data-testid="toast" data-toast-type={item.type} className={`toast toast-${item.type} ${exiting ? 'toast-exit' : ''}`} role="status" onClick={() => scheduleClose(200)}>
+    <div data-testid="toast" data-toast-type={item.type} className={`toast toast-${item.type} ${exiting ? 'toast-exit' : ''}`} role={item.type === 'error' ? 'alert' : 'status'} onClick={() => scheduleClose(200)}>
       <span className="toast-icon" style={{ background: c.bg }}>{c.icon}</span>
       <span className="toast-msg">{item.message}</span>
       <button className="toast-close" onClick={(e) => { e.stopPropagation(); scheduleClose(200); }} aria-label={t('g.close')}>×</button>

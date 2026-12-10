@@ -17,6 +17,7 @@ import { errorBody } from '../lib/error-body.js';
 import { intParam } from '../lib/params.js';
 import { localDateStr } from '../lib/dates.js';
 import { quantize4 } from '../lib/num.js';
+import { canAccess } from '../lib/permissions.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -164,12 +165,23 @@ router.get('/daily-reports/:id/full', async (req, res) => {
     db.prepare('SELECT * FROM daily_safety WHERE daily_report_id = ? ORDER BY id').allAsync(req.params.id),
     db.prepare('SELECT * FROM daily_infos WHERE daily_report_id = ? ORDER BY id').allAsync(req.params.id),
   ]);
+  // can_* theo từng user (trạng thái + ma trận + người trình) — FE chỉ tin
+  // các cờ này, không tự suy quyền bằng danh sách role local (audit M2).
+  const pid = dr.project_id;
+  const roleKey = req.user.is_ceo ? 'CEO' : String(req.user.role || '').toUpperCase();
+  const [canWriteDaily, canApproveDaily] = await Promise.all([
+    canAccess(roleKey, 'daily_report', 'write', pid, req.user.id),
+    canAccess(roleKey, 'daily_report', 'approve', pid, req.user.id),
+  ]);
+  const isSubmitter = dr.submitted_by != null && Number(dr.submitted_by) === Number(req.user.id);
+  const exempt = isAdminOrCeo(req.user);
+  const editableStatus = isDailyReportEditable(dr.status);
   res.json({
     ...dr, items, materials, manpower, photos, recommendations, safety, infos,
-    can_edit: isDailyReportEditable(dr.status),
-    can_submit: isDailyReportEditable(dr.status),
-    can_approve: dr.status === 'SUBMITTED',
-    can_void: ['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED'].includes(dr.status),
+    can_edit: editableStatus && canWriteDaily,
+    can_submit: editableStatus && canWriteDaily,
+    can_approve: dr.status === 'SUBMITTED' && canApproveDaily && (exempt || !isSubmitter),
+    can_void: ['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED'].includes(dr.status) && canApproveDaily,
   });
 });
 

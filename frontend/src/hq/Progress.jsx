@@ -248,6 +248,18 @@ export default function Progress() {
                       <td>
                         <div className="toolbar">
                           {canWrite && EDITABLE.has(row.status) && (
+                            <button className="btn btn-secondary" disabled={busy} data-testid="progress-edit"
+                              onClick={async () => {
+                                const next = window.prompt(t('cons.edit_qty_prompt'), String(row.qty));
+                                if (next == null || !String(next).trim()) return;
+                                const qty = Number(String(next).replace(',', '.'));
+                                if (!Number.isFinite(qty) || qty <= 0) { toast.error(t('cons.qty_invalid')); return; }
+                                await act(() => constructionProgress.updateEntry(row.id, { qty }), 'cons.qty_updated');
+                              }}>
+                              {t('cons.edit_qty')}
+                            </button>
+                          )}
+                          {canWrite && EDITABLE.has(row.status) && (
                             <button className="btn btn-secondary" disabled={busy} data-testid="progress-submit"
                               onClick={() => act(() => constructionProgress.submit(row.id), 'cons.submitted')}>
                               {t('cons.submit')}
