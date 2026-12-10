@@ -314,6 +314,9 @@ export const projects = {
   // Pha 10: việc cần xử lý theo dự án — `count` toàn dự án + dòng cụ thể kèm
   // deep-link. `params.limit` giới hạn số dòng mỗi nhóm (server kẹp 1..50).
   dataQuality: (id, params) => request(`/projects/${id}/data-quality${qs(params)}`),
+  // EVM (P0-5): PV/EV/AC tại as_of; đóng kỳ chụp snapshot cố định.
+  evm: (id, asOf) => request(`/projects/${id}/evm${qs({ as_of: asOf })}`),
+  closeEvm: (id, body) => request(`/projects/${id}/evm/close`, { method: 'POST', body }),
   update: (id, body) => request(`/projects/${id}`, { method: 'PATCH', body }),
 };
 
@@ -416,6 +419,46 @@ export const submittals = {
   addRevision: (id, body = {}) => request(`/submittals/${id}/revisions`, { method: 'POST', body }),
   addReview: (id, body) => request(`/submittals/${id}/reviews`, { method: 'POST', body }),
   addTransmittal: (id, body) => request(`/submittals/${id}/transmittals`, { method: 'POST', body }),
+};
+
+// RFI + sổ bản vẽ theo revision (P0-3). Gate backend: module `shop`
+// (read list / write create+transition) — xem permission-middleware.
+export const rfis = {
+  list: (projectId, params) => requestPage(`/projects/${projectId}/rfis${qs(params)}`),
+  create: (projectId, body) => request(`/projects/${projectId}/rfis`, { method: 'POST', body }),
+  get: (id) => request(`/rfis/${id}`),
+  // extra gồm {answer} khi toStatus=ANSWERED; {reason} khi VOID (backend bỏ qua).
+  transition: (id, toStatus, extra = {}) => request(`/rfis/${id}/transition`, { method: 'POST', body: { to_status: toStatus, ...extra } }),
+};
+
+export const drawingSheets = {
+  list: (projectId, params) => requestPage(`/projects/${projectId}/drawing-sheets${qs(params)}`),
+  create: (projectId, body) => request(`/projects/${projectId}/drawing-sheets`, { method: 'POST', body }),
+  // Chi tiết kèm `revisions` (mới nhất trước) do route gắn vào.
+  get: (id) => request(`/drawing-sheets/${id}`),
+  addRevision: (id, body = {}) => request(`/drawing-sheets/${id}/revisions`, { method: 'POST', body }),
+  // extra gồm {issued_on} khi toStatus=ISSUED.
+  transitionRevision: (id, toStatus, extra = {}) => request(`/drawing-revisions/${id}/transition`, { method: 'POST', body: { to_status: toStatus, ...extra } }),
+};
+
+// Sổ văn bản đi/đến (P0-6). Đính kèm là `attachments: [{upload_id}]` —
+// upload phải đã stage và thuộc đúng dự án (route kiểm + snapshot hash).
+export const correspondences = {
+  list: (projectId, params) => requestPage(`/projects/${projectId}/correspondences${qs(params)}`),
+  create: (projectId, body) => request(`/projects/${projectId}/correspondences`, { method: 'POST', body }),
+  // Chi tiết kèm `files` + `replies` do route gắn vào.
+  get: (id) => request(`/correspondences/${id}`),
+  reply: (id, body) => request(`/correspondences/${id}/replies`, { method: 'POST', body }),
+  ack: (id) => request(`/correspondences/${id}/ack`, { method: 'POST' }),
+  send: (id, body) => request(`/correspondences/${id}/send`, { method: 'POST', body }),
+  voidLetter: (id, reason) => request(`/correspondences/${id}/void`, { method: 'POST', body: { reason } }),
+  printUrl: (id) => `${BASE}/correspondences/${id}/print.html`,
+  // Bản in cần Authorization (anchor thường không mang token) — tải blob qua
+  // authorizedFetch rồi mở object URL, như mẫu photo/print ở các màn khác.
+  printBlobUrl: async (id) => {
+    const r = await authorizedFetch(`/api/correspondences/${id}/print.html`);
+    return URL.createObjectURL(await r.blob());
+  },
 };
 
 // Material (submittal workflow 43.4) — đã nghỉ hưu ở Pha 9; xem `submittals`
@@ -655,4 +698,4 @@ export const ops = {
   erpPush: (profile_id, project_id) => request('/jobs/erp-push', { method: 'POST', body: { profile_id, project_id } }),
 };
 
-export const api = { issues, directives, notifications, stream, audit, projects, submittals, procurement, constructionProgress, masterData, sync, kpi, permissions, dataCatalog };
+export const api = { issues, directives, notifications, stream, audit, projects, submittals, rfis, drawingSheets, correspondences, procurement, constructionProgress, masterData, sync, kpi, permissions, dataCatalog };

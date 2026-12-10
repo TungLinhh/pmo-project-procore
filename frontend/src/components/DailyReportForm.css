@@ -3,18 +3,18 @@
   background: var(--c-surface);
   border-radius: 8px;
   padding: 20px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  box-shadow: var(--shadow-1);
 }
 
 .daily-report-form h3 {
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-4);
   color: var(--c-text);
 }
 
 .daily-report-form .form-step label {
   display: block;
-  margin: 12px 0 4px;
-  font-size: 13px;
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--font-base);
   color: var(--c-text-2);
   font-weight: 500;
 }
@@ -23,7 +23,7 @@
 .daily-report-form select,
 .daily-report-form textarea {
   width: 100%;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--c-border);
   border-radius: 6px;
   font-size: 14px;
@@ -48,7 +48,7 @@
   padding: 10px 20px;
   border-radius: 6px;
   cursor: pointer;
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 
 .daily-report-form .btn-secondary {
@@ -58,7 +58,13 @@
   padding: 6px 14px;
   border-radius: 4px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--font-base);
+}
+
+.daily-report-form .btn-danger {
+  background: var(--c-solid-alert);
+  color: var(--c-solid-alert-fg);
+  border: 1px solid var(--c-solid-alert);
 }
 
 .daily-report-form .btn-link {
@@ -66,22 +72,22 @@
   color: #3182ce;
   border: none;
   cursor: pointer;
-  margin-left: 12px;
+  margin-left: var(--space-3);
   text-decoration: underline;
-  font-size: 13px;
+  font-size: var(--font-base);
 }
 
 .daily-report-form .report-info {
   background: #ebf8ff;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   border-radius: 4px;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
   font-size: 14px;
 }
 
 .daily-report-form .section {
   margin-top: 20px;
-  padding-top: 16px;
+  padding-top: var(--space-4);
   border-top: 1px solid #edf2f7;
 }
 
@@ -94,8 +100,8 @@
 .photo-gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 8px;
-  margin-top: 12px;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .photo-thumb {
@@ -121,10 +127,10 @@
 /* ── Báo cáo ngày hiện trường: bốn bước, 390px ───────────────────────────── */
 .daily-report-form .status-badge {
   display: inline-block;
-  margin-left: 8px;
-  padding: 2px 8px;
+  margin-left: var(--space-2);
+  padding: 2px var(--space-2);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--font-sm);
   background: var(--c-surface-2);
   color: var(--c-text);
 }
@@ -134,18 +140,18 @@
 .daily-report-form .status-badge.void { background: #fed7d7; color: #742a2a; }
 
 .daily-report-form .locked-banner {
-  margin: 12px 0;
+  margin: var(--space-3) 0;
   padding: 10px 12px;
   border-radius: 6px;
   background: #fffaf0;
   border: 1px solid #f6ad55;
   color: #7b341e;
-  font-size: 13px;
+  font-size: var(--font-base);
 }
 
 .daily-report-form .field-step {
   margin-top: 20px;
-  padding-top: 16px;
+  padding-top: var(--space-4);
   border-top: 1px solid var(--c-border);
 }
 .daily-report-form .field-step h4 { margin: 0 0 10px; font-size: 15px; }
@@ -160,7 +166,7 @@
 .daily-report-form .field-grid label { margin: 0; }
 .daily-report-form .field-inline {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   align-items: center;
 }
@@ -172,21 +178,21 @@
 }
 .daily-report-form .line-row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   align-items: baseline;
-  padding: 8px 0;
+  padding: var(--space-2) 0;
   border-bottom: 1px dashed var(--c-border);
   font-size: 14px;
 }
 .daily-report-form .line-main { font-weight: 500; }
-.daily-report-form .line-sub { color: var(--c-text-2); font-size: 12px; }
+.daily-report-form .line-sub { color: var(--c-text-2); font-size: var(--font-sm); }
 
-.daily-report-form .action-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.daily-report-form .action-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 .daily-report-form .action-row h4 { width: 100%; }
 .daily-report-form .action-row input { max-width: 320px; }
 
-@media (max-width: 600px) {
+@media (max-width: 480px) {
   .daily-report-form .field-grid { grid-template-columns: 1fr; }
   .daily-report-form .field-inline { flex-direction: column; align-items: stretch; }
   .daily-report-form .field-inline input,
@@ -198,10 +204,10 @@
    File này từng hard-code nền trắng + màu chữ xám, nên trong dark mode nền
    vẫn trắng và chữ sáng trên nền sáng → tương phản ~1.2:1. Dùng token. */
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .daily-report-form { padding: 12px; min-width: 0; }
   .daily-report-form input, .daily-report-form select, .daily-report-form textarea, .daily-report-form button { min-height: 44px; font-size: 16px; max-width: 100%; box-sizing: border-box; }
   .daily-report-form .report-info { overflow-wrap: anywhere; }
   /* Link hành động ("Xoá", "Tạo báo cáo mới") là nút chạm thật: nới đủ 44px. */
-  .daily-report-form .btn-link { min-width: 44px; min-height: 44px; padding: 0 8px; }
+  .daily-report-form .btn-link, .daily-report-form .btn-danger { min-width: 44px; min-height: 44px; padding: 0 8px; }
 }

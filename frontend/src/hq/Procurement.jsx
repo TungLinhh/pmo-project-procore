@@ -458,7 +458,7 @@ export default function Procurement() {
                             onClick={() => act(() => procurement.closeMaterialRequest(row.id), 'proc.closed')}>{t('proc.close')}</button>
                         )}
                         {canWrite && ['DRAFT', 'SUBMITTED', 'APPROVED'].includes(row.status) && (
-                          <button className="btn btn-secondary" disabled={busy}
+                          <button className="btn btn-danger" disabled={busy}
                             onClick={() => { if (window.confirm(t('proc.confirm_cancel'))) act(() => procurement.cancelMaterialRequest(row.id), 'proc.cancelled'); }}>{t('proc.cancel')}</button>
                         )}
                       </div></td>
@@ -505,7 +505,7 @@ export default function Procurement() {
                             onClick={() => { if (window.confirm(t('proc.confirm_close_po'))) act(() => procurement.closePurchaseOrder(row.id), 'proc.closed'); }}>{t('proc.close_po')}</button>
                         )}
                         {canApprove && ['DRAFT', 'ISSUED'].includes(row.status) && (
-                          <button className="btn btn-secondary" disabled={busy}
+                          <button className="btn btn-danger" disabled={busy}
                             onClick={() => { if (window.confirm(t('proc.confirm_cancel'))) act(() => procurement.cancelPurchaseOrder(row.id), 'proc.cancelled'); }}>{t('proc.cancel')}</button>
                         )}
                       </div></td>
@@ -539,7 +539,7 @@ export default function Procurement() {
                             onClick={() => act(() => procurement.postGoodsReceipt(row.id), 'proc.posted')}>{t('proc.post')}</button>
                         )}
                         {canApprove && ['DRAFT', 'POSTED'].includes(row.status) && (
-                          <button className="btn btn-secondary" disabled={busy} data-testid="proc-grn-void"
+                          <button className="btn btn-danger" disabled={busy} data-testid="proc-grn-void"
                             onClick={() => {
                               const reason = window.prompt(t('proc.void_reason'));
                               if (reason == null) return;

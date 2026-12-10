@@ -267,63 +267,63 @@ function CompressPanelBody({ projectId, onApplied }) {
 
   if (!projectId) return null;
   return (
-    <details className="section schedule-tools" style={{ marginTop: 16 }} data-testid="schedule-tools">
+    <details className="section schedule-tools u-mt-4" data-testid="schedule-tools">
       <summary className="section-title">
         <span><ICON.progress size={13} />{t('cmp.tab_link2')}</span>
-        <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
+        <span className="u-txt-sm u-muted">
           {linkCount === null ? '' : t('cmp.links_count', { n: linkCount })}
         </span>
       </summary>
       {/* Deadline propose (CEO/PM/PMO): PATCH end_date → AI auto-proposes scenario+draft. */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-        <label style={{ fontSize: 12 }}>{deadline ? t('cmp.deadline_current', { d: deadline }) : t('cmp.deadline_plain')}</label>
-        <input type="date" value={deadlineInput} onChange={e => setDeadlineInput(e.target.value)} style={{ padding: 6 }} />
+      <div className="u-row u-mb-2">
+        <label className="u-txt-sm">{deadline ? t('cmp.deadline_current', { d: deadline }) : t('cmp.deadline_plain')}</label>
+        <input type="date" value={deadlineInput} onChange={e => setDeadlineInput(e.target.value)} className="input-sm" />
         <button className="btn btn-secondary" onClick={saveDeadline} disabled={busy || !deadlineInput || deadlineInput === deadline}>{t('cmp.tab_deadline2')}</button>
       </div>
       {replan && !replan.skipped && replan.draft && (
-        <div className="empty" style={{ marginBottom: 8, textAlign: 'left' }}>
-          <div style={{ fontSize: 13 }}>
+        <div className="empty u-mb-2" style={{ textAlign: 'left' }}>
+          <div className="u-txt-base">
             <strong>{t('cmp.ai_scenario')}{replan.scenario?.id})</strong>
             {' — '}{replan.out?.feasible ? t('cmp.feasible_days', { days: replan.out.days_saved }) : t('cmp.not_feasible')}
             {(replan.autoExcluded?.length > 0) && (
               <span style={{ color: 'var(--c-text-2)' }}>{t('cmp.suffix_auto_excluded')}{t('cmp.summary_rows_names', { n: replan.autoExcluded.length, names: replan.autoExcluded.map(c => c.name).join(', ') })}</span>
             )}
           </div>
-          <div style={{ fontSize: 12, marginTop: 4 }}>{gist(replan.draft.body)}</div>
-          <details style={{ fontSize: 12, marginTop: 4 }}>
+          <div className="u-txt-sm u-mt-1">{gist(replan.draft.body)}</div>
+          <details className="u-txt-sm u-mt-1">
             <summary style={{ cursor: 'pointer', color: 'var(--c-primary)' }}>{t('cmp.view_full_ai')}</summary>
-            <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{replan.draft.body}</div>
+            <div className="u-mt-1" style={{ whiteSpace: 'pre-wrap' }}>{replan.draft.body}</div>
           </details>
-          <div style={{ fontSize: 11, color: 'var(--c-text-2)', marginTop: 4 }}>{t('cmp.ceo_gate')}</div>
+          <div className="u-txt-xs u-muted u-mt-1">{t('cmp.ceo_gate')}</div>
         </div>
       )}
       {replan?.skipped && (
-        <div className="empty" style={{ marginBottom: 8 }}>{t('cmp.deadline_no_ai')}{replan.reason || 'n/a'}</div>
+        <div className="empty u-mb-2">{t('cmp.deadline_no_ai')}{replan.reason || 'n/a'}</div>
       )}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+      <div className="u-row u-mb-2">
         <button className="btn btn-secondary" onClick={autoChain} disabled={busy}>
           <ICON.bp size={12} />{t('cmp.auto_chain')}</button>
         {!canCompress && (
-          <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>{t('cmp.enterprise_only')}</span>
+          <span className="u-txt-sm u-muted">{t('cmp.enterprise_only')}</span>
         )}
       </div>
       {/* Manual links (P1): create + delete — server shipped in v0.6.0, UI only auto-chain. */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-        <input value={newPred} onChange={e => setNewPred(e.target.value)} placeholder="pred_id" inputMode="numeric" list="dep-activity-ids" style={{ width: 80, padding: 6 }} />
-        <select value={newType} onChange={e => setNewType(e.target.value)} style={{ padding: 6 }} title={t('cmp.dep_type_hint')}>
+      <div className="u-row u-mb-2">
+        <input value={newPred} onChange={e => setNewPred(e.target.value)} placeholder="pred_id" inputMode="numeric" list="dep-activity-ids" className="input-sm" style={{ width: 80 }} />
+        <select className="input-sm" value={newType} onChange={e => setNewType(e.target.value)} title={t('cmp.dep_type_hint')}>
           <option value="FS">FS</option>
           <option value="SS">SS</option>
           <option value="FF">FF</option>
         </select>
-        <input value={newSucc} onChange={e => setNewSucc(e.target.value)} placeholder="succ_id" inputMode="numeric" list="dep-activity-ids" style={{ width: 80, padding: 6 }} />
+        <input value={newSucc} onChange={e => setNewSucc(e.target.value)} placeholder="succ_id" inputMode="numeric" list="dep-activity-ids" className="input-sm" style={{ width: 80 }} />
         <datalist id="dep-activity-ids">
           {depItems.slice(0, 200).map(a => <option key={a.id} value={a.id}>{a.name_vi || a.name_en || `#${a.id}`}</option>)}
         </datalist>
-        <input value={newLag} onChange={e => setNewLag(e.target.value)} placeholder="lag" inputMode="numeric" title="lag_days" style={{ width: 56, padding: 6 }} />
+        <input value={newLag} onChange={e => setNewLag(e.target.value)} placeholder="lag" inputMode="numeric" title="lag_days" className="input-sm" style={{ width: 56 }} />
         <button className="btn btn-secondary" data-testid="compress-add-link" onClick={createLink} disabled={busy}>{t('cmp.add_link')}</button>
       </div>
       {links.length > 0 && (
-        <div className="data-table" style={{ marginBottom: 12 }}><div className="data-table-body"><table>
+        <div className="data-table u-mb-3"><div className="data-table-body"><table>
           <thead><tr><th>{th("ID")}</th><th>{th("Trước")}</th><th>{th("Loại")}</th><th>{th("Sau")}</th><th>{th("Độ trễ")}</th><th></th></tr></thead>
           <tbody>
             {links.slice(0, 50).map(l => (
@@ -341,28 +341,28 @@ function CompressPanelBody({ projectId, onApplied }) {
       )}
       {canCompress && (
         <>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-          <label style={{ fontSize: 12 }}>{t('cmp.target_before')}</label>
-          <input type="date" value={target} onChange={e => setTarget(e.target.value)} style={{ padding: 6 }} />
+        <div className="u-row u-mb-2">
+          <label className="u-txt-sm">{t('cmp.target_before')}</label>
+          <input type="date" value={target} onChange={e => setTarget(e.target.value)} className="input-sm" />
           <button className="btn btn-secondary" onClick={() => runPreview()} disabled={busy || !target}>
             <ICON.eye size={12} />{t('cmp.preview')}</button>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-          <label style={{ fontSize: 12 }}>{t('cmp.break_from_to')}</label>
-          <input type="date" value={gapFrom} onChange={e => setGapFrom(e.target.value)} style={{ padding: 6 }} />
-          <input type="date" value={gapTo} onChange={e => setGapTo(e.target.value)} style={{ padding: 6 }} />
+        <div className="u-row u-mb-3">
+          <label className="u-txt-sm">{t('cmp.break_from_to')}</label>
+          <input type="date" value={gapFrom} onChange={e => setGapFrom(e.target.value)} className="input-sm" />
+          <input type="date" value={gapTo} onChange={e => setGapTo(e.target.value)} className="input-sm" />
           <button className="btn btn-secondary" disabled={busy || !gapFrom || !gapTo || gapFrom > gapTo}
             onClick={() => { setGaps(g => [...g, { from: gapFrom, to: gapTo }]); setGapFrom(''); setGapTo(''); }}>{t('cmp.add')}</button>
           {gaps.map((g, i) => (
-            <span key={i} className="badge" style={{ fontSize: 11 }}>
+            <span key={i} className="badge u-txt-xs">
               {g.from}→{g.to}
-              <button onClick={() => setGaps(gaps.filter((_, j) => j !== i))} style={{ marginLeft: 4, cursor: 'pointer', border: 0, background: 'transparent' }} title={t('cmp.btn_delete')}>×</button>
+              <button onClick={() => setGaps(gaps.filter((_, j) => j !== i))} style={{ marginLeft: 'var(--space-1)', cursor: 'pointer', border: 0, background: 'transparent' }} title={t('cmp.btn_delete')}>×</button>
             </span>
           ))}
           {excluded.length > 0 && (
-            <span className="badge" style={{ fontSize: 11 }}>
+            <span className="badge u-txt-xs">
               {t('cmp.excluded_badge', { n: excluded.length })}
-              <button onClick={() => { setExcluded([]); }} style={{ marginLeft: 4, cursor: 'pointer', border: 0, background: 'transparent' }} title={t('cmp.btn_drop_exclusion')}>×</button>
+              <button onClick={() => { setExcluded([]); }} style={{ marginLeft: 'var(--space-1)', cursor: 'pointer', border: 0, background: 'transparent' }} title={t('cmp.btn_drop_exclusion')}>×</button>
             </span>
           )}
         </div>
@@ -371,17 +371,17 @@ function CompressPanelBody({ projectId, onApplied }) {
       {canCompress && preview && (
         <div>
           {(preview.holidays_applied?.length > 0 || preview.suspensions_applied?.length > 0) && (
-            <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginBottom: 8 }}>
+            <div className="u-txt-sm u-muted u-mb-2">
               {t('cmp.holidays_applied')} {[...(preview.holidays_applied || []), ...(preview.suspensions_applied || []).map(g => `${g.from}→${g.to}`)].join(', ')}
             </div>
           )}
           {(preview.summary_candidates?.length > 0) && (
-            <div className="empty" style={{ marginBottom: 8 }}>
+            <div className="empty u-mb-2">
               {t('cmp.summary_detected', { n: preview.summary_candidates.length, names: preview.summary_candidates.map(c => c.name).join(', ') })}
-              <button className="btn btn-secondary" style={{ marginLeft: 8 }} onClick={excludeAndPreview} disabled={busy}>{t('cmp.tab_exclude2')}</button>
+              <button className="btn btn-secondary u-ml-2" onClick={excludeAndPreview} disabled={busy}>{t('cmp.tab_exclude2')}</button>
             </div>
           )}
-          <div className="stat-strip" style={{ marginBottom: 8 }}>
+          <div className="stat-strip u-mb-2">
             <div className="stat"><div className="label">{t('cmp.before')}</div><div className="value">{preview.before_days}d</div></div>
             <div className="stat"><div className="label">{t('g.sau')}</div><div className="value" style={{ color: 'var(--c-on-track)' }}>{preview.after_days}d</div></div>
             <div className="stat"><div className="label">{t('cmp.st_saving')}</div><div className="value">−{preview.days_saved}d</div></div>
@@ -410,12 +410,12 @@ function CompressPanelBody({ projectId, onApplied }) {
                 </tbody>
               </table></div></div>
               {(preview.per_item?.length > 8) && (
-                <button className="btn btn-secondary btn-sm" style={{ marginTop: 6 }} onClick={() => setShowAllItems(v => !v)}>
+                <button className="btn btn-secondary btn-sm u-mt-1" onClick={() => setShowAllItems(v => !v)}>
                   {showAllItems ? t('cmp.collapse_items', { shown: 8, total: preview.per_item.length }) : t('cmp.expand_items', { n: preview.per_item.length })}
                 </button>
               )}
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-                <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <div className="u-row u-mt-2">
+                <label className="u-txt-sm" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                   <input type="checkbox" checked={understood} onChange={e => setUnderstood(e.target.checked)} />{t('cmp.agree_overwrite')}</label>
                 <button className="btn" onClick={applyScenario} disabled={busy || !understood}>
                   <ICON.check size={12} />{t('cmp.apply_days', { days: preview.days_saved })}
@@ -427,8 +427,8 @@ function CompressPanelBody({ projectId, onApplied }) {
       )}
       {/* Scenarios: admin/CEO quản lý toàn bộ (đổi tên, tính lại mục tiêu, xóa nháp) + rollback. */}
       {canCompress && scenarios.length > 0 && (
-        <div style={{ marginTop: 12 }}>
-          <div className="section-title" style={{ fontSize: 12 }}>{t('cmp.scenarios_title', { n: scenarios.length })}</div>
+        <div className="u-mt-3">
+          <div className="section-title u-txt-sm">{t('cmp.scenarios_title', { n: scenarios.length })}</div>
           <div className="data-table"><div className="data-table-body"><table>
             <thead><tr><th>{th("ID")}</th><th>{th("Tên")}</th><th>{th("Mục tiêu")}</th><th>{th("Trạng thái")}</th><th>{th("Tạo lúc")}</th><th></th></tr></thead>
             <tbody>

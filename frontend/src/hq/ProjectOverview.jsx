@@ -1,4 +1,6 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
 import LoadFailure from '../components/LoadFailure.jsx';
+import { useConfirm } from '../components/confirm-context.js';
 // UI-004: Project Overview
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { isComplete } from '../utils/progress.js';
@@ -6,7 +8,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';import { authori
 import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { t, th, useLang, getLang } from '../i18n/index.js';
-import { formatApiDate } from '../utils/datetime.js';
+import { formatApiCurrency, formatApiDate, formatApiNumber, todayLocal } from '../utils/datetime.js';
 
 export default function ProjectOverview() {
   useLang(); // re-render table headers on VI/EN toggle
@@ -14,6 +16,63 @@ export default function ProjectOverview() {
   const nav = useNavigate();
   const me = getUser() || {};
   const canEdit = me.role === 'admin' || me.is_ceo;
+  // Đóng kỳ EVM: backend gate requireRole(admin, ceo, pm, pmo) — soi role
+  // thẳng như các trang khác (trang này chưa dùng usePermissions snapshot).
+  const canCloseEvm = me.is_ceo || ['admin', 'pm', 'pmo'].includes(me.role);
+  const confirm = useConfirm();
+  const [evmAsOf, setEvmAsOf] = useState(() => todayLocal());
+  const [evm, setEvm] = useState(null);
+  const [evmLoading, setEvmLoading] = useState(false);
+  const [evmError, setEvmError] = useState('');
+  const [evmClosing, setEvmClosing] = useState(false);
+
+  const fetchEvm = useCallback((asOf = todayLocal()) => projects.evm(id, asOf), [id]);
+  // Tự tải lần đầu như các panel khác; setState chỉ trong callback async
+  // (không đồng bộ trong effect) để giữ lint xanh.
+  useEffect(() => {
+    let live = true;
+    fetchEvm()
+      .then((data) => { if (live) setEvm(data); })
+      .catch((e) => { if (live) setEvmError(t('evm.err_load') + e.message); });
+    return () => { live = false; };
+  }, [fetchEvm]);
+  const evmReqSeq = useRef(0);
+  async function loadEvm(asOf = todayLocal()) {
+    const seq = ++evmReqSeq.current;
+    setEvmLoading(true);
+    setEvmError('');
+    try {
+      const data = await fetchEvm(asOf);
+      if (seq !== evmReqSeq.current) return; // lượt cũ về sau: bỏ qua, không ghi-trước-ghi-sau
+      setEvm(data);
+    } catch (e) {
+      if (seq !== evmReqSeq.current) return;
+      setEvm(null);
+      setEvmError(t('evm.err_load') + e.message);
+    } finally {
+      if (seq === evmReqSeq.current) setEvmLoading(false);
+    }
+  }
+
+  async function closeEvmPeriod() {
+    const ok = confirm ? await confirm({
+      title: t('evm.close_title'),
+      message: t('evm.close_message', { date: evmAsOf }),
+      confirmText: t('evm.close_period'),
+    }) : false;
+    if (!ok) return;
+    setEvmClosing(true);
+    setEvmError('');
+    try {
+      setEvm(await projects.closeEvm(id, { as_of: evmAsOf }));
+      toast.success(t('evm.close_success') + ` ${evmAsOf}`);
+    } catch (e) {
+      setEvm(null);
+      setEvmError(t('evm.err_close') + e.message);
+    } finally {
+      setEvmClosing(false);
+    }
+  }
 
   const resource = useAsyncResource(`${id}:${canEdit}`, async () => {
     const [list, rows, submittalPage, departments, dq] = await Promise.all([projects.list(), construction.schedule(id, { limit: 5000 }), submittals.list(id, { limit: 500 }),
@@ -137,6 +196,22 @@ export default function ProjectOverview() {
   const totalItems = schedule.length;
   const totalOverdue = Object.values(byZone).reduce((s, z) => s + z.overdue, 0);
 
+  // EVM: tiền tệ qua formatApiCurrency, chỉ số qua formatApiNumber; null = "—"
+  // kèm lý do unavailable_reason từ backend, không đoán số thay.
+  const evmMoney = (v) => v == null ? '—' : formatApiCurrency(v);
+  const evmNum = (v) => v == null ? '—' : formatApiNumber(v, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+  const evmPct = (v) => v == null ? '—' : `${formatApiNumber(v, { maximumFractionDigits: 1 })}%`;
+  const evmReasonText = (code) => {
+    switch (code) {
+      case 'NO_BOQ_ITEMS': return t('evm.reason_no_boq');
+      case 'VALUE_BASIS_REQUIRED': return t('evm.reason_value_basis');
+      case 'PV_WINDOW_MISSING': return t('evm.reason_pv_window');
+      case 'CPI_UNAVAILABLE_NO_AC': return t('evm.reason_cpi_no_ac');
+      case 'INVALID_AS_OF': return t('evm.reason_invalid_as_of');
+      default: return code;
+    }
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -172,6 +247,46 @@ export default function ProjectOverview() {
             luôn ra 0 dù đã duyệt. */}
         <div className="stat"><div className="label">{t('g.approved')}</div><div className="value" style={{ color: 'var(--c-on-track)' }}>{shopData.filter(s => s.approved_at).length}</div></div>
         <div className="stat"><div className="label">{t('g.zones')}</div><div className="value">{Object.keys(byZone).length}</div></div>
+      </div>
+
+      <div className="section" data-testid="evm-panel">
+        <div className="section-title">
+          <span>{t('evm.title')}</span>
+          {evm?.period_closed && <span className="badge workflow-APPROVED" data-testid="evm-closed-badge">{t('evm.closed')}</span>}
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+          <label>{t('evm.as_of')}{' '}
+            <input type="date" data-testid="evm-as-of" value={evmAsOf} max={todayLocal()}
+              onChange={e => { setEvmAsOf(e.target.value); setEvm(null); setEvmError(''); }} />
+          </label>
+          <button className="btn btn-secondary btn-sm" data-testid="evm-load" disabled={evmLoading || !evmAsOf} onClick={() => loadEvm(evmAsOf)}>{t('evm.load')}</button>
+          {canCloseEvm && !evm?.period_closed && (
+            <button className="btn btn-secondary btn-sm" data-testid="evm-close" disabled={evmClosing || evmLoading || !evmAsOf || evmAsOf > todayLocal()} onClick={closeEvmPeriod}>{t('evm.close_period')}</button>
+          )}
+          {evmLoading && <span className="meta" role="status">{t('g.loading')}</span>}
+        </div>
+        {evmError && <p className="meta" data-testid="evm-error" style={{ color: 'var(--c-behind)' }}>{evmError}</p>}
+        <div className="stat-strip">
+          <div className="stat"><div className="label">{t('evm.pv')}</div><div className="value" data-testid="evm-pv">{evmMoney(evm?.pv)}</div></div>
+          <div className="stat"><div className="label">{t('evm.ev')}</div><div className="value" data-testid="evm-ev">{evmMoney(evm?.ev)}</div></div>
+          <div className="stat"><div className="label">{t('evm.ac')}</div><div className="value" data-testid="evm-ac">{evmMoney(evm?.ac)}</div></div>
+          <div className="stat"><div className="label">{t('evm.cpi')}</div><div className="value" data-testid="evm-cpi">{evmNum(evm?.cpi)}</div></div>
+          <div className="stat"><div className="label">{t('evm.spi')}</div><div className="value" data-testid="evm-spi">{evmNum(evm?.spi)}</div></div>
+          <div className="stat"><div className="label">{t('evm.pct_complete')}</div><div className="value" data-testid="evm-pct">{evmPct(evm?.pct_complete)}</div></div>
+        </div>
+        <p className="meta" style={{ marginTop: 8 }}>
+          {t('evm.bac')}: {evmMoney(evm?.bac)} · {t('evm.cv')}: {evmMoney(evm?.cv)} · {t('evm.sv')}: {evmMoney(evm?.sv)} · {t('evm.eac')}: {evmMoney(evm?.eac)} · {t('evm.etc')}: {evmMoney(evm?.etc)}
+        </p>
+        {evm && <div className="meta" data-testid="evm-basis" style={{ marginTop: 4 }}>
+          <div>{evm.ac_basis === 'paid_amount_cash' ? t('evm.ac_basis_paid') : `${t('evm.ac')}: ${evm.ac_basis}`}</div>
+          <div>{evm.pv_basis === 'activity_plan_linear_calendar' ? t('evm.pv_basis_linear') : `${t('evm.pv')}: ${evm.pv_basis}`}</div>
+          <div>{evm.weight_basis === 'VALUE' ? t('evm.weight_basis_value') : `${t('evm.weight_basis')}: ${evm.weight_basis}`}</div>
+        </div>}
+        {evm?.unavailable_reason && (
+          <p className="meta" data-testid="evm-unavailable" style={{ marginTop: 4, color: 'var(--c-behind)' }}>
+            {String(evm.unavailable_reason).split(',').map(evmReasonText).join(' · ')}
+          </p>
+        )}
       </div>
 
       {dq?.actions && <div className="section" data-testid="data-quality-panel">

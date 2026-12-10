@@ -118,7 +118,9 @@ function DailyReportBody({ onSaved, selectedProject }) {
     if (weather === saved.weather && note === saved.note) { pendingHeaderSave.current = null; return undefined; }
     let active = true;
     const run = async () => {
-      if (pendingHeaderSave.current?.run === run) pendingHeaderSave.current = null;
+      // Không xoá pending ở đầu: chỉ xoá khi lưu THÀNH CÔNG — lưu thất bại/xung
+      // đột mà xoá thì lần Trình sau flush thấy "không còn gì nợ" và submit với
+      // phần đầu chưa lưu (verify flush defect).
       try {
         // Đọc lại bản trên server trước khi ghi: tab khác đã lưu thì `updated_at`
         // đổi. Không có version trong PATCH nên đây là chốt tốt nhất không đổi
@@ -128,16 +130,17 @@ function DailyReportBody({ onSaved, selectedProject }) {
         const fresh = await daily.get(currentReport.id);
         if (lastServerVersion.current && fresh?.updated_at
           && fresh.updated_at !== lastServerVersion.current) {
-          if (!active) return false;
+          if (!active) return 'stale';
           setSaveState('idle');
           setStaleConflict(true);
-          return false;
+          return 'stale';
         }
         setSaveState('saving');
         const updated = await daily.update(currentReport.id, { weather_am: weather, notes: note });
         // Ghi nhận đã lưu kể cả khi effect đã dọn: nội dung này thật sự đã lên server.
         lastSaved.current = { reportId: currentReport.id, weather, note };
-        if (!active) return;
+        if (pendingHeaderSave.current?.run === run) pendingHeaderSave.current = null;
+        if (!active) return true;
         setCurrentReport((prev) => ({ ...prev, ...updated }));
         setSaveState('saved');
         return true;
@@ -161,7 +164,6 @@ function DailyReportBody({ onSaved, selectedProject }) {
   const flushHeader = async () => {
     const pending = pendingHeaderSave.current;
     if (!pending) return true;
-    pendingHeaderSave.current = null;
     clearTimeout(pending.timer);
     return pending.run();
   };
@@ -374,10 +376,12 @@ function DailyReportBody({ onSaved, selectedProject }) {
     // Gõ vào phần đầu rồi bấm Trình ngay: lưu nốt trước khi đổi trạng thái,
     // nếu không chữ vừa gõ mất và PATCH có thể chạy sau submit (409). Lưu
     // thất bại/xung đột thì KHÔNG submit — tránh nộp bản của tab kia.
-    const flushed = await flushHeader();
-    if (!flushed) { toast.error(t('dr.stale_conflict')); return; }
+    // Busy đặt TRƯỚC flush để double-click trong lúc flush không submit song song.
     setTransitionBusy(true);
     try {
+      const flushed = await flushHeader();
+      if (flushed === 'stale') { toast.error(t('dr.stale_conflict')); return; }
+      if (!flushed) return;
       if (kind === 'submit') await daily.submit(currentReport.id);
       if (kind === 'approve') await daily.approve(currentReport.id);
       if (kind === 'reject') await daily.reject(currentReport.id, reason.trim());
@@ -529,7 +533,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                   <li key={row.id} className="line-row">
                     <span className="line-main">{row.role_name_vi || row.role_code}</span>
                     <span className="line-sub">{row.kind === 'equipment' ? t('mp.lbl_equipment') : t('mp.lbl_workforce')} · {row.headcount}</span>
-                    {editable && <button type="button" className="btn-link" onClick={() => deleteManpower(row.id)}>{t('fi.delete')}</button>}
+                    {editable && <button type="button" className="btn btn-danger btn-sm" onClick={() => deleteManpower(row.id)}>{t('fi.delete')}</button>}
                   </li>
                 ))}
               </ul>
@@ -586,7 +590,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                       {row.progress_status ? t(STATUS_LABEL(row.progress_status)) : t('fi.legacy_line')}
                       {row.notes ? ` · ${row.notes}` : ''}
                     </span>
-                    {editable && <button type="button" className="btn-link" onClick={() => deleteWorkItem(row.id)}>{t('fi.delete')}</button>}
+                    {editable && <button type="button" className="btn btn-danger btn-sm" onClick={() => deleteWorkItem(row.id)}>{t('fi.delete')}</button>}
                   </li>
                 ))}
               </ul>
@@ -614,7 +618,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                   <li key={row.id} className="line-row">
                     <span className="line-main">{row.name_vi || row.material_code} · {Number(row.quantity ?? 0)} {row.unit || ''}</span>
                     {row.notes && <span className="line-sub">{row.notes}</span>}
-                    {editable && <button type="button" className="btn-link" onClick={() => deleteMaterial(row.id)}>{t('fi.delete')}</button>}
+                    {editable && <button type="button" className="btn btn-danger btn-sm" onClick={() => deleteMaterial(row.id)}>{t('fi.delete')}</button>}
                   </li>
                 ))}
               </ul>
@@ -636,7 +640,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                   <li key={row.id} className="line-row">
                     <span className="line-main">{row.description}</span>
                     {row.category && <span className="line-sub">{row.category}</span>}
-                    {editable && <button type="button" className="btn-link" onClick={() => deleteSafety(row.id)}>{t('fi.delete')}</button>}
+                    {editable && <button type="button" className="btn btn-danger btn-sm" onClick={() => deleteSafety(row.id)}>{t('fi.delete')}</button>}
                   </li>
                 ))}
               </ul>
@@ -658,7 +662,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                   <li key={row.id} className="line-row">
                     <span className="line-main">{row.description}</span>
                     {row.category && <span className="line-sub">{row.category}</span>}
-                    {editable && <button type="button" className="btn-link" onClick={() => deleteInfo(row.id)}>{t('fi.delete')}</button>}
+                    {editable && <button type="button" className="btn btn-danger btn-sm" onClick={() => deleteInfo(row.id)}>{t('fi.delete')}</button>}
                   </li>
                 ))}
               </ul>
@@ -678,7 +682,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                 {recommendations.map((row) => (
                   <li key={row.id} className="line-row">
                     <span className="line-main">{row.text}</span>
-                    {editable && <button type="button" className="btn-link" onClick={() => deleteRecommendation(row.id)}>{t('fi.delete')}</button>}
+                    {editable && <button type="button" className="btn btn-danger btn-sm" onClick={() => deleteRecommendation(row.id)}>{t('fi.delete')}</button>}
                   </li>
                 ))}
               </ul>
@@ -697,7 +701,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
               </>
             )}
             {photoResource.loading && <div role="status" data-testid="daily-photos-loading">{t('g.loading')}</div>}
-            {photosError && <div className="empty" style={{ fontSize: 12 }}>{t('dr.photos_failed')}</div>}
+            {photosError && <div className="empty u-txt-sm">{t('dr.photos_failed')}</div>}
             {photos.length > 0 && (
               <div className="photo-gallery">
                 {photos.map((p) => (
@@ -706,7 +710,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                       <img src={p.url} alt={p.file_name} loading="lazy" />
                     </a>
                   ) : (
-                    <div key={p.id} className="photo-thumb" style={{ fontSize: 11 }}>{p.file_name}</div>
+                    <div key={p.id} className="photo-thumb u-txt-xs">{p.file_name}</div>
                   )
                 ))}
               </div>
@@ -739,7 +743,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
                 {!currentReport.can_approve && (
                   <input data-testid="daily-void-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('fi.reason_ph')} />
                 )}
-                <button data-testid="daily-void" type="button" className="btn-secondary" onClick={() => transition('void')} disabled={transitionBusy}>
+                <button data-testid="daily-void" type="button" className="btn btn-danger" onClick={() => transition('void')} disabled={transitionBusy}>
                   {t('fi.void')}
                 </button>
               </>

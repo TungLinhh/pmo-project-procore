@@ -70,6 +70,21 @@
   --r-xl: 14px;
 
   --t-fast: 100ms ease;
+
+  /* Spacing/font/shadow tokens — neo theo giá trị chiếm ưu thế sẵn có trong
+     codebase (body 13px, gap/padding 8/12/16px, shadow tooltip/bell). */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --font-xs: 11px;
+  --font-sm: 12px;
+  --font-base: 13px;
+  --font-lg: 16px;
+  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -78,7 +93,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', 'Roboto', sans-serif;
   background: var(--c-bg);
   color: var(--c-text);
-  font-size: 13px;
+  font-size: var(--font-base);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -94,7 +109,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
   outline-offset: 2px;
   border-radius: 3px;
 }
-input, select, textarea { font-family: inherit; font-size: 13px; color: var(--c-text); }
+input, select, textarea { font-family: inherit; font-size: var(--font-base); color: var(--c-text); }
 h1, h2, h3, h4 { font-weight: 600; color: var(--c-text); }
 
 /* ====== Health & workflow badges (mục 35) ====== */
@@ -194,6 +209,24 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--c-text); }
 .btn.btn-secondary { background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-border-strong); }
 .btn.btn-secondary:hover { background: var(--c-surface-2); }
 .btn.btn-danger { background: var(--c-solid-alert); border-color: var(--c-solid-alert); color: var(--c-solid-alert-fg); }
+.btn.btn-danger:hover:not(:disabled) { filter: brightness(1.08); }
+.btn.btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }
+/* Token utilities: thay inline spacing/fontSize lặp lại (Payment, CompressPanel,
+   DailyReportForm). Chỉ thêm class khi có chỗ dùng thật thứ hai. */
+.u-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.u-row-end { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.u-mt-1 { margin-top: var(--space-1); }
+.u-mt-2 { margin-top: var(--space-2); }
+.u-mt-3 { margin-top: var(--space-3); }
+.u-mt-4 { margin-top: var(--space-4); }
+.u-mb-2 { margin-bottom: var(--space-2); }
+.u-mb-3 { margin-bottom: var(--space-3); }
+.u-ml-2 { margin-left: var(--space-2); }
+.u-txt-xs { font-size: var(--font-xs); }
+.u-txt-sm { font-size: var(--font-sm); }
+.u-txt-base { font-size: var(--font-base); }
+.u-muted { color: var(--c-text-2); }
+.u-w-full { width: 100%; }
 .btn.btn-sm { padding: 4px 10px; font-size: 12px; }
 
 .input, .input-sm {

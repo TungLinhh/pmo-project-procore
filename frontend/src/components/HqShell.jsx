@@ -33,7 +33,11 @@ const WORKSPACES = [
     { to: '/hq/quality', labelKey: 'nav.quality' },
     { to: '/hq/qa', labelKey: 'nav.qa_legacy' },
   ] },
-  { id: 'shop', to: '/hq/submittals', labelKey: 'nav.shop', icon: ICON.shop, routes: ['/hq/submittals'] },
+  { id: 'shop', to: '/hq/submittals', labelKey: 'nav.shop', icon: ICON.shop, routes: ['/hq/submittals', '/hq/rfis', '/hq/correspondences'], tabs: [
+    { to: '/hq/submittals', labelKey: 'nav.submittals' },
+    { to: '/hq/rfis', labelKey: 'nav.rfis' },
+    { to: '/hq/correspondences', labelKey: 'nav.correspondences' },
+  ] },
   { id: 'materials', to: '/hq/procurement', labelKey: 'nav.materials', icon: ICON.materials, routes: ['/hq/procurement'] },
   { id: 'payment', to: '/hq/payment', labelKey: 'nav.payment', icon: ICON.payment, routes: ['/hq/payment'] },
   { id: 'assistant', to: '/hq/assistant', labelKey: 'nav.assistant', icon: ICON.search, flag: 'ai-assistant', routes: ['/hq/assistant'] },
@@ -59,6 +63,7 @@ const tabForPath = (workspace, path) => workspace?.tabs?.find((tab) => pathMatch
 export default function HqShell() {
   const canReadControl = usePermission('control', 'read');
   const canReadPayments = usePermission('payment', 'read');
+  const canReadShop = usePermission('shop', 'read');
   const user = getUser() || { full_name: 'Guest', role: 'PMO' };
   const role = (user.is_ceo ? 'CEO' : (user.role || 'PMO')).toUpperCase();
   const hide = ROLE_HIDE[role] || [];
@@ -270,6 +275,7 @@ export default function HqShell() {
   };
   const visibleWorkspaces = WORKSPACES.filter((workspace) => (
     (workspace.id !== 'decisions' || canReadControl) &&
+    (workspace.id !== 'shop' || canReadShop) &&
     (!workspace.flag || features === null || features?.includes(workspace.flag)) &&
     (workspace.tabs ? workspace.tabs.some((tab) => isPathAvailable(tab.to, tab)) : workspace.routes.some((path) => isPathAvailable(path)))
   ));
@@ -280,7 +286,7 @@ export default function HqShell() {
     return projectId ? `${target}?project=${projectId}` : target;
   };
   const workspaceTabs = (activeWorkspace?.tabs || [])
-    .filter((tab) => isPathAvailable(tab.to, tab))
+    .filter((tab) => isPathAvailable(tab.to, tab) && (activeWorkspace.id !== 'shop' || canReadShop))
     .map((tab) => ({
       ...tab,
       label: t(tab.labelKey),

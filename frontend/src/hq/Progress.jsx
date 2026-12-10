@@ -184,7 +184,7 @@ export default function Progress() {
             )}
           </div>
           {boq.length === 0 ? <DataState kind="empty" reason={t('cons.empty_boq')} /> : (
-            <div className="card">
+            <div className="card table-scroll">
               <table className="table" data-testid="boq-table">
                 <thead>
                   <tr>
@@ -225,7 +225,7 @@ export default function Progress() {
             </select>
           </div>
           {entries.length === 0 ? <DataState kind="empty" reason={t('cons.empty_entries')} /> : (
-            <div className="card">
+            <div className="card table-scroll">
               <table className="table" data-testid="progress-table">
                 <thead>
                   <tr>

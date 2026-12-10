@@ -600,7 +600,7 @@ export default function Quality() {
             <DetailRow label={t('qual.inspector')}>{inspectionDetail.inspector}</DetailRow>
             <DetailRow label={t('qual.date')}>{inspectionDetail.inspected_at ? formatApiDay(inspectionDetail.inspected_at) : null}</DetailRow>
           </div>
-          <table className="table" data-testid="qual-checklist">
+          <div className="data-table-body"><table className="table" data-testid="qual-checklist">
             <thead><tr><th>#</th><th>{t('qual.requirement')}</th><th>{t('qual.result')}</th><th>{t('qual.note')}</th><th /></tr></thead>
             <tbody>
               {(inspectionDetail.items || []).map((item) => (
@@ -623,7 +623,7 @@ export default function Quality() {
               ))}
               {!(inspectionDetail.items || []).length && <tr><td colSpan={5} className="empty">{t('qual.empty_checklist')}</td></tr>}
             </tbody>
-          </table>
+          </table></div>
           {canWrite && inspectionDetail.status !== 'PASSED' && (
             <form className="toolbar" style={{ marginTop: 12 }} onSubmit={addItem} data-testid="qual-item-form">
               <input className="input" style={{ flex: 1 }} placeholder={t('qual.requirement')} value={itemForm.requirement_vi}
@@ -679,7 +679,7 @@ export default function Quality() {
           {ncrDetail.description && <p className="meta">{ncrDetail.description}</p>}
           <ApprovalTrail approval={ncrDetail.approval} testId="ncr-approval-trail" />
           <h3>{t('qual.corrective_actions')}</h3>
-          <table className="table" data-testid="qual-ncr-actions">
+          <div className="data-table-body"><table className="table" data-testid="qual-ncr-actions">
             <thead><tr><th>#</th><th>{t('qual.action')}</th><th>{t('qual.responsible')}</th><th>{t('qual.due_date')}</th><th>{t('qual.status')}</th><th /></tr></thead>
             <tbody>
               {(ncrDetail.actions || []).map((action) => (
@@ -696,7 +696,7 @@ export default function Quality() {
               ))}
               {!(ncrDetail.actions || []).length && <tr><td colSpan={6} className="empty">{t('qual.empty_actions')}</td></tr>}
             </tbody>
-          </table>
+          </table></div>
           {canWrite && !['CLOSED', 'VOID'].includes(ncrDetail.status) && (
             <form className="toolbar" style={{ marginTop: 12 }} onSubmit={addNcrAction} data-testid="qual-ncr-action-form">
               <input className="input" style={{ flex: 1 }} placeholder={t('qual.action')} value={ncrActionForm.action_vi} onChange={(e) => setNcrActionForm({ ...ncrActionForm, action_vi: e.target.value })} />
@@ -765,7 +765,7 @@ export default function Quality() {
           {incidentDetail.description && <p className="meta">{incidentDetail.description}</p>}
           <ApprovalTrail approval={incidentDetail.approval} testId="incident-approval-trail" />
           <h3>{t('qual.corrective_actions')}</h3>
-          <table className="table" data-testid="qual-incident-actions">
+          <div className="data-table-body"><table className="table" data-testid="qual-incident-actions">
             <thead><tr><th>#</th><th>{t('qual.action')}</th><th>{t('qual.responsible')}</th><th>{t('qual.due_date')}</th><th>{t('qual.status')}</th><th /></tr></thead>
             <tbody>
               {(incidentDetail.actions || []).map((action) => (
@@ -782,7 +782,7 @@ export default function Quality() {
               ))}
               {!(incidentDetail.actions || []).length && <tr><td colSpan={6} className="empty">{t('qual.empty_actions')}</td></tr>}
             </tbody>
-          </table>
+          </table></div>
           {canWrite && !['CLOSED', 'VOID'].includes(incidentDetail.status) && (
             <form className="toolbar" style={{ marginTop: 12 }} onSubmit={addIncidentAction} data-testid="qual-incident-action-form">
               <input className="input" style={{ flex: 1 }} placeholder={t('qual.action')} value={incidentActionForm.action_vi} onChange={(e) => setIncidentActionForm({ ...incidentActionForm, action_vi: e.target.value })} />

@@ -68,24 +68,44 @@ export function materialNumbers({ health = {}, rows = [], referenceTime = Date.n
       categories: [],
     };
   }
-  const status = (row) => upper(row.status) || 'DRAFT';
+  // Hai hình dạng dòng cùng qua nhánh này:
+  //  • materials legacy (control-summary `SELECT m.*`): procurement_status
+  //    (REQUESTED|MSB_PREPARING|MSB_APPROVED|PO_ISSUED|PRODUCTION|IN_TRANSIT|
+  //    DELIVERED|ACCEPTED|REJECTED — CHECK 9999ak), expected_delivery_at,
+  //    name_vi/material_code. "Đã về" = DELIVERED|ACCEPTED như pillar-gates
+  //    phía backend; trước đây đọc status=MR nên dòng legacy luôn về 0.
+  //  • material-requests v2 (fallback ở ControlCenter khi control-summary
+  //    lỗi): status/need_date/note/code, "đã về" = CLOSED như cũ.
+  const status = (row) => upper(row.procurement_status) || upper(row.status) || 'REQUESTED';
+  // "Đã về" chỉ theo trạng thái như backend (source-of-truth arrived) —
+  // mốc thời gian delivered_at/accepted_at gây double-count khi status chưa kịp đổi.
+  const isArrived = (row) => ['DELIVERED', 'ACCEPTED', 'CLOSED'].includes(status(row));
   const byCategory = {};
   for (const row of rows) {
-    const name = row.note || row.code || '';
+    const name = row.name_vi || row.note || row.material_code || row.code || '';
     const category = String(name).split(/\s+/)[0].toUpperCase().slice(0, 12) || 'OTHER';
     byCategory[category] = (byCategory[category] || 0) + 1;
   }
-  const arrived = count(rows, (r) => status(r) === 'CLOSED');
+  const arrived = count(rows, isArrived);
   return {
     source: 'legacy', total: rows.length, arrived,
-    overdue: count(rows, (r) => {
-      const expected = r.need_date ? new Date(`${r.need_date}T00:00:00`) : null;
-      return !['CLOSED', 'CANCELLED'].includes(status(r))
-        && expected && !Number.isNaN(expected.getTime()) && expected.getTime() < referenceTime;
-    }),
-    waiting: count(rows, (r) => ['SUBMITTED', 'APPROVED'].includes(status(r))),
-    inTransit: count(rows, (r) => status(r) === 'ORDERED'),
-    atRisk: count(rows, (r) => ['DRAFT', 'REJECTED'].includes(status(r))),
+    // Ân hạn 30 ngày như định nghĩa backend (source-of-truth material_delayed):
+    // chỉ tính quá hạn khi ngày hạn < hôm nay - 30 ngày (so theo chuỗi ngày).
+    overdue: (() => {
+      const ref = new Date(referenceTime);
+      const thr = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - 30);
+      const thrStr = `${thr.getFullYear()}-${String(thr.getMonth() + 1).padStart(2, '0')}-${String(thr.getDate()).padStart(2, '0')}`;
+      return count(rows, (r) => {
+        if (isArrived(r) || status(r) === 'CANCELLED') return false;
+        const raw = r.expected_delivery_at || r.need_date || r.request_date_1 || null;
+        if (!raw) return false;
+        const day = String(raw).slice(0, 10);
+        return /^\d{4}-\d{2}-\d{2}$/.test(day) && day < thrStr;
+      });
+    })(),
+    waiting: count(rows, (r) => ['MSB_PREPARING', 'MSB_APPROVED', 'SUBMITTED', 'APPROVED'].includes(status(r))),
+    inTransit: count(rows, (r) => ['IN_TRANSIT', 'PO_ISSUED', 'PRODUCTION', 'ORDERED'].includes(status(r))),
+    atRisk: count(rows, (r) => ['REQUESTED', 'DRAFT', 'REJECTED'].includes(status(r))),
     arrivedPct: rows.length > 0 ? Math.round(arrived / rows.length * 100) : null,
     categories: Object.entries(byCategory).sort((a, b) => b[1] - a[1]).slice(0, 6),
   };

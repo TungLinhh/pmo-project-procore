@@ -392,7 +392,7 @@ export default function Payment() {
         </div>
         <div className="kpi-card watch" onMouseEnter={() => setHovered('status')} onMouseLeave={() => setHovered(null)} style={{ position: 'relative' }}>
           <div className="label">{t('pay.lbl_by_status')}</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
             {pieData.length > 0 ? (
               <div className="pie-wrap">
                 <PieChart data={pieData} size={64} thickness={14} centerText={`${kpiPaid ?? '…'}`} centerSub={t('pay.suffix_paid')} />
@@ -408,7 +408,7 @@ export default function Payment() {
         <details className="section payment-receivables" data-testid="pay-receivables">
           <summary className="section-title">
             <span>{t('pay.sec_ar')}</span>
-            <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
+            <span className="u-txt-sm u-muted">
               {t('pay.ar_summary', { total: totalFmt(arSum('contract_value')), paid: totalFmt(arSum('paid_value')), left: totalFmt(arSum('remaining_value')) })}
             </span>
           </summary>
@@ -443,16 +443,16 @@ export default function Payment() {
             </div>
           </div>
           {arSheets.length > 0 && (
-            <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
-              <label style={{ fontSize: 12 }}>{t('pay.sec_sheet')}</label>
-              <select value={arSheet} onChange={e => setArSheet(e.target.value)} style={{ padding: 6 }}>
+            <div className="u-row u-mt-2">
+              <label className="u-txt-sm">{t('pay.sec_sheet')}</label>
+              <select className="input-sm" value={arSheet} onChange={e => setArSheet(e.target.value)}>
                 <option value="">{t('pay.all_rows')}{arLines.length} {t('pay.unit_rows')}, {t('pay.unit_showing')} 100) —</option>
                 {arSheets.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
           )}
           {arLinesShown.length > 0 && (
-            <div className="data-table" style={{ marginTop: 8 }}>
+            <div className="data-table u-mt-2">
               <div className="data-table-body">
                 <table>
                   <thead>
@@ -505,7 +505,7 @@ export default function Payment() {
                  {['PENDING', 'SUBMITTED'].includes(req.status) && canManageRequest && (
                    <div className="row-actions">
                      <button className="btn btn-sm" onClick={() => decideRequest(req, 'APPROVED')} disabled={deciding === req.id}>{t('pay.act_approve')}</button>
-                     <button className="btn btn-secondary btn-sm" onClick={() => decideRequest(req, 'REJECTED')} disabled={deciding === req.id}>{t('pay.act_reject')}</button>
+                     <button className="btn btn-danger btn-sm" onClick={() => decideRequest(req, 'REJECTED')} disabled={deciding === req.id}>{t('pay.act_reject')}</button>
                    </div>
                  )}
                  {req.status === 'APPROVED' && canPay && (
@@ -514,7 +514,7 @@ export default function Payment() {
                    </button>
                  )}
                  {req.status === 'PAID' && req.retention_status === 'PENDING' && (
-                   <div><span className="badge workflow-PENDING">{t('g.retention')}</span>{canPay && <button className="btn btn-secondary btn-sm" style={{ marginLeft: 6 }} onClick={() => releaseRetention(req)} disabled={releasing === req.id}>{releasing === req.id ? t('pay.busy_releasing') : t('g.release')}</button>}</div>
+                   <div><span className="badge workflow-PENDING">{t('g.retention')}</span>{canPay && <button className="btn btn-secondary btn-sm u-ml-2" onClick={() => releaseRetention(req)} disabled={releasing === req.id}>{releasing === req.id ? t('pay.busy_releasing') : t('g.release')}</button>}</div>
                  )}
                  {req.retention_status === 'RELEASED' && <span className="badge workflow-APPROVED">{t('pay.sec_retention')}</span>}
                </td>
@@ -533,10 +533,10 @@ export default function Payment() {
           </div>
           {detailLoading ? <div className="empty">{t('pay.busy_loading')}</div> :
            (openContractDetail().invoices || []).map((inv) => (
-             <div key={inv.id} style={{ marginBottom: 8 }}>
+             <div key={inv.id} className="u-mb-2">
                <div className="meta"><code>{inv.invoice_no}</code> · {formatApiDay(inv.invoice_date)} · <span className="num">{vnd(inv.amount)} VND</span></div>
                {(inv.requests || []).map((req) => (
-                 <div key={req.id} style={{ fontSize: 12, paddingLeft: 12 }}>
+                 <div key={req.id} className="u-txt-sm" style={{ paddingLeft: 'var(--space-3)' }}>
                    <code>{req.request_no}</code> · <span className="num">{vnd(req.amount)} VND</span> · {formatApiDay(req.due_date)} · {statusLabels()[req.status] || req.status}
                  </div>
                ))}
@@ -551,7 +551,7 @@ export default function Payment() {
           <div className="locked-banner" role="alert" data-testid="pay-list-truncated">{t('pay.list_truncated')}</div>
         )}
         {lastPayment && (
-          <div className="gate-banner" style={{ marginBottom: 8 }}>{t('pay.st_just_written')}<a href={`#payment-${lastPayment.id}`}>#{lastPayment.id}</a> · {vnd(lastPayment.paid_amount)} VND
+          <div className="gate-banner u-mb-2">{t('pay.st_just_written')}<a href={`#payment-${lastPayment.id}`}>#{lastPayment.id}</a> · {vnd(lastPayment.paid_amount)} VND
           </div>
         )}
         <div className="data-table"><div className="data-table-body"><table>
@@ -578,7 +578,7 @@ export default function Payment() {
       {payForm && (
         <Modal onClose={() => !paying && setPayForm(null)} maxWidth={520}>
           <h3>{t('g.pay_now')} {payForm.request.request_no}</h3>
-          <div className="breakdown" style={{ margin: '10px 0 14px' }}>
+          <div className="breakdown u-mt-2 u-mb-3">
             <div className="row"><span className="k">{t('pay.lbl_due')}</span><span className="v">{vnd(payForm.request.amount)} VND</span></div>
             <div className="row"><span className="k">{t('g.retention')}</span><span className="v">{vnd(payForm.request.retention_amount)} VND</span></div>
           </div>
@@ -590,14 +590,14 @@ export default function Payment() {
             <label>{t('pay.lbl_method')}<select value={payForm.paid_method} onChange={(e) => setPayForm({ ...payForm, paid_method: e.target.value })}><option value="BANK_TRANSFER">{t('pay.sec_transfers')}</option><option value="CASH">{t('pay.pay_cash')}</option><option value="CARD">{t('pay.pay_card')}</option></select></label>
             <label>{t('pay.lbl_note')}<input value={payForm.notes} onChange={(e) => setPayForm({ ...payForm, notes: e.target.value })} /></label>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+          <div className="u-row-end u-mt-4">
             <button className="btn btn-secondary" onClick={() => setPayForm(null)} disabled={!!paying}>{t('pay.btn_cancel')}</button>
             <button className="btn" onClick={confirmPay} disabled={!!paying}>{paying ? t('pay.busy_writing') : t('pay.btn_review_pay')}</button>
           </div>
         </Modal>
       )}
 
-      <p className="meta" style={{ marginTop: 12, fontSize: 11 }}>
+      <p className="meta u-mt-3 u-txt-xs">
         {t('pay.note_retention')}
       </p>
 
@@ -610,39 +610,39 @@ export default function Payment() {
       {/* Add milestone modal */}      {showAddModal && (
         <Modal onClose={() => !addBusy && setShowAddModal(false)} maxWidth={520}>
           <h3>{t('pay.add_pr_milestone')}</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }}>
+          <div className="u-mt-3" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={{ gridColumn: 'span 2' }}>
-              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pay.contract_required')}</div>
-              <select value={addForm.contract_id} onChange={e => setAddForm({...addForm, contract_id: e.target.value, invoice_id: ''})} style={{ width: '100%', padding: 6 }}>
+              <div className="u-txt-xs u-muted">{t('pay.contract_required')}</div>
+              <select value={addForm.contract_id} onChange={e => setAddForm({...addForm, contract_id: e.target.value, invoice_id: ''})} className="input-sm u-w-full" >
                 <option value="">{t('pay.pick_contract')}</option>
                 {contracts.map(c => <option key={c.id} value={c.id}>{referenceText(c.contract_no)} - {c.contract_name || t('g.no_data')}</option>)}
               </select>
             </label>
             <label style={{ gridColumn: 'span 2' }}>
-              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pay.invoice_required')}</div>
-              <select value={addForm.invoice_id} onChange={e => setAddForm({...addForm, invoice_id: e.target.value})} style={{ width: '100%', padding: 6 }} disabled={!addForm.contract_id}>
+              <div className="u-txt-xs u-muted">{t('pay.invoice_required')}</div>
+              <select value={addForm.invoice_id} onChange={e => setAddForm({...addForm, invoice_id: e.target.value})} className="input-sm u-w-full" disabled={!addForm.contract_id}>
                 <option value="">{t('pay.pick_invoice')}</option>
                 {availableInvoices.map(inv => <option key={inv.id} value={inv.id}>{inv.invoice_no} ({formatApiDay(inv.invoice_date)})</option>)}
               </select>
             </label>
             <label style={{ gridColumn: 'span 2' }}>
-              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pay.request_no_required')}</div>
-              <input value={addForm.request_no} onChange={e => setAddForm({...addForm, request_no: e.target.value})} style={{ width: '100%', padding: 6 }} placeholder="REQ-2026-XXX" />
+              <div className="u-txt-xs u-muted">{t('pay.request_no_required')}</div>
+              <input value={addForm.request_no} onChange={e => setAddForm({...addForm, request_no: e.target.value})} className="input-sm u-w-full" placeholder="REQ-2026-XXX" />
             </label>
             <label>
-              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pay.amount_required')}</div>
-              <input type="number" value={addForm.amount} onChange={e => setAddForm({...addForm, amount: e.target.value})} style={{ width: '100%', padding: 6 }} />
+              <div className="u-txt-xs u-muted">{t('pay.amount_required')}</div>
+              <input type="number" value={addForm.amount} onChange={e => setAddForm({...addForm, amount: e.target.value})} className="input-sm u-w-full" />
             </label>
             <label>
-              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('g.retention')}</div>
-              <input type="number" value={addForm.retention_amount} onChange={e => setAddForm({...addForm, retention_amount: e.target.value})} style={{ width: '100%', padding: 6 }} />
+              <div className="u-txt-xs u-muted">{t('g.retention')}</div>
+              <input type="number" value={addForm.retention_amount} onChange={e => setAddForm({...addForm, retention_amount: e.target.value})} className="input-sm u-w-full" />
             </label>
             <label style={{ gridColumn: 'span 2' }}>
-              <div style={{ fontSize: 11, color: 'var(--c-text-2)' }}>{t('pay.due_date')}</div>
-              <input type="date" value={addForm.due_date} onChange={e => setAddForm({...addForm, due_date: e.target.value})} style={{ width: '100%', padding: 6 }} />
+              <div className="u-txt-xs u-muted">{t('pay.due_date')}</div>
+              <input type="date" value={addForm.due_date} onChange={e => setAddForm({...addForm, due_date: e.target.value})} className="input-sm u-w-full" />
             </label>
           </div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 16, justifyContent: 'flex-end' }}>
+          <div className="u-row-end u-mt-4">
             <button className="btn btn-secondary" onClick={() => setShowAddModal(false)} disabled={addBusy}>{t('pay.btn_cancel')}</button>
             <button className="btn" onClick={doAdd} disabled={addBusy}>{addBusy ? '...' : t('pay.btn_create')}</button>
           </div>
@@ -731,21 +731,21 @@ function ErpPanel({ projectId, profiles, setProfiles, pushProfile, setPushProfil
   }
 
   return (
-    <div className="section" style={{ marginTop: 16 }}>
+    <div className="section u-mt-4">
       <div className="section-title"><span>{t('pay.erp_roundtrip')}</span></div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+      <div className="u-row u-mb-2">
         <button className="btn btn-secondary" onClick={downloadCsv}><ICON.download size={12} />{t('pay.btn_export_ap')}</button>
         <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
           <ICON.upload size={12} />{t('pay.btn_import_vendor')}<input type="file" accept=".csv" hidden onChange={importVendors} />
         </label>
-        <select value={pushProfile} onChange={e => setPushProfile(e.target.value)} style={{ padding: 6 }} aria-label={t('pay.lbl_sftp_profile')}>
+        <select className="input-sm" value={pushProfile} onChange={e => setPushProfile(e.target.value)} aria-label={t('pay.lbl_sftp_profile')}>
           <option value="">{t('pay.pick_sftp_profile')}</option>
           {profiles.map(p => <option key={p.id} value={p.id}>{p.name} → {p.sftp_user}@{p.sftp_host}</option>)}
         </select>
         <button className="btn btn-secondary" onClick={pushNow} disabled={erpBusy || !pushProfile}>{t('pay.btn_sftp')}</button>
       </div>
       {vendorSugs && (
-        <div className="data-table" style={{ marginBottom: 8 }}><div className="data-table-body"><table>
+        <div className="data-table u-mb-2"><div className="data-table-body"><table>
           <thead><tr><th>{th("NCC trong file")}</th><th>{th("MST")}</th><th>{th("Khớp trong hệ thống")}</th><th></th></tr></thead>
           <tbody>
             {vendorSugs.suggestions.map((s, i) => (
@@ -753,7 +753,7 @@ function ErpPanel({ projectId, profiles, setProfiles, pushProfile, setPushProfil
                 <td>{s.name}</td>
                 <td><code>{s.tax_id || '—'}</code></td>
                 <td style={{ fontSize: 12 }}>{s.match ? `${s.match.vendor_name} (${s.match.similarity})` : <span style={{ color: 'var(--c-text-2)' }}>{t('pay.ar_unmatched')}</span>}</td>
-                <td>{s.match && s.tax_id ? <button className="btn btn-secondary" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => confirmVendor(s)}>{t('pay.sec_confirm_tax')}</button> : null}</td>
+                <td>{s.match && s.tax_id ? <button className="btn btn-secondary btn-sm" onClick={() => confirmVendor(s)}>{t('pay.sec_confirm_tax')}</button> : null}</td>
               </tr>
             ))}
           </tbody>

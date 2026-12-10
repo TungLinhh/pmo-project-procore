@@ -709,7 +709,7 @@ table code { background: var(--c-surface-2); padding: 1px 5px; border-radius: 3p
   from { background-position: 100% 0; }
   to { background-position: -100% 0; }
 }
-@media (max-width: 520px) {
+@media (max-width: 480px) {
   .pillar-grid.layer-stack { grid-template-columns: 1fr !important; }
   .pillar-card .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -721,7 +721,7 @@ table code { background: var(--c-surface-2); padding: 1px 5px; border-radius: 3p
    - nút/liên kết <44px là bấm trượt bằng ngón tay;
    - nhãn phụ <12px không đọc được trên điện thoại.
    Quy tắc chỉ đặt trong @media hẹp để bố cục desktop giữ nguyên. */
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   /* !important: nhiều màn đặt cỡ chữ riêng (11,5–14px) cho ô lọc/bảng; trên
      điện thoại ngưỡng 16px của iOS phải thắng các quy tắc đó. */
   .shell input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),

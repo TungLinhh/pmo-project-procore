@@ -12,7 +12,7 @@ import PieChart from '../components/PieChart.jsx';
 import PillarControlPanel from '../components/PillarControlPanel.jsx';
 import { toast } from '../components/toast.js';
 import { t, th, useLang } from '../i18n/index.js';
-import { formatApiDay, formatApiTime } from '../utils/datetime.js';
+import { formatApiDay, formatApiNumber, formatApiTime } from '../utils/datetime.js';
 import Modal from '../components/Modal.jsx';
 
 // Helper: get date range from period value
@@ -74,7 +74,7 @@ function SCurveMini({ curve, color = 'var(--c-accent)', title }) {  const p = cu
   const line = (vals) => vals.map((v, i) => `${(i / (labels.length - 1)) * w},${h - (v / max) * (h - 4) - 2}`).join(' ');
   return (
     <div className="s-curve-mini" title={title || `S-curve ${labels[0]} → ${labels[labels.length - 1]}`}>
-      <svg width="100%" height="36" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-label={title || t('cc.scurve')}>
+      <svg width="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid meet" style={{ height: 'auto', display: 'block' }} aria-label={title || t('cc.scurve')}>
         <polyline points={line(ps)} fill="none" stroke="var(--c-text-3)" strokeWidth="1.5" strokeDasharray="4 3" />
         <polyline points={line(as)} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -101,8 +101,13 @@ export function SCurveChart({ curve, unit, title }) {
   const ps = at(p), as = at(a);
   const nums = [...ps, ...as].filter((v) => v != null);
   const max = Math.max(1, ...nums);
+  const min = Math.min(0, ...nums);
   const w = 600, h = 120;
-  const xy = (v, i) => `${10 + (labels.length === 1 ? 0 : (i * 580) / (labels.length - 1))},${110 - (v * 100) / max}`;
+  // Chừa lề trái cho nhãn trục Y (min/max) và lề dưới cho nhãn trục X.
+  // Tiền VND không compact nên cần lề rộng hơn để nhãn không tràn khỏi svg.
+  const left = unit === '%' ? 48 : 76, plotW = w - left - 10, top = 12, base = 100;
+  const xy = (v, i) => `${left + (labels.length === 1 ? 0 : (i * plotW) / (labels.length - 1))},${base - ((v - min) / (max - min || 1)) * (base - top)}`;
+  const fmtAxis = (v) => unit === '%' ? `${formatApiNumber(v, { maximumFractionDigits: 0 })}%` : formatApiNumber(v, { maximumFractionDigits: 0 });
   const segments = (vals) => {
     const lines = [], dots = [];
     let cur = [];
@@ -126,6 +131,11 @@ export function SCurveChart({ curve, unit, title }) {
   return (
     <div className="dashboard-curve" data-testid="s-curve">
       <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={title || t('cc.scurve')}>
+        <line x1={left} y1={base} x2={left + plotW} y2={base} stroke="var(--c-border)" strokeWidth="1" />
+        <text data-testid="s-curve-ymax" x={left - 6} y={top + 3} textAnchor="end" fontSize="10" fill="var(--c-text-3)">{fmtAxis(max)}</text>
+        <text data-testid="s-curve-ymin" x={left - 6} y={base + 3} textAnchor="end" fontSize="10" fill="var(--c-text-3)">{fmtAxis(min)}</text>
+        <text data-testid="s-curve-xfirst" x={left} y={h - 4} textAnchor="start" fontSize="10" fill="var(--c-text-3)">{formatApiDay(labels[0])}</text>
+        <text data-testid="s-curve-xlast" x={left + plotW} y={h - 4} textAnchor="end" fontSize="10" fill="var(--c-text-3)">{formatApiDay(labels[labels.length - 1])}</text>
         {planned.lines.map((pts, i) => <polyline key={`p${i}`} points={pts} fill="none" stroke="var(--c-text-3)" strokeWidth="2" strokeDasharray="5 4"><title>{rangeTitle(t('cc.legend_planned_short'))}</title></polyline>)}
         {planned.dots.map((pt, i) => dot(pt, 'var(--c-text-3)', `pd${i}`))}
         {actual.lines.map((pts, i) => <polyline key={`a${i}`} points={pts} fill="none" stroke="var(--c-accent)" strokeWidth="3"><title>{rangeTitle(t('cc.legend_actual'))}</title></polyline>)}

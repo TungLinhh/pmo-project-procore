@@ -14,6 +14,8 @@ import Issues from './hq/Issues.jsx';
 import IssueDetail from './hq/IssueDetail.jsx';
 import ReviewQueue from './hq/ReviewQueue.jsx';
 import Submittals from './hq/Submittals.jsx';
+import RfiDrawings from './hq/RfiDrawings.jsx';
+import Correspondence from './hq/Correspondence.jsx';
 import Progress from './hq/Progress.jsx';
 import Procurement from './hq/Procurement.jsx';
 import Quality from './hq/Quality.jsx';
@@ -105,6 +107,8 @@ export default function App() {
           <Route path="construction" element={<Progress />} />
           <Route path="shop" element={<LegacyRedirect to="/hq/submittals" />} />
           <Route path="submittals" element={<Submittals />} />
+          <Route path="rfis" element={<RfiDrawings />} />
+          <Route path="correspondences" element={<Correspondence />} />
           <Route path="materials" element={<LegacyRedirect to="/hq/procurement" />} />
           <Route path="procurement" element={<Procurement />} />
           <Route path="manpower" element={<Manpower />} />
