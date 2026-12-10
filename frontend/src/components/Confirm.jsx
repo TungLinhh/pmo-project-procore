@@ -9,30 +9,35 @@ import { t } from '../i18n/index.js';
 import { ConfirmContext } from './confirm-context.js';
 
 export function ConfirmProvider({ children }) {
-  const [state, setState] = useState(null); // { title, message, confirmText, cancelText, confirmStyle, resolve }
+  // Hàng đợi, không phải một ô: hai lời gọi confirm() liên tiếp (một hành động
+  // mở hộp xác nhận trong lúc hộp trước còn mở) từng ghi đè state, làm hộp dưới
+  // biến mất và promise của nó không bao giờ resolve. Giờ hộp thứ hai chờ hộp
+  // đầu đóng rồi mới hiện.
+  const [queue, setQueue] = useState([]);
   const [reason, setReason] = useState('');
-  const resolverRef = useRef(null);
   const cancelRef = useRef(null);
+  const state = queue[0] || null;
 
   const confirm = useCallback((opts) => {
     return new Promise((resolve) => {
-      resolverRef.current = resolve;
-      setReason('');
-      setState({
+      setQueue((q) => [...q, {
         requireReason: !!opts.requireReason,
         title: opts.title || t('cf.default_title'),
         message: opts.message || t('cf.default_message'),
         confirmText: opts.confirmText || t('cf.default_title'),
         cancelText: opts.cancelText || t('cf.default_cancel'),
         confirmStyle: opts.confirmStyle || 'primary',  // primary | danger
-      });
+        resolve,
+      }]);
     });
   }, []);
 
   function close(result) {
-    if (resolverRef.current) resolverRef.current(result);
-    resolverRef.current = null;
-    setState(null);
+    state?.resolve?.(result);
+    setQueue((q) => q.slice(1));
+    // Hộp kế tiếp trong hàng đợi mở với ô lý do trống, không mang lý do của
+    // hộp vừa đóng sang.
+    setReason('');
   }
 
   return (

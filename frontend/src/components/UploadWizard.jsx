@@ -12,7 +12,7 @@ import { toast } from './toast.js';
 import { t, useLang } from '../i18n/index.js';
 
 function steps() {
-  return ['Upload', t('up.step_configure'), t('up.preview'), t('up.done')];
+  return [t('up.step_upload'), t('up.step_configure'), t('up.preview'), t('up.done')];
 }
 
 export default function UploadWizard({ open, onClose, onDone, defaultProjectId, startBulk }) {
@@ -26,9 +26,14 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
 
   // Bulk intake: multi-file / folder / zip (each staged individually server-side)
   const [bulkMode, setBulkMode] = useState(!!startBulk);
-  const [bulkFiles, setBulkFiles] = useState([]); // [{ file, rel, state: 'queued'|'uploading'|'done'|'error', upload_id, error }]
+  const [bulkFiles, setBulkFiles] = useState([]); // [{ id, file, rel, state: 'queued'|'uploading'|'done'|'error', upload_id, error }]
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkResult, setBulkResult] = useState(null); // zip batch summary
+  // Dòng trong bulkFiles phải có danh tính ổn định: cập nhật theo tham chiếu
+  // object (`p === item`) hỏng ngay sau lần đầu — updater tạo object mới nên lần
+  // cập nhật kế tiếp không còn khớp, dòng kẹt "uploading" vĩnh viễn.
+  const bulkSeq = useRef(0);
+  const nextBulkId = () => `bulk-${++bulkSeq.current}`;
 
   // Step 2 state
   const [projects, setProjects] = useState([]);
@@ -140,14 +145,19 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
 
   const collectFiles = useCallback((fileList) => {
     const arr = Array.from(fileList || []).map(f => ({
-      file: f, rel: f.webkitRelativePath || f.name, state: 'queued', upload_id: null, error: null,
+      id: nextBulkId(), file: f, rel: f.webkitRelativePath || f.name, state: 'queued', upload_id: null, error: null,
     }));
     setBulkFiles(arr);
     setBulkResult(null);
   }, []);
 
+  // Chỉ dòng còn File gốc mới gửi lại được. Mục đến từ batch zip chỉ có
+  // upload_id/relative_path (File đã tiêu thụ ở request zip) — đưa chúng vào
+  // hàng đợi là gửi `null` lên server rồi báo lỗi khó hiểu.
+  const resendable = bulkFiles.filter(f => f.file && (f.state === 'queued' || f.state === 'error'));
+
   const handleBulkUpload = useCallback(async () => {
-    const queued = bulkFiles.filter(f => f.state === 'queued' || f.state === 'error');
+    const queued = bulkFiles.filter(f => f.file && (f.state === 'queued' || f.state === 'error'));
     if (!queued.length) return;
     setBulkBusy(true);
     // bounded parallelism: 4 at a time
@@ -157,22 +167,24 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
     const runOne = async () => {
       while (queue.length) {
         const item = queue.shift();
-        setBulkFiles(prev => prev.map(p => p === item ? { ...p, state: 'uploading' } : p));
+        setBulkFiles(prev => prev.map(p => p.id === item.id ? { ...p, state: 'uploading', error: null } : p));
         try {
           const r = await uploads.upload(item.file, null, { relativePath: item.rel });
           if (r.error || !r.upload_id) throw new Error(r.error || 'No upload_id');
           done++;
-          setBulkFiles(prev => prev.map(p => p === item ? { ...p, state: 'done', upload_id: r.upload_id } : p));
+          setBulkFiles(prev => prev.map(p => p.id === item.id ? { ...p, state: 'done', upload_id: r.upload_id } : p));
         } catch (e) {
-          setBulkFiles(prev => prev.map(p => p === item ? { ...p, state: 'error', error: e.message } : p));
+          setBulkFiles(prev => prev.map(p => p.id === item.id ? { ...p, state: 'error', error: e.message || t('up.st_error') } : p));
         }
       }
     };
     for (let i = 0; i < 4; i++) workers.push(runOne());
     await Promise.all(workers);
     setBulkBusy(false);
-    toast.success(`Staged ${done} files — tiếp tục ở review queue`);
-    if (onDone) onDone({ bulk: true });
+    if (done > 0) {
+      toast.success(t('up.staged_done', { n: done }));
+      if (onDone) onDone({ bulk: true });
+    }
   }, [bulkFiles, onDone]);
 
   const handleZipUpload = useCallback(async (zipFile) => {
@@ -183,10 +195,10 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
       if (r.error) throw new Error(r.error);
       setBulkResult(r);
       setBulkFiles((r.files || []).map(f => ({
-        file: null, rel: f.relative_path, state: f.status === 'STAGED' ? 'done' : 'error',
+        id: nextBulkId(), file: null, rel: f.relative_path, state: f.status === 'STAGED' ? 'done' : 'error',
         upload_id: f.upload_id, error: f.skip_reason,
       })));
-      toast.success(`Batch: ${r.staged} staged, ${r.skipped} skipped`);
+      toast.success(t('up.zip_batch_toast', { staged: r.staged, skipped: r.skipped }));
       if (onDone) onDone({ bulk: true, batch: r });
     } catch (e) {
       toast.error(t('up.err_batch') + e.message);
@@ -201,6 +213,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
       const p = await uploads.createProject(newProject);
       setProjects(prev => [...prev, p]);
       setProjectId(p.id);
+      setZoneId(''); // dự án mới ⇒ zone của dự án trước không còn hợp lệ
       setNewProjectOpen(false);
       setNewProject({ code: '', name_vi: '', package: 'MEP' });
       toast.success(t('up.project_created') + p.code);
@@ -254,7 +267,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
       if (r.error) throw new Error(r.error);
       setResult(r);
       setStep(3);
-      toast.success(r.approval_required ? t('readiness.staged') : `Insert thành công ${r.ok || r.total?.ok || 0} rows`);
+      toast.success(r.approval_required ? t('readiness.staged') : t('up.insert_rows', { n: r.ok || r.total?.ok || 0 }));
       // Don't auto-navigate — let user click "Đóng" to stay in control
     } catch (e) {
       toast.error(t('up.err_commit') + e.message);
@@ -285,7 +298,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
           {step === 0 && (
             <div className="wizard-step-content">
               <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                <button className={`btn ${!bulkMode ? '' : 'btn-secondary'}`} onClick={() => setBulkMode(false)}>1 file</button>
+                <button data-testid="upload-single-mode" className={`btn ${!bulkMode ? '' : 'btn-secondary'}`} onClick={() => setBulkMode(false)}>{t('up.mode_single')}</button>
                 <button data-testid="upload-bulk-mode" className={`btn ${bulkMode ? '' : 'btn-secondary'}`} onClick={() => setBulkMode(true)}>{t('up.multi_label')}</button>
               </div>
               {!bulkMode ? (
@@ -318,40 +331,48 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                     <div className="wizard-dropzone-hint">.xlsx, .xls</div>
                   </div>
                 )}
-                <input id="wizard-file-input" type="file" ref={fileInputRef} accept=".xlsx,.xls" style={{ display: 'none' }} onChange={e => pickFile(e.target.files[0])} />
+                <input id="wizard-file-input" data-testid="wizard-file-input" type="file" ref={fileInputRef} accept=".xlsx,.xls" style={{ display: 'none' }} onChange={e => {
+                  const next = e.target.files?.[0] || null;
+                  // Xoá value sau khi đọc: chọn lại CÙNG file thì trình duyệt không
+                  // phát `change` nếu value không đổi, nên người dùng thấy như nút
+                  // không có tác dụng.
+                  e.target.value = '';
+                  pickFile(next);
+                }} />
               </div>
               ) : (
               <div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-                  <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>{t('up.btn_pick_multi')}<input type="file" multiple accept=".xlsx,.xls,.zip" style={{ display: 'none' }} onChange={e => {
+                  <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>{t('up.btn_pick_multi')}<input data-testid="bulk-file-input" type="file" multiple accept=".xlsx,.xls,.zip" style={{ display: 'none' }} onChange={e => {
                       const list = Array.from(e.target.files || []);
+                      e.target.value = '';
                       const zip = list.find(f => /\.zip$/i.test(f.name));
                       if (zip && list.length === 1) handleZipUpload(zip);
                       else collectFiles(list);
                     }} />
                   </label>
-                  <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>{t('up.pick_folder')}<input type="file" webkitdirectory="" directory="" style={{ display: 'none' }} onChange={e => collectFiles(e.target.files)} />
+                  <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>{t('up.pick_folder')}<input type="file" webkitdirectory="" directory="" style={{ display: 'none' }} onChange={e => { collectFiles(e.target.files); e.target.value = ''; }} />
                   </label>
                   {bulkFiles.length > 0 && (
-                    <button className="btn" onClick={handleBulkUpload} disabled={bulkBusy}>
-                      {bulkBusy ? t('up.busy_staging') : `Stage ${bulkFiles.filter(f => f.state === 'queued' || f.state === 'error').length} files`}
+                    <button data-testid="bulk-stage" className="btn" onClick={handleBulkUpload} disabled={bulkBusy || resendable.length === 0}>
+                      {bulkBusy ? t('up.busy_staging') : t('up.stage_files', { n: resendable.length })}
                     </button>
                   )}
                 </div>
                 {bulkResult && (
                   <div className="meta" style={{ marginBottom: 8 }}>
-                    Zip batch: {bulkResult.staged} staged, {bulkResult.skipped} skipped / {bulkResult.total} entries
+                    {t('up.zip_batch', { staged: bulkResult.staged, skipped: bulkResult.skipped, total: bulkResult.total })}
                   </div>
                 )}
                 {bulkFiles.length > 0 && (
                   <ul className="field-list" style={{ maxHeight: 220, overflow: 'auto' }}>
-                    {bulkFiles.map((f, i) => (
-                      <li key={i}>
+                    {bulkFiles.map(f => (
+                      <li key={f.id} data-testid="bulk-file-row" data-state={f.state}>
                         <div>
                           <div className="label" style={{ fontSize: 11 }}>{f.rel}</div>
-                          <div className="meta">{f.state === 'done' ? `staged #${f.upload_id}` : f.state === 'error' ? (f.error || t('up.st_error')) : f.state === 'uploading' ? t('up.busy_uploading') : t('up.st_waiting_stage')}</div>
+                          <div className="meta">{f.state === 'done' ? t('up.staged_id', { id: f.upload_id }) : f.state === 'error' ? (f.error || t('up.st_error')) : f.state === 'uploading' ? t('up.busy_uploading') : t('up.st_waiting_stage')}</div>
                         </div>
-                        <span className="badge" style={{ fontSize: 10 }}>{f.state}</span>
+                        <span data-testid="bulk-file-state" className="badge" style={{ fontSize: 10 }}>{f.state}</span>
                       </li>
                     ))}
                   </ul>
@@ -370,7 +391,9 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                 <label>{t('up.project_req')}</label>
                 {!newProjectOpen ? (
                   <div className="wizard-field-row">
-                    <select value={projectId} onChange={e => setProjectId(e.target.value)}>
+                    {/* Đổi dự án thì zone đang chọn thuộc dự án cũ: gửi kèm là
+                        404 (hoặc tệ hơn, gắn file vào zone dự án khác). */}
+                    <select data-testid="wizard-project-select" value={projectId} onChange={e => { setProjectId(e.target.value); setZoneId(''); }}>
                       <option value="">{t('up.project_ph')}</option>
                       {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name_vi || p.code}</option>)}
                     </select>
@@ -378,7 +401,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   </div>
                 ) : (
                   <div className="wizard-inline-form">
-                    <input placeholder="Code (vd: CT-2026-01)" value={newProject.code} onChange={e => setNewProject({ ...newProject, code: e.target.value })} />
+                    <input placeholder={t('up.project_code_example')} value={newProject.code} onChange={e => setNewProject({ ...newProject, code: e.target.value })} />
                     <input placeholder={t('up.zone_new_name')} value={newProject.name_vi} onChange={e => setNewProject({ ...newProject, name_vi: e.target.value })} />
                     <button className="btn-primary-sm" onClick={handleCreateProject}>{t('up.create')}</button>
                     <button className="btn-text" onClick={() => setNewProjectOpen(false)}>{t('up.btn_cancel')}</button>
@@ -390,7 +413,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                 <label>{t('g.zone')}</label>
                 {!newZoneOpen ? (
                   <div className="wizard-field-row">
-                    <select value={zoneId} onChange={e => setZoneId(e.target.value)} disabled={!projectId}>
+                    <select data-testid="wizard-zone-select" value={zoneId} onChange={e => setZoneId(e.target.value)} disabled={!projectId}>
                       <option value="">{t('up.zone_ph')}</option>
                       {zones.map(z => <option key={z.id} value={z.id}>{z.code} — {z.name_vi || z.name_en}</option>)}
                     </select>
@@ -398,7 +421,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   </div>
                 ) : (
                   <div className="wizard-inline-form">
-                    <input placeholder="Zone code (vd: BOH)" value={newZone.code} onChange={e => setNewZone({ ...newZone, code: e.target.value })} />
+                    <input placeholder={t('up.zone_code_example')} value={newZone.code} onChange={e => setNewZone({ ...newZone, code: e.target.value })} />
                     <input placeholder={t('up.name_optional')} value={newZone.name_vi} onChange={e => setNewZone({ ...newZone, name_vi: e.target.value })} />
                     <button className="btn-primary-sm" onClick={handleCreateZone}>{t('up.create')}</button>
                     <button className="btn-text" onClick={() => setNewZoneOpen(false)}>{t('up.btn_cancel')}</button>
@@ -419,8 +442,8 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
           {step === 2 && preview && (
             <div className="wizard-step-content">
               <div className="wizard-summary">
-                <div className="wizard-summary-row"><span>Project:</span><strong>{preview.project?.code}</strong></div>
-                {preview.zone && <div className="wizard-summary-row"><span>Zone:</span><strong>{preview.zone.code} {preview.zone_auto_created && t('up.zone_new')}</strong></div>}
+                <div className="wizard-summary-row"><span>{t('up.summary_project')}</span><strong>{preview.project?.code}</strong></div>
+                {preview.zone && <div className="wizard-summary-row"><span>{t('up.summary_zone')}</span><strong>{preview.zone.code} {preview.zone_auto_created && t('up.zone_new')}</strong></div>}
                 <div className="wizard-summary-row"><span>{t('up.type_label')}</span><strong>{preview.doc_type}</strong></div>
                 <div className="wizard-summary-row"><span>{t('up.lbl_total_rows')}</span><strong>{preview.total_rows}</strong></div>
               </div>
@@ -456,9 +479,9 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                 <h3>{result.approval_required ? t('readiness.staged') : result.status === 'SUCCESS' ? t('up.insert_ok') : t('up.done_with_errors')}</h3>
                 {result.approval_required && <a href={`/hq/data-readiness?project=${projectId}`}>{t('readiness.review')}</a>}
                 <div className="wizard-result-stats">
-                  <div><strong>{result.ok ?? result.total?.ok ?? 0}</strong> rows OK</div>
+                  <div><strong>{result.ok ?? result.total?.ok ?? 0}</strong> {t('up.lbl_ok_rows')}</div>
                   <div><strong>{result.errors ?? result.total?.errors ?? 0}</strong>{t('up.lbl_bad_rows')}</div>
-                  <div>Zone: <strong>{result.zone || 'N/A'}</strong></div>
+                  <div>{t('up.summary_zone')} <strong>{result.zone || 'N/A'}</strong></div>
                 </div>
               </div>
             </div>
@@ -468,8 +491,8 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
         <div className="wizard-footer">
           {step > 0 && step < 3 && <button className="btn-secondary" onClick={() => setStep(s => s - 1)}>{t('up.back')}</button>}
           <div className="wizard-footer-spacer" />
-          {step === 0 && !bulkMode && <button className="btn-primary" onClick={handleUpload} disabled={!file || uploading}>{uploading ? t('g.uploading') : 'Upload →'}</button>}
-          {step === 0 && bulkMode && <button className="btn-primary" onClick={onClose}>Xong — sang review queue</button>}
+          {step === 0 && !bulkMode && <button data-testid="wizard-upload" className="btn-primary" onClick={handleUpload} disabled={!file || uploading}>{uploading ? t('g.uploading') : t('up.btn_upload')}</button>}
+          {step === 0 && bulkMode && <button className="btn-primary" onClick={onClose}>{t('up.finish_review')}</button>}
           {step === 1 && <button data-testid="wizard-configure" className="btn-primary" onClick={handleConfigure} disabled={!projectId || !docType || configuring}>{configuring ? t('up.busy_parsing') : t('up.preview_next')}</button>}
           {/* T39: khóa Hoàn tất khi thiếu dữ liệu — không POST commit 0 dòng. */}
           {step === 2 && <button data-testid="wizard-commit" className="btn-primary" onClick={handleCommit} disabled={committing || !(preview?.total_rows > 0)} title={preview?.total_rows > 0 ? undefined : t('up.preview_required')}>{committing ? t('up.busy_inserting') : t('up.confirm_insert')}</button>}

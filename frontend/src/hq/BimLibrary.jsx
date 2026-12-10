@@ -127,7 +127,12 @@ export default function BimLibrary() {
               accept=".ifc"
               aria-label={t('bim.btn_choose_file')}
               data-testid="bim-file-input"
-              onChange={e => setFile(e.target.files?.[0] || null)}
+              onChange={e => {
+                setFile(e.target.files?.[0] || null);
+                // Chọn lại cùng tệp thì trình duyệt không phát `change` khi value
+                // không đổi; xoá value để lần chọn sau vẫn có tác dụng.
+                e.target.value = '';
+              }}
               style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }}
             />
           </label>

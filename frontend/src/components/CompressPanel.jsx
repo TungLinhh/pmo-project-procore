@@ -85,13 +85,14 @@ function CompressPanelBody({ projectId, onApplied }) {
       if (!p.proposed?.length) { toast.success(t('cmp.no_new_links')); return; }
       const okChain = await confirm({
         title: t('cmp.auto_chain_full'),
-        message: `Tạo ${p.proposed.length} liên kết FS theo thứ tự zone?${p.skipped?.length ? ` (${p.skipped.length} items khóa sẽ bỏ qua)` : ''}`,
+        message: t('cmp.confirm_auto_chain', { n: p.proposed.length })
+          + (p.skipped?.length ? t('cmp.confirm_auto_chain_skipped', { n: p.skipped.length }) : ''),
         confirmText: t('cmp.create_links'), confirmStyle: 'primary',
       });
       if (!okChain) return;
       const w = await request(`/projects/${projectId}/schedule-links/auto-chain`, { method: 'POST', body: { confirm: true } });
       if (w.error) throw new Error(w.error);
-      toast.success(`Đã tạo ${w.created} links`);
+      toast.success(t('cmp.toast_links_created', { n: w.created }));
       setLinkCount((n) => (n ?? 0) + w.created);
     } catch (e) { toast.error(t('cmp.err_auto_chain') + e.message); } finally { setBusy(false); }
   }
@@ -154,7 +155,7 @@ function CompressPanelBody({ projectId, onApplied }) {
     const okApply = await confirm({
       requireReason: true,
       title: t('cmp.apply_compress'),
-      message: `Ghi đè ngày kế hoạch của ${preview.per_item?.length || 0} items (tiết kiệm ${preview.days_saved} ngày)? Chỉ CEO/Admin được duyệt. Rollback khả dụng sau khi áp dụng.`,
+      message: t('cmp.confirm_apply', { n: preview.per_item?.length || 0, days: preview.days_saved }),
       confirmText: t('cmp.apply'), confirmStyle: 'primary',
     });
     if (!okApply) return;
@@ -162,7 +163,7 @@ function CompressPanelBody({ projectId, onApplied }) {
     try {
       const r = await request(`/schedule-scenarios/${preview.scenario_id}/apply`, { method: 'POST', body: JSON.stringify({ reason: okApply?.reason }) });
       if (r.error) throw new Error(r.error);
-      toast.success(`Đã nén −${r.days_saved} ngày (${r.changed} items)`);
+      toast.success(t('cmp.toast_applied', { days: r.days_saved, n: r.changed }));
       setPreview(null);
       refreshScenarios();
       onApplied?.();
@@ -179,7 +180,7 @@ function CompressPanelBody({ projectId, onApplied }) {
         method: 'POST', body: { predecessor_id: pred, successor_id: succ, link_type: newType, lag_days: Number(newLag) || 0 },
       });
       if (r.error) throw new Error(r.error);
-      toast.success(`Đã tạo link #${r.id} (${pred} -${newType}→ ${succ})`);
+      toast.success(t('cmp.toast_link_created', { id: r.id, pred, type: newType, succ }));
       setNewPred(''); setNewSucc(''); setNewLag(0);
       const d = await request(`/projects/${projectId}/schedule-links`);
       setLinks(Array.isArray(d) ? d : []); setLinkCount(Array.isArray(d) ? d.length : null);
@@ -187,13 +188,13 @@ function CompressPanelBody({ projectId, onApplied }) {
   }
 
   async function deleteLink(id) {
-    const ok = await confirm({ title: t('cmp.btn_delete_link'), message: `Xóa liên kết #${id}?`, confirmText: t('cmp.btn_delete'), confirmStyle: 'danger' });
+    const ok = await confirm({ title: t('cmp.btn_delete_link'), message: t('cmp.confirm_delete_link', { id }), confirmText: t('cmp.btn_delete'), confirmStyle: 'danger' });
     if (!ok) return;
     setBusy(true);
     try {
       const r = await request(`/schedule-links/${id}`, { method: 'DELETE' });
       if (r.error) throw new Error(r.error);
-      toast.success(`Đã xóa link #${id}`);
+      toast.success(t('cmp.toast_link_deleted', { id }));
       setLinks(ls => ls.filter(l => l.id !== id));
       setLinkCount(n => (n ?? 1) - 1);
     } catch (e) { toast.error(t('cmp.err_delete_link') + e.message); } finally { setBusy(false); }
@@ -203,15 +204,15 @@ function CompressPanelBody({ projectId, onApplied }) {
     const ok = await confirm({
       requireReason: true,
       title: t('cmp.rollback_compress'),
-      message: `Khôi phục ngày kế hoạch gốc cho scenario #${id}?`,
-      confirmText: 'Rollback', confirmStyle: 'danger',
+      message: t('cmp.confirm_rollback', { id }),
+      confirmText: t('g.rollback'), confirmStyle: 'danger',
     });
     if (!ok) return;
     setBusy(true);
     try {
       const r = await request(`/schedule-scenarios/${id}/rollback`, { method: 'POST', body: JSON.stringify({ reason: ok?.reason }) });
       if (r.error) throw new Error(r.error);
-      toast.success(`Đã rollback scenario #${id} (${r.restored} items)`);
+      toast.success(t('cmp.toast_rolled_back', { id, n: r.restored }));
       refreshScenarios();
       onApplied?.();
     } catch (e) { toast.error(t('cmp.err_rollback') + e.message); } finally { setBusy(false); }
@@ -233,7 +234,9 @@ function CompressPanelBody({ projectId, onApplied }) {
       if (!Object.keys(body).length) { toast.error(t('cmp.new_name_hint')); return; }
       const r = await request(`/schedule-scenarios/${id}`, { method: 'PATCH', body });
       if (r.error) throw new Error(r.error);
-      toast.success(body.target_end_date ? `Đã tính lại scenario #${id} → ${body.target_end_date} (${r.result?.feasible ? t('cmp.feasible_lower') : t('cmp.not_feasible')})` : `Đã đổi tên scenario #${id}`);
+      toast.success(body.target_end_date
+        ? t('cmp.toast_scenario_recalc', { id, date: body.target_end_date, state: r.result?.feasible ? t('cmp.feasible_lower') : t('cmp.not_feasible') })
+        : t('cmp.toast_scenario_renamed', { id }));
       setEditingId(null);
       refreshScenarios();
       onApplied?.();
@@ -243,7 +246,7 @@ function CompressPanelBody({ projectId, onApplied }) {
   async function deleteScenario(id) {
     const ok = await confirm({
       title: t('cmp.delete_scenario'),
-      message: `Xóa scenario #${id}? Chỉ xóa được bản nháp (DRAFT); đề xuất AI liên quan sẽ tự đóng.`,
+      message: t('cmp.confirm_delete_scenario', { id }),
       confirmText: t('cmp.btn_delete'), confirmStyle: 'danger',
     });
     if (!ok) return;
@@ -251,7 +254,7 @@ function CompressPanelBody({ projectId, onApplied }) {
     try {
       const r = await request(`/schedule-scenarios/${id}`, { method: 'DELETE' });
       if (r.error) throw new Error(r.error);
-      toast.success(`Đã xóa scenario #${id}`);
+      toast.success(t('cmp.toast_scenario_deleted', { id }));
       refreshScenarios();
       onApplied?.();
     } catch (e) { toast.error(t('cmp.err_delete') + e.message); } finally { setBusy(false); }
@@ -276,9 +279,9 @@ function CompressPanelBody({ projectId, onApplied }) {
         <div className="empty" style={{ marginBottom: 8, textAlign: 'left' }}>
           <div style={{ fontSize: 13 }}>
             <strong>{t('cmp.ai_scenario')}{replan.scenario?.id})</strong>
-            {' — '}{replan.out?.feasible ? `khả thi −${replan.out.days_saved}d` : t('cmp.not_feasible')}
+            {' — '}{replan.out?.feasible ? t('cmp.feasible_days', { days: replan.out.days_saved }) : t('cmp.not_feasible')}
             {(replan.autoExcluded?.length > 0) && (
-              <span style={{ color: 'var(--c-text-2)' }}>{t('cmp.suffix_auto_excluded')}{replan.autoExcluded.length} dòng tổng hợp ({replan.autoExcluded.map(c => c.name).join(', ')})</span>
+              <span style={{ color: 'var(--c-text-2)' }}>{t('cmp.suffix_auto_excluded')}{t('cmp.summary_rows_names', { n: replan.autoExcluded.length, names: replan.autoExcluded.map(c => c.name).join(', ') })}</span>
             )}
           </div>
           <div style={{ fontSize: 12, marginTop: 4 }}>{gist(replan.draft.body)}</div>
@@ -312,7 +315,7 @@ function CompressPanelBody({ projectId, onApplied }) {
           {depItems.slice(0, 200).map(a => <option key={a.id} value={a.id}>{a.name_vi || a.name_en || `#${a.id}`}</option>)}
         </datalist>
         <input value={newLag} onChange={e => setNewLag(e.target.value)} placeholder="lag" inputMode="numeric" title="lag_days" style={{ width: 56, padding: 6 }} />
-        <button className="btn btn-secondary" onClick={createLink} disabled={busy}>+ Link</button>
+        <button className="btn btn-secondary" data-testid="compress-add-link" onClick={createLink} disabled={busy}>{t('cmp.add_link')}</button>
       </div>
       {links.length > 0 && (
         <div className="data-table" style={{ marginBottom: 12 }}><div className="data-table-body"><table>
@@ -353,7 +356,7 @@ function CompressPanelBody({ projectId, onApplied }) {
           ))}
           {excluded.length > 0 && (
             <span className="badge" style={{ fontSize: 11 }}>
-              Loại {excluded.length} dòng tổng hợp
+              {t('cmp.excluded_badge', { n: excluded.length })}
               <button onClick={() => { setExcluded([]); }} style={{ marginLeft: 4, cursor: 'pointer', border: 0, background: 'transparent' }} title={t('cmp.btn_drop_exclusion')}>×</button>
             </span>
           )}
@@ -364,12 +367,12 @@ function CompressPanelBody({ projectId, onApplied }) {
         <div>
           {(preview.holidays_applied?.length > 0 || preview.suspensions_applied?.length > 0) && (
             <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginBottom: 8 }}>
-              Lịch nghỉ áp dụng: {[...(preview.holidays_applied || []), ...(preview.suspensions_applied || []).map(g => `${g.from}→${g.to}`)].join(', ')}
+              {t('cmp.holidays_applied')} {[...(preview.holidays_applied || []), ...(preview.suspensions_applied || []).map(g => `${g.from}→${g.to}`)].join(', ')}
             </div>
           )}
           {(preview.summary_candidates?.length > 0) && (
             <div className="empty" style={{ marginBottom: 8 }}>
-              Phát hiện {preview.summary_candidates.length} dòng tổng hợp ({preview.summary_candidates.map(c => c.name).join(', ')}) — nên loại khỏi tính toán.
+              {t('cmp.summary_detected', { n: preview.summary_candidates.length, names: preview.summary_candidates.map(c => c.name).join(', ') })}
               <button className="btn btn-secondary" style={{ marginLeft: 8 }} onClick={excludeAndPreview} disabled={busy}>{t('cmp.tab_exclude2')}</button>
             </div>
           )}
@@ -403,14 +406,14 @@ function CompressPanelBody({ projectId, onApplied }) {
               </table></div></div>
               {(preview.per_item?.length > 8) && (
                 <button className="btn btn-secondary btn-sm" style={{ marginTop: 6 }} onClick={() => setShowAllItems(v => !v)}>
-                  {showAllItems ? `Thu gọn (hiện 8/${preview.per_item.length})` : `Xem tất cả ${preview.per_item.length} items`}
+                  {showAllItems ? t('cmp.collapse_items', { shown: 8, total: preview.per_item.length }) : t('cmp.expand_items', { n: preview.per_item.length })}
                 </button>
               )}
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
                 <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
                   <input type="checkbox" checked={understood} onChange={e => setUnderstood(e.target.checked)} />{t('cmp.agree_overwrite')}</label>
                 <button className="btn" onClick={applyScenario} disabled={busy || !understood}>
-                  <ICON.check size={12} />Áp dụng (−{preview.days_saved}d)
+                  <ICON.check size={12} />{t('cmp.apply_days', { days: preview.days_saved })}
                 </button>
               </div>
             </>

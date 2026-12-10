@@ -37,18 +37,18 @@ function validateVals(vals) {
     const r = fieldRules()[k];
     if (!r) continue;
     if (r.array) {
-      if (!Array.isArray(raw) || (!r.optional && raw.length === 0)) return `Chọn ${r.label}`;
+      if (!Array.isArray(raw) || (!r.optional && raw.length === 0)) return t('pctl.v_pick', { label: r.label });
       continue;
     }
     if (raw === '' || raw == null) {
       if (r.optional) continue;
-      return `Nhập ${r.label}`;
+      return t('pctl.v_enter', { label: r.label });
     }
     const v = Number(raw);
-    if (!Number.isFinite(v)) return `${r.label} phải là số`;
-    if (r.int && !Number.isInteger(v)) return `${r.label} phải là số nguyên`;
-    if (v < r.min || v > r.max) return `${r.label} trong ${r.min}..${r.max}`;
-    if (r.notZero && v === 0) return `${r.label} phải khác 0`;
+    if (!Number.isFinite(v)) return t('pctl.v_number', { label: r.label });
+    if (r.int && !Number.isInteger(v)) return t('pctl.v_integer', { label: r.label });
+    if (v < r.min || v > r.max) return t('pctl.v_range', { label: r.label, min: r.min, max: r.max });
+    if (r.notZero && v === 0) return t('pctl.v_not_zero', { label: r.label });
   }
   return null;
 }
@@ -70,7 +70,7 @@ function metricLabels() {
   procurement_slip_days: t('pctl.o_late_po'), remaining_days: t('pctl.o_days_saved'),
   material_need_shift_days: t('pctl.f_mat_date'), completion_shift_days: t('pctl.f_milestone_date'),
   headcount_change_pct: t('pctl.f_labour_pct2'), rework_days: t('pctl.o_redo_days'),
-  affected_items: t('pctl.f_work_affected'), downstream_gates: 'Gate downstream',
+  affected_items: t('pctl.f_work_affected'), downstream_gates: t('pctl.f_gate_downstream'),
   required_extra_pct: t('pctl.f_labour_pct'), extra_head_days: t('pctl.f_mandays_add'),
   estimated_cost_vnd: t('pctl.f_cost_est'),
   unready_drawings: t('pctl.warn_drawing'), pending_materials: t('pctl.warn_material'),
@@ -150,7 +150,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
       if (r.error) throw new Error(r.error);
       setPreview(r);
       setUnderstood(false);
-      toast.success(`Mô phỏng ${type} xong — rủi ro ${asObj(r.result).risk}`);
+      toast.success(t('pctl.toast_simulated', { type, risk: asObj(r.result).risk }));
       refresh();
     } catch (e) { toast.error(t('pctl.err_simulate') + e.message); } finally { setBusy(false); }
   }
@@ -159,7 +159,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
     const ok = await confirm({
       requireReason: true,
       title: t('pctl.apply_new_baseline'),
-      message: `Ghi đè ngày kế hoạch của project ${projectCode || projectId} theo scenario #${id}? Hành động ghi log và có thể rollback.`,
+      message: t('pctl.confirm_apply', { project: projectCode || projectId, id }),
       confirmText: t('pctl.apply'), confirmStyle: 'danger',
     });
     if (!ok) return;
@@ -168,7 +168,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
     try {
       const r = await request(`/pillar-scenarios/${id}/apply`, { method: 'POST', body: JSON.stringify({ reason: ok?.reason }) });
       if (r.error) throw new Error(r.error);
-      toast.success(`Đã apply scenario #${id} (${r.changed ?? 0} hạng mục)`);
+      toast.success(t('pctl.toast_applied', { id, n: r.changed ?? 0 }));
       setPreview(null); setUnderstood(false);
       refresh();
       if (onApplied) onApplied();
@@ -184,15 +184,15 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
     const ok = await confirm({
       requireReason: true,
       title: t('pctl.rollback'),
-      message: `Khôi phục ngày kế hoạch gốc của project ${projectCode || projectId} cho scenario #${id}?`,
-      confirmText: 'Rollback', confirmStyle: 'danger',
+      message: t('pctl.confirm_rollback', { project: projectCode || projectId, id }),
+      confirmText: t('g.rollback'), confirmStyle: 'danger',
     });
     if (!ok) return;
     setBusy(true);
     try {
       const r = await request(`/pillar-scenarios/${id}/rollback`, { method: 'POST', body: JSON.stringify({ reason: ok?.reason }) });
       if (r.error) throw new Error(r.error);
-      toast.success(`Đã rollback scenario #${id} (${r.restored ?? 0} hạng mục)`);
+      toast.success(t('pctl.toast_rolled_back', { id, n: r.restored ?? 0 }));
       refresh();
       if (onApplied) onApplied();
     } catch (e) { toast.error(t('pctl.err_rollback') + e.message); } finally { setBusy(false); }

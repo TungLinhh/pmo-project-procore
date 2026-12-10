@@ -38,11 +38,16 @@ export default function NotificationCenter() {
       if (!signal.aborted) setTotal(count);
       // Normalize: backend trả array thẳng
       const items = Array.isArray(rows) ? rows : (rows?.items || []);
+      const sev = (n) => String(n.severity || '').toLowerCase();
       const unread = items.filter(n => !n.read_at).length;
-      const critical = items.filter(n => n.severity === 'critical' || n.severity === 'CRITICAL').length;
-      const warning = items.filter(n => n.severity === 'warning' || n.severity === 'WARNING').length;
-      return { items, counts: { total: count ?? items.length, unread, critical, warning } };
-  }, { items: [], counts: { total: 0, unread: 0, critical: 0, warning: 0 } });
+      const critical = items.filter(n => sev(n) === 'critical').length;
+      const warning = items.filter(n => sev(n) === 'warning').length;
+      const info = items.filter(n => sev(n) === 'info').length;
+      // `total` là tổng của SERVER (X-Total-Count) cho cả danh sách; bốn số kia
+      // chỉ đếm trang đang hiện. Không trộn hai nguồn (trước đây ô "info" tính
+      // `total - critical - warning` nên là số bịa khi tổng lớn hơn một trang).
+      return { items, counts: { total: count ?? items.length, unread, critical, warning, info } };
+  }, { items: [], counts: { total: 0, unread: 0, critical: 0, warning: 0, info: 0 } });
   const data = { ...resource.data, failed: !!resource.error };
   const load = resource.reload;
 
@@ -94,20 +99,23 @@ export default function NotificationCenter() {
       <div className="filter-bar">
         <label>{t('g.filter')}</label>
         <select data-testid="notification-filter" value={filter} onChange={e => { setFilter(e.target.value); page.setPage(1); }}>
-          <option value="all">{t('g.all')} ({c.total})</option>
-          <option value="unread">{t('g.unread')} ({c.unread})</option>
-          <option value="critical">{t('g.critical')} ({items.filter(n => n.severity === 'critical').length})</option>
-          <option value="warning">{t('g.warning')} ({items.filter(n => n.severity === 'warning').length})</option>
-          <option value="info">{t('g.info')} ({items.filter(n => n.severity === 'info').length})</option>
+          {/* Chỉ mục "tất cả" có tổng đáng tin: đó là X-Total-Count của danh sách
+              chưa lọc. Các mục còn lại là bộ lọc phía server, tổng của chúng chỉ
+              biết sau khi chọn — đừng gắn số của trang hiện tại vào. */}
+          <option value="all">{filter === 'all' ? `${t('g.all')} (${c.total})` : t('g.all')}</option>
+          <option value="unread">{t('g.unread')}</option>
+          <option value="critical">{t('g.critical')}</option>
+          <option value="warning">{t('g.warning')}</option>
+          <option value="info">{t('g.info')}</option>
         </select>
       </div>
 
       <div className="stat-strip">
-        <div className="stat"><div className="label">{t('g.total')}</div><div className="value">{c.total}</div></div>
-        <div className="stat"><div className="label">{t('g.unread')}</div><div className="value" style={{ color: 'var(--c-accent)' }}>{c.unread}</div></div>
-        <div className="stat"><div className="label">{t('g.critical')}</div><div className="value" style={{ color: 'var(--c-critical)' }}>{c.critical}</div></div>
-        <div className="stat"><div className="label">{t('g.warning')}</div><div className="value" style={{ color: 'var(--c-watch)' }}>{c.warning}</div></div>
-        <div className="stat"><div className="label">{t('g.info')}</div><div className="value">{c.total - c.critical - c.warning}</div></div>
+        <div className="stat"><div className="label">{t('g.total')}</div><div className="value" data-testid="notification-total">{c.total}</div></div>
+        <div className="stat"><div className="label">{t('nc.page_unread')}</div><div className="value" data-testid="notification-page-unread" style={{ color: 'var(--c-accent)' }}>{c.unread}</div></div>
+        <div className="stat"><div className="label">{t('nc.page_critical')}</div><div className="value" data-testid="notification-page-critical" style={{ color: 'var(--c-critical)' }}>{c.critical}</div></div>
+        <div className="stat"><div className="label">{t('nc.page_warning')}</div><div className="value" data-testid="notification-page-warning" style={{ color: 'var(--c-watch)' }}>{c.warning}</div></div>
+        <div className="stat"><div className="label">{t('nc.page_info')}</div><div className="value" data-testid="notification-page-info">{c.info}</div></div>
       </div>
 
       <div className="data-table">

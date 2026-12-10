@@ -32,14 +32,17 @@ export default function BellDropdown() {
   const [filter, setFilter] = useState('all');
   const wrapRef = useRef(null);
   const nav = useNavigate();
+  // Đọc cả `X-Total-Count`: danh sách bị cắt ở 50 dòng, nên `all.length` là số
+  // ĐANG HIỆN chứ không phải tổng. Không có header thì lùi về số đang hiện.
   const resource = useAsyncResource('notifications', async () => {
-    const rows = await api.notifications.list();
-    return Array.isArray(rows) ? rows : (rows?.items || []);
-  }, []);
+    const { rows, total } = await api.notifications.listPage({ limit: 50 });
+    return { items: rows, total: Number.isFinite(total) ? total : null };
+  }, { items: [], total: null });
   const load = resource.reload;
-  const all = resource.data;
+  const all = resource.data.items;
+  const total = resource.data.total ?? all.length;
   const data = { items: filter === 'unread' ? all.filter(n => !n.read_at) : all, counts: {
-    total: all.length, unread: all.filter(n => !n.read_at).length,
+    total, unread: all.filter(n => !n.read_at).length,
     critical: all.filter(n => String(n.severity).toLowerCase() === 'critical').length,
     warning: all.filter(n => String(n.severity).toLowerCase() === 'warning').length,
   } };
@@ -169,6 +172,7 @@ export default function BellDropdown() {
             <div>
               <h3>{t('bell.title')}</h3>
               <div className="meta">{t('bell.unread_summary', { unread: c.unread, critical: c.critical, warning: c.warning })}</div>
+              <div className="meta" data-testid="bell-shown-total">{t('bell.shown_total', { shown: all.length, total: c.total })}</div>
             </div>
             {c.unread > 0 && (
               <button className="btn btn-secondary btn-sm" onClick={handleMarkAll} style={{ fontSize: 11 }}>{t('bell.mark_all')}</button>
