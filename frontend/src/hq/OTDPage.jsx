@@ -8,7 +8,7 @@ import { Link } from 'react-router-dom';
 import { projects, otd, defaultProjectId } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { t, th, useLang, getLang } from '../i18n/index.js';
-import { formatApiDay } from '../utils/datetime.js';
+import { formatApiDay, parseApiDate } from '../utils/datetime.js';
 
 export default function OTDPage() {
   useLang(); // re-render table headers on VI/EN toggle
@@ -29,6 +29,16 @@ export default function OTDPage() {
     if (pct >= 70) return '#facc15';
     return '#ef4444';
   }
+
+  // `window_end_exclusive` là mốc MỞ (ngày đầu tháng kế tiếp). In thẳng nó như
+  // mốc bao gồm là lùi cửa sổ đi một ngày so với số liệu OTD tính bên trong.
+  const windowEndInclusive = (() => {
+    if (!data?.window_end_exclusive) return null;
+    const day = parseApiDate(data.window_end_exclusive);
+    if (!day) return null;
+    day.setDate(day.getDate() - 1);
+    return day;
+  })();
 
   return (
     <div>
@@ -62,7 +72,7 @@ export default function OTDPage() {
           {/* T36: cửa sổ 6 tháng hoàn tất hiện rõ; pct null (thiếu dữ liệu) hiện
               lý do, không 0% giả. */}
           <p className="muted" data-testid="otd-window">
-            {t('g.from')} {formatApiDay(data.window_start || data.from)} → {data.window_end_exclusive ? `${formatApiDay(data.window_end_exclusive)} (${t('otd.completed_months')})` : formatApiDay(data.to)}
+            {t('g.from')} {formatApiDay(data.window_start || data.from)} → {windowEndInclusive ? `${formatApiDay(windowEndInclusive)} (${t('otd.completed_months')})` : formatApiDay(data.to)}
           </p>
           {data.otd_pct == null ? (
             <p role="status" data-testid="otd-no-data">{getLang() === 'vi' ? data.reason_vi : data.reason_en}</p>

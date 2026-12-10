@@ -73,6 +73,8 @@ export default function Quality() {
   const [inspectionForm, setInspectionForm] = useState(emptyInspection());
   const [inspectionDetail, setInspectionDetail] = useState(null);
   const [itemForm, setItemForm] = useState({ requirement_vi: '', result: 'PENDING', note: '' });
+  // Toàn bộ nghiệm thu của dự án cho ô chọn ở form NCR (trang chỉ có 25 dòng).
+  const [inspectionOptions, setInspectionOptions] = useState({ projectId: null, rows: [] });
 
   const [ncrOpen, setNcrOpen] = useState(false);
   const [ncrForm, setNcrForm] = useState(emptyNcr());
@@ -127,6 +129,17 @@ export default function Quality() {
     return map;
   }, [ncrs]);
 
+  // Gộp danh sách đã nạp với trang hiện tại: dòng vừa tạo/đang mở luôn có mặt
+  // kể cả khi lần nạp đầy đủ chưa xong.
+  const inspectionChoices = useMemo(() => {
+    const byId = new Map();
+    if (inspectionOptions.projectId === projectId) {
+      for (const row of inspectionOptions.rows) byId.set(row.id, row);
+    }
+    for (const row of inspections) byId.set(row.id, row);
+    return [...byId.values()];
+  }, [inspectionOptions, inspections, projectId]);
+
   async function act(fn, successKey) {
     if (busy) return false;
     setBusy(true);
@@ -165,11 +178,59 @@ export default function Quality() {
     } catch (e) { toast.error(`${t('qual.err')}: ${e.message}`); }
   }
 
+  // API danh sách chỉ có limit/offset và sắp id DESC. Đọc 500 dòng đầu là đoán
+  // mò: nghiệm thu thứ 501 trở đi không có header nên panel đóng im lặng sau
+  // mỗi thao tác. Tìm đúng id bằng tìm kiếm nhị phân trên offset (O(log n)
+  // request nhỏ) thay vì tải cả danh sách.
+  async function findInspectionById(id) {
+    const first = await qa.listPage(projectId, { limit: 1, offset: 0 });
+    const total = Number(first.total) || 0;
+    let lo = 0;
+    let hi = total - 1;
+    while (lo <= hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      const found = await qa.listPage(projectId, { limit: 1, offset: mid });
+      const row = found.rows?.[0];
+      if (!row) break;
+      if (Number(row.id) === Number(id)) return row;
+      // id DESC: id lớn hơn mục tiêu nằm ở offset nhỏ hơn.
+      if (Number(row.id) > Number(id)) lo = mid + 1;
+      else hi = mid - 1;
+    }
+    return null;
+  }
+
   async function reloadInspectionDetail(id) {
-    const fresh = await qa.listPage(projectId, { limit: 500 });
-    const header = (fresh.rows || []).find((row) => row.id === id);
+    const header = await findInspectionById(id);
     const items = await quality.inspectionItems(projectId, id);
-    setInspectionDetail(header ? { ...header, items: Array.isArray(items) ? items : [] } : null);
+    if (!header) {
+      // Không tìm thấy thì báo, đừng đóng panel: người dùng vừa thao tác
+      // xong mà hộp thoại biến mất thì không biết chuyện gì đã xảy ra.
+      toast.error(`${t('qual.err')}: #${id}`);
+      return;
+    }
+    setInspectionDetail({ ...header, items: Array.isArray(items) ? items : [] });
+  }
+
+  // Ô chọn nghiệm thu cho NCR phải thấy cả dự án, không chỉ trang đang hiện.
+  // Nạp theo lô 500 khi mở form; lỗi thì giữ nguyên trang hiện tại làm phương án.
+  async function loadInspectionOptions() {
+    const pid = projectId;
+    const rows = [];
+    let offset = 0;
+    try {
+      for (;;) {
+        const chunk = await qa.listPage(pid, { limit: 500, offset });
+        const batch = chunk.rows || [];
+        rows.push(...batch);
+        const total = Number(chunk.total);
+        if (!batch.length || !Number.isFinite(total) || rows.length >= total) break;
+        offset += batch.length;
+      }
+      setInspectionOptions({ projectId: pid, rows });
+    } catch (e) {
+      toast.error(`${t('qual.err')}: ${e.message}`);
+    }
   }
 
   async function addItem(event) {
@@ -386,7 +447,7 @@ export default function Quality() {
               <button className="btn btn-primary" data-testid="qual-new-inspection" onClick={() => { setInspectionForm(emptyInspection()); setInspectionOpen(true); }}>{t('qual.new_inspection')}</button>
             )}
             {canWrite && tab === 'ncr' && (
-              <button className="btn btn-primary" data-testid="qual-new-ncr" onClick={() => { setNcrForm(emptyNcr()); setNcrOpen(true); }}>{t('qual.new_ncr')}</button>
+              <button className="btn btn-primary" data-testid="qual-new-ncr" onClick={() => { setNcrForm(emptyNcr()); setNcrOpen(true); loadInspectionOptions(); }}>{t('qual.new_ncr')}</button>
             )}
             {canWrite && tab === 'incident' && (
               <button className="btn btn-primary" data-testid="qual-new-incident" onClick={() => { setIncidentForm(emptyIncident()); setIncidentOpen(true); }}>{t('qual.new_incident')}</button>
@@ -429,6 +490,7 @@ export default function Quality() {
                               inspection_id: String(row.id),
                             });
                             setNcrOpen(true);
+                            loadInspectionOptions();
                           }}>{t('qual.new_ncr')}</button>
                         )}
                         {canWrite && row.status !== 'PASSED' && (
@@ -588,9 +650,9 @@ export default function Quality() {
               </select>
             </label>
             <label><span>{t('qual.inspection_link')}</span>
-              <select className="input" value={ncrForm.inspection_id} onChange={(e) => setNcrForm({ ...ncrForm, inspection_id: e.target.value })}>
+              <select className="input" data-testid="qual-inspection-select" value={ncrForm.inspection_id} onChange={(e) => setNcrForm({ ...ncrForm, inspection_id: e.target.value })}>
                 <option value="">--</option>
-                {inspections.map((row) => <option key={row.id} value={row.id}>{row.code} · {row.title_vi}</option>)}
+                {inspectionChoices.map((row) => <option key={row.id} value={row.id}>{row.code} · {row.title_vi}</option>)}
               </select>
             </label>
             <label><span>{t('qual.due_date')}</span><input className="input" type="date" value={ncrForm.due_date} onChange={(e) => setNcrForm({ ...ncrForm, due_date: e.target.value })} /></label>

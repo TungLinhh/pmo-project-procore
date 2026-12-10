@@ -119,15 +119,22 @@ export default function Payment() {
 
   // KPI — amounts arrive as NUMERIC strings from PG; coerce (string + would concatenate).
   const num = (v) => Number(v) || 0;
-  const paidValue = payments.reduce((sum, payment) => sum + num(payment.paid_amount), 0);
   // T13/T34: đếm/tổng hiển thị lấy từ summary server (toàn dự án, cùng scope),
   // không dùng page.length hay danh sách bị cắt. amount null → '—' + reason.
   const sumB = (name) => summary?.buckets?.[name] || null;
+  // Một nguồn cho mỗi lần đọc: summary v2 khi server trả được, nếu không thì sổ
+  // `payments` legacy. Trước đây tử số lấy từ payments còn mẫu số từ summary
+  // nên tỷ lệ trộn hai nguồn (và sai hẳn khi một nguồn rỗng).
+  const legacyPaidValue = payments.reduce((sum, payment) => sum + num(payment.paid_amount), 0);
+  const legacyTotalValue = payments.reduce((sum, payment) => sum + num(payment.amount), 0);
+  const paidValue = summary ? (sumB('paid')?.amount ?? 0) : legacyPaidValue;
+  const totalValue = summary
+    ? ['requested', 'approved', 'paid', 'rejected'].reduce((s, k) => s + (sumB(k)?.amount ?? 0), 0)
+    : legacyTotalValue;
   const kpiPaid = sumB('paid') ? sumB('paid').count : null;
   const disp = (v) => (v == null ? '…' : v);
   const kpiApproved = sumB('approved') ? sumB('approved').count : null;
   const kpiOverdue = sumB('overdue') ? sumB('overdue').count : null;
-  const totalValue = ['requested', 'approved', 'paid', 'rejected'].reduce((s, k) => s + (sumB(k)?.amount ?? 0), 0);
   const paidValuePct = totalValue > 0 ? Math.round((paidValue / totalValue) * 1000) / 10 : null;
   // Đơn vị tiền tự chọn theo độ lớn: "0 ₫" thay vì "0 tỷ", "850 triệu" thay vì
   // "0,85 tỷ". Con số 0 kèm đơn vị "tỷ" đọc như thể có tiền nhưng bị làm tròn mất.
@@ -138,7 +145,8 @@ export default function Payment() {
     return `${formatApiNumber(v / 1e6, { maximumFractionDigits: 1 })} ${t('pay.unit_million_vnd')}`;
   };
   const kpiTotalText = (() => {
-    if (!summary) return '…';
+    // Không có summary thì đang hiển thị nguồn legacy → tổng cũng phải là legacy.
+    if (!summary) return shortVnd(legacyTotalValue);
     const b = sumB('requested');
     if (b && b.amount == null) return '—';
     return shortVnd(b ? b.amount : totalValue);
@@ -255,10 +263,16 @@ export default function Payment() {
       .filter((p) => p.invoice_no && p.invoice_no === reqRow.invoice_no)
       .reduce((sum, p) => sum + num(p.paid_amount), 0);
     const retention = num(reqRow.retention_amount);
+    // Gửi đúng giá trị người dùng đã chọn (ô trống = 0), không ép về mặc định.
+    const retentionHeld = payForm.retention_held === '' ? 0 : Number(payForm.retention_held);
+    if (!Number.isFinite(retentionHeld) || retentionHeld < 0 || retentionHeld > retention) {
+      toast.error(t('pay.err_retention'));
+      return;
+    }
     setPaying(reqRow.id);
     const ok = await confirm({
       title: `Xác nhận chi ${reqRow.request_no}`,
-      message: `Phải trả: ${vnd(reqRow.amount)} VND · Đã trả cùng hóa đơn: ${vnd(paidToDate)} VND · Retention còn giữ: ${vnd(retention)} VND`,
+      message: `Phải trả: ${vnd(reqRow.amount)} VND · Đã trả cùng hóa đơn: ${vnd(paidToDate)} VND · Retention giữ lần này: ${vnd(retentionHeld)} / ${vnd(retention)} VND`,
       confirmText: t('pay.act_pay'),
       confirmStyle: 'danger',
     });
@@ -270,7 +284,7 @@ export default function Payment() {
         body: {
           paid_amount: amount,
           paid_date: payForm.paid_date,
-          retention_held: Number(payForm.retention_held) || 0,
+          retention_held: retentionHeld,
           vat_paid: Number(payForm.vat_paid) || 0,
           paid_method: payForm.paid_method,
           notes: payForm.notes,
@@ -564,7 +578,7 @@ export default function Payment() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label>{t('pay.lbl_pay_amount')}<input type="number" value={payForm.paid_amount} readOnly title={t('pay.note_one_instalment')} /></label>
             <label>{t('pay.lbl_paid_date')}<input type="date" value={payForm.paid_date} onChange={(e) => setPayForm({ ...payForm, paid_date: e.target.value })} /></label>
-            <label>{t('pay.st_retention_held')}<input type="number" min="0" max={payForm.request.retention_amount || 0} value={payForm.retention_held} onChange={(e) => setPayForm({ ...payForm, retention_held: e.target.value })} /></label>
+            <label>{t('pay.st_retention_held')}<input type="number" min="0" max={payForm.request.retention_amount || 0} data-testid="pay-retention-held" value={payForm.retention_held} onChange={(e) => setPayForm({ ...payForm, retention_held: e.target.value })} /></label>
             <label>{t('pay.lbl_vat_paid')}<input type="number" min="0" value={payForm.vat_paid} onChange={(e) => setPayForm({ ...payForm, vat_paid: e.target.value })} /></label>
             <label>{t('pay.lbl_method')}<select value={payForm.paid_method} onChange={(e) => setPayForm({ ...payForm, paid_method: e.target.value })}><option value="BANK_TRANSFER">{t('pay.sec_transfers')}</option><option value="CASH">{t('pay.pay_cash')}</option><option value="CARD">{t('pay.pay_card')}</option></select></label>
             <label>{t('pay.lbl_note')}<input value={payForm.notes} onChange={(e) => setPayForm({ ...payForm, notes: e.target.value })} /></label>

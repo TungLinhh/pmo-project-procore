@@ -61,6 +61,14 @@ export default function ProgressDetail() {
     });
   }, [setSelectedProject]);
 
+  // Danh sách zone cho bộ lọc lấy từ dữ liệu gốc của dự án, không từ `items`
+  // (đã bị chính bộ lọc zone cắt): chọn Z1 xong mà danh sách chỉ còn Z1 thì
+  // không thể đổi sang zone khác.
+  const { data: projectZones } = useAsyncResource(selectedProject || null, async () => {
+    const list = await projects.zones(selectedProject);
+    return Array.isArray(list) ? list : [];
+  }, []);
+
   const scope = JSON.stringify([selectedProject, zone, search, statusFilter]);
   const { data: items, loading, error } = useAsyncResource(selectedProject ? `${scope}:${reloadTick}` : null,
     () => construction.schedule(selectedProject, { zone, search: search || undefined, status: statusFilter || undefined }).then(rows => Array.isArray(rows) ? rows : []), []);
@@ -160,8 +168,12 @@ export default function ProgressDetail() {
     }
   }
 
-  // Zone options
-  const zones = Array.from(new Set(items.map(i => i.zone_code).filter(Boolean))).sort();
+  // Zone options: zone thật của dự án + mã còn sót trên dòng lịch (legacy) để
+  // không mất lựa chọn nào đang có dữ liệu.
+  const zones = Array.from(new Set([
+    ...(Array.isArray(projectZones) ? projectZones.map(z => z.code) : []),
+    ...items.map(i => i.zone_code),
+  ].filter(Boolean))).sort();
   const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
   const safePage = Math.min(page, pageCount);
   const visibleItems = items.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -187,7 +199,7 @@ export default function ProgressDetail() {
 
       <div className="filter-bar">
         <label>{t('g.zone')}</label>
-        <select value={zone} onChange={e => setZone(e.target.value)}>
+        <select data-testid="progress-zone-filter" value={zone} onChange={e => setZone(e.target.value)}>
           <option value="">{t('pd.lbl_all')}</option>
           {zones.map(z => <option key={z} value={z}>{z}</option>)}
         </select>

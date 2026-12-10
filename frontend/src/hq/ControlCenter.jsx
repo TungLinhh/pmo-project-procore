@@ -466,21 +466,29 @@ export default function ProjectControlCenter() {
       </div>
 
       <div className="filter-bar">
-        <label title={t('cc.filter_period_title')}>{t('cc.lbl_period')}</label>
-        <select value={period} onChange={e => setPeriod(e.target.value)}>
-          <option value="all">{t('cc.period_all')}</option>
-          <option value="today">{t('cc.period_today')}</option>
-          <option value="this_week">{t('cc.period_week')}</option>
-          <option value="this_month">{t('cc.period_month')}</option>
-          <option value="last_month">{t('cc.period_last_month')}</option>
-          <option value="custom">{t('cc.period_custom')}</option>
-        </select>
-        {period === 'custom' && (
+        {/* Bộ lọc kỳ chỉ lọc được mảng lịch legacy. Khi dự án đã có dữ liệu v2,
+            các con số lấy từ health server chứ không từ mảng đó, nên giữ bộ lọc
+            là để nó "trông như đang lọc" mà không đổi gì. Ẩn hẳn thay vì thêm
+            tham số kỳ vào API v2 (API không nhận). */}
+        {!loading && !hasV2Data && (
           <>
-            <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)} style={{ width: 130 }} />
-            <span style={{ color: 'var(--c-text-2)' }}>→</span>
-            <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)} style={{ width: 130 }} />
-            <button className="btn btn-sm" onClick={() => toast.info(`Lọc ${customFrom} → ${customTo}`)}>{t('cc.btn_apply')}</button>
+            <label title={t('cc.filter_period_title')}>{t('cc.lbl_period')}</label>
+            <select data-testid="control-period-filter" value={period} onChange={e => setPeriod(e.target.value)}>
+              <option value="all">{t('cc.period_all')}</option>
+              <option value="today">{t('cc.period_today')}</option>
+              <option value="this_week">{t('cc.period_week')}</option>
+              <option value="this_month">{t('cc.period_month')}</option>
+              <option value="last_month">{t('cc.period_last_month')}</option>
+              <option value="custom">{t('cc.period_custom')}</option>
+            </select>
+            {period === 'custom' && (
+              <>
+                <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)} style={{ width: 130 }} />
+                <span style={{ color: 'var(--c-text-2)' }}>→</span>
+                <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)} style={{ width: 130 }} />
+                <button className="btn btn-sm" onClick={() => toast.info(`Lọc ${customFrom} → ${customTo}`)}>{t('cc.btn_apply')}</button>
+              </>
+            )}
           </>
         )}
         <div className="right">

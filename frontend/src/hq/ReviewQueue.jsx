@@ -37,6 +37,8 @@ export default function ReviewQueue() {
   const [newProjOpen, setNewProjOpen] = useState(false);
   const [newProj, setNewProj] = useState({ code: '', name_vi: '' });
   const [rowsView, setRowsView] = useState({}); // uploadId -> {loading, rows, error}
+  const [rowsLimit, setRowsLimit] = useState({}); // uploadId -> số dòng đang xem trước
+  const PREVIEW = 50;
 
   async function createProjectInline() {
     if (!newProj.code.trim()) { toast.error(t('rq.err_need_code')); return; }
@@ -242,22 +244,39 @@ export default function ReviewQueue() {
                   <div style={{ marginTop: 8, overflowX: 'auto' }}>
                     {rowsView[r.id].loading && <div style={{ fontSize: 12 }}>{t('rq.loading_rows')}</div>}
                     {rowsView[r.id].error && <div style={{ fontSize: 12, color: 'var(--c-text-2)' }} role="alert">{rowsView[r.id].error.message}{rowsView[r.id].error.requestId ? ` [${rowsView[r.id].error.requestId}]` : ''} <button className="btn-text" onClick={() => toggleRows(r.id, true)}>{t('rq.btn_refresh')}</button></div>}
-                    {rowsView[r.id].rows && (
-                      <table className="wizard-preview-table">
-                        <thead><tr><th>{th('Sheet')}</th><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th><th>C5</th><th>C6</th></tr></thead>
-                        <tbody>
-                          {rowsView[r.id].rows.slice(0, 50).map((g, i) => (
-                            <tr key={i}>
-                              <td style={{ fontSize: 11 }}>{g.source_sheet}</td>
-                              <td>{g.ordinal}</td>
-                              {[g.col_1, g.col_2, g.col_3, g.col_4, g.col_5, g.col_6].map((c, j) => (
-                                <td key={j} style={{ fontSize: 11, maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c ?? ''}</td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
+                    {rowsView[r.id].rows && (() => {
+                      // Trước đây cắt im lặng ở 50 dòng: file 5.000 dòng trông y
+                      // hệt file 50 dòng. Giờ nói rõ đang xem trước bao nhiêu
+                      // trên tổng bao nhiêu và cho mở thêm từng lô.
+                      const allRows = rowsView[r.id].rows;
+                      const limit = rowsLimit[r.id] || PREVIEW;
+                      const shown = allRows.slice(0, limit);
+                      return (<>
+                        <div className="meta" data-testid="review-rows-count" style={{ marginBottom: 4 }}>
+                          {t('rq.rows_preview', { shown: shown.length, total: allRows.length })}
+                        </div>
+                        <table className="wizard-preview-table">
+                          <thead><tr><th>{th('Sheet')}</th><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th><th>C5</th><th>C6</th></tr></thead>
+                          <tbody>
+                            {shown.map((g, i) => (
+                              <tr key={i}>
+                                <td style={{ fontSize: 11 }}>{g.source_sheet}</td>
+                                <td>{g.ordinal}</td>
+                                {[g.col_1, g.col_2, g.col_3, g.col_4, g.col_5, g.col_6].map((c, j) => (
+                                  <td key={j} style={{ fontSize: 11, maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c ?? ''}</td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {shown.length < allRows.length && (
+                          <button type="button" className="btn-text" data-testid="review-rows-more"
+                            onClick={() => setRowsLimit(v => ({ ...v, [r.id]: limit + PREVIEW }))}>
+                            {t('rq.rows_show_more')}
+                          </button>
+                        )}
+                      </>);
+                    })()}
                   </div>
                 )}
               </div>

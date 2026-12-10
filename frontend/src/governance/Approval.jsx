@@ -85,10 +85,21 @@ function ApprovalContent({ access }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProject, pages.shop, pages.submittal, pages.payment]);
 
+  // Quyết xong một mục thì nó rời hàng đợi: phải giảm cả tổng server đang hiển
+  // thị (KPI "đang chờ" + thanh phân trang), không chỉ xoá khỏi mảng. Trang
+  // hiện tại vừa rỗng thì lùi một trang, nếu không người dùng nhìn trang trống
+  // trong khi dữ liệu vẫn còn ở trang trước.
   const removeFrom = (type, id) => {
-    if (type === 'shop') setShopItems((rows) => rows.filter((x) => x.id !== id));
-    else if (type === 'submittal') setSubmittalItems((rows) => rows.filter((x) => x.id !== id));
-    else setPaymentItems((rows) => rows.filter((x) => x.id !== id));
+    setCounts((prev) => (Number.isFinite(prev[type])
+      ? { ...prev, [type]: Math.max(0, prev[type] - 1) }
+      : prev));
+    const rows = type === 'shop' ? shopItems : type === 'submittal' ? submittalItems : paymentItems;
+    if (rows.length <= 1 && pages[type] > 1) {
+      setPages((prev) => ({ ...prev, [type]: prev[type] - 1 }));
+    }
+    if (type === 'shop') setShopItems((list) => list.filter((x) => x.id !== id));
+    else if (type === 'submittal') setSubmittalItems((list) => list.filter((x) => x.id !== id));
+    else setPaymentItems((list) => list.filter((x) => x.id !== id));
   };
 
   /** Cấp đang chờ của một submittal (một request, nguồn duy nhất là engine). */
@@ -262,14 +273,14 @@ function ApprovalContent({ access }) {
       </div>
 
       <div className="stat-strip">
-        <div className="stat"><div className="label">{t('g.pending')}</div><div className="value" style={{ color: 'var(--c-watch)' }}>{totalPending}</div></div>
+        <div className="stat"><div className="label">{t('g.pending')}</div><div className="value" data-testid="approval-kpi-pending" style={{ color: 'var(--c-watch)' }}>{totalPending}</div></div>
         <div className="stat"><div className="label">{t('ap.shop_review')}</div><div className="value">{shopItems.length}</div></div>
         <div className="stat"><div className="label">{t('ap.material_submittal')}</div><div className="value">{submittalItems.length}</div></div>
         <div className="stat"><div className="label">{t('ap.payment_request')}</div><div className="value">{paymentItems.length}</div></div>
       </div>
 
       {sections.map((section) => (
-        <div key={section.type}>
+        <div key={section.type} data-testid={`approval-section-${section.type}`}>
           <h2 style={{ fontSize: 14, marginTop: 20, marginBottom: 8 }}>{section.title}</h2>
           {(counts[section.type] ?? 0) > 0 && (
             <TablePagination

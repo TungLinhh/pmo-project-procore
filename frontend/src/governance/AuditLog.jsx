@@ -106,8 +106,11 @@ export default function AuditLog() {
       <div className="stat-strip">
         {/* T46: tổng từ server (không page.length); loading/error thì '…'. */}
         <div className="stat"><div className="label">{t('aud.total_events')}</div><div className="value">{total ?? '…'}</div></div>
-        <div className="stat"><div className="label">{t('g.today')}</div><div className="value">{today}</div></div>
-        <div className="stat"><div className="label">{t('aud.critical_actions')}</div><div className="value">{critical}</div></div>
+        {/* API chỉ trả tổng của cả tập lọc, không có thống kê theo hành động/ngày.
+            Hai thẻ này đếm trên trang đang hiện, nên nhãn phải nói rõ phạm vi
+            thay vì trông như con số toàn cục. */}
+        <div className="stat" data-testid="audit-today"><div className="label">{t('g.today')} ({t('aud.scope_page')})</div><div className="value">{today}</div></div>
+        <div className="stat" data-testid="audit-critical"><div className="label">{t('aud.critical_actions')} ({t('aud.scope_page')})</div><div className="value">{critical}</div></div>
       </div>
 
       <div className="filter-bar" style={{ flexWrap: 'wrap' }}>
