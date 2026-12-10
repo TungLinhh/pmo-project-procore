@@ -99,6 +99,9 @@ production. Các giới hạn được gói ghi rõ:
 - Migrate tiếp `9999cl`+`9999cm` cùng ngày (trần tạm ứng + lý do huỷ RFI):
   backup `data/backups/pmo-pre-migrate-20261210-round2.dump`
   (sha256 `a10cf1cd…607a67`), 105 file SQL / rank 92, `/api/ready` **200**.
+- Migrate tiếp `9999cn` cùng ngày (hạn hợp đồng cho đồng hồ nghĩa vụ):
+  backup `data/backups/pmo-pre-migrate-20261210-round3.dump`
+  (sha256 `283fb8f7…da0603`), 106 file SQL / rank 93, `/api/ready` **200**.
 - Chưa TLS; chưa diễn tập khôi phục backup production; chưa build image/fresh boot;
   chưa có cảnh báo tự động (hiện chỉ ghi log); đo tải mới ở mức một tiến trình.
 - Các PASS của gói chỉ có hiệu lực trong phạm vi đã ghi: golden snapshot bất biến,
