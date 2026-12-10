@@ -2,6 +2,7 @@
 // pmo/5433/3000 nào. Cluster đọc từ env tường minh (harness cấp); nonce DB
 // riêng mỗi lần gọi; extraEnv độc (DB/HTTP keys) bị từ chối, không merge lén.
 import pg from 'pg';
+import net from 'node:net';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { TestTargetError, resolveTestTarget, createNonce, scratchDbName } from '../../tools/test-target.mjs';
@@ -9,6 +10,10 @@ import { seedTestProject, seedTestAccounts } from '../../tools/fixture-data.mjs'
 
 const FORBIDDEN_PG_PORTS = new Set(['5432', '5433']);
 const FORBIDDEN_HTTP_PORTS = new Set(['3000']);
+// Dò cổng trống: tối đa 200 cổng kể từ cổng cơ sở của bài, và tối đa 12 lần
+// spawn lại khi đua bind (EADDRINUSE giữa lúc giữ cổng và lúc server bind).
+const HTTP_PORT_SCAN = 200;
+const HTTP_BIND_ATTEMPTS = 12;
 // Mọi key trỏ target: extraEnv chứa một trong số này là từ chối, không merge.
 const TARGET_KEYS = new Set([
   'DATABASE_URL', 'APP_DATABASE_URL', 'BACKUP_DATABASE_URL',
@@ -28,6 +33,57 @@ const safeBaseEnv = () => {
   return out;
 };
 
+// ---- cổng HTTP: cổng của bài chỉ là cổng CƠ SỞ ----
+// Hai phiên chạy cùng một bài không được tranh một cổng. Giữ cổng bằng listener
+// thật ngay từ scratch() (bind là phép thử nguyên tử, hai lời gọi song song trong
+// cùng tiến trình cũng không thể chọn trùng), nhả đúng lúc spawn server.
+const holdPort = (port) => new Promise((resolveHold) => {
+  const srv = net.createServer();
+  srv.unref();
+  srv.once('error', () => resolveHold(null));
+  srv.listen({ host: '127.0.0.1', port, exclusive: true }, () => resolveHold(srv));
+});
+
+async function reserveHttpPort(from) {
+  const start = Number(from);
+  const end = Math.min(start + HTTP_PORT_SCAN, 65536);
+  for (let p = start; p < end; p++) {
+    if (FORBIDDEN_HTTP_PORTS.has(String(p))) continue;
+    const holder = await holdPort(p);
+    if (holder) return { port: p, release: () => new Promise((r) => holder.close(r)) };
+  }
+  throw new TestTargetError('PORT_BUSY', `không có cổng HTTP trống trong khoảng ${start}..${end - 1}`);
+}
+
+// Bài ghim `base` cứng (66 file) vẫn phải nói chuyện với server của CHÍNH nó khi
+// cổng bị dời. Ánh xạ ở lớp fetch của tiến trình test; cổng đã chọn thì đi thẳng.
+// Nhiều scratch cùng một cổng gốc là mơ hồ → ánh xạ cuối thắng, và chỉ ảnh hưởng
+// bài ghim cứng (bài dùng s.base không đi qua ánh xạ).
+const httpPortAliases = new Map();
+function aliasHttpPort(from, to) {
+  from = String(from);
+  to = String(to);
+  if (from === to) return;
+  httpPortAliases.set(from, to);
+  if (globalThis.__scratchFetchAliased) return;
+  globalThis.__scratchFetchAliased = true;
+  const original = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : null;
+    if (raw && httpPortAliases.size) {
+      try {
+        const u = new URL(raw);
+        const mapped = httpPortAliases.get(u.port);
+        if (mapped && (u.hostname === '127.0.0.1' || u.hostname === 'localhost')) {
+          u.port = mapped;
+          input = u.href;
+        }
+      } catch {}
+    }
+    return original(input, init);
+  };
+}
+
 export async function scratch({ root = process.cwd(), fixture = false, demo = false, port, prefix = 't', init = true } = {}) {
   void prefix;
   // `demo` là tên cũ; giữ alias để bài chưa đổi kịp không âm thầm chạy trên DB rỗng.
@@ -35,7 +91,17 @@ export async function scratch({ root = process.cwd(), fixture = false, demo = fa
   if (port === undefined || !/^\d+$/.test(String(port)) || FORBIDDEN_HTTP_PORTS.has(String(port))) {
     throw new TestTargetError('MISSING_CONFIG', `scratch cần port HTTP tường minh (không 3000), got: ${port}`);
   }
-  const httpPort = String(port);
+  const requestedPort = String(port);
+  const state = { port: '', reservation: null };
+  const setPort = (p) => {
+    const next = String(p);
+    if (next === state.port) return;
+    state.port = next;
+    if (next !== requestedPort) {
+      console.error(`[scratch] cổng cơ sở ${requestedPort} bận → dùng ${next}`);
+      aliasHttpPort(requestedPort, next);
+    }
+  };
   const clusterHost = process.env.PGHOST;
   const clusterPort = process.env.PGPORT;
   const clusterUser = process.env.PGUSER;
@@ -90,11 +156,14 @@ export async function scratch({ root = process.cwd(), fixture = false, demo = fa
     ...(process.env.PGHOST_ADMIN ? { PGHOST_ADMIN: process.env.PGHOST_ADMIN } : {}),
     ...(process.env.PGPORT_ADMIN ? { PGPORT_ADMIN: process.env.PGPORT_ADMIN } : {}),
     ...(process.env.PGUSER_ADMIN ? { PGUSER_ADMIN: process.env.PGUSER_ADMIN } : {}),
-    BASE_URL: `http://127.0.0.1:${httpPort}`,
+    BASE_URL: `http://127.0.0.1:${requestedPort}`,
     TEST_TARGET_ALLOWLIST: name,
   };
   const target = resolveTestTarget(assembled);
   const adminUser = process.env.PGUSER_ADMIN || process.env.USER || process.env.LOGNAME || 'postgres';
+  // Cổng của bài là cổng cơ sở: giữ cổng trống gần nhất, báo ra nếu lệch.
+  state.reservation = await reserveHttpPort(requestedPort);
+  setPort(state.reservation.port);
 
   const admin = new pg.Pool({ host: target.adminHost, port: Number(target.adminPort), user: adminUser, database: 'postgres' });
   const url = ownerUrl;
@@ -114,16 +183,20 @@ export async function scratch({ root = process.cwd(), fixture = false, demo = fa
     PGHOST_ADMIN: target.adminHost,
     PGPORT_ADMIN: target.adminPort,
     PGUSER_ADMIN: adminUser,
-    BASE_URL: target.httpBase,
-    PORT: httpPort,
+    BASE_URL: `http://127.0.0.1:${state.port}`,
+    PORT: state.port,
     UPLOADS_DIR: `/tmp/${name}_uploads`,
     TEST_TARGET_ALLOWLIST: name,
     TEST_NONCE: nonce,
   });
-  const base = target.httpBase;
   let server, logs = '';
   const db = new pg.Pool({ connectionString: url });
   const close = async () => {
+    if (state.reservation) {
+      const r = state.reservation;
+      state.reservation = null;
+      await r.release();
+    }
     if (server && server.exitCode === null && server.signalCode === null) {
       server.kill('SIGTERM');
       await once(server, 'exit');
@@ -136,7 +209,7 @@ export async function scratch({ root = process.cwd(), fixture = false, demo = fa
     await admin.end();
   };
   const run = (runArgs) => {
-    const r = spawnSync(process.execPath, runArgs, { cwd: root, env: { ...env }, encoding: 'utf8', timeout: 300000 });
+    const r = spawnSync(process.execPath, runArgs, { cwd: root, env: { ...env, PORT: state.port, BASE_URL: `http://127.0.0.1:${state.port}` }, encoding: 'utf8', timeout: 300000 });
     if (r.status !== 0) throw Error(String(r.stderr || r.stdout).slice(-2000));
     return r.stdout;
   };
@@ -165,39 +238,63 @@ export async function scratch({ root = process.cwd(), fixture = false, demo = fa
     await db.query('GRANT USAGE ON SCHEMA public TO pmo_app');
     if (init) await db.query("UPDATE tenants SET plan='enterprise'");
     return {
-      name, url, env, db, run, close, base,
+      name, url, env, db, run, close,
+      get base() { return `http://127.0.0.1:${state.port}`; },
       async start(extra = {}, serverRoot = root) {
         for (const k of Object.keys(extra)) {
           if (TARGET_KEYS.has(k)) {
             throw new TestTargetError('MISMATCH', `extraEnv chứa key trỏ target (${k}) — từ chối để giữ target bất biến`);
           }
         }
-        let occupied = false;
-        try {
-          await fetch(`http://127.0.0.1:${httpPort}/api/health`, { signal: AbortSignal.timeout(1500) });
-          occupied = true;
-        } catch {}
-        if (occupied) throw new TestTargetError('PORT_BUSY', `Scratch port ${httpPort} is already occupied`);
-        server = spawn(process.execPath, ['backend/src/index.js'], { cwd: serverRoot, env: { ...env, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
-        server.stdout.on('data', (d) => logs += d);
-        server.stderr.on('data', (d) => logs += d);
-        let lastReady = 'chưa gọi được /api/ready';
-        for (let i = 0; i < 120; i++) {
-          if (server.exitCode != null) throw Error(`server chết sớm: ${logs.slice(-1500)}`);
-          try {
-            const r = await fetch(`http://127.0.0.1:${httpPort}/api/ready`, { signal: AbortSignal.timeout(4000) });
-            if (r.ok) return;
-            try {
-              lastReady = `HTTP ${r.status} ${(await r.text()).slice(0, 200)}`;
-            } catch {
-              lastReady = `HTTP ${r.status}`;
-            }
-          } catch (e) {
-            lastReady = `fetch failed: ${e.message}`;
-          }
-          await new Promise((r) => setTimeout(r, 1000));
+        if (server && server.exitCode === null && server.signalCode === null) {
+          throw new TestTargetError('PORT_BUSY', `scratch ${name} đã có server trên cổng ${state.port}`);
         }
-        throw Error(`Not ready (cần /api/ready 200, không phải health): ${lastReady} :: ${logs.slice(-1000)}`);
+        const tried = [];
+        for (let attempt = 0; attempt < HTTP_BIND_ATTEMPTS; attempt++) {
+          if (!state.reservation) {
+            state.reservation = await reserveHttpPort(Number(state.port) + 1);
+            setPort(state.reservation.port);
+          }
+          // Nhả giữ chỗ ngay trước spawn: khe hở chỉ còn vài mili giây, và nếu
+          // tiến trình khác chen vào thì vòng lặp dưới đổi cổng kế tiếp.
+          const reservation = state.reservation;
+          state.reservation = null;
+          await reservation.release();
+          const port = state.port;
+          tried.push(port);
+          logs = '';
+          server = spawn(process.execPath, ['backend/src/index.js'], {
+            cwd: serverRoot,
+            env: { ...env, ...extra, PORT: port, BASE_URL: `http://127.0.0.1:${port}` },
+            stdio: ['ignore', 'pipe', 'pipe'],
+          });
+          server.stdout.on('data', (d) => logs += d);
+          server.stderr.on('data', (d) => logs += d);
+          let lastReady = 'chưa gọi được /api/ready';
+          let lostRace = false;
+          for (let i = 0; i < 120; i++) {
+            if (server.exitCode != null || server.signalCode != null) {
+              // Đua bind: server chết vì EADDRINUSE ⇒ thử cổng kế, không đỏ.
+              if (/EADDRINUSE/.test(logs)) { lostRace = true; break; }
+              throw Error(`server chết sớm trên cổng ${port}: ${logs.slice(-1500)}`);
+            }
+            try {
+              const r = await fetch(`http://127.0.0.1:${port}/api/ready`, { signal: AbortSignal.timeout(4000) });
+              if (r.ok) return;
+              try {
+                lastReady = `HTTP ${r.status} ${(await r.text()).slice(0, 200)}`;
+              } catch {
+                lastReady = `HTTP ${r.status}`;
+              }
+            } catch (e) {
+              lastReady = `fetch failed: ${e.message}`;
+            }
+            await new Promise((r) => setTimeout(r, 1000));
+          }
+          if (lostRace) { server = null; continue; }
+          throw Error(`Not ready (cần /api/ready 200, không phải health): ${lastReady} :: ${logs.slice(-1000)}`);
+        }
+        throw new TestTargetError('PORT_BUSY', `không bind được cổng HTTP sau ${tried.length} lần thử: ${tried.join(', ')}`);
       },
       get logs() { return logs; },
     };

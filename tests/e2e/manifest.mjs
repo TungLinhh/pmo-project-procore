@@ -323,6 +323,7 @@ export const all = [
   "planner-workspace.mjs",
   "planning-p55.mjs",
   "private-evidence-prerequisites.mjs",
+  "procurement-invariants.mjs",
   "procurement-lead-time.mjs",
   "procurement-ui.mjs",
   "procurement.mjs",
