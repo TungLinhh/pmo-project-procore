@@ -233,6 +233,46 @@ export default function ProjectOverview() {
         </div>
         <div className="page-header-right">
           <button className="btn btn-secondary" onClick={openSchedule}><ICON.calendar size={13} />{t('g.schedule')}</button>
+          {canEdit && project.status === 'CLOSED' && (
+            <button className="btn btn-primary" data-testid="project-reopen"
+              onClick={async () => {
+                try {
+                  await projects.revokeCloseProject(id, {});
+                  toast.success(t('po.reopened'));
+                  setRetry();
+                } catch (e) { toast.error(e.message); }
+              }}>{t('po.reopen_project')}</button>
+          )}
+          {canEdit && project.status !== 'CLOSED' && (
+            <button className="btn btn-secondary" data-testid="project-close"
+              onClick={async () => {
+                const okClose = confirm ? await confirm({
+                  title: t('po.close_project'),
+                  message: t('po.close_project_msg'),
+                  confirmText: t('po.close_project'),
+                }) : false;
+                if (!okClose) return;
+                try {
+                  await projects.closeProject(id, {});
+                  toast.success(t('po.closed'));
+                  setRetry();
+                } catch (e) {
+                  if (e.code === 'OPEN_OBLIGATIONS') {
+                    const forceOk = confirm ? await confirm({
+                      title: t('po.close_project'),
+                      message: `${e.message}`,
+                      confirmText: t('po.close_force'),
+                    }) : false;
+                    if (!forceOk) return;
+                    try {
+                      await projects.closeProject(id, { force: true, reason: t('po.close_force_reason') });
+                      toast.success(t('po.closed'));
+                      setRetry();
+                    } catch (e2) { toast.error(e2.message); }
+                  } else toast.error(e.message);
+                }
+              }}>{t('po.close_project')}</button>
+          )}
         </div>
       </div>
 

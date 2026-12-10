@@ -257,7 +257,7 @@ export default function Ops() {
                   <td className="num"><span className={`badge health-${(row.health?.overall || 'unknown').toUpperCase()}`}>{row.health?.overall || t('ops.no_data')}</span></td>
                   <td className="num">{row.shop_drawings.approved}/{row.shop_drawings.total}</td>
                   <td className="num">{row.submittals.pending}</td>
-                  <td className="num" style={{ color: row.materials.overdue > 0 ? 'var(--c-behind)' : undefined }}>{row.materials.overdue}</td>
+                  <td className="num" style={{ color: (row.v2?.material_lines_overdue ?? row.materials.overdue) > 0 ? 'var(--c-behind)' : undefined }}>{row.v2?.material_lines_overdue ?? row.materials.overdue}</td>
                   <td className="num">{row.manpower_today}</td>
                   <td className="num">{row.issues.open} / {row.issues.high}</td>
                 </tr>

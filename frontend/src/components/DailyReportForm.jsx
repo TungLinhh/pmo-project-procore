@@ -140,7 +140,9 @@ function DailyReportBody({ onSaved, selectedProject }) {
         // Ghi nhận đã lưu kể cả khi effect đã dọn: nội dung này thật sự đã lên server.
         lastSaved.current = { reportId: currentReport.id, weather, note };
         if (pendingHeaderSave.current?.run === run) pendingHeaderSave.current = null;
-        if (!active) return true;
+        // Effect đã dọn (người dùng gõ tiếp): lượt này lưu bản cũ, còn bản mới
+        // đang chờ — trả 'superseded' để flush chạy nốt lượt mới thay vì submit.
+        if (!active) return 'superseded';
         setCurrentReport((prev) => ({ ...prev, ...updated }));
         setSaveState('saved');
         return true;
@@ -162,10 +164,16 @@ function DailyReportBody({ onSaved, selectedProject }) {
   }, [weather, note, currentReport, setCurrentReport, setSaveState, setStaleConflict]);
 
   const flushHeader = async () => {
-    const pending = pendingHeaderSave.current;
-    if (!pending) return true;
-    clearTimeout(pending.timer);
-    return pending.run();
+    // Lặp tới khi không còn lượt lưu nào treo (gõ tiếp trong lúc flush tạo
+    // lượt mới 'superseded' lượt cũ) — tối đa 3 vòng rồi trả kết quả cuối.
+    for (let i = 0; i < 3; i += 1) {
+      const pending = pendingHeaderSave.current;
+      if (!pending) return true;
+      clearTimeout(pending.timer);
+      const result = await pending.run();
+      if (result !== 'superseded') return result;
+    }
+    return false;
   };
 
   // Rời trang trong SPA = unmount: gửi nốt phần đầu còn nợ (fetch vẫn chạy tiếp).

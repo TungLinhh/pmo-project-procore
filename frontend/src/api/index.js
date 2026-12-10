@@ -317,6 +317,8 @@ export const projects = {
   // EVM (P0-5): PV/EV/AC tại as_of; đóng kỳ chụp snapshot cố định.
   evm: (id, asOf) => request(`/projects/${id}/evm${qs({ as_of: asOf })}`),
   closeEvm: (id, body) => request(`/projects/${id}/evm/close`, { method: 'POST', body }),
+  closeProject: (id, body) => request(`/projects/${id}/close`, { method: 'POST', body }),
+  revokeCloseProject: (id, body) => request(`/projects/${id}/revoke-close`, { method: 'POST', body }),
   update: (id, body) => request(`/projects/${id}`, { method: 'PATCH', body }),
 };
 

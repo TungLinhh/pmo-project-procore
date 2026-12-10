@@ -83,13 +83,16 @@ router.use(permissionMiddleware);
 // Step 1: Create contract
 router.post('/projects/:id/contracts', async (req, res) => {
   const db = getDb();
-  const { contract_no, contract_name, vendor_id, signed_date, total_value } = req.body || {};
+  const { contract_no, contract_name, vendor_id, signed_date, total_value, end_date } = req.body || {};
   const totalValue = moneyQ(total_value);
   if (!contract_no) return res.status(400).json({ error: 'contract_no required' });
   if (tooLong(contract_no, 100)) return res.status(400).json({ error: 'contract_no must be ≤100 characters', code: 'INVALID_LENGTH' });
   if (!Number.isFinite(totalValue) || totalValue <= 0) return res.status(400).json({ error: 'total_value must be > 0' });
   const signedDate = dayParam(signed_date);
   if (signedDate === null) return badDate(res, 'signed_date');
+  const endDate = dayParam(end_date);
+  if (endDate === null) return badDate(res, 'end_date');
+  if (signedDate && endDate && endDate < signedDate) return res.status(422).json({ error: 'end_date phải sau signed_date' });
   if (vendor_id != null) {
     const vendor = await db.prepare('SELECT id FROM vendors WHERE id = ? AND tenant_id = ?').getAsync(vendor_id, req.user.tenant_id);
     if (!vendor) return res.status(404).json({ error: 'Vendor not found' });
@@ -104,8 +107,8 @@ router.post('/projects/:id/contracts', async (req, res) => {
       // Chế độ luật suy từ ngày ký (9999cc): ký trước 01/7/2026 -> pre.
       const legalRegime = signedDate && signedDate < '2026-07-01' ? 'pre_2026_07' : 'post_2026_07';
       const ins = await client.query(
-        `INSERT INTO contracts (project_id, vendor_id, contract_no, contract_name, signed_date, total_value, legal_regime) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-        [req.params.id, vendor_id || null, contract_no, contract_name || null, signedDate ?? null, totalValue, legalRegime]
+        `INSERT INTO contracts (project_id, vendor_id, contract_no, contract_name, signed_date, total_value, legal_regime, end_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+        [req.params.id, vendor_id || null, contract_no, contract_name || null, signedDate ?? null, totalValue, legalRegime, endDate ?? null]
       );
       return ins.rows[0];
     });

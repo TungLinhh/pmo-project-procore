@@ -109,7 +109,7 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
       if (!scenario) throw Object.assign(new Error('Scenario not found'), { status: 404 });
       if (scenario.status === 'APPLIED') throw Object.assign(new Error('Scenario already applied'), { status: 409 });
       const previewAgeMs = Date.now() - new Date(scenario.created_at).getTime();
-      if (['CTL-01', 'CTL-02', 'CTL-03', 'CTL-05', 'CTL-06'].includes(scenario.type)
+      if (['CTL-01', 'CTL-02', 'CTL-03', 'CTL-04', 'CTL-05', 'CTL-06'].includes(scenario.type)
         && (!Number.isFinite(previewAgeMs) || previewAgeMs > 24 * 60 * 60 * 1000)) {
         throw Object.assign(new Error('Preview đã cũ hơn 24 giờ; hãy mô phỏng lại trước khi apply'), { status: 409 });
       }
@@ -201,8 +201,7 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
              SET plan_end_date = plan_end_date + $1::int,
                  plan_start_date = CASE WHEN plan_start_date > ${BUSINESS_TODAY_SQL} THEN plan_start_date + $1::int ELSE plan_start_date END,
                  plan_duration_days = GREATEST(1, COALESCE(plan_duration_days,
-                   CASE WHEN plan_start_date IS NOT NULL THEN (plan_end_date - plan_start_date + 1)::integer ELSE 1 END)
-                   + CASE WHEN plan_start_date > ${BUSINESS_TODAY_SQL} THEN 0 ELSE $1::int END)
+                   CASE WHEN plan_start_date IS NOT NULL THEN (plan_end_date - plan_start_date + 1)::integer ELSE 1 END))
              WHERE id = $2 AND project_id = $3`,
             [shiftDays, change.id, scenario.project_id],
           );
@@ -216,11 +215,34 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
         notes: `Official baseline from ${scenario.type}: ${scenario.name}`,
         sourceScenarioId: scenario.id,
       });
+      // CTL-04: tính lại số tạm ứng từ AR + công nợ HIỆN TẠI lúc áp — preview
+      // dùng snapshot lúc mô phỏng; tiền thu/chi sau đó không được giữ nguyên
+      // con số cũ (verify HIGH). Fingerprint tiền không tồn tại nên tính lại
+      // tại chỗ và ghi cả hai số vào applied info để truy vết.
+      let ctl04Fresh = null;
+      if (scenario.type === 'CTL-04') {
+        const cash = await client.query(
+          `SELECT COALESCE(SUM(paid_value), 0) AS cash_in, COALESCE(SUM(due_now_value), 0) AS due_now
+           FROM ar_contracts WHERE project_id = $1`, [scenario.project_id],
+        );
+        const outst = await client.query(
+          `SELECT COALESCE(SUM(pr.amount), 0) AS s FROM payment_requests pr
+           JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
+           WHERE c.project_id = $1 AND pr.status != 'PAID'`, [scenario.project_id],
+        );
+        const capacity = Math.max(0, Number(cash.rows[0]?.cash_in || 0) - Math.max(0, Number(cash.rows[0]?.due_now || 0)));
+        ctl04Fresh = {
+          advance_amount: Math.min(Math.max(0, Number(outst.rows[0]?.s || 0)), capacity),
+          advance_capacity: capacity,
+          cash_in_total: Number(cash.rows[0]?.cash_in || 0),
+        };
+      }
       const appliedInfo = scenario.type === 'CTL-04'
         ? {
-          advance_amount: Number(previewResult?.after?.proposed_advance || 0),
-          advance_capacity: Number(previewResult?.after?.advance_capacity || 0),
-          cash_in_total: Number(previewResult?.after?.cash_in_total || 0),
+          advance_amount: ctl04Fresh?.advance_amount ?? Number(previewResult?.after?.proposed_advance || 0),
+          advance_capacity: ctl04Fresh?.advance_capacity ?? Number(previewResult?.after?.advance_capacity || 0),
+          cash_in_total: ctl04Fresh?.cash_in_total ?? Number(previewResult?.after?.cash_in_total || 0),
+          preview_advance_amount: Number(previewResult?.after?.proposed_advance || 0),
           decided_at: new Date().toISOString(),
         }
         : { shift_days: shiftDays, changed_items: changes.length, skipped_items: skipped, applied_at: new Date().toISOString() };
@@ -347,6 +369,10 @@ router.post('/projects/:id/pillar-scenarios/simulate', ...CAN_SIMULATE, async (r
     const baseline = await collectSimBaseline(Number(req.params.id));
     const out = simulate(type, baseline, params || {});
     if (!out.ok) return res.status(400).json({ error: out.error });
+    // Thiếu dữ liệu nền: không lưu DRAFT rỗng không áp được — trả 422 rõ ràng.
+    if (out.status === 'INSUFFICIENT_DATA') {
+      return res.status(422).json({ error: out.notes_vi?.[0] || 'Chưa đủ dữ liệu để mô phỏng', status: out.status, reasons: out.data_quality });
+    }
     const { items: _items, all_items: _allItems, links: _links, ...baselineMeta } = baseline;
     const result = { ...out, baseline: baselineMeta, synthetic_baseline: baseline.synthetic, source_fingerprint:sourceFingerprint };
     if (baseline.synthetic) {

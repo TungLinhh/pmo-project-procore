@@ -9,7 +9,7 @@ import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
 import { retiredRoute, projectPath } from '../lib/retired.js';
-import { dateOnly, localDateStr } from '../lib/dates.js';
+import { dateOnly, localDateStr, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 import { intParam, intQuery, dateParam } from '../lib/params.js';
 import { canAccess } from '../lib/permissions.js';
 
@@ -171,10 +171,36 @@ router.delete('/:id/members/:userId', requireRole('admin', 'ceo', 'pm'), async (
 
 router.post('/:id/close', requireRole('ceo', 'admin'), async (req, res) => {
   const db = getDb();
-  const { reason } = req.body || {};
+  const { reason, force } = req.body || {};
   const proj = await db.prepare('SELECT * FROM projects WHERE id = ?').getAsync(req.params.id);
   if (!proj) return res.status(404).json({ error: 'Not found' });
   if (proj.status === 'CLOSED') return res.status(409).json({ error: 'Đã CLOSED. Dùng /revoke-close.' });
+  // Chốt mềm trước khi đóng: đếm việc treo (duyệt mở, thanh toán quá hạn,
+  // hồ sơ chờ) — còn treo thì 409 kèm số đếm, chỉ đóng khi force:true kèm lý
+  // do. Dữ liệu đóng băng nguyên trạng; đồng hồ nghĩa vụ vẫn chạy khi mở lại.
+  const obligations = {
+    open_approvals: Number((await db.prepare(
+      "SELECT count(*)::int AS n FROM approval_instances WHERE project_id = ? AND status = 'PENDING'",
+    ).getAsync(req.params.id))?.n || 0),
+    overdue_payments: Number((await db.prepare(
+      `SELECT count(*)::int AS n FROM payment_requests pr
+       JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
+       WHERE c.project_id = ? AND pr.due_date < ${BUSINESS_TODAY_SQL} AND pr.status NOT IN ('PAID', 'REJECTED')`,
+    ).getAsync(req.params.id))?.n || 0),
+    pending_submittals: Number((await db.prepare(
+      "SELECT count(*)::int AS n FROM submittals WHERE project_id = ? AND status IN ('SUBMITTED', 'REVIEWING')",
+    ).getAsync(req.params.id))?.n || 0),
+  };
+  const openTotal = obligations.open_approvals + obligations.overdue_payments + obligations.pending_submittals;
+  if (openTotal > 0 && force !== true) {
+    return res.status(409).json({
+      error: `Dự án còn ${openTotal} nghĩa vụ treo (duyệt mở ${obligations.open_approvals}, thanh toán quá hạn ${obligations.overdue_payments}, hồ sơ chờ ${obligations.pending_submittals}); gửi force:true kèm reason để vẫn đóng.`,
+      code: 'OPEN_OBLIGATIONS', open_obligations: obligations,
+    });
+  }
+  if (openTotal > 0 && force === true && !String(reason || '').trim()) {
+    return res.status(422).json({ error: 'Đóng dự án khi còn nghĩa vụ treo bắt buộc có reason', code: 'REASON_REQUIRED' });
+  }
   try {
     const updated = await withAudit(req, {
       action: 'CLOSE', resourceType: 'project', resourceId: Number(req.params.id),
@@ -185,7 +211,7 @@ router.post('/:id/close', requireRole('ceo', 'admin'), async (req, res) => {
         { field: 'status', from: proj.status, to: 'CLOSED' },
         { field: 'closed_at', from: null, to: new Date().toISOString() },
       ],
-      note: `Close project: ${reason || 'no reason'}`,
+      note: `Close project: ${reason || 'no reason'}${openTotal > 0 ? ` (force, còn treo: ${JSON.stringify(obligations)})` : ''}`,
     }, async (client) => {
       const r = await client.query(
         `UPDATE projects SET status = 'CLOSED', closed_at = now(), closed_by = $1, close_reason = $2 WHERE id = $3 RETURNING *`,

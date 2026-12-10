@@ -56,11 +56,15 @@ router.post('/ask', qaLimiter, async (req,res)=>{
  const projectId=Number(project_id);
  if(!Number.isSafeInteger(projectId)||projectId<=0)return res.status(400).json({error:'Select a project for verifiable metric answers'});
  if(!await checkProjectAccess(req.user,projectId))return res.status(404).json({error:'Not found'});
- // P0-8: công tắc tắt AI theo tenant (9999ci) — chặn trước khi tính bundle.
- if(!(await isTenantAiEnabled(req.user.tenant_id))){
-  await logAiDecision({tenantId:req.user.tenant_id,projectId,userId:req.user.id,question:question.trim(),intent:'ask',outcome:'BLOCKED'});
+ // P0-8: công tắc tắt AI theo tenant (9999ci). Documents mode cần embed/model
+ // nên chặn hẳn; metric mode suy giảm xuống deterministic (không gọi model)
+ // thay vì chặn cả câu trả lời không cần AI.
+ const aiEnabled = await isTenantAiEnabled(req.user.tenant_id);
+ if(!aiEnabled && req.body.mode==='documents'){
+  await logAiDecision({tenantId:req.user.tenant_id,projectId,userId:req.user.id,question:question.trim(),intent:'documents',outcome:'BLOCKED'});
   return res.status(403).json({error:'AI_DISABLED',message:'AI đã bị tắt cho đơn vị này bởi quản trị viên'});
  }
+ const forcedModelOff = !aiEnabled;
  const controller=new AbortController();
  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]);
  res.on('close',()=>{if(!res.writableEnded)controller.abort();});
@@ -84,7 +88,7 @@ router.post('/ask', qaLimiter, async (req,res)=>{
    const rows=await retrieve(req.user.tenant_id,{userId:req.user.id,role:req.user.role,bypass:isPrivileged(req.user),projectId,query:question.trim(),k:8,signal,requestId:req.requestId});
    answer=answerDocuments({rows,locale:locale==='en'?'en':'vi',asOf:bundle.as_of,formulaVersion:bundle.formula_version});
   } else {
-   answer=req.aiRateLimited&&req.body.model_off!==true?await composeMetricAnswer({bundle,intent:routeMetricIntent(question),question:question.trim(),locale:locale==='en'?'en':'vi',narratives:bundle.narrative_records,generate:async()=>{throw Object.assign(Error('AI request rate limited'),{status:429,code:'AI_REQUEST_RATE_LIMITED'});}}):await answerMetricQuestion({bundle,user:req.user,question:question.trim(),locale:locale==='en'?'en':'vi',signal,requestId:req.requestId,modelOff:req.body.model_off===true});
+   answer=!forcedModelOff&&req.aiRateLimited&&req.body.model_off!==true?await composeMetricAnswer({bundle,intent:routeMetricIntent(question),question:question.trim(),locale:locale==='en'?'en':'vi',narratives:bundle.narrative_records,generate:async()=>{throw Object.assign(Error('AI request rate limited'),{status:429,code:'AI_REQUEST_RATE_LIMITED'});}}):await answerMetricQuestion({bundle,user:req.user,question:question.trim(),locale:locale==='en'?'en':'vi',signal,requestId:req.requestId,modelOff:forcedModelOff===true||req.body.model_off===true});
   }
   if(isRateLimited(answer.fallback_reason)&&!signal.aborted)Object.assign(answer,await enqueueAnswer({user:req.user,projectId,modules:visibleModules,bundle,request:{question:question.trim(),locale:locale==='en'?'en':'vi',since:bundle.since,...(req.body.activity_id!=null?{activity_id:Number(req.body.activity_id)}:{}),...(req.body.department_id!=null?{department_id:Number(req.body.department_id)}:{})}}));
   const evidenceId=await retainAnswer({user:req.user,requestId:req.requestId,answer,bundle});

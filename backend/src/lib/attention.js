@@ -40,6 +40,12 @@ const GROUPS = {
     title: 'Thanh toán quá hạn', href: (pid) => `/hq/payment?project=${pid}`, highAfter: 14,
     itemHref: (pid) => `/hq/payment?project=${pid}`,
   },
+  deadline: {
+    // Đồng hồ nghĩa vụ dài hạn: hợp đồng sắp hết hạn (30 ngày) và tiền giữ
+    // lại đã đến hạn giải phóng mà chưa release — chạy cả khi dự án tạm dừng.
+    title: 'Hạn hợp đồng & giữ lại', href: (pid) => `/hq/payment?project=${pid}`, highAfter: 7,
+    itemHref: (pid) => `/hq/payment?project=${pid}`,
+  },
 };
 
 const normLabel = (row, ...fields) => String(fields.map((f) => row[f]).find((v) => v != null && v !== '') ?? row.id);
@@ -59,7 +65,7 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null, 
     minLateDays: Math.min(Math.max(Number.parseInt(paging?.minLateDays, 10) || 0, 0), 3650),
   };
 
-  const [progressRows, shopRows, msbRows, procurementRows, paymentRows] = await Promise.all([
+  const [progressRows, shopRows, msbRows, procurementRows, paymentRows, contractRows, retentionRows] = await Promise.all([
     readProgressActivities(pid, db),
     readShopSubmittals(pid, db),
     readMaterialSubmittals(pid, db),
@@ -72,6 +78,21 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null, 
         WHERE c.project_id = ? AND pr.due_date < ${BUSINESS_TODAY_SQL} AND pr.status <> 'PAID'
           AND pr.status <> 'REJECTED'
         ORDER BY pr.due_date, pr.id`
+    ).allAsync(pid),
+    db.prepare(
+      `SELECT id, contract_no AS code, end_date AS due_date FROM contracts
+        WHERE project_id = ? AND end_date IS NOT NULL AND status = 'ACTIVE'
+          AND end_date <= ${BUSINESS_TODAY_SQL} + INTERVAL '30 days'
+        ORDER BY end_date, id`,
+    ).allAsync(pid),
+    db.prepare(
+      `SELECT pr.id, pr.request_no AS code, pr.retention_amount AS amount, pr.retention_due_date AS due_date
+         FROM payment_requests pr
+         JOIN invoices i ON i.id = pr.invoice_id
+         JOIN contracts c ON c.id = i.contract_id
+        WHERE c.project_id = ? AND pr.retention_status = 'PENDING'
+          AND pr.retention_due_date IS NOT NULL AND pr.retention_due_date < ${BUSINESS_TODAY_SQL}
+        ORDER BY pr.retention_due_date, pr.id`,
     ).allAsync(pid),
   ]);
 
@@ -101,13 +122,17 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null, 
     })),
     shop: submittalRows
       .filter((r) => classifySubmittal(r, { reviewDays: 3 }).isOverdue)
-      .map((r) => ({ id: r.id, kind: r.kind, resource_id: r.resource_id, code: r.code, label: normLabel(r, 'title'), due_date: r.due_date ?? r.submitted_at ?? r.created_at, owner_user_id: r.current_holder_id ?? null })),
+      .map((r) => ({ id: r.id, kind: r.kind, resource_id: r.resource_id, code: r.code, label: normLabel(r, 'title'), due_date: r.due_date ?? r.submitted_at ?? r.created_at, owner_user_id: r.current_holder_id ?? null, owner_role: r.current_holder_role ?? null })),
     material: [...overdueOrders.values()],
     // Auth M1: không có quyền đọc payment thì không lộ số tiền qua màn hình
     // tổng hợp gate schedule.read — vẫn báo có phiếu quá hạn để xử lý.
     payment: paymentRows.map((r) => ({
       id: r.id, code: canReadPayment ? r.code : null, amount: canReadPayment ? Number(r.amount) : null, due_date: r.due_date,
     })),
+    deadline: [
+      ...contractRows.map((r) => ({ id: `contract-${r.id}`, code: r.code, label: r.code, due_date: r.due_date })),
+      ...retentionRows.map((r) => ({ id: `retention-${r.id}`, code: canReadPayment ? r.code : null, label: canReadPayment ? r.code : null, due_date: r.due_date, amount: canReadPayment ? Number(r.amount) : null })),
+    ],
   };
 
   const filterRows = (rows, config) => rows.filter((row) => {
@@ -149,7 +174,9 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null, 
       const pr = rank(l, config.highAfter);
       if (sev[pr] !== undefined) sev[pr] += 1;
       if (l >= 7) late7 += 1;
-      if (row.owner_user_id == null) unassigned += 1;
+      // Unassigned chỉ có nghĩa ở nhóm shop (có holder/role); nhóm khác không
+      // có mô hình người phụ trách nên không đếm (trước đây đếm mọi dòng).
+      if (key === 'shop' && row.owner_user_id == null && !row.owner_role) unassigned += 1;
     }
     breakdown[key] = { severity: sev, late7, unassigned, exact: true, total: filtered.length };
     groups.push({
@@ -160,12 +187,14 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null, 
           id: row.id, code: String(row.code || row.id), label: String(row.label || row.code || row.id),
           due_date: dateOnly(row.due_date), href: config.itemHref(pid, row),
           days_late: late, priority: rank(late, config.highAfter), owner_user_id: row.owner_user_id ?? null,
+          ...(row.owner_role ? { owner_role: row.owner_role } : {}),
         };
         return key === 'payment' ? {
-          ...base, amount: Number(row.amount), due: base.due_date,
+          ...base, amount: row.amount != null ? Number(row.amount) : null, due: base.due_date,
           // Số tiền để UI tự định dạng theo ngôn ngữ; không nhét ngày ISO thô
           // và chữ Việt vào label (trước đây EN vẫn đọc "hạn 2026-12-05").
-          label: `${Number(row.amount).toLocaleString('vi-VN')} VND`,
+          // Không có quyền payment: amount null -> label không bịa số 0 VND.
+          label: row.amount != null ? `${Number(row.amount).toLocaleString('vi-VN')} VND` : (row.code || 'Phiếu quá hạn'),
         } : base;
       }),
       ...(selected ? { page: pageOf[key] } : {}),

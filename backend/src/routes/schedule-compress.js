@@ -563,7 +563,7 @@ router.patch('/schedule-scenarios/:id', ...CAN_APPROVE, async (req, res) => {
         `UPDATE schedule_scenarios SET name = $1, target_end_date = $2, policy = $3,
           result = COALESCE($4, result), status = $5, applied_at = CASE WHEN $7 THEN NULL ELSE applied_at END WHERE id = $6 RETURNING *`,
         [name?.trim() || sc.name, nextTarget, JSON.stringify(nextPolicy),
-         out ? JSON.stringify({ ...out, cal: undefined }) : null,
+         out ? JSON.stringify(out) : null,
          wantsRetarget ? 'DRAFT' : sc.status, sc.id, wantsRetarget]
       );
       return r.rows[0];

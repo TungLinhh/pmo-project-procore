@@ -224,7 +224,10 @@ export function simCTL02(base, { cut_days, cost_per_head_day, priority_item_ids 
   const extraPct = Math.round((factor - 1) * 1000) / 10;
   const extraHeads = Math.round(base.manpower_rate * (factor - 1) * 10) / 10;
   const extraHeadDays = Math.round(extraHeads * (remaining - d));
-  const after = shift(base.completion, -d);
+  // Completion sau nén lấy từ lịch đã vật lý hoá (cùng cách CTL-05) thay vì
+  // trừ số học — tránh preview lệch với calendar_updates sẽ ghi khi apply.
+  const calEnds = cpm ? Object.values(cpm.calendar_updates || {}).map((u) => u.new_end).filter(Boolean) : [];
+  const after = calEnds.length ? calEnds.sort().at(-1) : shift(base.completion, -d);
   const costEach = Number(cost_per_head_day) || 0;
   const unreadyDrawings = Number(base.unready_drawings) || 0;
   const pendingMaterials = Number(base.pending_materials) || 0;
@@ -393,7 +396,7 @@ export function simCTL05(base, { delta_pct }) {
       const anchor = businessToday();
       const calendarUpdates = mapToCalendar(dateRows, compression.durations, afterCpm.es, anchor, businessToday(), base.gaps || []);
       const completion = Math.max(...Object.values(calendarUpdates).map((update) => update.new_end).filter(Boolean));
-      const extraPct = Math.round(((1 / (1 + p / 100)) - 1) * 1000) / 10;
+      const extraPct = Math.round((1 - 1 / (1 + p / 100)) * 1000) / 10;
       return {
         ok: true,
         before: { completion: base.completion, manpower_rate: base.manpower_rate, remaining_days: remaining },

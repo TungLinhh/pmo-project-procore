@@ -21,6 +21,8 @@ export const knownMetric = (m) => byMetric.has(m);
 // green | yellow | red. high_bad: v<yellow→green, v<red→yellow, else red.
 // low_bad: v<red→red, v<yellow→yellow, else green.
 export function evaluateLevel(def, value) {
+  // Không có dữ liệu nguồn -> unknown, không chấm đỏ giả cho dự án trống.
+  if (value == null || !Number.isFinite(Number(value))) return 'unknown';
   const v = Number(value) || 0;
   if (def.direction === 'high_bad') {
     if (v < def.yellow_at) return 'green';
@@ -75,7 +77,7 @@ export async function collectHealthMetrics(projectId, v2 = null) {
   const payOverdue = await db.prepare(
     `SELECT COUNT(*) AS c FROM payment_requests pr
      JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
-     WHERE c.project_id = ? AND pr.status != 'PAID'
+     WHERE c.project_id = ? AND pr.status NOT IN ('PAID', 'REJECTED')
        AND pr.due_date IS NOT NULL AND pr.due_date < ${BUSINESS_TODAY_SQL}`
   ).getAsync(projectId).then((r) => Number(r?.c || 0));
   return {
@@ -87,7 +89,11 @@ export async function collectHealthMetrics(projectId, v2 = null) {
   };
 }
 
-const worst = (levels) => (levels.includes('red') ? 'red' : levels.includes('yellow') ? 'yellow' : 'green');
+const worst = (levels) => {
+  const known = levels.filter((l) => l !== 'unknown');
+  if (!known.length) return 'unknown';
+  return known.includes('red') ? 'red' : known.includes('yellow') ? 'yellow' : 'green';
+};
 
 export async function getProjectHealth(tenantId, projectId, v2 = null) {
   const [metricsV2, overrides] = await Promise.all([

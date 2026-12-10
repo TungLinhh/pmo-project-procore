@@ -116,8 +116,8 @@ function fallbackBody({ projectCode, targetEnd, out, autoExcluded = [] }) {
     ? `Đã tự loại ${autoExcluded.length} dòng tổng hợp khỏi tính toán (không phải việc thật): ${autoExcluded.map((c) => c.name || `#${c.id}`).join(', ')}.`
     : '';
   const head = out.feasible
-    ? `Đề xuất điều chỉnh tiến độ để kịp deadline mới ${targetEnd} (dự án ${projectCode}): rút ${out.days_saved} ngày (${out.before_days}d → ${out.after_days}d, dự kiến xong ${out.calendar_end}).`
-    : `Deadline mới ${targetEnd} (dự án ${projectCode}) KHÔNG khả thi: việc thật cần ${out.before_days}d nhưng chỉ còn ${out.targetDays}d (dự kiến xong ${out.calendar_end}). Nguyên nhân là các nút thắt bị khóa bên dưới — không phải do thiếu thời gian chung.`;
+    ? `Đề xuất điều chỉnh tiến độ để kịp deadline mới ${targetEnd} (dự án ${projectCode}): rút ${out.days_saved} ngày (${out.before_days}d → ${out.after_days}d, dự kiến xong ${out.calendar_end || 'chưa xác định'}).`
+    : `Deadline mới ${targetEnd} (dự án ${projectCode}) KHÔNG khả thi: việc thật cần ${out.before_days}d nhưng chỉ còn ${out.targetDays}d (dự kiến xong ${out.calendar_end || 'chưa xác định'}). Nguyên nhân là các nút thắt bị khóa bên dưới — không phải do thiếu thời gian chung.`;
   const lines = (out.per_item || []).slice(0, 15).map((p) => `- #${p.id} ${p.name || ''}: ${p.old_dur}d → ${p.new_dur}d (${p.new_start}→${p.new_end})${p.at_floor ? ' [sàn]' : ''}${p.was_critical ? ' [KEY]' : ''}`);
   const bn = (out.bottleneck || []).slice(0, 5).map((b) => `${b.locked ? '🔒 ' : ''}${b.name || '#' + b.id}`).join(', ');
   return [head, exclNote,
@@ -139,7 +139,7 @@ async function llmExplain(tenantId, { projectCode, targetEnd, out, autoExcluded 
 - Nếu khả thi=false: nêu NGUYÊN NHÂN CỤ THỂ (dòng nào bị khóa 🔒, bao nhiêu ngày, vì sao không rút được) và CÁCH KHẮC PHỤC (loại dòng tổng / nới deadline / tăng ca...). CẤM viết câu mâu thuẫn kiểu "xong sớm nhưng không khả thi" mà không giải thích.
 - Nếu có dòng tổng hợp bị tự loại: nói rõ đã loại dòng nào và vì sao (không phải việc thật).
 Kết thúc bằng câu đề nghị CEO/Admin kiểm tra và Apply/Rollback.`,
-    user: `Dự án ${projectCode} đổi deadline về ${targetEnd}. CPM: trước ${out.before_days}d, sau ${out.after_days}d (tiết kiệm ${out.days_saved}d), xong dự kiến ${out.calendar_end}, khả thi=${out.feasible}.\nItems:\n${perItem || '(không đổi)'}\nNút thắt: ${bn || '—'}\nDòng tổng hợp đã tự loại khỏi tính toán:\n${excl || '(không có)'}\nViết đề xuất điều chỉnh timeline cho người duyệt.`,
+    user: `Dự án ${projectCode} đổi deadline về ${targetEnd}. CPM: trước ${out.before_days}d, sau ${out.after_days}d (tiết kiệm ${out.days_saved}d), xong dự kiến ${out.calendar_end || 'chưa xác định'}, khả thi=${out.feasible}.\nItems:\n${perItem || '(không đổi)'}\nNút thắt: ${bn || '—'}\nDòng tổng hợp đã tự loại khỏi tính toán:\n${excl || '(không có)'}\nViết đề xuất điều chỉnh timeline cho người duyệt.`,
     maxTokens: 3200,
   });
   return { text: r.text, provider: r.provider, model: r.model };
@@ -163,7 +163,7 @@ export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy 
     }
     cleanPolicy.exclude_ids = [...new Set(policy.exclude_ids)];
   }
-  let out = rows.length && targetEnd ? await runReplanCompression(db, tenantId, rows, links, targetEnd, cleanPolicy) : { feasible: true, dates_only: true, per_item: [], durations: {}, days_saved: 0, before_days: 0, after_days: 0 };
+  let out = rows.length && targetEnd ? await runReplanCompression(db, tenantId, rows, links, targetEnd, cleanPolicy) : { feasible: false, dates_only: true, per_item: [], durations: {}, days_saved: 0, before_days: 0, after_days: 0, infeasible_reason: rows.length ? 'thiếu target_end' : 'dự án không có hạng mục lịch nào để tính' };
   out.source_fingerprint = sourceFingerprint;
   out.project_date_changes = projectDateChanges;
   // Auto-exclude summary rows (BTE case): header/summary lines ("TỔNG...") carry

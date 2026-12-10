@@ -58,6 +58,24 @@ async function visibleProjects(db, user) {
   return visible;
 }
 
+// Số dự án đã đóng user được thấy — dashboard phải minh bạch là đang thiếu
+// các dự án dừng (nghĩa vụ của chúng vẫn chạy, xem attention theo project).
+async function visibleClosedCount(db, user) {
+  if (user.role === 'admin' || user.is_ceo) {
+    const row = await db.prepare(
+      "SELECT count(*)::int AS n FROM projects WHERE tenant_id = ? AND status = 'CLOSED'",
+    ).getAsync(user.tenant_id);
+    return Number(row?.n || 0);
+  }
+  const row = await db.prepare(
+    `SELECT count(*)::int AS n FROM projects p
+     WHERE p.tenant_id = ? AND p.status = 'CLOSED'
+       AND (p.pm_user_id = ? OR EXISTS (
+         SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = ?))`,
+  ).getAsync(user.tenant_id, user.id, user.id);
+  return Number(row?.n || 0);
+}
+
 function healthRollup(rows) {
   const counts = { green: 0, yellow: 0, red: 0, unknown: 0 };
   for (const row of rows) {
@@ -74,6 +92,7 @@ function healthRollup(rows) {
 router.get('/', async (req, res) => {
   const db = getDb();
   const visible = await visibleProjects(db, req.user);
+  const projectsClosed = await visibleClosedCount(db, req.user);
   const ids = visible.map((project) => project.id);
   const scope = 'project_id = ANY($1)';
   const [kpiActive, materialsPending, submittalsOverdue, sdPending, manpowerToday, issuesOpen, highIssues, healthRows] = await Promise.all([
@@ -98,6 +117,7 @@ router.get('/', async (req, res) => {
   res.json({
     tenant_id: req.user.tenant_id,
     projects_active: visible.length,
+    projects_closed: projectsClosed,
     project_codes: visible.map((project) => project.code),
     kpi_active: kpiActive.c,
     materials_pending: materialsPending.c,
@@ -153,7 +173,7 @@ router.get('/portfolio-kpi', requireAnyFeature('portfolio-read', 'portfolio'), a
     ).allAsync(ids) : [],
     ids.length ? db.prepare(
       `SELECT project_id, COUNT(*) AS total,
-              COUNT(*) FILTER (WHERE status = 'SUBMITTED') AS pending,
+              COUNT(*) FILTER (WHERE status IN ('SUBMITTED', 'REVIEWING')) AS pending,
               COUNT(*) FILTER (WHERE status NOT IN ('CLOSED', 'CANCELLED')) AS active,
               COUNT(*) FILTER (WHERE status IN ('SUBMITTED', 'REVIEWING')
                 AND submitted_at < now() - interval '14 days') AS overdue

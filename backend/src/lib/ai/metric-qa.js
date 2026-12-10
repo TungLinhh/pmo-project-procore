@@ -23,7 +23,7 @@ export function selectMetrics(bundle,intent,question){
  else if(/critical path|duong gang/.test(q))keys=['critical_path_items','delay_days'];
  else if(/per week|moi tuan/.test(q))keys=['progress_rate_per_week'];
  else if(/per working day|per day|moi ngay/.test(q))keys=['progress_rate_per_working_day'];
- else if(intent==='causes')keys=['delay_days','issues_open','issue_age_max_days'];
+ else if(intent==='causes')keys=['delay_days','issues_open','issue_age_max_days','shop_approval_backlog','materials_overdue','payment_overdue_count','critical_path_items'];
  else if(intent==='changes')keys=['changes_since_count'];
  else if(intent==='delayed')keys=['delay_days','critical_path_items','issues_open'];
  else if(/shop|ban ve/.test(q))keys=['shop_approval_backlog'];
@@ -87,7 +87,7 @@ export async function composeMetricAnswer({bundle,intent,question,locale='vi',na
  const selected=selectMetrics(bundle,intent,question);
  if(intent==='unsupported')return {answer:locale==='vi'?'Không đủ dữ liệu cho chỉ tiêu hoặc thời kỳ được hỏi; chưa có dữ liệu đã xác minh để đưa ra con số.':'Insufficient verified data for the requested measure or period.',structured_answer:{summary:locale==='vi'?'Không đủ dữ liệu.':'Insufficient data.',claims:[],narratives:[]},metrics:[],citations:[],intent,locale,answer_source:'deterministic',provider:null,model:null,provider_status:'NOT_REQUIRED',fallback:false,fallback_reason:null,attempts:0,formula_version:bundle.formula_version,as_of:bundle.as_of};
  const workflow=workflowIntent(question)===intent;
- const relevantNarratives=workflow?recordsForWorkflow(bundle.workflow_records || [],intent):intent==='changes'?narratives.filter(n=>['audit_event','project_event'].includes(n.resource_type)):['causes','weekly_digest'].includes(intent)?narratives:[];
+ const relevantNarratives=workflow?recordsForWorkflow(bundle.workflow_records || [],intent):intent==='changes'?narratives.filter(n=>['audit_event','project_event'].includes(n.resource_type)):intent==='causes'?[...narratives,...(bundle.workflow_records || [])]:intent==='weekly_digest'?narratives:[];
  // Rank the complete scoped candidate list before applying the prompt bound.
  // Taking the first rows in SQL order silently hid later matching reports/issues.
  const terms=[...new Set(normalized(question).match(/[a-z]{3,}/g)||[])];

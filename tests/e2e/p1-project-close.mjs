@@ -41,8 +41,27 @@ try {
   const revoked = await post(ceoT, `/api/projects/${proj.j.id}/revoke-close`, {});
   ok(revoked.s === 200 && revoked.j.status !== 'CLOSED', `revoke-close works (got ${revoked.s}/${revoked.j.status})`);
 
+  // ── Chốt nghĩa vụ treo khi đóng (pause-resume): còn PR quá hạn -> 409,
+  // force không lý do -> 422, force có lý do -> đóng, mở lại nguyên trạng.
+  const contract = await post(adminT, `/api/projects/${proj.j.id}/contracts`, { contract_no: `HD-P1C-${Date.now()}`, signed_date: '2026-06-01', total_value: 100000000 });
+  const invoice = await post(adminT, `/api/contracts/${contract.j.id}/invoices`, { invoice_no: `INV-P1C-${Date.now()}`, invoice_date: '2026-06-02', amount: 10000000 });
+  const pr = await post(adminT, `/api/invoices/${invoice.j.id}/payment-requests`, { request_no: `PR-P1C-${Date.now()}`, request_date: '2026-06-03', amount: 1000000, due_date: '2026-06-10' });
+  ok(pr.s === 200, `tạo PR quá hạn cho ca đóng dự án (status=${pr.s})`);
+  const blocked = await post(ceoT, `/api/projects/${proj.j.id}/close`, { reason: 'đóng thử' });
+  ok(blocked.s === 409 && blocked.j.code === 'OPEN_OBLIGATIONS',
+    `đóng khi còn PR quá hạn -> 409 OPEN_OBLIGATIONS (got ${blocked.s}/${blocked.j.code})`);
+  const forceNoReason = await post(ceoT, `/api/projects/${proj.j.id}/close`, { force: true });
+  ok(forceNoReason.s === 422, `force không lý do -> 422 (got ${forceNoReason.s})`);
+  const forced = await post(ceoT, `/api/projects/${proj.j.id}/close`, { force: true, reason: 'tạm dừng thi công chờ mặt bằng' });
+  ok(forced.s === 200 && forced.j.status === 'CLOSED', `force có lý do -> đóng (got ${forced.s}/${forced.j.status})`);
+  const reopened2 = await post(ceoT, `/api/projects/${proj.j.id}/revoke-close`, {});
+  ok(reopened2.s === 200 && reopened2.j.status === 'ACTIVE', `mở lại sau force-close (got ${reopened2.s}/${reopened2.j.status})`);
+
   const { getDb } = await import('../../backend/src/db/index.js');
   const db = getDb();
+  await db.prepare('DELETE FROM payment_requests WHERE invoice_id IN (SELECT i.id FROM invoices i JOIN contracts c ON c.id = i.contract_id WHERE c.project_id = ?)').runAsync(proj.j.id);
+  await db.prepare('DELETE FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id = ?)').runAsync(proj.j.id);
+  await db.prepare('DELETE FROM contracts WHERE project_id = ?').runAsync(proj.j.id);
   await db.prepare('DELETE FROM projects WHERE id = ?').runAsync(proj.j.id);
 } finally {
   srv.kill('SIGTERM');

@@ -133,6 +133,17 @@ export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toIS
     // Nguồn đã chọn cho từng miền + việc v2 cần xử lý, cùng hợp đồng với
     // health/pillar-gates: công bố nguồn, không cộng gộp hai nguồn.
     bundle.sources=v2.sources;
+    // Earned % cho dự án v2: nhánh trọng số ký duyệt trống -> lấy tiến độ v2
+    // (source-of-truth) thay vì null, để landing và portfolio/health khớp nhau.
+    if (useSchedule && v2.progress?.progress_pct != null) {
+      const m = bundle.project.metrics.find((x) => x.key === 'earned_progress_pct');
+      if (m && m.value == null) {
+        m.value = v2.progress.progress_pct;
+        m.status = 'available';
+        delete m.unavailable_reason;
+        m.confidence = { level: 'Medium', reasons: ['v2 progress (source-of-truth)'] };
+      }
+    }
     bundle.data_quality.v2_issues=v2.data_quality;
     bundle.workflow_records=workflowEvidence({projectId,schedule,issues,shops,materials,submittals,requests,asOf:date});
     bundle.narrative_records=[...issues.filter(i=>!['RESOLVED','CLOSED'].includes(i.status)).slice().reverse().map(r=>({source_id:`issue:${r.id}`,resource_type:'issue',resource_id:r.id,project_id:projectId,activity_id:r.source_resource==='schedule_item'?Number(r.source_id):null,text:`${r.title}: ${r.body || ''}`})),

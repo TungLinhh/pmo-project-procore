@@ -126,14 +126,15 @@ export async function commit(parsed, projectId, zoneCode) {
       for (const [bIdx, b] of row.batches.entries()) {
         try {
           const contractNo = row.contract_no || `AP-${row.ref_code}`;
-          let contract = await db.prepare('SELECT id, total_value FROM contracts WHERE project_id = ? AND contract_no = ?').getAsync(projectId, contractNo);
+          let contract = await db.prepare('SELECT id, total_value, legal_regime FROM contracts WHERE project_id = ? AND contract_no = ?').getAsync(projectId, contractNo);
           if (!contract) {
+            const regime = row.contract_date && String(row.contract_date).slice(0, 10) < '2026-07-01' ? 'pre_2026_07' : 'post_2026_07';
             const ins = await db.prepare(
               `INSERT INTO contracts (project_id, contract_no, contract_name, signed_date, total_value, legal_regime) VALUES (?, ?, ?, ?, ?, ?)`
             ).runAsync(projectId, contractNo, row.description, row.contract_date, b.payment?.value ?? null,
               // Chế độ luật suy từ ngày ký hợp đồng trong sổ (9999cc).
-              row.contract_date && String(row.contract_date).slice(0, 10) < '2026-07-01' ? 'pre_2026_07' : 'post_2026_07');
-            contract = { id: Number(ins.lastInsertRowid) };
+              regime);
+            contract = { id: Number(ins.lastInsertRowid), total_value: b.payment?.value ?? null, legal_regime: regime };
           }
           if (!contract) throw new Error(`Cannot resolve contract ${contractNo}`);
           const invoiceNo = b.request_no || `AP-REQ-${row.ref_code}-L${b.batch || bIdx + 1}`;

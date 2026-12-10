@@ -340,7 +340,7 @@ router.get('/attention', async (req, res) => {
   const { canAccess } = await import('../lib/permissions.js');
   const canReadPayment = await canAccess(req.user.is_ceo ? 'CEO' : req.user.role, 'payment', 'read', pid, req.user.id);
   const group = req.query.group ? String(req.query.group) : '';
-  if (group && !['schedule', 'shop', 'material', 'payment'].includes(group)) {
+  if (group && !['schedule', 'shop', 'material', 'payment', 'deadline'].includes(group)) {
     return res.status(400).json({ error: 'Unknown attention group' });
   }
   if (!group) {

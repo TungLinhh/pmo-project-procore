@@ -163,7 +163,7 @@ export async function collectGateMetrics(projectId, v2 = null) {
     shop_total: shopTotal,
     shop_approved: shopApproved,
     shop_pending: shopPending,
-    shop_approved_pct: pct(shopApproved, shopTotal),
+    shop_approved_pct: shopTotal > 0 ? pct(shopApproved, shopTotal) : null,
     msb_total: msbTotal, msb_approved: msbApproved, msb_approved_pct: pct(msbApproved, msbTotal),
     material_total: matTotal,
     material_arrived: matArrived,
@@ -204,7 +204,7 @@ export function evaluateGate(def, metrics, override) {
   const value = metricValue(metrics, def.metric);
   const hasSource = hasSourceData(def.metric, metrics);
   if (!hasSource) {
-    return { ...def, enabled, threshold_pct: threshold, metric_value: value, state: 'WAITING', reason_vi: 'Chưa có dữ liệu nguồn — cần nhập liệu trước.', scope };
+    return { ...def, enabled, threshold_pct: threshold, metric_value: value, state: 'WAITING', reason_vi: 'Chưa có dữ liệu nguồn — cần nhập liệu trước.', reason_code: 'NO_SOURCE', scope };
   }
   if (value >= threshold) {
     return { ...def, enabled, threshold_pct: threshold, metric_value: value, state: 'OPEN', reason_vi: `Đạt ${value}% ≥ ngưỡng ${threshold}%.`, scope };
@@ -303,12 +303,11 @@ export async function collectWorkItemGateMetrics(projectId, workItemId = null, r
       dataQuality.push({ code: 'HIDDEN_LEGACY_ROWS', domain, count: resolution.hidden_legacy });
     }
   }
-  if (resolved.procurement?.source === 'v2' && procurementRows.length > 0) {
-    dataQuality.push({ code: 'WORK_ITEM_UNATTRIBUTABLE', domain: 'procurement', count: procurementRows.length });
-  }
-  if (resolved.progress?.source === 'v2' && progressRows.length > 0) {
-    dataQuality.push({ code: 'WORK_ITEM_UNATTRIBUTABLE', domain: 'progress', count: progressRows.length });
-  }
+  // Mọi miền: dòng không gắn được work_item (kể cả legacy có WI null) đều khai.
+  const nullProc = procurementRows.filter((r) => r.work_item_id == null).length;
+  if (nullProc > 0) dataQuality.push({ code: 'WORK_ITEM_UNATTRIBUTABLE', domain: 'procurement', count: nullProc });
+  const nullProg = progressRows.filter((r) => r.work_item_id == null).length;
+  if (nullProg > 0) dataQuality.push({ code: 'WORK_ITEM_UNATTRIBUTABLE', domain: 'progress', count: nullProg });
   // Dòng submittal không gắn work_item cũng bị byWorkItem bỏ qua — khai báo
   // như các miền khác thay vì nuốt im lặng (verify defect #1).
   const nullShop = shopRows.filter((r) => r.work_item_id == null).length;
@@ -365,7 +364,7 @@ export async function getPillarGates(tenantId, projectId, workItemId = null) {
       const domain = domainByGate[def.id];
       if (gate.state === 'WAITING' && domain
         && row.data_quality?.some((d) => d.code === 'WORK_ITEM_UNATTRIBUTABLE' && d.domain === domain)
-        && String(gate.reason_vi || '').startsWith('Chưa có dữ liệu nguồn')) {
+        && gate.reason_code === 'NO_SOURCE') {
         return { ...gate, reason_vi: 'Chưa quy được cho hạng mục này (thiếu liên kết work_item) — xem data_quality.', unattributable: true };
       }
       return gate;

@@ -40,7 +40,9 @@ export async function runOverdueDigest(options = {}) {
 async function digest(tenantId, { date = localDateStr(), force = false } = {}) {
   const db = getDb();
   const [projects, users, memberships] = await Promise.all([
-    db.prepare(`SELECT id, code, name_vi, pm_user_id FROM projects WHERE tenant_id = ? AND status = 'ACTIVE' ORDER BY id`).allAsync(tenantId),
+    // Dự án đã đóng vẫn vào digest (gắn nhãn "đã dừng") — nghĩa vụ quá hạn
+    // của dự án dừng vẫn cần người thấy, trước đây bị lọc im lặng theo ACTIVE.
+    db.prepare(`SELECT id, code, name_vi, pm_user_id, status FROM projects WHERE tenant_id = ? ORDER BY id`).allAsync(tenantId),
     db.prepare(`SELECT id, role, is_ceo, name FROM users WHERE tenant_id = ? AND (role = 'admin' OR is_ceo OR role = 'pm') ORDER BY id`).allAsync(tenantId),
     db.prepare(`SELECT m.project_id, m.user_id FROM project_members m JOIN projects p ON p.id = m.project_id WHERE p.tenant_id = ?`).allAsync(tenantId),
   ]);
@@ -97,7 +99,7 @@ async function digest(tenantId, { date = localDateStr(), force = false } = {}) {
       return attention.groups.filter((group) => group.count > 0).map((group) => {
         const first = group.items[0];
         const more = group.count > 1 ? ` (+${group.count - 1})` : '';
-        return `${project.code} · ${group.title}: ${first?.label || ''}${more} → ${publicUrl(first?.href || group.href)}`;
+        return `${project.code}${project.status === 'CLOSED' ? ' (đã dừng)' : ''} · ${group.title}: ${first?.label || ''}${more} → ${publicUrl(first?.href || group.href)}`;
       });
     });
     const body = `${lines.join('\n')}\n\nMở danh sách đầy đủ: ${publicUrl(`/hq/attention?project=${sections[0].id}`)}`;

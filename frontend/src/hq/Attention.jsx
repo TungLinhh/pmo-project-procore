@@ -137,7 +137,7 @@ export default function Attention() {
               <td className="attention-title" title={item.label}><EntitySafeText>{item.amount != null ? formatApiCurrency(item.amount) : item.label}</EntitySafeText></td>
               <td>{formatApiDay(item.due_date)}</td>
               <td className="num">{formatApiDuration(item.days_late, 'days')}</td>
-              <td>{t('att.owner_unset')}</td>
+              <td>{item.owner_role ? t(`settings.role.${String(item.owner_role).toLowerCase()}`) : t('att.owner_unset')}</td>
               <td><StatusBadge label={t(PRIORITY_KEY[item.priority] || PRIORITY_KEY.LOW)} status={item.priority === 'HIGH' ? 'CRITICAL' : item.priority === 'MED' ? 'WARNING' : 'ON_TRACK'} /></td>
               <td><Link className="btn btn-secondary btn-sm" to={item.href}>{t('att.open_item')} →</Link></td>
             </tr>)}</tbody>

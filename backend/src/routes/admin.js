@@ -233,17 +233,10 @@ router.patch('/users/:id', async (req, res) => {
   if (target.is_ceo && has('role')) {
     return res.status(422).json({ error: 'Tài khoản CEO: không đổi role qua đường này; quyền CEO nằm ở cờ is_ceo riêng' });
   }
-  // Không hạ quyền/hết hạn admin cuối cùng còn dùng được của tenant.
+  // Không hạ quyền/hết hạn admin cuối cùng — đếm lại TRONG transaction dưới
+  // khoá FOR UPDATE (verify race): hai admin hạ nhau song song cùng qua nếu
+  // đếm ngoài tx. "Dùng được" theo định nghĩa DSR: có mật khẩu hoặc SSO.
   const losesAdmin = target.role === 'admin' && (has('role') || (has('expires_at') && expiresAt != null && expiresAt.getTime() <= Date.now()));
-  if (losesAdmin) {
-    const others = await db.prepare(
-      `SELECT count(*)::int AS n FROM users
-       WHERE tenant_id = ? AND role = 'admin' AND id <> ? AND (expires_at IS NULL OR expires_at > now())`,
-    ).getAsync(req.user.tenant_id, id);
-    if (!Number(others?.n || 0)) {
-      return res.status(422).json({ error: 'Không thể hạ quyền hoặc hết hạn admin cuối cùng của tenant' });
-    }
-  }
   const touched = has('department_id') || has('name') || has('role') || has('is_external') || has('expires_at');
   if (!touched) {
     // Không có gì để ghi: trả đúng hình dạng an toàn của PATCH, không audit rỗng.
@@ -279,6 +272,18 @@ router.patch('/users/:id', async (req, res) => {
       fieldChanges,
       note: `Cập nhật tài khoản ${target.email} (${Object.keys(after).join(', ')})`,
     }, async (client) => {
+      if (losesAdmin) {
+        const admins = await client.query(
+          `SELECT id, (password_hash IS NOT NULL OR sso_subject IS NOT NULL) AS usable, expires_at
+             FROM users WHERE tenant_id = $1 AND role = 'admin' FOR UPDATE`,
+          [req.user.tenant_id],
+        );
+        const usableOthers = admins.rows.filter((r) => r.usable && Number(r.id) !== Number(id)
+          && (r.expires_at == null || new Date(r.expires_at).getTime() > Date.now()));
+        if (!usableOthers.length) {
+          throw Object.assign(new Error('Không thể hạ quyền hoặc hết hạn admin cuối cùng của tenant'), { status: 422 });
+        }
+      }
       const r = await client.query(
         `UPDATE users SET ${sets.join(', ')} WHERE id = $${params.length - 1} AND tenant_id = $${params.length}
          RETURNING id, email, name, role, is_ceo, tenant_id, department_id, is_external, expires_at`,
