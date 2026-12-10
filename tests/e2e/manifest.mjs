@@ -368,6 +368,7 @@ export const all = [
   "realtime.mjs",
   "reconcile-values.mjs",
   "refresh-logout-race.mjs",
+  "rfi-drawings.mjs",
   "refresh-reuse.mjs",
   "regression-wave5.mjs",
   "release-evidence-policy.mjs",

@@ -133,6 +133,16 @@ const ROUTE_MODULE_MAP = [
   { method: 'POST', pattern: /^\/api\/submittals\/\d+\/revisions$/, module: 'shop', action: 'write' },
   { method: 'POST', pattern: /^\/api\/submittals\/\d+\/(transition|transmittals)$/, module: 'shop', action: 'write' },
   { method: 'POST', pattern: /^\/api\/submittals\/\d+\/reviews$/, module: 'shop', action: 'approve' },
+  // RFI + sổ bản vẽ (P0-3) — cùng module shop như submittals ở lát đầu.
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/rfis(\/|$)/, module: 'shop', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/rfis$/, module: 'shop', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/rfis\/\d+(\/|$)/, module: 'shop', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/rfis\/\d+\/transition$/, module: 'shop', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/drawing-sheets(\/|$)/, module: 'shop', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/drawing-sheets$/, module: 'shop', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/drawing-sheets\/\d+(\/|$)/, module: 'shop', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/drawing-sheets\/\d+\/revisions$/, module: 'shop', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/drawing-revisions\/\d+\/transition$/, module: 'shop', action: 'write' },
   // Thi công v2 — BOQ, hoạt động, khối lượng đã VERIFIED.
   // Duyệt khối lượng dùng `daily_report.approve`: PM/PMO/CEO có, người nhập
   // (SITE/TECHNICAL) không có. Route `verify` còn chặn tự duyệt bản ghi mình nộp.

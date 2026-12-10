@@ -104,6 +104,23 @@ export const TRANSITIONS = {
     CLOSED: [],
     VOID: [],
   },
+  // RFI (P0-3): hỏi → trả lời → đóng; mở lại khi không chấp nhận câu trả lời.
+  // Trả lời bắt buộc kèm nội dung (route kiểm), không nằm trong map này.
+  rfi: {
+    DRAFT: ['OPEN', 'VOID'],
+    OPEN: ['ANSWERED', 'VOID'],
+    ANSWERED: ['CLOSED', 'OPEN', 'VOID'],
+    CLOSED: [],
+    VOID: [],
+  },
+  // Revision bản vẽ: DRAFT → ISSUED (bản cũ tự SUPERSEDED trong cùng tx ở
+  // route); ISSUED chỉ xuống SUPERSEDED/VOID, không quay lại DRAFT.
+  drawing_revision: {
+    DRAFT: ['ISSUED', 'VOID'],
+    ISSUED: ['SUPERSEDED', 'VOID'],
+    SUPERSEDED: [],
+    VOID: [],
+  },
   project: {
     ACTIVE: ['CLOSED'],
     CLOSED: ['ACTIVE'],

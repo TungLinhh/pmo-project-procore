@@ -36,6 +36,10 @@ import kpiTargetsRouter from './routes/kpi-targets.js';
 import shopRouter from './routes/shop.js';
 import materialSubmittalsRouter from './routes/material-submittals.js';
 import submittalsRouter, { projectSubmittalsRouter } from './routes/submittals.js';
+import {
+  projectRfisRouter, rfiResourceRouter, projectDrawingSheetsRouter,
+  drawingSheetResourceRouter, drawingRevisionResourceRouter,
+} from './routes/rfis.js';
 import { projectConstructionRouter, boqRouter, activityRouter, progressEntryRouter } from './routes/progress.js';
 import {
   projectProcurementRouter,
@@ -232,6 +236,11 @@ app.use('/api/issues', issuesRouter);
 app.use('/api/audit', auditRouter);
 app.use('/api/projects/:id/submittals', projectSubmittalsRouter); // submittals v2 (project-scoped)
 app.use('/api/submittals', submittalsRouter);                      // submittals v2 (resource-scoped)
+app.use('/api/projects/:id/rfis', projectRfisRouter);              // RFI (P0-3, project-scoped)
+app.use('/api/rfis', rfiResourceRouter);                           // RFI (P0-3, resource-scoped)
+app.use('/api/projects/:id/drawing-sheets', projectDrawingSheetsRouter); // sổ bản vẽ (P0-3)
+app.use('/api/drawing-sheets', drawingSheetResourceRouter);        // sổ bản vẽ (P0-3, resource)
+app.use('/api/drawing-revisions', drawingRevisionResourceRouter);  // revision bản vẽ (P0-3)
 app.use('/api/shop-drawings', shopRouter);
 app.use('/api/material-submittals', materialSubmittalsRouter);
 app.use('/api', paymentRouter);                                // /api/projects/:id/contracts (POST), /api/contracts/:id/invoices, /api/invoices/:id/payment-requests, /api/payment-requests/:id
