@@ -187,7 +187,6 @@ export async function commit(parsed, projectId) {
       }
 
       let ok = 0, errors = 0;
-      let nWork = 0, nMat = 0, nMp = 0, nAcc = 0;
       const failures = [];
       const fail = (row, ref, message, keep = {}) => {
         errors++;
@@ -218,7 +217,7 @@ export async function commit(parsed, projectId) {
           // lastInsertRowid (no implicit RETURNING there) — that was why every
           // parent_id stayed NULL.
           insertedIds[wiIdx] = Number(r.id);
-          ok++; nWork++;
+          ok++;
         } catch (e) { fail(item.rowIndex ?? wiIdx + 1, item.name_vi || null, e.message, { ordinal: item.ordinal }); }
       }
       for (let i = 0; i < sheet.work_items.length; i++) {
@@ -236,7 +235,7 @@ export async function commit(parsed, projectId) {
             INSERT INTO daily_materials (daily_report_id, name_vi, notes)
             VALUES (?, ?, ?)
           `).runAsync(dailyReportId, m.name_vi, notes));
-          ok++; nMat++;
+          ok++;
         } catch (e) { fail(m.rowIndex ?? mIdx + 1, m.name_vi || null, e.message, { ordinal: m.ordinal }); }
       }
       for (const [mpIdx, m] of sheet.manpower.entries()) {
@@ -246,7 +245,7 @@ export async function commit(parsed, projectId) {
             INSERT INTO daily_manpower (daily_report_id, role_name_vi, headcount, notes)
             VALUES (?, ?, ?, ?)
           `).runAsync(dailyReportId, m.role_name, m.today_qty, notes));
-          ok++; nMp++;
+          ok++;
         } catch (e) { fail(m.rowIndex ?? mpIdx + 1, m.role_name || null, e.message); }
       }
       for (const [aIdx, a] of sheet.acceptance.entries()) {
@@ -255,12 +254,22 @@ export async function commit(parsed, projectId) {
             INSERT INTO daily_acceptance (daily_report_id, ordinal, name_vi, notes)
             VALUES (?, ?, ?, ?)
           `).runAsync(dailyReportId, a.ordinal, a.acceptance_type, a.status != null ? `status ${a.status}` : null));
-          ok++; nAcc++;
+          ok++;
         } catch (e) { fail(a.rowIndex ?? aIdx + 1, a.acceptance_type || null, e.message, { ordinal: a.ordinal }); }
       }
-      // rollup counts (FieldHome "N items · M manpower" reads these)
-      await db.prepare('UPDATE daily_reports SET work_items_count = ?, materials_count = ?, manpower_count = ?, acceptance_count = ? WHERE id = ?')
-        .runAsync(nWork, nMat, nMp, nAcc, dailyReportId);
+      // Rollup counts (FieldHome "N items · M manpower" reads these).
+      // CHỌN CÁCH ĐẾM LẠI trong cùng transaction thay vì "giữ counter khi sheet
+      // rỗng": sheet rỗng không xoá bảng nào (luật giữ dữ liệu ứng dụng ở trên),
+      // nên số dòng thật còn lại mới là sự thật. Ghi số vừa chèn làm báo cáo
+      // DRAFT có sẵn dữ liệu hiện 0/0/0 trong khi bảng vẫn 1/1/1.
+      await db.prepare(
+        `UPDATE daily_reports SET
+           work_items_count = (SELECT count(*)::int FROM daily_work_items WHERE daily_report_id = $1),
+           materials_count  = (SELECT count(*)::int FROM daily_materials  WHERE daily_report_id = $1),
+           manpower_count   = (SELECT count(*)::int FROM daily_manpower   WHERE daily_report_id = $1),
+           acceptance_count = (SELECT count(*)::int FROM daily_acceptance WHERE daily_report_id = $1)
+         WHERE id = $1`,
+      ).runAsync(dailyReportId);
       report.sheets.push({ sheet: sheet.sheet, status: errors ? 'PARTIAL' : 'OK', daily_report_id: dailyReportId, ok, errors, failures,
         ...(keptLinkedWorkItems ? { kept_linked_work_items: keptLinkedWorkItems } : {}) });
       report.total.ok += ok;

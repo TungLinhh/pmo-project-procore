@@ -19,7 +19,7 @@ import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
-import { parseDateOnly, BUSINESS_TODAY_SQL } from '../lib/dates.js';
+import { parseDateOnly, toDate, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval, clientQ, dbQ,
 } from '../lib/approvals.js';
@@ -30,6 +30,9 @@ const escapeLike = (term) => `%${String(term).replace(/[\\%_]/g, (c) => `\\${c}`
 const isIsoDate = (value) => parseDateOnly(value) != null;
 const asTimestamp = (value) => {
   if (value === null || value === undefined || value === '') return null;
+  // `new Date('2026-02-31T10:00:00+07:00')` không ném mà cuộn sang 2026-03-03.
+  // Kiểm phần ngày bằng helper ngày dùng chung trước khi tin `Date`.
+  if (typeof value === 'string' && toDate(value) === null) return null;
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };

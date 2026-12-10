@@ -25,6 +25,7 @@ import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
 import { computeProgress } from '../lib/progress.js';
 import { parseDateOnly } from '../lib/dates.js';
+import { quantize4 } from '../lib/num.js';
 
 const bad = (res, message, code = 'INVALID_PROGRESS_DATA') => res.status(422).json({ error: message, code });
 const asNumber = (value) => (value === null || value === undefined || value === '' ? null : Number(value));
@@ -242,8 +243,12 @@ projectConstructionRouter.post('/progress-entries', async (req, res) => {
       return bad(res, 'activity does not belong to the selected BOQ item', 'ACTIVITY_BOQ_MISMATCH');
     }
     if (!isIsoDate(b.entry_date)) return bad(res, 'entry_date must be YYYY-MM-DD');
-    const qty = asNumber(b.qty);
-    if (qty === null || !Number.isFinite(qty) || qty <= 0) return bad(res, 'qty must be > 0');
+    // `progress_entries.qty` là NUMERIC(18,4) + CHECK > 0: 0.00004 qua được
+    // `> 0` rồi Postgres lưu 0.0000 và CHECK ném 23514 → 500. Quantize trước
+    // khi kiểm để giá trị đem so chính là giá trị sẽ lưu.
+    const rawQty = asNumber(b.qty);
+    const qty = quantize4(rawQty);
+    if (!Number.isFinite(rawQty) || qty <= 0) return bad(res, 'qty must be > 0 after NUMERIC(18,4) rounding', 'INVALID_QTY');
     const row = await withAudit(req, {
       action: 'CREATE', resourceType: 'progress_entry',
       context: { project_id: project.id, boq_item_id: boq.id },
@@ -479,8 +484,11 @@ progressEntryRouter.patch('/:id', async (req, res) => {
       set('entry_date', b.entry_date);
     }
     if (b.qty !== undefined) {
-      const qty = asNumber(b.qty);
-      if (qty === null || !Number.isFinite(qty) || qty <= 0) return bad(res, 'qty must be > 0');
+      // Cùng lý do với POST: NUMERIC(18,4) làm tròn 0.00004 thành 0.0000 và
+      // CHECK > 0 ném 23514 → 500. Quantize rồi mới kiểm.
+      const rawQty = asNumber(b.qty);
+      const qty = quantize4(rawQty);
+      if (!Number.isFinite(rawQty) || qty <= 0) return bad(res, 'qty must be > 0 after NUMERIC(18,4) rounding', 'INVALID_QTY');
       set('qty', qty);
     }
     if (b.note !== undefined) set('note', b.note || null);

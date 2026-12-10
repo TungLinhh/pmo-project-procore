@@ -166,26 +166,48 @@ try {
     reB.commit.status === 200 && linkedAfter.length === 1 && Number(linkedAfter[0].progress_entry_id) === Number(entryId) && entryAfter.length === 1,
     `commit=${reB.commit.status} work_item=${JSON.stringify(linkedAfter)} progress_entry=${entryAfter.length}`);
 
-  // ── D2: dòng status NULL không được nhân bản ──────────────────────────────
+  // ── D2: mỗi ngày một báo cáo sống; index một phần chặn bản trùng ──────────
+  // Ca cũ chèn thẳng `status NULL` rồi đòi index chặn dòng NULL thứ hai. Từ
+  // 9999ca `daily_reports.status` là NOT NULL (dòng NULL đã backfill về
+  // DRAFT/CLOSED), nên ca đó không còn dựng được. Bất biến thay thế: không tồn
+  // tại dòng NULL, nạp lại cùng ngày không nhân bản, và index một phần vẫn là
+  // chốt cuối (CLOSED không chiếm ngày, dòng sống thứ hai bị chặn).
   const dateC = '2026-01-18';
-  await s.db.query("INSERT INTO daily_reports (project_id, report_date, status) VALUES ($1, $2, NULL)", [pid, dateC]);
+  const nullC = Number((await rows('SELECT count(*)::int AS n FROM daily_reports WHERE status IS NULL'))[0].n);
+  check('D2: không còn dòng daily_reports.status NULL', nullC === 0, `rows=${nullC}`);
+
+  const createdC = await api(admin, `/api/projects/${pid}/daily-reports`, { method: 'POST', body: JSON.stringify({ report_date: dateC }) });
+  assert.ok([200, 201].includes(createdC.status), `tạo báo cáo ngày C: ${JSON.stringify(createdC.data)}`);
   const d2 = await uploadDaily(admin, pid, '18.01.2026');
   const rowsC = await reportsOn(pid, dateC);
-  check('D2: nạp lại ngày có báo cáo status NULL không nhân bản',
-    rowsC.length === 1, `commit=${d2.commit.status} rows=${JSON.stringify(rowsC.map((r) => ({ id: r.id, status: r.status })))}`);
-  // Hành vi của index: chèn dòng NULL thứ hai cùng ngày phải bị unique index chặn.
+  const liveC = rowsC.filter((r) => r.status !== 'CLOSED');
+  check('D2: nạp lại ngày đã có báo cáo DRAFT → không nhân bản, không 500',
+    d2.commit.status === 200 && rowsC.length === 1 && liveC.length === 1 && Number(liveC[0].id) === Number(createdC.data.id),
+    `commit=${d2.commit.status} rows=${JSON.stringify(rowsC.map((r) => ({ id: r.id, status: r.status })))} created=${createdC.data.id}`);
+
+  // Index một phần `WHERE status IS DISTINCT FROM 'CLOSED'`: dòng CLOSED không
+  // chiếm ngày nên cùng ngày có thể có CLOSED + DRAFT; dòng sống thứ hai thì bị chặn.
+  await s.db.query(
+    "INSERT INTO daily_reports (project_id, report_date, status, voided_at, void_reason) VALUES ($1, $2, 'CLOSED', now(), 'D2: dòng đã huỷ')",
+    [pid, dateC],
+  );
+  const rowsC2 = await reportsOn(pid, dateC);
+  check('D2: dòng CLOSED cùng ngày không bị index chặn (CLOSED + DRAFT = 2 dòng)',
+    rowsC2.length === 2 && rowsC2.filter((r) => r.status !== 'CLOSED').length === 1,
+    JSON.stringify(rowsC2.map((r) => ({ id: r.id, status: r.status }))));
+
   let indexRejected = false;
   const client = await s.db.connect();
   try {
     await client.query('BEGIN');
-    await client.query("INSERT INTO daily_reports (project_id, report_date, status) VALUES ($1, $2, NULL)", [pid, dateC]);
+    await client.query("INSERT INTO daily_reports (project_id, report_date, status) VALUES ($1, $2, 'DRAFT')", [pid, dateC]);
   } catch (e) {
     indexRejected = e.code === '23505';
   } finally {
     await client.query('ROLLBACK').catch(() => {});
     client.release();
   }
-  check('D2: unique index chặn dòng NULL thứ hai cùng ngày', indexRejected, String(indexRejected));
+  check('D2: unique index chặn dòng sống thứ hai cùng ngày (23505)', indexRejected, String(indexRejected));
 
   // ── D3: tổng hợp nhân lực không tính báo cáo CLOSED ─────────────────────
   const dateD = '2026-01-19';

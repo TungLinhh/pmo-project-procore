@@ -16,11 +16,16 @@ import { saveFile, fileExists, storage } from '../lib/storage.js';
 import { errorBody } from '../lib/error-body.js';
 import { intParam } from '../lib/params.js';
 import { localDateStr } from '../lib/dates.js';
+import { quantize4 } from '../lib/num.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
 router.use('/projects/:id', requireProjectAccess());
-router.use('/daily-reports/:id', requireResourceProject({ table: 'daily_reports' }));
+// `:id(\\d+)`: route tải ảnh `/daily-reports/photos/:photoId/download` không có
+// id báo cáo, nhưng trước đây middleware này khớp `photos` vào `:id`, rồi
+// `router.param('id')` bên dưới ném 400 vì `photos` không phải số. Chỉ áp
+// middleware cho id số.
+router.use('/daily-reports/:id(\\d+)', requireResourceProject({ table: 'daily_reports' }));
 // Mọi tham số id trên đường dẫn của báo cáo ngày phải là số nguyên dương kiểu
 // int4 trước khi xuống SQL. `router.param` chạy trước handler của mọi route
 // trong file này (kể cả route sinh trong vòng lặp), nên một chỗ là đủ.
@@ -46,8 +51,14 @@ const upload = decodeUploadNames(multer({ storage: multer.memoryStorage(), limit
 const EDITABLE_ENTRY_STATUSES = new Set(['DRAFT', 'REJECTED']);
 const isAdminOrCeo = (user) => user?.role === 'admin' || Number(user?.is_ceo) === 1;
 const asQty = (value) => {
+  // Cột khối lượng là NUMERIC(18,4) (progress_entries.qty, daily_work_items.quantity
+  // có CHECK > 0): Postgres làm tròn khi ghi, nên 0.00004 qua được `> 0` ở đây
+  // rồi thành 0.0000 và CHECK ném 23514 → 500. Quantize TRƯỚC khi kiểm để giá trị
+  // đem so chính là giá trị sẽ lưu; từ chối 4xx thay vì để DB ném.
   const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  if (!Number.isFinite(n)) return null;
+  const qty = quantize4(n);
+  return qty > 0 ? qty : null;
 };
 const dateKey = (value) => value instanceof Date
   ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
@@ -326,9 +337,13 @@ router.patch('/daily-reports/:id/work-items/:itemId', async (req, res) => {
       return badField(res, 'Dòng đã có bản ghi tiến độ nên không bỏ được BOQ; xoá dòng rồi nhập lại', 'BOQ_REQUIRED');
     }
 
-    const qty = b.qty !== undefined || b.quantity !== undefined
+    const qtyProvided = b.qty !== undefined || b.quantity !== undefined;
+    const qty = qtyProvided
       ? asQty(b.qty ?? b.quantity)
       : (item.quantity == null ? null : Number(item.quantity));
+    if (qtyProvided && qty === null) {
+      return badField(res, 'qty must be > 0 after NUMERIC(18,4) rounding', 'INVALID_QTY');
+    }
     if (item.progress_entry_id && (qty === null || !Number.isFinite(qty) || qty <= 0)) {
       return badField(res, 'qty must be > 0', 'INVALID_QTY');
     }
