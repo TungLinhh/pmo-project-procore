@@ -84,6 +84,8 @@ const ROUTE_MODULE_MAP = [
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/otd/, module: 'schedule', action: 'read' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/schedule-baselines/, module: 'schedule', action: 'read' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/s-curves/, module: 'schedule', action: 'read' },
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/evm(\/|$)/, module: 'schedule', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/evm\/close$/, module: 'schedule', action: 'write' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/control-summary/, module: 'schedule', action: 'read' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/health(-thresholds)?/, module: 'schedule', action: 'read' },
   { method: 'PUT', pattern: /^\/api\/projects\/\d+\/health-thresholds/, module: 'control', action: 'write' },
@@ -143,6 +145,12 @@ const ROUTE_MODULE_MAP = [
   { method: 'GET', pattern: /^\/api\/drawing-sheets\/\d+(\/|$)/, module: 'shop', action: 'read' },
   { method: 'POST', pattern: /^\/api\/drawing-sheets\/\d+\/revisions$/, module: 'shop', action: 'write' },
   { method: 'POST', pattern: /^\/api\/drawing-revisions\/\d+\/transition$/, module: 'shop', action: 'write' },
+  // Sổ văn bản (P0-6) — lát đầu gate theo module shop như P0-3; thư đi ngang
+  // nhiều miền, tách module riêng là việc sau khi có UI sổ văn bản.
+  { method: 'GET', pattern: /^\/api\/projects\/\d+\/correspondences(\/|$)/, module: 'shop', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/correspondences$/, module: 'shop', action: 'write' },
+  { method: 'GET', pattern: /^\/api\/correspondences\/\d+(\/|$)/, module: 'shop', action: 'read' },
+  { method: 'POST', pattern: /^\/api\/correspondences\/\d+\/(replies|ack|void)$/, module: 'shop', action: 'write' },
   // Thi công v2 — BOQ, hoạt động, khối lượng đã VERIFIED.
   // Duyệt khối lượng dùng `daily_report.approve`: PM/PMO/CEO có, người nhập
   // (SITE/TECHNICAL) không có. Route `verify` còn chặn tự duyệt bản ghi mình nộp.
@@ -308,7 +316,7 @@ export async function permissionMiddleware(req, res, next) {
   const fullPath = `${req.baseUrl || ''}${req.path || ''}`.replace(/\/+$/, '') || '/';
   // Skip non-API and public/self-service endpoints (never role-gated).
   if (!fullPath.startsWith('/api/')) return next();
-  if (fullPath === '/api/health' || fullPath.startsWith('/api/auth/') || fullPath.startsWith('/api/me')) return next();
+  if (fullPath === '/api/health' || fullPath.startsWith('/api/auth/') || fullPath === '/api/me' || fullPath.startsWith('/api/me/')) return next();
 
   // Skip GET /api/projects (list) - everyone can see
   if (req.method === 'GET' && fullPath === '/api/projects') return next();
