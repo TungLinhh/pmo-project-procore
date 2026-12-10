@@ -78,11 +78,13 @@ const cleanup = () => {
 process.on('exit', cleanup);
 
 // ── Chain 5 cấp cho submittal ───────────────────────────────────────────────
+// Role mỗi cấp phải có quyền duyệt shop thật (route validate từ chối role
+// chết như TECHNICAL/PROCUREMENT cho submittal — audit M7); lặp role là hợp lệ.
 const levels5 = [
   { level: 1, role: 'PM', label: 'Trưởng bộ phận' },
   { level: 2, role: 'PMO', label: 'PMO' },
-  { level: 3, role: 'TECHNICAL', label: 'Kỹ thuật' },
-  { level: 4, role: 'PROCUREMENT', label: 'Mua hàng' },
+  { level: 3, role: 'PM', label: 'PMO cấp 2' },
+  { level: 4, role: 'PMO', label: 'Ban QLDA' },
   { level: 5, role: 'CEO', label: 'Ban giám đốc' },
 ];
 const chain = await api(T, '/api/approval-chains', {
