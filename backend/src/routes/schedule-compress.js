@@ -271,7 +271,7 @@ router.post('/projects/:id/schedule-compress/preview', ...CAN_PROPOSE, async (re
         `INSERT INTO schedule_scenarios (project_id, name, target_end_date, policy, result, status, created_by)
          VALUES ($1, $2, $3, $4, $5, 'DRAFT', $6) RETURNING *`,
         [req.params.id, name || `Nén về ${target_end_date}`, target_end_date, JSON.stringify(cleanPolicy),
-         JSON.stringify({ ...out, cal: undefined }), req.user.id]
+         JSON.stringify(out), req.user.id]
       );
       const row = r.rows[0];
       return {
@@ -309,11 +309,18 @@ export async function applyScheduleScenario(req, res) {
       const currentRows = (await client.query('SELECT * FROM construction_schedule_items WHERE project_id=$1 ORDER BY id', [sc.project_id])).rows;
       const byId = new Map(currentRows.map(r => [r.id, r]));
       const changes = [];
-      for (const item of out.per_item || []) {
+      // B1: áp theo TOÀN BỘ cal (mọi hạng mục sống), không chỉ per_item (đã
+      // rút duration). Hạng mục bị dời ngày vì tiền lệ bị nén mà duration
+      // không đổi vẫn phải ghi ngày mới — nếu không lịch sau apply lệch
+      // preview và phá quan hệ FS. Scenario cũ thiếu cal -> fallback per_item.
+      const calEntries = out.cal && typeof out.cal === 'object'
+        ? Object.entries(out.cal).map(([id, v]) => ({ id: Number(id), new_start: v.new_start, new_end: v.new_end }))
+        : (out.per_item || []);
+      for (const item of calEntries) {
         const cur = byId.get(item.id);
         if (!cur) throw httpError(409, 'Reviewed activity is missing');
         const before = { plan_start_date: cur.plan_start_date && asDateStr(cur.plan_start_date), plan_end_date: cur.plan_end_date && asDateStr(cur.plan_end_date), plan_duration_days: cur.plan_duration_days };
-        const after = { plan_start_date: item.new_start, plan_end_date: item.new_end, plan_duration_days: out.durations[item.id] ?? cur.plan_duration_days };
+        const after = { plan_start_date: item.new_start, plan_end_date: item.new_end, plan_duration_days: out.durations?.[item.id] ?? cur.plan_duration_days };
         if (JSON.stringify(before) === JSON.stringify(after)) continue;
         await client.query('UPDATE construction_schedule_items SET plan_start_date=$1,plan_end_date=$2,plan_duration_days=$3 WHERE id=$4 AND project_id=$5', [after.plan_start_date,after.plan_end_date,after.plan_duration_days,item.id,sc.project_id]);
         changes.push({id:item.id,before,after});

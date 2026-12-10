@@ -5,6 +5,7 @@
 import { getDb } from '../db/index.js';
 import { buildApLedger, AP_LEDGER_COLS } from '../routes/export.js';
 import { csvCell } from './csv.js';
+import { assertErpSecretEnv } from './erp-guard.js';
 
 export function ledgerCsv(rows) {
   const lines = [AP_LEDGER_COLS.join(',')];
@@ -46,6 +47,7 @@ export async function pushLedger({ tenantId, profileId, projectId, sender = sftp
   const profile = await db.prepare('SELECT * FROM erp_profiles WHERE id = ? AND tenant_id = ?').getAsync(profileId, tenantId);
   if (!profile) throw Object.assign(new Error('ERP profile not found'), { status: 404 });
   if (!profile.enabled) throw Object.assign(new Error('ERP profile disabled'), { status: 422 });
+  assertErpSecretEnv(profile.secret_env);
   const secret = process.env[profile.secret_env];
   if (!secret) throw Object.assign(new Error(`SFTP secret missing: set ${profile.secret_env} in env`), { status: 503 });
   const project = await db.prepare('SELECT id, code FROM projects WHERE id = ? AND tenant_id = ?').getAsync(projectId, tenantId);

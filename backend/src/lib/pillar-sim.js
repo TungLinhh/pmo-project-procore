@@ -158,11 +158,19 @@ export function simCTL02(base, { cut_days, cost_per_head_day, priority_item_ids 
   let cpm = null;
   const sourceItems = sourceItemsOf(base);
   if (sourceItems.length) {
-    const cpmItems = sourceItems.map((item) => ({
-      id: Number(item.id),
-      duration_days: rowDurationDays(item),
-      locked: isItemDone(item),
-    }));
+    const cpmItems = sourceItems.map((item) => {
+      const dur = rowDurationDays(item);
+      const pct = normalizeProgress(item.progress_pct) ?? 0;
+      return {
+        id: Number(item.id),
+        duration_days: dur,
+        locked: isItemDone(item),
+        // Đã làm một phần thì sàn nén không được thấp hơn số ngày đã tiêu
+        // (cùng quy ước schedule-compress toEngineItems) — thiếu trường này
+        // hạng mục 80% bị sàn xuống 50% duration gốc.
+        elapsed_days: pct > 0 && pct < 1 ? Math.round(dur * pct) : 0,
+      };
+    });
     const links = (base.links || []).map((link) => ({
       predecessor_id: Number(link.predecessor_id),
       successor_id: Number(link.successor_id),
@@ -194,9 +202,10 @@ export function simCTL02(base, { cut_days, cost_per_head_day, priority_item_ids 
         progress_pct: normalizeProgress(item.progress_pct),
         status: item.status,
       }));
-      const validStarts = dateRows.map((row) => row.plan_start_date).filter(Boolean).map(fmt).sort();
-      const anchor = validStarts[0] || businessToday();
-      const calendarUpdates = mapToCalendar(dateRows, compression.durations, afterCpm.es, anchor, businessToday());
+      // Anchor = hôm nay (như schedule-compress): neo vào plan_start sớm nhất
+      // của dự án cũ làm mọi hạng mục pending sụp về hôm nay thành một khối.
+      const anchor = businessToday();
+      const calendarUpdates = mapToCalendar(dateRows, compression.durations, afterCpm.es, anchor, businessToday(), base.gaps || []);
       cpm = {
         before_duration_days: compression.before,
         after_duration_days: compression.after,
@@ -339,11 +348,19 @@ export function simCTL05(base, { delta_pct }) {
     if (cutDays < 1) return { ok: false, error: 'mức tăng năng suất không tạo đủ ngày để nén; hãy mô phỏng lại' };
     const sourceItems = sourceItemsOf(base);
     if (!sourceItems.length) return { ok: false, status: 'INSUFFICIENT_DATA', error: 'CTL-05 cần ít nhất một hạng mục lịch thực' };
-    const cpmItems = sourceItems.map((item) => ({
-      id: Number(item.id),
-      duration_days: rowDurationDays(item),
-      locked: isItemDone(item),
-    }));
+    const cpmItems = sourceItems.map((item) => {
+      const dur = rowDurationDays(item);
+      const pct = normalizeProgress(item.progress_pct) ?? 0;
+      return {
+        id: Number(item.id),
+        duration_days: dur,
+        locked: isItemDone(item),
+        // Đã làm một phần thì sàn nén không được thấp hơn số ngày đã tiêu
+        // (cùng quy ước schedule-compress toEngineItems) — thiếu trường này
+        // hạng mục 80% bị sàn xuống 50% duration gốc.
+        elapsed_days: pct > 0 && pct < 1 ? Math.round(dur * pct) : 0,
+      };
+    });
     const links = (base.links || []).map((link) => ({
       predecessor_id: Number(link.predecessor_id),
       successor_id: Number(link.successor_id),
@@ -373,9 +390,8 @@ export function simCTL05(base, { delta_pct }) {
         progress_pct: normalizeProgress(item.progress_pct),
         status: item.status,
       }));
-      const validStarts = dateRows.map((row) => row.plan_start_date).filter(Boolean).map(fmt).sort();
-      const anchor = validStarts[0] || base.completion;
-      const calendarUpdates = mapToCalendar(dateRows, compression.durations, afterCpm.es, anchor, businessToday());
+      const anchor = businessToday();
+      const calendarUpdates = mapToCalendar(dateRows, compression.durations, afterCpm.es, anchor, businessToday(), base.gaps || []);
       const completion = Math.max(...Object.values(calendarUpdates).map((update) => update.new_end).filter(Boolean));
       const extraPct = Math.round(((1 / (1 + p / 100)) - 1) * 1000) / 10;
       return {
@@ -483,7 +499,7 @@ export async function collectSimBaseline(projectId) {
        JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
        WHERE c.project_id = ? AND pr.status != 'PAID'`
     ).getAsync(projectId).then((r) => Number(r?.c || 0)),
-    db.prepare('SELECT end_date FROM projects WHERE id = ?').getAsync(projectId),
+    db.prepare('SELECT end_date, tenant_id FROM projects WHERE id = ?').getAsync(projectId),
     // Gate chưa sẵn sàng cho CTL-02: bản vẽ chưa duyệt (L1) + submittal chưa duyệt (L2).
     db.prepare(
       `SELECT COALESCE(SUM(paid_value), 0) AS cash_in,
@@ -496,6 +512,16 @@ export async function collectSimBaseline(projectId) {
       readMaterialSubmittals(projectId, db, resolved).then((rows) => rows.filter((r) => classifySubmittal(r).isPending).length),
     ]),
   ]);
+  // Ngày nghỉ toàn cục + theo tenant trong chân trời 900 ngày làm gaps cho
+  // mapToCalendar (CTL-02/05) — thiếu thì lịch mới rơi vào ngày lễ/cuối tuần.
+  const gaps = proj?.tenant_id ? (await db.prepare(
+    `SELECT to_char(holiday_date, 'YYYY-MM-DD') AS d FROM site_holidays
+     WHERE (tenant_id IS NULL OR tenant_id = ?)
+       AND holiday_date >= ${BUSINESS_TODAY_SQL}
+       AND holiday_date <= ${BUSINESS_TODAY_SQL} + INTERVAL '900 days'
+     ORDER BY holiday_date`,
+  ).allAsync(proj.tenant_id)).map((r) => ({ from: r.d, to: r.d })) : [];
+
   const open = items.filter((i) => !isItemDone(i));
   const ends = open.map((i) => dateOnly(i.plan_end_date)).filter(Boolean).sort();
   const normEnd = dateOnly(proj?.end_date);
@@ -540,6 +566,7 @@ export async function collectSimBaseline(projectId) {
     float_days: floatDays,
     unready_drawings: gates[0],
     pending_materials: gates[1],
+    gaps,
     schedule_fingerprint: scheduleFingerprint(items),
     dependency_fingerprint: scheduleLinksFingerprint(links),
     synthetic: ends.length === 0, // true khi không có plan_end_date thật

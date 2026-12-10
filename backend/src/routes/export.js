@@ -18,6 +18,8 @@ const router = Router({ mergeParams: true });
 router.use(requireAuth);
 router.use(permissionMiddleware);
 
+const reportLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
+
 // Byte-stable AP ledger columns (golden fixture test pins this order).
 export const AP_LEDGER_COLS = [
   'project_code', 'contract_no', 'contract_name', 'vendor_name', 'vendor_tax_id',
@@ -47,20 +49,27 @@ export async function buildApLedger(projectId) {
 }
 
 // GET /api/export/ap-ledger.csv?project_id= — tenant-scoped via requireProjectAccess.
-router.get('/ap-ledger.csv', requireFeature('erp-export'), async (req, res) => {
+router.get('/ap-ledger.csv', reportLimiter, requireFeature('erp-export'), async (req, res) => {
   const pid = Number(req.query.project_id);
   if (!Number.isInteger(pid)) return res.status(400).json({ error: 'project_id required' });
   const { checkProjectAccess } = await import('../lib/project-access.js');
   if (!(await checkProjectAccess(req.user, pid))) return res.status(404).json({ error: 'Not found' });
+  const { canAccess } = await import('../lib/permissions.js');
+  if (!(await canAccess(req.user.role, 'payment', 'read', pid, req.user.id))) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
   const rows = await buildApLedger(pid);
+  await withAudit(req, {
+    action: 'EXPORT', resourceType: 'ap_ledger', resourceId: pid,
+    context: { project_id: pid, format: 'csv' }, after: { format: 'csv', rows: rows.length },
+    note: `Xuất AP ledger project ${pid} (${rows.length} dòng)`,
+  }, null);
   const lines = [AP_LEDGER_COLS.join(',')];
   for (const r of rows) lines.push(AP_LEDGER_COLS.map((c) => csvCell(r[c])).join(','));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="ap-ledger-${pid}-${Date.now()}.csv"`);
   res.send('\ufeff' + lines.join('\n')); // BOM for Excel VN
 });
-
-const reportLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
 
 // Browser-printable bilingual report. `print=1` opens the browser print dialog;
 // users can choose "Save as PDF" without a heavyweight server-side renderer.
@@ -97,8 +106,10 @@ router.get('/project-report.xlsx', reportLimiter, async (req, res) => {
   if (!(await checkProjectAccess(req.user, pid))) return res.status(404).json({ error: 'Not found' });
   try {
     const { buildProjectReport } = await import('../lib/project-report.js');
+    const { canAccess } = await import('../lib/permissions.js');
+    const includePayments = await canAccess(req.user.role, 'payment', 'read', pid, req.user.id);
     const XLSX = await need('xlsx');
-    const built = await buildProjectReport(pid);
+    const built = await buildProjectReport(pid, { includePayments });
     if (!built) return res.status(404).json({ error: 'Not found' });
     const buf = XLSX.write(built.wb, { type: 'buffer', bookType: 'xlsx' });
     await withAudit(req, {

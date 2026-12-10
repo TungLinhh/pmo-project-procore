@@ -11,11 +11,12 @@ import { requireFeature } from '../lib/entitlements.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
+import { assertErpSecretEnv, assertPublicOutboundUrl } from '../lib/erp-guard.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
 router.use(permissionMiddleware);
-router.use(requireRole('admin', 'ceo', 'accounting'));
+router.use(requireRole('admin', 'ceo', 'accounting', 'procurement'));
 router.use(requireFeature('erp-export'));
 
 router.get('/profiles', async (req, res) => {
@@ -28,23 +29,25 @@ router.get('/profiles', async (req, res) => {
   res.json(rows);
 });
 
-router.post('/profiles', async (req, res) => {
+// Tạo/sửa profile chỉ admin/CEO: profile mang secret_env + đích ra ngoài —
+// accounting chỉ dùng profile đã cấu hình (push/đọc), không tự đặt đích.
+router.post('/profiles', requireRole('admin', 'ceo'), async (req, res) => {
   const db = getDb();
   const { name, connector = 'sftp', sftp_host, sftp_port = 22, sftp_user, secret_env, remote_path, config = {} } = req.body || {};
   if (!['sftp', 'fast', 'webhook'].includes(connector)) return res.status(400).json({ error: 'connector must be sftp|fast|webhook' });
   if (!name || !secret_env) return res.status(400).json({ error: 'name + secret_env required' });
-  if (!/^[A-Z][A-Z0-9_]*$/.test(secret_env)) {
-    return res.status(400).json({ error: 'secret_env must be an ENV VAR NAME (e.g. ACME_SFTP_PASSWORD)' });
-  }
+  // Chặn lộ secret hệ thống: chỉ biến dành riêng ERP hoặc ERP_SECRET_ALLOWLIST.
+  try { assertErpSecretEnv(secret_env); } catch (e) { return res.status(422).json({ error: e.message }); }
   if (connector === 'sftp' && (!sftp_host || !sftp_user || !remote_path)) {
     return res.status(400).json({ error: 'sftp needs sftp_host, sftp_user, remote_path' });
   }
   if (connector === 'webhook') {
-    const url = config?.url;
-    if (!url || !/^https?:\/\//.test(url)) return res.status(400).json({ error: 'webhook needs config.url (http/https)' });
+    if (!config?.url) return res.status(400).json({ error: 'webhook needs config.url' });
+    try { assertPublicOutboundUrl(config.url, 'webhook url'); } catch (e) { return res.status(422).json({ error: e.message }); }
   }
-  if (connector === 'fast' && !(config?.base_url)) {
-    return res.status(400).json({ error: 'fast needs config.base_url' });
+  if (connector === 'fast') {
+    if (!config?.base_url) return res.status(400).json({ error: 'fast needs config.base_url' });
+    try { assertPublicOutboundUrl(config.base_url, 'fast base_url'); } catch (e) { return res.status(422).json({ error: e.message }); }
   }
   try {
     const row = await withAudit(req, {
@@ -69,7 +72,7 @@ router.post('/profiles', async (req, res) => {
 });
 
 // POST /api/erp/webhooks/test {profile_id} — fires a ping event at the sub.
-router.post('/webhooks/test', async (req, res) => {
+router.post('/webhooks/test', requireRole('admin', 'ceo', 'accounting'), async (req, res) => {
   const db = getDb();
   const { profile_id } = req.body || {};
   const p = await db.prepare('SELECT * FROM erp_profiles WHERE id = ? AND tenant_id = ?').getAsync(profile_id, req.user.tenant_id);
@@ -83,7 +86,7 @@ router.post('/webhooks/test', async (req, res) => {
   }
 });
 
-router.delete('/profiles/:id', async (req, res) => {
+router.delete('/profiles/:id', requireRole('admin', 'ceo'), async (req, res) => {
   const db = getDb();
   const p = await db.prepare('SELECT * FROM erp_profiles WHERE id = ? AND tenant_id = ?').getAsync(req.params.id, req.user.tenant_id);
   if (!p) return res.status(404).json({ error: 'Not found' });

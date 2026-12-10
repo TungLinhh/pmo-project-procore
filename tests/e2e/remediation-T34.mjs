@@ -58,7 +58,7 @@ await seedTestAccounts(s.db);
 const fixtureTenant = (await s.db.query("SELECT id FROM tenants WHERE code='hbg'")).rows[0].id;
 const fixtureProject = (await s.db.query("INSERT INTO projects(tenant_id,code,name_vi) VALUES($1,'TEST-PROJECT','Synthetic payment workspace') RETURNING id", [fixtureTenant])).rows[0].id;
 await s.db.query('INSERT INTO project_members(project_id,user_id) SELECT $1,id FROM users WHERE tenant_id=$2', [fixtureProject, fixtureTenant]);
-await s.start({ ERP_SFTP_MOCK: '1', T34_FAKE_SECRET: 'mock-only-fake-value' });
+await s.start({ ERP_SFTP_MOCK: '1', SFTP_T34_SECRET: 'mock-only-fake-value' });
 const BASE = s.base;
 const owner = s.db;
 const tenant1 = (await owner.query("SELECT id FROM tenants WHERE code='hbg'")).rows[0].id;
@@ -100,7 +100,7 @@ await check('paid SQL amount/denominator đúng', async () => {
 await check('ERP cùng project, mock không chạm mạng', async () => {
   const prof = await (await fetch(`${BASE}/api/erp/profiles`, {
     method: 'POST', headers: { Authorization: `Bearer ${admin}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: `${tag}-SFTP`, connector: 'sftp', sftp_host: 'invalid.local', sftp_user: 'u', secret_env: 'T34_FAKE_SECRET', remote_path: '/x' }),
+    body: JSON.stringify({ name: `${tag}-SFTP`, connector: 'sftp', sftp_host: 'invalid.local', sftp_user: 'u', secret_env: 'SFTP_T34_SECRET', remote_path: '/x' }),
   })).json();
   assert.ok(prof.id, `tạo profile: ${JSON.stringify(prof).slice(0, 160)}`);
   const push = await (await fetch(`${BASE}/api/jobs/erp-push`, {

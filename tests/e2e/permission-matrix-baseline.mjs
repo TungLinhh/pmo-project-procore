@@ -151,8 +151,8 @@ const ROUTES = [
 
 async function createProfile(ctx, name, connector) {
   const body = connector === 'webhook'
-    ? { name, connector, config: { url: 'http://127.0.0.1:9/hook' }, secret_env: 'BASELINE_HOOK_SECRET' }
-    : { name, connector, sftp_host: '127.0.0.1', sftp_user: 'baseline', remote_path: '/tmp', secret_env: 'BASELINE_SFTP_SECRET' };
+    ? { name, connector, config: { url: 'http://127.0.0.1:9/hook' }, secret_env: 'WEBHOOK_BASELINE_SECRET' }
+    : { name, connector, sftp_host: '127.0.0.1', sftp_user: 'baseline', remote_path: '/tmp', secret_env: 'SFTP_BASELINE_SECRET' };
   const r = await api(ctx.tokens.admin, 'POST', '/api/erp/profiles', body);
   if (r.status !== 201) throw new Error(`tạo ERP profile ${name}: ${r.status}`);
   const list = await fetch(`${s.base}/api/erp/profiles`, { headers: { Authorization: `Bearer ${ctx.tokens.admin}` } });

@@ -4,6 +4,7 @@
 // Secret from env only (secret_env names the var) — never stored, never logged.
 import { createHmac } from 'node:crypto';
 import { getDb } from '../db/index.js';
+import { assertErpSecretEnv, assertPublicOutboundUrl } from './erp-guard.js';
 
 export function signWebhook(secret, body) {
   return createHmac('sha256', secret).update(body).digest('hex');
@@ -13,7 +14,9 @@ export async function deliverWebhook({ tenantId, profile, event, sender = null }
   const db = getDb();
   const cfg = typeof profile.config === 'string' ? JSON.parse(profile.config || '{}') : (profile.config || {});
   const url = cfg.url;
-  if (!url || !/^https?:\/\//.test(url)) throw Object.assign(new Error('webhook profile needs config.url (http/https)'), { status: 422 });
+  if (!url) throw Object.assign(new Error('webhook profile needs config.url'), { status: 422 });
+  assertPublicOutboundUrl(url, 'webhook url');
+  assertErpSecretEnv(profile.secret_env);
   const secret = process.env[profile.secret_env];
   if (!secret) throw Object.assign(new Error(`webhook secret missing: set ${profile.secret_env} in env`), { status: 503 });
   const body = JSON.stringify({ event: event.type, at: new Date().toISOString(), tenant_id: tenantId, data: event.data || {} });

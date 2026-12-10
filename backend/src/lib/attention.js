@@ -44,7 +44,7 @@ const GROUPS = {
 
 const normLabel = (row, ...fields) => String(fields.map((f) => row[f]).find((v) => v != null && v !== '') ?? row.id);
 
-export async function collectAttention(projectId, itemLimit = 5, paging = null) {
+export async function collectAttention(projectId, itemLimit = 5, paging = null, { canReadPayment = true } = {}) {
   const db = getDb();
   const pid = Number(projectId);
   if (!Number.isInteger(pid) || pid <= 0) throw new Error('project_id required');
@@ -103,8 +103,10 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null) 
       .filter((r) => classifySubmittal(r, { reviewDays: 3 }).isOverdue)
       .map((r) => ({ id: r.id, kind: r.kind, resource_id: r.resource_id, code: r.code, label: normLabel(r, 'title'), due_date: r.due_date ?? r.submitted_at ?? r.created_at })),
     material: [...overdueOrders.values()],
+    // Auth M1: không có quyền đọc payment thì không lộ số tiền qua màn hình
+    // tổng hợp gate schedule.read — vẫn báo có phiếu quá hạn để xử lý.
     payment: paymentRows.map((r) => ({
-      id: r.id, code: r.code, amount: Number(r.amount), due_date: r.due_date,
+      id: r.id, code: canReadPayment ? r.code : null, amount: canReadPayment ? Number(r.amount) : null, due_date: r.due_date,
     })),
   };
 

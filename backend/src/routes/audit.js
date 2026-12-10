@@ -13,6 +13,10 @@ import { readPage, withTotal } from '../lib/pagination.js';
 import { requireFeature } from '../lib/entitlements.js';
 import { csvCell } from '../lib/csv.js';
 import { intQuery, dateParam } from '../lib/params.js';
+import { withAudit } from '../lib/with-audit.js';
+import rateLimit from 'express-rate-limit';
+
+const exportLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -134,7 +138,7 @@ router.get('/', async (req, res) => {
   res.json(rows);
 });
 
-router.get('/export', requireFeature('audit-export'), async (req, res) => {
+router.get('/export', exportLimiter, requireFeature('audit-export'), async (req, res) => {
   const db = getDb();
   const { format = 'json' } = req.query;
   const { sql, params, ids } = await scopedWhere(req.user, req.query);
@@ -144,6 +148,13 @@ router.get('/export', requireFeature('audit-export'), async (req, res) => {
   const rows = await db.prepare(
     `SELECT * FROM audit_log WHERE ${sql} ORDER BY created_at DESC LIMIT $${allParams.length}`
   ).allAsync(...allParams);
+  // Ops M2: xuất dữ liệu nhạy cảm phải có vết và bị giới hạn tần suất.
+  await withAudit(req, {
+    action: 'EXPORT', resourceType: 'audit_log_export',
+    context: { format, count: rows.length },
+    after: { format, count: rows.length },
+    note: `Xuất audit_log (${rows.length} dòng, ${format})`,
+  }, null);
 
   if (format === 'csv') {
     const cols = ['id', 'created_at', 'action', 'resource_type', 'resource_id', 'actor_role', 'user_id', 'user_name', 'project_id', 'zone_id', 'issue_id', 'field_changes', 'note', 'before', 'after'];

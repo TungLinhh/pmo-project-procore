@@ -99,7 +99,14 @@ export function registerWizardRoutes(app) {
     let project = null;
     if (new_project) {
       if (!new_project.code) return res.status(400).json({ error: 'new_project.code required' });
-      project = await findOrCreateProject(tenantOf(req), new_project.code, new_project, req.user.id);
+      // Auth M2: tạo dự án từ upload chỉ admin/pm (chốt như upload.js) — kiểm
+      // tồn tại trước để findOrCreateProject không tự thêm creator làm member
+      // rồi qua cửa membership ở dưới.
+      const existingProject = await db.prepare('SELECT id FROM projects WHERE tenant_id = ? AND code = ?').getAsync(tenantOf(req), new_project.code);
+      if (!existingProject && !['admin', 'pm'].includes(String(req.user.role || '').toLowerCase())) {
+        return res.status(403).json({ error: 'Only PM/admin can create a project from upload' });
+      }
+      project = existingProject || await findOrCreateProject(tenantOf(req), new_project.code, new_project, req.user.id);
     } else if (project_id) {
       project = await db.prepare('SELECT id, code FROM projects WHERE id = ? AND tenant_id = ?').getAsync(project_id, tenantOf(req));
       if (!project) return res.status(404).json({ error: 'Project not found' });

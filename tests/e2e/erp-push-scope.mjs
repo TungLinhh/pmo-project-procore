@@ -27,7 +27,7 @@ try {
 
   const prof = await api('/api/erp/profiles', {
     method: 'POST', ...J(admin, {
-      name: `SCOPE-${stamp}`, connector: 'fast', secret_env: 'TEST_FAST_SECRET',
+      name: `SCOPE-${stamp}`, connector: 'fast', secret_env: 'FAST_TEST_SECRET',
       config: { base_url: 'http://127.0.0.1:1/stub', app_id: 'scope' },
     }),
   });

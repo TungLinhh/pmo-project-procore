@@ -99,11 +99,15 @@ export function retentionPlan() {
 //     RLS lọc qua `users.tenant_id`, nên đếm/xoá dưới `runWithTenant(null)`.
 // Sàn 1 ngày và `RETENTION_MIN_ROWS` không đổi; sàn so với tổng toàn cục để
 // không phụ thuộc tenant nào đang gọi.
-export async function runRetention() {
+// `scopeTenantId`: null = toàn hệ thống (cron). Route HTTP truyền tenant của
+// người gọi — admin một tenant không được dọn/xoá audit của tenant khác.
+export async function runRetention(scopeTenantId = null) {
   const db = getDb();
   const floor = retentionMinRows();
-  const tenantIds = (await runWithTenant(null, () =>
-    db.prepare('SELECT id FROM tenants ORDER BY id').allAsync())).map((r) => Number(r.id));
+  const tenantIds = scopeTenantId == null
+    ? (await runWithTenant(null, () =>
+        db.prepare('SELECT id FROM tenants ORDER BY id').allAsync())).map((r) => Number(r.id))
+    : [Number(scopeTenantId)];
   const results = [];
   for (const target of TARGETS) {
     if (target.enabled && !target.enabled()) continue;

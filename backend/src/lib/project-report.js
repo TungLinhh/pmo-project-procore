@@ -50,7 +50,7 @@ const EN = {
   sched: ['Item', 'Zone', 'Progress %', 'Status', 'Planned start', 'Planned finish', 'Actual finish'],
 };
 
-export async function buildProjectReport(projectId) {
+export async function buildProjectReport(projectId, { includePayments = true } = {}) {
   const db = getDb();
   // Cùng quy tắc chọn nguồn với health/gate: dự án có dòng v2 thì sheet chi
   // tiết đọc v2, chưa có mới đọc bảng legacy. Không cộng gộp hai nguồn.
@@ -125,7 +125,9 @@ export async function buildProjectReport(projectId) {
     'Hạng mục': r.name_vi, 'Zone': r.zone, 'Tiến độ %': pct(r.progress_pct), 'Trạng thái': r.status,
     'KH bắt đầu': norm(r.plan_start_date), 'KH xong': norm(r.plan_end_date), 'TT xong': norm(r.actual_end_date),
   })), ['Hạng mục', 'Zone', 'Tiến độ %', 'Trạng thái', 'KH bắt đầu', 'KH xong', 'TT xong'], EN.sched), 'Thi_cong');
-  const ledger = exp ? await exp.buildApLedger(projectId) : [];
+  // Auth M1: sheet Thanh_toan chỉ khi người xuất đọc được payment (route
+  // gate schedule.read) — không có quyền thì sheet rỗng thay vì sổ AP.
+  const ledger = includePayments && exp ? await exp.buildApLedger(projectId) : [];
   const AP_LEDGER_COLS = exp?.AP_LEDGER_COLS?.length ? exp.AP_LEDGER_COLS : Object.keys(ledger[0] || {});
   XLSX.utils.book_append_sheet(wb, sheet(ledger, AP_LEDGER_COLS), 'Thanh_toan');
   return { wb, code: proj.code };

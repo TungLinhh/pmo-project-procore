@@ -6,6 +6,12 @@
 // No new npm deps (native fetch).
 import { createHash } from 'node:crypto';
 import { getDb } from '../db/index.js';
+import { assertErpSecretEnv, assertPublicOutboundUrl } from './erp-guard.js';
+
+function guardFastProfile(profile) {
+  if (!profile.enabled) throw Object.assign(new Error('ERP profile disabled'), { status: 422 });
+  assertErpSecretEnv(profile.secret_env);
+}
 
 const DEFAULT_PATHS = { push_prs: '/api/prs', vendors: '/api/vendors' };
 
@@ -61,10 +67,12 @@ export async function pushFastPRs({ tenantId, profileId, projectId = null, sende
   const profile = await db.prepare('SELECT * FROM erp_profiles WHERE id = ? AND tenant_id = ?').getAsync(profileId, tenantId);
   if (!profile) throw Object.assign(new Error('ERP profile not found'), { status: 404 });
   if (profile.connector !== 'fast') throw Object.assign(new Error('profile is not a fast connector'), { status: 422 });
+  guardFastProfile(profile);
   const secret = process.env[profile.secret_env];
   if (!secret) throw Object.assign(new Error(`FAST secret missing: set ${profile.secret_env} in env`), { status: 503 });
   const cfg = cfgOf(profile);
   if (!cfg.baseUrl) throw Object.assign(new Error('fast profile needs config.base_url'), { status: 422 });
+  assertPublicOutboundUrl(cfg.baseUrl, 'fast base_url');
   // projectId is not optional decoration: without it this pushed every
   // APPROVED/PAID request in the tenant, so an ACCOUNTING user assigned to one
   // project could ship the whole tenant's AP ledger to the remote system.
@@ -103,10 +111,12 @@ export async function pullFastVendors({ tenantId, profileId, sender = null }) {
   const profile = await db.prepare('SELECT * FROM erp_profiles WHERE id = ? AND tenant_id = ?').getAsync(profileId, tenantId);
   if (!profile) throw Object.assign(new Error('ERP profile not found'), { status: 404 });
   if (profile.connector !== 'fast') throw Object.assign(new Error('profile is not a fast connector'), { status: 422 });
+  guardFastProfile(profile);
   const secret = process.env[profile.secret_env];
   if (!secret) throw Object.assign(new Error(`FAST secret missing: set ${profile.secret_env} in env`), { status: 503 });
   const cfg = cfgOf(profile);
   if (!cfg.baseUrl) throw Object.assign(new Error('fast profile needs config.base_url'), { status: 422 });
+  assertPublicOutboundUrl(cfg.baseUrl, 'fast base_url');
   const get = sender || ((args) => callFast(args));
   const j = await get({ baseUrl: cfg.baseUrl, appId: cfg.appId, secret, path: cfg.paths.vendors });
   const list = Array.isArray(j) ? j : (j.vendors || j.items || j.data || []);

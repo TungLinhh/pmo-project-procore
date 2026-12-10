@@ -38,7 +38,8 @@ const ROUTE_MODULE_MAP = [
   { method:'GET', pattern:/^\/api\/project-history\/coverage$/, module:'schedule', action:'read' },  { method:'POST', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)\/\d+\/(approve|reject|release-covered)(?:\/|$)/, module:'control', action:'apply' },
   { method:'POST|PUT|PATCH|DELETE', pattern:/^\/api\/projects\/\d+\/(data-readiness|suspensions|planner-drafts|decision-sets)(?:\/|$)/, module:'control', action:'write' },
   { method:'GET', pattern:/^\/api\/ai\/credential$/, module:'master_data', action:'read' },
-  { method:'PUT|DELETE', pattern:/^\/api\/ai\/credential$/, module:'master_data', action:'write' },
+  { method:'PUT|DELETE', pattern:/^\/api\/ai\/credential$/, module:'control', action:'write' },
+  { method:'POST', pattern:/^\/api\/ai\/tenant-setting$/, module:'control', action:'write' },
   { method:'POST', pattern:/^\/api\/projects\/\d+\/manual-norms$/, module:'master_data', action:'read' },
   { method:'PUT', pattern:/^\/api\/projects\/\d+\/metric-(policy|inputs)$/, module:'control', action:'apply' },
   // Project and zone creation live in wizard.js. The route-level role gate is

@@ -315,12 +315,14 @@ router.get('/attention', async (req, res) => {
   const { checkProjectAccess } = await import('../lib/project-access.js');
   if (!(await checkProjectAccess(req.user, pid))) return res.status(404).json({ error: 'Project not found' });
   const { collectAttention } = await import('../lib/attention.js');
+  const { canAccess } = await import('../lib/permissions.js');
+  const canReadPayment = await canAccess(req.user.role, 'payment', 'read', pid, req.user.id);
   const group = req.query.group ? String(req.query.group) : '';
   if (group && !['schedule', 'shop', 'material', 'payment'].includes(group)) {
     return res.status(400).json({ error: 'Unknown attention group' });
   }
   if (!group) {
-    const out = await collectAttention(pid);
+    const out = await collectAttention(pid, 5, null, { canReadPayment });
     // T26: breakdown severity cho 4 KPI (total/critical/late/unassigned) — chỉ khi
     // gọi tường minh (?breakdown=1) để dashboard lạnh không trả thêm 4 lượt query.
     // Dùng lại đúng predicate của collectAttention (không sao chép), tối đa 100
@@ -329,7 +331,7 @@ router.get('/attention', async (req, res) => {
       const groups = ['schedule', 'shop', 'material', 'payment'];
       const breakdown = {};
       for (const key of groups) {
-        const detail = await collectAttention(pid, 5, { group: key, limit: 100, offset: 0, search: '', priority: '', minLateDays: 0 });
+        const detail = await collectAttention(pid, 5, { group: key, limit: 100, offset: 0, search: '', priority: '', minLateDays: 0 }, { canReadPayment });
         const rows = detail.groups.find((g) => g.key === key)?.items || [];
         const total = detail.groups.find((g) => g.key === key)?.count || 0;
         const severity = { HIGH: 0, MED: 0, LOW: 0 };
@@ -354,7 +356,7 @@ router.get('/attention', async (req, res) => {
     search: typeof req.query.search === 'string' ? req.query.search : '',
     priority,
     minLateDays: Number.isFinite(rawMinLateDays) ? rawMinLateDays : 0,
-  }));
+  }, { canReadPayment }));
 });
 
 // POST /api/jobs/overdue-digest — idempotent daily digest for admins/CEO.
@@ -423,7 +425,16 @@ router.get('/retention', requireRole('admin', 'ceo'), async (req, res) => {
 // giữ lại GET, và `tests/e2e/monitoring.mjs` đỏ với 404. Bài kiểm gate bắt được.
 router.post('/retention/run', requireRole('admin', 'ceo'), async (req, res) => {
   const { runRetention } = await import('../lib/retention.js');
-  res.json(await runRetention());
+  const { withAudit } = await import('../lib/with-audit.js');
+  // Ops M1: nút chạy tay chỉ dọn tenant của người gọi (cron 00:00 vẫn toàn
+  // hệ thống qua runRetention() không tham số) và ghi audit lần chạy.
+  const result = await runRetention(req.user.tenant_id);
+  await withAudit(req, {
+    action: 'RETENTION_RUN', resourceType: 'retention',
+    context: { tenant_id: req.user.tenant_id, scope: 'tenant' },
+    after: result, note: `Chạy retention tenant ${req.user.tenant_id} từ HTTP`,
+  }, null);
+  res.json(result);
 });
 
 // AI SLA watcher (v0.7.0): overdue submittals → LLM drafts (human approves).
@@ -442,7 +453,9 @@ router.get('/ai-sla-watch/status', requireRole('admin', 'ceo'), async (req, res)
 
 // ERP SFTP push, manual (Wave 3 C2): {profile_id, project_id} → ledger CSV upload.
 // No auto-cron in v1 (accountants push on close schedule). Secrets from env.
-router.post('/erp-push', requireRole('admin', 'ceo', 'accounting'), async (req, res) => {
+// CEO không đẩy ERP (người vận hành là admin/accounting) — giữ requireRole
+// khớp entry payment.write ở permission-middleware, tránh 403 oan như M3 cũ.
+router.post('/erp-push', requireRole('admin', 'accounting'), async (req, res) => {
   const { profile_id, project_id } = req.body || {};
   if (!Number.isInteger(profile_id) || !Number.isInteger(project_id)) {
     return res.status(400).json({ error: 'profile_id + project_id (ints) required' });

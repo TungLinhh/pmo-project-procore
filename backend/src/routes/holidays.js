@@ -27,7 +27,10 @@ router.get('/holidays', async (req, res) => {
   ).allAsync(req.user.tenant_id));
 });
 
-router.post('/holidays', requireRole('admin', 'ceo', 'pm'), async (req, res) => {
+// Ngày nghỉ là cấu hình toàn tenant ảnh hưởng CPM mọi dự án: chỉ admin.
+// (Trước gồm cả pm/ceo nhưng ma trận schedule.write của CEO=false làm ceo
+// chết ở middleware, còn pm bất kỳ lại sửa được lịch toàn tenant.)
+router.post('/holidays', requireRole('admin'), async (req, res) => {
   const db = getDb();
   const { holiday_date, name } = req.body || {};
   // `2026-02-31` khớp regex nhưng không phải ngày trên lịch: trước đây nó tới
@@ -65,7 +68,7 @@ router.post('/holidays', requireRole('admin', 'ceo', 'pm'), async (req, res) => 
   }
 });
 
-router.delete('/holidays/:id', requireRole('admin', 'ceo', 'pm'), async (req, res) => {
+router.delete('/holidays/:id', requireRole('admin'), async (req, res) => {
   const db = getDb();
   // `abc` từng thành tham số của `id = ?` ⇒ Postgres 22P02 ⇒ 500.
   const id = intParam(req.params.id, { name: 'id' });

@@ -34,7 +34,7 @@ async function cleanupSecondTenant() {
 
 let srvErr = '';
 const srv = spawn('node', ['backend/src/index.js'], {
-  env: { ...process.env, DATABASE_URL: DB, PORT: '3118', ERP_SFTP_MOCK: '1', TEST_ERP_SECRET: 'mock-secret' },
+  env: { ...process.env, DATABASE_URL: DB, PORT: '3118', ERP_SFTP_MOCK: '1', ERP_TEST_SECRET: 'mock-secret' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 srv.stdout.on('data', () => {});
@@ -114,7 +114,7 @@ try {
   // 5. Profiles: secret never leaks; mocked push logs.
   const pf = await fetch(BASE + '/api/erp/profiles', {
     method: 'POST', headers: JH(adminT),
-    body: JSON.stringify({ name: 'ERP-TEST', sftp_host: 'sftp.test', sftp_user: 'u', secret_env: 'TEST_ERP_SECRET', remote_path: '/in' }),
+    body: JSON.stringify({ name: 'ERP-TEST', sftp_host: 'sftp.test', sftp_user: 'u', secret_env: 'ERP_TEST_SECRET', remote_path: '/in' }),
   }).then(async r => ({ s: r.status, j: await r.json() }));
   ok(pf.s === 201, `profile created (got ${pf.s})`);
   scratch.profiles.push(pf.j.id);

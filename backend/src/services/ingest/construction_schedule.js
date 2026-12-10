@@ -92,7 +92,17 @@ export function locateScheduleHeader(rows, maxScan = 40) {
       if (/stt|\bno\b|so tt/.test(texts[c] || '')) { sttCol = c; break; }
     }
     const band = [row];
-    for (let k = 1; k <= 3 && r + k < rows.length; k++) band.push(rows[r + k] || []);
+    for (let k = 1; k <= 3 && r + k < rows.length; k++) {
+      const candidate = rows[r + k] || [];
+      // Dừng trước dòng dữ liệu đầu: STT là số, hoặc ô tên có chữ kèm ô
+      // số/ngày trong hàng (hàng tiêu đề tầng 2 chỉ toàn nhãn chữ).
+      const sttVal = sttCol >= 0 ? candidate[sttCol] : null;
+      const sttIsNum = typeof sttVal === 'number' || (typeof sttVal === 'string' && /^\d+$/.test(sttVal.trim()));
+      const nameVal = toText(candidate[nameCol]);
+      const hasNumericCell = candidate.some((v) => typeof v === 'number' || v instanceof Date);
+      if (sttIsNum || (nameVal && hasNumericCell)) break;
+      band.push(candidate);
+    }
     const at = (rr, c) => N((band[rr] || [])[c]);
     const findCol = (re, fromCol = 0) => {
       for (let rr = 0; rr < band.length; rr++) {
@@ -117,11 +127,8 @@ export function locateScheduleHeader(rows, maxScan = 40) {
       }
       return null;
     };
-    let bandEnd = r;
-    for (let rr = 0; rr < band.length; rr++) {
-      const cells = (band[rr] || []).map(N).join(' ');
-      if (/cong viec|hang muc|hoan thanh|tinh trang|ngay bat dau|ngay ket thuc|hao phi|thang|tuan|kh|tt/.test(cells)) bandEnd = r + rr;
-    }
+    // data starts right after the band (band đã dừng trước dòng dữ liệu đầu)
+    const bandEnd = r + band.length - 1;
     return {
       headerRow: r, dataStart: bandEnd + 1, sttCol, nameCol,
       progressCol: progress?.col ?? null, statusCol: status?.col ?? null,

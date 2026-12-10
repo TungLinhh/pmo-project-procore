@@ -52,9 +52,17 @@ export function locateShopHeader(rows, maxScan = 40) {
       if (best == null) continue;
       codeCol = best;
     }
-    // band = this row + up to 3 following rows (tier-2/3 sub-headers)
+    // band = this row + up to 3 following rows (tier-2/3 sub-headers).
+    // Dừng trước dòng dữ liệu đầu: ô mã đã mang giá trị mã thật (như
+    // material_supply) — trước đây band nuốt 3 dòng vô điều kiện và regex
+    // bandEnd khớp cả tên dữ liệu ("Bản vẽ tuần 1") nên mất dòng đầu im lặng.
     const band = [row];
-    for (let k = 1; k <= 3 && r + k < rows.length; k++) band.push(rows[r + k] || []);
+    for (let k = 1; k <= 3 && r + k < rows.length; k++) {
+      const candidate = rows[r + k] || [];
+      const codeVal = toText(candidate[codeCol]);
+      if (codeVal && (looksLikeCode(codeVal) || /\d/.test(codeVal))) break;
+      band.push(candidate);
+    }
     const at = (rr, c) => N((band[rr] || [])[c]);
     const findInBand = (re, fromCol = 0, toCol = 400) => {
       for (let rr = 0; rr < band.length; rr++) {
@@ -129,12 +137,8 @@ export function locateShopHeader(rows, maxScan = 40) {
         if (tierActual != null) rounds[0].actual = tierActual;
       }
     }
-    // data starts after the last header-ish row of the band
-    let bandEnd = r;
-    for (let rr = 0; rr < band.length; rr++) {
-      const cells = (band[rr] || []).map(N).join(' ');
-      if (/lan\s*\d|du kien|thuc te|bql|ngay|tuan|week|ma hieu|ten ban ve|phe duyet|ghi chu/.test(cells)) bandEnd = r + rr;
-    }
+    // data starts right after the band (band đã dừng trước dòng dữ liệu đầu)
+    const bandEnd = r + band.length - 1;
     return {
       headerRow: r, dataStart: bandEnd + 1, codeCol, nameCol,
       progressCol: progress?.col ?? null, approvalCol: approval?.col ?? null, noteCol: note?.col ?? null,

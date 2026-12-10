@@ -13,7 +13,7 @@ let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`); if (!cond) failures++; };
 const DB = process.env.DATABASE_URL || 'postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo';
 const BASE = 'http://localhost:3122';
-const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3122', TEST_FAST_SECRET: 'fast-test-token', TEST_WH_SECRET: 'wh-test-secret' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', ['backend/src/index.js'], { env: { ...process.env, DATABASE_URL: DB, PORT: '3122', FAST_TEST_SECRET: 'fast-test-token', WEBHOOK_TEST_SECRET: 'wh-test-secret', ERP_ALLOW_LOOPBACK: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
 await waitForServerOrDump(BASE, srv);
 
 // Local stubs: FAST API (Bearer check) + webhook receiver (HMAC verify).
@@ -63,11 +63,11 @@ try {
   const mkProfile = async (body) => fetch(BASE + '/api/erp/profiles', { method: 'POST', headers: JH(adminT), body: JSON.stringify(body) }).then(async r => ({ s: r.status, j: await r.json() }));
 
   // 1. FAST profile validation.
-  const bad1 = await mkProfile({ name: 'FW1', connector: 'fast', secret_env: 'TEST_FAST_SECRET', config: {} });
+  const bad1 = await mkProfile({ name: 'FW1', connector: 'fast', secret_env: 'FAST_TEST_SECRET', config: {} });
   ok(bad1.s === 400, `fast needs base_url (got ${bad1.s})`);
-  const bad2 = await mkProfile({ name: 'FW2', connector: 'webhook', secret_env: 'TEST_WH_SECRET', config: {} });
+  const bad2 = await mkProfile({ name: 'FW2', connector: 'webhook', secret_env: 'WEBHOOK_TEST_SECRET', config: {} });
   ok(bad2.s === 400, `webhook needs url (got ${bad2.s})`);
-  const fp = await mkProfile({ name: 'FAST-TEST', connector: 'fast', secret_env: 'TEST_FAST_SECRET', config: { base_url: `http://127.0.0.1:${stubPort}`, app_id: 'pmotest' } });
+  const fp = await mkProfile({ name: 'FAST-TEST', connector: 'fast', secret_env: 'FAST_TEST_SECRET', config: { base_url: `http://127.0.0.1:${stubPort}`, app_id: 'pmotest' } });
   ok(fp.s === 201, `fast profile created (got ${fp.s})`);
   created.profiles.push(fp.j.id);
 
@@ -83,7 +83,7 @@ try {
   ok(pull.s === 200 && pull.j.vendors?.[0]?.name === 'FAST Vendor A' && 'match' in pull.j.vendors[0], 'pull returns matchable vendors');
 
   // 4. Webhook profile + ping with HMAC verify.
-  const wp = await mkProfile({ name: 'WH-TEST', connector: 'webhook', secret_env: 'TEST_WH_SECRET', config: { url: `http://127.0.0.1:${stubPort}/hook`, events: ['ping', 'payment_request.approved'] } });
+  const wp = await mkProfile({ name: 'WH-TEST', connector: 'webhook', secret_env: 'WEBHOOK_TEST_SECRET', config: { url: `http://127.0.0.1:${stubPort}/hook`, events: ['ping', 'payment_request.approved'] } });
   ok(wp.s === 201, `webhook profile created (got ${wp.s})`);
   created.profiles.push(wp.j.id);
   const ping = await fetch(BASE + '/api/erp/webhooks/test', { method: 'POST', headers: JH(adminT), body: JSON.stringify({ profile_id: wp.j.id }) }).then(async r => ({ s: r.status, j: await r.json() }));
@@ -104,7 +104,7 @@ try {
   }
 
   // 6. Dead endpoint → 502 + failed log row (fast, local closed port).
-  const dead = await mkProfile({ name: 'WH-DEAD', connector: 'webhook', secret_env: 'TEST_WH_SECRET', config: { url: 'http://127.0.0.1:9/hook', events: ['ping'] } });
+  const dead = await mkProfile({ name: 'WH-DEAD', connector: 'webhook', secret_env: 'WEBHOOK_TEST_SECRET', config: { url: 'http://127.0.0.1:9/hook', events: ['ping'] } });
   created.profiles.push(dead.j.id);
   const dp = await fetch(BASE + '/api/erp/webhooks/test', { method: 'POST', headers: JH(adminT), body: JSON.stringify({ profile_id: dead.j.id }) }).then(r => r.status);
   ok(dp === 502, `dead endpoint → 502 after retries (got ${dp})`);

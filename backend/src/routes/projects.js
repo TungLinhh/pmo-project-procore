@@ -11,6 +11,7 @@ import { errorBody } from '../lib/error-body.js';
 import { retiredRoute, projectPath } from '../lib/retired.js';
 import { dateOnly, localDateStr } from '../lib/dates.js';
 import { intParam, intQuery, dateParam } from '../lib/params.js';
+import { canAccess } from '../lib/permissions.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -630,6 +631,9 @@ router.get('/:id/control-summary', async (req, res) => {
     const { collectV2Metrics } = await import('../lib/control-v2.js');
     const { getManpowerLoading } = await import('../lib/manpower-plan.js');
     const { getQaSummary } = await import('../lib/pillars.js');
+    // Auth M1: khối payment chỉ trả khi user đọc được payment của dự án này
+    // (route gate schedule.read — SITE không được thấy số tiền qua đây).
+    const canReadPayment = await canAccess(req.user.role, 'payment', 'read', Number(pid), req.user.id);
     // Đo dữ liệu v2 một lần, truyền cho S-curve + health để không quét lặp.
     const v2 = await collectV2Metrics(Number(pid));
     const [
@@ -648,12 +652,16 @@ router.get('/:id/control-summary', async (req, res) => {
          LEFT JOIN work_items wi ON wi.id = sd.work_item_id
          WHERE sd.project_id = $1 ORDER BY sd.id DESC LIMIT $2`
       ).allAsync(pid, 200),
-      db.prepare('SELECT * FROM payments WHERE project_id = ? ORDER BY id DESC').allAsync(pid),
-      db.prepare(
-        `SELECT pr.*, i.contract_id, c.contract_no FROM payment_requests pr
-         JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
-         WHERE c.project_id = $1 ORDER BY pr.due_date ASC LIMIT $2`
-      ).allAsync(pid, 200),
+      canReadPayment
+        ? db.prepare('SELECT * FROM payments WHERE project_id = ? ORDER BY id DESC LIMIT 2000').allAsync(pid)
+        : Promise.resolve([]),
+      canReadPayment
+        ? db.prepare(
+            `SELECT pr.*, i.contract_id, i.invoice_no, c.contract_no FROM payment_requests pr
+             JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
+             WHERE c.project_id = $1 ORDER BY pr.due_date ASC LIMIT $2`
+          ).allAsync(pid, 500)
+        : Promise.resolve([]),
       db.prepare(
         `SELECT m.*, z.code AS zone_code, wi.code AS work_item_code FROM materials m
          LEFT JOIN zones z ON z.id = m.zone_id
