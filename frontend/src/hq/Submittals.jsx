@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
-import { submittals } from '../api/index.js';
+import { submittals, projects, defaultProjectId } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { usePermission } from '../hooks/usePermission.js';
 import { t, useLang } from '../i18n/index.js';
@@ -40,7 +40,8 @@ export default function Submittals() {
   useLang();
   const canWrite = usePermission('shop', 'write');
   const canApprove = usePermission('shop', 'approve');
-  const [projectId] = useProjectSelection();
+  const [projectId, setProjectId] = useProjectSelection();
+  const [projectError, setProjectError] = useState(null);
   const [searchParams] = useSearchParams();
   const deepLinked = useRef(false);
   const [status, setStatus] = useState('');
@@ -62,7 +63,12 @@ export default function Submittals() {
 
   const pageCount = Math.max(1, Math.ceil((knownTotal || 0) / PAGE_SIZE));
   const safePage = Math.min(Math.max(1, page), pageCount);
-  const { data: { rows }, loading, error } = useAsyncResource(
+  useEffect(() => {
+    projects.list().then((list) => { setProjectError(null); setProjectId((current) => current || defaultProjectId(list)); })
+      .catch((e) => { const err = new Error(t('shop.err_projects') + e.message); err.requestId = e.requestId; setProjectError(err); });
+  }, [setProjectId]);
+
+  const { data: { rows }, loading, error: resourceError } = useAsyncResource(
     projectId ? JSON.stringify([projectId, safePage, status, type, search, reload]) : null, async () => {
     const params = { limit: PAGE_SIZE, offset: (safePage - 1) * PAGE_SIZE };
     if (status) params.status = status;
@@ -72,6 +78,7 @@ export default function Submittals() {
     setKnownTotal(result.total ?? result.rows.length);
     return { rows: result.rows, total: result.total ?? result.rows.length };
   }, { rows: [], total: 0 });
+  const error = projectError || resourceError;
 
   async function openDetail(id) {
     setDetailError(null);
@@ -160,7 +167,7 @@ export default function Submittals() {
         </select>
       </section>
 
-      {error && <DataState kind="error" error={error} retry={() => setReload((n) => n + 1)} />}
+      {error && <DataState kind="error" error={projectError ? undefined : error} reason={projectError ? error.message : undefined} retry={() => setReload((n) => n + 1)} />}
       {!error && !projectId && !loading && <DataState kind="empty" reason={t('subm.need_project')} />}
       {!error && projectId && !loading && rows.length === 0 && <DataState kind="empty" reason={t('subm.empty')} />}
 

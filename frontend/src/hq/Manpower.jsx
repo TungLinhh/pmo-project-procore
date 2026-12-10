@@ -54,7 +54,7 @@ export default function Manpower() {
     projects.list().then(list => {
       setProjectError(null);
       setSelectedProject(current => current || defaultProjectId(list));
-    }).catch(e => setProjectError(e));
+    }).catch(e => { const err = new Error(t('mp.err_projects') + e.message); err.requestId = e.requestId; setProjectError(err); });
   }, [reloadTick, setSelectedProject]);
 
   const resourceKey = !access.loading && !access.error ? JSON.stringify([selectedProject, reloadTick, canMaster]) : null;
@@ -137,7 +137,7 @@ export default function Manpower() {
 
   if(access.loading)return <PageState kind="loading" />;
   if(access.error)return <PageState error={access.error} retry={access.retry} />;
-  if (loadError) return <LoadFailure title={t('mp.h1')} error={loadError} retry={() => setReloadTick(n => n + 1)} />;
+  if (loadError) return <LoadFailure title={t('mp.h1')} error={projectError ? projectError.message : loadError} retry={() => setReloadTick(n => n + 1)} />;
 
   return (
     <div>

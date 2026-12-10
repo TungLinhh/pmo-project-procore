@@ -5,7 +5,7 @@
 // chỉ đọc từ sổ giao dịch đã ghi sổ, không có ô "nhập %" hay số tồn gõ tay.
 import { useEffect, useState } from 'react';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
-import { procurement, masterData } from '../api/index.js';
+import { procurement, masterData, projects, defaultProjectId } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { usePermission } from '../hooks/usePermission.js';
 import { t, useLang } from '../i18n/index.js';
@@ -92,7 +92,8 @@ function LinesEditor({ lines, setLines, withPrice, testPrefix }) {
 
 export default function Procurement() {
   useLang();
-  const [projectId] = useProjectSelection();
+  const [projectId, setProjectId] = useProjectSelection();
+  const [projectError, setProjectError] = useState(null);
   const canWrite = usePermission('material', 'write');
   const canApprove = usePermission('material', 'approve');
   const canManageWarehouse = usePermission('master_data', 'write');
@@ -120,7 +121,12 @@ export default function Procurement() {
   const [warehouseForm, setWarehouseForm] = useState({ code: '', name_vi: '', type: 'SITE' });
   const [vendorForm, setVendorForm] = useState({ code: '', name: '' });
 
-  const { data: { summary, warehouses, mrs, pos, grns, stock }, loading, error } = useAsyncResource(
+  useEffect(() => {
+    projects.list().then((list) => { setProjectError(null); setProjectId((current) => current || defaultProjectId(list)); })
+      .catch((e) => { const err = new Error(t('mat.err_projects') + e.message); err.requestId = e.requestId; setProjectError(err); });
+  }, [setProjectId]);
+
+  const { data: { summary, warehouses, mrs, pos, grns, stock }, loading, error: resourceError } = useAsyncResource(
     projectId ? JSON.stringify([projectId, tab, reload, page.page, page.pageSize]) : null, async () => {
     const listParams = { limit: page.pageSize, offset: (page.page - 1) * page.pageSize };
     const jobs = [procurement.summary(projectId), procurement.listWarehouses(projectId)];
@@ -159,6 +165,7 @@ export default function Procurement() {
     })();
   }, [projectId, reload]);
 
+  const error = projectError || resourceError;
   const refresh = () => setReload((n) => n + 1);
 
   async function act(fn, successKey) {
@@ -332,7 +339,7 @@ export default function Procurement() {
         </button>
       )}
     >
-      {error && <DataState kind="error" error={error} retry={refresh} />}
+      {error && <DataState kind="error" error={projectError ? undefined : error} reason={projectError ? error.message : undefined} retry={refresh} />}
       {!error && !projectId && !loading && <DataState kind="empty" reason={t('proc.need_project')} />}
 
       {!error && projectId && summary && (

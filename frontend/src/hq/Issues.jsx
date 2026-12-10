@@ -60,8 +60,8 @@ export default function Issues() {
   const [addBusy, setAddBusy] = useState(false);
 
   useEffect(() => {
-    projects.list().then((list) => { setSelectedProject(current => current || defaultProjectId(list)); })
-      .catch((e) => setProjectError(e));
+    projects.list().then((list) => { setProjectError(null); setSelectedProject(current => current || defaultProjectId(list)); })
+      .catch((e) => { const err = new Error(t('iss.err_projects') + e.message); err.requestId = e.requestId; setProjectError(err); });
   }, [setSelectedProject]);
 
   const metadata = useAsyncResource(selectedProject ? `${selectedProject}:${reloadTick}` : null, async () => {

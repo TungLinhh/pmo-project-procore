@@ -73,7 +73,7 @@ export default function Payment() {
     projects.list().then(list => {
       setProjectError(null);
       setSelectedProject(current => current || defaultProjectId(list));
-    }).catch(e => setProjectError(e));
+    }).catch(e => { const err = new Error(t('pay.err_projects') + e.message); err.requestId = e.requestId; setProjectError(err); });
   }, [reloadTick, setSelectedProject]);
 
   const mainResource = useAsyncResource(canRead && selectedProject ? `${selectedProject}:${reloadTick}` : null, async signal => {
@@ -347,7 +347,7 @@ export default function Payment() {
   if(access.loading)return <PageState kind="loading" />;
   if(access.error)return <PageState error={access.error} retry={access.retry} />;
   if(!canRead)return <PageState kind="forbidden" />;
-  if (loadError) return <LoadFailure title={t('pay.lbl_payment')} error={loadError} retry={() => setReloadTick(n => n + 1)} />;
+  if (loadError) return <LoadFailure title={t('pay.lbl_payment')} error={projectError ? projectError.message : loadError} retry={() => setReloadTick(n => n + 1)} />;
 
   return (
     <div>
