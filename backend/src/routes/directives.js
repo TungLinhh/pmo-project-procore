@@ -7,6 +7,7 @@ import { checkProjectAccess } from '../lib/project-access.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { notifyMany } from '../services/notify.js';
+import { intParam, intQuery } from '../lib/params.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -15,12 +16,15 @@ router.use(permissionMiddleware);
 router.get('/', async (req, res) => {
   const db = getDb();
   const { project_id, issue_id, limit = 50 } = req.query;
-  if (!project_id) return res.status(400).json({ error: 'project_id required' });
-  if (!(await checkProjectAccess(req.user, Number(project_id)))) return res.status(404).json({ error: 'Project not found' });
+  if (!project_id) return res.status(400).json({ error: 'project_id required', code: 'INVALID_PARAM' });
+  // Số hoá ở biên: `project_id=abc` từng thành NaN đi vào SQL ⇒ 500.
+  const projectId = intParam(project_id, { name: 'project_id' });
+  if (!(await checkProjectAccess(req.user, projectId))) return res.status(404).json({ error: 'Project not found' });
   const where = ['project_id = $1'];
-  const params = [project_id];
+  const params = [projectId];
   let i = 2;
-  if (issue_id) { where.push(`issue_id = $${i++}`); params.push(issue_id); }
+  const issueId = intQuery(issue_id, { name: 'issue_id' });
+  if (issueId !== undefined) { where.push(`issue_id = $${i++}`); params.push(issueId); }
   const parsedLimit = Number.parseInt(limit, 10);
   const lim = Math.min(Math.max(Number.isFinite(parsedLimit) ? parsedLimit : 50, 1), 200);
   params.push(lim);
@@ -40,15 +44,25 @@ router.get('/recipients', requireRole('ceo', 'admin', 'pmo'), async (req, res) =
 router.post('/', requireRole('ceo', 'admin', 'pmo'), async (req, res) => {
   const db = getDb();
   const { project_id, body, issue_id, notify_to_user_ids } = req.body || {};
-  if (!project_id || !body) return res.status(400).json({ error: 'project_id and body required' });
-  if (!(await checkProjectAccess(req.user, Number(project_id)))) {
+  if (!project_id || !body) return res.status(400).json({ error: 'project_id and body required', code: 'INVALID_PARAM' });
+  // Mọi giá trị dưới đây đi vào SQL/audit/notify: kiểm kiểu trước, đừng để
+  // `body.slice` trên object hay `id = NaN` biến lỗi người gửi thành 500.
+  const projectId = intParam(project_id, { name: 'project_id' });
+  const issueId = issue_id == null || issue_id === '' ? null : intParam(issue_id, { name: 'issue_id' });
+  if (typeof body !== 'string' || !body.trim()) {
+    return res.status(400).json({ error: 'body phải là chuỗi không rỗng', code: 'INVALID_PARAM' });
+  }
+  if (notify_to_user_ids !== undefined && notify_to_user_ids !== null && !Array.isArray(notify_to_user_ids)) {
+    return res.status(400).json({ error: 'notify_to_user_ids phải là mảng', code: 'INVALID_PARAM' });
+  }
+  if (!(await checkProjectAccess(req.user, projectId))) {
     return res.status(404).json({ error: 'Project not found' });
   }
   // Default recipients: every PM/PMO user. An explicit empty select from the
   // old hardcoded `[]` client used to notify NOBODY — that path now falls
   // back to the default instead of silently dropping the notification.
   let recipients = Array.isArray(notify_to_user_ids)
-    ? notify_to_user_ids.filter(Boolean).map(Number)
+    ? notify_to_user_ids.filter((v) => v != null && v !== '').map((v, index) => intParam(v, { name: `notify_to_user_ids[${index}]` }))
     : [];
   if (!recipients.length) {
     // role is a custom ENUM (user_role) — lower() needs a text cast.
@@ -62,13 +76,13 @@ router.post('/', requireRole('ceo', 'admin', 'pmo'), async (req, res) => {
   }
   const created = await withAudit(req, {
     action: 'DIRECTIVE', resourceType: 'directive',
-    context: { project_id },
-    after: { project_id, body, issue_id: issue_id || null },
+    context: { project_id: projectId },
+    after: { project_id: projectId, body, issue_id: issueId },
     note: `Directive: ${body.slice(0, 80)}`,
   }, async (client) => {
     const ins = await client.query(
       `INSERT INTO directives (tenant_id, project_id, issue_id, from_user_id, from_user_name, body, notify_to_user_ids) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [req.user.tenant_id, project_id, issue_id || null, req.user.id, req.user.name || 'Admin', body, recipients.join(',')]
+      [req.user.tenant_id, projectId, issueId, req.user.id, req.user.name || 'Admin', body, recipients.join(',')]
     );
     return ins.rows[0];
   });

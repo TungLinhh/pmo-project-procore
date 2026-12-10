@@ -62,34 +62,52 @@ router.get('/:id', async (req, res) => {
   res.json(r);
 });
 
+// Body id: cùng luật với path id (`intParam`). `Number('abc')` = NaN đi thẳng
+// vào câu SQL ⇒ 500; `0`/âm thì FK (hoặc cột integer trơ) nhận rồi mới hỏng.
+function parseOptionalId(value, name) {
+  if (value === undefined || value === null || value === '') return null;
+  return intParam(value, { name });
+}
+
 export async function createIssue(req, res) {
   const { project_id, title, body, category, severity, source_resource, source_id, zone_id } = req.body || {};
-  if (!project_id || !title) return res.status(400).json({ error: 'project_id and title required' });
-  if (!(await checkProjectAccess(req.user, Number(project_id)))) {
+  if (!title) return res.status(400).json({ error: 'project_id and title required' });
+  let projectId, zoneId, sourceId;
+  try {
+    // Vắng project_id cũng rơi vào đây (intParam báo "thiếu giá trị") để mọi
+    // trường hợp id sai đều có cùng mã lỗi thay vì 400 trần không `code`.
+    projectId = intParam(project_id, { name: 'project_id' });
+    zoneId = parseOptionalId(zone_id, 'zone_id');
+    sourceId = parseOptionalId(source_id, 'source_id');
+  } catch (e) {
+    return res.status(e.status || 400).json(errorBody(e));
+  }
+  if (!(await checkProjectAccess(req.user, projectId))) {
     return res.status(404).json({ error: 'Project not found' });
   }
-  if (zone_id) {
-    const zone = await getDb().prepare('SELECT id FROM zones WHERE id = ? AND project_id = ?').getAsync(zone_id, project_id);
+  if (zoneId != null) {
+    const zone = await getDb().prepare('SELECT id FROM zones WHERE id = ? AND project_id = ?').getAsync(zoneId, projectId);
     if (!zone) return res.status(404).json({ error: 'Zone not found' });
   }
   try {
     const result = await withAudit(req, {
       action: 'CREATE', resourceType: 'issue',
-      context: { project_id, zone_id, source_resource, source_id },
-      after: { project_id, title, body, category, severity, source_resource, source_id, zone_id },
+      context: { project_id: projectId, zone_id: zoneId, source_resource, source_id: sourceId },
+      after: { project_id: projectId, title, body, category, severity, source_resource, source_id: sourceId, zone_id: zoneId },
       note: `Tạo issue: ${title}`,
     }, async (client) => {
       const ins = await client.query(
         `INSERT INTO issues (tenant_id, project_id, title, body, category, severity, status, source_resource, source_id, zone_id, owner_user_id, created_at)
          VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'NORMAL'), 'OPEN', $7, $8, $9, $10, now()) RETURNING *`,
-        [req.user.tenant_id, project_id, title, body, category, severity, source_resource, source_id, zone_id, req.user.id]
+        [req.user.tenant_id, projectId, title, body, category, severity, source_resource, sourceId, zoneId, req.user.id]
       );
       const r = ins.rows[0];
-      // Update audit with real resource id (CTE for ORDER BY + LIMIT in UPDATE)
-      await client.query(
-        `WITH latest AS (SELECT id FROM audit_log WHERE resource_id = 0 AND resource_type = $2 AND context->>'project_id' = $3 ORDER BY id DESC LIMIT 1) UPDATE audit_log SET resource_id = $1 WHERE id IN (SELECT id FROM latest)`,
-        [r.id, 'issue', String(project_id)]
-      );
+      // KHÔNG "sửa lại" audit cũ có resource_id = 0/NULL: `withAudit` đã suy
+      // resource_id từ dòng INSERT trả về (lib/with-audit.js:resolveResourceId),
+      // nên dòng audit của lần tạo này đã trỏ đúng issue. Các dòng 0/NULL là
+      // lịch sử cũ không truy được nguồn; gán chúng sang issue mới là viết sai
+      // lịch sử (và bỏ qua tenant_id thì còn gán chéo tenant). Truy vấn nào sửa
+      // audit_log cũng phải khoá tenant_id và không được nhận resource_id 0/NULL.
       return r;
     });
     res.json(result);

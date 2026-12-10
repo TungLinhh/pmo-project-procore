@@ -12,6 +12,7 @@ import { getDb } from '../db/index.js';
 import { readPage, withTotal } from '../lib/pagination.js';
 import { requireFeature } from '../lib/entitlements.js';
 import { csvCell } from '../lib/csv.js';
+import { intQuery, dateParam } from '../lib/params.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -29,6 +30,46 @@ async function visibleProjectIds(user) {
       ORDER BY p.id`
   ).allAsync(user.tenant_id, user.id, user.id);
   return rows.map((row) => String(row.id));
+}
+
+function badFilter(message) {
+  return Object.assign(new Error(message), { status: 400, code: 'INVALID_PARAM' });
+}
+
+// `from`/`to` đi thẳng vào so sánh với `created_at`. Nhận đúng hai dạng đã có
+// người dùng: ngày lịch `YYYY-MM-DD` (frontend gửi từ <input type="date">) và
+// timestamp ISO đầy đủ (hợp đồng cũ của route). Chuỗi khác bị từ chối TRƯỚC SQL
+// thay vì để Postgres ném `invalid input syntax for type timestamp`.
+function dateFilter(value, name) {
+  if (value === undefined || value === '') return undefined;
+  if (typeof value !== 'string') throw badFilter(`Tham số ${name} không hợp lệ: phải là ngày`);
+  const s = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return dateParam(s, { name });
+  // Timestamp đầy đủ: chỉ nhận dạng ISO mà Postgres chắc chắn đọc được, và
+  // phần NGÀY phải có thật trên lịch (Date.parse tự cuộn 2026-02-31 sang tháng 3).
+  const m = /^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?$/.exec(s);
+  if (!m) {
+    throw badFilter(`Tham số ${name} không hợp lệ: phải là ngày YYYY-MM-DD hoặc timestamp ISO`);
+  }
+  dateParam(m[1], { name });
+  return s;
+}
+
+// Kiểm kiểu mọi bộ lọc trước khi dựng SQL. `resource_id`/`user_id` là cột
+// integer: `?resource_id=abc` từng thành `invalid input syntax for type integer`
+// ⇒ 500. Khoảng ngày đảo (from > to) cũng là lỗi người gửi ⇒ 400, không phải
+// trang rỗng khó hiểu.
+function validatedFilters(query) {
+  const from = dateFilter(query.from, 'from');
+  const to = dateFilter(query.to, 'to');
+  if (from && to && Date.parse(from) > Date.parse(to)) throw badFilter('Tham số from không được sau to');
+  return {
+    ...query,
+    resource_id: intQuery(query.resource_id, { name: 'resource_id', min: 0 }),
+    user_id: intQuery(query.user_id, { name: 'user_id', min: 0 }),
+    from,
+    to,
+  };
 }
 
 function buildWhere({ resource_type, resource_id, project_id, zone_id, issue_id, action, user_id, search, from, to }) {
@@ -57,7 +98,7 @@ function buildWhere({ resource_type, resource_id, project_id, zone_id, issue_id,
 // before/after snapshots. Tenant-level rows (no project_id) stay with
 // admin/CEO, which is where user/security actions belong.
 async function scopedWhere(user, query) {
-  const { sql, params, next } = buildWhere(query);
+  const { sql, params, next } = buildWhere(validatedFilters(query));
   const ids = await visibleProjectIds(user);
   if (ids === null) return { sql, params, ids: null, startAt: next };
   if (ids.length === 0) return { sql: `${sql} AND FALSE`, params, ids: [], startAt: next };
@@ -107,11 +148,16 @@ router.get('/export', requireFeature('audit-export'), async (req, res) => {
   if (format === 'csv') {
     const cols = ['id', 'created_at', 'action', 'resource_type', 'resource_id', 'actor_role', 'user_id', 'user_name', 'project_id', 'zone_id', 'issue_id', 'field_changes', 'note', 'before', 'after'];
     const csvEscape = (v) => csvCell(v, { alwaysQuote: true });
+    // `created_at` là timestamp, không phải ngày: `csvCell` thu Date về
+    // `YYYY-MM-DD` nên cột này từng mất hẳn giờ. Định dạng chọn: ISO 8601 UTC
+    // đủ mili giây (`YYYY-MM-DDTHH:mm:ss.sssZ`) — cùng giá trị với bản JSON,
+    // không phụ thuộc TZ của tiến trình, và `new Date(s)` đọc lại đúng instants.
+    const csvTimestamp = (v) => (v instanceof Date ? v.toISOString() : v);
     const lines = [cols.join(',')];
     for (const r of rows) {
       const ctx = r.context || {};
       const row = [
-        r.id, r.created_at, r.action, r.resource_type, r.resource_id,
+        r.id, csvTimestamp(r.created_at), r.action, r.resource_type, r.resource_id,
         r.actor_role, r.user_id, r.user_name,
         ctx.project_id, ctx.zone_id, ctx.issue_id,
         r.field_changes, r.note, r.before, r.after,

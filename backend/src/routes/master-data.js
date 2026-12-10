@@ -71,10 +71,27 @@ const PII_COLUMNS = {
   workers: ['phone'],
 };
 
+// Lỗi do người gửi ở biên: 400 kèm `code` để errorBody() trả mã ổn định cho
+// client thay vì một 500 chung chung.
+function badInput(message, code = 'INVALID_PARAM') {
+  return Object.assign(new Error(message), { status: 400, code });
+}
+
 function encodePii(table, data) {
   const out = { ...data };
   for (const col of PII_COLUMNS[table] || []) {
-    if (out[col] != null && out[col] !== '') out[col] = enc(out[col]);
+    const v = out[col];
+    if (v == null || v === '') continue;
+    // Cột PII là text. Trước đây object bị enc(String(v)) biến thành
+    // "[object Object]" rồi lưu vĩnh viễn; từ chối ở biên thay vì ghi rác.
+    if (typeof v !== 'string') throw badInput(`${col} phải là chuỗi`);
+    try {
+      out[col] = enc(v);
+    } catch (e) {
+      // enc() ném INVALID_CIPHERTEXT **không kèm status**; các cửa khác của
+      // route (assertPiiReadable) trả 400. Giữ nhất quán thay vì rơi về 500.
+      throw Object.assign(e, { status: e.status || 400 });
+    }
   }
   return out;
 }
@@ -205,8 +222,10 @@ router.post('/:resource', async (req, res) => {
   // No cycle check needed on CREATE — a brand-new row has no children, so it
   // cannot close a loop by construction. PATCH validates acyclicity.
   if (table === 'departments' && data.parent_id != null) {
-    const parent = await db.prepare('SELECT id FROM departments WHERE id = ? AND tenant_id = ?').getAsync(data.parent_id, req.user.tenant_id);
-    if (!parent) return res.status(404).json({ error: 'Parent department not found in this tenant' });
+    // parent_id là FK integer: chuỗi rác từng tới thẳng Postgres và ra 500.
+    const parentId = intParam(data.parent_id, { name: 'parent_id' });
+    const parent = await db.prepare('SELECT id FROM departments WHERE id = ? AND tenant_id = ?').getAsync(parentId, req.user.tenant_id);
+    if (!parent) return res.status(404).json({ error: 'Parent department not found in this tenant', code: 'NOT_FOUND' });
   }
   // Cùng kiểu kiểm với departments.parent_id: khoá ngoại phải trỏ tới dòng CÙNG
   // tenant. FK đơn cột của Postgres không biết tenant_id, nên nếu không kiểm ở
@@ -218,9 +237,11 @@ router.post('/:resource', async (req, res) => {
   };
   for (const fk of TENANT_FK_CHECKS[table] || []) {
     if (data[fk.col] == null) continue;
+    // Cùng lý do với departments.parent_id: FK không phải số ⇒ 400, không 500.
+    const refId = intParam(data[fk.col], { name: fk.col });
     const ref = await db.prepare(`SELECT id FROM ${fk.table} WHERE id = ? AND tenant_id = ?`)
-      .getAsync(data[fk.col], req.user.tenant_id);
-    if (!ref) return res.status(404).json({ error: `${fk.label} not found in this tenant` });
+      .getAsync(refId, req.user.tenant_id);
+    if (!ref) return res.status(404).json({ error: `${fk.label} not found in this tenant`, code: 'NOT_FOUND' });
   }
   const placeholders = safe.map((_, i) => `$${i + 1}`).join(', ');
   try {
@@ -336,7 +357,7 @@ router.patch('/:resource/:id', async (req, res) => {
     if (v === null) patch[k] = null;
     else if (typeof v === 'string') patch[k] = v;
     else if (typeof v === 'number' || typeof v === 'boolean') patch[k] = v;
-    else return res.status(400).json({ error: `Kiểu dữ liệu không hợp lệ cho ${k}` });
+    else return res.status(400).json({ error: `Kiểu dữ liệu không hợp lệ cho ${k}`, code: 'INVALID_PARAM' });
   }
   if (!Object.keys(patch).length) return res.status(400).json({ error: 'Nothing to update' });
 

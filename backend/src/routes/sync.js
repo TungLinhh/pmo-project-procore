@@ -14,6 +14,7 @@ import { resolveConflict } from '../lib/validation.js';
 import { checkTransition } from '../lib/transitions.js';
 import { applyClientPayload, validateSyncPayload } from '../lib/sync-apply.js';
 import { errorBody } from '../lib/error-body.js';
+import { intParam } from '../lib/params.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -45,8 +46,14 @@ router.post('/enqueue', async (req, res) => {
   if (!client_id || typeof client_id !== 'string' || client_id.length > 100) {
     return res.status(400).json({ error: 'client_id (uuid string ≤100) required — retries reuse it' });
   }
-  if (server_record_id !== null && !Number.isInteger(server_record_id)) {
-    return res.status(400).json({ error: 'server_record_id must be integer or null' });
+  // Id lồng trong body: cùng luật với path id. `Number.isInteger` một mình
+  // nhận cả 0 và số âm, rồi chúng đi vào cột id / audit resource_id.
+  if (server_record_id !== null) {
+    try {
+      intParam(server_record_id, { name: 'server_record_id' });
+    } catch (e) {
+      return res.status(e.status || 400).json(errorBody(e));
+    }
   }
   let patch;
   try {
@@ -90,10 +97,16 @@ router.post('/enqueue', async (req, res) => {
 router.post('/resolve', async (req, res) => {
   const db = getDb();
   const { queue_id, winner } = req.body || {};
-  if (!queue_id || !['SERVER', 'CLIENT'].includes(winner)) {
+  if (!['SERVER', 'CLIENT'].includes(winner)) {
     return res.status(400).json({ error: 'queue_id and winner=SERVER|CLIENT required' });
   }
-  const item = await db.prepare('SELECT * FROM offline_sync_queue WHERE id = ?').getAsync(queue_id);
+  let queueId;
+  try {
+    queueId = intParam(queue_id, { name: 'queue_id' });
+  } catch (e) {
+    return res.status(e.status || 400).json(errorBody(e));
+  }
+  const item = await db.prepare('SELECT * FROM offline_sync_queue WHERE id = ?').getAsync(queueId);
   if (!item) return res.status(404).json({ error: 'Not found' });
   if (!canResolve(req, item)) return res.status(403).json({ error: 'Only the queue owner (or admin/CEO) can resolve' });
   const t = checkTransition('sync_item', item.status, 'RESOLVED');
