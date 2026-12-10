@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {getPool} from '../../db/index.js';
 import {BUSINESS_TODAY_SQL} from '../dates.js';
 import {proposalFingerprint} from '../schedule-proposal.js';
-import {createBaselineVersion,lockProject} from '../baseline.js';
+import {createBaselineVersion,lockProject,planningScheduleSource,updateScheduleDates} from '../baseline.js';
 import {readPlannerSnapshot} from './source.js';
 import {recoveryOptions} from './recovery.js';
 const error=(status,message)=>Object.assign(Error(message),{status});
@@ -15,7 +15,7 @@ export async function plannerFingerprint(client,projectId,tenantId){
 }
 // SHARE locks also cover legacy writers that do not take the project row lock.
 export async function lockPlannerSources(client,projectId){
- await client.query(`LOCK TABLE projects,construction_schedule_items,schedule_links,site_holidays,departments,${sources.join(',')} IN SHARE ROW EXCLUSIVE MODE`);
+ await client.query(`LOCK TABLE projects,construction_schedule_items,activities,schedule_links,site_holidays,departments,${sources.join(',')} IN SHARE ROW EXCLUSIVE MODE`);
  await lockProject(client,projectId);
 }
 export async function prepareDraft({projectId,tenantId,request,option='ACCEPT_DELAY'}){
@@ -70,8 +70,11 @@ export async function decideDraft(client,{id,projectId,tenantId,userId,reason,ap
   // ghi lại trạng thái trung thực thay vì để 200 trông như thành công.
   if(acceptingDelay)acceptance={accepted:true,still_infeasible:true,target_end_date:plan.target?.end_date??null,finish_date:(plan.project_finish_date||plan.after?.finish_date)??null,shortfall_working_days:plan.target?.shortfall_working_days??null};
   if(plan.calendar.provenance==='ASSUMED'||plan.assumptions?.length)throw error(422,'Approved calendar required before applying');
-  for(const change of draft.result.options?.find(o=>o.type===draft.result.option)?.link_changes||[])await client.query('UPDATE schedule_links SET link_type=$1,lag_days=$2 WHERE id=$3 AND project_id=$4',[change.after.link_type,change.after.lag_days,change.link_id,projectId]);
-  for(const a of plan.activities)await client.query('UPDATE construction_schedule_items SET plan_start_date=$1,plan_end_date=$2,plan_duration_days=$3 WHERE id=$4 AND project_id=$5',[a.after.start_date,a.after.end_date,a.after.duration_working_days,a.activity_id,projectId]);
+  const itemSource=await planningScheduleSource(client,projectId);
+  // v2 không có schedule_links: plan sinh từ activities không có link_changes
+  // để ghi (snapshot links=[]), bỏ qua thay vì UPDATE bảng legacy theo id lạ.
+  if(itemSource!=='v2')for(const change of draft.result.options?.find(o=>o.type===draft.result.option)?.link_changes||[])await client.query('UPDATE schedule_links SET link_type=$1,lag_days=$2 WHERE id=$3 AND project_id=$4',[change.after.link_type,change.after.lag_days,change.link_id,projectId]);
+  for(const a of plan.activities)await updateScheduleDates(client,itemSource,projectId,a.activity_id,{start:a.after.start_date,end:a.after.end_date,duration:a.after.duration_working_days});
   await client.query('UPDATE projects SET end_date=$1 WHERE id=$2 AND tenant_id=$3',[plan.project_finish_date||plan.after.finish_date,projectId,tenantId]);
   for(const d of plan.department_deadline_shifts.rows)await client.query(`INSERT INTO planner_department_deadlines(tenant_id,project_id,department_id,deadline,draft_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(project_id,department_id) DO UPDATE SET deadline=EXCLUDED.deadline,draft_id=EXCLUDED.draft_id`,[tenantId,projectId,d.department_id,d.after_deadline,id]);
   for(const k of draft.result.kpi_targets.filter(k=>k.status==='AVAILABLE')){

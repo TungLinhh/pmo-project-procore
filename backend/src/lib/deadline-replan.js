@@ -11,6 +11,7 @@ import { proposalFingerprint } from './schedule-proposal.js';
 import { computeCpm, compressSchedule, mapToCalendar, rowDurationDays, dateDiffDays, normalizeGaps, detectSummaryRows, workingDayBudget } from './cpm.js';
 import { localDateStr, dateOnly, parseDateOnly } from './dates.js';
 import { normalizeProgress, isCompleteProgress } from './progress-presentation.js';
+import { readProgressActivities, resolveSources } from './source-of-truth.js';
 
 const todayStr = () => localDateStr();
 const asDateStr = (v) => dateOnly(v);
@@ -21,12 +22,23 @@ export function isValidDateStr(v) {
 
 async function loadScheduleRows(projectId) {
   const db = getDb();
+  // Đọc theo nguồn miền progress như pillar-sim/schedule-compress: v2 qua
+  // source-of-truth, legacy giữ query cũ. Áp dụng đi qua schedule-compress
+  // (ghi đúng bảng nguồn), nên draft sinh từ activities ghi về activities.
+  const resolved = await resolveSources(projectId, db);
+  const isV2 = resolved.progress.source === 'v2';
   const [rows, links] = await Promise.all([
-    db.prepare(
-      `SELECT id, zone_id, name_vi, progress_pct, status, plan_start_date, actual_start_date, plan_end_date, plan_duration_days
-       FROM construction_schedule_items WHERE project_id = ?`
-    ).allAsync(projectId),
-    db.prepare('SELECT predecessor_id, successor_id, link_type, lag_days FROM schedule_links WHERE project_id = ?').allAsync(projectId),
+    isV2
+      ? readProgressActivities(projectId, db, resolved).then((rs) => rs.map((r) => ({
+          id: r.id, zone_id: r.zone_id, name_vi: r.name, progress_pct: r.progress_pct, status: r.status,
+          plan_start_date: r.planned_start, actual_start_date: null,
+          plan_end_date: r.planned_end, plan_duration_days: r.duration_days,
+        })))
+      : db.prepare(
+          `SELECT id, zone_id, name_vi, progress_pct, status, plan_start_date, actual_start_date, plan_end_date, plan_duration_days
+           FROM construction_schedule_items WHERE project_id = ?`
+        ).allAsync(projectId),
+    isV2 ? Promise.resolve([]) : db.prepare('SELECT predecessor_id, successor_id, link_type, lag_days FROM schedule_links WHERE project_id = ?').allAsync(projectId),
   ]);
   for (const r of rows) {
     for (const k of ['plan_start_date', 'actual_start_date', 'plan_end_date']) {

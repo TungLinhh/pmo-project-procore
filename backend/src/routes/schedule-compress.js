@@ -12,7 +12,8 @@ import { requireProjectAccess, checkProjectAccess } from '../lib/project-access.
 import { requireFeature } from '../lib/entitlements.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
-import { classifyScheduleFingerprint, lockProject, readScheduleRows, scheduleFingerprint, ensureCurrentBaseline, createBaselineVersion } from '../lib/baseline.js';
+import { classifyScheduleFingerprint, lockProject, planningScheduleSource, readScheduleRows, scheduleFingerprint, updateScheduleDates, ensureCurrentBaseline, createBaselineVersion } from '../lib/baseline.js';
+import { readProgressActivities, resolveSources } from '../lib/source-of-truth.js';
 import { computeCpm, compressSchedule, mapToCalendar, rowDurationDays, dateDiffDays, normalizeGaps, detectSummaryRows, workingDayBudget } from '../lib/cpm.js';
 import { errorBody } from '../lib/error-body.js';
 import { proposalFingerprint, requireFreshProposal, requireFreshProposalHash } from '../lib/schedule-proposal.js';
@@ -88,12 +89,22 @@ const asDateStr = (v) => v instanceof Date
 
 async function loadSchedule(projectId) {
   const db = getDb();
+  // Đọc theo nguồn miền progress: v2 qua source-of-truth (map planned_* ->
+  // plan_*), legacy giữ nguyên query cũ. Link chỉ tồn tại ở legacy.
+  const resolved = await resolveSources(projectId, db);
+  const isV2 = resolved.progress.source === 'v2';
   const [rows, links] = await Promise.all([
-    db.prepare(
-      `SELECT id, zone_id, name_vi, progress_pct, status, plan_start_date, actual_start_date, plan_end_date, plan_duration_days
-       FROM construction_schedule_items WHERE project_id = ?`
-    ).allAsync(projectId),
-    db.prepare('SELECT predecessor_id, successor_id, link_type, lag_days FROM schedule_links WHERE project_id = ?').allAsync(projectId),
+    isV2
+      ? readProgressActivities(projectId, db, resolved).then((rs) => rs.map((r) => ({
+          id: r.id, zone_id: r.zone_id, name_vi: r.name, progress_pct: r.progress_pct, status: r.status,
+          plan_start_date: r.planned_start, actual_start_date: null,
+          plan_end_date: r.planned_end, plan_duration_days: r.duration_days,
+        })))
+      : db.prepare(
+          `SELECT id, zone_id, name_vi, progress_pct, status, plan_start_date, actual_start_date, plan_end_date, plan_duration_days
+           FROM construction_schedule_items WHERE project_id = ?`
+        ).allAsync(projectId),
+    isV2 ? Promise.resolve([]) : db.prepare('SELECT predecessor_id, successor_id, link_type, lag_days FROM schedule_links WHERE project_id = ?').allAsync(projectId),
   ]);
   // pg returns DATE as JS Date objects — normalize to YYYY-MM-DD strings once,
   // so the pure engine (string date math) never sees a Date.
@@ -301,12 +312,13 @@ export async function applyScheduleScenario(req, res) {
       await lockProject(client, sc.project_id);
       const fresh = (await client.query('SELECT * FROM schedule_scenarios WHERE id=$1 FOR UPDATE', [sc.id])).rows[0];
       if (!fresh || fresh.status !== 'DRAFT') throw httpError(409, 'Proposal is not DRAFT; preview again');
-      await client.query('SELECT id FROM construction_schedule_items WHERE project_id=$1 ORDER BY id FOR UPDATE', [sc.project_id]);
+      const itemSource = await planningScheduleSource(client, sc.project_id);
+      await client.query(`SELECT id FROM ${itemSource === 'v2' ? 'activities' : 'construction_schedule_items'} WHERE project_id=$1 ORDER BY id FOR UPDATE`, [sc.project_id]);
       await requireFreshProposal(client, fresh, req.user.tenant_id);
       const out = fresh.result;
       if (!out.feasible) throw httpError(422, 'Reviewed proposal is infeasible');
       const beforeBaseline=await ensureCurrentBaseline(client,sc.project_id,req.user.id);
-      const currentRows = (await client.query('SELECT * FROM construction_schedule_items WHERE project_id=$1 ORDER BY id', [sc.project_id])).rows;
+      const currentRows = await readScheduleRows(client, sc.project_id);
       const byId = new Map(currentRows.map(r => [r.id, r]));
       const changes = [];
       // B1: áp theo TOÀN BỘ cal (mọi hạng mục sống), không chỉ per_item (đã
@@ -322,7 +334,7 @@ export async function applyScheduleScenario(req, res) {
         const before = { plan_start_date: cur.plan_start_date && asDateStr(cur.plan_start_date), plan_end_date: cur.plan_end_date && asDateStr(cur.plan_end_date), plan_duration_days: cur.plan_duration_days };
         const after = { plan_start_date: item.new_start, plan_end_date: item.new_end, plan_duration_days: out.durations?.[item.id] ?? cur.plan_duration_days };
         if (JSON.stringify(before) === JSON.stringify(after)) continue;
-        await client.query('UPDATE construction_schedule_items SET plan_start_date=$1,plan_end_date=$2,plan_duration_days=$3 WHERE id=$4 AND project_id=$5', [after.plan_start_date,after.plan_end_date,after.plan_duration_days,item.id,sc.project_id]);
+        await updateScheduleDates(client, itemSource, sc.project_id, item.id, { start: after.plan_start_date, end: after.plan_end_date, duration: after.plan_duration_days });
         changes.push({id:item.id,before,after});
       }
       const projectBefore = (await client.query('SELECT start_date::text,end_date::text FROM projects WHERE id=$1', [sc.project_id])).rows[0];
@@ -432,11 +444,11 @@ router.post('/schedule-scenarios/:id/rollback', ...CAN_APPROVE, async (req, res)
           throw error;
         }
       }
+      const rollbackSource = currentRows[0]?.item_source || 'legacy';
       for (const c of changes) {
-        await client.query(
-          `UPDATE construction_schedule_items SET plan_start_date = $1, plan_end_date = $2, plan_duration_days = $3 WHERE id = $4 AND project_id = $5`,
-          [c.before.plan_start_date, c.before.plan_end_date, c.before.plan_duration_days, c.id, sc.project_id]
-        );
+        await updateScheduleDates(client, rollbackSource, sc.project_id, c.id, {
+          start: c.before.plan_start_date, end: c.before.plan_end_date, duration: c.before.plan_duration_days,
+        });
       }
       if (sc.result?.project_before) {
         await client.query('UPDATE projects SET start_date=$1,end_date=$2 WHERE id=$3',[sc.result.project_before.start_date,sc.result.project_before.end_date,sc.project_id]);

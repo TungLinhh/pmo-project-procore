@@ -1,6 +1,7 @@
 import {isoDate} from '../schedule-planner/calendar.js';
 import {addDaysStr} from '../dates.js';
 import {normalizeProgress} from '../progress-presentation.js';
+import {planningScheduleSource} from '../baseline.js';
 export const dateShift=(date,days)=>{isoDate(date);return addDaysStr(date,days);};
 export function referenceRates({items,inputs,observations,calendar,holidays=[],endDate}){
  const startDate=dateShift(endDate,-28),signed=calendar?.owner_id&&calendar.calendar_source&&calendar.working_weekdays?.length;
@@ -22,7 +23,10 @@ export function referenceRates({items,inputs,observations,calendar,holidays=[],e
  return {schema_version:1,window_calendar_weeks:4,project:scope(leaves,'project',null),departments:[...new Set(leaves.map(i=>byInput.get(i.id)?.department_id).filter(Boolean))].map(id=>scope(leaves.filter(i=>byInput.get(i.id)?.department_id===id),'department',id)),activities:leaves.map(i=>scope([i],'activity',i.id)),department_reason:leaves.some(i=>byInput.get(i.id)?.department_id)?null:'no activity-to-department mapping',exclusions:[]};
 }
 export async function readReferenceRates(client,projectId,tenantId,endDate){
- const items=(await client.query('SELECT id,work_item_id FROM construction_schedule_items WHERE project_id=$1 ORDER BY id',[projectId])).rows;
+ // Quan sát tiến độ của rates là daily_work_items theo work_item_id (legacy);
+ // activities v2 không có work_item_id nên reference rates khai UNAVAILABLE
+ // trung thực thay vì map nhầm boq_item_id sang work_item_id.
+ const items=(await planningScheduleSource(client,projectId))==='v2'?[]:(await client.query('SELECT id,work_item_id FROM construction_schedule_items WHERE project_id=$1 ORDER BY id',[projectId])).rows;
  const inputs=(await client.query('SELECT * FROM activity_metric_inputs WHERE project_id=$1 AND tenant_id=$2',[projectId,tenantId])).rows;
  const calendar=(await client.query('SELECT * FROM project_metric_policies WHERE project_id=$1 AND tenant_id=$2',[projectId,tenantId])).rows[0];
  const holidays=(await client.query('SELECT holiday_date::text d FROM site_holidays WHERE tenant_id IS NULL OR tenant_id=$1',[tenantId])).rows.map(h=>h.d);

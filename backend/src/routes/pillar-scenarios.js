@@ -18,7 +18,7 @@ import { dateOnly, localDateStr, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 import { errorBody } from '../lib/error-body.js';
 import {
   classifyScheduleFingerprint, createBaselineVersion, ensureCurrentBaseline, getCurrentBaseline, lockProject,
-  readScheduleRows, restoreBaseline, scheduleLinksFingerprint,
+  readScheduleRows, restoreBaseline, scheduleLinksFingerprint, updateScheduleDates,
 } from '../lib/baseline.js';
 
 const router = Router({ mergeParams: true });
@@ -120,7 +120,8 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
       const previewFingerprint = scenario.baseline_fingerprint || previewResult?.baseline?.schedule_fingerprint;
       const fingerprintCheck = classifyScheduleFingerprint(currentRows, previewFingerprint);
       const previewDependencyFingerprint = previewResult?.baseline?.dependency_fingerprint;
-      if (scenario.type === 'CTL-02' && previewDependencyFingerprint) {
+      const itemSource = currentRows[0]?.item_source || 'legacy';
+      if (scenario.type === 'CTL-02' && previewDependencyFingerprint && itemSource === 'legacy') {
         const currentLinks = (await client.query(
           'SELECT predecessor_id, successor_id, link_type, lag_days FROM schedule_links WHERE project_id = $1 ORDER BY id',
           [scenario.project_id],
@@ -164,12 +165,9 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
         }
         if (!changes.length) throw Object.assign(new Error(`${scenario.type} CPM plan has no applicable schedule change`), { status: 422 });
         for (const change of changes) {
-          await client.query(
-            `UPDATE construction_schedule_items
-             SET plan_start_date = $1::date, plan_end_date = $2::date, plan_duration_days = $3
-             WHERE id = $4 AND project_id = $5`,
-            [change.after.plan_start_date, change.after.plan_end_date, change.after.plan_duration_days, change.id, scenario.project_id],
-          );
+          await updateScheduleDates(client, itemSource, scenario.project_id, change.id, {
+            start: change.after.plan_start_date, end: change.after.plan_end_date, duration: change.after.plan_duration_days,
+          });
         }
       } else if (scenario.type !== 'CTL-04' && shiftDays !== 0) {
         const rawPriority = scenario.type === 'CTL-02' ? params.priority_item_ids : null;
@@ -195,15 +193,18 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
           });
         }
         if (!changes.length) throw Object.assign(new Error('no open items with plan_end_date to shift'), { status: 422 });
+        const shiftCols = itemSource === 'v2'
+          ? { start: 'planned_start', end: 'planned_end', dur: 'duration_days' }
+          : { start: 'plan_start_date', end: 'plan_end_date', dur: 'plan_duration_days' };
         for (const change of changes) {
           await client.query(
-            `UPDATE construction_schedule_items
-             SET plan_end_date = plan_end_date + $1::int,
-                 plan_start_date = CASE WHEN plan_start_date > ${BUSINESS_TODAY_SQL} THEN plan_start_date + $1::int ELSE plan_start_date END,
-                 plan_duration_days = CASE
-                   WHEN plan_start_date IS NULL AND plan_duration_days IS NULL THEN NULL
-                   ELSE GREATEST(1, COALESCE(plan_duration_days, (plan_end_date - plan_start_date + 1)::integer)
-                     + CASE WHEN plan_start_date IS NULL OR plan_start_date > ${BUSINESS_TODAY_SQL} THEN 0 ELSE $1::int END)
+            `UPDATE ${itemSource === 'v2' ? 'activities' : 'construction_schedule_items'}
+             SET ${shiftCols.end} = ${shiftCols.end} + $1::int,
+                 ${shiftCols.start} = CASE WHEN ${shiftCols.start} > ${BUSINESS_TODAY_SQL} THEN ${shiftCols.start} + $1::int ELSE ${shiftCols.start} END,
+                 ${shiftCols.dur} = CASE
+                   WHEN ${shiftCols.start} IS NULL AND ${shiftCols.dur} IS NULL THEN NULL
+                   ELSE GREATEST(1, COALESCE(${shiftCols.dur}, (${shiftCols.end} - ${shiftCols.start} + 1)::integer)
+                     + CASE WHEN ${shiftCols.start} IS NULL OR ${shiftCols.start} > ${BUSINESS_TODAY_SQL} THEN 0 ELSE $1::int END)
                  END
              WHERE id = $2 AND project_id = $3`,
             [shiftDays, change.id, scenario.project_id],

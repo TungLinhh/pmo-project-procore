@@ -22,8 +22,14 @@ export const PROPOSAL_FINGERPRINT_GENERATIONS = Object.freeze({
 async function proposalPayload(db, projectId, tenantId) {
   const project = await rows(db, 'SELECT id, start_date::text, end_date::text FROM projects WHERE id=$1 AND tenant_id=$2', [projectId, tenantId]);
   if (!project.length) throw Object.assign(new Error('Project not found'), { status: 404 });
-  const schedule = await rows(db, 'SELECT to_jsonb(s) AS data FROM construction_schedule_items s WHERE project_id=$1 ORDER BY id', [projectId]);
-  const links = await rows(db, 'SELECT to_jsonb(l) AS data FROM schedule_links l WHERE project_id=$1 ORDER BY id', [projectId]);
+  // Nguồn lịch theo miền progress: fingerprint phải đổi khi activities đổi,
+  // nếu không proposal v2 không bao giờ stale. Legacy giữ nguyên payload cũ.
+  const src = await rows(db, "SELECT EXISTS(SELECT 1 FROM activities WHERE project_id=$1 AND status NOT IN ('DRAFT','CANCELLED','VOID')) AS v2", [projectId]);
+  const isV2 = src[0]?.v2 === true;
+  const schedule = isV2
+    ? await rows(db, 'SELECT to_jsonb(s) AS data FROM activities s WHERE project_id=$1 ORDER BY id', [projectId])
+    : await rows(db, 'SELECT to_jsonb(s) AS data FROM construction_schedule_items s WHERE project_id=$1 ORDER BY id', [projectId]);
+  const links = isV2 ? [] : await rows(db, 'SELECT to_jsonb(l) AS data FROM schedule_links l WHERE project_id=$1 ORDER BY id', [projectId]);
   const holidays = await rows(db, 'SELECT to_jsonb(h) AS data FROM site_holidays h WHERE tenant_id IS NULL OR tenant_id=$1 ORDER BY id', [tenantId]);
   return { project, schedule, links, holidays };
 }

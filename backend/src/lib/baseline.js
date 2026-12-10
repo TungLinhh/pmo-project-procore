@@ -113,9 +113,59 @@ export async function lockProject(client, projectId) {
   return project.rows[0];
 }
 
+// Nguồn lịch cho planner/baseline: đúng một bảng theo source-of-truth miền
+// progress (activities đại diện mới là v2 — cùng tập activityRep với
+// source-of-truth.js, viết lại ở đây vì caller giữ pg client của transaction).
+export async function planningScheduleSource(client, projectId) {
+  const r = await client.query(
+    `SELECT EXISTS(SELECT 1 FROM activities WHERE project_id = $1 AND status NOT IN ('DRAFT','CANCELLED','VOID')) AS v2`,
+    [projectId],
+  );
+  return r.rows[0]?.v2 ? 'v2' : 'legacy';
+}
+
+// Cột lịch trên bảng nguồn: v2 dùng planned_*/duration_days, legacy plan_*.
+export const planningColumns = (source) => (source === 'v2'
+  ? { table: 'activities', start: 'planned_start', end: 'planned_end', dur: 'duration_days' }
+  : { table: 'construction_schedule_items', start: 'plan_start_date', end: 'plan_end_date', dur: 'plan_duration_days' });
+
+// Ghi ngày/duration của MỘT hạng mục lên đúng bảng nguồn. Mọi đường apply/
+// rollback của planner đi qua đây thay vì tự gọi tên bảng legacy.
+export async function updateScheduleDates(client, source, projectId, id, { start, end, duration }) {
+  const c = planningColumns(source);
+  await client.query(
+    `UPDATE ${c.table} SET ${c.start} = $1::date, ${c.end} = $2::date, ${c.dur} = $3 WHERE id = $4 AND project_id = $5`,
+    [start ?? null, end ?? null, duration ?? null, id, projectId],
+  );
+}
+
 export async function readScheduleRows(client, projectId, forUpdate = false) {
+  const source = await planningScheduleSource(client, projectId);
+  if (source === 'v2') {
+    // Shape thống nhất với legacy để fingerprint/baseline không đổi: v2 tính
+    // progress_pct từ khối lượng đã duyệt (activities không có cột này).
+    const result = await client.query(
+      `SELECT a.id, a.planned_start AS plan_start_date, a.planned_end AS plan_end_date,
+              a.duration_days AS plan_duration_days, a.status,
+              CASE WHEN a.status = 'DONE' THEN 1
+                   WHEN COALESCE(b.contract_qty, 0) > 0 THEN LEAST(1, COALESCE(pe.verified_qty, 0) / b.contract_qty)
+                   ELSE NULL END AS progress_pct,
+              'v2' AS item_source
+       FROM activities a
+       LEFT JOIN boq_items b ON b.id = a.boq_item_id
+       LEFT JOIN LATERAL (
+         SELECT SUM(p.qty) AS verified_qty FROM progress_entries p
+         WHERE p.activity_id = a.id AND p.status = 'VERIFIED'
+       ) pe ON true
+       WHERE a.project_id = $1
+       ORDER BY a.id${forUpdate ? ' FOR UPDATE OF a' : ''}`,
+      [projectId],
+    );
+    return result.rows;
+  }
   const result = await client.query(
-    `SELECT id, plan_start_date, plan_end_date, plan_duration_days, progress_pct, status
+    `SELECT id, plan_start_date, plan_end_date, plan_duration_days, progress_pct, status,
+            'legacy' AS item_source
      FROM construction_schedule_items
      WHERE project_id = $1
      ORDER BY id${forUpdate ? ' FOR UPDATE' : ''}`,
@@ -135,13 +185,14 @@ export async function getCurrentBaseline(client, projectId, forUpdate = false) {
 }
 
 export async function refreshProjectDuration(client, projectId) {
+  const c = planningColumns(await planningScheduleSource(client, projectId));
   const result = await client.query(
     `UPDATE projects p
      SET plan_duration_days = d.days
      FROM (
-       SELECT project_id, GREATEST(1, (MAX(plan_end_date) - MIN(plan_start_date) + 1)::integer) AS days
-       FROM construction_schedule_items
-       WHERE project_id = $1 AND plan_start_date IS NOT NULL AND plan_end_date IS NOT NULL
+       SELECT project_id, GREATEST(1, (MAX(${c.end}) - MIN(${c.start}) + 1)::integer) AS days
+       FROM ${c.table}
+       WHERE project_id = $1 AND ${c.start} IS NOT NULL AND ${c.end} IS NOT NULL
        GROUP BY project_id
      ) d
      WHERE p.id = d.project_id
@@ -181,18 +232,22 @@ export async function createBaselineVersion(client, {
   for (const row of rows) {
     await client.query(
       `INSERT INTO schedule_baseline_items
-         (baseline_id, schedule_item_id, plan_start_date, plan_end_date, plan_duration_days, progress_pct, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+         (baseline_id, schedule_item_id, plan_start_date, plan_end_date, plan_duration_days, progress_pct, status, item_source)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [baseline.id, row.id, dateValue(row.plan_start_date), dateValue(row.plan_end_date),
-        row.plan_duration_days, row.progress_pct, row.status],
+        row.plan_duration_days, row.progress_pct, row.status, row.item_source || 'legacy'],
     );
   }
-  await client.query(
-    `UPDATE construction_schedule_items
-     SET baseline_id = $1, baseline_version = $2
-     WHERE project_id = $3`,
-    [baseline.id, version, projectId],
-  );
+  // Đóng dấu baseline lên dòng nguồn chỉ có ở legacy (activities không có
+  // cột baseline_id/version — baseline của v2 nằm ở schedule_baselines).
+  if (!rows.length || rows[0].item_source !== 'v2') {
+    await client.query(
+      `UPDATE construction_schedule_items
+       SET baseline_id = $1, baseline_version = $2
+       WHERE project_id = $3`,
+      [baseline.id, version, projectId],
+    );
+  }
   const planDurationDays = await refreshProjectDuration(client, projectId);
   await archiveBaseline(client,baseline.id);
   return { baseline, fingerprint, itemCount: rows.length, planDurationDays };
@@ -240,15 +295,31 @@ export async function restoreBaseline(client, {
     throw error;
   }
   const snapshots = await immutableBaselineItems(client, baseline.id);
+  const restoreSource = currentRows[0]?.item_source || 'legacy';
   for (const snapshot of snapshots) {
-    await client.query(
-      `UPDATE construction_schedule_items
-       SET plan_start_date = $1, plan_end_date = $2, plan_duration_days = $3,
-           progress_pct = $4, status = $5, baseline_id = $6, baseline_version = $7
-       WHERE id = $8 AND project_id = $9`,
-      [dateValue(snapshot.plan_start_date), dateValue(snapshot.plan_end_date), snapshot.plan_duration_days,
-        snapshot.progress_pct, snapshot.status, baseline.id, baseline.version, snapshot.schedule_item_id, projectId],
-    );
+    // Snapshot của nguồn khác (id thuộc bảng kia) không bao giờ ghi lên bảng
+    // hiện tại — bỏ qua thay vì ghi nhầm id trùng namespace.
+    if ((snapshot.item_source || 'legacy') !== restoreSource) continue;
+    if (restoreSource === 'v2') {
+      // activities không có progress_pct/baseline_id: chỉ khôi phục lịch +
+      // trạng thái v2 (cùng hệ giá trị với lúc snapshot).
+      await client.query(
+        `UPDATE activities
+         SET planned_start = $1, planned_end = $2, duration_days = $3, status = $4
+         WHERE id = $5 AND project_id = $6`,
+        [dateValue(snapshot.plan_start_date), dateValue(snapshot.plan_end_date), snapshot.plan_duration_days,
+          snapshot.status, snapshot.schedule_item_id, projectId],
+      );
+    } else {
+      await client.query(
+        `UPDATE construction_schedule_items
+         SET plan_start_date = $1, plan_end_date = $2, plan_duration_days = $3,
+             progress_pct = $4, status = $5, baseline_id = $6, baseline_version = $7
+         WHERE id = $8 AND project_id = $9`,
+        [dateValue(snapshot.plan_start_date), dateValue(snapshot.plan_end_date), snapshot.plan_duration_days,
+          snapshot.progress_pct, snapshot.status, baseline.id, baseline.version, snapshot.schedule_item_id, projectId],
+      );
+    }
   }
   const replacement = await createBaselineVersion(client, {
     projectId, userId, notes: `Restore immutable baseline ${baseline.id}; replaces ${current.id}`,

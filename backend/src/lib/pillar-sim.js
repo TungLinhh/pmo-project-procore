@@ -17,7 +17,7 @@ import { collectV2Metrics } from './control-v2.js';
 import { BUSINESS_TODAY_SQL, addDaysStr, businessToday, dateOnly } from './dates.js';
 import { isCompleteProgress, normalizeProgress, toProgressPct } from './progress-presentation.js';
 import {
-  aliasLabel, classifySubmittal, sourceDetail, readMaterialSubmittals, readShopSubmittals,
+  aliasLabel, classifySubmittal, sourceDetail, readMaterialSubmittals, readProgressActivities, readShopSubmittals,
 } from './source-of-truth.js';
 
 export const SIM_TYPES = ['CTL-01', 'CTL-02', 'CTL-03', 'CTL-04', 'CTL-05', 'CTL-06'];
@@ -486,12 +486,25 @@ export async function collectSimBaseline(projectId) {
   const db = getDb();
   const v2 = await collectV2Metrics(projectId);
   const resolved = v2.sources.resolved;
+  // Lịch đọc theo nguồn miền progress: dự án v2 lấy activities qua
+  // source-of-truth (map planned_* -> plan_* để engine CPM dùng một shape);
+  // legacy giữ nguyên câu query cũ để fingerprint không đổi.
+  const scheduleSource = resolved.progress.source;
   const [items, links, manpower, outstanding, proj, cashflow, gates] = await Promise.all([
-    db.prepare(
-      `SELECT id, name_vi, zone_id, plan_start_date, plan_end_date, plan_duration_days, progress_pct, status, actual_start_date
-       FROM construction_schedule_items WHERE project_id = ? ORDER BY id`
-    ).allAsync(projectId),
-    db.prepare(
+    scheduleSource === 'v2'
+      ? readProgressActivities(projectId, db, resolved).then((rows) => rows.map((r) => ({
+          id: r.id, name_vi: r.name, zone_id: r.zone_id,
+          plan_start_date: r.planned_start, plan_end_date: r.planned_end,
+          plan_duration_days: r.duration_days, progress_pct: r.progress_pct,
+          status: r.status, actual_start_date: null,
+        })))
+      : db.prepare(
+          `SELECT id, name_vi, zone_id, plan_start_date, plan_end_date, plan_duration_days, progress_pct, status, actual_start_date
+           FROM construction_schedule_items WHERE project_id = ? ORDER BY id`
+        ).allAsync(projectId),
+    // Link v2 chưa có bảng riêng: CPM dự án v2 chạy không liên kết thay vì
+    // mượn schedule_links (id của bảng legacy) ghép nhầm sang activities.
+    scheduleSource === 'v2' ? Promise.resolve([]) : db.prepare(
       `SELECT predecessor_id, successor_id, link_type, lag_days
        FROM schedule_links WHERE project_id = ? ORDER BY id`
     ).allAsync(projectId),
@@ -533,16 +546,14 @@ export async function collectSimBaseline(projectId) {
   const open = items.filter((i) => !isItemDone(i));
   const ends = open.map((i) => dateOnly(i.plan_end_date)).filter(Boolean).sort();
   const normEnd = dateOnly(proj?.end_date);
-  const milestones = ends.map((date, index) => ({ key: `schedule_end_${index + 1}`, date, source: 'construction_schedule_items' }));
+  const milestones = ends.map((date, index) => ({ key: `schedule_end_${index + 1}`, date, source: scheduleSource === 'v2' ? 'activities' : 'construction_schedule_items' }));
   const completion = milestones.length ? milestones[milestones.length - 1].date : null;
   const floatDays = normEnd && completion ? Math.round((toDate(normEnd) - toDate(completion)) / DAY) : null;
   const dataQuality = [...(v2.data_quality || [])];
   if (!items.length) {
     dataQuality.push({
       code: 'NO_SCHEDULE_ITEMS',
-      detail: resolved.progress.source === 'v2'
-        ? 'Dự án chỉ có lịch v2 (activities); mô phỏng what-if chưa đọc được hạng mục nào từ construction_schedule_items.'
-        : 'Không có hạng mục lịch nào để mô phỏng.',
+      detail: 'Không có hạng mục lịch nào để mô phỏng.',
     });
   } else if (!ends.length) {
     dataQuality.push({ code: 'NO_PLANNED_END_DATES', detail: 'Hạng mục lịch không có plan_end_date; không có mốc hoàn thành thật.' });
@@ -578,18 +589,16 @@ export async function collectSimBaseline(projectId) {
     schedule_fingerprint: scheduleFingerprint(items),
     dependency_fingerprint: scheduleLinksFingerprint(links),
     synthetic: ends.length === 0, // true khi không có plan_end_date thật
-    // Nguồn của từng phần baseline. Lịch mô phỏng vẫn đọc bảng legacy vì
-    // đường apply ghi vào construction_schedule_items; khi dự án đã có
-    // activities v2 thì cờ schedule_v2_available nói rõ phần đó chưa dùng.
+    // Nguồn của từng phần baseline. Lịch mô phỏng đọc đúng bảng nguồn theo
+    // miền progress (activities khi v2, construction_schedule_items khi
+    // legacy) và đường apply ghi lên cùng bảng đó.
     sources: {
       // Khoá CŨ (UI đang đọc) — giữ nguyên nhãn.
       //   shop     = shop submittals
       //   material = MATERIAL submittals (không phải mua hàng)
       shop: aliasLabel('shop_submittals', resolved.shop_submittals),
       material: aliasLabel('material_submittals', resolved.material_submittals),
-      // Lịch mô phỏng vẫn đọc bảng legacy vì đường apply ghi vào
-      // construction_schedule_items.
-      schedule: 'legacy',
+      schedule: scheduleSource === 'v2' ? 'v2' : scheduleSource,
       schedule_v2_available: resolved.progress.source === 'v2',
       // Khoá TƯỜNG MINH theo miền.
       shop_submittals: sourceDetail(resolved.shop_submittals),
@@ -600,16 +609,15 @@ export async function collectSimBaseline(projectId) {
   });
 }
 
-// Readiness of a baseline for simulation. A project whose schedule lives only
-// in v2 (`activities`) has no readable `construction_schedule_items`, and a
-// project without any planned end has no real completion milestone. Both are
-// "not enough data", never a green result over invented dates.
+// Readiness of a baseline for simulation: no schedule items on the resolved
+// source, or no planned end at all, is "not enough data" — never a green
+// result over invented dates.
 export function assessBaseline(baseline) {
   const reasons = [];
   if (!sourceItemsOf(baseline).length) {
     reasons.push({
       code: 'NO_SCHEDULE_ITEMS',
-      detail: 'Không có hạng mục lịch nào để mô phỏng (dự án có thể chỉ có lịch v2).',
+      detail: 'Không có hạng mục lịch nào để mô phỏng.',
     });
   }
   if (!dateOnly(baseline?.completion)) {
