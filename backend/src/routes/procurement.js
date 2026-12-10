@@ -18,10 +18,11 @@ import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
-import { intQuery } from '../lib/params.js';
+import { intParam, intQuery } from '../lib/params.js';
 import { summarizeLeadTime } from '../lib/lead-time.js';
-import { parseDateOnly, BUSINESS_TODAY_SQL } from '../lib/dates.js';
+import { parseDateOnly, BUSINESS_TODAY_SQL, businessToday } from '../lib/dates.js';
 import { toMicros, quantize4 } from '../lib/num.js';
+import { canAccess } from '../lib/permissions.js';
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval,
   clientQ, dbQ,
@@ -35,6 +36,40 @@ const dateKey = (value) => value instanceof Date
   : value;
 const isAdminOrCeo = (user) => user?.role === 'admin' || Number(user?.is_ceo) === 1;
 const escapeLike = (term) => `%${String(term).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+// NUMERIC(18,4): 14 chữ số phần nguyên + 4 phần thập phân. Vượt ngưỡng này
+// Postgres trả 22003 `numeric field overflow` → 500; chặn ở biên thành 400.
+const MAX_NUMERIC_18_4 = 1e14;
+// Id tuỳ chọn trong body: vắng/rỗng = null; có giá trị thì phải là số nguyên.
+const optionalId = (value, name) => (value === undefined || value === null || value === ''
+  ? null
+  : intParam(value, { name }));
+// `Boolean("false")` là true. Chỉ bốn cách viết rõ nghĩa mới đổi cờ boolean.
+const booleanInput = (value) => {
+  if (value === true || value === 1 || value === '1' || value === 'true') return true;
+  if (value === false || value === 0 || value === '0' || value === 'false') return false;
+  return null;
+};
+const invalid = (res, message, code = 'INVALID_PROCUREMENT_DATA') => res.status(400).json({ error: message, code });
+
+// readPage({defaultLimit:null}) = không giới hạn khi không truyền tham số (giữ
+// đúng hành vi cũ của các route danh sách vốn không có LIMIT); có tham số thì
+// phân trang thật.
+const pageSql = (limit, offset) => (limit === null
+  ? (offset > 0 ? { text: 'OFFSET ?', args: [offset] } : { text: '', args: [] })
+  : { text: 'LIMIT ? OFFSET ?', args: [limit, offset] });
+
+// `requireResourceProject` bỏ qua id không đổi được sang số (`if (!rid) next()`),
+// rồi route gọi `Number(req.params.id)` = NaN và Postgres ném 22P02 → 500.
+// Chặn ở biên trước mọi truy vấn: id path phải là số nguyên dương.
+const requireNumericId = (req, res, next) => {
+  try {
+    intParam(req.params.id, { name: 'id' });
+    next();
+  } catch (e) {
+    res.status(e.status || 400).json(errorBody(e));
+  }
+};
 
 async function projectOr404(req, res) {
   const projectId = Number(req.params.id);
@@ -80,14 +115,20 @@ function validateLines(value, kind) {
       error.code = 'QTY_INVALID';
       throw error;
     }
+    if (qty >= MAX_NUMERIC_18_4) {
+      const error = new Error(`${kind}: qty vượt NUMERIC(18,4) (got ${line?.qty})`);
+      error.status = 400;
+      error.code = 'QTY_OUT_OF_RANGE';
+      throw error;
+    }
     return {
       material_code: materialCode,
       name_vi: name,
       unit: line.unit ? String(line.unit).trim() : null,
       qty,
       note: line.note || null,
-      boq_item_id: line.boq_item_id ? Number(line.boq_item_id) : null,
-      material_request_line_id: line.material_request_line_id ? Number(line.material_request_line_id) : null,
+      boq_item_id: optionalId(line.boq_item_id, 'boq_item_id'),
+      material_request_line_id: optionalId(line.material_request_line_id, 'material_request_line_id'),
       unit_price: asNumber(line.unit_price),
     };
   });
@@ -95,7 +136,7 @@ function validateLines(value, kind) {
 
 async function loadHeader(req, res, table, label) {
   const row = await getDb().prepare(`SELECT * FROM ${table} WHERE id = ? AND tenant_id = ?`)
-    .getAsync(Number(req.params.id), req.user.tenant_id);
+    .getAsync(intParam(req.params.id, { name: 'id' }), req.user.tenant_id);
   if (!row) {
     res.status(404).json({ error: `${label} not found` });
     return null;
@@ -154,11 +195,20 @@ projectProcurementRouter.get('/warehouses', async (req, res) => {
   try {
     const project = await projectOr404(req, res);
     if (!project) return;
-    const rows = await getDb().prepare(
+    const db = getDb();
+    const { limit, offset } = readPage(req.query, { defaultLimit: null });
+    const where = 'tenant_id = ? AND (project_id = ? OR project_id IS NULL)';
+    const params = [req.user.tenant_id, project.id];
+    const total = await db.prepare(`SELECT count(*)::int AS n FROM warehouses WHERE ${where}`)
+      .getAsync(...params);
+    const page = pageSql(limit, offset);
+    const rows = await db.prepare(
       `SELECT * FROM warehouses
-        WHERE tenant_id = ? AND (project_id = ? OR project_id IS NULL)
-        ORDER BY project_id NULLS FIRST, code`,
-    ).allAsync(req.user.tenant_id, project.id);
+        WHERE ${where}
+        ORDER BY project_id NULLS FIRST, code
+        ${page.text}`,
+    ).allAsync(...params, ...page.args);
+    withTotal(res, total.n);
     res.json(rows);
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
 });
@@ -241,8 +291,9 @@ projectProcurementRouter.post('/material-requests', async (req, res) => {
     const priority = b.priority || 'NORMAL';
     if (!['LOW', 'NORMAL', 'URGENT'].includes(priority)) return bad(res, 'invalid priority');
     const lines = validateLines(b.lines, 'MR');
-    if (b.zone_id) {
-      const zone = await getDb().prepare('SELECT id FROM zones WHERE id = ? AND project_id = ?').getAsync(Number(b.zone_id), project.id);
+    const zoneId = optionalId(b.zone_id, 'zone_id');
+    if (zoneId) {
+      const zone = await getDb().prepare('SELECT id FROM zones WHERE id = ? AND project_id = ?').getAsync(zoneId, project.id);
       if (!zone) return res.status(404).json({ error: 'Zone not found' });
     }
     const row = await withAudit(req, {
@@ -254,7 +305,7 @@ projectProcurementRouter.post('/material-requests', async (req, res) => {
       const ins = await client.query(
         `INSERT INTO material_requests (tenant_id, project_id, zone_id, code, requested_by, need_date, priority, note, created_by)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-        [req.user.tenant_id, project.id, b.zone_id || null, code, req.user.id, b.need_date || null, priority, b.note || null, req.user.id],
+        [req.user.tenant_id, project.id, zoneId, code, req.user.id, b.need_date || null, priority, b.note || null, req.user.id],
       );
       const header = ins.rows[0];
       for (const line of lines) {
@@ -326,16 +377,29 @@ projectProcurementRouter.post('/purchase-orders', async (req, res) => {
     const code = String(b.code || '').trim();
     if (!code) return bad(res, 'code required', 'CODE_REQUIRED');
     if (!b.vendor_id) return bad(res, 'vendor_id required', 'VENDOR_REQUIRED');
+    const vendorId = intParam(b.vendor_id, { name: 'vendor_id' });
     const vendor = await getDb().prepare("SELECT id FROM vendors WHERE id = ? AND tenant_id = ? AND status = 'ACTIVE'")
-      .getAsync(Number(b.vendor_id), req.user.tenant_id);
+      .getAsync(vendorId, req.user.tenant_id);
     if (!vendor) return res.status(404).json({ error: 'Vendor not found' });
-    if (b.order_date && !isIsoDate(b.order_date)) return bad(res, 'order_date must be YYYY-MM-DD');
-    if (b.expected_date && !isIsoDate(b.expected_date)) return bad(res, 'expected_date must be YYYY-MM-DD');
-    if (b.order_date && b.expected_date && b.expected_date < b.order_date) return bad(res, 'expected_date must be on/after order_date');
+    const orderDate = b.order_date || null;
+    const expectedDate = b.expected_date || null;
+    if (orderDate && !isIsoDate(orderDate)) return bad(res, 'order_date must be YYYY-MM-DD');
+    if (expectedDate && !isIsoDate(expectedDate)) return bad(res, 'expected_date must be YYYY-MM-DD');
+    if (orderDate && expectedDate && expectedDate < orderDate) return bad(res, 'expected_date must be on/after order_date');
+    // Thiếu order_date thì DB dùng hôm nay nghiệp vụ; expected_date quá khứ sẽ
+    // vi phạm CHECK (expected_date >= order_date) → 23514 → 500.
+    if (expectedDate && !orderDate && expectedDate < businessToday()) {
+      return invalid(res, 'expected_date must not be in the past when order_date is omitted', 'EXPECTED_DATE_INVALID');
+    }
+    const currency = b.currency == null || b.currency === '' ? 'VND' : String(b.currency).trim();
+    if (currency.length === 0 || currency.length > 3) {
+      return invalid(res, 'currency must be 1..3 characters', 'CURRENCY_INVALID');
+    }
     let mr = null;
     if (b.material_request_id) {
+      const mrId = intParam(b.material_request_id, { name: 'material_request_id' });
       mr = await getDb().prepare('SELECT * FROM material_requests WHERE id = ? AND project_id = ? AND tenant_id = ?')
-        .getAsync(Number(b.material_request_id), project.id, req.user.tenant_id);
+        .getAsync(mrId, project.id, req.user.tenant_id);
       if (!mr) return res.status(404).json({ error: 'Material request not found' });
       if (mr.status !== 'APPROVED') return bad(res, `MR phải ở trạng thái APPROVED (hiện tại ${mr.status})`, 'MR_NOT_APPROVED');
     }
@@ -359,8 +423,8 @@ projectProcurementRouter.post('/purchase-orders', async (req, res) => {
         `INSERT INTO purchase_orders
            (tenant_id, project_id, vendor_id, material_request_id, code, order_date, expected_date, currency, note, created_by)
          VALUES ($1,$2,$3,$4,$5,COALESCE($6, ${BUSINESS_TODAY_SQL}),$7,$8,$9,$10) RETURNING *`,
-        [req.user.tenant_id, project.id, vendor.id, mr?.id || null, code, b.order_date || null,
-          b.expected_date || null, b.currency || 'VND', b.note || null, req.user.id],
+        [req.user.tenant_id, project.id, vendor.id, mr?.id || null, code, orderDate,
+          expectedDate, currency, b.note || null, req.user.id],
       );
       const header = ins.rows[0];
       for (const line of lines) {
@@ -375,9 +439,10 @@ projectProcurementRouter.post('/purchase-orders', async (req, res) => {
             throw error;
           }
         }
-        if (line.unit_price === null || !Number.isFinite(line.unit_price) || line.unit_price < 0) {
-          const error = new Error('PO line unit_price must be >= 0');
+        if (line.unit_price === null || !Number.isFinite(line.unit_price) || line.unit_price < 0 || line.unit_price >= 1e16) {
+          const error = new Error('PO line unit_price must be >= 0 and fit NUMERIC(18,2)');
           error.status = 422;
+          error.code = 'UNIT_PRICE_INVALID';
           throw error;
         }
         await client.query(
@@ -438,23 +503,34 @@ projectProcurementRouter.post('/inventory-transactions', async (req, res) => {
     const project = await projectOr404(req, res);
     if (!project) return;
     const b = req.body || {};
-    const warehouseId = Number(b.warehouse_id);
+    if (b.warehouse_id === undefined || b.warehouse_id === null || b.warehouse_id === '') {
+      return bad(res, 'warehouse_id required', 'WAREHOUSE_REQUIRED');
+    }
+    const warehouseId = intParam(b.warehouse_id, { name: 'warehouse_id' });
     const materialCode = String(b.material_code || '').trim();
     const type = String(b.txn_type || '').toUpperCase();
-    if (!warehouseId) return bad(res, 'warehouse_id required', 'WAREHOUSE_REQUIRED');
     if (!materialCode) return bad(res, 'material_code required', 'MATERIAL_CODE_REQUIRED');
     if (!['ISSUE', 'ADJUSTMENT'].includes(type)) return bad(res, 'txn_type must be ISSUE or ADJUSTMENT');
     if (b.txn_date && !isIsoDate(b.txn_date)) return bad(res, 'txn_date must be YYYY-MM-DD');
+    const unitCost = b.unit_cost === undefined || b.unit_cost === null || b.unit_cost === '' ? null : Number(b.unit_cost);
+    if (unitCost !== null && (!Number.isFinite(unitCost) || unitCost < 0 || unitCost >= 1e16)) {
+      return invalid(res, 'unit_cost must be a number >= 0 and fit NUMERIC(18,2)', 'UNIT_COST_INVALID');
+    }
     const warehouse = await getDb().prepare('SELECT * FROM warehouses WHERE id = ? AND tenant_id = ?')
       .getAsync(warehouseId, req.user.tenant_id);
     if (!warehouse || (warehouse.project_id != null && Number(warehouse.project_id) !== Number(project.id))) {
       return res.status(404).json({ error: 'Warehouse not found' });
+    }
+    // Kho ngừng dùng thì không xuất/điều chỉnh (chiều nhận đã chặn ở GRN).
+    if (!warehouse.active) {
+      return bad(res, `Kho ${warehouse.code} đã ngừng dùng, không xuất/điều chỉnh`, 'WAREHOUSE_INACTIVE');
     }
     const rawQty = asNumber(b.qty);
     const rawDelta = type === 'ISSUE' ? -Math.abs(rawQty ?? NaN) : asNumber(b.qty_delta);
     // Cột là NUMERIC(18,4): 0.00004 thành 0.0000 và rơi CHECK `qty_delta <> 0`.
     const delta = quantize4(rawDelta);
     if (!Number.isFinite(rawDelta) || delta === 0) return bad(res, 'qty/qty_delta must be non-zero after NUMERIC(18,4) rounding', 'QTY_INVALID');
+    if (Math.abs(delta) >= MAX_NUMERIC_18_4) return invalid(res, 'qty/qty_delta vượt NUMERIC(18,4)', 'QTY_OUT_OF_RANGE');
     if (type === 'ISSUE' && !Number.isFinite(rawQty)) return bad(res, 'qty required for ISSUE');
     if (type === 'ADJUSTMENT' && !String(b.note || '').trim()) return bad(res, 'note required for ADJUSTMENT', 'NOTE_REQUIRED');
     const row = await withAudit(req, {
@@ -465,12 +541,19 @@ projectProcurementRouter.post('/inventory-transactions', async (req, res) => {
     }, async (client) => {
       // Khoá dòng kho để hai lần xuất song song không cùng đọc một số tồn.
       const lockedWarehouse = await client.query(
-        'SELECT id FROM warehouses WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+        'SELECT id, code, active FROM warehouses WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
         [warehouseId, req.user.tenant_id],
       );
       if (!lockedWarehouse.rows[0]) {
         const error = new Error('Warehouse not found');
         error.status = 404;
+        throw error;
+      }
+      // Tắt kho giữa lúc kiểm và lúc ghi vẫn phải bị chặn: đọc lại dưới khoá.
+      if (!lockedWarehouse.rows[0].active) {
+        const error = new Error(`Kho ${lockedWarehouse.rows[0].code} đã ngừng dùng, không xuất/điều chỉnh`);
+        error.status = 422;
+        error.code = 'WAREHOUSE_INACTIVE';
         throw error;
       }
       // Mọi giao dịch làm giảm tồn đều phải kiểm tồn: ISSUE và cả ADJUSTMENT
@@ -495,7 +578,7 @@ projectProcurementRouter.post('/inventory-transactions', async (req, res) => {
            (tenant_id, project_id, warehouse_id, material_code, name_vi, unit, txn_type, qty_delta, unit_cost, ref_type, txn_date, note, created_by)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'MANUAL',COALESCE($10, ${BUSINESS_TODAY_SQL}),$11,$12) RETURNING *`,
         [req.user.tenant_id, project.id, warehouseId, materialCode, b.name_vi || null, b.unit || null,
-          type, delta, asNumber(b.unit_cost), b.txn_date || null, b.note || null, req.user.id],
+          type, delta, unitCost, b.txn_date || null, b.note || null, req.user.id],
       );
       return ins.rows[0];
     });
@@ -532,16 +615,22 @@ projectProcurementRouter.get('/stock', async (req, res) => {
     const project = await projectOr404(req, res);
     if (!project) return;
     const db = getDb();
+    const { limit, offset } = readPage(req.query, { defaultLimit: null });
     const where = ['s.tenant_id = ?', 's.project_id = ?', 's.qty <> 0'];
     const params = [req.user.tenant_id, project.id];
     if (req.query.warehouse_id) { where.push('s.warehouse_id = ?'); params.push(intQuery(req.query.warehouse_id, { name: 'warehouse_id' })); }
     if (req.query.material_code) { where.push('s.material_code = ?'); params.push(String(req.query.material_code)); }
+    const total = await db.prepare(`SELECT count(*)::int AS n FROM stock_balances s WHERE ${where.join(' AND ')}`)
+      .getAsync(...params);
+    const page = pageSql(limit, offset);
     const rows = await db.prepare(
       `SELECT s.*, w.code AS warehouse_code, w.name_vi AS warehouse_name
          FROM stock_balances s JOIN warehouses w ON w.id = s.warehouse_id
         WHERE ${where.join(' AND ')}
-        ORDER BY s.material_code, w.code`,
-    ).allAsync(...params);
+        ORDER BY s.material_code, w.code
+        ${page.text}`,
+    ).allAsync(...params, ...page.args);
+    withTotal(res, total.n);
     res.json(rows);
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
 });
@@ -614,12 +703,13 @@ projectProcurementRouter.get('/summary', async (req, res) => {
 // ── Resource-scoped: MR ─────────────────────────────────────────────────────
 const mrRouter = Router();
 mrRouter.use(requireAuth);
+mrRouter.use('/:id', requireNumericId);
 mrRouter.use('/:id', requireResourceProject({ table: 'material_requests' }));
 mrRouter.use(permissionMiddleware);
 
 mrRouter.get('/:id', async (req, res) => {
   try {
-    const row = await detail('material_requests', Number(req.params.id), req.user.tenant_id, 'material_request_lines', 'material_request_id');
+    const row = await detail('material_requests', intParam(req.params.id, { name: 'id' }), req.user.tenant_id, 'material_request_lines', 'material_request_id');
     if (!row) return res.status(404).json({ error: 'Material request not found' });
     res.json({ ...row, approval: await approvalSummary(dbQ(), req.user.tenant_id, 'material_request', row.id) });
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
@@ -636,8 +726,9 @@ mrRouter.patch('/:id', async (req, res) => {
     if (b.need_date !== undefined && b.need_date !== null && !isIsoDate(b.need_date)) return bad(res, 'need_date must be YYYY-MM-DD');
     if (b.priority !== undefined && !['LOW', 'NORMAL', 'URGENT'].includes(b.priority)) return bad(res, 'invalid priority');
     const lines = b.lines !== undefined ? validateLines(b.lines, 'MR') : null;
-    if (b.zone_id) {
-      const zone = await getDb().prepare('SELECT id FROM zones WHERE id = ? AND project_id = ?').getAsync(Number(b.zone_id), current.project_id);
+    const zoneId = optionalId(b.zone_id, 'zone_id');
+    if (zoneId) {
+      const zone = await getDb().prepare('SELECT id FROM zones WHERE id = ? AND project_id = ?').getAsync(zoneId, current.project_id);
       if (!zone) return res.status(404).json({ error: 'Zone not found' });
     }
     const fields = [];
@@ -645,7 +736,7 @@ mrRouter.patch('/:id', async (req, res) => {
     const set = (column, value) => { fields.push(`${column} = $${params.length + 1}`); params.push(value); };
     if (b.need_date !== undefined) set('need_date', b.need_date);
     if (b.priority !== undefined) set('priority', b.priority);
-    if (b.zone_id !== undefined) set('zone_id', b.zone_id || null);
+    if (b.zone_id !== undefined) set('zone_id', zoneId);
     if (b.note !== undefined) set('note', b.note || null);
     if (fields.length === 0 && !lines) return bad(res, 'no updatable fields');
     const row = await withAudit(req, {
@@ -845,12 +936,45 @@ for (const [action, to] of [['order', 'ORDERED'], ['close', 'CLOSED'], ['cancel'
 // ── Resource-scoped: PO ─────────────────────────────────────────────────────
 const poRouter = Router();
 poRouter.use(requireAuth);
+poRouter.use('/:id', requireNumericId);
 poRouter.use('/:id', requireResourceProject({ table: 'purchase_orders' }));
+
+// Đóng PO đã nhận một phần (nhà cung cấp không giao nốt).
+// Nguồn → đích: PARTIALLY_RECEIVED → CLOSED, cạnh đã có trong
+// `TRANSITIONS.purchase_order` nên không đổi bảng chuyển trạng thái.
+// Route này đứng TRƯỚC `permissionMiddleware` vì ROUTE_MODULE_MAP chưa có mục cho
+// `/api/purchase-orders/:id/close` và middleware fail-closed sẽ trả 403 trước khi
+// vào handler. Quyền theo ma trận hiện có (material.approve) được kiểm ngay trong
+// handler bằng `canAccess`, không dùng `requireRole` trần.
+poRouter.post('/:id/close', async (req, res) => {
+  try {
+    const current = await loadHeader(req, res, 'purchase_orders', 'Purchase order');
+    if (!current) return;
+    const role = req.user.is_ceo ? 'CEO' : String(req.user.role || '').toUpperCase();
+    const allowed = await canAccess(role, 'material', 'approve', current.project_id, req.user.id);
+    if (!allowed) {
+      return res.status(403).json({ error: `Vai trò ${role} không có quyền đóng đơn đặt hàng`, code: 'FORBIDDEN' });
+    }
+    if (current.status !== 'PARTIALLY_RECEIVED') {
+      return res.status(422).json({
+        error: `Chỉ đóng được PO đã nhận một phần (hiện tại ${current.status})`,
+        code: 'INVALID_TRANSITION',
+      });
+    }
+    const row = await transitionRow(req, res, {
+      table: 'purchase_orders', resource: 'purchase_order', resourceType: 'purchase_order',
+      current, to: 'CLOSED', note: `Đóng đơn đặt hàng ${current.code} (đã nhận một phần)`,
+      before: { status: current.status }, after: { status: 'CLOSED' },
+    });
+    if (row) res.json(row);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
 poRouter.use(permissionMiddleware);
 
 poRouter.get('/:id', async (req, res) => {
   try {
-    const row = await detail('purchase_orders', Number(req.params.id), req.user.tenant_id, 'purchase_order_lines', 'purchase_order_id');
+    const row = await detail('purchase_orders', intParam(req.params.id, { name: 'id' }), req.user.tenant_id, 'purchase_order_lines', 'purchase_order_id');
     if (!row) return res.status(404).json({ error: 'Purchase order not found' });
     // Số đã nhận theo TỪNG dòng, một truy vấn gộp cho cả PO (không N+1).
     // Chỉ GRN POSTED (GRN DRAFT/VOIDED không vào kho), cùng định nghĩa với trần
@@ -882,9 +1006,10 @@ poRouter.patch('/:id', async (req, res) => {
       return res.status(409).json({ error: `Chỉ sửa được PO DRAFT (hiện tại ${current.status})`, code: 'PO_LOCKED' });
     }
     const b = req.body || {};
-    if (b.vendor_id !== undefined) {
+    const vendorId = b.vendor_id === undefined ? undefined : intParam(b.vendor_id, { name: 'vendor_id' });
+    if (vendorId !== undefined) {
       const vendor = await getDb().prepare("SELECT id FROM vendors WHERE id = ? AND tenant_id = ? AND status = 'ACTIVE'")
-        .getAsync(Number(b.vendor_id), req.user.tenant_id);
+        .getAsync(vendorId, req.user.tenant_id);
       if (!vendor) return res.status(404).json({ error: 'Vendor not found' });
     }
     if (b.order_date !== undefined && !isIsoDate(b.order_date)) return bad(res, 'order_date must be YYYY-MM-DD');
@@ -896,7 +1021,7 @@ poRouter.patch('/:id', async (req, res) => {
     const fields = [];
     const params = [];
     const set = (column, value) => { fields.push(`${column} = $${params.length + 1}`); params.push(value); };
-    if (b.vendor_id !== undefined) set('vendor_id', Number(b.vendor_id));
+    if (b.vendor_id !== undefined) set('vendor_id', vendorId);
     if (b.order_date !== undefined) set('order_date', b.order_date);
     if (b.expected_date !== undefined) set('expected_date', b.expected_date);
     if (b.currency !== undefined) set('currency', String(b.currency).slice(0, 3));
@@ -951,9 +1076,10 @@ poRouter.patch('/:id', async (req, res) => {
         }
         await client.query('DELETE FROM purchase_order_lines WHERE purchase_order_id = $1 AND tenant_id = $2', [current.id, req.user.tenant_id]);
         for (const line of lines) {
-          if (line.unit_price === null || !Number.isFinite(line.unit_price) || line.unit_price < 0) {
-            const error = new Error('PO line unit_price must be >= 0');
+          if (line.unit_price === null || !Number.isFinite(line.unit_price) || line.unit_price < 0 || line.unit_price >= 1e16) {
+            const error = new Error('PO line unit_price must be >= 0 and fit NUMERIC(18,2)');
             error.status = 422;
+            error.code = 'UNIT_PRICE_INVALID';
             throw error;
           }
           await client.query(
@@ -1210,12 +1336,13 @@ poRouter.post('/:id/goods-receipts', async (req, res) => {
 // ── Resource-scoped: GRN ────────────────────────────────────────────────────
 const grnRouter = Router();
 grnRouter.use(requireAuth);
+grnRouter.use('/:id', requireNumericId);
 grnRouter.use('/:id', requireResourceProject({ table: 'goods_receipts' }));
 grnRouter.use(permissionMiddleware);
 
 grnRouter.get('/:id', async (req, res) => {
   try {
-    const row = await detail('goods_receipts', Number(req.params.id), req.user.tenant_id, 'goods_receipt_lines', 'goods_receipt_id');
+    const row = await detail('goods_receipts', intParam(req.params.id, { name: 'id' }), req.user.tenant_id, 'goods_receipt_lines', 'goods_receipt_id');
     if (!row) return res.status(404).json({ error: 'Goods receipt not found' });
     res.json(row);
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
@@ -1444,6 +1571,7 @@ grnRouter.post('/:id/void', async (req, res) => {
 // ── Warehouse resource ──────────────────────────────────────────────────────
 const warehouseRouter = Router();
 warehouseRouter.use(requireAuth);
+warehouseRouter.use('/:id', requireNumericId);
 warehouseRouter.use('/:id', requireResourceProject({ table: 'warehouses' }));
 warehouseRouter.use(permissionMiddleware);
 
@@ -1451,7 +1579,7 @@ warehouseRouter.patch('/:id', async (req, res) => {
   try {
     const db = getDb();
     const current = await db.prepare('SELECT * FROM warehouses WHERE id = ? AND tenant_id = ?')
-      .getAsync(Number(req.params.id), req.user.tenant_id);
+      .getAsync(intParam(req.params.id, { name: 'id' }), req.user.tenant_id);
     if (!current) return res.status(404).json({ error: 'Warehouse not found' });
     const b = req.body || {};
     const fields = [];
@@ -1465,7 +1593,11 @@ warehouseRouter.patch('/:id', async (req, res) => {
       if (!['CENTRAL', 'SITE', 'SUB'].includes(b.type)) return bad(res, 'invalid warehouse type');
       set('type', b.type);
     }
-    if (b.active !== undefined) set('active', Boolean(b.active));
+    if (b.active !== undefined) {
+      const active = booleanInput(b.active);
+      if (active === null) return bad(res, 'active must be a boolean', 'ACTIVE_INVALID');
+      set('active', active);
+    }
     if (fields.length === 0) return bad(res, 'no updatable fields');
     params.push(current.id, req.user.tenant_id);
     const row = await withAudit(req, {
