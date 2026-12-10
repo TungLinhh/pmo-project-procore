@@ -105,7 +105,6 @@ export const release = [
   "ball-in-court.mjs",
   "evm.mjs",
   "correspondence.mjs",
-  "ai-doc-qa.mjs",
   "ai-srs-evaluation.mjs",
 ];
 
@@ -136,6 +135,7 @@ export const all = [
   "admin-role-workflows-rbac.mjs",
   "admin-role-workflows.mjs",
   "ai-assistant.mjs",
+  // Chỉ làn harness (AI_MOCK=1 mỗi suite tự spawn server): gate dùng server thật AI_MOCK=0 nên embed mock không tới được — xem ai-doc-qa header.
   "ai-doc-qa.mjs",
   "ai-live-openrouter.mjs",
   "ai-operations.mjs",
