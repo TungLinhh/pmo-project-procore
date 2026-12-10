@@ -66,6 +66,16 @@ export function askSamples() {
 // --- 3 chips hỏi ngay B2 (dùng chung với dashboard) ----------------------------
 // Nhãn tái dùng keys dashboard.ask_* (VI/EN đủ); text giữ tiếng Việt vì đó là
 // thứ gửi vào hệ thống (quy ước file này: câu hỏi mẫu không dịch).
+export function askTips() {
+  return [
+    t('ask.tip_scope'),
+    t('ask.tip_citations'),
+    t('ask.tip_keywords'),
+    t('ask.tip_no_guess'),
+    t('ask.tip_readonly'),
+  ];
+}
+
 export function askNowChips() {
   return [
     { label: t('dashboard.ask_attention_first'), text: 'Việc nào cần xử lý trước?' },

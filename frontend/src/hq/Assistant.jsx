@@ -12,7 +12,7 @@ import { t, useLang, getLang } from '../i18n/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { AiGuide, SampleChips, GuideTips, GuideRules, ParsePreview } from '../components/AiGuide.jsx';
 import {
-  parseProgressPreview, askNowChips,
+  parseProgressPreview, askNowChips, askTips,
   progressSamples, progressRules, progressTips, draftTips,
 } from './ai-guidance.js';
 import PageShell from '../components/PageShell.jsx';
@@ -285,6 +285,11 @@ function AssistantWorkspace({ projectId }) {
 
       {tab === 'ask' && (
         <section id="assistant-panel-ask" role="tabpanel" aria-labelledby="assistant-tab-ask" data-testid="assistant-two-pane" className="assistant-two-pane">
+          <div className="assistant-ask-guide">
+            <AiGuide title={t('aiguide.tab_ask')}>
+              <GuideTips items={askTips()} />
+            </AiGuide>
+          </div>
           <section className="section assistant-compose" aria-label={t('ai.tab_ask2')}>
             <label className="assistant-question-label" htmlFor="assistant-question">{t('ai.tab_ask2')}</label>
             <textarea id="assistant-question" data-testid="ai-question" aria-label={t('ai.ph_submittal')} value={question} onChange={e => setQuestion(e.target.value)} placeholder={t('ai.ph_submittal')} rows={3}

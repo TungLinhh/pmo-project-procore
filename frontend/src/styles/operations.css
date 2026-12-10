@@ -206,7 +206,8 @@
 .assistant-workspace-tab.active{border-color:var(--c-primary);background:var(--c-primary-bg);box-shadow:inset 3px 0 var(--c-primary)}
 .assistant-workspace-tab-title{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700}
 .assistant-workspace-tab>span:last-child{color:var(--c-text-2);font-size:11px;line-height:1.4}
-.assistant-two-pane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-template-areas:"question result" "examples .";grid-template-rows:auto auto;align-items:start;gap:14px}
+.assistant-two-pane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-template-areas:"guide guide" "question result" "examples .";grid-template-rows:auto auto auto;align-items:start;gap:14px}
+.assistant-ask-guide{grid-area:guide}
 .assistant-compose,.assistant-results{min-width:0;padding:18px}
 .assistant-compose{grid-area:question}
 .assistant-examples-panel{grid-area:examples;min-width:0;padding:16px}
@@ -232,7 +233,7 @@
 .assistant-technical-details dd{margin:0;overflow-wrap:anywhere}
 .assistant-scenario-summary{display:grid;gap:5px;margin-bottom:10px;font-size:12px;color:var(--c-text-2)}
 .assistant-scenario-summary p{margin:2px 0}
-@media(max-width:900px){.assistant-two-pane{grid-template-columns:minmax(0,1fr);grid-template-areas:"question" "result" "examples";grid-template-rows:auto auto auto}}
+@media(max-width:900px){.assistant-two-pane{grid-template-columns:minmax(0,1fr);grid-template-areas:"guide" "question" "result" "examples";grid-template-rows:auto auto auto auto}}
 @media(max-width:767px){.assistant-tabs{grid-template-columns:minmax(0,1fr);gap:6px;margin-bottom:12px}.assistant-workspace-tab{padding:10px 12px}.assistant-two-pane{gap:10px}.assistant-compose,.assistant-results{padding:14px}.assistant-technical-details dl{grid-template-columns:minmax(0,1fr)}.assistant-technical-details dd{margin-bottom:5px}}
 .workflow-frame .assistant-tabs [role=tab][aria-selected=true]{background:var(--c-primary-bg);color:var(--c-primary);border-color:var(--c-primary)}
 .dashboard-status-strip{height:56px;min-height:56px;display:grid;grid-template-columns:minmax(140px,1.05fr) minmax(145px,1fr) minmax(220px,1.45fr) minmax(155px,1fr) auto;align-items:center;gap:12px;padding:4px 10px;margin:0 0 9px;overflow:hidden;border:1px solid var(--c-border);border-radius:9px;background:var(--c-surface);font-size:12px}
