@@ -120,6 +120,10 @@ export default function Settings() {
   const allowed = roleCanSee(currentPage, role, hidden)
     && (!currentPage.feature || features === null || features.includes(currentPage.feature));
   const Page = PAGE_COMPONENTS[currentPage.path];
+  // Form sửa danh mục: tiêu đề H1 phải nêu số bản ghi đang sửa (người dùng
+  // phải biết mình đang sửa dòng nào) — nhãn tĩnh của trang không mang id.
+  const editId = currentPage.path === 'catalogs/edit' ? new URLSearchParams(location.search).get('id') : null;
+  const pageTitle = editId ? t('md.title_edit', { id: editId }) : t(currentPage.titleKey);
   const basePrimary = currentPage.path === 'catalogs/edit' ? 'catalogs'
     : currentPage.path.startsWith('system/') ? 'system' : currentPage.path;
   const isReady = features !== null;
@@ -165,7 +169,7 @@ export default function Settings() {
         {currentPage.path === 'catalogs/edit' && <Link className="settings-back" to={targetFor('catalogs')}>{t('ux.back_settings')}</Link>}
       </aside>
       <div className="settings-content">
-        <PageShell title={t(currentPage.titleKey)} description={t(currentPage.descriptionKey)} className="settings-page-shell">
+        <PageShell title={pageTitle} description={t(currentPage.descriptionKey)} className="settings-page-shell">
           <div className="settings-page-content">
             {accessError ? <DataState kind="error" error={accessError} retry={() => setRetry((value) => value + 1)} />
               : !isReady ? <DataState kind="loading" />

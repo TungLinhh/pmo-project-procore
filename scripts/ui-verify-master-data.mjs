@@ -121,10 +121,21 @@ try {
   check(await page.locator('label').filter({ hasText: 'bản ghi đã ẩn' }).count() === 0,
     'không còn bản ghi ẩn thì công tắc biến mất — không để lại công tắc vô dụng');
 
-  // ---- danh mục không ẩn được: báo lỗi thay vì im lặng ----
+  // ---- danh mục không ẩn được: vẫn sửa được, không có nút Ẩn ----
+  // DB sạch không có sẵn dòng business-processes nào (bài này tự dựng như vendor).
+  const BPCODE = `BP-${CODE}`;
+  const bpCreated = await page.evaluate(async (code) => {
+    const r = await fetch('/api/master-data/business-processes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('pmo_token')}` },
+      body: JSON.stringify({ code, name_vi: 'Quy trình thử UI' }),
+    });
+    return r.json().catch(() => null);
+  }, BPCODE);
+  check(bpCreated?.id, `tạo business-process thử (id=${bpCreated?.id})`);
   await page.goto(`${BASE}/hq/master-data?r=business-processes`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
-  const bpRow = page.locator('tbody tr').first();
+  const bpRow = page.locator('tbody tr').filter({ hasText: BPCODE });
   check(await bpRow.locator('button[title="Sửa"]').count() > 0, 'business-processes vẫn có nút Sửa');
   check(await bpRow.locator('button[title="Ẩn"]').count() === 0,
     'business-processes KHÔNG có nút Ẩn — bảng không có cột trạng thái, ẩn sẽ luôn 409');
@@ -133,6 +144,7 @@ try {
 } finally {
   // Xoá cứng: xoá mềm giữ bản ghi, nên "dọn bằng nút Ẩn" là dọn hỏng.
   psqlQuery(`DELETE FROM vendors WHERE code = '${CODE}'`);
+  psqlQuery(`DELETE FROM business_processes WHERE code = 'BP-${CODE}'`);
   psqlQuery(`DELETE FROM audit_log WHERE note LIKE '%vendors#%' AND note LIKE '%Sửa vendors%'`);
   const left = psqlQuery(`SELECT count(*) FROM vendors WHERE code = '${CODE}'`);
   check(left.split('\n')[0].trim() === '0', `đã dọn sạch bản ghi thử (còn ${left.split('\n')[0].trim()})`);
