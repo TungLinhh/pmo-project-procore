@@ -17,8 +17,8 @@ import { isCompleteProgress } from '../lib/progress-presentation.js';
 import { dateOnly, localDateStr, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 import { errorBody } from '../lib/error-body.js';
 import {
-  createBaselineVersion, ensureCurrentBaseline, getCurrentBaseline, lockProject,
-  readScheduleRows, restoreBaseline, scheduleFingerprint, scheduleLinksFingerprint,
+  classifyScheduleFingerprint, createBaselineVersion, ensureCurrentBaseline, getCurrentBaseline, lockProject,
+  readScheduleRows, restoreBaseline, scheduleLinksFingerprint,
 } from '../lib/baseline.js';
 
 const router = Router({ mergeParams: true });
@@ -117,8 +117,8 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
       const currentRows = await readScheduleRows(client, scenario.project_id, true);
       await requireFreshProposal(client,scenario,req.user.tenant_id);
       const beforeBaseline = await ensureCurrentBaseline(client, scenario.project_id, req.user.id);
-      const currentFingerprint = scheduleFingerprint(currentRows);
       const previewFingerprint = scenario.baseline_fingerprint || previewResult?.baseline?.schedule_fingerprint;
+      const fingerprintCheck = classifyScheduleFingerprint(currentRows, previewFingerprint);
       const previewDependencyFingerprint = previewResult?.baseline?.dependency_fingerprint;
       if (scenario.type === 'CTL-02' && previewDependencyFingerprint) {
         const currentLinks = (await client.query(
@@ -129,8 +129,11 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
           throw Object.assign(new Error('Dependency links changed after simulation; run simulate again before applying'), { status: 409 });
         }
       }
-      if (!previewFingerprint || currentFingerprint !== previewFingerprint) {
-        throw Object.assign(new Error('Schedule changed after simulation; run simulate again before applying'), { status: 409 });
+      if (!previewFingerprint || !fingerprintCheck.matches) {
+        throw Object.assign(new Error(fingerprintCheck.status === 'legacy_unverified'
+          ? 'Baseline fingerprint is from a legacy generation that cannot be verified; run simulate again'
+          : 'Schedule changed after simulation; run simulate again before applying'),
+        { status: 409, code: fingerprintCheck.status === 'legacy_unverified' ? 'LEGACY_UNVERIFIED' : 'STALE' });
       }
       if (owned.type !== 'CTL-04' && shiftDays === 0) {
         throw Object.assign(new Error('Kịch bản không có thay đổi lịch để áp dụng; hãy mô phỏng lại'), { status: 422 });

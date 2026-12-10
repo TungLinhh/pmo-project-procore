@@ -1,6 +1,7 @@
 // Work-item productivity ledger: one row per work item, period, trade and kind.
 // The project manpower plan remains a weekly headcount curve; this ledger keeps
 // the output evidence that lets PM reconcile plan vs actual at item grain.
+import { dateParam } from './params.js';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function nonNegative(value, field, { integer = false } = {}) {
@@ -13,10 +14,12 @@ function nonNegative(value, field, { integer = false } = {}) {
 }
 
 export function normalizeProductivityInput(body = {}) {
-  const periodStart = String(body.period_start || body.date || '').slice(0, 10);
-  const periodEnd = String(body.period_end || body.date || periodStart).slice(0, 10);
-  if (!DATE_RE.test(periodStart) || !DATE_RE.test(periodEnd) || periodEnd < periodStart) {
-    throw Object.assign(new Error('period_start/period_end must be valid YYYY-MM-DD and period_end >= period_start'), { status: 400 });
+  // Chuỗi đúng hình dạng nhưng không có thật trên lịch ('2026-02-31') vượt qua
+  // regex rồi mới hỏng ở `$3::date` của Postgres → 500. dateParam kiểm cả lịch.
+  const periodStart = dateParam(String(body.period_start || body.date || '').slice(0, 10), { name: 'period_start' });
+  const periodEnd = dateParam(String(body.period_end || body.date || periodStart).slice(0, 10), { name: 'period_end' });
+  if (periodEnd < periodStart) {
+    throw Object.assign(new Error('period_end must be >= period_start'), { status: 400, code: 'INVALID_PARAM' });
   }
   const roleName = String(body.role_name_vi || body.role || 'DEFAULT').trim();
   if (!roleName) throw Object.assign(new Error('role_name_vi is required'), { status: 400 });

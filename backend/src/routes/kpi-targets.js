@@ -8,7 +8,14 @@ import { requireResourceProject } from '../lib/project-access.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
+import { intParam, dateParam } from '../lib/params.js';
 import { BUSINESS_TODAY_SQL } from '../lib/dates.js';
+
+const NUMERIC_18_4_LIMIT = 1e14; // numeric(18,4) chứa tối đa 14 chữ số phần nguyên
+const badParam = (name, reason) => Object.assign(
+  new Error(`Tham số ${name} không hợp lệ: ${reason}`),
+  { status: 400, code: 'INVALID_PARAM', param: name },
+);
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -19,13 +26,31 @@ router.use('/:id', requireResourceProject({ table: 'kpi_targets' }));
 router.use(permissionMiddleware);
 
 router.put('/:id', async (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
+  const id = intParam(req.params.id, { name: 'id' });
   const db = getDb();
   const old = await db.prepare('SELECT * FROM kpi_targets WHERE id = $1').getAsync(id);
   if (!old) return res.status(404).json({ error: 'Not found' });
   const { target_value, name_vi, unit, period_start, period_end, period_lock, notes } = req.body || {};
+  let targetValue; // undefined = giữ nguyên giá trị cũ
   try {
+    // Biên: giá trị sẽ đi thẳng vào numeric(18,4)/date/varchar(20). Sai ở đây là
+    // 400 có mã, không để Postgres ném lỗi cast rồi thành 500.
+    if (target_value != null && target_value !== '') {
+      if (typeof target_value !== 'number' && typeof target_value !== 'string') throw badParam('target_value', 'phải là số');
+      if (typeof target_value === 'string' && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(target_value.trim())) {
+        throw badParam('target_value', 'phải là số thập phân');
+      }
+      const n = Number(target_value);
+      if (!Number.isFinite(n)) throw badParam('target_value', 'phải là số');
+      if (Math.abs(n) >= NUMERIC_18_4_LIMIT) throw badParam('target_value', 'vượt quá numeric(18,4)');
+      targetValue = n; // gửi số đã chuẩn hoá: '0x10' qua được Number nhưng Postgres thì không
+    }
+    if (period_start) dateParam(period_start, { name: 'period_start' });
+    if (period_end) dateParam(period_end, { name: 'period_end' });
+    if (unit != null && unit !== '') {
+      if (typeof unit !== 'string') throw badParam('unit', 'phải là chuỗi');
+      if (unit.length > 20) throw badParam('unit', 'tối đa 20 ký tự');
+    }
     const updated = await withAudit(req, {
       action: 'UPDATE', resourceType: 'kpi_target', resourceId: old.id,
       context: { project_id: old.project_id, kpi_code: old.kpi_code },
@@ -72,7 +97,7 @@ router.put('/:id', async (req, res) => {
         `INSERT INTO kpi_targets (project_id, kpi_code, name_vi, target_value, unit, period_start, period_end, period_lock, version, effective_from, effective_to, notes, approved_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, ${BUSINESS_TODAY_SQL}, NULL, $10, $11) RETURNING *`,
         [old.project_id, old.kpi_code, name_vi || old.name_vi,
-         target_value ?? old.target_value, unit || old.unit, period_start || old.period_start, period_end || old.period_end,
+         targetValue ?? old.target_value, unit || old.unit, period_start || old.period_start, period_end || old.period_end,
          period_lock !== undefined ? !!period_lock : old.period_lock,
          v, notes || old.notes, req.user.id]
       );

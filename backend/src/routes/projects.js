@@ -10,7 +10,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
 import { retiredRoute, projectPath } from '../lib/retired.js';
 import { dateOnly, localDateStr } from '../lib/dates.js';
-import { intParam } from '../lib/params.js';
+import { intParam, intQuery, dateParam } from '../lib/params.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -147,17 +147,19 @@ router.post('/:id/members', requireRole('admin', 'ceo', 'pm'), async (req, res) 
 
 router.delete('/:id/members/:userId', requireRole('admin', 'ceo', 'pm'), async (req, res) => {
   const db = getDb();
-  const old = await db.prepare('SELECT * FROM project_members WHERE project_id = ? AND user_id = ?').getAsync(req.params.id, req.params.userId);
+  const projectId = intParam(req.params.id, { name: 'id' });
+  const userId = intParam(req.params.userId, { name: 'userId' });
+  const old = await db.prepare('SELECT * FROM project_members WHERE project_id = ? AND user_id = ?').getAsync(projectId, userId);
   if (!old) return res.status(404).json({ error: 'Not a member' });
   try {
     await withAudit(req, {
-      action: 'REMOVE_MEMBER', resourceType: 'project_member', resourceId: Number(req.params.id),
-      context: { project_id: Number(req.params.id), user_id: Number(req.params.userId) },
+      action: 'REMOVE_MEMBER', resourceType: 'project_member', resourceId: projectId,
+      context: { project_id: projectId, user_id: userId },
       before: old,
       after: null,
-      note: `Xóa member ${req.params.userId} khỏi project ${req.params.id}`,
+      note: `Xóa member ${userId} khỏi project ${projectId}`,
     }, async (client) => {
-      await client.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [req.params.id, req.params.userId]);
+      await client.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [projectId, userId]);
       return { ok: true };
     });
     res.json({ ok: true });
@@ -295,7 +297,8 @@ router.get('/:id/issues/owners', async (req, res) => {
 
 router.get('/:id/issues', async (req, res) => {
   const db = getDb();
-  const { status, severity, category, owner_user_id: ownerUserId, q } = req.query;
+  const { status, severity, category, q } = req.query;
+  const ownerUserId = intQuery(req.query.owner_user_id, { name: 'owner_user_id' });
   const where = ['i.project_id = $2'];
   const params = [req.user.tenant_id, req.params.id];
   let i = 3;
@@ -437,8 +440,9 @@ router.put('/:id/pillar-gates', requireRole('admin', 'ceo', 'pmo'), async (req, 
 // Official baseline creation captures every schedule item and advances the version.
 router.post('/:id/schedule-baselines', requireRole('admin', 'ceo', 'pm', 'pmo'), async (req, res) => {
   const { createBaselineVersion } = await import('../lib/baseline.js');
-  const effectiveDate = req.body?.effective_date || null;
-  if (effectiveDate && !/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) return res.status(400).json({ error: 'effective_date must be YYYY-MM-DD' });
+  // Chỉ nhận ngày có thật trên lịch: regex cũ cho '2026-02-31' qua rồi Postgres
+  // mới báo lỗi cast → 500.
+  const effectiveDate = req.body?.effective_date ? dateParam(req.body.effective_date, { name: 'effective_date' }) : null;
   try {
     const result = await withAudit(req, {
       action: 'CREATE', resourceType: 'schedule_baseline',

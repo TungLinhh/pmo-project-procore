@@ -9,7 +9,11 @@ export async function prepareDecisionSet({projectId,tenantId,body}){
  const first=await prepareDraft({projectId,tenantId,request:body.request});
  const available=first.result.options.filter(o=>o.status==='AVAILABLE');
  const drafts=[],unavailable=first.result.options.filter(o=>o.status==='UNAVAILABLE');
- for(const o of available){const prepared=o.type==='ACCEPT_DELAY'?first:await prepareDraft({projectId,tenantId,request:body.request,option:o.type});if(prepared.fingerprint!==first.fingerprint)throw error(409,'Sources changed while preparing alternatives');if(prepared.result.plan?.status!=='FEASIBLE'){unavailable.push({...o,status:'UNAVAILABLE',reason:prepared.result.plan?.target?.reason||'Infeasible deadline',missing_inputs:['feasible deadline within certified constraints']});continue;}drafts.push(prepared);}
+ // ACCEPT_DELAY là ngoại lệ hợp lệ của bộ lọc FEASIBLE: "chấp nhận trễ" chỉ có nghĩa
+ // khi kế hoạch không đạt mục tiêu, nên lọc nó theo FEASIBLE thì quyết định không bao
+ // giờ tới được người duyệt. UNAVAILABLE (không tính được ngày kết thúc) vẫn bị loại,
+ // và mọi option khác giữ nguyên luật FEASIBLE.
+ for(const o of available){const prepared=o.type==='ACCEPT_DELAY'?first:await prepareDraft({projectId,tenantId,request:body.request,option:o.type});if(prepared.fingerprint!==first.fingerprint)throw error(409,'Sources changed while preparing alternatives');const acceptsDelay=o.type==='ACCEPT_DELAY'&&prepared.result.plan?.status==='INFEASIBLE';if(prepared.result.plan?.status!=='FEASIBLE'&&!acceptsDelay){unavailable.push({...o,status:'UNAVAILABLE',reason:prepared.result.plan?.target?.reason||'Infeasible deadline',missing_inputs:['feasible deadline within certified constraints']});continue;}drafts.push(prepared);}
  drafts.sort((a,b)=>a.result.plan.after.finish_date.localeCompare(b.result.plan.after.finish_date)||(a.result.options.find(o=>o.type===a.result.option)?.manpower_impact?.additional_average_daily_workforce??Infinity)-(b.result.options.find(o=>o.type===b.result.option)?.manpower_impact?.additional_average_daily_workforce??Infinity)||a.result.option.localeCompare(b.result.option));
  // At most four stored alternatives. Valid but omitted alternatives remain explicit.
  for(const p of drafts.slice(4))unavailable.push({type:p.result.option,status:'UNAVAILABLE',reason:'Four alternative presentation limit',missing_inputs:[]});drafts.splice(4);

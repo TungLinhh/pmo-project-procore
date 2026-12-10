@@ -2,9 +2,42 @@ import { archiveBaseline,immutableBaselineItems } from './baseline-history.js';
 import { createHash } from 'node:crypto';
 import { localDateStr, BUSINESS_TODAY_SQL } from './dates.js';
 
+// ---------------------------------------------------------------------------
+// Fingerprint generations
+// ---------------------------------------------------------------------------
+// Hashes stored in `schedule_baselines.content_hash`,
+// `schedule_scenarios.result.*_fingerprint` and
+// `pillar_scenarios.baseline_fingerprint` may come from older builds. A stored
+// hash of an older generation is accepted ONLY when it can be recomputed from
+// the current data and matches; an arbitrary stored value is never accepted.
+//
+// gen 1 (legacy, before be38e37): a `date` column arrives as a JS Date and was
+//   formatted with `toISOString()` (UTC fields). In a positive-offset zone
+//   (Vietnam +07) local midnight is the previous UTC day, so the same DB row
+//   hashed to a different day than the one the user meant.
+// gen 2 (current, `scheduleFingerprint`): `localDateStr()` keeps the calendar
+//   day. It reads no clock, so the same rows hash the same on any day.
+//
+// Transition constraint: gen 1 stays accepted only while old rows exist.
+// Remove `legacyScheduleFingerprint` (and the gen-1 branch of
+// `classifyScheduleFingerprint`) once no stored hash needs it. Measure with the
+// restore log/`fingerprint_status` field: when `legacy_match` no longer
+// appears, the branch is dead. Do not extend this window.
+export const FINGERPRINT_GENERATIONS = Object.freeze({
+  current: 'v2-local-date',
+  legacy: Object.freeze(['v1-utc-date']),
+});
+
 const dateValue = (value) => {
   if (value == null) return null;
   if (value instanceof Date) return localDateStr(value);
+  return String(value).slice(0, 10);
+};
+
+// gen 1 day extraction, kept only to verify hashes written by older builds.
+const legacyDateValue = (value) => {
+  if (value == null) return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
   return String(value).slice(0, 10);
 };
 
@@ -15,16 +48,45 @@ const numberValue = (value) => {
 
 const httpError = (status, error) => Object.assign(new Error(error), { status });
 
+const hashJson = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+const canonicalScheduleRows = (rows, dateOf) => (rows || []).map((row) => ({
+  id: Number(row.id),
+  plan_start_date: dateOf(row.plan_start_date),
+  plan_end_date: dateOf(row.plan_end_date),
+  plan_duration_days: row.plan_duration_days == null ? null : Number(row.plan_duration_days),
+  progress_pct: numberValue(row.progress_pct),
+  status: row.status == null ? null : String(row.status),
+})).sort((a, b) => a.id - b.id);
+
 export function scheduleFingerprint(rows) {
-  const canonical = rows.map((row) => ({
-    id: Number(row.id),
-    plan_start_date: dateValue(row.plan_start_date),
-    plan_end_date: dateValue(row.plan_end_date),
-    plan_duration_days: row.plan_duration_days == null ? null : Number(row.plan_duration_days),
-    progress_pct: numberValue(row.progress_pct),
-    status: row.status == null ? null : String(row.status),
-  })).sort((a, b) => a.id - b.id);
-  return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+  return hashJson(canonicalScheduleRows(rows, dateValue));
+}
+
+// gen 1 of `scheduleFingerprint`: UTC day of the JS Date pg returns for `date`.
+// Only for verifying hashes written before be38e37.
+export function legacyScheduleFingerprint(rows) {
+  return hashJson(canonicalScheduleRows(rows, legacyDateValue));
+}
+
+// Compare a stored hash with both known generations of the live rows.
+// `snapshotRows` (the baseline's own recorded items) lets a mismatch be
+// labelled: different rows => stale; same rows or unknown snapshot => the hash
+// is from a generation we cannot verify. Never returns matches for a hash that
+// was not recomputed.
+export function classifyScheduleFingerprint(rows, storedHash, { snapshotRows = null } = {}) {
+  const current = scheduleFingerprint(rows);
+  const legacy = legacyScheduleFingerprint(rows);
+  if (storedHash == null || storedHash === '') return { status: 'missing', matches: false, current, legacy };
+  const stored = String(storedHash);
+  if (stored === current) return { status: 'current', matches: true, current, legacy };
+  if (stored === legacy) return { status: 'legacy_match', matches: true, current, legacy };
+  // No snapshot at all: assume the data changed (the safe default). An empty
+  // snapshot means the baseline kept no items, so nothing can be verified.
+  if (snapshotRows == null) return { status: 'stale', matches: false, current, legacy };
+  if (!snapshotRows.length) return { status: 'legacy_unverified', matches: false, current, legacy };
+  if (scheduleFingerprint(snapshotRows) !== current) return { status: 'stale', matches: false, current, legacy };
+  return { status: 'legacy_unverified', matches: false, current, legacy };
 }
 
 // Dependency graph is part of the stale-data contract for CTL-02. Keep it
@@ -156,9 +218,26 @@ export async function restoreBaseline(client, {
   await lockProject(client, projectId);
   const current = await getCurrentBaseline(client, projectId, true);
   const currentRows = await readScheduleRows(client, projectId, true);
-  if (!current || !expectedContentHash || current.content_hash !== expectedContentHash
-      || scheduleFingerprint(currentRows) !== expectedContentHash) {
-    throw httpError(409, 'Schedule changed after this scenario was applied; rollback would overwrite newer data');
+  // The current baseline's own snapshot separates "the schedule changed" from
+  // "the stored hash is from an older generation we cannot reproduce".
+  const snapshotRows = current ? (await client.query(
+    `SELECT schedule_item_id AS id, plan_start_date, plan_end_date, plan_duration_days, progress_pct, status
+     FROM schedule_baseline_items WHERE baseline_id = $1 ORDER BY schedule_item_id`,
+    [current.id],
+  )).rows : [];
+  const fingerprint = classifyScheduleFingerprint(currentRows, expectedContentHash, { snapshotRows });
+  if (!current || !expectedContentHash || current.content_hash !== expectedContentHash || !fingerprint.matches) {
+    const status = !current || !expectedContentHash || current.content_hash !== expectedContentHash
+      ? 'stale' : fingerprint.status;
+    const unverified = status === 'legacy_unverified';
+    const error = httpError(409, unverified
+      ? 'Baseline fingerprint is from a legacy generation that cannot be verified against current data; create a new baseline before restoring'
+      : status === 'missing'
+        ? 'Baseline has no content hash; cannot prove the schedule is unchanged'
+        : 'Schedule changed after this scenario was applied; rollback would overwrite newer data');
+    error.code = unverified ? 'LEGACY_UNVERIFIED' : status === 'missing' ? 'FINGERPRINT_MISSING' : 'STALE';
+    error.fingerprint_status = status;
+    throw error;
   }
   const snapshots = await immutableBaselineItems(client, baseline.id);
   for (const snapshot of snapshots) {
@@ -176,5 +255,8 @@ export async function restoreBaseline(client, {
   });
   await client.query('UPDATE schedule_baselines SET rolled_back_at=now() WHERE id=$1',[current.id]);
   return { restored: snapshots.length, baseline: replacement.baseline, restoredFrom: baseline.id,
-    planDurationDays: replacement.planDurationDays, userId };
+    planDurationDays: replacement.planDurationDays, userId,
+    // `legacy_match` tells the caller an old-generation hash was accepted;
+    // new baselines always report `current`.
+    fingerprint_status: fingerprint.status };
 }

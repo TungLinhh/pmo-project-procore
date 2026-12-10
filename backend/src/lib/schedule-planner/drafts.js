@@ -50,7 +50,7 @@ export async function decideDraft(client,{id,projectId,tenantId,userId,reason,ap
  let set=null;
  if(approve&&draft.decision_set_id){set=(await client.query('SELECT * FROM planner_decision_sets WHERE id=$1 AND tenant_id=$2 AND project_id=$3 FOR UPDATE',[draft.decision_set_id,tenantId,projectId])).rows[0];if(!set||set.status!=='DRAFT')throw error(409,'Decision set already decided');if(set.fingerprint!==await plannerFingerprint(client,projectId,tenantId))throw error(409,'Decision set is stale; recreate all alternatives');}
  const status=approve?'APPROVED':'REJECTED';if(draft.status===status)return draft;if(draft.status!=='DRAFT')throw error(409,'Draft already decided');
- let baseline=null;
+ let baseline=null,acceptance=null;
  if(approve){
   if(draft.fingerprint!==await plannerFingerprint(client,projectId,tenantId))throw error(409,'Proposal is stale; preview again before approval');
   if(draft.request.resume_suspension_id){
@@ -66,6 +66,9 @@ export async function decideDraft(client,{id,projectId,tenantId,userId,reason,ap
   // UNAVAILABLE (không có `after`) vẫn bị chặn.
   const acceptingDelay=draft.result.option==='ACCEPT_DELAY'&&plan?.status==='INFEASIBLE';
   if(plan?.status!=='FEASIBLE'&&!acceptingDelay)throw error(422,'UNAVAILABLE or infeasible plan cannot be applied');
+  // Áp ACCEPT_DELAY cho kế hoạch INFEASIBLE là hợp lệ, nhưng mục tiêu vẫn chưa đạt:
+  // ghi lại trạng thái trung thực thay vì để 200 trông như thành công.
+  if(acceptingDelay)acceptance={accepted:true,still_infeasible:true,target_end_date:plan.target?.end_date??null,finish_date:(plan.project_finish_date||plan.after?.finish_date)??null,shortfall_working_days:plan.target?.shortfall_working_days??null};
   if(plan.calendar.provenance==='ASSUMED'||plan.assumptions?.length)throw error(422,'Approved calendar required before applying');
   for(const change of draft.result.options?.find(o=>o.type===draft.result.option)?.link_changes||[])await client.query('UPDATE schedule_links SET link_type=$1,lag_days=$2 WHERE id=$3 AND project_id=$4',[change.after.link_type,change.after.lag_days,change.link_id,projectId]);
   for(const a of plan.activities)await client.query('UPDATE construction_schedule_items SET plan_start_date=$1,plan_end_date=$2,plan_duration_days=$3 WHERE id=$4 AND project_id=$5',[a.after.start_date,a.after.end_date,a.after.duration_working_days,a.activity_id,projectId]);
@@ -84,6 +87,6 @@ export async function decideDraft(client,{id,projectId,tenantId,userId,reason,ap
   await client.query("UPDATE planner_decision_sets SET status='APPROVED',selected_draft_id=$1 WHERE id=$2",[id,set.id]);
   await client.query("INSERT INTO audit_log(tenant_id,user_id,action,resource_type,resource_id,context) VALUES($1,$2,'SUPERSEDE','planner_decision_set',$3,$4)",[tenantId,userId,set.id,{selected_draft_id:id,skipped_draft_ids:skipped,reason}]);
  }
- return (await client.query('UPDATE planner_drafts SET status=$1,approved_by=$2,decided_at=now(),decision_reason=$3,baseline_id=$4 WHERE id=$5 RETURNING *',[status,userId,reason||null,baseline,id])).rows[0];
+ return (await client.query('UPDATE planner_drafts SET status=$1,approved_by=$2,decided_at=now(),decision_reason=$3,baseline_id=$4,result=result||$6::jsonb WHERE id=$5 RETURNING *',[status,userId,reason||null,baseline,id,JSON.stringify(acceptance?{acceptance}:{})])).rows[0];
 }
 export function draftSummary(row){const {result,request,...rest}=row;return {...rest,request,result:{...result,plan:result.plan?{...result.plan,activities:undefined}:null,resume:result.resume?{...result.resume,plan:undefined,resources:undefined,rates:result.resume.rates?{...result.resume.rates,activities:undefined,departments:undefined}:null}:undefined}};}

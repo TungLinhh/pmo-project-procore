@@ -12,10 +12,10 @@ import { requireProjectAccess, checkProjectAccess } from '../lib/project-access.
 import { requireFeature } from '../lib/entitlements.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
-import { lockProject, readScheduleRows, scheduleFingerprint, ensureCurrentBaseline, createBaselineVersion } from '../lib/baseline.js';
+import { classifyScheduleFingerprint, lockProject, readScheduleRows, scheduleFingerprint, ensureCurrentBaseline, createBaselineVersion } from '../lib/baseline.js';
 import { computeCpm, compressSchedule, mapToCalendar, rowDurationDays, dateDiffDays, normalizeGaps, detectSummaryRows, workingDayBudget } from '../lib/cpm.js';
 import { errorBody } from '../lib/error-body.js';
-import { proposalFingerprint, requireFreshProposal } from '../lib/schedule-proposal.js';
+import { proposalFingerprint, requireFreshProposal, requireFreshProposalHash } from '../lib/schedule-proposal.js';
 import { evaluateProposalAuthority } from '../lib/proposal-approval.js';
 import { localDateStr, dateOnly } from '../lib/dates.js';
 import { normalizeProgress, isCompleteProgress } from '../lib/progress-presentation.js';
@@ -391,14 +391,39 @@ router.post('/schedule-scenarios/:id/rollback', ...CAN_APPROVE, async (req, res)
       // Lịch đã đổi kể từ lúc apply ⇒ có thay đổi của người khác nằm trong đó.
       // Rollback lúc này sẽ xoá mất thay đổi đó, nên từ chối thay vì âm thầm ghi
       // đè. Người dùng xử lý được: rollback hoặc apply kịch bản mới nhất trước.
-      if (sc.result?.source_fingerprint_after && sc.result.source_fingerprint_after !== await proposalFingerprint(client,sc.project_id,req.user.tenant_id)) throw httpError(409,'Project inputs changed after approval');
-      const currentFingerprint = scheduleFingerprint(await readScheduleRows(client, sc.project_id));
+      if (sc.result?.source_fingerprint_after) {
+        await requireFreshProposalHash(client, sc.project_id, req.user.tenant_id, sc.result.source_fingerprint_after, {
+          anchors: [sc.applied_at, sc.created_at],
+        });
+      }
+      const currentRows = await readScheduleRows(client, sc.project_id);
       const expected = sc.result?.schedule_fingerprint_after;
-      if (expected && currentFingerprint !== expected) {
-        throw httpError(
-          409,
-          'Schedule changed after this scenario was applied; rollback would overwrite newer data',
-        );
+      if (expected) {
+        // Rebuild the post-apply state the scenario recorded, so a mismatch can
+        // be labelled "data changed" instead of "legacy hash". Rows outside
+        // `per_item` cannot be checked here; they fall back to the current value.
+        const appliedRows = currentRows.map((row) => {
+          const item = (sc.result?.per_item || []).find((p) => Number(p.id) === Number(row.id));
+          if (!item) return row;
+          return {
+            ...row,
+            plan_start_date: item.new_start,
+            plan_end_date: item.new_end,
+            plan_duration_days: sc.result?.durations?.[item.id] ?? row.plan_duration_days,
+          };
+        });
+        const check = classifyScheduleFingerprint(currentRows, expected, { snapshotRows: appliedRows });
+        if (!check.matches) {
+          const error = httpError(
+            409,
+            check.status === 'legacy_unverified'
+              ? 'Stored schedule fingerprint is from a legacy generation that cannot be verified; re-apply the scenario instead of rolling back blindly'
+              : 'Schedule changed after this scenario was applied; rollback would overwrite newer data',
+          );
+          error.code = check.status === 'legacy_unverified' ? 'LEGACY_UNVERIFIED' : 'STALE';
+          error.fingerprint_status = check.status;
+          throw error;
+        }
       }
       for (const c of changes) {
         await client.query(

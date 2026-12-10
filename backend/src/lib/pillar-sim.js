@@ -14,7 +14,8 @@ import { getDb } from '../db/index.js';
 import { scheduleFingerprint, scheduleLinksFingerprint } from './baseline.js';
 import { compressSchedule, computeCpm, mapToCalendar, rowDurationDays } from './cpm.js';
 import { collectV2Metrics } from './control-v2.js';
-import { BUSINESS_TODAY_SQL } from './dates.js';
+import { BUSINESS_TODAY_SQL, addDaysStr, businessToday, dateOnly } from './dates.js';
+import { isCompleteProgress, normalizeProgress, toProgressPct } from './progress-presentation.js';
 import {
   aliasLabel, classifySubmittal, sourceDetail, readMaterialSubmittals, readShopSubmittals,
 } from './source-of-truth.js';
@@ -22,10 +23,78 @@ import {
 export const SIM_TYPES = ['CTL-01', 'CTL-02', 'CTL-03', 'CTL-04', 'CTL-05', 'CTL-06'];
 
 const DAY = 86400000;
-const toDate = (s) => new Date(String(s).slice(0, 10) + 'T00:00:00Z');
-const fmt = (d) => d.toISOString().slice(0, 10);
-const shift = (s, days) => fmt(new Date(toDate(s).getTime() + days * DAY));
+// Date-only values are calendar days. `dateOnly` reads a Date by its LOCAL
+// components (pg returns DATE columns as local midnight) and keeps a
+// 'YYYY-MM-DD' string unchanged; `toISOString().slice()` read the UTC fields and
+// shifted a +07 local midnight to the previous day. Arithmetic stays on the
+// string through `addDaysStr`, so the result never depends on the process TZ.
+const toDate = (value) => {
+  const day = dateOnly(value);
+  return day ? new Date(day + 'T00:00:00Z') : null;
+};
+const fmt = (value) => dateOnly(value);
+const shift = (value, days) => {
+  const day = dateOnly(value);
+  return day ? addDaysStr(day, days) : null;
+};
+const remainingDays = (completion) => {
+  const end = toDate(completion);
+  return end ? Math.max(0, Math.round((end - Date.now()) / DAY)) : 0;
+};
 const outstandingValue = (value) => Math.max(0, Number(value) || 0);
+
+// Canonical progress in the DB is a 0..1 fraction (progress-presentation.js);
+// old rows may still carry a 0..100 percent. Normalize once on read, and use
+// the ONE display conversion when a value goes to the UI.
+const isItemDone = (item) => isCompleteProgress(item?.progress_pct)
+  || String(item?.status || '').toUpperCase() === 'DONE';
+export function progressView(value) {
+  return { progress_pct: normalizeProgress(value), progress_pct_display: toProgressPct(value) };
+}
+
+const missingCompletion = (base) => (dateOnly(base?.completion)
+  ? null
+  : { ok: false, status: 'INSUFFICIENT_DATA', error: 'chưa đủ dữ liệu: baseline thiếu mốc hoàn thành thật' });
+
+// `all_items` may legitimately be empty while `items` (open only) is not.
+const sourceItemsOf = (base) => (base?.all_items?.length ? base.all_items : base?.items) || [];
+
+const numberOrNull = (value) => {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
+
+// The baseline contract carried by every simulate() result. Every key is
+// always present; a value that does not exist is an explicit `null` (never
+// `undefined`), so a reader can tell "absent" from "zero".
+export function baselineContract(baseline) {
+  const b = baseline || {};
+  const completion = dateOnly(b.completion);
+  return {
+    completion: completion ?? null,
+    open_items: numberOrNull(b.open_items),
+    manpower_rate: numberOrNull(b.manpower_rate),
+    outstanding: numberOrNull(b.outstanding),
+    cash_in_total: numberOrNull(b.cash_in_total),
+    cash_due_now: numberOrNull(b.cash_due_now),
+    cash_remaining: numberOrNull(b.cash_remaining),
+    end_date: dateOnly(b.end_date) ?? null,
+    float_days: numberOrNull(b.float_days),
+    unready_drawings: numberOrNull(b.unready_drawings),
+    pending_materials: numberOrNull(b.pending_materials),
+    items: Array.isArray(b.items) ? b.items : [],
+    all_items: Array.isArray(b.all_items) ? b.all_items : [],
+    links: Array.isArray(b.links) ? b.links : [],
+    synthetic: b.synthetic === true,
+    schedule_fingerprint: b.schedule_fingerprint ?? null,
+    dependency_fingerprint: b.dependency_fingerprint ?? null,
+    data_status: b.data_status || (completion ? 'OK' : 'INSUFFICIENT_DATA'),
+    milestones: Array.isArray(b.milestones) ? b.milestones : [],
+    sources: b.sources && typeof b.sources === 'object' ? b.sources : {},
+    data_quality: Array.isArray(b.data_quality) ? b.data_quality : [],
+  };
+}
 
 // Mức rủi ro trễ tổng thể: so ngày trễ thêm với float còn lại tới end_date.
 export function riskOf(extraDays, floatDays) {
@@ -41,8 +110,10 @@ export function riskOf(extraDays, floatDays) {
 export function simCTL01(base, { extend_days }) {
   const d = Math.floor(Number(extend_days));
   if (!Number.isInteger(d) || d < 1 || d > 365) return { ok: false, error: 'extend_days must be integer 1..365' };
+  const guard = missingCompletion(base);
+  if (guard) return guard;
   const after = shift(base.completion, d);
-  const remaining = Math.max(0, Math.round((toDate(base.completion) - Date.now()) / DAY));
+  const remaining = remainingDays(base.completion);
   const diluted = remaining > 0 ? Math.round(base.manpower_rate * (remaining / (remaining + d)) * 10) / 10 : base.manpower_rate;
   return {
     ok: true,
@@ -67,7 +138,9 @@ export function simCTL01(base, { extend_days }) {
 export function simCTL02(base, { cut_days, cost_per_head_day, priority_item_ids }) {
   const d = Math.floor(Number(cut_days));
   if (!Number.isInteger(d) || d < 1 || d > 365) return { ok: false, error: 'cut_days must be integer 1..365' };
-  const remaining = Math.max(0, Math.round((toDate(base.completion) - Date.now()) / DAY));
+  const guard = missingCompletion(base);
+  if (guard) return guard;
+  const remaining = remainingDays(base.completion);
   if (remaining === 0) return { ok: false, error: 'no remaining time to compress (completion already reached)' };
   if (d >= remaining) return { ok: false, error: `cut_days (${d}) exceeds remaining time (${remaining} days)` };
   const rawIds = priority_item_ids == null || priority_item_ids === ''
@@ -83,12 +156,12 @@ export function simCTL02(base, { cut_days, cost_per_head_day, priority_item_ids 
     : (base.items || []);
 
   let cpm = null;
-  const sourceItems = base.all_items || base.items || [];
+  const sourceItems = sourceItemsOf(base);
   if (sourceItems.length) {
     const cpmItems = sourceItems.map((item) => ({
       id: Number(item.id),
       duration_days: rowDurationDays(item),
-      locked: Number(item.progress_pct) >= 1 || String(item.status || '').toUpperCase() === 'DONE',
+      locked: isItemDone(item),
     }));
     const links = (base.links || []).map((link) => ({
       predecessor_id: Number(link.predecessor_id),
@@ -118,12 +191,12 @@ export function simCTL02(base, { cut_days, cost_per_head_day, priority_item_ids 
         id: Number(item.id),
         plan_start_date: item.plan_start_date,
         actual_start_date: item.actual_start_date || null,
-        progress_pct: item.progress_pct,
+        progress_pct: normalizeProgress(item.progress_pct),
         status: item.status,
       }));
       const validStarts = dateRows.map((row) => row.plan_start_date).filter(Boolean).map(fmt).sort();
-      const anchor = validStarts[0] || fmt(new Date());
-      const calendarUpdates = mapToCalendar(dateRows, compression.durations, afterCpm.es, anchor, fmt(new Date()));
+      const anchor = validStarts[0] || businessToday();
+      const calendarUpdates = mapToCalendar(dateRows, compression.durations, afterCpm.es, anchor, businessToday());
       cpm = {
         before_duration_days: compression.before,
         after_duration_days: compression.after,
@@ -152,7 +225,7 @@ export function simCTL02(base, { cut_days, cost_per_head_day, priority_item_ids 
       const item = sourceItems.find((row) => Number(row.id) === Number(id));
       const oldStart = item?.plan_start_date ? fmt(item.plan_start_date) : null;
       const oldEnd = item?.plan_end_date ? fmt(item.plan_end_date) : null;
-      return item && !cpmItemsLocked(item) && (update.new_start !== oldStart || update.new_end !== oldEnd);
+      return item && !isItemDone(item) && (update.new_start !== oldStart || update.new_end !== oldEnd);
     }).length
     : selected.length;
   const risk = extraPct > 80 || (gated && d > 14) ? 'HIGH' : extraPct > 30 || gated ? 'MED' : 'LOW';
@@ -187,13 +260,11 @@ export function simCTL02(base, { cut_days, cost_per_head_day, priority_item_ids 
   };
 }
 
-function cpmItemsLocked(item) {
-  return Number(item.progress_pct) >= 1 || String(item.status || '').toUpperCase() === 'DONE';
-}
-
 export function simCTL03(base, { delay_days }) {
   const d = Math.floor(Number(delay_days));
   if (!Number.isInteger(d) || d < 1 || d > 365) return { ok: false, error: 'delay_days must be integer 1..365' };
+  const guard = missingCompletion(base);
+  if (guard) return guard;
   const after = shift(base.completion, d);
   return {
     ok: true,
@@ -212,6 +283,8 @@ export function simCTL03(base, { delay_days }) {
 export function simCTL04(base, { late_days }) {
   const d = Math.floor(Number(late_days));
   if (!Number.isInteger(d) || d < 1 || d > 365) return { ok: false, error: 'late_days must be integer 1..365' };
+  const guard = missingCompletion(base);
+  if (guard) return guard;
   const cashIn = Math.max(0, Number(base.cash_in_total) || 0);
   const dueNow = Math.max(0, Number(base.cash_due_now) || 0);
   const remainingReceivable = Math.max(0, Number(base.cash_remaining) || 0);
@@ -252,7 +325,9 @@ export function simCTL05(base, { delta_pct }) {
   const p = Number(delta_pct);
   if (!Number.isFinite(p) || p <= -100 || p > 300 || p === 0) return { ok: false, error: 'delta_pct must be in (-100, 300] and != 0' };
   const factor = 1 / (1 + p / 100);
-  const remaining = Math.max(0, Math.round((toDate(base.completion) - Date.now()) / DAY));
+  const guard = missingCompletion(base);
+  if (guard) return guard;
+  const remaining = remainingDays(base.completion);
   if (remaining === 0) return { ok: false, error: 'no remaining time to re-plan (completion already reached)' };
   const newRemaining = Math.round(remaining * factor);
   const manpowerAfter = Math.round(base.manpower_rate * (1 + p / 100) * 10) / 10;
@@ -262,12 +337,12 @@ export function simCTL05(base, { delta_pct }) {
   if (p > 0) {
     const cutDays = remaining - newRemaining;
     if (cutDays < 1) return { ok: false, error: 'mức tăng năng suất không tạo đủ ngày để nén; hãy mô phỏng lại' };
-    const sourceItems = base.all_items || base.items || [];
-    if (!sourceItems.length) return { ok: false, error: 'CTL-05 cần ít nhất một hạng mục lịch thực' };
+    const sourceItems = sourceItemsOf(base);
+    if (!sourceItems.length) return { ok: false, status: 'INSUFFICIENT_DATA', error: 'CTL-05 cần ít nhất một hạng mục lịch thực' };
     const cpmItems = sourceItems.map((item) => ({
       id: Number(item.id),
       duration_days: rowDurationDays(item),
-      locked: Number(item.progress_pct) >= 1 || String(item.status || '').toUpperCase() === 'DONE',
+      locked: isItemDone(item),
     }));
     const links = (base.links || []).map((link) => ({
       predecessor_id: Number(link.predecessor_id),
@@ -295,12 +370,12 @@ export function simCTL05(base, { delta_pct }) {
         id: Number(item.id),
         plan_start_date: item.plan_start_date,
         actual_start_date: item.actual_start_date || null,
-        progress_pct: item.progress_pct,
+        progress_pct: normalizeProgress(item.progress_pct),
         status: item.status,
       }));
       const validStarts = dateRows.map((row) => row.plan_start_date).filter(Boolean).map(fmt).sort();
       const anchor = validStarts[0] || base.completion;
-      const calendarUpdates = mapToCalendar(dateRows, compression.durations, afterCpm.es, anchor, fmt(new Date()));
+      const calendarUpdates = mapToCalendar(dateRows, compression.durations, afterCpm.es, anchor, businessToday());
       const completion = Math.max(...Object.values(calendarUpdates).map((update) => update.new_end).filter(Boolean));
       const extraPct = Math.round(((1 / (1 + p / 100)) - 1) * 1000) / 10;
       return {
@@ -323,7 +398,9 @@ export function simCTL05(base, { delta_pct }) {
           },
         },
         deltas: { completion_shift_days: -cutDays, headcount_change_pct: p, affected_items: Object.keys(calendarUpdates).length },
-        risk: extraPct > 80 ? 'HIGH' : extraPct > 30 ? 'MED' : 'LOW',
+        // Same risk function as every other axis: a deeper compression can
+        // never report a lower risk than a shallower one.
+        risk: riskOf(cutDays, base.float_days),
         notes_vi: [
           `Tăng ${p}% nhân lực/máy → nén ${cutDays} ngày theo CPM, mốc ${base.completion} → ${completion || shift(base.completion, -cutDays)}.`,
           `Đường găng còn ${afterCpm.critical.length} hạng mục; tổng thời gian ${compression.before} → ${compression.after} ngày.`,
@@ -359,6 +436,8 @@ export function simCTL06(base, { rounds, days_per_round }) {
   const d = Math.floor(Number(days_per_round));
   if (!Number.isInteger(r) || r < 1 || r > 10) return { ok: false, error: 'rounds must be integer 1..10' };
   if (!Number.isInteger(d) || d < 1 || d > 90) return { ok: false, error: 'days_per_round must be integer 1..90' };
+  const guard = missingCompletion(base);
+  if (guard) return guard;
   const extra = r * d;
   const after = shift(base.completion, extra);
   return {
@@ -376,8 +455,9 @@ export function simCTL06(base, { rounds, days_per_round }) {
 
 const SIM_FN = { 'CTL-01': simCTL01, 'CTL-02': simCTL02, 'CTL-03': simCTL03, 'CTL-04': simCTL04, 'CTL-05': simCTL05, 'CTL-06': simCTL06 };
 
-// Ảnh baseline từ rows thật của project. Không có schedule items → lấy
-// project.end_date, cuối cùng fallback today+30 (ghi rõ trong notes của route).
+// Ảnh baseline từ rows thật của project. Mốc hoàn thành chỉ đến từ hạng mục
+// thật: không đọc được hạng mục nào thì data_status = INSUFFICIENT_DATA và
+// simulate() từ chối chạy, thay vì dựng một mốc today+30 rồi báo ok.
 export async function collectSimBaseline(projectId) {
   const db = getDb();
   const v2 = await collectV2Metrics(projectId);
@@ -416,26 +496,37 @@ export async function collectSimBaseline(projectId) {
       readMaterialSubmittals(projectId, db, resolved).then((rows) => rows.filter((r) => classifySubmittal(r).isPending).length),
     ]),
   ]);
-  const open = items.filter((i) => !(Number(i.progress_pct) >= 1 || String(i.status).toUpperCase() === 'DONE'));
-  const ends = open.map((i) => i.plan_end_date).filter(Boolean).map((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10))).sort();
-  const normEnd = proj?.end_date ? (proj.end_date instanceof Date ? proj.end_date.toISOString().slice(0, 10) : String(proj.end_date).slice(0, 10)) : null;
-  const completion = ends.length ? ends[ends.length - 1] : (normEnd || fmt(new Date(Date.now() + 30 * DAY)));
-  const floatDays = normEnd ? Math.round((toDate(normEnd) - toDate(completion)) / DAY) : null;
-  return {
+  const open = items.filter((i) => !isItemDone(i));
+  const ends = open.map((i) => dateOnly(i.plan_end_date)).filter(Boolean).sort();
+  const normEnd = dateOnly(proj?.end_date);
+  const milestones = ends.map((date, index) => ({ key: `schedule_end_${index + 1}`, date, source: 'construction_schedule_items' }));
+  const completion = milestones.length ? milestones[milestones.length - 1].date : null;
+  const floatDays = normEnd && completion ? Math.round((toDate(normEnd) - toDate(completion)) / DAY) : null;
+  const dataQuality = [...(v2.data_quality || [])];
+  if (!items.length) {
+    dataQuality.push({
+      code: 'NO_SCHEDULE_ITEMS',
+      detail: resolved.progress.source === 'v2'
+        ? 'Dự án chỉ có lịch v2 (activities); mô phỏng what-if chưa đọc được hạng mục nào từ construction_schedule_items.'
+        : 'Không có hạng mục lịch nào để mô phỏng.',
+    });
+  } else if (!ends.length) {
+    dataQuality.push({ code: 'NO_PLANNED_END_DATES', detail: 'Hạng mục lịch không có plan_end_date; không có mốc hoàn thành thật.' });
+  }
+  const itemView = (item) => ({
+    id: Number(item.id), name_vi: item.name_vi, zone_id: item.zone_id,
+    plan_start_date: item.plan_start_date, plan_end_date: item.plan_end_date,
+    plan_duration_days: item.plan_duration_days, ...progressView(item.progress_pct),
+    status: item.status, actual_start_date: item.actual_start_date,
+  });
+  return baselineContract({
     completion,
+    data_status: items.length && completion ? 'OK' : 'INSUFFICIENT_DATA',
+    milestones,
+    data_quality: dataQuality,
     open_items: open.length,
-    items: open.map((item) => ({
-      id: Number(item.id), name_vi: item.name_vi, zone_id: item.zone_id,
-      plan_start_date: item.plan_start_date, plan_end_date: item.plan_end_date,
-      plan_duration_days: item.plan_duration_days, progress_pct: item.progress_pct,
-      status: item.status, actual_start_date: item.actual_start_date,
-    })),
-    all_items: items.map((item) => ({
-      id: Number(item.id), name_vi: item.name_vi, zone_id: item.zone_id,
-      plan_start_date: item.plan_start_date, plan_end_date: item.plan_end_date,
-      plan_duration_days: item.plan_duration_days, progress_pct: item.progress_pct,
-      status: item.status, actual_start_date: item.actual_start_date,
-    })),
+    items: open.map(itemView),
+    all_items: items.map(itemView),
     links: links.map((link) => ({
       predecessor_id: Number(link.predecessor_id), successor_id: Number(link.successor_id),
       link_type: link.link_type, lag_days: Number(link.lag_days || 0),
@@ -471,11 +562,81 @@ export async function collectSimBaseline(projectId) {
       procurement: sourceDetail(resolved.procurement),
       progress: sourceDetail(resolved.progress),
     },
-  };
+  });
 }
 
+// Readiness of a baseline for simulation. A project whose schedule lives only
+// in v2 (`activities`) has no readable `construction_schedule_items`, and a
+// project without any planned end has no real completion milestone. Both are
+// "not enough data", never a green result over invented dates.
+export function assessBaseline(baseline) {
+  const reasons = [];
+  if (!sourceItemsOf(baseline).length) {
+    reasons.push({
+      code: 'NO_SCHEDULE_ITEMS',
+      detail: 'Không có hạng mục lịch nào để mô phỏng (dự án có thể chỉ có lịch v2).',
+    });
+  }
+  if (!dateOnly(baseline?.completion)) {
+    reasons.push({
+      code: 'NO_COMPLETION_MILESTONE',
+      detail: 'Không xác định được mốc hoàn thành từ hạng mục thật.',
+    });
+  }
+  return { ok: reasons.length === 0, status: reasons.length ? 'INSUFFICIENT_DATA' : 'OK', reasons };
+}
+
+// Envelope of every simulate() answer: the same keys whatever the outcome.
+// `status` is the discriminator ('OK' | 'INSUFFICIENT_DATA' | 'INVALID_INPUT'),
+// and `baseline` always keeps the full contract with explicit nulls. An
+// insufficient baseline returns a well-formed preview (the route stores a
+// DRAFT) with no invented milestone and no simulation math on empty dates.
 export function simulate(type, baseline, params) {
+  const contract = baselineContract(baseline);
+  const readiness = assessBaseline(contract);
+  const dataQuality = [...contract.data_quality];
+  for (const reason of readiness.reasons) {
+    if (!dataQuality.some((q) => q.code === reason.code)) dataQuality.push(reason);
+  }
+  const common = {
+    baseline: contract,
+    milestones: readiness.ok ? contract.milestones : [],
+    status: readiness.status,
+    sources: contract.sources,
+    data_quality: dataQuality,
+  };
   const fn = SIM_FN[type];
-  if (!fn) return { ok: false, error: `Unknown type (must be ${SIM_TYPES.join('|')})` };
-  return fn(baseline, params || {});
+  if (!fn) {
+    return {
+      ...common,
+      ok: false, error: `Unknown type (must be ${SIM_TYPES.join('|')})`, status: 'INVALID_TYPE',
+      before: null, after: null, deltas: null, risk: null, notes_vi: [],
+    };
+  }
+  if (!readiness.ok) {
+    return {
+      ok: true,
+      error: null,
+      before: {
+        completion: null, open_items: contract.open_items, manpower_rate: contract.manpower_rate,
+        outstanding: contract.outstanding, remaining_days: null,
+      },
+      after: { completion: null },
+      deltas: {},
+      risk: null,
+      notes_vi: [`Chưa đủ dữ liệu để mô phỏng ${type}: ${readiness.reasons.map((r) => r.detail).join(' ')}`],
+      ...common,
+    };
+  }
+  const out = fn(contract, params || {});
+  return {
+    ...common,
+    ...out,
+    error: out.error ?? null,
+    status: out.ok ? 'OK' : (out.status || 'INVALID_INPUT'),
+    baseline: common.baseline,
+    milestones: common.milestones,
+    sources: common.sources,
+    data_quality: common.data_quality,
+  };
 }

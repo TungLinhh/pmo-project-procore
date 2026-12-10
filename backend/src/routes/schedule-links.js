@@ -12,6 +12,7 @@ import { validateNewLink, LINK_TYPES } from '../lib/cpm.js';
 import { lockProject } from '../lib/baseline.js';
 import { isCompleteProgress } from '../lib/progress-presentation.js';
 import { errorBody } from '../lib/error-body.js';
+import { intParam } from '../lib/params.js';
 
 // Lỗi mang HTTP status + payload phụ (chu trình tìm được). Tương tự
 // nhưng khai ở đây vì bên đó không export.
@@ -114,18 +115,19 @@ router.post('/projects/:id/schedule-links', requireRole('admin', 'ceo', 'pm', 'p
 // DELETE /api/schedule-links/:id
 router.delete('/schedule-links/:id', requireRole('admin', 'ceo', 'pm', 'pmo'), async (req, res) => {
   const db = getDb();
-  const old = await db.prepare('SELECT * FROM schedule_links WHERE id = ?').getAsync(req.params.id);
+  const linkId = intParam(req.params.id, { name: 'id' });
+  const old = await db.prepare('SELECT * FROM schedule_links WHERE id = ?').getAsync(linkId);
   if (!old) return res.status(404).json({ error: 'Not found' });
   const allowed = await (await import('../lib/project-access.js')).checkProjectAccess(req.user, old.project_id);
   if (!allowed) return res.status(404).json({ error: 'Not found' });
   try {
     await withAudit(req, {
-      action: 'DELETE', resourceType: 'schedule_link', resourceId: Number(req.params.id),
+      action: 'DELETE', resourceType: 'schedule_link', resourceId: linkId,
       context: { project_id: old.project_id },
       before: old, after: null,
       note: `Xóa link ${old.predecessor_id}→${old.successor_id}`,
     }, async (client) => {
-      await client.query('DELETE FROM schedule_links WHERE id = $1', [req.params.id]);
+      await client.query('DELETE FROM schedule_links WHERE id = $1', [linkId]);
       return { ok: true };
     });
     res.json({ ok: true });
