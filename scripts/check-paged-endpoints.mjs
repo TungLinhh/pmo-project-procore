@@ -41,7 +41,7 @@ const CASES = [
   ['payment-requests', '/api/projects/1/payment-requests?status=PENDING&limit=20', true],
   ['payment-requests không lọc', '/api/projects/1/payment-requests?limit=25', true],
   // Route cũ, không phân trang: vẫn phải trả mảng.
-  ['submittals route cũ', '/api/submittals?project_id=1&limit=25', false],
+  ['submittals không limit', '/api/projects/1/submittals?type=SHOP_DRAWING', false],
   ['issues route cũ', '/api/issues?project_id=1', false],
 ];
 
