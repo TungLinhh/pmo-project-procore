@@ -360,7 +360,7 @@ async function sourceOf(projectId, domain, db, sources) {
 }
 
 const SHOP_V2_SQL = `SELECT s.id, s.code, s.title_vi AS title, s.title_en, s.type, s.status,
-       s.submitted_at, s.approved_at, s.created_at, s.escalated_at, s.tvgs_escalated_at, s.zone_id, z.code AS zone
+       s.submitted_at, s.approved_at, s.created_at, s.escalated_at, s.tvgs_escalated_at, s.current_holder_id, s.zone_id, z.code AS zone
   FROM submittals s LEFT JOIN zones z ON z.id = s.zone_id
  WHERE s.project_id = ? AND s.status <> 'VOID' AND s.type IN (${typeList('shop_submittals')})
  ORDER BY s.id`;
@@ -391,7 +391,7 @@ export async function readShopSubmittals(projectId, db = getDb(), sources = null
 }
 
 const MATERIAL_V2_SQL = `SELECT s.id, s.code, s.title_vi AS title, s.title_en, s.type, s.status,
-       s.submitted_at, s.approved_at, s.created_at, s.escalated_at, s.tvgs_escalated_at, s.zone_id, z.code AS zone
+       s.submitted_at, s.approved_at, s.created_at, s.escalated_at, s.tvgs_escalated_at, s.current_holder_id, s.zone_id, z.code AS zone
   FROM submittals s LEFT JOIN zones z ON z.id = s.zone_id
  WHERE s.project_id = ? AND s.status <> 'VOID' AND s.type = 'MATERIAL'
  ORDER BY s.id`;

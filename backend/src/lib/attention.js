@@ -101,7 +101,7 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null, 
     })),
     shop: submittalRows
       .filter((r) => classifySubmittal(r, { reviewDays: 3 }).isOverdue)
-      .map((r) => ({ id: r.id, kind: r.kind, resource_id: r.resource_id, code: r.code, label: normLabel(r, 'title'), due_date: r.due_date ?? r.submitted_at ?? r.created_at })),
+      .map((r) => ({ id: r.id, kind: r.kind, resource_id: r.resource_id, code: r.code, label: normLabel(r, 'title'), due_date: r.due_date ?? r.submitted_at ?? r.created_at, owner_user_id: r.current_holder_id ?? null })),
     material: [...overdueOrders.values()],
     // Auth M1: không có quyền đọc payment thì không lộ số tiền qua màn hình
     // tổng hợp gate schedule.read — vẫn báo có phiếu quá hạn để xử lý.
@@ -122,6 +122,7 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null, 
   });
 
   const groups = [];
+  const breakdown = {};
   const pageOf = {};
   for (const [key, config] of Object.entries(GROUPS)) {
     const all = rawRows[key];
@@ -138,6 +139,19 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null, 
         page_count: Math.ceil(filtered.length / limit),
       };
     }
+    // Breakdown trên TOÀN BỘ tập đã lọc của nhóm (không phải mẫu trang đầu)
+    // — trước đây jobs route đếm lại trên tối đa 100 dòng nên KPI sai khi
+    // nhóm quá hạn lớn hơn mẫu.
+    const sev = { HIGH: 0, MED: 0, LOW: 0 };
+    let late7 = 0; let unassigned = 0;
+    for (const row of filtered) {
+      const l = daysLate(row.due_date);
+      const pr = rank(l, config.highAfter);
+      if (sev[pr] !== undefined) sev[pr] += 1;
+      if (l >= 7) late7 += 1;
+      if (row.owner_user_id == null) unassigned += 1;
+    }
+    breakdown[key] = { severity: sev, late7, unassigned, exact: true, total: filtered.length };
     groups.push({
       key, title: config.title, count, href: config.href(pid),
       items: rows.map((row) => {
@@ -145,7 +159,7 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null, 
         const base = {
           id: row.id, code: String(row.code || row.id), label: String(row.label || row.code || row.id),
           due_date: dateOnly(row.due_date), href: config.itemHref(pid, row),
-          days_late: late, priority: rank(late, config.highAfter), owner_user_id: null,
+          days_late: late, priority: rank(late, config.highAfter), owner_user_id: row.owner_user_id ?? null,
         };
         return key === 'payment' ? {
           ...base, amount: Number(row.amount), due: base.due_date,
@@ -160,6 +174,7 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null, 
 
   return {
     project_id: pid,
+    breakdown,
     total: groups.reduce((sum, group) => sum + group.count, 0),
     ...(selectedGroup ? { page: { group: selectedGroup, ...pageOf[selectedGroup] } } : {}),
     groups,

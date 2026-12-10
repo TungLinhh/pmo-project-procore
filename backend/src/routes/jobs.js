@@ -345,28 +345,9 @@ router.get('/attention', async (req, res) => {
   }
   if (!group) {
     const out = await collectAttention(pid, 5, null, { canReadPayment });
-    // T26: breakdown severity cho 4 KPI (total/critical/late/unassigned) — chỉ khi
-    // gọi tường minh (?breakdown=1) để dashboard lạnh không trả thêm 4 lượt query.
-    // Dùng lại đúng predicate của collectAttention (không sao chép), tối đa 100
-    // dòng/nhóm; nhóm lớn hơn báo exact:false để UI ghi lý do thay vì số sai.
-    if (req.query.breakdown === '1') {
-      const groups = ['schedule', 'shop', 'material', 'payment'];
-      const breakdown = {};
-      for (const key of groups) {
-        const detail = await collectAttention(pid, 5, { group: key, limit: 100, offset: 0, search: '', priority: '', minLateDays: 0 }, { canReadPayment });
-        const rows = detail.groups.find((g) => g.key === key)?.items || [];
-        const total = detail.groups.find((g) => g.key === key)?.count || 0;
-        const severity = { HIGH: 0, MED: 0, LOW: 0 };
-        let late7 = 0, unassigned = 0;
-        for (const row of rows) {
-          if (severity[row.priority] !== undefined) severity[row.priority]++;
-          if ((row.days_late ?? 0) >= 7) late7++;
-          if (row.owner_user_id == null) unassigned++;
-        }
-        breakdown[key] = { severity, late7, unassigned, exact: total <= rows.length, total };
-      }
-      out.breakdown = breakdown;
-    }
+    // Breakdown do collector tính trên toàn bộ tập đã lọc (exact:true) —
+    // trước đây route đếm lại trên mẫu 100 dòng/nhóm nên KPI sai khi nhóm lớn.
+    if (req.query.breakdown !== '1') delete out.breakdown;
     return res.json(out);
   }
   const { limit, offset } = readPage(req.query, { defaultLimit: 25, maxLimit: 100 });
