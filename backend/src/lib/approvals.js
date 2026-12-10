@@ -214,6 +214,17 @@ export async function recordDecision(q, instance, {
       `Cấp ${lv} yêu cầu vai trò ${levelDef.role}`);
   }
   const isFinal = lv >= Number(instance.total_levels);
+  // Hai cấp liên tiếp cùng một người (kể khi cùng role) không được tự thông
+  // suốt chuỗi — kiểm trong engine để mọi tài nguyên đều áp.
+  if (lv > 1 && !isAdminOrCeo(user)) {
+    const prev = await q(
+      'SELECT decided_by FROM approval_steps WHERE instance_id = ? AND level = ?',
+      [instance.id, lv - 1],
+    );
+    if (prev[0] && Number(prev[0].decided_by) === Number(userId)) {
+      throw fail(403, 'APPROVAL_SAME_USER_CONSECUTIVE', 'Không thể quyết định liên tiếp hai cấp; cần người khác quyết cấp này.');
+    }
+  }
   if (enforceFourEyes && isFinal && instance.created_by != null
       && Number(instance.created_by) === Number(userId) && !isAdminOrCeo(user)) {
     throw fail(403, 'SELF_APPROVAL_FORBIDDEN', 'Người tạo không tự duyệt bước cuối. Cần người khác duyệt.');

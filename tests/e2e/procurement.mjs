@@ -135,7 +135,7 @@ try {
     method: 'POST', body: JSON.stringify({ code: `PO-BAD-${Date.now()}`, vendor_id: vendor.id, material_request_id: ownMr.data.id, lines: [{ material_code: 'X', name_vi: 'X', qty: 1, unit_price: 1 }] }),
   });
   check('PO từ MR chưa duyệt → 422', poOnDraftMr.status === 422 && poOnDraftMr.data.code === 'MR_NOT_APPROVED', `${poOnDraftMr.status} ${poOnDraftMr.data.code}`);
-  const issued = await api(procToken, `/api/purchase-orders/${po.data.id}/issue`, { method: 'POST' });
+  const issued = await api(pmToken, `/api/purchase-orders/${po.data.id}/issue`, { method: 'POST' });
   check('phát hành PO', issued.status === 200 && issued.data.status === 'ISSUED' && Number(issued.data.issued_by) > 0, `${issued.status} ${issued.data.status}`);
   const patchIssued = await api(procToken, `/api/purchase-orders/${po.data.id}`, { method: 'PATCH', body: JSON.stringify({ note: 'sửa sau khi phát hành' }) });
   check('PO đã phát hành không sửa được → 409', patchIssued.status === 409 && patchIssued.data.code === 'PO_LOCKED', `${patchIssued.status} ${patchIssued.data.code}`);
@@ -249,7 +249,8 @@ try {
       method: 'POST', body: JSON.stringify({ code: nextCode('PO-K'), vendor_id: vendor.id, order_date: '2026-12-05', lines }),
     });
     assert.equal(created.status, 201, `tạo PO phụ: ${JSON.stringify(created.data)}`);
-    const issuedPo = await api(procToken, `/api/purchase-orders/${created.data.id}/issue`, { method: 'POST' });
+    // Bốn mắt phát hành PO: người tạo (procurement) không tự phát hành — PM phát hành.
+    const issuedPo = await api(pmToken, `/api/purchase-orders/${created.data.id}/issue`, { method: 'POST' });
     assert.equal(issuedPo.status, 200, `phát hành PO phụ: ${JSON.stringify(issuedPo.data)}`);
     return created.data;
   };

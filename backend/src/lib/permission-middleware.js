@@ -179,7 +179,10 @@ const ROUTE_MODULE_MAP = [
   { method: 'POST', pattern: /^\/api\/projects\/\d+\/procurement\/material-requests$/, module: 'material', action: 'write' },
   { method: 'GET', pattern: /^\/api\/material-requests\/\d+$/, module: 'material', action: 'read' },
   { method: 'PATCH', pattern: /^\/api\/material-requests\/\d+$/, module: 'material', action: 'write' },
-  { method: 'POST', pattern: /^\/api\/material-requests\/\d+\/(submit|order|close|cancel)$/, module: 'material', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/material-requests\/\d+\/(submit|cancel)$/, module: 'material', action: 'write' },
+  // order/close là cam kết/đóng hồ sơ mua hàng — gate approve như nút UI
+  // (trước đây write cho đặt tay được ORDERED không có PO).
+  { method: 'POST', pattern: /^\/api\/material-requests\/\d+\/(order|close)$/, module: 'material', action: 'approve' },
   { method: 'POST', pattern: /^\/api\/material-requests\/\d+\/(approve|reject)$/, module: 'material', action: 'approve' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/procurement\/purchase-orders$/, module: 'material', action: 'read' },
   { method: 'POST', pattern: /^\/api\/projects\/\d+\/procurement\/purchase-orders$/, module: 'material', action: 'write' },

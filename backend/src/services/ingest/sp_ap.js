@@ -126,7 +126,7 @@ export async function commit(parsed, projectId, zoneCode) {
       for (const [bIdx, b] of row.batches.entries()) {
         try {
           const contractNo = row.contract_no || `AP-${row.ref_code}`;
-          let contract = await db.prepare('SELECT id FROM contracts WHERE project_id = ? AND contract_no = ?').getAsync(projectId, contractNo);
+          let contract = await db.prepare('SELECT id, total_value FROM contracts WHERE project_id = ? AND contract_no = ?').getAsync(projectId, contractNo);
           if (!contract) {
             const ins = await db.prepare(
               `INSERT INTO contracts (project_id, contract_no, contract_name, signed_date, total_value, legal_regime) VALUES (?, ?, ?, ?, ?, ?)`
@@ -137,8 +137,17 @@ export async function commit(parsed, projectId, zoneCode) {
           }
           if (!contract) throw new Error(`Cannot resolve contract ${contractNo}`);
           const invoiceNo = b.request_no || `AP-REQ-${row.ref_code}-L${b.batch || bIdx + 1}`;
-          let invoice = await db.prepare('SELECT id FROM invoices WHERE contract_id = ? AND invoice_no = ?').getAsync(contract.id, invoiceNo);
+          let invoice = await db.prepare('SELECT id, amount FROM invoices WHERE contract_id = ? AND invoice_no = ?').getAsync(contract.id, invoiceNo);
           if (!invoice) {
+            // Trần hợp đồng như route tạo hóa đơn (audit M4): importer không
+            // được là đường ghi tiền duy nhất bỏ qua mọi trần. Vượt -> lỗi
+            // dòng cần đối soát, không ghi.
+            if (contract.total_value != null && b.payment?.value != null) {
+              const invoiced = await db.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM invoices WHERE contract_id = ?').getAsync(contract.id);
+              if (Number(invoiced?.s || 0) + Number(b.payment.value) > Number(contract.total_value)) {
+                throw new Error(`invoice amount exceeds contract total for ${contractNo}; manual reconciliation required`);
+              }
+            }
             // Sổ S&P KHÔNG có cột "ngày hoá đơn" riêng. Bản cũ đọc
             // `b.payment?.actual || b.payment?.eta` — hai trường `parsePay` chưa bao
             // giờ tạo ra ⇒ `invoice_date` luôn NULL. Dùng ngày hồ sơ thanh toán
@@ -155,6 +164,15 @@ export async function commit(parsed, projectId, zoneCode) {
           const prNo = b.request_no || invoiceNo;
           let pr = await db.prepare('SELECT id, status FROM payment_requests WHERE invoice_id = ? AND request_no = ?').getAsync(invoice.id, prNo);
           if (!pr) {
+            if (invoice.amount != null && b.payment?.value != null) {
+              const active = await db.prepare(
+                `SELECT COALESCE(SUM(amount + COALESCE(retention_amount,0)),0) AS s FROM payment_requests
+                 WHERE invoice_id = ? AND status IN ('PENDING','SUBMITTED','APPROVED','PAID')`,
+              ).getAsync(invoice.id);
+              if (Number(active?.s || 0) + Number(b.payment.value) > Number(invoice.amount)) {
+                throw new Error(`payment request exceeds invoice amount for ${prNo}; manual reconciliation required`);
+              }
+            }
             const ins = await db.prepare(
               `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, due_date, status, notes) VALUES (?, ?, ?, ?, 0, ?, 'PENDING', 'imported: supplier-AP')`
             ).runAsync(invoice.id, prNo, b.payment?.dossier_date || null, b.payment?.value ?? null, b.payment?.due_date || null);

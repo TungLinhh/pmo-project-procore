@@ -37,6 +37,41 @@ const dateKey = (value) => value instanceof Date
 const isAdminOrCeo = (user) => user?.role === 'admin' || Number(user?.is_ceo) === 1;
 const escapeLike = (term) => `%${String(term).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
+// Trần PO theo số lượng MR đã duyệt (audit M2): tổng qty của các PO còn sống
+// theo từng material_request_line_id không vượt qty của dòng MR. Chạy trong
+// transaction đã khoá MR (create) hoặc khoá PO (patch, trừ chính PO đó).
+async function assertPoQtyWithinMr(client, { tenantId, mrId, lines, excludePoId = null }) {
+  if (!mrId) return;
+  const byLine = new Map();
+  for (const line of lines || []) {
+    if (!line.material_request_line_id) continue;
+    const id = Number(line.material_request_line_id);
+    byLine.set(id, (byLine.get(id) || 0) + toMicros(line.qty));
+  }
+  for (const [lineId, addMicros] of byLine) {
+    const mrLine = (await client.query(
+      'SELECT qty FROM material_request_lines WHERE id = $1 AND material_request_id = $2',
+      [lineId, mrId],
+    )).rows[0];
+    if (!mrLine) {
+      throw Object.assign(new Error('material_request_line_id does not belong to the selected MR'), { status: 422 });
+    }
+    const existing = (await client.query(
+      `SELECT COALESCE(SUM(pol.qty), 0) AS s FROM purchase_order_lines pol
+        JOIN purchase_orders po ON po.id = pol.purchase_order_id
+       WHERE pol.material_request_line_id = $1 AND po.tenant_id = $2 AND po.status <> 'CANCELLED'
+         AND ($3::int IS NULL OR po.id <> $3)`,
+      [lineId, tenantId, excludePoId],
+    )).rows[0];
+    if (toMicros(existing?.s || 0) + addMicros > toMicros(mrLine.qty)) {
+      throw Object.assign(
+        new Error(`Số lượng PO vượt số lượng MR đã duyệt cho dòng vật tư ${lineId}`),
+        { status: 422, code: 'PO_QTY_EXCEEDS_MR' },
+      );
+    }
+  }
+}
+
 // NUMERIC(18,4): 14 chữ số phần nguyên + 4 phần thập phân. Vượt ngưỡng này
 // Postgres trả 22003 `numeric field overflow` → 500; chặn ở biên thành 400.
 const MAX_NUMERIC_18_4 = 1e14;
@@ -418,6 +453,7 @@ projectProcurementRouter.post('/purchase-orders', async (req, res) => {
         if (!locked || locked.status !== 'APPROVED') {
           throw Object.assign(new Error('MR không còn ở trạng thái APPROVED'), { status: 409, code: 'MR_NOT_APPROVED' });
         }
+        await assertPoQtyWithinMr(client, { tenantId: req.user.tenant_id, mrId: mr.id, lines });
       }
       const ins = await client.query(
         `INSERT INTO purchase_orders
@@ -914,6 +950,14 @@ for (const [action, to] of [['order', 'ORDERED'], ['close', 'CLOSED'], ['cancel'
     try {
       const current = await loadHeader(req, res, 'material_requests', 'Material request');
       if (!current) return;
+      // ORDERED là trạng thái dẫn xuất từ việc đã tạo PO — không đặt tay khi
+      // chưa có PO sống trỏ tới MR.
+      if (action === 'order') {
+        const livePo = await getDb().prepare(
+          "SELECT id FROM purchase_orders WHERE material_request_id = ? AND tenant_id = ? AND status <> 'CANCELLED' LIMIT 1",
+        ).getAsync(current.id, req.user.tenant_id);
+        if (!livePo) return bad(res, 'MR chưa có PO; hãy tạo đơn đặt hàng trước khi đánh dấu ORDERED', 'NO_PO_FOR_MR');
+      }
       const row = await transitionRow(req, res, {
         table: 'material_requests', resource: 'material_request', resourceType: 'material_request',
         current, to, note: `MR ${current.code}: ${current.status} → ${to}`,
@@ -1047,6 +1091,9 @@ poRouter.patch('/:id', async (req, res) => {
       // `note` là ghi chú, không đổi nội dung duyệt, nên vẫn cho sửa.
       const contentChange = lines !== null
         || ['vendor_id', 'order_date', 'expected_date', 'currency'].some((key) => b[key] !== undefined);
+      if (lines) {
+        await assertPoQtyWithinMr(client, { tenantId: req.user.tenant_id, mrId: current.material_request_id, lines, excludePoId: current.id });
+      }
       if (contentChange) {
         const open = await openApproval(clientQ(client), req.user.tenant_id, 'purchase_order', current.id);
         if (open) {
@@ -1133,9 +1180,9 @@ poRouter.post('/:id/issue', async (req, res) => {
       });
       const decision = await recordDecision(q, instance, {
         level: instance.current_level, decision: 'APPROVED', userId: req.user.id, user: req.user,
-        // Procurement lập và phát hành PO là một vai; ràng buộc bốn mắt của
-        // chuỗi mua hàng nằm ở MR (người lập MR không duyệt MR).
-        enforceFourEyes: false,
+        // Bốn mắt ở phát hành PO: người tạo PO không tự phát hành bước cuối
+        // (audit M3 — trước đây tắt hẳn với lý do ràng buộc nằm ở MR; MR và
+        // PO có thể do hai người khác nhau lập).
       });
       if (decision.status !== 'APPROVED') {
         return {
