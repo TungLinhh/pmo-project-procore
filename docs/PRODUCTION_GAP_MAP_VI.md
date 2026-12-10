@@ -33,7 +33,7 @@ Quy ước trạng thái trong bảng A:
 | `node scripts/check-docs-status.mjs` | `PASS — 87 file đã quét` (exit 0) | 2026-12-10 |
 | `node scripts/with-test-db.mjs --task T43 -- node tests/e2e/port-isolation.mjs` | **3/3 PASS** — hai `scratch()` song song nhận hai cổng khác nhau, `--http-port` ghim cứng vẫn fail ngay khi bận, cổng cấm 3000 vẫn bị từ chối | 2026-12-10 |
 | `node scripts/with-test-db.mjs --task T99 -- node scripts/run-all-e2e.mjs --group=everything` | **364 PASS · 0 FAIL · 0 BLOCKED · 4 bỏ qua/helper** — lần đầu bộ đầy đủ xanh trọn trên HEAD | 2026-12-10 |
-| `curl http://127.0.0.1:3000/api/ready` (server vận hành) | **200** — đã migrate 7 migration `9999cc`–`9999ci` ngày 2026-12-10 (backup `data/backups/pmo-pre-migrate-20261210-p0.dump`, sha256 `595059b8…93f593`), ledger **101** file. Số **200 / 94 migration** là của đợt 11:13 khi còn 94 file (backup `data/backups/pmo-pre-migrate-20261210-111325.dump`, sha256 `3831c397…92f59`) | 2026-12-10 |
+| `curl http://127.0.0.1:3000/api/ready` (server vận hành) | **200** — đã migrate 7 migration `9999cc`–`9999ci` ngày 2026-12-10 (backup `data/backups/pmo-pre-migrate-20261210-p0.dump`, sha256 `595059b8…93f593`), ledger **103** file (105 dòng gồm 2 dòng lịch sử adoption). Số **200 / 94 migration** là của đợt 11:13 khi còn 94 file (backup `data/backups/pmo-pre-migrate-20261210-111325.dump`, sha256 `3831c397…92f59`) | 2026-12-10 |
 | `node scripts/check-dead-assets.mjs` | `OK files=1064 no consumers for frontend/src/index.css, frontend/src/App.css; documented components present` (exit 0) | 2026-12-07 |
 | `node scripts/list-unmatrixed-writes.mjs` | exit 0; nhiều route ghi có `matrix(router.use)` nhưng thiếu role từng route; `Can ra them (that su khong gate)` = **9** route, đều là login/refresh/SSO/stream ticket công khai | 2026-12-07 |
 | `stat -c '%a %n' deploy/single-machine/pmo.env` | `600`; `git check-ignore` xác nhận bị bỏ qua (`.gitignore:85`) | 2026-12-07 |
@@ -50,7 +50,7 @@ Quy ước trạng thái trong bảng A:
 
 Ghi chú: mục "10 migration vận hành chưa áp dụng" trong các tài liệu readiness cũ đã lỗi thời —
 đợt 11:13 đo ledger **94** file, `/api/ready` **200**; đợt 2026-12-10 migrate
-`9999cc`–`9999ci`, ledger **101** file, `/api/ready` **200**.
+`9999cc`–`9999ck`, ledger **103** file, `/api/ready` **200**.
 
 ### 0.1 Đợt 2026-12-09 → 12-10 (bất biến theo miền, không patch call site)
 
@@ -72,7 +72,7 @@ Mỗi dòng là một điều kiện mà nếu sai thì production không chạy
 | # | Hạng mục | Nơi quyết định (file:dòng) | Trạng thái đo được | Cơ sở đo | Điều kiện đạt |
 |---|---|---|---|---|---|
 | 1 | **Boot + env guard** | `backend/src/index.js:10-12` (`dotenv`, `assertDeploymentConfig` khi production); `backend/src/lib/deployment-checks.js:1-4` (JWT ≥32, AI mock tắt, free-only, key AI hoặc `AI_MODEL_OFF=1`) | `CHƯA ĐO` | đọc mã | Server boot được với env production thật và không ném `Unsafe deployment configuration` |
-| 2 | **Migrate + ledger** | `backend/src/db/migrate.js:24-92`; ledger `schema_migrations` `:43-47`; checksum drift `:79-82`; thứ tự rank `orderedMigrationFiles`; `backend/src/db/init.js:14-23` | `PASS` (2026-12-10 08:29; migrate `9999cc`–`9999ci` cùng ngày) | `node backend/src/db/init.js` với env `deploy/single-machine/pmo.env`: đợt 08:29 `Applied 9999bx, 9999by`; đợt 2026-12-10 `7 applied, 94 already applied (101 files)`, backup `data/backups/pmo-pre-migrate-20261210-p0.dump` (sha256 `595059b8…93f593`); `/api/ready` **200** | `/api/ready` báo `pending: []`, `drift: []`; ledger đủ **101** file / rank 88 |
+| 2 | **Migrate + ledger** | `backend/src/db/migrate.js:24-92`; ledger `schema_migrations` `:43-47`; checksum drift `:79-82`; thứ tự rank `orderedMigrationFiles`; `backend/src/db/init.js:14-23` | `PASS` (2026-12-10 08:29; migrate `9999cc`–`9999ci` cùng ngày) | `node backend/src/db/init.js` với env `deploy/single-machine/pmo.env`: đợt 08:29 `Applied 9999bx, 9999by`; đợt 2026-12-10 `7 applied, 94 already applied (101 files)`, backup `data/backups/pmo-pre-migrate-20261210-p0.dump` (sha256 `595059b8…93f593`); `/api/ready` **200** | `/api/ready` báo `pending: []`, `drift: []`; ledger đủ **103** file / rank 90 |
 | 3 | **Bootstrap tenant/admin/sequence/backup grant** | `backend/src/db/init.js:50-64` (GRANT cho `pmo_backup`), `:97-148` (một tenant + một admin, không dữ liệu mẫu), `:165-213` (sequence chỉ đẩy lên, tính cả mốc `audit_log`) | `PASS` (đọc mã) | code idempotent; `scripts/check-id-reuse.mjs` được `install.sh` gọi trước khi mở dịch vụ | Chạy `node backend/src/db/init.js` trên DB sạch ra tenant + admin; `check-id-reuse.mjs` không cảnh báo |
 | 4 | **`/api/health` (liveness)** | `backend/src/index.js:150-158` | `PASS` | cố ý không chạm DB; dùng để biết tiến trình sống | Không dùng để kết luận "sẵn sàng" |
 | 5 | **`/api/ready` (readiness)** | `backend/src/index.js:160-195`; `backend/src/db/migration-status.js:9-31` | `PASS` (2026-12-07 04:50) | `curl` → **HTTP 200**, body `{"status":"ok","db":{"ok":true,"latency_ms":6}}` | HTTP **200**, `status: ok`, `pending: []`, `drift: []` |

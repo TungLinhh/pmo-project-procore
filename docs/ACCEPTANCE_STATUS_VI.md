@@ -92,6 +92,10 @@ production. Các giới hạn được gói ghi rõ:
   external accounts, RFI/sổ bản vẽ, ball-in-court, EVM khoá kỳ, correspondence,
   ai_decisions) — backup `data/backups/pmo-pre-migrate-20261210-p0.dump`
   (sha256 `595059b8…93f593`), ledger **101** file, `/api/ready` **200**.
+- Migrate tiếp `9999cj`+`9999ck` cùng ngày (bốn mắt payment + hardening):
+  backup `data/backups/pmo-pre-migrate-20261210-audit.dump`
+  (sha256 `a7f871e0…63b668d`), 103 file SQL / rank 90, ledger 105 dòng
+  (103 file + 2 dòng lịch sử `0006/0007` từ adoption cũ), `/api/ready` **200**.
 - Chưa TLS; chưa diễn tập khôi phục backup production; chưa build image/fresh boot;
   chưa có cảnh báo tự động (hiện chỉ ghi log); đo tải mới ở mức một tiến trình.
 - Các PASS của gói chỉ có hiệu lực trong phạm vi đã ghi: golden snapshot bất biến,
