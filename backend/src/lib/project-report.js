@@ -103,7 +103,7 @@ export async function buildProjectReport(projectId, { includePayments = true } =
     { 'Hạng mục': 'Nguồn tiến độ', 'Giá trị': v2.sources.progress },
   ];
   for (const [pillar, s] of Object.entries(healthReal?.signals || {})) {
-    overview.push({ 'Hạng mục': `Đèn ${pillar}`, 'Giá trị': `${s.level} (${s.value}, ngưỡng V ${s.yellow_at} / Đ ${s.red_at})` });
+    overview.push({ 'Hạng mục': `Đèn ${pillar}`, 'Giá trị': `${s.level} (${s.value ?? 'chưa có dữ liệu'}, ngưỡng V ${s.yellow_at} / Đ ${s.red_at})` });
   }
   for (const g of gatesReal?.gates || []) {
     overview.push({ 'Hạng mục': `Gate ${g.id} ${g.from}→${g.to}`, 'Giá trị': `${g.state} (${g.metric_value}% / ngưỡng ${g.threshold_pct}%)` });

@@ -142,7 +142,7 @@ async function llmExplain(tenantId, { projectCode, targetEnd, out, autoExcluded 
 - Nếu khả thi=false: nêu NGUYÊN NHÂN CỤ THỂ (dòng nào bị khóa 🔒, bao nhiêu ngày, vì sao không rút được) và CÁCH KHẮC PHỤC (loại dòng tổng / nới deadline / tăng ca...). CẤM viết câu mâu thuẫn kiểu "xong sớm nhưng không khả thi" mà không giải thích.
 - Nếu có dòng tổng hợp bị tự loại: nói rõ đã loại dòng nào và vì sao (không phải việc thật).
 Kết thúc bằng câu đề nghị CEO/Admin kiểm tra và Apply/Rollback.`,
-    user: `Dự án ${projectCode} đổi deadline về ${targetEnd}. CPM: trước ${out.before_days}d, sau ${out.after_days}d (tiết kiệm ${out.days_saved}d), xong dự kiến ${out.calendar_end || 'chưa xác định'}, khả thi=${out.feasible}.\nItems:\n${perItem || '(không đổi)'}\nNút thắt: ${bn || '—'}\nDòng tổng hợp đã tự loại khỏi tính toán:\n${excl || '(không có)'}\nViết đề xuất điều chỉnh timeline cho người duyệt.`,
+    user: `Dự án ${projectCode} đổi deadline về ${targetEnd || 'chưa đặt'}. CPM: trước ${out.before_days}d, sau ${out.after_days}d (tiết kiệm ${out.days_saved}d), xong dự kiến ${out.calendar_end || 'chưa xác định'}, khả thi=${out.feasible}.\nItems:\n${perItem || '(không đổi)'}\nNút thắt: ${bn || '—'}\nDòng tổng hợp đã tự loại khỏi tính toán:\n${excl || '(không có)'}\nViết đề xuất điều chỉnh timeline cho người duyệt.`,
     maxTokens: 3200,
   });
   return { text: r.text, provider: r.provider, model: r.model };
@@ -223,12 +223,12 @@ export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy 
     action: 'AI_DRAFT_CREATE', resourceType: 'ai_draft',
     context: { kind: 'schedule_replan', project_id: Number(projectId), scenario_id: scenario.id },
     after: { scenario_id: scenario.id, feasible: out.feasible },
-    note: `AI đề xuất timeline cho deadline ${targetEnd}`,
+    note: `AI đề xuất timeline cho deadline ${targetEnd || 'chưa đặt'}`,
   }, async (client) => {
     const r = await client.query(
       `INSERT INTO ai_drafts (tenant_id, project_id, kind, title, body, payload)
        VALUES ($1, $2, 'schedule_replan', $3, $4, $5) RETURNING *`,
-      [tenantId, projectId, `${provider === 'template' ? '' : '[AI] '}Đề xuất timeline về deadline ${targetEnd} (${projectCode || 'project ' + projectId})`,
+      [tenantId, projectId, `${provider === 'template' ? '' : '[AI] '}Đề xuất timeline về deadline ${targetEnd || 'chưa đặt'} (${projectCode || 'project ' + projectId})`,
        body, JSON.stringify({
          scenario_id: scenario.id, target_end_date: targetEnd,
          feasible: out.feasible, days_saved: out.days_saved,
@@ -251,8 +251,8 @@ export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy 
     ).allAsync(tenantId);
     const aiPrefix = provider === 'template' ? '' : '[AI] ';
     const title = out.feasible
-      ? `${aiPrefix}Đề xuất timeline mới cho ${projectCode} (kịp deadline ${targetEnd})`
-      : `${aiPrefix}Deadline ${targetEnd} (${projectCode}) KHÔNG khả thi — cần CEO quyết`;
+      ? `${aiPrefix}Đề xuất timeline mới cho ${projectCode} (kịp deadline ${targetEnd || 'chưa đặt'})`
+      : `${aiPrefix}Deadline ${targetEnd || 'chưa đặt'} (${projectCode}) KHÔNG khả thi — cần CEO quyết`;
     await notifyMany(approvers.map((u) => u.id), {
       tenantId, projectId: Number(projectId),
       title, body: String(body).slice(0, 500),
