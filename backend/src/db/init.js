@@ -9,6 +9,16 @@ import { runMigrations } from './migrate.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const db = getOwnerDb();
 
+// Production must supply the app role password explicitly. The dev default is
+// a public string in this repo (and matches buildAppDatabaseUrl()); ALTER ROLE
+// with it would hand production a known password. Dev/test keep the default so
+// `npm run dev` and the e2e suite work. A missing APP_DB_USER is already
+// refused when db/index.js builds the app URL (unless APP_DATABASE_URL names
+// the role), so this guard covers the one variable this script writes.
+if (process.env.NODE_ENV === 'production' && !process.env.APP_DB_PASSWORD) {
+  throw new Error('APP_DB_PASSWORD is required in production; refusing to set the development app-role password');
+}
+
 console.log('Initializing PostgreSQL database...');
 
 // Apply migrations (ledger: each file once, checksum-verified)

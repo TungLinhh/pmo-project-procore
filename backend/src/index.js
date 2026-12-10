@@ -87,8 +87,17 @@ import qaRouter from './routes/qa.js';
 import { projectQualityRouter, qualityRouter } from './routes/quality.js';
 import { evaluateProductionEnv } from './lib/production-readiness.js';
 
-if (process.env.NODE_ENV === 'production' && process.env.PRODUCTION_ENFORCE_READINESS === '1') {
-  const failed = evaluateProductionEnv().filter((check) => !check.ok);
+// Production readiness. The full checklist stays behind
+// PRODUCTION_ENFORCE_READINESS until the remaining red items are closed (see
+// docs/PRODUCTION_GAP_MAP_VI.md), but the two DB-role checks are never optional
+// in production: an owner/superuser request pool silently disables RLS, and a
+// weak app password is a known credential. Missing DB variables already throw
+// when db/index.js builds the URLs.
+if (process.env.NODE_ENV === 'production') {
+  const enforceAll = process.env.PRODUCTION_ENFORCE_READINESS === '1';
+  const mustPass = new Set(['app_db_user', 'app_db_password']);
+  const failed = evaluateProductionEnv()
+    .filter((check) => !check.ok && (enforceAll || mustPass.has(check.id)));
   if (failed.length) {
     throw new Error(`Production readiness failed: ${failed.map((check) => `${check.id} (${check.detail})`).join(', ')}`);
   }
@@ -300,7 +309,15 @@ app.use((err, req, res, next) => {
   // error" — the user was told to retry something that can never succeed.
   // Translate to the real reason and the right status.
   if (err?.code === 'LIMIT_FILE_SIZE') {
-    return res.status(413).json({ error: `File vượt quá giới hạn ${Math.round(err.limit / 1024 / 1024)}MB`, code: err.code });
+    // Multer không mang `limit` trong lỗi (MulterError chỉ có code+field), nên
+    // bản cũ đọc `err.limit` ra undefined và in "NaNMB". Route gắn giới hạn THẬT
+    // vào `err.limit` tại chỗ cấu hình multer (routes/upload.js); không biết thì
+    // nói chung, không bịa số.
+    const limit = Number(err.limit);
+    const error = Number.isFinite(limit) && limit > 0
+      ? `File vượt quá giới hạn ${Math.round(limit / 1024 / 1024)}MB`
+      : 'File vượt quá giới hạn kích thước cho phép';
+    return res.status(413).json({ error, code: err.code });
   }
   if (err?.code === 'LIMIT_FILE_COUNT' || err?.code === 'LIMIT_UNEXPECTED_FILE') {
     return res.status(400).json({ error: `Upload không hợp lệ (${err.code})`, code: err.code });

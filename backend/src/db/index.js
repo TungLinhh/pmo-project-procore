@@ -6,11 +6,14 @@
 //   await db.exec(sql)                              -> run multi-statement SQL
 //   await db.upsert(...)                            -> see below
 //
-// Helper: db.upsert(table, { conflictCols, setCols, row })
+// Helper: db.upsert(table, { conflictCols, setCols, conflictWhere, row })
 //   Auto-generates INSERT ... ON CONFLICT (cols) DO UPDATE SET ...
 //   - table: PG table name
 //   - conflictCols: array of column names for the conflict target (must have a unique index)
 //   - setCols: optional array of column names to update on conflict. Default = all columns except conflictCols.
+//   - conflictWhere: optional predicate of a PARTIAL unique index used as the conflict
+//     target; it must match the index definition exactly (e.g. daily_reports:
+//     "status IS DISTINCT FROM 'CLOSED'"). Omit it for a full unique index.
 //   - row: object { col1: val1, col2: val2, ... } — only listed columns are inserted
 //   - returns: { lastInsertRowid, changes }
 //   - note: if a row already exists with the same conflictCols, all non-conflict columns are updated.
@@ -42,15 +45,23 @@ import { applyTenantGuc, resetTenantGuc } from '../lib/tenant.js';
 // bỏ qua** ⇒ `APP_DB_USER` không được nạp ⇒ request pool chạy bằng owner, tức mất RLS,
 // dù `.env` đã cấu hình `pmo_app`. Hai biến này **không xung đột** nhau (khác vai trò),
 // nên sự có mặt của `DATABASE_URL` không có lý do gì để bỏ qua cấu hình app role.
+// NODE_ENV at process start is the deployment's declaration. A local .env may
+// itself say NODE_ENV=production (this dev machine's backend/.env does), but
+// loading it must not turn a dev/test process into a production one: the
+// production checks below use this snapshot, not process.env afterwards.
+const isProduction = process.env.NODE_ENV === 'production';
 const hasDatabaseEnv = ['DATABASE_URL', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']
   .some((key) => process.env[key] != null && process.env[key] !== '');
 const hasAppRoleEnv = ['APP_DATABASE_URL', 'APP_DB_USER', 'APP_DB_PASSWORD']
   .some((key) => process.env[key] != null && process.env[key] !== '');
+if (process.env.NODE_ENV === 'production' && !hasDatabaseEnv) {
+  // Fail closed. A production image once shipped a baked backend/.env, and this
+  // line used to only log "refusing to guess" before falling back to the local
+  // dev URL. Name the variables, never their values.
+  throw new Error('NODE_ENV=production requires DATABASE_URL or DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME (none set)');
+}
 if ((!hasDatabaseEnv || !hasAppRoleEnv) && process.env.NODE_ENV !== 'production') {
   dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)), quiet: true });
-}
-if (process.env.NODE_ENV === 'production' && !hasDatabaseEnv) {
-  console.error('[db] NODE_ENV=production without DATABASE_URL/DB_* — refusing to guess a database connection');
 }
 
 const { Pool } = pg;
@@ -68,6 +79,15 @@ pg.types.setTypeParser(1700, (v) => (v === null ? null : parseFloat(v)));
 // buildAppDatabaseUrl() below — least privilege.
 export function buildDatabaseUrl() {
   if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  if (isProduction) {
+    // No localhost/default credentials in production: a missing variable is a
+    // deployment error, not a reason to guess. Dev/test keep the defaults below.
+    const missing = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME']
+      .filter((key) => !process.env[key]);
+    if (missing.length) {
+      throw new Error(`NODE_ENV=production requires DATABASE_URL or DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME (missing: ${missing.join(', ')})`);
+    }
+  }
   const user = process.env.DB_USER || 'pmo_user';
   const pass = process.env.DB_PASSWORD || 'pmo_dev_pwd';
   const host = process.env.DB_HOST || '127.0.0.1';
@@ -94,6 +114,16 @@ export function buildDatabaseUrl() {
 // Escape hatch (rollback = một biến): `APP_DB_USER=pmo_user`, hoặc bỏ trống cả (2).
 export function buildAppDatabaseUrl() {
   if (process.env.APP_DATABASE_URL) return process.env.APP_DATABASE_URL;
+
+  if (isProduction) {
+    // Production must declare the request role explicitly. Falling back to the
+    // owner URL silently disables RLS, and the dev password is public in the
+    // repo. Name what is missing; never echo a value.
+    const missing = ['APP_DB_USER', 'APP_DB_PASSWORD'].filter((key) => !process.env[key]);
+    if (missing.length) {
+      throw new Error(`NODE_ENV=production requires APP_DATABASE_URL or APP_DB_USER/APP_DB_PASSWORD (missing: ${missing.join(', ')})`);
+    }
+  }
 
   const user = process.env.APP_DB_USER || '';
   const pass = process.env.APP_DB_PASSWORD
@@ -292,32 +322,6 @@ export async function withClientTx(fn) {
   try {
     appliedGuc = await applyTenantGuc(c);
     await c.query('BEGIN');
-    const bind = (sql) => {
-      // `?` placeholders are positional and may appear inside string literals,
-      // so count them in order exactly like the DbWrapper does.
-      let index = 0;
-      return String(sql).replace(/\?/g, () => `$${++index}`);
-    };
-    const convert = (args) => args.map((value) => {
-      // `undefined` phải ra NULL, **giống hệt** đường pool (dòng dưới) — nơi driver
-      // `pg` tự đổi. Bản này từng ném, tức cùng một câu lệnh chạy được ngoài
-      // transaction thì hỏng **bên trong** transaction:
-      //
-      //   `db.prepare('INSERT … VALUES (?)').runAsync(row.someOptionalField)` — dùng
-      //   `undefined` cho cột tuỳ chọn. Ngoài tx: ghi NULL, chạy. Trong tx: ném
-      //   `undefined SQL parameter`, cả hàng bị bỏ.
-      //
-      // Đo được 2026-09-28: `ingest/daily_report.js:177` truyền
-      // `item.system_type` / `item.progress_pct` / `item.start_date` / `item.finish_date`
-      // / `item.lost_days` — sheet báo cáo ngày thực tế không có cột nào trong số đó,
-      // nên **mọi** hạng mục bị bỏ và `work_items_count` ghi 0 trong khi
-      // `manpower_count` ghi 1. `p1-real-numbers.mjs` bắt được.
-      //
-      // Cột KHÔNG có trong câu lệnh vẫn bị chặn ở tầng Postgres, nên không mất an toàn.
-      if (value === undefined) return null;
-      if (value === null || value instanceof Date || typeof value !== 'object') return value;
-      return JSON.stringify(value);
-    });
     // `savepoint` cho phép bắt lỗi **từng dòng** bên trong transaction.
     //
     // Vì sao cần: trong Postgres, một câu lệnh hỏng sẽ **hỏng cả transaction** — mọi
@@ -345,12 +349,26 @@ export async function withClientTx(fn) {
         }
       },
       prepare(sql) {
-        const text = bind(sql);
+        // Same semantics as PgStatement (the pool path): shared placeholder
+        // conversion, automatic RETURNING id, single-row get, raw driver
+        // parameter encoding. A statement must behave identically inside and
+        // outside withClientTx.
+        const text = convertSql(sql);
+        const isInsert = String(sql).trim().toUpperCase().startsWith('INSERT');
+        const needsReturningId = isInsert && !/RETURNING/i.test(sql);
         return {
-          runAsync: (...args) => c.query(text, convert(args))
-            .then((r) => ({ lastInsertRowid: r.rows[0]?.id ?? undefined, changes: r.rowCount })),
-          getAsync: (...args) => c.query(text, convert(args)).then((r) => r.rows[0] ?? null),
-          allAsync: (...args) => c.query(text, convert(args)).then((r) => r.rows),
+          runAsync: async (...args) => {
+            let stmt = text;
+            if (needsReturningId && (await tableHasId(c, stmt))) stmt += ' RETURNING id';
+            const r = await c.query(stmt, args);
+            const lastInsertRowid = r.rows[0]?.id !== undefined ? Number(r.rows[0].id) : undefined;
+            return { lastInsertRowid, changes: r.rowCount };
+          },
+          getAsync: (...args) => c.query(singleRowSql(text), args).then((r) => r.rows[0] || undefined),
+          allAsync: (...args) => c.query(text, args).then((r) => r.rows),
+          run() { throw new Error('PG requires async: use await runAsync()'); },
+          get() { throw new Error('PG requires async: use await getAsync()'); },
+          all() { throw new Error('PG requires async: use await allAsync()'); },
         };
       },
       async upsert(table, opts, row) {
@@ -363,12 +381,7 @@ export async function withClientTx(fn) {
         const setCols = opts.setCols
           ? opts.setCols.filter((col) => cols.includes(col) && !conflictCols.includes(col))
           : cols.filter((col) => !conflictCols.includes(col));
-        const values = cols.map((col) => {
-          const value = row[col];
-          if (value === undefined) throw new Error(`upsert: undefined value for ${col}`);
-          if (value === null || value instanceof Date || typeof value !== 'object') return value;
-          return JSON.stringify(value);
-        });
+        const values = cols.map((col) => row[col]);
         const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
         const conflictAction = setCols.length > 0
           ? `DO UPDATE SET ${setCols.map((col) => `${col} = EXCLUDED.${col}`).join(', ')}`
@@ -447,8 +460,14 @@ DbWrapper.prototype.upsert = async function(table, opts, row) {
     ? `DO UPDATE SET ${setCols.map(c => `${c} = EXCLUDED.${c}`).join(', ')}`
     : 'DO NOTHING';
 
+  // `conflictWhere`: predicate of a PARTIAL unique index, repeated verbatim so
+  // Postgres can pick that index (e.g. daily_reports: status IS DISTINCT FROM
+  // 'CLOSED'). Must stay identical to withClientTx.upsert() and to the index.
+  const conflictWhere = typeof opts.conflictWhere === 'string' && opts.conflictWhere.trim()
+    ? ` WHERE ${opts.conflictWhere}` : '';
+
   const baseSql = `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})
-               ON CONFLICT (${conflictCols.join(', ')}) ${conflictAction}`;
+               ON CONFLICT (${conflictCols.join(', ')})${conflictWhere} ${conflictAction}`;
   const c = await this._poolFn().connect();
   let appliedGuc = false;
   try {
@@ -461,7 +480,7 @@ DbWrapper.prototype.upsert = async function(table, opts, row) {
     }
     // DO NOTHING on a conflict returns no row. Only this branch needs a lookup;
     // inserts and updates get their id from the same statement above.
-    const whereSql = `SELECT id FROM ${table} WHERE ${conflictCols.map((c, i) => `${c} = $${i + 1}`).join(' AND ')}`;
+    const whereSql = `SELECT id FROM ${table} WHERE ${conflictCols.map((c, i) => `${c} = $${i + 1}`).join(' AND ')}${conflictWhere ? ` AND (${opts.conflictWhere})` : ''}`;
     const whereArgs = conflictCols.map(c => row[c]);
     const r2 = await c.query(whereSql, whereArgs);
     return { lastInsertRowid: r2.rows[0]?.id != null ? Number(r2.rows[0].id) : undefined, changes: r.rowCount };
