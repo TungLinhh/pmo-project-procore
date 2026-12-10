@@ -15,19 +15,31 @@ export function workflowIntent(question) {
 }
 export function workflowEvidence({ projectId, schedule, issues, shops, materials, submittals, requests, asOf }) {
   const record = (type, row, text, activityId = null) => ({ source_id: `${type}:${row.id}`, resource_type: type, resource_id: row.id, project_id: projectId, activity_id: activityId, text });
+  // metrics/service.js chọn đúng một nguồn cho mỗi miền và không trộn hai nguồn.
+  // Nhánh v2 chiếu cột có tên (không có `project_id`); nhánh legacy trả nguyên
+  // dòng `SELECT *`. Citation phải mang resource_type của bảng v2 để revision tra
+  // đúng (project-events.sourceTables), không trả revision của dòng legacy trùng id.
+  const v2Row = (row) => !Object.hasOwn(row, 'project_id');
+  const scheduleType = (row) => v2Row(row) ? 'activity' : 'schedule_item';
+  const shopType = (row) => v2Row(row) ? 'submittal' : 'shop_drawing';
+  const msbType = (row) => v2Row(row) ? 'material_submittal_v2' : 'material_submittal';
   return [
-    ...schedule.filter(r => !isCompleteProgress(r.progress_pct) && r.plan_end_date && String(r.plan_end_date instanceof Date ? [r.plan_end_date.getFullYear(),String(r.plan_end_date.getMonth()+1).padStart(2,'0'),String(r.plan_end_date.getDate()).padStart(2,'0')].join('-') : r.plan_end_date).slice(0,10) < asOf).map(r => record('schedule_item', r, `Hạng mục ${r.name_vi || r.id}: quá hạn kế hoạch, chưa hoàn tất. Gate tiến độ cần PM xác minh điều kiện đầu vào và chốt kế hoạch xử lý; đưa vào báo cáo Ban điều hành.`, r.id)),
+    ...schedule.filter(r => !isCompleteProgress(r.progress_pct) && r.plan_end_date && String(r.plan_end_date instanceof Date ? [r.plan_end_date.getFullYear(),String(r.plan_end_date.getMonth()+1).padStart(2,'0'),String(r.plan_end_date.getDate()).padStart(2,'0')].join('-') : r.plan_end_date).slice(0,10) < asOf).map(r => record(scheduleType(r), r, `Hạng mục ${r.name_vi || r.id}: quá hạn kế hoạch, chưa hoàn tất. Gate tiến độ cần PM xác minh điều kiện đầu vào và chốt kế hoạch xử lý; đưa vào báo cáo Ban điều hành.`, r.id)),
     ...issues.filter(r => !['CLOSED','RESOLVED'].includes(r.status)).map(r => record('issue', r, `Vấn đề ${r.title}: ${r.body || ''}. Trạng thái ${r.status}; cần người phụ trách xác minh và xử lý trước khi đóng.`, r.source_resource === 'schedule_item' ? Number(r.source_id) : null)),
-    ...shops.filter(r => ['DRAFT','SUBMITTED','REVIEW','REJECTED'].includes(r.status)).map(r => record('shop_drawing', r, `Shopdrawing ${r.drawing_code}, ${r.name_vi || ''}: ${r.status}. ${r.status === 'REJECTED' ? `Bị trả: ${r.rejected_reason || 'chưa ghi lý do'}. Kỹ thuật cần sửa và trình duyệt lại.` : 'Đang chờ hoàn tất duyệt; Kỹ thuật cần kiểm tra hồ sơ và người duyệt.'} Chưa được coi là đã mở điều kiện downstream.`)),
-    ...submittals.filter(r => r.status !== 'APPROVED').map(r => record('material_submittal', r, `MSB ${r.submittal_code}: ${r.status}. Vật tư chưa đủ điều kiện giao theo phê duyệt MSB; Procurement cần hoàn tất hồ sơ và chuyển người có thẩm quyền duyệt.`, r.schedule_item_id || null)),
+    ...shops.filter(r => ['DRAFT','SUBMITTED','REVIEW','REJECTED'].includes(r.status)).map(r => record(shopType(r), r, `Shopdrawing ${r.drawing_code}, ${r.name_vi || ''}: ${r.status}. ${r.status === 'REJECTED' ? `Bị trả: ${r.rejected_reason || 'chưa ghi lý do'}. Kỹ thuật cần sửa và trình duyệt lại.` : 'Đang chờ hoàn tất duyệt; Kỹ thuật cần kiểm tra hồ sơ và người duyệt.'} Chưa được coi là đã mở điều kiện downstream.`)),
+    ...submittals.filter(r => r.status !== 'APPROVED').map(r => record(msbType(r), r, `MSB ${r.submittal_code}: ${r.status}. Vật tư chưa đủ điều kiện giao theo phê duyệt MSB; Procurement cần hoàn tất hồ sơ và chuyển người có thẩm quyền duyệt.`, r.schedule_item_id || null)),
     ...materials.filter(r => !r.delivery_date_1).map(r => record('material', r, `Vật tư ${r.material_code || ''}, ${r.name_vi || ''}: chưa có ngày giao được ghi nhận. Site và Procurement cần xác minh khả năng giao và hạng mục bị ảnh hưởng; không suy ra đã giao từ dữ liệu trống.`)),
     ...requests.filter(r => r.status === 'APPROVED' || !['NOT_APPLICABLE','RELEASED'].includes(r.retention_status)).map(r => record('payment_request', r, `Payment request ${r.request_no}: ${r.status}. ${r.status === 'APPROVED' ? 'Đã duyệt; Kế toán cần đối chiếu bằng chứng chi trước khi xác nhận thanh toán.' : 'Theo dõi theo trạng thái hồ sơ.'} Retention giữ lại: ${r.retention_status || 'chưa ghi trạng thái'}; kiểm tra điều kiện và hạn hoàn trả bảo hành, không tự giải ngân.`)),
   ];
 }
 const types = {
-  issue_workflow: ['issue'], payment_workflow: ['payment_request'], shop_workflow: ['shop_drawing'], material_workflow: ['material_submittal','material'],
-  site_workflow: ['material','material_submittal','issue','schedule_item'], gate_workflow: ['schedule_item','issue','shop_drawing','material_submittal'],
-  decision_workflow: ['schedule_item','issue','payment_request'], report_workflow: ['schedule_item','issue','shop_drawing','material_submittal'],
+  issue_workflow: ['issue'], payment_workflow: ['payment_request'],
+  shop_workflow: ['shop_drawing','submittal'],
+  material_workflow: ['material_submittal','material_submittal_v2','material'],
+  site_workflow: ['material','material_submittal','material_submittal_v2','issue','schedule_item','activity'],
+  gate_workflow: ['schedule_item','activity','issue','shop_drawing','submittal','material_submittal','material_submittal_v2'],
+  decision_workflow: ['schedule_item','activity','issue','payment_request'],
+  report_workflow: ['schedule_item','activity','issue','shop_drawing','submittal','material_submittal','material_submittal_v2'],
 };
 export function recordsForWorkflow(records, intent) {
   return records.filter(r => types[intent]?.includes(r.resource_type));

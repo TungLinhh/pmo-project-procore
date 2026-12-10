@@ -1,3 +1,6 @@
+import { convertSql } from '../db/index.js';
+import { resolveSources, sourceDetail, readWorkItemSubmittals } from './source-of-truth.js';
+
 const httpError = (status, error) => Object.assign(new Error(error), { status });
 const cleanCode = (value) => String(value || '').trim().replace(/\s+/g, '-').slice(0, 100);
 
@@ -116,10 +119,39 @@ export async function linkResourceToWorkItem(client, { workItemId, projectId, re
   throw httpError(400, `Unsupported resource_type: ${resourceType}`);
 }
 
+// Adapter tối thiểu để resolveSources() chạy trên connection sẵn có của route.
+// Route giữ một client thủ công cho GUC tenant; mở thêm connection từ pool
+// trong lúc request đang giữ một cái là đúng kiểu chết pool khi đủ tải.
+const clientSourceDb = (client) => ({
+  prepare(sql) {
+    const text = convertSql(sql);
+    return {
+      getAsync: async (...params) => (await client.query(text, params)).rows[0],
+      allAsync: async (...params) => (await client.query(text, params)).rows,
+    };
+  },
+});
+
 export async function listWorkItemLinks(client, workItemId) {
-  const shop = await client.query('SELECT id, drawing_code AS code, name_vi, status FROM shop_drawings WHERE work_item_id = $1 ORDER BY id', [workItemId]);
+  const workItem = (await client.query('SELECT id, project_id FROM work_items WHERE id = $1', [workItemId])).rows[0];
+  // Một nguồn mỗi miền (lib/source-of-truth.js): nếu dự án đã có submittal v2
+  // đại diện thì v2 là nguồn và dòng legacy không được trộn vào kết quả. Số dòng
+  // legacy bị ẩn vẫn nhìn thấy được qua `sources.*.hidden_legacy`.
+  const sources = workItem
+    ? await resolveSources(workItem.project_id, clientSourceDb(client))
+    : null;
+  const shop = sources?.shop_submittals?.source === 'v2'
+    ? []
+    : (await client.query('SELECT id, drawing_code AS code, name_vi, status FROM shop_drawings WHERE work_item_id = $1 ORDER BY id', [workItemId])).rows;
   const materials = await client.query('SELECT id, material_code AS code, name_vi, progress_pct FROM materials WHERE work_item_id = $1 ORDER BY id', [workItemId]);
-  const submittals = await client.query('SELECT id, submittal_code AS code, status FROM material_submittals WHERE work_item_id = $1 ORDER BY id', [workItemId]);
+  const submittals = sources?.material_submittals?.source === 'v2'
+    ? []
+    : (await client.query('SELECT id, submittal_code AS code, status FROM material_submittals WHERE work_item_id = $1 ORDER BY id', [workItemId])).rows;
+  // Submittal v2 đã liên kết với hạng mục này, đọc qua resolver của
+  // lib/source-of-truth.js (cùng tập type/trạng thái đại diện với miền).
+  const v2Submittals = workItem && sources
+    ? await readWorkItemSubmittals(workItem.project_id, workItemId, clientSourceDb(client), sources)
+    : [];
   const schedule = await client.query('SELECT id, name_vi, plan_start_date, plan_end_date, progress_pct, status FROM construction_schedule_items WHERE work_item_id = $1 ORDER BY id', [workItemId]);
   const acceptance = await client.query('SELECT id, name_vi, quantity, unit FROM daily_acceptance WHERE work_item_id = $1 ORDER BY id', [workItemId]);
   const manpower = await client.query('SELECT dm.id, dm.role_code, dm.headcount, dr.report_date FROM daily_manpower dm JOIN daily_reports dr ON dr.id = dm.daily_report_id WHERE dm.work_item_id = $1 ORDER BY dm.id', [workItemId]);
@@ -127,12 +159,16 @@ export async function listWorkItemLinks(client, workItemId) {
   const payments = await client.query('SELECT pri.id, pri.payment_request_id, pr.request_no, pr.status FROM payment_request_items pri JOIN payment_requests pr ON pr.id = pri.payment_request_id WHERE pri.work_item_id = $1 ORDER BY pri.id', [workItemId]);
   return {
     schedule: schedule.rows,
-    shop_drawings: shop.rows,
+    shop_drawings: shop,
     materials: materials.rows,
-    material_submittals: submittals.rows,
+    material_submittals: submittals,
+    submittals: v2Submittals,
     daily_acceptance: acceptance.rows,
     daily_manpower: manpower.rows,
     qa_inspections: qa.rows,
     payment_requests: payments.rows,
+    sources: sources
+      ? Object.fromEntries(Object.entries(sources).map(([domain, resolution]) => [domain, sourceDetail(resolution)]))
+      : {},
   };
 }

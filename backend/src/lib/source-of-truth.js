@@ -7,10 +7,12 @@
 // `sources.material` lại mang hai miền khác nhau ở hai màn.
 //
 // Nguyên tắc ở đây:
-//   1. Mỗi miền của mỗi dự án có ĐÚNG MỘT nguồn. `v2` chỉ khi có DÒNG CÓ NGHĨA:
-//      submittal `status <> 'VOID'` và đúng loại (shop vs material), PO
-//      `status <> 'CANCELLED'`, tiến độ cần ≥ 1 activity (BOQ đơn thuần không
-//      chứng minh có gì để vẽ S-curve/quá hạn).
+//   1. Mỗi miền của mỗi dự án có ĐÚNG MỘT nguồn. `v2` chỉ khi có DÒNG ĐẠI DIỆN:
+//      đúng tập type ánh xạ từ bảng legacy tương ứng (shop_submittals →
+//      SHOP_DRAWING, material_submittals → MATERIAL) và chưa chết/chưa là nháp
+//      (submittal DRAFT/VOID, PO DRAFT/CANCELLED). Một RFI, một MSB hay một PO
+//      CANCELLED không được ẩn bảng legacy thật. Tiến độ cần ≥ 1 activity (BOQ
+//      đơn thuần không chứng minh có gì để vẽ S-curve/quá hạn).
 //   2. Không reader nào tự chọn tập `status`: `classifySubmittal()` là nơi duy
 //      nhất định nghĩa pha (draft / awaiting_review / approved / rejected / void).
 //   3. Không cộng gộp hai nguồn trong cùng một số. Dòng legacy bị ẩn được trả
@@ -38,6 +40,25 @@ export const DOMAINS = Object.freeze([
 
 const int = (value) => Number(value) || 0;
 const one = async (db, sql, ...params) => (await db.prepare(sql).getAsync(...params)) || {};
+
+// ── Tập type ĐẠI DIỆN của từng miền submittal ───────────────────────────────
+// Mỗi bảng legacy chỉ sinh ra đúng một số type v2 khi chuyển dữ liệu
+// (`scripts/migrate-legacy-v2.mjs`): shop_drawings → SHOP_DRAWING,
+// material_submittals → MATERIAL. Một RFI/SAMPLE/MOCKUP/AS_BUILT là submittal v2
+// thật nhưng KHÔNG phải dòng đại diện cho miền shop: nó không được phép che
+// shop_drawings legacy. Đây là danh sách DUY NHẤT; SQL bên dưới lấy từ đây.
+export const SUBMITTAL_TYPES_BY_DOMAIN = Object.freeze({
+  shop_submittals: Object.freeze(['SHOP_DRAWING']),
+  material_submittals: Object.freeze(['MATERIAL']),
+});
+const typeList = (domain) => SUBMITTAL_TYPES_BY_DOMAIN[domain].map((t) => `'${t.replace(/'/g, "''")}'`).join(', ');
+// Trạng thái "chưa đại diện": DRAFT là bản nháp chưa trình; VOID/CANCELLED là
+// dòng đã chết. Chúng không chứng minh miền đã có dữ liệu v2 thật. `alias` là
+// tiền tố bảng khi câu SQL có JOIN (tránh nhập nhằng với projects.status).
+const repSql = (alias, statuses) => `${alias}status NOT IN (${statuses})`;
+const submittalRep = (alias = '') => repSql(alias, "'DRAFT','VOID'");
+const poRep = (alias = '') => repSql(alias, "'DRAFT','CANCELLED'");
+const activityRep = (alias = '') => repSql(alias, "'DRAFT','CANCELLED','VOID'");
 
 // ── Phân loại submittal ─────────────────────────────────────────────────────
 // Tập trạng thái DUY NHẤT cho cả submittals v2 (text) lẫn material_submittals
@@ -105,44 +126,65 @@ export function classifySubmittal(row, { reviewDays = 14, today = businessToday(
 }
 
 // ── Resolution ─────────────────────────────────────────────────────────────
-function makeResolution(domain, v2Count, legacyCount, fallbackReason = 'no_rows') {
+// Nguồn do số dòng ĐẠI DIỆN quyết định (không phải "miền có ít nhất một dòng"):
+//   · có dòng đại diện v2            → v2
+//   · không, nhưng có dòng legacy    → legacy (dòng v2 không đại diện KHÔNG che)
+//   · không, nhưng có dòng v2 khác   → v2 (không có gì để che; đọc thứ đang có)
+//   · không có gì                   → none
+// `v2_count`/`legacy_count` giữ nghĩa cũ (số dòng mỗi phía, đã lọc dòng chết cơ
+// bản); `v2_representative` là phần thực sự dùng để quyết định. hidden_legacy là
+// số dòng của phía THUA không được đọc: legacy bị ẩn khi chọn v2, và cả dòng v2
+// không đại diện khi chọn legacy (để người đọc thấy nó tồn tại).
+function makeResolution(domain, v2Count, legacyCount, v2Representative = v2Count, fallbackReason = 'no_rows') {
   const v2 = int(v2Count);
   const legacy = int(legacyCount);
-  const source = v2 > 0 ? 'v2' : legacy > 0 ? 'legacy' : 'none';
+  const representative = int(v2Representative);
+  const source = representative > 0 ? 'v2' : legacy > 0 ? 'legacy' : v2 > 0 ? 'v2' : 'none';
   const reason = source === 'v2'
-    ? (legacy > 0 ? 'v2_has_rows_legacy_hidden' : 'v2_has_rows')
+    ? (representative > 0
+      ? (legacy > 0 ? 'v2_has_rows_legacy_hidden' : 'v2_has_rows')
+      : 'v2_has_only_non_representative_rows')
     : source === 'legacy'
-      ? 'v2_has_no_meaningful_rows_legacy_used'
+      ? 'v2_has_no_representative_rows_legacy_used'
       : fallbackReason;
   return Object.freeze({
-    domain, source, v2_count: v2, legacy_count: legacy,
-    // Chỉ khác 0 khi nguồn đã là v2 mà vẫn còn dòng legacy: số đó KHÔNG được
-    // cộng vào kết quả, nhưng cũng không được ẩn im lặng.
-    hidden_legacy: source === 'v2' ? legacy : 0,
+    domain, source, v2_count: v2, v2_representative: representative,
+    legacy_count: legacy,
+    // Chỉ khác 0 khi có dòng bị nguồn đã chọn che: số đó KHÔNG được cộng vào kết
+    // quả, nhưng cũng không được ẩn im lặng.
+    hidden_legacy: source === 'v2' ? legacy : source === 'legacy' ? v2 : 0,
     reason,
   });
 }
 
-// Đếm theo project. Bộ lọc "dòng có nghĩa" nằm ở đây, không ở reader.
+// Đếm theo project. Bộ lọc "dòng đại diện" nằm ở đây, không ở reader.
 const PROJECT_COUNTS = {
   shop_submittals: {
-    v2: `SELECT COUNT(*)::int AS c FROM submittals
+    v2: `SELECT COUNT(*)::int AS c,
+                COUNT(*) FILTER (WHERE type IN (${typeList('shop_submittals')}) AND ${submittalRep()})::int AS rep
+           FROM submittals
           WHERE project_id = ? AND status <> 'VOID' AND type <> 'MATERIAL'`,
     legacy: 'SELECT COUNT(*)::int AS c FROM shop_drawings WHERE project_id = ?',
   },
   material_submittals: {
-    v2: `SELECT COUNT(*)::int AS c FROM submittals
+    v2: `SELECT COUNT(*)::int AS c,
+                COUNT(*) FILTER (WHERE ${submittalRep()})::int AS rep
+           FROM submittals
           WHERE project_id = ? AND status <> 'VOID' AND type = 'MATERIAL'`,
     legacy: 'SELECT COUNT(*)::int AS c FROM material_submittals WHERE project_id = ?',
   },
   procurement: {
-    v2: `SELECT COUNT(*)::int AS c FROM purchase_orders
+    v2: `SELECT COUNT(*)::int AS c,
+                COUNT(*) FILTER (WHERE ${poRep()})::int AS rep
+           FROM purchase_orders
           WHERE project_id = ? AND status <> 'CANCELLED'`,
     legacy: 'SELECT COUNT(*)::int AS c FROM materials WHERE project_id = ?',
   },
   progress: {
     // BOQ đơn thuần không chứng minh có gì để vẽ S-curve/quá hạn.
-    v2: 'SELECT COUNT(*)::int AS c FROM activities WHERE project_id = ?',
+    v2: `SELECT COUNT(*)::int AS c,
+                COUNT(*) FILTER (WHERE ${activityRep()})::int AS rep
+           FROM activities WHERE project_id = ?`,
     legacy: 'SELECT COUNT(*)::int AS c FROM construction_schedule_items WHERE project_id = ?',
   },
 };
@@ -165,7 +207,7 @@ async function resolveDomain(projectId, domain, db) {
     one(db, def.v2, Number(projectId)),
     one(db, def.legacy, Number(projectId)),
   ]);
-  return makeResolution(domain, v2.c, legacy.c);
+  return makeResolution(domain, v2.c, legacy.c, v2.rep);
 }
 
 /**
@@ -179,31 +221,41 @@ export async function resolveSources(projectId, db = getDb()) {
 
 // Đếm theo tenant cho reader chạy ngoài ngữ cảnh một dự án (cron, AI index).
 // JOIN projects giữ đúng tenant ngay cả khi cron chạy không có GUC RLS.
+// Cùng bộ lọc đại diện với PROJECT_COUNTS: `c` là tổng phía v2, `rep` là phần
+// dùng để quyết định nguồn.
 const TENANT_COUNTS = {
   shop_submittals: {
-    v2: `SELECT t.project_id, COUNT(*)::int AS c FROM submittals t
-          JOIN projects p ON p.id = t.project_id
-         WHERE p.tenant_id = ? AND t.status <> 'VOID' AND t.type <> 'MATERIAL' GROUP BY t.project_id`,
+    v2: `SELECT t.project_id, COUNT(*)::int AS c,
+                COUNT(*) FILTER (WHERE t.type IN (${typeList('shop_submittals')}) AND ${submittalRep('t.')})::int AS rep
+           FROM submittals t
+           JOIN projects p ON p.id = t.project_id
+          WHERE p.tenant_id = ? AND t.status <> 'VOID' AND t.type <> 'MATERIAL' GROUP BY t.project_id`,
     legacy: `SELECT t.project_id, COUNT(*)::int AS c FROM shop_drawings t
              JOIN projects p ON p.id = t.project_id WHERE p.tenant_id = ? GROUP BY t.project_id`,
   },
   material_submittals: {
-    v2: `SELECT t.project_id, COUNT(*)::int AS c FROM submittals t
-          JOIN projects p ON p.id = t.project_id
-         WHERE p.tenant_id = ? AND t.status <> 'VOID' AND t.type = 'MATERIAL' GROUP BY t.project_id`,
+    v2: `SELECT t.project_id, COUNT(*)::int AS c,
+                COUNT(*) FILTER (WHERE ${submittalRep('t.')})::int AS rep
+           FROM submittals t
+           JOIN projects p ON p.id = t.project_id
+          WHERE p.tenant_id = ? AND t.status <> 'VOID' AND t.type = 'MATERIAL' GROUP BY t.project_id`,
     legacy: `SELECT t.project_id, COUNT(*)::int AS c FROM material_submittals t
              JOIN projects p ON p.id = t.project_id WHERE p.tenant_id = ? GROUP BY t.project_id`,
   },
   procurement: {
-    v2: `SELECT t.project_id, COUNT(*)::int AS c FROM purchase_orders t
-          JOIN projects p ON p.id = t.project_id
-         WHERE p.tenant_id = ? AND t.status <> 'CANCELLED' GROUP BY t.project_id`,
+    v2: `SELECT t.project_id, COUNT(*)::int AS c,
+                COUNT(*) FILTER (WHERE ${poRep('t.')})::int AS rep
+           FROM purchase_orders t
+           JOIN projects p ON p.id = t.project_id
+          WHERE p.tenant_id = ? AND t.status <> 'CANCELLED' GROUP BY t.project_id`,
     legacy: `SELECT t.project_id, COUNT(*)::int AS c FROM materials t
              JOIN projects p ON p.id = t.project_id WHERE p.tenant_id = ? GROUP BY t.project_id`,
   },
   progress: {
-    v2: `SELECT t.project_id, COUNT(*)::int AS c FROM activities t
-          JOIN projects p ON p.id = t.project_id WHERE p.tenant_id = ? GROUP BY t.project_id`,
+    v2: `SELECT t.project_id, COUNT(*)::int AS c,
+                COUNT(*) FILTER (WHERE ${activityRep('t.')})::int AS rep
+           FROM activities t
+           JOIN projects p ON p.id = t.project_id WHERE p.tenant_id = ? GROUP BY t.project_id`,
     legacy: `SELECT t.project_id, COUNT(*)::int AS c FROM construction_schedule_items t
              JOIN projects p ON p.id = t.project_id WHERE p.tenant_id = ? GROUP BY t.project_id`,
   },
@@ -222,7 +274,7 @@ export async function resolveSourcesForTenant(tenantId, db = getDb()) {
       db.prepare(TENANT_COUNTS[domain].legacy).allAsync(tenantId),
     ]);
     counts[domain] = {
-      v2: new Map(v2Rows.map((r) => [Number(r.project_id), int(r.c)])),
+      v2: new Map(v2Rows.map((r) => [Number(r.project_id), { c: int(r.c), rep: int(r.rep) }])),
       legacy: new Map(legacyRows.map((r) => [Number(r.project_id), int(r.c)])),
     };
   }
@@ -241,10 +293,12 @@ export async function resolveSourcesForTenant(tenantId, db = getDb()) {
           hidden_legacy: 0, reason: 'no_v2_payment_source',
         });
       } else {
+        const v2 = counts[domain].v2.get(projectId) || { c: 0, rep: 0 };
         record[domain] = makeResolution(
           domain,
-          counts[domain].v2.get(projectId) || 0,
+          v2.c,
           counts[domain].legacy.get(projectId) || 0,
+          v2.rep,
         );
       }
     }
@@ -276,19 +330,21 @@ export function sourceDetail(resolution) {
   };
 }
 
-// Mảnh SQL "dự án <projectExpr> đã có dòng v2 có nghĩa ở miền này" cho reader
-// chạy trên nhiều dự án cùng lúc (AI corpus). Tên bảng vẫn chỉ nằm ở đây.
+// Mảnh SQL "dự án <projectExpr> đã có dòng v2 ĐẠI DIỆN ở miền này" cho reader
+// chạy trên nhiều dự án cùng lúc (AI corpus). Tên bảng vẫn chỉ nằm ở đây. Dùng
+// cùng bộ lọc với PROJECT_COUNTS: một RFI hay một submittal DRAFT không được ẩn
+// bảng legacy tương ứng khỏi corpus.
 export function v2ExistsSql(domain, projectExpr) {
   const p = String(projectExpr);
   switch (domain) {
     case 'shop_submittals':
-      return `EXISTS (SELECT 1 FROM submittals _s WHERE _s.project_id = ${p} AND _s.status <> 'VOID' AND _s.type <> 'MATERIAL')`;
+      return `EXISTS (SELECT 1 FROM submittals _s WHERE _s.project_id = ${p} AND _s.type IN (${typeList('shop_submittals')}) AND _s.${submittalRep()})`;
     case 'material_submittals':
-      return `EXISTS (SELECT 1 FROM submittals _s WHERE _s.project_id = ${p} AND _s.status <> 'VOID' AND _s.type = 'MATERIAL')`;
+      return `EXISTS (SELECT 1 FROM submittals _s WHERE _s.project_id = ${p} AND _s.type = 'MATERIAL' AND _s.${submittalRep()})`;
     case 'procurement':
-      return `EXISTS (SELECT 1 FROM purchase_orders _po WHERE _po.project_id = ${p} AND _po.status <> 'CANCELLED')`;
+      return `EXISTS (SELECT 1 FROM purchase_orders _po WHERE _po.project_id = ${p} AND _po.${poRep()})`;
     case 'progress':
-      return `EXISTS (SELECT 1 FROM activities _a WHERE _a.project_id = ${p})`;
+      return `EXISTS (SELECT 1 FROM activities _a WHERE _a.project_id = ${p} AND _a.${activityRep()})`;
     default:
       return 'false';
   }
@@ -306,7 +362,7 @@ async function sourceOf(projectId, domain, db, sources) {
 const SHOP_V2_SQL = `SELECT s.id, s.code, s.title_vi AS title, s.title_en, s.type, s.status,
        s.submitted_at, s.approved_at, s.created_at, s.escalated_at, s.zone_id, z.code AS zone
   FROM submittals s LEFT JOIN zones z ON z.id = s.zone_id
- WHERE s.project_id = ? AND s.status <> 'VOID' AND s.type <> 'MATERIAL'
+ WHERE s.project_id = ? AND s.status <> 'VOID' AND s.type IN (${typeList('shop_submittals')})
  ORDER BY s.id`;
 const SHOP_LEGACY_SQL = `SELECT sd.id, sd.drawing_code AS code, sd.name_vi AS title, sd.status,
        sd.planned_submit_date, sd.actual_submit_date AS submitted_at,
@@ -363,6 +419,28 @@ export async function readMaterialSubmittals(projectId, db = getDb(), sources = 
     }));
   }
   return [];
+}
+
+// Submittal v2 đã gắn với MỘT hạng mục công việc. Cùng tập type + trạng thái đại
+// diện như resolveSources() để màn chi tiết hạng mục không kể câu chuyện khác
+// với số liệu điều khiển: RFI/SAMPLE/DRAFT/VOID không đại diện cho miền shop/vật
+// tư, nên không được che legacy của miền đó.
+const WORK_ITEM_V2_SQL = `SELECT s.id, s.code, s.title_vi, s.type, s.status
+  FROM submittals s
+ WHERE s.work_item_id = ? AND s.${submittalRep()}
+ ORDER BY s.id`;
+
+export async function readWorkItemSubmittals(projectId, workItemId, db = getDb(), sources = null) {
+  const resolved = sources ?? await resolveSources(projectId, db);
+  const domainByType = new Map();
+  for (const domain of ['shop_submittals', 'material_submittals']) {
+    if (resolved?.[domain]?.source !== 'v2') continue;
+    for (const type of SUBMITTAL_TYPES_BY_DOMAIN[domain]) domainByType.set(type, domain);
+  }
+  if (domainByType.size === 0) return [];
+  return (await db.prepare(WORK_ITEM_V2_SQL).allAsync(Number(workItemId)))
+    .filter((row) => domainByType.has(row.type))
+    .map((row) => ({ ...row, source: 'v2', domain: domainByType.get(row.type) }));
 }
 
 const PROCUREMENT_V2_SQL = `WITH lines AS (

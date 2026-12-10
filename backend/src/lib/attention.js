@@ -8,7 +8,7 @@
 // tập dòng, không màn nào tự chọn bảng.
 import { getDb } from '../db/index.js';
 import { dateOnly, BUSINESS_TODAY_SQL } from './dates.js';
-import { classifySubmittal, readProgressActivities, readProcurementLines, readShopSubmittals } from './source-of-truth.js';
+import { classifySubmittal, readProgressActivities, readProcurementLines, readShopSubmittals, readMaterialSubmittals } from './source-of-truth.js';
 
 const rank = (daysLate, highAfter, mediumAfter = 3) =>
   daysLate >= highAfter ? 'HIGH' : daysLate >= mediumAfter ? 'MED' : 'LOW';
@@ -21,13 +21,18 @@ const GROUPS = {
   },
   shop: {
     // Pha 9: UI shop đã nghỉ hưu. Hàng chờ đọc submittals v2 khi miền shop là v2,
-    // còn shop_drawings legacy khi chưa có. Mốc 3 ngày giữ như cũ.
+    // còn shop_drawings legacy khi chưa có. MSB (material submittal) cũng là hồ
+    // sơ chờ duyệt nên vào cùng nhóm này qua readMaterialSubmittals; khoá nhóm
+    // giữ nguyên `shop` để UI và bài kiểm cũ không đổi. Mốc 3 ngày giữ như cũ.
     title: 'Hồ sơ chờ duyệt quá 3 ngày', href: (pid) => `/hq/submittals?project=${pid}`, highAfter: 7,
-    itemHref: (pid, row) => `/hq/submittals?project=${pid}&submittal=${row.id}`,
+    itemHref: (pid, row) => row.kind === 'material_submittal'
+      ? `/hq/submittals?project=${pid}&material_submittal=${row.resource_id ?? row.id}`
+      : `/hq/submittals?project=${pid}&submittal=${row.id}`,
   },
   material: {
     // Mua hàng: PO đã phát hành quá ngày giao mà còn dòng chưa nhận đủ; dự án
-    // legacy thì là vật tư chậm (cùng định nghĩa với health).
+    // legacy thì là vật tư chậm (cùng định nghĩa với health). Đếm ĐƠN PO, không
+    // đếm dòng PO.
     title: 'PO quá hạn giao', href: (pid) => `/hq/procurement?project=${pid}`, highAfter: 7,
     itemHref: (pid, row) => `/hq/procurement?project=${pid}${row.purchase_order_id ? `&po=${row.purchase_order_id}` : ''}`,
   },
@@ -54,9 +59,10 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null) 
     minLateDays: Math.min(Math.max(Number.parseInt(paging?.minLateDays, 10) || 0, 0), 3650),
   };
 
-  const [progressRows, shopRows, procurementRows, paymentRows] = await Promise.all([
+  const [progressRows, shopRows, msbRows, procurementRows, paymentRows] = await Promise.all([
     readProgressActivities(pid, db),
     readShopSubmittals(pid, db),
+    readMaterialSubmittals(pid, db),
     readProcurementLines(pid, db),
     db.prepare(
       `SELECT pr.id, pr.request_no AS code, pr.amount, pr.due_date
@@ -64,21 +70,39 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null) 
          JOIN invoices i ON i.id = pr.invoice_id
          JOIN contracts c ON c.id = i.contract_id
         WHERE c.project_id = ? AND pr.due_date < ${BUSINESS_TODAY_SQL} AND pr.status <> 'PAID'
+          AND pr.status <> 'REJECTED'
         ORDER BY pr.due_date, pr.id`
     ).allAsync(pid),
   ]);
+
+  // MSB dùng chung nhóm `shop` nhưng id phải khác không gian id của submittals
+  // (hai bảng, hai sequence) để không trùng khoá dòng trên UI.
+  const submittalRows = [
+    ...shopRows.map((r) => ({ ...r, kind: 'submittal', resource_id: r.id })),
+    ...msbRows.map((r) => ({ ...r, kind: 'material_submittal', resource_id: r.id, id: `msb-${r.id}` })),
+  ];
+  // Một PO có nhiều dòng quá hạn vẫn là MỘT đơn: gom theo purchase_order_id,
+  // chỉ giữ dòng đầu (dòng legacy không có PO thì mỗi dòng là một mục).
+  const overdueOrders = new Map();
+  for (const r of procurementRows.filter((row) => row.is_overdue)) {
+    const key = r.purchase_order_id != null ? `po:${r.purchase_order_id}` : `legacy:${r.id}`;
+    const existing = overdueOrders.get(key);
+    if (existing) { existing.lines += 1; continue; }
+    overdueOrders.set(key, {
+      id: r.purchase_order_id ?? r.id,
+      purchase_order_id: r.purchase_order_id ?? null,
+      code: r.code, label: normLabel(r, 'name'), due_date: r.expected_date, lines: 1,
+    });
+  }
 
   const rawRows = {
     schedule: progressRows.filter((r) => r.is_overdue).map((r) => ({
       id: r.id, code: r.code || r.id, label: normLabel(r, 'name'), due_date: r.planned_end,
     })),
-    shop: shopRows
+    shop: submittalRows
       .filter((r) => classifySubmittal(r, { reviewDays: 3 }).isOverdue)
-      .map((r) => ({ id: r.id, code: r.code, label: normLabel(r, 'title'), due_date: r.due_date ?? r.submitted_at ?? r.created_at })),
-    material: procurementRows.filter((r) => r.is_overdue).map((r) => ({
-      id: r.id, purchase_order_id: r.purchase_order_id ?? null,
-      code: r.code, label: normLabel(r, 'name'), due_date: r.expected_date,
-    })),
+      .map((r) => ({ id: r.id, kind: r.kind, resource_id: r.resource_id, code: r.code, label: normLabel(r, 'title'), due_date: r.due_date ?? r.submitted_at ?? r.created_at })),
+    material: [...overdueOrders.values()],
     payment: paymentRows.map((r) => ({
       id: r.id, code: r.code, amount: Number(r.amount), due_date: r.due_date,
     })),

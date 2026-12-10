@@ -37,6 +37,17 @@ export function workingDays(from,to,weekdays,holidays=[]) {
 /** Pure formulas over a tenant-scoped, repeatable-read snapshot. @returns {{project:{scope:MetricScope,metrics:Metric[]},departments:object[],activities:object[]}} */
 export function calculateMetrics(data,{projectId,asOf,since,visibleModules,detailScope='full'}) {
   const asDate=businessDate(asOf), sinceDate=dateText(since);
+  // metrics/service.js quyết định nguồn cho từng miền bằng source-of-truth.js và
+  // không trộn hai nguồn. Nhánh v2 chiếu cột có tên (không có `project_id`);
+  // nhánh legacy trả nguyên dòng `SELECT *` (luôn có `project_id`). Dùng đúng
+  // khác biệt đó để citation mang resource_type của bảng v2, nhờ vậy revision
+  // tra đúng bảng (project-events.sourceTables) thay vì bảng legacy trùng id.
+  const v2Row = (row) => !Object.hasOwn(row, 'project_id');
+  const rowSourceType = {
+    schedule: (row) => v2Row(row) ? 'activity' : 'schedule_item',
+    shop: (row) => v2Row(row) ? 'submittal' : 'shop_drawing',
+    material: (row) => v2Row(row) ? 'purchase_order_line' : 'material',
+  };
   const policy=data.policy || {};
   const knownCalendar=Array.isArray(policy.working_weekdays) && policy.working_weekdays.length && policy.calendar_source && policy.owner_id;
   const weekdays=knownCalendar?policy.working_weekdays:null;
@@ -70,7 +81,7 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules,detai
     /** @type {Metric[]} */ const metrics=[];
     const prefix=`${scope.type}:${scope.activity_id || scope.department_id || projectId}`;
     const anchor=ref('project',projectId,projectId);
-    const sourceRows=rows.map(r=>ref('schedule_item',r.id,projectId));
+    const sourceRows=rows.map(r=>ref(rowSourceType.schedule(r),r.id,projectId));
     const evidence=unique([anchor,...sourceRows,...rows.filter(r=>activityInputs.has(r.id)).map(r=>ref('activity_metric_input',activityInputs.get(r.id).id,projectId))]);
     /** @param {string} key @param {number|number[]|null} value @param {{pillar?:string,unit?:string,sources?:SourceRecord[],reason?:string,provenance?:Provenance,confidence?:'High'|'Medium'|'Low'}} [opts] */
     const add=(key,value,opts={})=>{
@@ -137,10 +148,10 @@ export function calculateMetrics(data,{projectId,asOf,since,visibleModules,detai
     const shopClasses=new Map(shops.map(r=>[r.id,classifyShopDrawing(r,asDate)]));
     const shopBacklog=shops.filter(r=>shopClasses.get(r.id).derived.reviewPending);
     const shopConflicts=shops.filter(r=>shopClasses.get(r.id).conflict);
-    add('shop_approval_backlog',allowed('shop')?shopBacklog.length:null,{pillar:'shop_drawings',provenance:'DERIVED',reason:`Official SUBMITTED/REVIEW without decision; legacy approval_date never backfills APPROVED${shopConflicts.length?`; ${shopConflicts.length} legacy conflict(s) shown separately`:''}`,sources:[anchor,...shopBacklog.map(r=>ref('shop_drawing',r.id,projectId))]});
-    const materials=data.materials.filter(inScope), materialSources=[anchor,...materials.map(r=>ref('material',r.id,projectId))];
+    add('shop_approval_backlog',allowed('shop')?shopBacklog.length:null,{pillar:'shop_drawings',provenance:'DERIVED',reason:`Official SUBMITTED/REVIEW without decision; legacy approval_date never backfills APPROVED${shopConflicts.length?`; ${shopConflicts.length} legacy conflict(s) shown separately`:''}`,sources:[anchor,...shopBacklog.map(r=>ref(rowSourceType.shop(r),r.id,projectId))]});
+    const materials=data.materials.filter(inScope), materialSources=[anchor,...materials.map(r=>ref(rowSourceType.material(r),r.id,projectId))];
     const readiness=pillarReadiness({shops,materials,asDate});
-    add('shop_backlog_max_age_days',allowed('shop')?readiness.shop_max_age_days:null,{pillar:'shop_drawings',unit:'days',sources:[anchor,...shopBacklog.map(r=>ref('shop_drawing',r.id,projectId))],reason:readiness.shop_reason});
+    add('shop_backlog_max_age_days',allowed('shop')?readiness.shop_max_age_days:null,{pillar:'shop_drawings',unit:'days',sources:[anchor,...shopBacklog.map(r=>ref(rowSourceType.shop(r),r.id,projectId))],reason:readiness.shop_reason});
     add('material_delivery_vs_need_days',null,{pillar:'materials',unit:'days',sources:materialSources,reason:readiness.material_reason});
     const arrived=materials.filter(r=>r.delivered_at && dateText(r.delivered_at)<=asDate);
     const overdue=materials.filter(r=>(!r.delivered_at || dateText(r.delivered_at)>asDate) && r.expected_delivery_at && dateText(r.expected_delivery_at)<asDate);
