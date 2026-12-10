@@ -19,7 +19,7 @@ import { getDb } from '../db/index.js';
 import { errorBody } from '../lib/error-body.js';
 import { readPage } from '../lib/pagination.js';
 import { intQuery } from '../lib/params.js';
-import { localDateStr, BUSINESS_TODAY_SQL } from '../lib/dates.js';
+import { localDateStr, BUSINESS_TODAY_SQL, businessToday } from '../lib/dates.js';
 import {
   classifySubmittal, markSubmittalEscalated, resolveSourcesForTenant,
   submittalDeadline, readMaterialSubmittals, readShopSubmittals,
@@ -96,7 +96,9 @@ export async function runTvgsEscalation(scopeTenantId = null) {
       const consider = (row, kind) => {
         const classified = classifySubmittal(row, { reviewDays: TVGS_REVIEW_DAYS });
         if (!classified.isOverdue) return;
-        if (row.escalated_at && new Date(row.escalated_at).toDateString() === now.toDateString()) return;
+        // Cột riêng của TVGS (9999ck) + so ngày nghiệp vụ VN (trước đây dùng
+        // toDateString theo TZ tiến trình và dùng chung cột với ball job).
+        if (row.tvgs_escalated_at && businessToday(new Date(row.tvgs_escalated_at)) === businessToday()) return;
         const deadline = submittalDeadline(row, TVGS_REVIEW_DAYS);
         const daysLate = deadline == null ? 0
           : Math.max(0, Math.floor((Date.now() - new Date(`${deadline}T00:00:00`).getTime()) / 86400000));
@@ -242,13 +244,27 @@ export async function runBallEscalation(scopeTenantId = null) {
     ).allAsync(tenantId);
     for (const row of rows) {
       try {
+        // Claim-first: chiếm mốc leo thang trước khi gửi — cron và nút chạy
+        // tay (hoặc hai instance) không cùng gửi trùng một hồ sơ.
+        const claimed = await db.prepare(
+          `UPDATE submittals SET escalated_at = now()
+           WHERE id = ? AND tenant_id = ? AND due_at IS NOT NULL AND due_at < now()
+             AND (escalated_at IS NULL OR (timezone('Asia/Ho_Chi_Minh', escalated_at))::date <> ${BUSINESS_TODAY_SQL})`,
+        ).runAsync(row.id, tenantId);
+        if (!claimed.changes) continue;
         let recipientIds = [];
         if (row.current_holder_id) {
           recipientIds = [Number(row.current_holder_id)];
         } else if (row.current_holder_role) {
+          // Chỉ thành viên/PM của chính dự án — không gửi mã hồ sơ cho cả
+          // hàng chờ role của tenant không thuộc dự án (audit m8).
           const holders = await db.prepare(
-            `SELECT id FROM users WHERE tenant_id = ? AND role::text = lower(?) ORDER BY id LIMIT 20`,
-          ).allAsync(tenantId, row.current_holder_role);
+            `SELECT u.id FROM users u
+             WHERE u.tenant_id = ? AND u.role::text = lower(?)
+               AND (EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = ? AND m.user_id = u.id)
+                 OR u.id = (SELECT pm_user_id FROM projects WHERE id = ?))
+             ORDER BY u.id LIMIT 20`,
+          ).allAsync(tenantId, row.current_holder_role, row.project_id, row.project_id);
           recipientIds = holders.map((u) => Number(u.id));
         }
         if (!recipientIds.length && row.pm_user_id) recipientIds = [Number(row.pm_user_id)];
@@ -267,8 +283,6 @@ export async function runBallEscalation(scopeTenantId = null) {
             row.project_id, 'submittal', row.id, 'warning',
           );
         }
-        await db.prepare('UPDATE submittals SET escalated_at = now() WHERE id = ? AND tenant_id = ?')
-          .runAsync(row.id, tenantId);
         escalated.push({
           id: row.id, submittal_code: row.code, project_code: row.project_code,
           holder_role: row.current_holder_role, notified: recipientIds.length,
@@ -284,16 +298,24 @@ export async function runBallEscalation(scopeTenantId = null) {
 }
 
 router.post('/ball-escalate', requireRole('admin', 'ceo'), async (req, res) => {
-  const result = await runBallEscalation(req.user.tenant_id);
-  res.json({ ...result, scope: `tenant ${req.user.tenant_id}` });
+  if (_ballRunning) return res.status(409).json({ error: 'Ball escalation đang chạy' });
+  _ballRunning = true;
+  try {
+    const result = await runBallEscalation(req.user.tenant_id);
+    res.json({ ...result, scope: `tenant ${req.user.tenant_id}` });
+  } finally { _ballRunning = false; }
 });
 
 // Nút "Chạy ngay" chỉ chạy cho **tenant của người bấm**. Cron (setInterval bên dưới)
 // vẫn gọi không tham số nên vẫn toàn hệ thống — đó là việc của hệ thống, không phải
 // của một admin đơn lẻ.
 router.post('/escalate-tvgs', requireRole('admin', 'ceo'), async (req, res) => {
-  const result = await runTvgsEscalation(req.user.tenant_id);
-  res.json({ ...result, scope: `tenant ${req.user.tenant_id}` });
+  if (_tvgsRunning) return res.status(409).json({ error: 'TVGS escalation đang chạy' });
+  _tvgsRunning = true;
+  try {
+    const result = await runTvgsEscalation(req.user.tenant_id);
+    res.json({ ...result, scope: `tenant ${req.user.tenant_id}` });
+  } finally { _tvgsRunning = false; }
 });
 
 router.get('/escalate-tvgs/status', async (req, res) => {

@@ -62,8 +62,8 @@ ok(detail.data?.files?.length === 1 && detail.data.files[0].file_hash === 'abc12
 const reply = await api(`/api/correspondences/${first.data.id}/replies`, {
   method: 'POST', ...J(T, { body: 'Đã nhận và sẽ xử lý', direction: 'IN', sent_at: '2026-09-03T08:00:00.000Z' }),
 });
-ok(reply.status === 201 && reply.data?.parent_id === first.data.id && reply.data?.kind === 'LETTER',
-  `trả lời tạo thư con thread đúng (status=${reply.status} parent=${reply.data?.parent_id})`);
+ok(reply.status === 201 && reply.data?.parent_id === first.data.id && reply.data?.kind === 'REPLY',
+  `trả lời tạo thư con thread đúng, kind mặc định REPLY (status=${reply.status} parent=${reply.data?.parent_id} kind=${reply.data?.kind})`);
 const parentAfter = await api(`/api/correspondences/${first.data.id}`, { headers: H });
 ok(parentAfter.data?.status === 'REPLIED' && parentAfter.data?.replies?.length === 1,
   `thư gốc chuyển REPLIED + thấy replies (status=${parentAfter.data?.status} replies=${parentAfter.data?.replies?.length})`);

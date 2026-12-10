@@ -35,6 +35,36 @@ import {
   submittalStatusFor, clientQ, dbQ, DECISIONS,
 } from '../lib/approvals.js';
 import { MAX_CHAIN_LEVELS } from '../lib/approval.js';
+import { canAccess } from '../lib/permissions.js';
+
+// files[] của revision/transmittal: phần tử có upload_id phải trỏ tới file đã
+// stage thuộc đúng dự án và được snapshot hash/tên (mẫu correspondence);
+// phần tử chỉ có name là nhãn hiển thị; storage_key tự khai bị từ chối.
+async function resolveFiles(client, tenantId, projectId, files) {
+  if (files == null) return [];
+  if (!Array.isArray(files)) throw Object.assign(new Error('files must be an array'), { status: 422 });
+  const out = [];
+  for (const item of files) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw Object.assign(new Error('files[] entries must be objects'), { status: 422 });
+    }
+    if (item.upload_id != null) {
+      const up = (await client.query(
+        'SELECT id, original_filename, file_hash, storage_key FROM file_uploads WHERE id = $1 AND tenant_id = $2 AND project_id = $3',
+        [Number(item.upload_id), tenantId, projectId],
+      )).rows[0];
+      if (!up) throw Object.assign(new Error('Upload not found in this project'), { status: 404 });
+      out.push({ upload_id: up.id, name: up.original_filename, file_hash: up.file_hash, storage_key: up.storage_key });
+    } else if (item.storage_key != null) {
+      throw Object.assign(new Error('files[] storage_key tự khai không được chấp nhận; hãy gắn upload_id'), { status: 422 });
+    } else if (item.name != null) {
+      out.push({ name: String(item.name).slice(0, 200) });
+    } else {
+      throw Object.assign(new Error('files[] entry needs name or upload_id'), { status: 422 });
+    }
+  }
+  return out;
+}
 
 const bad = (res, message, code = 'INVALID_SUBMITTAL') => res.status(422).json({ error: message, code });
 // Ngày giờ ở biên transmittal: `new Date('2026-02-31')` tự nhảy sang 03/03, còn
@@ -256,6 +286,15 @@ router.post('/:id/transition', async (req, res) => {
     if (DECISIONS.includes(to)) {
       return bad(res, 'Duyệt hoặc từ chối phải qua POST /api/submittals/:id/reviews', 'APPROVAL_REQUIRED');
     }
+    // VOID hồ sơ đã phát hành (APPROVED/IFC/AS_BUILT) là hành vi nghiệp vụ
+    // không hoàn tác: bắt buộc lý do + quyền approve (audit M4).
+    const voidReason = String(req.body?.reason || '').trim();
+    if (to === 'VOID' && ['APPROVED', 'APPROVED_WITH_COMMENTS', 'IFC', 'AS_BUILT'].includes(old.status)) {
+      if (!voidReason) return bad(res, 'reason required to void an issued submittal', 'REASON_REQUIRED');
+      if (!(await canAccess(req.user.role, 'shop', 'approve', old.project_id, req.user.id))) {
+        return res.status(403).json({ error: 'Chỉ người có quyền duyệt mới huỷ được hồ sơ đã phát hành', code: 'APPROVAL_REQUIRED' });
+      }
+    }
     const check = checkTransition('submittal', old.status, to);
     if (!check.ok) return bad(res, check.error, 'INVALID_TRANSITION');
     if (to === 'SUBMITTED' && Number(old.current_revision_no) < 1) {
@@ -264,7 +303,7 @@ router.post('/:id/transition', async (req, res) => {
     const row = await withAudit(req, {
       action: 'UPDATE', resourceType: 'submittal', resourceId: old.id,
       context: { project_id: old.project_id, code: old.code, from: old.status, to },
-      before: old, after: { ...old, status: to }, note: `Chuyển submittal ${old.status} → ${to}`,
+      before: old, after: { ...old, status: to }, note: `Chuyển submittal ${old.status} → ${to}${voidReason ? `: ${voidReason}` : ''}`,
     }, async (client) => {
       const r = await client.query(
         // Không nội suy tên cột: schema-audit đọc SQL và sẽ coi `${stamp}` là cột
@@ -333,11 +372,12 @@ router.post('/:id/revisions', async (req, res) => {
       if (!REVISABLE_FROM.has(s.status)) {
         throw Object.assign(new Error(`Không tạo bản sửa khi submittal ở trạng thái ${s.status}`), { status: 422 });
       }
+      const resolvedFiles = await resolveFiles(client, req.user.tenant_id, s.project_id, files);
       const next = Number(s.current_revision_no) + 1;
       const rev = (await client.query(
         `INSERT INTO submittal_revisions (submittal_id, revision_no, files, note, submitted_at, submitted_by)
          VALUES ($1,$2,$3::jsonb,$4,now(),$5) RETURNING *`,
-        [s.id, next, JSON.stringify(files), b.note || null, req.user.id],
+        [s.id, next, JSON.stringify(resolvedFiles), b.note || null, req.user.id],
       )).rows[0];
       await client.query(
         `UPDATE submittals
@@ -484,6 +524,15 @@ router.post('/:id/transmittals', async (req, res) => {
         [Number(req.params.id), req.user.tenant_id],
       )).rows[0];
       if (!s) throw Object.assign(new Error('Submittal not found'), { status: 404 });
+      if (s.status === 'VOID') {
+        throw Object.assign(new Error('Không ghi transmittal cho hồ sơ đã huỷ'), { status: 409 });
+      }
+      const sentAt = b.sent_at ? new Date(b.sent_at) : (b.direction === 'OUT' ? new Date() : null);
+      const receivedAt = b.received_at ? new Date(b.received_at) : (b.direction === 'IN' ? new Date() : null);
+      if (sentAt && receivedAt && receivedAt < sentAt) {
+        throw Object.assign(new Error('received_at phải sau sent_at'), { status: 422 });
+      }
+      const resolvedFiles = await resolveFiles(client, req.user.tenant_id, s.project_id, b.files);
       const rev = (await client.query(
         'SELECT id FROM submittal_revisions WHERE submittal_id = $1 AND revision_no = $2',
         [s.id, s.current_revision_no],
@@ -493,9 +542,8 @@ router.post('/:id/transmittals', async (req, res) => {
            (submittal_id, revision_id, direction, counterparty, sent_at, received_at, files, note, created_by)
          VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9) RETURNING *`,
         [s.id, rev?.id || null, b.direction, String(b.counterparty).trim(),
-          b.direction === 'OUT' ? (b.sent_at || new Date()) : null,
-          b.direction === 'IN' ? (b.received_at || new Date()) : null,
-          JSON.stringify(Array.isArray(b.files) ? b.files : []), b.note || null, req.user.id],
+          sentAt, receivedAt,
+          JSON.stringify(resolvedFiles), b.note || null, req.user.id],
       );
       return ins.rows[0];
     });

@@ -108,6 +108,14 @@ projectRfisRouter.post('/', async (req, res) => {
       const user = await db.prepare('SELECT id FROM users WHERE id = ? AND tenant_id = ?')
         .getAsync(Number(b.respondent_id), req.user.tenant_id);
       if (!user) return res.status(404).json({ error: 'Respondent not found' });
+      // Người được hỏi phải là thành viên dự án (hoặc PM của dự án) — gán
+      // cho người ngoài dự án là ball-in-court trên giấy (audit M5).
+      const member = await db.prepare(
+        `SELECT 1 AS ok FROM projects p
+         WHERE p.id = ? AND (p.pm_user_id = ? OR EXISTS (
+           SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = ?))`,
+      ).getAsync(projectId, Number(b.respondent_id), Number(b.respondent_id));
+      if (!member) return bad(res, 'respondent must be a member of this project', 'RESPONDENT_NOT_MEMBER');
     }
     const row = await withAudit(req, {
       action: 'CREATE', resourceType: 'rfi',
@@ -169,6 +177,15 @@ rfiResourceRouter.post('/:id/transition', async (req, res) => {
     if (!check.ok) return bad(res, check.error, 'INVALID_TRANSITION');
     const answer = String(req.body?.answer || '').trim();
     if (to === 'ANSWERED' && !answer) return bad(res, 'answer required to answer an RFI', 'ANSWER_REQUIRED');
+    if (to === 'ANSWERED') {
+      // Chỉ respondent được gán, PM dự án, hoặc admin/CEO mới trả lời được.
+      const proj = await db.prepare('SELECT pm_user_id FROM projects WHERE id = ?').getAsync(old.project_id);
+      const isRespondent = old.respondent_id != null && Number(old.respondent_id) === Number(req.user.id);
+      const isPm = proj?.pm_user_id != null && Number(proj.pm_user_id) === Number(req.user.id);
+      if (!isRespondent && !isPm && req.user.role !== 'admin' && !req.user.is_ceo) {
+        return res.status(403).json({ error: 'Chỉ người được hỏi, PM dự án hoặc admin/CEO mới trả lời RFI này', code: 'NOT_RESPONDENT' });
+      }
+    }
     const row = await withAudit(req, {
       action: 'UPDATE', resourceType: 'rfi', resourceId: old.id,
       context: { project_id: old.project_id, code: old.code, from: old.status, to },
@@ -178,9 +195,9 @@ rfiResourceRouter.post('/:id/transition', async (req, res) => {
         `UPDATE rfis
             SET status = $1,
                 submitted_at = CASE WHEN $1 = 'OPEN' AND submitted_at IS NULL THEN now() ELSE submitted_at END,
-                answer = CASE WHEN $1 = 'ANSWERED' THEN $4 ELSE answer END,
-                answered_at = CASE WHEN $1 = 'ANSWERED' THEN now() ELSE answered_at END,
-                answered_by = CASE WHEN $1 = 'ANSWERED' THEN $5 ELSE answered_by END
+                answer = CASE WHEN $1 = 'ANSWERED' THEN $4 WHEN $1 = 'OPEN' THEN NULL ELSE answer END,
+                answered_at = CASE WHEN $1 = 'ANSWERED' THEN now() WHEN $1 = 'OPEN' THEN NULL ELSE answered_at END,
+                answered_by = CASE WHEN $1 = 'ANSWERED' THEN $5 WHEN $1 = 'OPEN' THEN NULL ELSE answered_by END
           WHERE id = $2 AND status = $3 RETURNING *`,
         [to, old.id, old.status, answer || null, req.user.id],
       );

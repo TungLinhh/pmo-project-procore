@@ -81,7 +81,7 @@ async function insertLetter(req, client, { projectId, parentId, b, attachments }
         parent_id, submittal_id, sent_at, proof_no, response_due_at, created_by)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING *`,
     [req.user.tenant_id, projectId, seq, correspondenceCode(seq),
-      b.kind || 'LETTER', b.direction || 'OUT', String(b.subject).trim(), b.body || null,
+      b.kind || (parentId ? 'REPLY' : 'LETTER'), b.direction || 'OUT', String(b.subject).trim(), b.body || null,
       b.counterparty_org || null, b.counterparty_name || null, b.counterparty_email || null,
       b.method || null, sentAt ? 'SENT' : 'DRAFT',
       parentId, b.submittal_id ? Number(b.submittal_id) : null, sentAt,
@@ -135,7 +135,11 @@ projectCorrespondencesRouter.get('/', async (req, res) => {
     const params = [req.user.tenant_id, projectId];
     if (req.query.status) { where.push('c.status = ?'); params.push(String(req.query.status)); }
     if (req.query.kind) { where.push('c.kind = ?'); params.push(String(req.query.kind)); }
-    if (req.query.parent_id) { where.push('c.parent_id = ?'); params.push(String(req.query.parent_id)); }
+    if (req.query.parent_id) {
+      const parentId = Number(req.query.parent_id);
+      if (!Number.isInteger(parentId) || parentId < 1) return res.status(400).json({ error: 'parent_id must be a positive integer', code: 'INVALID_PARAM' });
+      where.push('c.parent_id = ?'); params.push(parentId);
+    }
     const total = await db.prepare(`SELECT count(*)::int AS n FROM correspondences c WHERE ${where.join(' AND ')}`).getAsync(...params);
     const rows = await db.prepare(
       `SELECT c.* FROM correspondences c WHERE ${where.join(' AND ')} ORDER BY c.seq DESC LIMIT ? OFFSET ?`,
@@ -204,6 +208,12 @@ correspondenceResourceRouter.post('/:id/replies', async (req, res) => {
     const body = { ...b, subject: b.subject || `Re: ${parent.subject}` };
     const invalid = validateLetterBody(body);
     if (invalid) return bad(res, invalid);
+    // M2: reply cũng phải kiểm submittal liên kết thuộc đúng dự án như create.
+    if (body.submittal_id) {
+      const sub = await getDb().prepare('SELECT id FROM submittals WHERE id = ? AND project_id = ? AND tenant_id = ?')
+        .getAsync(Number(body.submittal_id), parent.project_id, req.user.tenant_id);
+      if (!sub) return res.status(404).json({ error: 'Submittal not found' });
+    }
     const attachments = await resolveAttachments(req, res, parent.project_id, b.attachments);
     if (attachments === null) return;
     const row = await withAudit(req, {
@@ -211,7 +221,18 @@ correspondenceResourceRouter.post('/:id/replies', async (req, res) => {
       context: { project_id: parent.project_id, parent_id: parent.id },
       after: { project_id: parent.project_id, parent_id: parent.id, subject: body.subject },
       note: `Trả lời văn bản ${parent.code}`,
-    }, async (client) => insertLetter(req, client, { projectId: parent.project_id, parentId: parent.id, b: body, attachments }));
+    }, async (client) => {
+      // M1: khoá cha trong tx và chỉ trả lời được thư đã gửi — void/DRAFT
+      // không nhận thư trả lời (kể cả đua void giữa lúc load và insert).
+      const locked = (await client.query(
+        'SELECT status FROM correspondences WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+        [parent.id, req.user.tenant_id],
+      )).rows[0];
+      if (!locked || !['SENT', 'DELIVERED', 'ACKNOWLEDGED', 'REPLIED'].includes(locked.status)) {
+        throw Object.assign(new Error('Chỉ trả lời được văn bản đã gửi'), { status: 422, code: 'PARENT_NOT_REPLIEDABLE' });
+      }
+      return insertLetter(req, client, { projectId: parent.project_id, parentId: parent.id, b: body, attachments });
+    });
     res.status(201).json(row);
   } catch (e) {
     if (String(e.code) === '23505') return res.status(409).json({ error: 'Số văn bản vừa bị cấp cho thư khác — thử lại', code: 'DUPLICATE_SEQ' });

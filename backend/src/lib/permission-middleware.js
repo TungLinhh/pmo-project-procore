@@ -135,7 +135,10 @@ const ROUTE_MODULE_MAP = [
   { method: 'PATCH', pattern: /^\/api\/submittals\/\d+$/, module: 'shop', action: 'write' },
   { method: 'POST', pattern: /^\/api\/submittals\/\d+\/revisions$/, module: 'shop', action: 'write' },
   { method: 'POST', pattern: /^\/api\/submittals\/\d+\/(transition|transmittals)$/, module: 'shop', action: 'write' },
-  { method: 'POST', pattern: /^\/api\/submittals\/\d+\/reviews$/, module: 'shop', action: 'approve' },
+  // Gate thô là write; role/cấp cuối do approval engine chốt (recordDecision
+  // satisfiesRole) — gate approve ở đây làm chain cấu hình role TECHNICAL/
+  // SITE kẹt vĩnh viễn trước khi engine xét (audit M7).
+  { method: 'POST', pattern: /^\/api\/submittals\/\d+\/reviews$/, module: 'shop', action: 'write' },
   // RFI + sổ bản vẽ (P0-3) — cùng module shop như submittals ở lát đầu.
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/rfis(\/|$)/, module: 'shop', action: 'read' },
   { method: 'POST', pattern: /^\/api\/projects\/\d+\/rfis$/, module: 'shop', action: 'write' },
@@ -183,12 +186,13 @@ const ROUTE_MODULE_MAP = [
   // order/close là cam kết/đóng hồ sơ mua hàng — gate approve như nút UI
   // (trước đây write cho đặt tay được ORDERED không có PO).
   { method: 'POST', pattern: /^\/api\/material-requests\/\d+\/(order|close)$/, module: 'material', action: 'approve' },
-  { method: 'POST', pattern: /^\/api\/material-requests\/\d+\/(approve|reject)$/, module: 'material', action: 'approve' },
+  { method: 'POST', pattern: /^\/api\/material-requests\/\d+\/(approve|reject)$/, module: 'material', action: 'write' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/procurement\/purchase-orders$/, module: 'material', action: 'read' },
   { method: 'POST', pattern: /^\/api\/projects\/\d+\/procurement\/purchase-orders$/, module: 'material', action: 'write' },
   { method: 'GET', pattern: /^\/api\/purchase-orders\/\d+$/, module: 'material', action: 'read' },
   { method: 'PATCH', pattern: /^\/api\/purchase-orders\/\d+$/, module: 'material', action: 'write' },
-  { method: 'POST', pattern: /^\/api\/purchase-orders\/\d+\/(issue|cancel)$/, module: 'material', action: 'approve' },
+  { method: 'POST', pattern: /^\/api\/purchase-orders\/\d+\/issue$/, module: 'material', action: 'write' },
+  { method: 'POST', pattern: /^\/api\/purchase-orders\/\d+\/cancel$/, module: 'material', action: 'approve' },
   { method: 'POST', pattern: /^\/api\/purchase-orders\/\d+\/goods-receipts$/, module: 'material', action: 'write' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/procurement\/goods-receipts$/, module: 'material', action: 'read' },
   { method: 'GET', pattern: /^\/api\/goods-receipts\/\d+$/, module: 'material', action: 'read' },
