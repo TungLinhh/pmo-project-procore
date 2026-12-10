@@ -115,6 +115,7 @@ else fail('Step 3a: APPROVE payment_request', JSON.stringify(c3a.data));
 // Step 4: Create payment (thanh toán thật)
 const c4 = await api(T, `/api/payment-requests/${prId}/payments`, { method: 'POST', body: JSON.stringify({
   paid_amount: 450000,
+  vat_paid: 50000,
   paid_date: '2026-09-25',
   paid_method: 'BANK_TRANSFER',
   notes: 'Thanh toán đợt 1',
@@ -122,7 +123,9 @@ const c4 = await api(T, `/api/payment-requests/${prId}/payments`, { method: 'POS
 if (c4.status === 201 && c4.data?.id) pass('Step 4: CREATE payment', `id=${c4.data.id} paid=${c4.data.paid_amount}`);
 else fail('Step 4: CREATE payment', JSON.stringify(c4.data));
 
-// Ledger columns (P0-1). The INSERT previously mis-aligned three placeholders:
+// Ledger columns (P0-1). Vat semantics (audit M1): vat_amount ghi đúng VAT
+// của đợt chi này (vat_paid gửi lên), không lặp toàn bộ VAT hóa đơn lên từng
+// payment; trần tích lũy vat_paid ≤ VAT hóa đơn nằm ở route chi.
 // contract_no got pr.request_no, vat_amount was hardcoded 0, and due_date was
 // never written. due_date is what lib/s-curves.js reads as the planned payment
 // event, so the payment S-curve had no planned line for API-created payments.

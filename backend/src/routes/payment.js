@@ -15,7 +15,16 @@ import { checkTransition, checkLifecycle } from '../lib/transitions.js';
 import { requireFeature } from '../lib/entitlements.js';
 import { errorBody } from '../lib/error-body.js';
 import { intParam } from '../lib/params.js';
-import { dateOnly, parseDateOnly, BUSINESS_TODAY_SQL } from '../lib/dates.js';
+import { dateOnly, parseDateOnly, BUSINESS_TODAY_SQL, businessToday } from '../lib/dates.js';
+
+// Tiền ở biên: lượng hoá về xu (2dp) TRƯỚC mọi kiểm >0/trần và chặn tràn
+// NUMERIC(18,2) — giá trị đem so chính là giá trị sẽ lưu (0.004 -> 0 -> 400,
+// thay vì qua kiểm >0 rồi lưu 0.00 làm trần hợp đồng bị bỏ qua).
+function moneyQ(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || Math.abs(n) > 9e15) return null;
+  return Math.round(n * 100) / 100;
+}
 import { toMicros, fromMicros } from '../lib/num.js';
 import { computeContractDueDate } from '../lib/payment-due.js';
 
@@ -75,7 +84,7 @@ router.use(permissionMiddleware);
 router.post('/projects/:id/contracts', async (req, res) => {
   const db = getDb();
   const { contract_no, contract_name, vendor_id, signed_date, total_value } = req.body || {};
-  const totalValue = Number(total_value);
+  const totalValue = moneyQ(total_value);
   if (!contract_no) return res.status(400).json({ error: 'contract_no required' });
   if (tooLong(contract_no, 100)) return res.status(400).json({ error: 'contract_no must be ≤100 characters', code: 'INVALID_LENGTH' });
   if (!Number.isFinite(totalValue) || totalValue <= 0) return res.status(400).json({ error: 'total_value must be > 0' });
@@ -126,10 +135,12 @@ router.post('/contracts/:id/invoices', async (req, res) => {
   if (invoiceDate === null) return badDate(res, 'invoice_date');
   // `!amount` used to accept amount = -500 (truthy), which then became the
   // ceiling for every payment request on that invoice and made it unpayable.
-  const invoiceAmount = Number(amount);
-  const vat = Number(vat_amount || 0);
-  if (!Number.isFinite(invoiceAmount) || invoiceAmount <= 0) return res.status(400).json({ error: 'amount must be > 0' });
-  if (!Number.isFinite(vat) || vat < 0) return res.status(400).json({ error: 'vat_amount must be >= 0' });
+  const invoiceAmount = moneyQ(amount);
+  const vat = moneyQ(vat_amount || 0);
+  if (invoiceAmount == null || invoiceAmount <= 0) return res.status(400).json({ error: 'amount must be > 0' });
+  if (vat == null || vat < 0) return res.status(400).json({ error: 'vat_amount must be >= 0' });
+  // amount là số chưa VAT: VAT không thể vượt chính số tiền hàng.
+  if (toMicros(vat) > toMicros(invoiceAmount)) return res.status(422).json({ error: 'vat_amount cannot exceed amount' });
   try {
     const r = await withAudit(req, {
       action: 'CREATE', resourceType: 'invoice',
@@ -149,7 +160,7 @@ router.post('/contracts/:id/invoices', async (req, res) => {
         `SELECT COALESCE(SUM(amount), 0) AS s FROM invoices WHERE contract_id = $1`,
         [req.params.id]
       );
-      if (totalValue > 0 && Number(invoiced.rows[0].s) + invoiceAmount > totalValue + 0.01) {
+      if (totalValue > 0 && toMicros(invoiced.rows[0].s) + toMicros(invoiceAmount) > toMicros(totalValue)) {
         throw Object.assign(new Error('Tổng hóa đơn vượt quá giá trị hợp đồng'), { status: 422 });
       }
       const ins = await client.query(
@@ -177,16 +188,16 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
   if (requestDate === null) return badDate(res, 'request_date');
   if (retentionDueDate === null) return badDate(res, 'retention_due_date');
   if (dueDate === null) return badDate(res, 'due_date');
-  const requestAmount = Number(amount);
-  const retention = Number(retention_amount || 0);
-  if (!Number.isFinite(requestAmount) || requestAmount <= 0) return res.status(400).json({ error: 'amount must be > 0' });
-  if (!Number.isFinite(retention) || retention < 0) return res.status(400).json({ error: 'retention_amount must be >= 0' });
+  const requestAmount = moneyQ(amount);
+  const retention = moneyQ(retention_amount || 0);
+  if (requestAmount == null || requestAmount <= 0) return res.status(400).json({ error: 'amount must be > 0' });
+  if (retention == null || retention < 0) return res.status(400).json({ error: 'retention_amount must be >= 0' });
   const invoice = await db.prepare(
     `SELECT i.amount, i.invoice_date, c.legal_regime
      FROM invoices i JOIN contracts c ON c.id = i.contract_id WHERE i.id = ?`,
   ).getAsync(req.params.id);
   if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
-  if (requestAmount + retention > Number(invoice.amount) + 0.01) {
+  if (toMicros(requestAmount) + toMicros(retention) > toMicros(invoice.amount)) {
     return res.status(422).json({ error: 'amount + retention_amount cannot exceed invoice amount' });
   }
   // P0-2: hợp đồng hậu-01/7/2026 có đồng hồ 14 ngày làm việc từ mốc neo
@@ -197,11 +208,11 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
   let effectiveDueDate = dueDate ?? null;
   let dueBasisDate = null;
   if (legalRegime === 'post_2026_07') {
-    const anchor = requestDate ?? dateOnly(invoice.invoice_date) ?? null;
-    if (anchor) {
-      effectiveDueDate = await computeContractDueDate(db, { anchorDate: anchor, tenantId: req.user.tenant_id });
-      dueBasisDate = anchor;
-    }
+    // Thiếu cả hai ngày neo: neo = hôm nay nghiệp vụ — chế độ post không bao
+    // giờ giữ hạn client gửi (lách đồng hồ bằng cách bỏ trống ngày).
+    const anchor = requestDate ?? dateOnly(invoice.invoice_date) ?? businessToday();
+    effectiveDueDate = await computeContractDueDate(db, { anchorDate: anchor, tenantId: req.user.tenant_id });
+    dueBasisDate = anchor;
   }
   try {
     const r = await withAudit(req, {
@@ -226,15 +237,14 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
         [req.params.id],
       );
       const invoiceAmount = Number(lockedInvoice.rows[0].amount);
-      const requestedTotal = Number(activeTotal.rows[0].total) + requestAmount + retention;
-      if (requestedTotal > invoiceAmount + 0.01) {
+      if (toMicros(activeTotal.rows[0].total) + toMicros(requestAmount) + toMicros(retention) > toMicros(invoiceAmount)) {
         throw Object.assign(new Error('active payment requests exceed invoice amount'), { status: 422 });
       }
       const ins = await client.query(
-        `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, retention_due_date, due_date, due_basis_date, status, retention_status, notes, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PENDING', $9, $10, now()) RETURNING *`,
+        `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, retention_due_date, due_date, due_basis_date, status, retention_status, notes, created_at, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PENDING', $9, $10, now(), $11) RETURNING *`,
         [req.params.id, request_no, requestDate ?? null, requestAmount, retention, retentionDueDate ?? null, effectiveDueDate ?? null, dueBasisDate,
-          retention > 0 ? 'PENDING' : 'NOT_APPLICABLE', notes || null]
+          retention > 0 ? 'PENDING' : 'NOT_APPLICABLE', notes || null, req.user.id]
       );
       return ins.rows[0];
     });
@@ -435,6 +445,11 @@ router.put('/payment-requests/:id', requireRole('admin', 'accounting', 'pm', 'pm
   }
   const old = await db.prepare('SELECT * FROM payment_requests WHERE id = ?').getAsync(req.params.id);
   if (!old) return res.status(404).json({ error: 'Not found' });
+  // Bốn mắt chuỗi tiền: người tạo PR không tự duyệt được (admin/CEO miễn trừ).
+  if (status === 'APPROVED' && old.created_by != null && Number(old.created_by) === Number(req.user.id)
+    && req.user.role !== 'admin' && !req.user.is_ceo) {
+    return res.status(403).json({ error: 'Người tạo yêu cầu thanh toán không thể tự duyệt', code: 'SELF_APPROVAL_FORBIDDEN' });
+  }
   const t = checkTransition('payment_request', old.status, status);
   if (!t.ok) return res.status(422).json({ error: t.error });
   try {
@@ -455,8 +470,8 @@ router.put('/payment-requests/:id', requireRole('admin', 'accounting', 'pm', 'pm
            WHERE invoice_id = $1 AND id <> $2 AND status IN ('PENDING', 'SUBMITTED', 'APPROVED', 'PAID')`,
           [old.invoice_id, old.id],
         );
-        const total = Number(active.rows[0]?.total || 0) + Number(old.amount || 0) + Number(old.retention_amount || 0);
-        if (total > Number(invoice.rows[0]?.amount || 0) + 0.01) {
+        const totalMicros = toMicros(active.rows[0]?.total || 0) + toMicros(old.amount || 0) + toMicros(old.retention_amount || 0);
+        if (totalMicros > toMicros(invoice.rows[0]?.amount || 0)) {
           throw Object.assign(new Error('active payment requests exceed invoice amount'), { status: 422 });
         }
       }
@@ -525,18 +540,18 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
     return res.status(422).json({ error: `Payment request phải APPROVED mới chi được. Hiện tại: ${pr.status}` });
   }
   const { paid_date, retention_held, vat_paid, paid_method, notes } = req.body || {};
-  const paidAmount = Number(req.body?.paid_amount);
+  const paidAmount = moneyQ(req.body?.paid_amount);
   const retentionHeld = Object.prototype.hasOwnProperty.call(req.body || {}, 'retention_held')
-    ? Number(retention_held || 0)
+    ? moneyQ(retention_held || 0)
     : Number(pr.retention_amount || 0);
   const retentionDueDateInput = Object.prototype.hasOwnProperty.call(req.body || {}, 'retention_due_date')
     ? (req.body.retention_due_date || null)
     : (pr.retention_due_date || null);
   const retentionDueDate = dayParam(retentionDueDateInput);
   if (retentionDueDate === null) return badDate(res, 'retention_due_date');
-  const vatPaid = Number(vat_paid || 0);
+  const vatPaid = moneyQ(vat_paid || 0);
   const requestAmount = Number(pr.amount || 0);
-  if (!Number.isFinite(paidAmount) || paidAmount <= 0 || toMicros(paidAmount) > toMicros(requestAmount)) {
+  if (paidAmount == null || paidAmount <= 0 || toMicros(paidAmount) > toMicros(requestAmount)) {
     return res.status(400).json({ error: `paid_amount must be in (0, ${requestAmount}]` });
   }
   if (Math.abs(paidAmount - requestAmount) > 0.005) {
@@ -545,13 +560,13 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
     });
   }
   const declaredRetention = Number(pr.retention_amount || 0);
-  if (!Number.isFinite(retentionHeld) || toMicros(retentionHeld) < 0 || toMicros(retentionHeld) > toMicros(declaredRetention)) {
+  if (retentionHeld == null || toMicros(retentionHeld) < 0 || toMicros(retentionHeld) > toMicros(declaredRetention)) {
     return res.status(400).json({ error: 'retention_held must be within the request retention amount' });
   }
   if (toMicros(declaredRetention) > 0 && toMicros(retentionHeld) !== toMicros(declaredRetention)) {
     return res.status(400).json({ error: 'retention_held must equal the request retention amount' });
   }
-  if (!Number.isFinite(vatPaid) || vatPaid < 0) return res.status(400).json({ error: 'vat_paid must be >= 0' });
+  if (vatPaid == null || vatPaid < 0) return res.status(400).json({ error: 'vat_paid must be >= 0' });
   if (tooLong(paid_method, 50)) return res.status(400).json({ error: 'paid_method must be ≤50 characters', code: 'INVALID_LENGTH' });
   const paidDate = instantParam(paid_date);
   if (paidDate === null) return badDate(res, 'paid_date');
@@ -589,10 +604,22 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
         }
         throw Object.assign(new Error('Payment request đã được chi bởi phiên khác (concurrent pay)'), { status: 409 });
       }
+      // Trần VAT tích lũy theo hóa đơn (khoá invoice): vat_paid của mọi đợt
+      // không vượt vat_amount của hóa đơn; cột vat_amount ghi đúng số VAT của
+      // đợt này (vatPaid) thay vì toàn bộ VAT hóa đơn lặp lại mỗi payment.
+      const invLock = await client.query('SELECT vat_amount FROM invoices WHERE id = $1 FOR UPDATE', [pr.invoice_id]);
+      const vatSoFar = await client.query(
+        `SELECT COALESCE(SUM(pay.vat_paid), 0) AS s FROM payments pay
+          JOIN payment_requests pr2 ON pr2.id = pay.payment_request_id
+         WHERE pr2.invoice_id = $1`, [pr.invoice_id],
+      );
+      if (toMicros(vatSoFar.rows[0]?.s || 0) + toMicros(vatPaid) > toMicros(invLock.rows[0]?.vat_amount || 0)) {
+        throw Object.assign(new Error('vat_paid tích lũy vượt VAT của hóa đơn'), { status: 422 });
+      }
       const ins = await client.query(
         `INSERT INTO payments (project_id, payment_request_id, vendor_id, contract_no, invoice_no, amount, paid_amount, retention_amount, retention_held, vat_amount, vat_paid, due_date, paid_at, paid_method, status, notes, idempotency_key)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'PAID', $15, $16) RETURNING *`,
-        [pr.project_id, pr.id, pr.vendor_id, pr.contract_no, pr.invoice_no, pr.amount, paidAmount, pr.retention_amount, retentionHeld, pr.invoice_vat_amount ?? 0, vatPaid, pr.due_date || null, paidAt, paid_method || null, notes, idemKey]
+        [pr.project_id, pr.id, pr.vendor_id, pr.contract_no, pr.invoice_no, pr.amount, paidAmount, pr.retention_amount, retentionHeld, vatPaid, vatPaid, pr.due_date || null, paidAt, paid_method || null, notes, idemKey]
       );
       await client.query(
         `UPDATE payment_requests
@@ -627,8 +654,8 @@ router.post('/payment-requests/:id/retention/release', requireRole('admin', 'acc
   if (before.status !== 'PAID') return res.status(422).json({ error: 'Chỉ release retention sau khi payment đã PAID' });
   if (before.retention_status === 'NOT_APPLICABLE') return res.status(422).json({ error: 'Payment request không giữ retention' });
   if (before.retention_status === 'RELEASED') return res.status(409).json({ error: 'Retention đã được release' });
-  const amount = Number(req.body?.released_amount);
-  if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'released_amount must be > 0' });
+  const amount = moneyQ(req.body?.released_amount);
+  if (amount == null || amount <= 0) return res.status(400).json({ error: 'released_amount must be > 0' });
   const releasedAt = instantParam(req.body?.released_at);
   if (releasedAt === null) return badDate(res, 'released_at');
   const releasedInstant = (releasedAt || new Date()).toISOString();
