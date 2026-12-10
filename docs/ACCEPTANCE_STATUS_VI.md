@@ -4,10 +4,11 @@
 > Khi một tài liệu khác nói khác về trạng thái, tài liệu này thắng; chi tiết kỹ thuật
 > vẫn đọc ở tài liệu gốc được dẫn bên dưới.
 >
-> Ảnh chụp: **2026-12-08**, nhánh `redesign/core-clean`, HEAD `c1c5538`.
-> Đợt sửa lỗi 2026-12-08 không đổi tầng nào: A vẫn đã chốt, B vẫn **chưa ký**,
-> C vẫn **chưa đạt**. Nó chỉ đóng thêm lỗi sản phẩm và gọn hoá bộ kiểm; xem
-> `docs/PRODUCTION_GAP_MAP_VI.md` mục “Đợt 2026-12-08”.
+> Ảnh chụp: **2026-12-10**, nhánh `redesign/core-clean`, HEAD `49f5eb2`.
+> Đợt sửa lỗi 2026-12-08 và đợt 2026-12-09→10 không đổi tầng nào: A vẫn đã chốt,
+> B vẫn **chưa ký**, C vẫn **chưa đạt**. Chúng chỉ đóng thêm lỗi sản phẩm và gọn
+> hoá bộ kiểm; xem `docs/PRODUCTION_GAP_MAP_VI.md` mục “0.1 Đợt 2026-12-09 → 12-10”
+> và `docs/BUG_FIX_ROUND_2026-12_VI.md` (đợt trước).
 > Không có tuyên bố “đã nghiệm thu” nào trong tài liệu này là do agent tự đặt.
 
 ## Cách đọc

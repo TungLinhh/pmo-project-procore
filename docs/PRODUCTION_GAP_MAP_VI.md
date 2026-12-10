@@ -1,6 +1,6 @@
 # Bản đồ khoảng cách production
 
-**Đo lúc:** 2026-12-07 · **Nhánh:** `redesign/core-clean` · **HEAD khi viết:** `4bd05a7`
+**Đo lúc:** 2026-12-10 · **Nhánh:** `redesign/core-clean` · **HEAD khi viết:** `7e367b1`
 (các tài liệu readiness cũ ghi `abe6111`; số đo trong chúng là của HEAD đó, không phải HEAD này)
 **Phạm vi:** chỉ đọc mã, chạy script kiểm tra tĩnh và đo đếm. Không migrate, không restore,
 không start/stop dịch vụ, không chạm database `pmo`, không gọi cổng `3000`.
@@ -21,30 +21,45 @@ Quy ước trạng thái trong bảng A:
 
 | Lệnh | Kết quả | Ngày |
 |---|---|---|
-| `git ls-files \| wc -l` | **1628** file | 2026-12-07 |
-| `find tests/e2e -name '*.mjs' \| wc -l` | **340** file (sau khi gộp 2 bài trùng vào bài lớn hơn) | 2026-12-08 |
-| `ls backend/drizzle/*.sql \| wc -l` | **89** file SQL, **76** mục có rank trong `backend/src/db/migrate.js:orderedMigrationFiles` | 2026-12-08 |
+| `git ls-files \| wc -l` | **1668** file | 2026-12-10 |
+| `find tests/e2e -name '*.mjs' \| wc -l` | **360** file | 2026-12-10 |
+| `ls backend/drizzle/*.sql \| wc -l` | **91** file SQL, **78** mục có rank trong `backend/src/db/migrate.js:orderedMigrationFiles` (mới nhất `9999by_payments_paid_at_timestamptz.sql`) | 2026-12-10 |
+| `node scripts/check-e2e-manifest.mjs` | `OK files=349 ci=14 release=65 all=340 acceptance=6 helpers=3 skip=0` (exit 0) | 2026-12-10 |
+| `node scripts/check-test-targets.mjs` | `SUMMARY files=498 violations=0` (exit 0) | 2026-12-10 |
+| `node scripts/check-api-contracts.mjs` | `OK total=215 dynamic=160 unparsed=0` (exit 0) | 2026-12-10 |
+| `node scripts/check-5xx-bodies.mjs` | `232 chỗ trả 5xx không nội suy .message` (exit 0) | 2026-12-10 |
+| `node scripts/check-source-selection.mjs` | 0 `detected.*` ngoài allowlist, 0 tên bảng nguồn ngoài allowlist (exit 0) | 2026-12-10 |
+| 6 script i18n (`check-i18n`, `-module-scope`, `-hardcoded-labels`, `-i18n-keys`, `-i18n-shadow`) | parity VI/EN **3194/3194**, 0 chuỗi cứng trong JSX, 2080 khoá `t()` đủ hai ngữ (exit 0) | 2026-12-10 |
+| `node scripts/check-docs-status.mjs` | `PASS — 81 file đã quét` (exit 0) | 2026-12-10 |
+| `node scripts/with-test-db.mjs --task T43 -- node tests/e2e/port-isolation.mjs` | **3/3 PASS** — hai `scratch()` song song nhận hai cổng khác nhau, `--http-port` ghim cứng vẫn fail ngay khi bận, cổng cấm 3000 vẫn bị từ chối | 2026-12-10 |
+| 20 bài hồi quy đợt 2026-12-09 (procurement, quality, progress, field-input, daily-reupload, payment-sla, s-curves, project-report, p3-ledger, control-v2, attention, quality-ui, procurement-ui, settings-hub, operations-ui, phase2-history, pagination-state-ui, submittals-ui, data-catalog, alerts-incidents) | **20/20 OK** (mỗi bài dưới `with-test-db.mjs`) | 2026-12-10 |
 | `node scripts/check-dead-assets.mjs` | `OK files=1064 no consumers for frontend/src/index.css, frontend/src/App.css; documented components present` (exit 0) | 2026-12-07 |
-| `node scripts/check-docs-status.mjs` | `PASS — 79 file đã quét` (exit 0) | 2026-12-08 |
-| `node scripts/with-test-db.mjs --task T51 --ui -- node scripts/run-all-e2e.mjs --group=everything` | **333 PASS · 0 FAIL · 0 BLOCKED · 4 bỏ qua/helper** (exit 0) | 2026-12-08 |
-| `node scripts/check-e2e-manifest.mjs` | `OK files=340 ci=14 release=65 all=331 acceptance=6 helpers=3 skip=0` (exit 0) | 2026-12-08 |
-| `node scripts/check-test-targets.mjs` | `SUMMARY files=485 violations=0` (exit 0) | 2026-12-08 |
 | `node scripts/list-unmatrixed-writes.mjs` | exit 0; nhiều route ghi có `matrix(router.use)` nhưng thiếu role từng route; `Can ra them (that su khong gate)` = **9** route, đều là login/refresh/SSO/stream ticket công khai | 2026-12-07 |
-| `node scripts/check-api-contracts.mjs` | `OK total=213 dynamic=158 unparsed=0` (exit 0) | 2026-12-07 |
 | `stat -c '%a %n' deploy/single-machine/pmo.env` | `600`; `git check-ignore` xác nhận bị bỏ qua (`.gitignore:85`) | 2026-12-07 |
-| `git status --short \| grep -c '^ M'` | **0** file tracked bị sửa | 2026-12-07 |
 
 **SKIP có lý do (không tính PASS):**
 
 - `curl http://127.0.0.1:3000/api/ready` — **SKIP**: ràng buộc của đợt này là không chạm cổng
   `3000`. Số đo đã có trong `docs/PRODUCTION_READINESS_VI.md:76-84`: HTTP **503**,
   `status: migration_pending`, `pending: 10`, `total: 85`, `drift: []`.
-- `npm test` / `scripts/run-all-e2e.mjs` — **SKIP**: không chạy lại toàn bộ. Nguồn đã có:
-  `docs/ACCEPTANCE_STATUS_VI.md:57` (`npm test` = **14 suite CI**) và
-  `docs/PRODUCT_AUDIT_2026-12.md:110-115` (bộ đầy đủ **273 PASS · 51 FAIL · 0 BLOCKED ·
-  6 bỏ qua/helper**, 51 file đỏ). Các con số đó đo trước HEAD này.
+- `scripts/run-all-e2e.mjs --group=everything` (bộ đầy đủ, ~340 bài) — **SKIP đợt này**: chỉ chạy
+  20 bài hồi quy liên quan + `npm test`. Số đo gần nhất của bộ đầy đủ là **333 PASS · 0 FAIL ·
+  0 BLOCKED · 4 bỏ qua/helper** (2026-12-08, trên HEAD trước đợt 12-09; 51 file đỏ cũ trong
+  `docs/PRODUCT_AUDIT_2026-12.md:110-115` là số của audit trước B16, không phải hiện trạng).
+  `npm test` đo lại 2026-12-10: **14/14 suite CI PASS**.
 - Restore drill, TLS handshake, Docker build, cảnh báo thật — **SKIP**: cần môi trường/quyền
   không có trên máy này (xem `docs/PRODUCTION_READINESS_VI.md:372-381`).
+
+### 0.1 Đợt 2026-12-09 → 12-10 (bất biến theo miền, không patch call site)
+
+Bốn nhóm, mỗi nhóm có bài kiểm **đỏ được** trên code cũ:
+
+| Nhóm | Bất biến | Bài kiểm |
+|---|---|---|
+| **WP4 — mua hàng/kho** | `po_value` bỏ DRAFT/CANCELLED; lead time tính `CLOSED` + `AT TIME ZONE`; `received_qty`/`remaining_qty` cùng một phép cộng; kho `INACTIVE` không nhận hàng (`WAREHOUSE_INACTIVE`); nghiệm thu `FAILED` sinh NCR (`NCR_EXISTS_FOR_INSPECTION`); không thêm dòng vào báo cáo ngày đã duyệt (`ENTRY_IN_APPROVED_REPORT`, khoá `FOR UPDATE`); duyệt/từ chối đua nhau không lật trạng thái; huỷ PO trả MR về `APPROVED` khi không còn PO sống. | `tests/e2e/procurement-invariants.mjs` (17+ khẳng định) |
+| **WP9 — tiền và thời gian** | Cộng tiền/khối lượng bằng **micro nguyên** (`toMicros`/`fromMicros`/`quantize4`), làm tròn 4 chữ số **trước** khi kiểm `>0`/trần; `payments.paid_at` là `timestamptz` (`9999by`, backfill `AT TIME ZONE 'UTC'`); "hôm nay" của nghiệp vụ là `BUSINESS_TODAY_SQL` / `businessToday()` ở `Asia/Ho_Chi_Minh`, không phải `CURRENT_DATE` của session. | `money-precision.mjs`, `paid-at-tz.mjs` (TZ=Asia/Ho_Chi_Minh), `business-today.mjs` |
+| **UI-H — phân trang thật** | MasterData, Notifications, Quality, Procurement, ProjectHistory đọc `X-Total-Count` và phân trang **phía server**; `TablePagination` mang `data-testid` để bài kiểm bám. Trước đó màn coi trang đầu là toàn bộ danh sách. | `settings-hub.mjs`, `data-catalog.mjs`, `quality-ui.mjs`, `procurement-ui.mjs`, `phase2-history.mjs` |
+| **CI-1 — cô lập cổng** | Cổng HTTP của bài e2e là **cổng cơ sở**: `support/scratch.mjs` giữ cổng trống bằng listener thật, dời tối đa 200 cổng, retry bind 12 lần. Hai phiên chạy cùng một bài không còn `PORT_BUSY`; `--http-port` của `with-test-db` vẫn ghim cứng. | `port-isolation.mjs` **3/3**; đo: hai `quality.mjs` song song cùng PASS |
 
 ---
 
@@ -222,8 +237,8 @@ Mỗi ưu tiên có **điều kiện nghiệm thu đo được**; không có m�
 | Số cũ | Nằm ở | Số đo hôm nay |
 |---|---|---|
 | 11 suite CI | `docs/PRODUCT_AUDIT_2026-12.md:46` | **14** suite (`package.json:20`, `scripts/run-ci-suites.mjs:7`) |
-| 212 endpoint | `docs/PRODUCT_AUDIT_2026-12.md:44` | **213** (`node scripts/check-api-contracts.mjs`: `total=213 dynamic=158`) |
-| 316 file `.mjs` / 314 bài | `docs/PRODUCT_AUDIT_2026-12.md:45` | **340** file (`find tests/e2e -name '*.mjs' \| wc -l`) |
-| HEAD `abe6111` | `docs/PRODUCTION_READINESS_VI.md:3`, `docs/ACCEPTANCE_STATUS_VI.md:7` | `4bd05a7` (`git rev-parse --short HEAD`) |
+| 212/213 endpoint | `docs/PRODUCT_AUDIT_2026-12.md:44`, `docs/PRODUCTION_GAP_MAP_VI.md` (bản 12-07) | **215** (`total=215 dynamic=160`) |
+| 316 file `.mjs` / 340 bài | `docs/PRODUCT_AUDIT_2026-12.md:45` | **360** file (`find tests/e2e -name '*.mjs' \| wc -l`) |
+| HEAD `abe6111` / `4bd05a7` | `docs/PRODUCTION_READINESS_VI.md:3`, `docs/ACCEPTANCE_STATUS_VI.md:7` | `7e367b1` (`git rev-parse --short HEAD`) |
 
 Đây là lệch theo thời điểm, không phải mâu thuẫn: mỗi tài liệu ghi số của lần đo nó.
