@@ -4,7 +4,7 @@
 > Khi một tài liệu khác nói khác về trạng thái, tài liệu này thắng; chi tiết kỹ thuật
 > vẫn đọc ở tài liệu gốc được dẫn bên dưới.
 >
-> Ảnh chụp: **2026-12-10**, nhánh `redesign/core-clean`, HEAD `49f5eb2`.
+> Ảnh chụp: **2026-12-10**, nhánh `redesign/core-clean`, HEAD tại thời điểm đo từng mục ghi trong bài.
 > Đợt sửa lỗi 2026-12-08 và đợt 2026-12-09→10 không đổi tầng nào: A vẫn đã chốt,
 > B vẫn **chưa ký**, C vẫn **chưa đạt**. Chúng chỉ đóng thêm lỗi sản phẩm và gọn
 > hoá bộ kiểm; xem `docs/PRODUCTION_GAP_MAP_VI.md` mục “0.1 Đợt 2026-12-09 → 12-10”
@@ -80,9 +80,18 @@ production. Các giới hạn được gói ghi rõ:
   điều kiện trước đo được 0 dòng vi phạm, backup `data/backups/pmo-pre-migrate-20261210-111325.dump`
   (sha256 `3831c397…92f59`), ledger **94** file, `/api/ready` **200**): backup
   `data/backups/pmo-pre-migrate-20261207-044856.dump` (21,6 MB, sha256 ghi kèm), diễn tập
-  restore PASS (94 bảng, 46.255 dòng, 0 bảng lệch), `init.js` applied 10/85, `/api/ready`
+  restore PASS (94 bảng, 46.255 dòng, 0 bảng lệch), `init.js` applied 10/85 (2026-12-07, khi còn 85 file), `/api/ready`
   **HTTP 200**. Tầng C **vẫn CHƯA ĐẠT** vì các mục còn lại bên dưới (TLS, fresh boot,
   cảnh báo, tải, `PRODUCTION_ENFORCE_READINESS=0`, biên bản).
+- Đo 2026-12-10 sau đợt hợp nhất mobile: code **97 file SQL, rank 84**
+  (`9999ce_rfi_drawing_register.sql`); DB dev vẫn ledger **94** file,
+  **pending 3** (`9999cc`, `9999cd`, `9999ce`) — chờ migrate kèm backup trước
+  rồi mới khẳng định `/api/ready` cho code hiện tại. Lịch sử ledger 94 /
+  `/api/ready` **200** ở đợt 11:13 phía trên giữ nguyên, là số của thời điểm đó.
+- **Đã migrate 2026-12-10**: thêm 7 migration `9999cc`–`9999ci` (legal_regime,
+  external accounts, RFI/sổ bản vẽ, ball-in-court, EVM khoá kỳ, correspondence,
+  ai_decisions) — backup `data/backups/pmo-pre-migrate-20261210-p0.dump`
+  (sha256 `595059b8…93f593`), ledger **101** file, `/api/ready` **200**.
 - Chưa TLS; chưa diễn tập khôi phục backup production; chưa build image/fresh boot;
   chưa có cảnh báo tự động (hiện chỉ ghi log); đo tải mới ở mức một tiến trình.
 - Các PASS của gói chỉ có hiệu lực trong phạm vi đã ghi: golden snapshot bất biến,

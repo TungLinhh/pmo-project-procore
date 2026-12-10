@@ -17,6 +17,14 @@ màn hình (tiếng Việt có dấu), để bạn tìm thấy và bấm đúng.
 Dữ liệu nghiệp vụ **không đổi theo ngôn ngữ**. Nút `VI | EN` chỉ đổi tên menu, tên
 cột bảng và khung giao diện; nội dung các trang vẫn tiếng Việt.
 
+> ⓘ **Bộ văn bản áp dụng từ 01/7/2026:** Luật Xây dựng 135/2025/QH15 và các
+> nghị định mới — NĐ 206/2026 (chi phí), 207/2026 (chất lượng), 210/2026
+> (hợp đồng), 217/2026 (quản lý dự án) — thay thế NĐ 06/2021, 37/2015 và các
+> văn bản cũ tương ứng. Hợp đồng ký trước 01/7/2026 áp dụng chế độ cũ (hệ
+> thống lưu `contracts.legal_regime` từ migration `9999cc` để phân biệt).
+> Mẫu biểu hiện tại đang chờ luật sư rà soát (quyết định D3=b): nghĩa vụ cụ
+> thể cần luật sư xác nhận — sổ tay này không phải tư vấn pháp lý.
+
 ---
 
 ## 1. Đăng nhập

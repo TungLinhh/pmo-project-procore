@@ -337,7 +337,7 @@ Bối cảnh đối chiếu: nền tảng on-prem, một tenant/một khách, nh
 
 ### 7.4 Ba đòn định vị + backlog ưu tiên
 
-**Đòn 1 — "Tiếng Việt, on-prem, không phụ thuộc mạng."**
+**Đòn 1 (so với Procore) — "Tiếng Việt, on-prem, không phụ thuộc mạng."**
 Procore không có tiếng Việt [S12], không có app zone ở VN [S11], offline chỉ với item đã cache [S28], và bán AI ở zone US [S11]. Chúng tôi bán đúng ba thứ đó: giao diện Việt, dữ liệu trong nhà, chạy trong LAN.
 
 **Đòn 2 — "Lên sóng trong 1 tuần, không phải 14 tuần."**

@@ -36,7 +36,7 @@ Dùng theo chức năng: 45% cho hành chính/văn phòng, 23% cho dự toán, 2
 
 Rào cản đã dịch chuyển từ "không tin" sang "chi phí và kỹ năng": 50% nêu chi phí triển khai, 34% thiếu kỹ năng nội bộ, 22% nhân viên phản đối, 18% an ninh/tuân thủ, 15% khó tích hợp, chỉ **2%** nêu thiếu tin cậy vào đầu ra (Bluebeam 7/2026, qua [Punch List Pod](https://thepunchlistpod.com/blog/ai-in-construction)). Nhưng khảo sát Dodge/CMiC trên 235 nhà thầu lại cho 57% lo về **độ chính xác** và 54% lo về an toàn dữ liệu. Hai con số không xung đột: người ta vẫn dùng, chỉ là chi phí kiểm tra lại nằm ở chỗ khác ([Dodge/CMiC qua Construction Dive](https://www.constructiondive.com/news/builders-ai-transform-businesses-survey/807555/)).
 
-**Hàm ý:** thị trường không thiếu người muốn thử. Thị trường thiếu thứ khiến việc thử trở nên rẻ và kiểm chứng được. Đó chính là chỗ một nền tảng on-prem có lợi thế cấu trúc.
+**Hàm ý:** thị trường không thiếu người muốn thử. Thị trường thiếu thứ khiến việc thử trở nên rẻ và kiểm chứng được. Đó chính là chỗ một nền tảng on-prem kiểm soát được việc thử (kể cả khi đối thủ nội địa cũng on-prem).
 
 ---
 
@@ -243,7 +243,7 @@ Con số 67% so với ~1/3 đáng chú ý cho quyết định của chúng ta: *
 
 Tháng 9/2025 Procore từ chối quyền truy cập API của Trunk Tools và hoàn tiền gian hàng tại Groundbreak; lý do nêu ra là "formalizing security and data usage standards for third parties" ([ENR](https://www.enr.com/articles/61789-trunk-tools-removed-from-procore-api-access-groundbreak-attendance-refunded)). Trunk Tools mất quyền truy cập dữ liệu của khách hàng mình, và phải làm bộ kết nối thay thế trong 3 tháng.
 
-Đây là lập luận mạnh nhất cho **on-prem + dữ liệu thuộc về khách**: một nền tảng chạy trong hạ tầng của chủ đầu tư, đọc dữ liệu trên đĩa của chính họ, không thể bị bên thứ ba cắt API. Câu của Trunk Tools gửi khách — *"your data is yours — no third party should limit your access and use of your own data"* — là câu chúng ta có thể nói mà không cần xin phép ai.
+Đây là lập luận mạnh nhất cho **on-prem + dữ liệu thuộc về khách**: một nền tảng chạy trong hạ tầng của chủ đầu tư, đọc dữ liệu trên đĩa của chính họ, không thể bị bên thứ ba cắt API. Câu của Trunk Tools gửi khách — *"your data is yours — no third party should limit your access and use of your own data"* — là câu chúng ta có thể nói mà không cần xin phép ai — so với nền tảng SaaS phụ thuộc API bên thứ ba.
 
 ---
 
@@ -404,7 +404,7 @@ Hệ quả: lượng dự án **có BIM** sẽ tăng trong 2–3 năm tới. Đ�
 | AI lập lịch? | Không, cho đến khi có dữ liệu lịch sử của chính mình. nPlan/ALICE không có đánh giá độc lập. |
 | An toàn/PPE? | Kỹ thuật chạy được, giá trị chưa được chứng minh (không nguồn nào liên kết với giảm thương tích). Báo động giả là vấn đề thật. |
 | Hạ tầng on-prem? | pgvector đủ (nhớ trần 2.000 chiều); DB nhúng: Tesseract cho in, VietOCR cho viết tay; embedding **phải** fine-tune tiếng Việt (+15,8 điểm P@1); pg-boss cho queue (nhớ bẫy `null`); self-host chỉ vì chính sách dữ liệu, không vì tiền. |
-| Vì sao on-prem là lợi thế? | Procore cắt API Trunk Tools 9/2025. Một hệ chạy trên đĩa của khách không ai cắt được. |
+| On-prem tránh phụ thuộc API bên thứ ba thế nào? | Procore cắt API Trunk Tools 9/2025. Một hệ chạy trên đĩa của khách không ai cắt được. |
 
 ---
 

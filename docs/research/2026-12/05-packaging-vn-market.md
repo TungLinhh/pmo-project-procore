@@ -116,7 +116,7 @@ Nguồn đối chiếu: Trimble Viewpoint ghi rõ 500GB + hỗ trợ 24/7 trong 
 - **Chữ ký số là hạ tầng có sẵn.** Luật Giao dịch điện tử 20/2023/QH15 (hiệu lực 01/7/2024) đã ổn định; khách đã có chứng thư số từ nhà cung cấp CA. Ta chỉ cần **tích hợp**, không cần phát hành.
 - **Tiếng Việt là điều kiện, không phải tùy chọn.** NĐ 207/2026 yêu cầu hồ sơ bằng tiếng Việt; phần mềm xuất hồ sơ tiếng Anh phải có bản dịch — nếu không, hồ sơ nghiệm thu không hợp lệ.
 - **Tích hợp kế toán nội địa là chốt chặn.** MISA/FAST/Bravo là ba hệ thống phổ biến; khách hỏi "có đẩy được sang MISA không" trước khi hỏi giá. Không có API/đầu nối = mất deal.
-- **Lưu trữ dữ liệu trong nước.** NĐ 53/2022/NĐ-CP về an ninh mạng dữ liệu và yêu cầu của chủ đầu tư nhà nước khiến on-prem thành lợi thế, không phải điểm trừ.
+- **Lưu trữ dữ liệu trong nước.** NĐ 53/2022/NĐ-CP về an ninh mạng dữ liệu và yêu cầu của chủ đầu tư nhà nước khiến on-prem đáp ứng yêu cầu lưu trữ trong nước (điểm chung với đối thủ on-prem trong nước), không phải điểm trừ.
 
 ---
 

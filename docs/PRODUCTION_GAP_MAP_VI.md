@@ -21,19 +21,19 @@ Quy ước trạng thái trong bảng A:
 
 | Lệnh | Kết quả | Ngày |
 |---|---|---|
-| `git ls-files \| wc -l` | **1698** file | 2026-12-10 |
-| `find tests/e2e -name '*.mjs' \| wc -l` | **382** file | 2026-12-10 |
-| `ls backend/drizzle/*.sql \| wc -l` | **94** file SQL, **81** mục có rank trong `backend/src/db/migrate.js:orderedMigrationFiles` (mới nhất `9999cb_payments_idem_project_uq.sql`) | 2026-12-10 |
-| `node scripts/check-e2e-manifest.mjs` | `OK files=371 ci=14 release=65 all=362 acceptance=6 helpers=3 skip=0` (exit 0) | 2026-12-10 |
+| `git ls-files \| wc -l` | **1713** file | 2026-12-10 |
+| `find tests/e2e -name '*.mjs' \| wc -l` | **385** file | 2026-12-10 |
+| `ls backend/drizzle/*.sql \| wc -l` | **97** file SQL, **84** mục có rank trong `backend/src/db/migrate.js:orderedMigrationFiles` (mới nhất `9999ce_rfi_drawing_register.sql`, rank 84) | 2026-12-10 |
+| `node scripts/check-e2e-manifest.mjs` | `OK files=374 ci=14 release=65 all=365 acceptance=6 helpers=3 skip=0` (exit 0) | 2026-12-10 |
 | `node scripts/check-test-targets.mjs` | `SUMMARY files=520 violations=0` (exit 0) | 2026-12-10 |
 | `node scripts/check-api-contracts.mjs` | `OK total=215 dynamic=160 unparsed=0` (exit 0) | 2026-12-10 |
 | `node scripts/check-5xx-bodies.mjs` | `233` chỗ trả 5xx không nội suy `.message` (exit 0) | 2026-12-10 |
 | `node scripts/check-source-selection.mjs` | 0 `detected.*` ngoài allowlist, 0 tên bảng nguồn ngoài allowlist (exit 0) | 2026-12-10 |
 | 6 script i18n (`check-i18n`, `-module-scope`, `-hardcoded-labels`, `-i18n-keys`, `-i18n-shadow`) | parity VI/EN **3259/3259**, 0 chuỗi cứng trong JSX, **2145** khoá `t()` đủ hai ngữ (exit 0) | 2026-12-10 |
-| `node scripts/check-docs-status.mjs` | `PASS — 81 file đã quét` (exit 0) | 2026-12-10 |
+| `node scripts/check-docs-status.mjs` | `PASS — 87 file đã quét` (exit 0) | 2026-12-10 |
 | `node scripts/with-test-db.mjs --task T43 -- node tests/e2e/port-isolation.mjs` | **3/3 PASS** — hai `scratch()` song song nhận hai cổng khác nhau, `--http-port` ghim cứng vẫn fail ngay khi bận, cổng cấm 3000 vẫn bị từ chối | 2026-12-10 |
 | `node scripts/with-test-db.mjs --task T99 -- node scripts/run-all-e2e.mjs --group=everything` | **364 PASS · 0 FAIL · 0 BLOCKED · 4 bỏ qua/helper** — lần đầu bộ đầy đủ xanh trọn trên HEAD | 2026-12-10 |
-| `curl http://127.0.0.1:3000/api/ready` (server vận hành) | **HTTP 200**, `status: ok`, 94 migration đã áp — trước đó **503** `migration_pending` với 3 file mới (`9999bz`, `9999ca`, `9999cb`); backup `data/backups/pmo-pre-migrate-20261210-111325.dump` (sha256 `3831c397…92f59`) | 2026-12-10 |
+| `curl http://127.0.0.1:3000/api/ready` (server vận hành) | **200** — đã migrate 7 migration `9999cc`–`9999ci` ngày 2026-12-10 (backup `data/backups/pmo-pre-migrate-20261210-p0.dump`, sha256 `595059b8…93f593`), ledger **101** file. Số **200 / 94 migration** là của đợt 11:13 khi còn 94 file (backup `data/backups/pmo-pre-migrate-20261210-111325.dump`, sha256 `3831c397…92f59`) | 2026-12-10 |
 | `node scripts/check-dead-assets.mjs` | `OK files=1064 no consumers for frontend/src/index.css, frontend/src/App.css; documented components present` (exit 0) | 2026-12-07 |
 | `node scripts/list-unmatrixed-writes.mjs` | exit 0; nhiều route ghi có `matrix(router.use)` nhưng thiếu role từng route; `Can ra them (that su khong gate)` = **9** route, đều là login/refresh/SSO/stream ticket công khai | 2026-12-07 |
 | `stat -c '%a %n' deploy/single-machine/pmo.env` | `600`; `git check-ignore` xác nhận bị bỏ qua (`.gitignore:85`) | 2026-12-07 |
@@ -49,7 +49,8 @@ Quy ước trạng thái trong bảng A:
   đáng tin trong Playwright headless; đường an toàn (outbox + báo "chưa gửi") đã có bài kiểm.
 
 Ghi chú: mục "10 migration vận hành chưa áp dụng" trong các tài liệu readiness cũ đã lỗi thời —
-đo 2026-12-10 ledger **94** file, `/api/ready` **200**.
+đợt 11:13 đo ledger **94** file, `/api/ready` **200**; đợt 2026-12-10 migrate
+`9999cc`–`9999ci`, ledger **101** file, `/api/ready` **200**.
 
 ### 0.1 Đợt 2026-12-09 → 12-10 (bất biến theo miền, không patch call site)
 
@@ -71,7 +72,7 @@ Mỗi dòng là một điều kiện mà nếu sai thì production không chạy
 | # | Hạng mục | Nơi quyết định (file:dòng) | Trạng thái đo được | Cơ sở đo | Điều kiện đạt |
 |---|---|---|---|---|---|
 | 1 | **Boot + env guard** | `backend/src/index.js:10-12` (`dotenv`, `assertDeploymentConfig` khi production); `backend/src/lib/deployment-checks.js:1-4` (JWT ≥32, AI mock tắt, free-only, key AI hoặc `AI_MODEL_OFF=1`) | `CHƯA ĐO` | đọc mã | Server boot được với env production thật và không ném `Unsafe deployment configuration` |
-| 2 | **Migrate + ledger** | `backend/src/db/migrate.js:24-92`; ledger `schema_migrations` `:43-47`; checksum drift `:79-82`; thứ tự rank `orderedMigrationFiles`; `backend/src/db/init.js:14-23` | `PASS` (2026-12-10 08:29) | `node backend/src/db/init.js` với env `deploy/single-machine/pmo.env`: `Applied 9999bx, 9999by`, `already applied 89 (91 files)`; backup trước khi migrate `data/backups/pmo-pre-migrate-20261210-082812.dump` (21,9 MB, sha256 `7630970cb0a0227…`); `/api/ready` **200** sau `systemctl --user restart pmo-api` | `/api/ready` báo `pending: []`, `drift: []`; ledger có đủ 91 file hiện có (+2 bí danh lịch sử) |
+| 2 | **Migrate + ledger** | `backend/src/db/migrate.js:24-92`; ledger `schema_migrations` `:43-47`; checksum drift `:79-82`; thứ tự rank `orderedMigrationFiles`; `backend/src/db/init.js:14-23` | `PASS` (2026-12-10 08:29; migrate `9999cc`–`9999ci` cùng ngày) | `node backend/src/db/init.js` với env `deploy/single-machine/pmo.env`: đợt 08:29 `Applied 9999bx, 9999by`; đợt 2026-12-10 `7 applied, 94 already applied (101 files)`, backup `data/backups/pmo-pre-migrate-20261210-p0.dump` (sha256 `595059b8…93f593`); `/api/ready` **200** | `/api/ready` báo `pending: []`, `drift: []`; ledger đủ **101** file / rank 88 |
 | 3 | **Bootstrap tenant/admin/sequence/backup grant** | `backend/src/db/init.js:50-64` (GRANT cho `pmo_backup`), `:97-148` (một tenant + một admin, không dữ liệu mẫu), `:165-213` (sequence chỉ đẩy lên, tính cả mốc `audit_log`) | `PASS` (đọc mã) | code idempotent; `scripts/check-id-reuse.mjs` được `install.sh` gọi trước khi mở dịch vụ | Chạy `node backend/src/db/init.js` trên DB sạch ra tenant + admin; `check-id-reuse.mjs` không cảnh báo |
 | 4 | **`/api/health` (liveness)** | `backend/src/index.js:150-158` | `PASS` | cố ý không chạm DB; dùng để biết tiến trình sống | Không dùng để kết luận "sẵn sàng" |
 | 5 | **`/api/ready` (readiness)** | `backend/src/index.js:160-195`; `backend/src/db/migration-status.js:9-31` | `PASS` (2026-12-07 04:50) | `curl` → **HTTP 200**, body `{"status":"ok","db":{"ok":true,"latency_ms":6}}` | HTTP **200**, `status: ok`, `pending: []`, `drift: []` |
@@ -100,7 +101,7 @@ Thứ tự ưu tiên: **dữ liệu > bảo mật > vận hành > hiển thị**
 
 | Hạng | Chặn | Bằng chứng | Vì sao hạng này |
 |---|---|---|---|
-| 1 | ~~Mười migration vận hành chưa áp dụng ⇒ `/api/ready` 503~~ **ĐÃ ĐÓNG 2026-12-07 04:50** | `/api/ready` **200**; `init.js` applied 10/85; backup + restore drill PASS (`docs/PRODUCTION_READINESS_VI.md`) | Schema vận hành thiếu bảng/cột của submittals v2, thi công, mua hàng, QA, nhập liệu hiện trường, approval engine. Code mới chạy trên schema cũ = lỗi dữ liệu. Đây là chặn số một. |
+| 1 | ~~Mười migration vận hành chưa áp dụng ⇒ `/api/ready` 503~~ **ĐÃ ĐÓNG 2026-12-07 04:50** | `/api/ready` **200**; `init.js` applied 10/85 (2026-12-07, khi còn 85 file); backup + restore drill PASS (`docs/PRODUCTION_READINESS_VI.md`) | Schema vận hành thiếu bảng/cột của submittals v2, thi công, mua hàng, QA, nhập liệu hiện trường, approval engine. Code mới chạy trên schema cũ = lỗi dữ liệu. Đây là chặn số một. |
 | 2 | **Dữ liệu nạp vào bảng legacy không hiện ở màn v2** | `docs/BACKLOG_PRODUCT_VI.md:790-835`; `backend/src/services/ingest/shop_drawing.js:224`; `backend/src/services/ingest/project_level.js:93` | Dữ liệu không mất nhưng người dùng không thấy hồ sơ mình vừa nạp, và luồng duyệt v2 không chạm tới. Rủi ro dữ liệu/niềm tin cao hơn lỗi giao diện. |
 | 3 | **Chưa có TLS và secret nằm trong `pmo.env`** | `docs/PRODUCTION_READINESS_VI.md:83,103-104,236-249`; `backend/src/index.js:126-142`; `deploy/single-machine/pmo.env` (untracked, 600) | Token/session đi qua HTTP nếu mở ra ngoài mạng nội bộ; file env cục bộ không phải secret manager, không version/rotate. |
 | 4 | ~~Chưa diễn tập restore~~ **ĐÃ DIỄN TẬP 2026-12-07** (dump 21,6 MB → 94 bảng, 46.255 dòng, 0 lệch) | `docs/PRODUCTION_READINESS_VI.md` §"Đo lại sau khi migrate" | `pg_dump` thành công không chứng minh restore được. Backup không restore được là mất dữ liệu thật. |
@@ -239,7 +240,7 @@ Mỗi ưu tiên có **điều kiện nghiệm thu đo được**; không có m�
 |---|---|---|
 | 11 suite CI | `docs/PRODUCT_AUDIT_2026-12.md:46` | **14** suite (`package.json:20`, `scripts/run-ci-suites.mjs:7`) |
 | 212/213 endpoint | `docs/PRODUCT_AUDIT_2026-12.md:44`, `docs/PRODUCTION_GAP_MAP_VI.md` (bản 12-07) | **215** (`total=215 dynamic=160`) |
-| 316 file `.mjs` / 340 bài | `docs/PRODUCT_AUDIT_2026-12.md:45` | **360** file (`find tests/e2e -name '*.mjs' \| wc -l`) |
+| 316 file `.mjs` / 340 bài | `docs/PRODUCT_AUDIT_2026-12.md:45` | **385** file kể cả `support/` (`find tests/e2e -name '*.mjs' \| wc -l`, đo 2026-12-10) |
 | HEAD `abe6111` / `4bd05a7` | `docs/PRODUCTION_READINESS_VI.md:3`, `docs/ACCEPTANCE_STATUS_VI.md:7` | `7e367b1` (`git rev-parse --short HEAD`) |
 
 Đây là lệch theo thời điểm, không phải mâu thuẫn: mỗi tài liệu ghi số của lần đo nó.

@@ -111,7 +111,7 @@
 | Giá | Không công bố. [B] **50.000–150.000+ USD/năm** trước dịch vụ; triển khai **6–18 tháng, 100K–500K USD**. Có **on-premise** (cùng SaaS/private cloud) — hiếm trong nhóm này. |
 | Điểm mạnh | Một DB thật (không phải tích hợp), độ sâu job cost/WIP, chạy được on-prem, đã chứng minh ở quy mô lớn. |
 | Điểm yếu | Không có estimating/takeoff native [B]; UI nặng; triển khai là dự án chuyển đổi tổ chức; **không có owner-side** (không có funding/quyết toán chủ đầu tư). |
-| Đáng học | **"Một DB" là lập luận bán hàng mạnh**: mọi con số về cùng một nguồn. Chúng tôi có lợi thế tương tự (một Postgres, RLS) nhưng chưa nói thành lời. |
+| Đáng học | **"Một DB" là lập luận bán hàng mạnh**: mọi con số về cùng một nguồn. Chúng tôi cũng có một Postgres + RLS — hạ tầng ngang các đối thủ nội địa, không phải điểm khác biệt. |
 
 ### 3.7 Acumatica Construction Edition
 

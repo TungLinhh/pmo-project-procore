@@ -2,6 +2,14 @@
 
 Dành cho người muốn tự cài hệ thống và xem thử. Không cần biết lập trình.
 
+> **Lưu ý về văn bản pháp luật áp dụng.** Từ 01/7/2026 áp dụng Luật Xây dựng
+> 135/2025/QH15 và các nghị định mới: NĐ 206/2026 (chi phí), 207/2026 (chất
+> lượng), 210/2026 (hợp đồng), 217/2026 (quản lý dự án), thay thế NĐ 06/2021,
+> 37/2015 và các văn bản cũ tương ứng. Hợp đồng ký trước 01/7/2026 vẫn theo
+> chế độ cũ (hệ thống lưu `contracts.legal_regime`, từ migration `9999cc`).
+> Mẫu biểu đang chờ luật sư rà soát (quyết định D3=b) nên nghĩa vụ cụ thể cần
+> luật sư xác nhận — hướng dẫn này không phải tư vấn pháp lý.
+
 ---
 
 ## 1. Cần cài gì trước

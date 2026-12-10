@@ -16,7 +16,7 @@
 5. **Mô hình giá Oracle tạo ra ba cái bẫy hợp đồng mà on-prem của chúng ta tránh được**: (a) Aconex tính theo **Project Value Allowance** — dự án tăng giá trị (change order, variation) là **trigger true-up**; (b) **guest user bị tính là Hosted Named User**, tức mọi nhà thầu/tư vấn bên ngoài đều đội tiền; (c) chồng module — một người chạm P6 và Unifier là hai license ✅ [17]. Đây là lập luận bán hàng mạnh nhất của chúng ta, mạnh hơn mọi so sánh tính năng.
 6. **Cả hai đều không công bố giá thương mại đầy đủ.** Autodesk công bố giá seat Mỹ nhưng bundle/EBA thì "contact sales" ✅ [3]; Oracle **không có bảng giá công khai** cho Aconex/Unifier/P6 cloud/CIC — chỉ có tham chiếu public-sector (Aconex ~58 USD/hosted named user, Connected Cost ~350) do bên thứ ba đọc từ danh sách giá Mỹ 21/05/2026 🔴 [18][19].
 7. **Hai điểm yếu người dùng thật nói nhiều nhất**: Autodesk = giá leo thang + độ phức tạp setup + UX "vá từ nhiều thương vụ mua lại" + mobile kém 🟡 [20][21][22]; Oracle = chi phí, UI cũ, học dốc, hiệu năng lúc tải, và báo cáo workflow ít tuỳ biến 🟡 [23][24].
-8. **Hệ quả chiến lược**: đừng cố đánh Autodesk ở BIM/model; đánh ở **kiểm soát dự án theo hợp đồng** (EVM, baseline nhiều tầng, delay/TIA, transmittal, retention/bảo lãnh) và ở **chủ quyền dữ liệu + on-prem**. Autodesk tự nhận dữ liệu định danh và hub vẫn nằm ở Mỹ kể cả khi chọn region lưu trữ nội dung ✅ [25]; đó là lỗ hổng ta lấp được bằng RLS + một tenant trên hạ tầng của khách.
+8. **Hệ quả chiến lược**: đừng cố đánh Autodesk ở BIM/model; đánh ở **kiểm soát dự án theo hợp đồng** (EVM, baseline nhiều tầng, delay/TIA, transmittal, retention/bảo lãnh) và ở **chủ quyền dữ liệu + on-prem**. Autodesk tự nhận dữ liệu định danh và hub vẫn nằm ở Mỹ kể cả khi chọn region lưu trữ nội dung ✅ [25]; đó là lỗ hổng ta lấp được bằng RLS + một tenant trên hạ tầng của khách — so với Autodesk; không dùng làm khác biệt với đối thủ on-prem trong nước.
 
 ---
 
@@ -206,7 +206,7 @@ Bán theo **"Smart Construction Platform"**: một "Lobby" chung + Project Integ
 | CPM, calendar, constraint, resource levelling | Không có engine; chỉ import/theo dõi ✅ [37] | P6: chuẩn công nghiệp ✅ [49] | Có CPM + kịch bản what-if (nén lịch/trễ) | **Giữ & làm sâu**: so sánh được với P6 ở mức "đủ dùng cho PMO nội bộ" |
 | Baseline nhiều tầng | Không | Không giới hạn lưu, hiển thị 4, có type ✅ [49] | 1 baseline/không rõ | **LÀM P0**: baseline có *type* (hợp đồng, tái lập, what-if), chọn baseline cho EVM |
 | EVM (PV/EV/AC, CPI/SPI, EAC/ETC) | Không ✅ [6] | Đầy đủ, chọn technique theo WBS ✅ [49] | Chưa có (chỉ S-curve/health) | **LÀM P0** — đây là "hào" của on-prem: EVM cần dữ liệu chi phí thật, khách không muốn đưa lên cloud |
-| Delay analysis / TIA | Không | Phương pháp thủ công + CIC dự báo/DCMA ✅ [8] | Kịch bản trễ rời rạc | **LÀM P0/P1**: window analysis + as-planned vs as-built + xuất báo cáo tranh chấp có audit trail (lợi thế on-prem: hồ sơ tranh chấp không ra nước ngoài) |
+| Delay analysis / TIA | Không | Phương pháp thủ công + CIC dự báo/DCMA ✅ [8] | Kịch bản trễ rời rạc | **LÀM P0/P1**: window analysis + as-planned vs as-built + xuất báo cáo tranh chấp có audit trail (dữ liệu lưu tại hạ tầng khách — thuộc tính on-prem chung, CIC cũng có) |
 | DCMA 14-point / schedule quality | Không | Có trong CIC ✅ [8] | Chưa | **LÀM P1** (rẻ, thuần tính toán, tạo khác biệt ngay) |
 | What-if / capacity planning | Không | What-if project, reflection, waterline ✅ [49] | Có what-if nén lịch/trễ | LÀM thêm: capacity/waterline theo manpower plan |
 
@@ -240,7 +240,7 @@ Bán theo **"Smart Construction Platform"**: một "Lobby" chung + Project Integ
 | Analytics / dashboard | Insight Builder + Power BI template ✅ [6][42] | CIC Analytics + Insights ✅ [8] | Portfolio KPI, control center, S-curve, health index | Giữ; thêm "dashboard tự dựng" (P2) |
 | AI | Assistant + Context + agent theo workflow ✅ [5] | CIC ML dự báo trễ; Unifier AI invoice intake; Textura Assistant ✅ [8][67][68] | AI routing (chat) | **HỌC cách làm**: agent *có ngữ cảnh dữ liệu dự án* (document agent, submittal-vs-spec, invoice intake) — nhưng chạy bằng LLM nội bộ/được kiểm soát |
 | API / tích hợp | APS (Free/Flex/PayGo), Data Model API tính MB ✅ [36] | REST + Gateway + OIC ✅ [51] | Chưa có API công khai | **LÀM P2** (API + webhook, có rate limit & audit) |
-| On-prem | **Không** | Một phần (P6, Unifier) ✅ [11][13] | **Có, một tenant riêng** | **LỢI THẾ CHÍNH** — bán bằng chứng cứ, không bán khẩu hiệu |
+| On-prem | **Không** | Một phần (P6, Unifier) ✅ [11][13] | **Có, một tenant riêng** | **lợi thế so với Autodesk/Oracle trong bảng này; CIC/MekongSoft cũng on-prem (xem 03-pmis-midmarket.md)** — bán bằng chứng cứ, không bán khẩu hiệu |
 | Chủ quyền dữ liệu | Region nội dung, nhưng identity/hub ở Mỹ ✅ [25] | Region OCI; Aconex có FedRAMP/IL4 ✅ [16] | Dữ liệu ở hạ tầng khách | **LỢI THẾ** — đặc biệt hồ sơ tranh chấp, dữ liệu chi phí, dữ liệu cá nhân |
 | i18n | Đa ngôn ngữ UI; tài liệu chủ yếu EN | EN + một số (Textura có FR từ 5/2026) ✅ [9] | VI/EN + `th()` | Giữ; VI là lợi thế thực dụng |
 | Audit log | Có (SOC2 phủ) | Aconex audit bất biến, event log ✅ [59] | Có audit_log + txAudit | Giữ; bổ sung "immutable evidence" cho transmittal/mail |
@@ -265,7 +265,7 @@ Bán theo **"Smart Construction Platform"**: một "Lobby" chung + Project Integ
 4. **Retention/bảo lãnh**: giữ lại % theo hợp đồng, giải phóng theo mốc (nghiệm thu, hết bảo hành), sổ theo dõi bảo lãnh/thư tín dụng có ngày hết hạn + cảnh báo.
 
 **P1 — 3–9 tháng:**
-5. **Delay analysis / TIA**: nhập as-planned + as-built + updated, chạy window analysis, xuất báo cáo "sự kiện → ngày → hệ quả ngày" có audit trail; đây là chỗ on-prem thắng tuyệt đối vì hồ sơ tranh chấp.
+5. **Delay analysis / TIA**: nhập as-planned + as-built + updated, chạy window analysis, xuất báo cáo "sự kiện → ngày → hệ quả ngày" có audit trail; đây là chỗ dữ liệu tại chỗ có giá trị vì hồ sơ tranh chấp.
 6. **DCMA 14-point + schedule quality score** (thuần tính toán, dùng lại được cho mọi dự án; CIC bán đúng thứ này ✅ [8]).
 7. **Change order có schedule impact + revised completion date + version** (học field set của Unifier ✅ [58]); nối change order ↔ tiến độ ↔ thanh toán.
 8. **SOV + payment application theo kỳ** gắn CBS, có "previous applications" và "materials billed".
@@ -285,13 +285,13 @@ Bán theo **"Smart Construction Platform"**: một "Lobby" chung + Project Integ
 - **Lien waiver kiểu Mỹ**: thể chế không tồn tại ở VN.
 - **Bán "neutral CDE" đa tổ chức**: Aconex thắng nhờ tính trung lập giữa các bên; ta bán cho *một chủ đầu tư/PMO*, nên tính năng "register riêng từng tổ chức" là thừa — chỉ cần phân quyền theo tổ chức trong một tenant.
 
-### 5.3 Nơi nền tảng on-prem có thể thắng (dùng làm thông điệp bán hàng)
+### 5.3 Nơi nền tảng on-prem so với vendor cloud quốc tế có thể thắng
 
 | Vũ khí | Vì sao đối thủ không theo được |
 |---|---|
 | **EVM + dữ liệu chi phí thật** | Autodesk không có EVM; Oracle có nhưng phải lên cloud. EVM đòi chi phí, lương, thầu phụ — dữ liệu doanh nghiệp không đưa ra ngoài |
 | **Delay analysis / TIA** | Hồ sơ tranh chấp thường bị cấm lưu ngoài lãnh thổ/ngoài hệ thống của chủ đầu tư; Autodesk không có công cụ, Oracle Aconex buộc phải cloud |
-| **Transmittal + correspondence như bằng chứng** | Aconex làm tốt nhưng **chỉ cloud**; bản on-prem đầu tiên làm được điều này là lợi thế rõ ràng (đặc biệt dự án có tranh chấp, dự án nhà nước) |
+| **Transmittal + correspondence như bằng chứng** | Aconex làm tốt nhưng **chỉ cloud**; lưu transmittal tại chỗ là thuộc tính dữ liệu, đối thủ VN on-prem cũng làm được (đặc biệt dự án có tranh chấp, dự án nhà nước) |
 | **Retention/bảo lãnh + hold khi thiếu chứng từ** | Textura làm, nhưng là SaaS Mỹ + lien waiver; mô hình bảo lãnh VN không có sản phẩm nào phục vụ |
 | **ERP nội địa** | Autodesk bán qua Agave/GCPay (hệ sinh thái Mỹ); Oracle qua Fusion/OIC. Không ai map MISA/Fast/Bravo |
 | **Không true-up, không guest-seat** | Aconex tính guest là named user và tăng Project Value là tăng tiền ✅ [18]; ta bán một tenant, không đếm lại |
