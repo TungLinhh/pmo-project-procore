@@ -4,6 +4,13 @@ import { psqlQuery, apiBase } from '../tools/env.mjs';
 
 const BASE = apiBase();
 const log = [];
+// Cột `date` đi qua JSON thành instant (nửa đêm giờ server). Cắt 10 ký tự của
+// chuỗi ISO chỉ đúng khi tiến trình ở UTC; đọc theo múi giờ nghiệp vụ mới đúng
+// ngày ở mọi TZ.
+const businessDay = (value) => {
+  if (value == null || value === '') return '';
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
+};
 function pass(n, d) { log.push({ n, ok: true, d }); console.log(`  ✅ ${n}: ${d}`); }
 function fail(n, d) { log.push({ n, ok: false, d }); console.log(`  ❌ ${n}: ${d}`); }
 
@@ -125,14 +132,14 @@ if (c4.data?.contract_no === contractNo) pass('Payment stores the real contract_
 else fail('Payment stores the real contract_no', `got=${c4.data?.contract_no} expected=${contractNo}`);
 if (Number(c4.data?.vat_amount) === 50000) pass('Payment carries the invoice VAT basis', `vat=${c4.data?.vat_amount}`);
 else fail('Payment carries the invoice VAT basis', `vat=${c4.data?.vat_amount}`);
-if (String(c4.data?.due_date || '').slice(0, 10) === '2026-10-01') pass('Payment stores due_date (S-curve planned event)', `${c4.data?.due_date}`);
+if (businessDay(c4.data?.due_date) === '2026-10-01') pass('Payment stores due_date (S-curve planned event)', `${c4.data?.due_date}`);
 else fail('Payment stores due_date (S-curve planned event)', `due=${c4.data?.due_date}`);
 
 // Verify pr status = PAID
 const c4v = await api(T, `/api/payment-requests/${prId}`);
 if (c4v.data?.status === 'PAID') pass('Verify pr.status=PAID', `OK`);
 else fail('Verify pr.status=PAID', `actual=${c4v.data?.status}`);
-if (String(c4v.data?.retention_due_date || '').slice(0, 10) === '2026-10-15') pass('Retention due date survives payment', c4v.data?.retention_due_date);
+if (businessDay(c4v.data?.retention_due_date) === '2026-10-15') pass('Retention due date survives payment', c4v.data?.retention_due_date);
 else fail('Retention due date survives payment', `actual=${c4v.data?.retention_due_date}`);
 const release = await api(T, `/api/payment-requests/${prId}/retention/release`, { method: 'POST', body: JSON.stringify({ released_amount: 50000 }) });
 if (release.status === 200 && release.data?.retention_status === 'RELEASED') pass('Retention released', `amount=${release.data?.retention_released_amount}`);

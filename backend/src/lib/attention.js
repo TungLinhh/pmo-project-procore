@@ -7,7 +7,7 @@
 // legacy). Nhờ vậy `attention.schedule` và `health.overdue_items` đếm cùng một
 // tập dòng, không màn nào tự chọn bảng.
 import { getDb } from '../db/index.js';
-import { dateOnly } from './dates.js';
+import { dateOnly, BUSINESS_TODAY_SQL } from './dates.js';
 import { classifySubmittal, readProgressActivities, readProcurementLines, readShopSubmittals } from './source-of-truth.js';
 
 const rank = (daysLate, highAfter, mediumAfter = 3) =>
@@ -63,7 +63,7 @@ export async function collectAttention(projectId, itemLimit = 5, paging = null) 
          FROM payment_requests pr
          JOIN invoices i ON i.id = pr.invoice_id
          JOIN contracts c ON c.id = i.contract_id
-        WHERE c.project_id = ? AND pr.due_date < CURRENT_DATE AND pr.status <> 'PAID'
+        WHERE c.project_id = ? AND pr.due_date < ${BUSINESS_TODAY_SQL} AND pr.status <> 'PAID'
         ORDER BY pr.due_date, pr.id`
     ).allAsync(pid),
   ]);

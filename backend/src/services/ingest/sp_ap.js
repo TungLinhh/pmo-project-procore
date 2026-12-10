@@ -8,6 +8,7 @@
 import { getDb } from '../../db/index.js';
 import { recordFailure } from './failures.js';
 import { readSheet, readWorkbook, toText, toFloat, toDate } from '../../lib/excel.js';
+import { dateOnlyToInstant, BUSINESS_TODAY_SQL } from '../../lib/dates.js';
 import { norm } from '../../lib/classify.js';
 import { locateMaterialHeader } from './material_supply.js';
 
@@ -196,7 +197,7 @@ export async function commit(parsed, projectId, zoneCode) {
             if (!existing) {
               await db.prepare(
                 `INSERT INTO payments (project_id, payment_request_id, contract_no, invoice_no, amount, paid_amount, due_date, paid_at, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PAID', 'imported: supplier-AP')`
-              ).runAsync(projectId, pr.id, contractNo, invoiceNo, requestAmount, requestAmount, b.payment.due_date || null, b.payment.paid_date);
+              ).runAsync(projectId, pr.id, contractNo, invoiceNo, requestAmount, requestAmount, b.payment.due_date || null, dateOnlyToInstant(b.payment.paid_date));
             }
             // PENDING -> PAID bỏ qua `checkTransition` và chốt "PR phải APPROVED mới
             // chi được" của route, nên dòng PAID không có dấu vết duyệt. Ghi lại
@@ -212,7 +213,7 @@ export async function commit(parsed, projectId, zoneCode) {
               `UPDATE payment_requests
                   SET status = 'PAID',
                       approved_by = COALESCE(approved_by, ?),
-                      approved_date = COALESCE(approved_date, CURRENT_DATE)
+                      approved_date = COALESCE(approved_date, ${BUSINESS_TODAY_SQL})
                 WHERE id = ? AND status IN ('PENDING', 'APPROVED')`
             ).runAsync(approvedBy?.id ?? null, pr.id);
             // `runAsync()` trả `{ lastInsertRowid, changes }` — **không** có `rowCount`

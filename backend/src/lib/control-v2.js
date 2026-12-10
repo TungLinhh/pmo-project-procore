@@ -16,6 +16,7 @@
 
 import { getDb } from '../db/index.js';
 import { computeProgress } from './progress.js';
+import { BUSINESS_TODAY_SQL } from './dates.js';
 import {
   classifySubmittal, resolveSources, sourceDetail, aliasLabel,
   readShopSubmittals, readMaterialSubmittals, readProcurementLines, readProgressActivities,
@@ -74,7 +75,7 @@ export async function collectV2Metrics(projectId, db = getDb()) {
     one(db,
       `SELECT COUNT(*)::int AS all_count,
               COUNT(*) FILTER (WHERE status IN ('OPEN','ACTION','VERIFY'))::int AS open_count,
-              COUNT(*) FILTER (WHERE status IN ('OPEN','ACTION','VERIFY') AND due_date IS NOT NULL AND due_date < CURRENT_DATE)::int AS overdue,
+              COUNT(*) FILTER (WHERE status IN ('OPEN','ACTION','VERIFY') AND due_date IS NOT NULL AND due_date < ${BUSINESS_TODAY_SQL})::int AS overdue,
               COUNT(*) FILTER (WHERE status IN ('OPEN','ACTION','VERIFY') AND NOT EXISTS (
                 SELECT 1 FROM ncr_actions a WHERE a.ncr_id = ncrs.id
               ))::int AS no_action

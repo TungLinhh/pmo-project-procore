@@ -76,11 +76,11 @@ if (!failures) {
   ok(canaryDescribe.includes(latestMigration),
     `ADOPTION_CANARY trỏ migration mới nhất (describe="${canaryDescribe}", latest=${latestMigration})`);
 
-  // 5b. Tái hiện "DB cũ hơn danh sách file" đúng ca thật: DB đã chạy tới 9999bw
-  // nhưng chưa có 9999bx ⇒ index còn predicate cũ `status <> 'CLOSED'`.
-  // (Drop hẳn index cũng làm canary mất, nhưng đó là schema hỏng, không phải
-  // schema cũ; giữ predicate cũ sát thực tế hơn.)
-  psqlDb(DBNAME, "DROP INDEX IF EXISTS daily_reports_project_date_uq; CREATE UNIQUE INDEX daily_reports_project_date_uq ON daily_reports (project_id, report_date) WHERE status <> 'CLOSED';");
+  // 5b. Tái hiện "DB cũ hơn danh sách file" đúng ca thật: DB đã chạy tới 9999bx
+  // nhưng chưa có 9999by ⇒ payments.paid_at vẫn là timestamp không múi giờ.
+  // (Đổi ngược đúng kiểu cột của migration cuối; schema hỏng hẳn thì không phải
+  // ca này.)
+  psqlDb(DBNAME, "ALTER TABLE payments ALTER COLUMN paid_at TYPE timestamp USING paid_at AT TIME ZONE 'UTC';");
   psqlDb(DBNAME, 'DELETE FROM schema_migrations;');
   let refused = '';
   try { runInit(); } catch (e) { refused = `${e.stdout || ''}${e.stderr || ''}`; }

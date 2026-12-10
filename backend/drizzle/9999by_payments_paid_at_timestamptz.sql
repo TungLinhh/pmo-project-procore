@@ -1,0 +1,12 @@
+-- payments.paid_at was TIMESTAMP WITHOUT TIME ZONE: the app writes an ISO
+-- instant (UTC wall clock) but the column kept no offset, so the same value
+-- read back as `paid_at::date` (SQL, session time zone) and as local date
+-- components (JS) told different stories about the business day. A payment at
+-- 00:30 Asia/Ho_Chi_Minh on 01/03 is 2026-02-28T17:30Z: the instant is unique,
+-- the calendar day depends on the reader's zone.
+--
+-- Existing values were written as UTC wall clock: routes/payment.js stores
+-- Date.toISOString(), ingest parses date-only strings in the server session
+-- (UTC). So interpret them as UTC exactly once, then the column is a real
+-- instant.
+ALTER TABLE payments ALTER COLUMN paid_at TYPE timestamptz USING paid_at AT TIME ZONE 'UTC';

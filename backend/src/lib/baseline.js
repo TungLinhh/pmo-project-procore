@@ -1,6 +1,6 @@
 import { archiveBaseline,immutableBaselineItems } from './baseline-history.js';
 import { createHash } from 'node:crypto';
-import { localDateStr } from './dates.js';
+import { localDateStr, BUSINESS_TODAY_SQL } from './dates.js';
 
 const dateValue = (value) => {
   if (value == null) return null;
@@ -111,7 +111,7 @@ export async function createBaselineVersion(client, {
   const baselineResult = await client.query(
     `INSERT INTO schedule_baselines
        (project_id, version, effective_date, notes, created_by, is_current, applied_at, content_hash, source_scenario_id)
-     VALUES ($1, $2, COALESCE($3::date, CURRENT_DATE), $4, $5, true, now(), $6, $7)
+     VALUES ($1, $2, COALESCE($3::date, ${BUSINESS_TODAY_SQL}), $4, $5, true, now(), $6, $7)
      RETURNING *`,
     [projectId, version, effectiveDate, notes, userId, fingerprint, sourceScenarioId],
   );

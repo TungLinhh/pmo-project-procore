@@ -5,19 +5,19 @@
 // simulate-free: pure bucketing + collector, unit-testable qua e2e.
 import { getDb } from '../db/index.js';
 import { collectV2Metrics } from './control-v2.js';
-import { addDaysStr } from './dates.js';
+import { addDaysStr, dateOnly } from './dates.js';
 import {
   aliasLabel, sourceDetail,
   readProcurementCurve, readProgressCurve, readShopSubmittals,
 } from './source-of-truth.js';
 
 const DAY = 86400000;
+// `dateOnly` đọc Date theo thành phần LOCAL (ngày nghiệp vụ), chuỗi date-only
+// giữ nguyên 10 ký tự. Không tự viết lại phép đọc này ở đây; chỉ chặn giá trị
+// không phải ngày.
 const norm = (v) => {
-  if (v == null || v === '') return null;
-  const s = v instanceof Date
-    ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`
-    : String(v).slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+  const day = dateOnly(v);
+  return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
 };
 const toMs = (s) => new Date(s + 'T00:00:00Z').getTime();
 

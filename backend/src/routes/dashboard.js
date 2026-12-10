@@ -7,6 +7,7 @@ import { getDb } from '../db/index.js';
 import { requireFeature, requireAnyFeature } from '../lib/entitlements.js';
 import { checkProjectAccess } from '../lib/project-access.js';
 import { getProjectHealth } from '../lib/health.js';
+import { BUSINESS_TODAY_SQL } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -54,7 +55,7 @@ router.get('/', async (req, res) => {
     db.prepare(`SELECT COUNT(*) as c FROM material_requests WHERE ${scope} AND status NOT IN ('CLOSED', 'CANCELLED')`).getAsync(ids),
     db.prepare(`SELECT COUNT(*) as c FROM submittals WHERE ${scope} AND status IN ('SUBMITTED', 'REVIEWING') AND submitted_at < now() - interval '14 days'`).getAsync(ids),
     db.prepare(`SELECT COUNT(*) as c FROM submittals WHERE ${scope} AND type = 'SHOP_DRAWING' AND status IN ('DRAFT', 'SUBMITTED', 'REVIEWING')`).getAsync(ids),
-    db.prepare(`SELECT COALESCE(SUM(dm.headcount), 0) as c FROM daily_manpower dm JOIN daily_reports dr ON dr.id = dm.daily_report_id WHERE dr.project_id = ANY($1) AND dr.report_date = CURRENT_DATE AND dr.status IS DISTINCT FROM 'CLOSED'`).getAsync(ids),
+    db.prepare(`SELECT COALESCE(SUM(dm.headcount), 0) as c FROM daily_manpower dm JOIN daily_reports dr ON dr.id = dm.daily_report_id WHERE dr.project_id = ANY($1) AND dr.report_date = ${BUSINESS_TODAY_SQL} AND dr.status IS DISTINCT FROM 'CLOSED'`).getAsync(ids),
     db.prepare(`SELECT COUNT(*) as c FROM issues WHERE ${scope} AND status NOT IN ('CLOSED', 'RESOLVED')`).getAsync(ids),
     db.prepare(`SELECT COUNT(*) as c FROM issues WHERE ${scope} AND severity = 'HIGH' AND status NOT IN ('CLOSED', 'RESOLVED')`).getAsync(ids),
     Promise.all(visible.map((project) => getProjectHealth(req.user.tenant_id, project.id))),
@@ -138,7 +139,7 @@ router.get('/portfolio-kpi', requireAnyFeature('portfolio-read', 'portfolio'), a
     ids.length ? db.prepare(
       `SELECT dr.project_id AS project_id, COALESCE(SUM(dm.headcount), 0) AS c
        FROM daily_manpower dm JOIN daily_reports dr ON dr.id = dm.daily_report_id
-       WHERE dr.project_id = ANY($1) AND dr.report_date = CURRENT_DATE AND dr.status IS DISTINCT FROM 'CLOSED' GROUP BY dr.project_id`
+       WHERE dr.project_id = ANY($1) AND dr.report_date = ${BUSINESS_TODAY_SQL} AND dr.status IS DISTINCT FROM 'CLOSED' GROUP BY dr.project_id`
     ).allAsync(ids) : [],
     ids.length ? db.prepare(
       `SELECT project_id,

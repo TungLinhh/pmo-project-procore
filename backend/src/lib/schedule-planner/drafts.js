@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {getPool} from '../../db/index.js';
+import {BUSINESS_TODAY_SQL} from '../dates.js';
 import {proposalFingerprint} from '../schedule-proposal.js';
 import {createBaselineVersion,lockProject} from '../baseline.js';
 import {readPlannerSnapshot} from './source.js';
@@ -71,8 +72,8 @@ export async function decideDraft(client,{id,projectId,tenantId,userId,reason,ap
   await client.query('UPDATE projects SET end_date=$1 WHERE id=$2 AND tenant_id=$3',[plan.project_finish_date||plan.after.finish_date,projectId,tenantId]);
   for(const d of plan.department_deadline_shifts.rows)await client.query(`INSERT INTO planner_department_deadlines(tenant_id,project_id,department_id,deadline,draft_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(project_id,department_id) DO UPDATE SET deadline=EXCLUDED.deadline,draft_id=EXCLUDED.draft_id`,[tenantId,projectId,d.department_id,d.after_deadline,id]);
   for(const k of draft.result.kpi_targets.filter(k=>k.status==='AVAILABLE')){
-   await client.query('UPDATE kpi_targets SET effective_to=CURRENT_DATE WHERE id=$1',[k.id]);
-   await client.query(`INSERT INTO kpi_targets(project_id,kpi_code,name_vi,target_value,actual_value,unit,period_start,period_end,version,effective_from,approved_by,approved_at,period_lock,notes) SELECT project_id,kpi_code,name_vi,target_value,actual_value,unit,period_start+$2::integer,period_end+$2::integer,version+1,CURRENT_DATE,$3,now(),period_lock,notes FROM kpi_targets WHERE id=$1`,[k.id,k.shift_calendar_days,userId]);
+   await client.query(`UPDATE kpi_targets SET effective_to=${BUSINESS_TODAY_SQL} WHERE id=$1`,[k.id]);
+   await client.query(`INSERT INTO kpi_targets(project_id,kpi_code,name_vi,target_value,actual_value,unit,period_start,period_end,version,effective_from,approved_by,approved_at,period_lock,notes) SELECT project_id,kpi_code,name_vi,target_value,actual_value,unit,period_start+$2::integer,period_end+$2::integer,version+1,${BUSINESS_TODAY_SQL},$3,now(),period_lock,notes FROM kpi_targets WHERE id=$1`,[k.id,k.shift_calendar_days,userId]);
   }
   if(draft.request.resume_suspension_id)await client.query("UPDATE project_suspensions SET status='RELEASED',released_at=now() WHERE id=$1",[draft.request.resume_suspension_id]);
   baseline=(await createBaselineVersion(client,{projectId,userId,notes:`Planner draft ${id}`})).baseline.id;

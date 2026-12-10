@@ -1,4 +1,5 @@
 import { classifyShopDrawing } from '../shop-presentation.js';
+import { businessToday } from '../dates.js';
 import {pillarReadiness} from './pillar-readiness.js';
 import { scheduleCompletion, normalizeProgress, toProgressPct } from '../progress-presentation.js';
 import { computeCpm } from '../cpm.js';
@@ -12,7 +13,7 @@ import { reconciliationReport } from '../manpower-units.js';
 /** @typedef {MetricEvidence & ({status:'available',value:number|number[]}|{status:'unavailable',value:null,unavailable_reason:string})} Metric */
 export const FORMULA_VERSION = 'pmo.metrics.v1';
 export const PILLARS = ['construction','shop_drawings','materials','payments'];
-export const businessDate = (value=new Date()) => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
+export const businessDate = (value=new Date()) => businessToday(new Date(value));
 export const dateText = value => value instanceof Date
   ? `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}` : value == null ? null : String(value).slice(0,10);
 const sum = (rows,fn) => rows.reduce((n,r)=>n+fn(r),0);

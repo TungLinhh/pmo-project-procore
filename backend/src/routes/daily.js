@@ -657,6 +657,13 @@ async function transitionDailyReport(req, res, kind) {
           [id, req.user.id],
         );
       } else if (to === 'APPROVED') {
+        // Khoá các dòng khối lượng TRƯỚC khi kiểm trạng thái: một request từ
+        // chối entry chạy song song có thể đổi SUBMITTED → REJECTED sau lần đọc
+        // đầu. Không khoá thì báo cáo thành APPROVED trong khi dòng đã REJECTED
+        // (UPDATE bên dưới chỉ khớp status = 'SUBMITTED' nên bỏ qua nó).
+        await client.query(
+          `SELECT id FROM progress_entries WHERE id IN (${linked}) ORDER BY id FOR UPDATE`, [id],
+        );
         // Dòng không có progress entry là dòng thông tin (nhập Excel) nên không
         // có khối lượng để duyệt. VERIFIED/VOIDED là trạng thái cuối: đã duyệt
         // xong hoặc đã huỷ, không còn gì để duyệt lại. Trước đây chỉ chấp nhận

@@ -16,6 +16,7 @@
 // Hàm chỉ đọc. Mọi truy vấn khoá `tenant_id` + `project_id`; RLS là lớp hai.
 
 import { getDb } from '../db/index.js';
+import { BUSINESS_TODAY_SQL } from './dates.js';
 
 const DAY = 86400000;
 
@@ -139,7 +140,7 @@ const definitions = [
                WHERE po.tenant_id = ? AND po.project_id = ?
                  AND po.status IN ('ISSUED', 'PARTIALLY_RECEIVED')
                  AND po.expected_date IS NOT NULL
-                 AND po.expected_date < CURRENT_DATE
+                 AND po.expected_date < ${BUSINESS_TODAY_SQL}
                GROUP BY po.id, po.code, po.expected_date, pol.id, pol.qty
             ), late AS (
               SELECT id, code, expected_date, count(*)::int AS late_lines
@@ -166,7 +167,7 @@ const definitions = [
              WHERE n.tenant_id = ? AND n.project_id = ?
                AND n.status IN ('OPEN', 'ACTION', 'VERIFY')
                AND n.due_date IS NOT NULL
-               AND n.due_date < CURRENT_DATE
+               AND n.due_date < ${BUSINESS_TODAY_SQL}
              ORDER BY n.due_date, n.id`,
     params: (tenantId, pid) => [tenantId, pid],
   },

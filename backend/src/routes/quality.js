@@ -19,7 +19,7 @@ import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
-import { parseDateOnly } from '../lib/dates.js';
+import { parseDateOnly, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval, clientQ, dbQ,
 } from '../lib/approvals.js';
@@ -195,13 +195,23 @@ async function transitionRecord(req, res, { table, resource, label, row, to, roo
         level: instance.current_level, decision: 'APPROVED', userId: req.user.id, user: req.user,
       });
       if (decision.status !== 'APPROVED') {
+        // Nhiều cấp: bản ghi CHƯA đóng, nhưng root_cause người duyệt vừa nhập
+        // phải được giữ cho cấp sau. Trước đây giá trị này chỉ nằm trong biến
+        // của request nên cấp cuối đòi nhập lại (hoặc tệ hơn: dùng giá trị cũ).
+        if (rootCause != null) {
+          await client.query(
+            `UPDATE ${table} SET root_cause = $1 WHERE id = $2 AND tenant_id = $3`,
+            [text(rootCause), current.id, req.user.tenant_id],
+          );
+        }
         const approval = await approvalSummary(q, req.user.tenant_id, instance.resource_type, current.id);
         return {
-          value: { __approval_pending: true, row: { ...current, approval } },
+          value: { __approval_pending: true, row: { ...current, root_cause: rootCause == null ? current.root_cause : text(rootCause), approval } },
           before: { status: row.status },
           after: {
             status: current.status, approval_status: decision.instance.status,
             approved_level: Number(decision.instance.current_level) - 1,
+            ...(rootCause == null ? {} : { root_cause: text(rootCause) }),
           },
         };
       }
@@ -252,7 +262,7 @@ projectQualityRouter.get('/summary', async (req, res) => {
         .allAsync(tenantId, project.id),
       db.prepare(
         `SELECT count(*)::int AS n FROM ncrs
-          WHERE tenant_id = ? AND project_id = ? AND due_date < CURRENT_DATE
+          WHERE tenant_id = ? AND project_id = ? AND due_date < ${BUSINESS_TODAY_SQL}
             AND status NOT IN ('CLOSED','VOID')`,
       ).getAsync(tenantId, project.id),
       db.prepare(
@@ -423,10 +433,25 @@ projectQualityRouter.post('/ncrs', async (req, res) => {
       after: { code, title_vi: title, severity, status: 'OPEN' },
       note: `NCR ${code}: ${title.slice(0, 80)}`,
     }, async (client) => {
+      // Một nghiệm thu chỉ có một NCR còn sống (index một phần 9999bs). Kiểm
+      // trước để trả lỗi nói đúng lý do; index vẫn là lưới cuối cho đua.
+      if (inspection) {
+        const existing = (await client.query(
+          `SELECT id, code FROM ncrs
+            WHERE inspection_id = $1 AND status <> 'VOID' ORDER BY id LIMIT 1 FOR UPDATE`,
+          [inspection.id],
+        )).rows[0];
+        if (existing) {
+          throw Object.assign(
+            new Error(`Nghiệm thu đã có NCR còn sống: ${existing.code}`),
+            { status: 409, code: 'NCR_EXISTS_FOR_INSPECTION' },
+          );
+        }
+      }
       const r = await client.query(
         `INSERT INTO ncrs (tenant_id, project_id, zone_id, inspection_id, code, title_vi, description,
                            severity, raised_on, due_date, owner_id, raised_by, created_by, root_cause)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9, CURRENT_DATE),$10,$11,$12,$13,$14) RETURNING *`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9, ${BUSINESS_TODAY_SQL}),$10,$11,$12,$13,$14) RETURNING *`,
         [req.user.tenant_id, project.id, zoneId, inspection?.id || null, code, text(title),
           text(b.description), severity, b.raised_on || null, b.due_date || null,
           b.owner_id ? Number(b.owner_id) : null, req.user.id, req.user.id,
@@ -436,7 +461,17 @@ projectQualityRouter.post('/ncrs', async (req, res) => {
     });
     res.status(201).json(await ncrDetail(row.id, req.user.tenant_id));
   } catch (e) {
-    if (String(e.code) === '23505') return res.status(409).json({ error: 'Mã NCR đã tồn tại trong dự án', code: 'DUPLICATE_CODE' });
+    if (String(e.code) === '23505') {
+      // Cùng mã 23505 nhưng hai lý do khác nhau: nói sai lý do làm người dùng
+      // đi sửa mã NCR trong khi vấn đề là nghiệm thu đã có NCR.
+      if (String(e.constraint || '').includes('inspection')) {
+        return res.status(409).json({
+          error: `Nghiệm thu #${req.body?.inspection_id} đã có NCR còn sống`,
+          code: 'NCR_EXISTS_FOR_INSPECTION',
+        });
+      }
+      return res.status(409).json({ error: 'Mã NCR đã tồn tại trong dự án', code: 'DUPLICATE_CODE' });
+    }
     res.status(e.status || 500).json(errorBody(e));
   }
 });

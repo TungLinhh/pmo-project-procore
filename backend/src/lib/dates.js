@@ -14,6 +14,25 @@
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
+// Múi giờ nghiệp vụ của sản phẩm. Ngày nghiệp vụ là ngày lịch ở đây, KHÔNG phải
+// ngày của máy chủ (Postgres thường chạy UTC) và cũng không phải ngày theo TZ
+// của tiến trình Node (có thể là UTC khi deploy).
+export const BUSINESS_TIMEZONE = 'Asia/Ho_Chi_Minh';
+
+// "Hôm nay" của nghiệp vụ, bất biến với TZ của tiến trình.
+export function businessToday(value = new Date()) {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: BUSINESS_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(d);
+}
+
+// Cùng ngày đó viết bằng SQL, bất biến với timezone của session Postgres:
+// CURRENT_DATE đọc theo TZ session nên trên máy chủ UTC nó là "hôm qua" lúc
+// 00:00–07:00 giờ VN. Dùng cho mọi truy vấn nghiệp vụ so với "hôm nay".
+export const BUSINESS_TODAY_SQL = `timezone('${BUSINESS_TIMEZONE}', now())::date`;
+
 // A calendar day is valid only if Date.UTC round-trips it: 2026-02-30 would
 // silently become 2026-03-02 otherwise, and the row would be counted `ok`.
 function validYmd(y, mo, d) {
@@ -37,6 +56,13 @@ export function dateOnly(value) {
   if (value == null || value === '') return null;
   if (value instanceof Date) return localDateStr(value);
   return String(value).slice(0, 10);
+}
+
+// Ghi một ngày nghiệp vụ (date-only) vào cột timestamptz: chọn 00:00 UTC để cả
+// múi giờ VN (+07) lẫn UTC đều đọc ra đúng ngày đó.
+export function dateOnlyToInstant(value) {
+  const day = dateOnly(value);
+  return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day}T00:00:00.000Z` : null;
 }
 
 // Strict YYYY-MM-DD parser. Returns { y, mo, d } only for a real calendar day,

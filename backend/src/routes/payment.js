@@ -15,7 +15,8 @@ import { checkTransition, checkLifecycle } from '../lib/transitions.js';
 import { requireFeature } from '../lib/entitlements.js';
 import { errorBody } from '../lib/error-body.js';
 import { intParam } from '../lib/params.js';
-import { dateOnly } from '../lib/dates.js';
+import { dateOnly, BUSINESS_TODAY_SQL } from '../lib/dates.js';
+import { toMicros, fromMicros } from '../lib/num.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -287,7 +288,7 @@ router.get('/projects/:id/payment-requests/summary', async (req, res) => {
     };
     const overdueStatuses = status && !['PENDING', 'SUBMITTED', 'APPROVED'].includes(status) ? [] : null;
     const overdueWhere = overdueStatuses === null
-      ? [...where, "pr.status IN ('PENDING','SUBMITTED','APPROVED')", 'pr.due_date IS NOT NULL', 'pr.due_date < CURRENT_DATE']
+      ? [...where, "pr.status IN ('PENDING','SUBMITTED','APPROVED')", 'pr.due_date IS NOT NULL', `pr.due_date < ${BUSINESS_TODAY_SQL}`]
       : [...where, 'FALSE'];
     const overdue = await db.prepare(
       `SELECT count(*)::int AS count,
@@ -480,7 +481,7 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
   }
   const vatPaid = Number(vat_paid || 0);
   const requestAmount = Number(pr.amount || 0);
-  if (!Number.isFinite(paidAmount) || paidAmount <= 0 || paidAmount > requestAmount) {
+  if (!Number.isFinite(paidAmount) || paidAmount <= 0 || toMicros(paidAmount) > toMicros(requestAmount)) {
     return res.status(400).json({ error: `paid_amount must be in (0, ${requestAmount}]` });
   }
   if (Math.abs(paidAmount - requestAmount) > 0.005) {
@@ -489,10 +490,10 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
     });
   }
   const declaredRetention = Number(pr.retention_amount || 0);
-  if (!Number.isFinite(retentionHeld) || retentionHeld < 0 || retentionHeld > declaredRetention) {
+  if (!Number.isFinite(retentionHeld) || toMicros(retentionHeld) < 0 || toMicros(retentionHeld) > toMicros(declaredRetention)) {
     return res.status(400).json({ error: 'retention_held must be within the request retention amount' });
   }
-  if (declaredRetention > 0 && retentionHeld !== declaredRetention) {
+  if (toMicros(declaredRetention) > 0 && toMicros(retentionHeld) !== toMicros(declaredRetention)) {
     return res.status(400).json({ error: 'retention_held must equal the request retention amount' });
   }
   if (!Number.isFinite(vatPaid) || vatPaid < 0) return res.status(400).json({ error: 'vat_paid must be >= 0' });
@@ -579,7 +580,7 @@ router.post('/payment-requests/:id/retention/release', requireRole('admin', 'acc
       action: 'RELEASE_RETENTION', resourceType: 'payment_request', resourceId: Number(before.id),
       context: { retention_amount: amount },
       before: { retention_status: before.retention_status, released: before.retention_released_amount },
-      after: { released: Number(before.retention_released_amount || 0) + amount, at: releasedAt.toISOString() },
+      after: { released: fromMicros(toMicros(before.retention_released_amount) + toMicros(amount)), at: releasedAt.toISOString() },
       note: `Release retention ${amount} cho ${before.request_no}`,
     }, async (client) => {
       const locked = await client.query('SELECT * FROM payment_requests WHERE id = $1 FOR UPDATE', [before.id]);
@@ -591,12 +592,14 @@ router.post('/payment-requests/:id/retention/release', requireRole('admin', 'acc
       );
       const payment = pay.rows[0];
       if (!payment) throw Object.assign(new Error('Chưa có payment ledger để release retention'), { status: 422 });
-      const held = Number(payment.retention_held || 0);
-      const released = Number(pr.retention_released_amount || 0);
-      const remaining = held - released;
-      if (amount > remaining) throw Object.assign(new Error(`released_amount vượt số retention còn giữ (${remaining})`), { status: 422 });
-      const nextReleased = released + amount;
-      const fullyReleased = nextReleased >= held;
+      const heldMicros = toMicros(payment.retention_held);
+      const releasedMicros = toMicros(pr.retention_released_amount);
+      const amountMicros = toMicros(amount);
+      const remainingMicros = heldMicros - releasedMicros;
+      if (amountMicros > remainingMicros) throw Object.assign(new Error(`released_amount vượt số retention còn giữ (${fromMicros(remainingMicros)})`), { status: 422 });
+      const nextReleasedMicros = releasedMicros + amountMicros;
+      const nextReleased = fromMicros(nextReleasedMicros);
+      const fullyReleased = nextReleasedMicros >= heldMicros;
       const lifecycle = checkLifecycle('retention', pr.retention_status || 'PENDING', fullyReleased ? 'RELEASED' : 'PENDING');
       if (!lifecycle.ok) throw Object.assign(new Error(lifecycle.error), { status: 409 });
       await client.query(

@@ -23,6 +23,7 @@
 import { getDb } from '../db/index.js';
 import { normalizeProgress, progressFractionSql } from './progress-presentation.js';
 import { computeProgress } from './progress.js';
+import { businessToday, BUSINESS_TODAY_SQL } from './dates.js';
 
 /** @typedef {'shop_submittals'|'material_submittals'|'procurement'|'progress'|'payment'} Domain */
 /** @typedef {{domain:Domain, source:'v2'|'legacy'|'none', v2_count:number, legacy_count:number, hidden_legacy:number, reason:string}} Resolution */
@@ -57,7 +58,6 @@ const toDateOnly = (value) => {
   const s = String(value).slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
 };
-const todayText = () => toDateOnly(new Date());
 const addDays = (value, days) => {
   const d = value instanceof Date ? new Date(value.getTime()) : new Date(value);
   if (Number.isNaN(d.getTime())) return null;
@@ -86,7 +86,7 @@ export function submittalDeadline(row, reviewDays) {
  * DRAFT và REJECTED không phải "đang chờ duyệt"; VOID và APPROVED không bao
  * giờ pending. `isOverdue` chỉ xét dòng pending và hạn đã qua.
  */
-export function classifySubmittal(row, { reviewDays = 14 } = {}) {
+export function classifySubmittal(row, { reviewDays = 14, today = businessToday() } = {}) {
   const status = String(row?.status ?? '').toUpperCase();
   const phase = VOID.has(status) ? 'void'
     : APPROVED.has(status) ? 'approved'
@@ -100,7 +100,7 @@ export function classifySubmittal(row, { reviewDays = 14 } = {}) {
     isPending,
     isApproved: phase === 'approved',
     isVoid: phase === 'void',
-    isOverdue: isPending && deadline != null && deadline < todayText(),
+    isOverdue: isPending && deadline != null && deadline < today,
   };
 }
 
@@ -378,7 +378,7 @@ const PROCUREMENT_V2_SQL = `WITH lines AS (
      GROUP BY pol.id, po.id, pol.material_code, pol.name_vi, pol.qty, pol.unit_price,
               po.order_date, po.expected_date, po.status)
   SELECT *, (po_status IN ('ISSUED','PARTIALLY_RECEIVED')
-             AND expected_date IS NOT NULL AND expected_date < CURRENT_DATE
+             AND expected_date IS NOT NULL AND expected_date < ?::date
              AND received < qty) AS is_overdue
     FROM lines ORDER BY id`;
 // Cùng định nghĩa "chậm" mà health legacy dùng: chưa giao/nhận và quá 30 ngày
@@ -386,13 +386,13 @@ const PROCUREMENT_V2_SQL = `WITH lines AS (
 const PROCUREMENT_LEGACY_SQL = `SELECT id, material_code, name_vi, procurement_status,
        progress_pct, request_date_1, expected_delivery_at, delivered_at, created_at,
        (procurement_status NOT IN ('DELIVERED','ACCEPTED')
-        AND COALESCE(expected_delivery_at, created_at::date) < CURRENT_DATE - INTERVAL '30 days') AS is_overdue
+        AND COALESCE(expected_delivery_at, created_at::date) < ${BUSINESS_TODAY_SQL} - INTERVAL '30 days') AS is_overdue
   FROM materials WHERE project_id = ? ORDER BY id`;
 
-export async function readProcurementLines(projectId, db = getDb(), sources = null) {
+export async function readProcurementLines(projectId, db = getDb(), sources = null, { today = businessToday() } = {}) {
   const resolution = await sourceOf(projectId, 'procurement', db, sources);
   if (resolution.source === 'v2') {
-    return (await db.prepare(PROCUREMENT_V2_SQL).allAsync(Number(projectId))).map((r) => {
+    return (await db.prepare(PROCUREMENT_V2_SQL).allAsync(Number(projectId), today)).map((r) => {
       const qty = Number(r.qty) || 0;
       const received = Number(r.received) || 0;
       return {
@@ -437,7 +437,7 @@ const PROGRESS_V2_SQL = `SELECT a.id, a.code, a.name_vi AS name, a.status,
        CASE WHEN b.contract_qty > 0 AND b.unit_rate > 0 THEN b.contract_qty * b.unit_rate
             ELSE a.duration_days END AS weight,
        (a.status = 'DONE') AS is_done,
-       (a.status <> 'DONE' AND a.planned_end IS NOT NULL AND a.planned_end < CURRENT_DATE) AS is_overdue
+       (a.status <> 'DONE' AND a.planned_end IS NOT NULL AND a.planned_end < ${BUSINESS_TODAY_SQL}) AS is_overdue
   FROM activities a
   LEFT JOIN zones z ON z.id = a.zone_id
   LEFT JOIN boq_items b ON b.id = a.boq_item_id
@@ -451,7 +451,7 @@ const PROGRESS_LEGACY_SQL = `SELECT csi.id, csi.name_vi AS name, csi.status, csi
        csi.plan_end_date AS planned_date, csi.actual_end_date AS actual_date,
        csi.zone_id, z.code AS zone, 1 AS weight,
        (${progressFractionSql('csi.progress_pct')} >= 1 OR csi.status = 'DONE') AS is_done,
-       (csi.plan_end_date < CURRENT_DATE AND ${progressFractionSql('csi.progress_pct')} < 1
+       (csi.plan_end_date < ${BUSINESS_TODAY_SQL} AND ${progressFractionSql('csi.progress_pct')} < 1
         AND COALESCE(csi.status, '') <> 'DONE') AS is_overdue
   FROM construction_schedule_items csi LEFT JOIN zones z ON z.id = csi.zone_id
  WHERE csi.project_id = ? ORDER BY csi.id`;

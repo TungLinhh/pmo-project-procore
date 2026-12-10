@@ -20,8 +20,8 @@ import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
 import { intQuery } from '../lib/params.js';
 import { summarizeLeadTime } from '../lib/lead-time.js';
-import { parseDateOnly } from '../lib/dates.js';
-import { toMicros } from '../lib/num.js';
+import { parseDateOnly, BUSINESS_TODAY_SQL } from '../lib/dates.js';
+import { toMicros, quantize4 } from '../lib/num.js';
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval,
   clientQ, dbQ,
@@ -60,7 +60,8 @@ function validateLines(value, kind) {
   return value.map((line) => {
     const materialCode = String(line?.material_code || '').trim();
     const name = String(line?.name_vi || '').trim();
-    const qty = Number(line?.qty);
+    const rawQty = Number(line?.qty);
+    const qty = quantize4(rawQty);
     if (!materialCode) {
       const error = new Error(`${kind}: material_code required`);
       error.status = 422;
@@ -73,8 +74,8 @@ function validateLines(value, kind) {
       error.code = 'MATERIAL_NAME_REQUIRED';
       throw error;
     }
-    if (!Number.isFinite(qty) || qty <= 0) {
-      const error = new Error(`${kind}: qty must be > 0`);
+    if (!Number.isFinite(rawQty) || qty <= 0) {
+      const error = new Error(`${kind}: qty must be > 0 after NUMERIC(18,4) rounding (got ${line?.qty})`);
       error.status = 422;
       error.code = 'QTY_INVALID';
       throw error;
@@ -357,7 +358,7 @@ projectProcurementRouter.post('/purchase-orders', async (req, res) => {
       const ins = await client.query(
         `INSERT INTO purchase_orders
            (tenant_id, project_id, vendor_id, material_request_id, code, order_date, expected_date, currency, note, created_by)
-         VALUES ($1,$2,$3,$4,$5,COALESCE($6, CURRENT_DATE),$7,$8,$9,$10) RETURNING *`,
+         VALUES ($1,$2,$3,$4,$5,COALESCE($6, ${BUSINESS_TODAY_SQL}),$7,$8,$9,$10) RETURNING *`,
         [req.user.tenant_id, project.id, vendor.id, mr?.id || null, code, b.order_date || null,
           b.expected_date || null, b.currency || 'VND', b.note || null, req.user.id],
       );
@@ -449,10 +450,12 @@ projectProcurementRouter.post('/inventory-transactions', async (req, res) => {
     if (!warehouse || (warehouse.project_id != null && Number(warehouse.project_id) !== Number(project.id))) {
       return res.status(404).json({ error: 'Warehouse not found' });
     }
-    const qty = asNumber(b.qty);
-    const delta = type === 'ISSUE' ? -Math.abs(qty ?? NaN) : asNumber(b.qty_delta);
-    if (!Number.isFinite(delta) || delta === 0) return bad(res, 'qty/qty_delta must be non-zero');
-    if (type === 'ISSUE' && !Number.isFinite(qty)) return bad(res, 'qty required for ISSUE');
+    const rawQty = asNumber(b.qty);
+    const rawDelta = type === 'ISSUE' ? -Math.abs(rawQty ?? NaN) : asNumber(b.qty_delta);
+    // Cột là NUMERIC(18,4): 0.00004 thành 0.0000 và rơi CHECK `qty_delta <> 0`.
+    const delta = quantize4(rawDelta);
+    if (!Number.isFinite(rawDelta) || delta === 0) return bad(res, 'qty/qty_delta must be non-zero after NUMERIC(18,4) rounding', 'QTY_INVALID');
+    if (type === 'ISSUE' && !Number.isFinite(rawQty)) return bad(res, 'qty required for ISSUE');
     if (type === 'ADJUSTMENT' && !String(b.note || '').trim()) return bad(res, 'note required for ADJUSTMENT', 'NOTE_REQUIRED');
     const row = await withAudit(req, {
       action: 'CREATE', resourceType: 'inventory_transaction',
@@ -490,7 +493,7 @@ projectProcurementRouter.post('/inventory-transactions', async (req, res) => {
       const ins = await client.query(
         `INSERT INTO inventory_transactions
            (tenant_id, project_id, warehouse_id, material_code, name_vi, unit, txn_type, qty_delta, unit_cost, ref_type, txn_date, note, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'MANUAL',COALESCE($10, CURRENT_DATE),$11,$12) RETURNING *`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'MANUAL',COALESCE($10, ${BUSINESS_TODAY_SQL}),$11,$12) RETURNING *`,
         [req.user.tenant_id, project.id, warehouseId, materialCode, b.name_vi || null, b.unit || null,
           type, delta, asNumber(b.unit_cost), b.txn_date || null, b.note || null, req.user.id],
       );
@@ -557,6 +560,10 @@ projectProcurementRouter.get('/summary', async (req, res) => {
       db.prepare('SELECT status, count(*)::int AS n FROM goods_receipts WHERE tenant_id = ? AND project_id = ? GROUP BY status')
         .allAsync(tenantId, project.id),
       db.prepare(
+        // po_value = giá trị ĐÃ CAM KẾT. DRAFT chưa phát hành (có thể bị sửa/xoá)
+        // và CANCELLED sẽ không bao giờ nhận, nên cộng chúng làm giá trị mua hàng
+        // của dự án phồng lên và không còn so được với received_value.
+        // CLOSED vẫn tính: đơn đã đóng sổ nhưng cam kết (và hàng đã nhận) là thật.
         `SELECT COALESCE(SUM(l.qty * l.unit_price), 0) AS po_value,
                 COALESCE((SELECT SUM(gl.qty_received * l2.unit_price)
                             FROM goods_receipt_lines gl
@@ -564,11 +571,12 @@ projectProcurementRouter.get('/summary', async (req, res) => {
                             JOIN purchase_order_lines l2 ON l2.id = gl.purchase_order_line_id
                            WHERE g.tenant_id = ? AND g.project_id = ? AND g.status = 'POSTED'), 0) AS received_value
            FROM purchase_order_lines l JOIN purchase_orders p ON p.id = l.purchase_order_id
-          WHERE p.tenant_id = ? AND p.project_id = ?`,
+          WHERE p.tenant_id = ? AND p.project_id = ?
+            AND p.status NOT IN ('DRAFT', 'CANCELLED')`,
       ).getAsync(tenantId, project.id, tenantId, project.id),
       db.prepare(
         `SELECT count(*)::int AS n FROM purchase_orders
-          WHERE tenant_id = ? AND project_id = ? AND expected_date < CURRENT_DATE
+          WHERE tenant_id = ? AND project_id = ? AND expected_date < ${BUSINESS_TODAY_SQL}
             AND status IN ('ISSUED','PARTIALLY_RECEIVED')`,
       ).getAsync(tenantId, project.id),
       db.prepare(
@@ -844,6 +852,24 @@ poRouter.get('/:id', async (req, res) => {
   try {
     const row = await detail('purchase_orders', Number(req.params.id), req.user.tenant_id, 'purchase_order_lines', 'purchase_order_id');
     if (!row) return res.status(404).json({ error: 'Purchase order not found' });
+    // Số đã nhận theo TỪNG dòng, một truy vấn gộp cho cả PO (không N+1).
+    // Chỉ GRN POSTED (GRN DRAFT/VOIDED không vào kho), cùng định nghĩa với trần
+    // nhận và với received_qty ở danh sách PO.
+    const received = await getDb().prepare(
+      `SELECT gl.purchase_order_line_id, COALESCE(SUM(gl.qty_received), 0) AS received_qty
+         FROM goods_receipt_lines gl JOIN goods_receipts g ON g.id = gl.goods_receipt_id
+        WHERE g.purchase_order_id = ? AND g.status = 'POSTED'
+        GROUP BY gl.purchase_order_line_id`,
+    ).allAsync(row.id);
+    const receivedByLine = new Map(received.map((line) => [Number(line.purchase_order_line_id), Number(line.received_qty)]));
+    row.lines = row.lines.map((line) => {
+      const receivedQty = receivedByLine.get(Number(line.id)) || 0;
+      return {
+        ...line,
+        received_qty: receivedQty,
+        remaining_qty: Math.max(0, toMicros(line.qty) - toMicros(receivedQty)) / 1e6,
+      };
+    });
     res.json({ ...row, approval: await approvalSummary(dbQ(), req.user.tenant_id, 'purchase_order', row.id) });
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
 });
@@ -1017,6 +1043,56 @@ poRouter.post('/:id/cancel', async (req, res) => {
       before: { status: current.status }, after: { status: 'CANCELLED' },
       afterUpdate: async (client) => {
         const q = clientQ(client);
+        // P4 (chốt hướng a): PO bị huỷ là cam kết không còn. Nếu nó là PO cuối
+        // của một MR đang ORDERED thì MR phải về APPROVED để đặt lại được.
+        //
+        // THỨ TỰ KHOÁ: purchase_orders (transitionRow vừa giữ) → material_requests
+        // → approval_instances. Mọi đường khác cũng đi MR/PO trước rồi approval
+        // (MR approve/cancel/order, PO issue/cancel); không đường nào giữ
+        // approval rồi chờ MR/PO, nên thứ tự này không tạo chu trình.
+        // Phép thử song song ở procurement-invariants.mjs đo đúng thứ tự này.
+        if (current.material_request_id != null) {
+          const mr = (await client.query(
+            'SELECT id, code, project_id, status FROM material_requests WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+            [current.material_request_id, req.user.tenant_id],
+          )).rows[0];
+          if (mr && mr.status === 'ORDERED') {
+            // "Còn PO sống" = mọi trạng thái khác CANCELLED (kể cả DRAFT/CLOSED):
+            // chỉ khi không còn cam kết nào thì MR mới được mở lại.
+            const live = (await client.query(
+              `SELECT count(*)::int AS n FROM purchase_orders
+                WHERE tenant_id = $1 AND material_request_id = $2 AND status <> 'CANCELLED'`,
+              [req.user.tenant_id, mr.id],
+            )).rows[0];
+            if (Number(live.n) === 0) {
+              // checkTransition('material_request','ORDERED','APPROVED') vẫn từ
+              // chối theo thiết kế: TRANSITIONS là luật thao tác người dùng và
+              // "chỉ APPROVED mới đặt được" không có cạnh ngược. Đây là bù trừ
+              // hệ thống (PO bị huỷ), nên không mở cạnh mới và không giả vờ đi
+              // qua ma trận; điều kiện status='ORDERED' dưới đây là chốt.
+              const reverted = (await client.query(
+                `UPDATE material_requests SET status = 'APPROVED', rejection_reason = NULL
+                  WHERE id = $1 AND tenant_id = $2 AND status = 'ORDERED' RETURNING id`,
+                [mr.id, req.user.tenant_id],
+              )).rows[0];
+              if (reverted) {
+                // Audit riêng cho MR trong CÙNG transaction (withAudit của PO đã
+                // bọc); không gọi withAudit lồng vì nó mở connection thứ hai.
+                await client.query(
+                  `INSERT INTO audit_log (tenant_id, user_id, user_name, action, resource_type, resource_id,
+                                          context, before, after, actor_role, note)
+                   VALUES ($1,$2,$3,'UPDATE','material_request',$4,$5,$6,$7,$8,$9)`,
+                  [req.user.tenant_id, req.user.id, req.user.name ?? null, mr.id,
+                    JSON.stringify({ project_id: mr.project_id, purchase_order_id: current.id, reason: 'PO cuối cùng bị huỷ' }),
+                    JSON.stringify({ status: 'ORDERED' }),
+                    JSON.stringify({ status: 'APPROVED' }),
+                    req.user.role ?? null,
+                    `PO ${current.code} bị huỷ và không còn PO sống: MR ${mr.code} trở lại APPROVED để đặt lại`],
+                );
+              }
+            }
+          }
+        }
         const open = await openApproval(q, req.user.tenant_id, 'purchase_order', current.id);
         if (open) await cancelApproval(q, open, { userId: req.user.id, reason: 'PO bị huỷ' });
       },
@@ -1043,6 +1119,10 @@ poRouter.post('/:id/goods-receipts', async (req, res) => {
     if (!warehouse || (warehouse.project_id != null && Number(warehouse.project_id) !== Number(po.project_id))) {
       return res.status(404).json({ error: 'Warehouse not found' });
     }
+    // Kho đã ngừng dùng thì không nhận hàng mới (kể cả khi id vẫn hợp lệ).
+    if (!warehouse.active) {
+      return bad(res, `Kho ${warehouse.code} đã ngừng dùng, không nhận hàng`, 'WAREHOUSE_INACTIVE');
+    }
     if (!Array.isArray(b.lines) || b.lines.length === 0) return bad(res, 'lines required', 'LINES_REQUIRED');
     const poLines = await getDb().prepare('SELECT * FROM purchase_order_lines WHERE purchase_order_id = ?').allAsync(po.id);
     const byId = new Map(poLines.map((line) => [Number(line.id), line]));
@@ -1062,18 +1142,30 @@ poRouter.post('/:id/goods-receipts', async (req, res) => {
         error.status = 422;
         throw error;
       }
-      const received = Number(line.qty_received || 0);
-      const rejected = Number(line.qty_rejected || 0);
-      if (!Number.isFinite(received) || received < 0 || !Number.isFinite(rejected) || rejected < 0
+      const rawReceived = Number(line.qty_received || 0);
+      const rawRejected = Number(line.qty_rejected || 0);
+      // NUMERIC(18,4) làm tròn khi ghi; kiểm trên giá trị đã làm tròn để một
+      // dòng 0.00004 không lọt `> 0` rồi rơi CHECK thành 500.
+      const received = quantize4(rawReceived);
+      const rejected = quantize4(rawRejected);
+      if (!Number.isFinite(rawReceived) || rawReceived < 0 || !Number.isFinite(rawRejected) || rawRejected < 0
         || toMicros(received) + toMicros(rejected) <= 0) {
-        const error = new Error('qty_received/qty_rejected invalid');
+        const error = new Error('qty_received/qty_rejected invalid: tổng sau làm tròn NUMERIC(18,4) phải > 0');
         error.status = 422;
+        error.code = 'QTY_INVALID';
         throw error;
       }
       // Cộng dồn theo PO line trong chính GRN này trước khi kiểm trần: nhiều
       // dòng có thể cùng trỏ một PO line, nếu kiểm từng dòng thì 6 + 6 trên PO
       // line 10 vẫn lọt. Cộng dồn dần giữ nguyên thứ tự báo lỗi cũ (dòng đầu
       // vượt trần vẫn báo trước khi xét dòng sau).
+      // Trần của PO chỉ tính `qty_received`, KHÔNG cộng `qty_rejected`.
+      // Quyết định nghiệp vụ 2026-12-09: hàng bị từ chối không vào kho
+      // (inventory_transactions chỉ ghi qty_received) và nhà cung cấp phải giao
+      // bù, nên `qty` hợp đồng vẫn là trần của phần nhận thật. `qty_rejected`
+      // là số đã giao nhưng bị loại, không phải số PO đã thực hiện.
+      // Đừng "sửa" thành received + rejected: làm vậy PO 10 sẽ khoá sau khi
+      // nhận 8 + từ chối 5, dù kho mới có 8 và còn thiếu 2.
       const already = receivedByLine.get(poLineId) || 0;
       const groupMicros = (receivedThisGrn.get(poLineId) || 0) + toMicros(received);
       const remainingMicros = toMicros(poLine.qty) - toMicros(already);
@@ -1095,7 +1187,7 @@ poRouter.post('/:id/goods-receipts', async (req, res) => {
       const ins = await client.query(
         `INSERT INTO goods_receipts
            (tenant_id, project_id, purchase_order_id, warehouse_id, code, received_date, received_by, note, created_by)
-         VALUES ($1,$2,$3,$4,$5,COALESCE($6, CURRENT_DATE),$7,$8,$9) RETURNING *`,
+         VALUES ($1,$2,$3,$4,$5,COALESCE($6, ${BUSINESS_TODAY_SQL}),$7,$8,$9) RETURNING *`,
         [req.user.tenant_id, po.project_id, po.id, warehouseId, code, b.received_date || null, req.user.id, b.note || null, req.user.id],
       );
       const header = ins.rows[0];
@@ -1190,7 +1282,23 @@ grnRouter.post('/:id/post', async (req, res) => {
         error.code = 'PO_NOT_OPEN';
         throw error;
       }
-      await client.query('SELECT id FROM warehouses WHERE id = $1 AND tenant_id = $2 FOR UPDATE', [current.warehouse_id, req.user.tenant_id]);
+      const lockedWarehouse = await client.query(
+        'SELECT id, code, active FROM warehouses WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+        [current.warehouse_id, req.user.tenant_id],
+      );
+      if (!lockedWarehouse.rows[0]) {
+        const error = new Error('Warehouse not found');
+        error.status = 404;
+        throw error;
+      }
+      // Tắt kho sau khi GRN nháp được tạo vẫn phải chặn lúc ghi sổ: đây mới là
+      // lúc hàng thật sự vào kho.
+      if (!lockedWarehouse.rows[0].active) {
+        const error = new Error(`Kho ${lockedWarehouse.rows[0].code} đã ngừng dùng, không nhận hàng`);
+        error.status = 422;
+        error.code = 'WAREHOUSE_INACTIVE';
+        throw error;
+      }
       const lines = await client.query(
         `SELECT gl.*, l.unit_price, l.material_code, l.name_vi, l.unit, l.qty AS ordered_qty
            FROM goods_receipt_lines gl JOIN purchase_order_lines l ON l.id = gl.purchase_order_line_id
@@ -1218,6 +1326,9 @@ grnRouter.post('/:id/post', async (req, res) => {
       }
       for (const [poLineId, entry] of thisGrnByLine) {
         const prior = priorByLine.get(poLineId) || 0;
+        // Cùng luật với lúc tạo GRN: trần chỉ tính phần nhận thật
+        // (qty_received), không cộng qty_rejected — xem lý do ở
+        // poRouter.post('/:id/goods-receipts').
         const remainingMicros = toMicros(entry.orderedQty) - toMicros(prior);
         if (entry.qtyMicros > remainingMicros) {
           const error = new Error(

@@ -14,6 +14,7 @@ import { getDb } from '../db/index.js';
 import { scheduleFingerprint, scheduleLinksFingerprint } from './baseline.js';
 import { compressSchedule, computeCpm, mapToCalendar, rowDurationDays } from './cpm.js';
 import { collectV2Metrics } from './control-v2.js';
+import { BUSINESS_TODAY_SQL } from './dates.js';
 import {
   aliasLabel, classifySubmittal, sourceDetail, readMaterialSubmittals, readShopSubmittals,
 } from './source-of-truth.js';
@@ -393,7 +394,7 @@ export async function collectSimBaseline(projectId) {
     db.prepare(
       `SELECT COALESCE(SUM(dm.headcount), 0) AS c FROM daily_manpower dm
        JOIN daily_reports dr ON dr.id = dm.daily_report_id
-       WHERE dr.project_id = ? AND dr.report_date >= CURRENT_DATE - INTERVAL '7 days'
+       WHERE dr.project_id = ? AND dr.report_date >= ${BUSINESS_TODAY_SQL} - INTERVAL '7 days'
          AND dr.status IS DISTINCT FROM 'CLOSED'
          AND COALESCE(dm.kind, 'labor') = 'labor'`
     ).getAsync(projectId).then((r) => Number(r?.c || 0)),

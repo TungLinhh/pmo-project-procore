@@ -140,6 +140,17 @@ async function ensureInspectionNcr(client, req, inspection) {
     return { id: ncr.id, code: ncr.code, created: true };
   } catch (e) {
     await client.query('ROLLBACK TO SAVEPOINT auto_ncr').catch(() => {});
+    // Đua với một NCR thủ công vừa commit cho cùng nghiệm thu: unique index là
+    // lưới cuối. Sau rollback savepoint, đọc lại thấy NCR đó và trả nó thay vì
+    // biến một lần đua hợp lệ thành 500.
+    if (String(e.code) === '23505' && String(e.constraint || '').includes('inspection')) {
+      const existing = (await client.query(
+        `SELECT id, code FROM ncrs
+          WHERE inspection_id = $1 AND status <> 'VOID' ORDER BY id LIMIT 1`,
+        [inspection.id],
+      )).rows[0];
+      if (existing) return { id: existing.id, code: existing.code, created: false };
+    }
     throw e;
   }
 }

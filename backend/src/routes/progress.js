@@ -517,7 +517,7 @@ progressEntryRouter.patch('/:id', async (req, res) => {
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
 });
 
-async function transitionEntry(req, res, { to, extraSet = '', extraParams = [] }) {
+async function transitionEntry(req, res, { to, extraSet = '', extraParams = [], guard = null }) {
   const current = await loadEntry(req, res);
   if (!current) return null;
   const check = checkTransition('progress_entry', current.status, to);
@@ -536,6 +536,7 @@ async function transitionEntry(req, res, { to, extraSet = '', extraParams = [] }
     after: { status: to },
     note: `Khối lượng #${current.id}: ${current.status} → ${to}`,
   }, async (client) => {
+    if (guard) await guard(client, current);
     const upd = await client.query(
       `UPDATE progress_entries SET ${setParts.join(', ')}
         WHERE id = $${idIndex} AND tenant_id = $${idIndex + 1} AND status = $${idIndex + 2}
@@ -595,6 +596,26 @@ progressEntryRouter.post('/:id/void', async (req, res) => {
       to: 'VOIDED',
       extraSet: 'voided_by = $2, voided_at = now()',
       extraParams: [req.user.id],
+      guard: async (client, current) => {
+        // Báo cáo ngày đã duyệt là chủ của dòng khối lượng này: huỷ dòng riêng
+        // lẻ sẽ làm tiến độ đã duyệt biến mất trong khi báo cáo vẫn APPROVED.
+        // Khoá dòng báo cáo TRƯỚC (cùng thứ tự với route duyệt: report rồi
+        // entry) để approve và void chạy song song không lọt lưới.
+        const reports = (await client.query(
+          `SELECT d.id, d.status FROM daily_reports d
+             JOIN daily_work_items w ON w.daily_report_id = d.id
+            WHERE w.progress_entry_id = $1
+            ORDER BY d.id FOR UPDATE OF d`,
+          [current.id],
+        )).rows;
+        const approved = reports.find((report) => report.status === 'APPROVED');
+        if (approved) {
+          throw Object.assign(
+            new Error(`Khối lượng thuộc báo cáo ngày #${approved.id} đã duyệt; huỷ báo cáo thay vì huỷ dòng`),
+            { status: 409, code: 'ENTRY_IN_APPROVED_REPORT' },
+          );
+        }
+      },
     });
     if (row) res.json(row);
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }

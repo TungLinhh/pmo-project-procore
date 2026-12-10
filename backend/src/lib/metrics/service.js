@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { getPool } from '../../db/index.js';
 import { canAccess } from '../permissions.js';
 import { collectV2Metrics } from '../control-v2.js';
+import { BUSINESS_TIMEZONE } from '../dates.js';
 import { calculateMetrics,assertMetricContract,businessDate } from './calculate.js';
 export const METRIC_SOURCE_TABLES=['projects','construction_schedule_items','work_items','schedule_links','schedule_baselines','schedule_baseline_items','activity_metric_inputs','project_metric_policies','kpi_targets','shop_drawings','materials','material_submittals','payments','payment_requests','payment_request_items','contracts','invoices','daily_reports','daily_work_items','daily_manpower','manpower_plans','manual_productivity_norms','site_holidays','departments','submittals','activities','boq_items','progress_entries','purchase_orders','purchase_order_lines','goods_receipts','goods_receipt_lines'];
 const phase0Reference=JSON.parse(readFileSync(new URL('./phase0-manpower-reference.json',import.meta.url),'utf8'));
@@ -110,7 +111,7 @@ export async function getProjectMetrics({tenantId,projectId,asOf=new Date().toIS
       ?submittalV2.filter(r=>r.type==='MATERIAL').map(r=>({id:r.id,submittal_code:r.code,status:r.status,schedule_item_id:null}))
       :await scoped('material_submittals');
     const contracts=visibleModules.includes('payment')?await scoped('contracts'):[];
-    const payments=visibleModules.includes('payment')?await read("SELECT pay.* FROM payments pay JOIN projects p ON p.id=pay.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND pay.status='PAID' AND pay.paid_at::date<=$3 ORDER BY pay.id",[projectId,tenantId,date]):[];
+    const payments=visibleModules.includes('payment')?await read(`SELECT pay.* FROM payments pay JOIN projects p ON p.id=pay.project_id WHERE p.id=$1 AND p.tenant_id=$2 AND pay.status='PAID' AND (pay.paid_at AT TIME ZONE '${BUSINESS_TIMEZONE}')::date<=$3::date ORDER BY pay.id`,[projectId,tenantId,date]):[];
     const requests=visibleModules.includes('payment')?await read('SELECT pr.* FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id JOIN projects p ON p.id=c.project_id WHERE p.id=$1 AND p.tenant_id=$2 ORDER BY pr.id'):[];
     const departments=await read('SELECT * FROM departments WHERE tenant_id=$1 ORDER BY id',[tenantId]);
     const scheduleTables=!visibleModules.includes('schedule')?[]:useSchedule?['activities','boq_items','progress_entries','project_metric_policies','kpi_targets']:['construction_schedule_items','schedule_links','schedule_baselines','schedule_baseline_items','activity_metric_inputs','project_metric_policies','kpi_targets'];

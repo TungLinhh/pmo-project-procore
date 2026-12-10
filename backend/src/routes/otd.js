@@ -10,6 +10,7 @@ import { getDb } from '../db/index.js';
 import { collectV2Metrics } from '../lib/control-v2.js';
 import { progressOtdSourceSql } from '../lib/source-of-truth.js';
 import { intQuery, dateQuery } from '../lib/params.js';
+import { dateOnly, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -20,7 +21,7 @@ router.use(permissionMiddleware);
 //   - grace_days: cho phép trễ tối đa (default 0 = bám sát tuyệt đối)
 //   - from, to: date range (default: 6 tháng HOÀN TẤT gần nhất — T36: không gồm
 //     tháng hiện tại còn đang chạy, không gồm tương lai)
-// T36: cửa sổ mặc định = 6 completed months tính từ CURRENT_DATE bằng SQL
+// T36: cửa sổ mặc định = 6 completed months tính từ ngày nghiệp vụ (Business today in SQL)
 // (date_trunc, không Date JS) để không lệch ngày qua UTC/múi giờ.
 export function completedMonthsWindow(months = 6, now = new Date()) {
   const endExclusive = new Date(now);
@@ -50,7 +51,7 @@ router.get('/', async (req, res) => {
 
   // OTD = số work item hoàn thành ON-TIME / tổng số work item có planned
   //  - on-time: actual_end_date IS NOT NULL AND actual_end_date <= plan_end_date + grace_days
-  //  - on-time: actual_end_date IS NULL AND CURRENT_DATE <= plan_end_date + grace_days (vẫn trong hạn)
+  //  - on-time: actual_end_date IS NULL AND ngày nghiệp vụ <= plan_end_date + grace_days (vẫn trong hạn)
   const total = await db.prepare(`
     SELECT COUNT(*) as c FROM ${source} csi
     WHERE csi.project_id = $1 AND csi.plan_end_date IS NOT NULL
@@ -63,7 +64,7 @@ router.get('/', async (req, res) => {
       AND csi.plan_end_date BETWEEN $2 AND $3
       AND (
         (csi.actual_end_date IS NOT NULL AND csi.actual_end_date <= csi.plan_end_date + ($4 || ' days')::INTERVAL)
-        OR (csi.actual_end_date IS NULL AND CURRENT_DATE <= csi.plan_end_date + ($4 || ' days')::INTERVAL)
+        OR (csi.actual_end_date IS NULL AND ${BUSINESS_TODAY_SQL} <= csi.plan_end_date + ($4 || ' days')::INTERVAL)
       )
   `).getAsync(req.params.id, from, to, String(graceDays));
 
@@ -79,7 +80,7 @@ router.get('/', async (req, res) => {
     SELECT csi.zone_id, z.code AS zone_code,
       COUNT(*) as total,
       SUM(CASE WHEN (csi.actual_end_date IS NOT NULL AND csi.actual_end_date <= csi.plan_end_date + ($4 || ' days')::INTERVAL)
-                OR (csi.actual_end_date IS NULL AND CURRENT_DATE <= csi.plan_end_date + ($4 || ' days')::INTERVAL)
+                OR (csi.actual_end_date IS NULL AND ${BUSINESS_TODAY_SQL} <= csi.plan_end_date + ($4 || ' days')::INTERVAL)
               THEN 1 ELSE 0 END) as on_time
     FROM ${source} csi
     LEFT JOIN zones z ON z.id = csi.zone_id
@@ -94,15 +95,15 @@ router.get('/', async (req, res) => {
   const trend = await db.prepare(`
     WITH months AS (
       SELECT generate_series(
-        date_trunc('month', CURRENT_DATE) - INTERVAL '6 months',
-        date_trunc('month', CURRENT_DATE) - INTERVAL '1 month',
+        date_trunc('month', ${BUSINESS_TODAY_SQL}) - INTERVAL '6 months',
+        date_trunc('month', ${BUSINESS_TODAY_SQL}) - INTERVAL '1 month',
         INTERVAL '1 month'
       )::date AS month
     )
     SELECT m.month,
       COUNT(csi.id)::int AS total,
       SUM(CASE WHEN (csi.actual_end_date IS NOT NULL AND csi.actual_end_date <= csi.plan_end_date + ($2 || ' days')::INTERVAL)
-                OR (csi.actual_end_date IS NULL AND CURRENT_DATE <= csi.plan_end_date + ($2 || ' days')::INTERVAL)
+                OR (csi.actual_end_date IS NULL AND ${BUSINESS_TODAY_SQL} <= csi.plan_end_date + ($2 || ' days')::INTERVAL)
               THEN 1 ELSE 0 END)::int AS on_time
     FROM months m
     LEFT JOIN ${source} csi
@@ -122,7 +123,7 @@ router.get('/', async (req, res) => {
     SELECT COUNT(*) as c FROM ${source} csi
     WHERE csi.project_id = $1 AND csi.plan_end_date IS NOT NULL
       AND csi.plan_end_date BETWEEN $2 AND $3
-      AND csi.actual_end_date IS NULL AND CURRENT_DATE > csi.plan_end_date + ($4 || ' days')::INTERVAL
+      AND csi.actual_end_date IS NULL AND ${BUSINESS_TODAY_SQL} > csi.plan_end_date + ($4 || ' days')::INTERVAL
   `).getAsync(req.params.id, from, to, String(graceDays));
 
   const totalC = Number(total.c);
@@ -160,7 +161,7 @@ router.get('/', async (req, res) => {
       otd_pct: Number(z.total) > 0 ? Math.round((Number(z.on_time) / Number(z.total)) * 1000) / 10 : 0,
     })),
     trend: trend.map(t => ({
-      month: t.month instanceof Date ? t.month.toISOString().slice(0, 10) : String(t.month).slice(0, 10),
+      month: dateOnly(t.month),
       total: Number(t.total),
       on_time: Number(t.on_time),
       otd_pct: Number(t.total) > 0 ? Math.round((Number(t.on_time) / Number(t.total)) * 1000) / 10 : null,

@@ -8,6 +8,7 @@ import { callEmbed } from './providers.js';
 import { canAccess } from '../permissions.js';
 import { progressPctSql } from '../progress-presentation.js';
 import { v2ExistsSql } from '../source-of-truth.js';
+import { BUSINESS_TIMEZONE } from '../dates.js';
 
 // Every indexed source must be readable through the same module matrix as its
 // REST counterpart. Project membership alone is not enough: SITE, for example,
@@ -175,7 +176,7 @@ const SOURCES = {
                  ' đã chi:' || COALESCE(CAST(pay.paid_amount AS TEXT),'') ||
                  ' retention giữ:' || COALESCE(CAST(pay.retention_held AS TEXT),'') ||
                  ' retention đã release:' || COALESCE(CAST(pay.retention_released_amount AS TEXT),'') ||
-                 ' ngày chi:' || COALESCE(CAST(pay.paid_at AS TEXT),'') ||
+                 ' ngày chi:' || COALESCE(to_char(pay.paid_at AT TIME ZONE '${BUSINESS_TIMEZONE}', 'YYYY-MM-DD'),'') ||
                  ' ' || COALESCE(pay.notes,'') AS text
           FROM payments pay JOIN projects p ON p.id = pay.project_id AND p.tenant_id = ?`,
   },

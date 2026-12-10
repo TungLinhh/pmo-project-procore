@@ -8,6 +8,7 @@ import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
 import { intParam } from '../lib/params.js';
+import { BUSINESS_TODAY_SQL } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -45,7 +46,7 @@ router.post('/', async (req, res) => {
       await client.query(`SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))`, [`kpi:${projectId}`, kpi_code]);
       // Close old version nếu có
       await client.query(
-        `UPDATE kpi_targets SET effective_to = CURRENT_DATE WHERE project_id = $1 AND kpi_code = $2 AND effective_to IS NULL`,
+        `UPDATE kpi_targets SET effective_to = ${BUSINESS_TODAY_SQL} WHERE project_id = $1 AND kpi_code = $2 AND effective_to IS NULL`,
         [projectId, kpi_code]
       );
       const lastV = await client.query(
@@ -55,7 +56,7 @@ router.post('/', async (req, res) => {
       const v = (lastV.rows[0]?.v || 0) + 1;
       const ins = await client.query(
         `INSERT INTO kpi_targets (project_id, kpi_code, name_vi, target_value, unit, period_start, period_end, period_lock, version, effective_from, effective_to, notes, approved_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_DATE, NULL, $10, $11) RETURNING *`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, ${BUSINESS_TODAY_SQL}, NULL, $10, $11) RETURNING *`,
         [projectId, kpi_code, name_vi, target_value, unit, period_start, period_end, !!period_lock, v, notes, req.user.id]
       );
       return ins.rows[0];

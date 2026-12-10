@@ -5,6 +5,7 @@
 import { getDb } from '../db/index.js';
 import { collectGateMetrics } from './pillar-gates.js';
 import { collectV2Metrics } from './control-v2.js';
+import { BUSINESS_TODAY_SQL } from './dates.js';
 
 export const THRESHOLDS = [
   { metric: 'overdue_items', direction: 'high_bad', yellow_at: 1, red_at: 6, label_vi: 'Hạng mục trễ tiến độ' },
@@ -75,7 +76,7 @@ export async function collectHealthMetrics(projectId, v2 = null) {
     `SELECT COUNT(*) AS c FROM payment_requests pr
      JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
      WHERE c.project_id = ? AND pr.status != 'PAID'
-       AND pr.due_date IS NOT NULL AND pr.due_date < CURRENT_DATE`
+       AND pr.due_date IS NOT NULL AND pr.due_date < ${BUSINESS_TODAY_SQL}`
   ).getAsync(projectId).then((r) => Number(r?.c || 0));
   return {
     ...gates,

@@ -12,7 +12,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { need } from '../lib/optional-dep.js';
 import { errorBody } from '../lib/error-body.js';
 import { csvCell } from '../lib/csv.js';
-import { localDateStr } from '../lib/dates.js';
+import { localDateStr, BUSINESS_TIMEZONE } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -34,7 +34,7 @@ export async function buildApLedger(projectId) {
             i.invoice_no, i.invoice_date, i.amount AS invoice_amount, i.vat_amount AS invoice_vat,
             pr.request_no, pr.request_date, pr.amount AS request_amount,
             pr.retention_amount, pr.status AS request_status,
-            pay.paid_amount, pay.paid_at, pay.paid_method
+            pay.paid_amount, to_char(pay.paid_at AT TIME ZONE '${BUSINESS_TIMEZONE}', 'YYYY-MM-DD') AS paid_at, pay.paid_method
      FROM contracts c
      JOIN projects p ON p.id = c.project_id
      LEFT JOIN vendors v ON v.id = c.vendor_id

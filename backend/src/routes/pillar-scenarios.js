@@ -14,7 +14,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { proposalFingerprint, requireFreshProposal } from '../lib/schedule-proposal.js';
 import { SIM_TYPES, simulate, collectSimBaseline } from '../lib/pillar-sim.js';
 import { isCompleteProgress } from '../lib/progress-presentation.js';
-import { dateOnly, localDateStr } from '../lib/dates.js';
+import { dateOnly, localDateStr, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 import { errorBody } from '../lib/error-body.js';
 import {
   createBaselineVersion, ensureCurrentBaseline, getCurrentBaseline, lockProject,
@@ -196,10 +196,10 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
           await client.query(
             `UPDATE construction_schedule_items
              SET plan_end_date = plan_end_date + $1::int,
-                 plan_start_date = CASE WHEN plan_start_date > CURRENT_DATE THEN plan_start_date + $1::int ELSE plan_start_date END,
+                 plan_start_date = CASE WHEN plan_start_date > ${BUSINESS_TODAY_SQL} THEN plan_start_date + $1::int ELSE plan_start_date END,
                  plan_duration_days = GREATEST(1, COALESCE(plan_duration_days,
                    CASE WHEN plan_start_date IS NOT NULL THEN (plan_end_date - plan_start_date + 1)::integer ELSE 1 END)
-                   + CASE WHEN plan_start_date > CURRENT_DATE THEN 0 ELSE $1::int END)
+                   + CASE WHEN plan_start_date > ${BUSINESS_TODAY_SQL} THEN 0 ELSE $1::int END)
              WHERE id = $2 AND project_id = $3`,
             [shiftDays, change.id, scenario.project_id],
           );

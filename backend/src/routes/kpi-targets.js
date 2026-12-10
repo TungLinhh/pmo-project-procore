@@ -8,6 +8,7 @@ import { requireResourceProject } from '../lib/project-access.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
+import { BUSINESS_TODAY_SQL } from '../lib/dates.js';
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -59,7 +60,7 @@ router.put('/:id', async (req, res) => {
       }
       // Close old
       await client.query(
-        `UPDATE kpi_targets SET effective_to = CURRENT_DATE WHERE id = $1 AND effective_to IS NULL`,
+        `UPDATE kpi_targets SET effective_to = ${BUSINESS_TODAY_SQL} WHERE id = $1 AND effective_to IS NULL`,
         [old.id]
       );
       const lastV = await client.query(
@@ -69,7 +70,7 @@ router.put('/:id', async (req, res) => {
       const v = (lastV.rows[0]?.v || 0) + 1;
       const ins = await client.query(
         `INSERT INTO kpi_targets (project_id, kpi_code, name_vi, target_value, unit, period_start, period_end, period_lock, version, effective_from, effective_to, notes, approved_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_DATE, NULL, $10, $11) RETURNING *`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, ${BUSINESS_TODAY_SQL}, NULL, $10, $11) RETURNING *`,
         [old.project_id, old.kpi_code, name_vi || old.name_vi,
          target_value ?? old.target_value, unit || old.unit, period_start || old.period_start, period_end || old.period_end,
          period_lock !== undefined ? !!period_lock : old.period_lock,
