@@ -337,7 +337,7 @@ router.get('/projects/:id/payment-requests/summary', async (req, res) => {
       const sum = parts.reduce((n, p) => n + Number(p.known_sum), 0);
       return {
         statuses, count,
-        amount: count > 0 ? sum : null,
+        amount: known > 0 ? sum : null,
         unknown_amount: unknown,
         known_count: known,
         reason: count === 0
@@ -373,7 +373,7 @@ router.get('/projects/:id/payment-requests/summary', async (req, res) => {
         overdue: {
           statuses: ['PENDING', 'SUBMITTED', 'APPROVED'],
           count: od.count,
-          amount: od.count > 0 ? Number(od.known_sum) : null,
+          amount: od.known_count > 0 ? Number(od.known_sum) : null,
           unknown_amount: od.unknown_count,
           known_count: od.known_count,
           reason: od.count === 0

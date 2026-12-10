@@ -134,7 +134,17 @@ export async function collectV2Metrics(projectId, db = getDb()) {
   if (shopAgg?.overdue) dataQuality.push({ code: 'SUBMITTAL_OVERDUE', count: shopAgg.overdue });
   if (materialAgg?.overdue) dataQuality.push({ code: 'MATERIAL_SUBMITTAL_OVERDUE', count: materialAgg.overdue });
   const procurementOverdue = countBy(procurementRows, (r) => r.is_overdue);
-  if (procurementOverdue) dataQuality.push({ code: 'PO_OVERDUE', count: procurementOverdue });
+  // PO_OVERDUE đếm ĐƠN quá hạn (nhóm theo PO như data-quality), không đếm dòng:
+  // dòng v2 mang purchase_order_id nên đếm distinct; legacy không có thì giữ số dòng.
+  const overdueOrders = new Set();
+  let overdueLegacyLines = 0;
+  for (const row of procurementRows) {
+    if (!row.is_overdue) continue;
+    if (row.purchase_order_id != null) overdueOrders.add(row.purchase_order_id);
+    else overdueLegacyLines += 1;
+  }
+  const procurementOverdueOrders = overdueOrders.size + overdueLegacyLines;
+  if (procurementOverdueOrders) dataQuality.push({ code: 'PO_OVERDUE', count: procurementOverdueOrders });
   if (int(ncrRow.overdue)) dataQuality.push({ code: 'NCR_OVERDUE', count: int(ncrRow.overdue) });
   if (int(ncrRow.no_action)) dataQuality.push({ code: 'NCR_NO_ACTION', count: int(ncrRow.no_action) });
   if (int(incidentRow.open_count)) dataQuality.push({ code: 'INCIDENT_OPEN', count: int(incidentRow.open_count) });

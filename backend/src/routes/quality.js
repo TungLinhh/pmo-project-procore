@@ -19,6 +19,7 @@ import { readPage, withTotal } from '../lib/pagination.js';
 import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
+import { intParam } from '../lib/params.js';
 import { parseDateOnly, toDate, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval, clientQ, dbQ,
@@ -37,6 +38,16 @@ const asTimestamp = (value) => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 const text = (value, max = 4000) => (value == null ? null : String(value).slice(0, max));
+// Id trong body: vắng mặt/rỗng = null (tuỳ chọn); có giá trị mà không phải số
+// nguyên dương thì 422 ngay ở biên, không để NaN xuống SQL thành 500.
+const bodyInt = (value, name) => {
+  if (value == null || value === '') return null;
+  try {
+    return intParam(value, { name });
+  } catch {
+    throw Object.assign(new Error(`${name} phải là số nguyên dương`), { status: 422, code: 'INVALID_ID' });
+  }
+};
 
 async function projectOr404(req, res) {
   const projectId = Number(req.params.id);
@@ -69,11 +80,12 @@ async function scopedRow(req, res, table, label) {
 }
 
 async function assertZoneInProject(projectId, zoneId) {
-  if (zoneId == null || zoneId === '') return null;
+  const parsed = bodyInt(zoneId, 'zone_id');
+  if (parsed == null) return null;
   const zone = await getDb().prepare('SELECT id FROM zones WHERE id = ? AND project_id = ?')
-    .getAsync(Number(zoneId), projectId);
+    .getAsync(parsed, projectId);
   if (!zone) throw Object.assign(new Error('Zone not found in this project'), { status: 404 });
-  return Number(zoneId);
+  return parsed;
 }
 
 async function lockEditable(client, table, id, tenantId, { locked = ['CLOSED', 'VOID'], code, message }) {
@@ -201,20 +213,33 @@ async function transitionRecord(req, res, { table, resource, label, row, to, roo
         // Nhiều cấp: bản ghi CHƯA đóng, nhưng root_cause người duyệt vừa nhập
         // phải được giữ cho cấp sau. Trước đây giá trị này chỉ nằm trong biến
         // của request nên cấp cuối đòi nhập lại (hoặc tệ hơn: dùng giá trị cũ).
-        if (rootCause != null) {
+        if (rootCause != null || Object.keys(extra).length) {
+          const pendingSets = [];
+          const pendingParams = [];
+          if (rootCause != null) {
+            pendingParams.push(text(rootCause));
+            pendingSets.push(`root_cause = $${pendingParams.length}`);
+          }
+          for (const [column, value] of Object.entries(extra)) {
+            pendingParams.push(value);
+            pendingSets.push(`${column} = $${pendingParams.length}`);
+          }
+          pendingParams.push(current.id, req.user.tenant_id);
           await client.query(
-            `UPDATE ${table} SET root_cause = $1 WHERE id = $2 AND tenant_id = $3`,
-            [text(rootCause), current.id, req.user.tenant_id],
+            `UPDATE ${table} SET ${pendingSets.join(', ')}
+              WHERE id = $${pendingParams.length - 1} AND tenant_id = $${pendingParams.length}`,
+            pendingParams,
           );
         }
         const approval = await approvalSummary(q, req.user.tenant_id, instance.resource_type, current.id);
         return {
-          value: { __approval_pending: true, row: { ...current, root_cause: rootCause == null ? current.root_cause : text(rootCause), approval } },
+          value: { __approval_pending: true, row: { ...current, root_cause: rootCause == null ? current.root_cause : text(rootCause), ...extra, approval } },
           before: { status: row.status },
           after: {
             status: current.status, approval_status: decision.instance.status,
             approved_level: Number(decision.instance.current_level) - 1,
             ...(rootCause == null ? {} : { root_cause: text(rootCause) }),
+            ...extra,
           },
         };
       }
@@ -413,21 +438,24 @@ projectQualityRouter.post('/ncrs', async (req, res) => {
     const title = String(b.title_vi || '').trim();
     const severity = String(b.severity || 'MINOR').toUpperCase();
     if (!code) return bad(res, 'Cần mã NCR', 'CODE_REQUIRED');
+    if (code.length > 100) return bad(res, 'Mã NCR tối đa 100 ký tự', 'CODE_TOO_LONG');
     if (!title) return bad(res, 'Cần tiêu đề NCR', 'TITLE_REQUIRED');
     if (!['MINOR', 'MAJOR', 'CRITICAL'].includes(severity)) return bad(res, 'severity must be MINOR|MAJOR|CRITICAL', 'SEVERITY_INVALID');
     if (b.due_date && !isIsoDate(b.due_date)) return bad(res, 'due_date must be YYYY-MM-DD', 'DATE_INVALID');
     if (b.raised_on && !isIsoDate(b.raised_on)) return bad(res, 'raised_on must be YYYY-MM-DD', 'DATE_INVALID');
     const zoneId = await assertZoneInProject(project.id, b.zone_id);
+    const inspectionId = bodyInt(b.inspection_id, 'inspection_id');
+    const ownerId = bodyInt(b.owner_id, 'owner_id');
     let inspection = null;
-    if (b.inspection_id) {
+    if (inspectionId != null) {
       inspection = await getDb().prepare(
         'SELECT id FROM qa_inspections WHERE id = ? AND tenant_id = ? AND project_id = ?',
-      ).getAsync(Number(b.inspection_id), req.user.tenant_id, project.id);
+      ).getAsync(inspectionId, req.user.tenant_id, project.id);
       if (!inspection) return res.status(404).json({ error: 'Inspection not found' });
     }
-    if (b.owner_id) {
+    if (ownerId != null) {
       const owner = await getDb().prepare('SELECT id FROM users WHERE id = ? AND tenant_id = ?')
-        .getAsync(Number(b.owner_id), req.user.tenant_id);
+        .getAsync(ownerId, req.user.tenant_id);
       if (!owner) return bad(res, 'owner_id không thuộc tenant', 'OWNER_INVALID');
     }
     const row = await withAudit(req, {
@@ -457,7 +485,7 @@ projectQualityRouter.post('/ncrs', async (req, res) => {
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9, ${BUSINESS_TODAY_SQL}),$10,$11,$12,$13,$14) RETURNING *`,
         [req.user.tenant_id, project.id, zoneId, inspection?.id || null, code, text(title),
           text(b.description), severity, b.raised_on || null, b.due_date || null,
-          b.owner_id ? Number(b.owner_id) : null, req.user.id, req.user.id,
+          ownerId, req.user.id, req.user.id,
           b.root_cause == null ? null : text(b.root_cause)],
       );
       return r.rows[0];
@@ -572,9 +600,10 @@ qualityRouter.patch('/ncrs/:id', async (req, res) => {
     const severity = b.severity == null ? row.severity : String(b.severity).toUpperCase();
     if (!['MINOR', 'MAJOR', 'CRITICAL'].includes(severity)) return bad(res, 'severity must be MINOR|MAJOR|CRITICAL', 'SEVERITY_INVALID');
     const zoneId = b.zone_id === undefined ? row.zone_id : await assertZoneInProject(row.project_id, b.zone_id);
-    if (b.owner_id) {
+    const ownerId = bodyInt(b.owner_id, 'owner_id');
+    if (ownerId != null) {
       const owner = await getDb().prepare('SELECT id FROM users WHERE id = ? AND tenant_id = ?')
-        .getAsync(Number(b.owner_id), req.user.tenant_id);
+        .getAsync(ownerId, req.user.tenant_id);
       if (!owner) return bad(res, 'owner_id không thuộc tenant', 'OWNER_INVALID');
     }
     const updated = await withAudit(req, {
@@ -593,7 +622,7 @@ qualityRouter.patch('/ncrs/:id', async (req, res) => {
                 zone_id = $6, root_cause = COALESCE($7, root_cause)
           WHERE id = $8 RETURNING *`,
         [b.title_vi == null ? null : text(b.title_vi), b.description == null ? null : text(b.description),
-          severity, b.due_date || null, b.owner_id ? Number(b.owner_id) : null,
+          severity, b.due_date || null, ownerId,
           zoneId, b.root_cause == null ? null : text(b.root_cause), row.id],
       );
       return r.rows[0];
@@ -755,6 +784,7 @@ projectQualityRouter.post('/hse-incidents', async (req, res) => {
     const type = String(b.incident_type || 'NEAR_MISS').toUpperCase();
     const severity = String(b.severity || 'LOW').toUpperCase();
     if (!code) return bad(res, 'Cần mã sự cố', 'CODE_REQUIRED');
+    if (code.length > 100) return bad(res, 'Mã sự cố tối đa 100 ký tự', 'CODE_TOO_LONG');
     if (!title) return bad(res, 'Cần tiêu đề sự cố', 'TITLE_REQUIRED');
     if (!['INJURY', 'NEAR_MISS', 'PROPERTY_DAMAGE', 'ENVIRONMENT', 'OTHER'].includes(type)) return bad(res, 'incident_type không hợp lệ', 'TYPE_INVALID');
     if (!['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(severity)) return bad(res, 'severity must be LOW|MEDIUM|HIGH|CRITICAL', 'SEVERITY_INVALID');

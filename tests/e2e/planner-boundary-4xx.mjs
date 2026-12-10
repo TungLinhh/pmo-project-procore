@@ -129,6 +129,14 @@ const reversed = await hit('POST', `/api/work-items/${workItemId}/productivity`,
 ok(reversed.status === 400, `POST productivity ← period_end < period_start: 400 (got ${reversed.status})`);
 unchanged('productivity tạo rác', 'work_item_productivity', productivity);
 
+// --- project-history.js: :snapshotId / :answerId không phải số ---
+// Trước đây Number(param) đi thẳng vào SQL: 'abc' thành NaN rồi Postgres
+// ném `invalid input syntax for type integer` => 500.
+expect4xx('GET /projects/:id/snapshots/abc',
+  await hit('GET', `/api/projects/${projectId}/snapshots/abc`));
+expect4xx('GET /projects/:id/answer-evidence/abc',
+  await hit('GET', `/api/projects/${projectId}/answer-evidence/abc`));
+
 // --- dự án không tồn tại: 404, không 500 (404 cố ý không mang mã ứng dụng) ---
 expect4xx('GET /projects/:id/issues ← project không tồn tại',
   await hit('GET', '/api/projects/2147483647/issues'), null);

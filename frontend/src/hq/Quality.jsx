@@ -391,11 +391,11 @@ export default function Quality() {
     if (ok) setIncidentDetail(await quality.getIncident(incidentDetail.id));
   }
 
-  const tabs = useMemo(() => [
+  const tabs = [
     { id: 'inspection', label: t('qual.tab_inspection') },
     { id: 'ncr', label: t('qual.tab_ncr') },
     { id: 'incident', label: t('qual.tab_incident') },
-  ], []);
+  ];
   const dq = summary?.data_quality || [];
   const dqText = (code) => (tr(`qual.dq.${code}`, code));
 

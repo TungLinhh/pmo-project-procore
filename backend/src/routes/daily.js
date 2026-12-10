@@ -874,10 +874,11 @@ router.post('/daily-reports/:id/photos', upload.array('photos', 20), async (req,
 
   try {
     const uploaded = await withAudit(req, {
-      action: 'UPLOAD', resourceType: 'daily_photo',
+      action: 'UPLOAD', resourceType: 'daily_photo', resourceId: editable.id,
       context: { daily_report_id: Number(req.params.id), count: savedFiles.length },
       note: `Upload ${savedFiles.length} ảnh vào daily report ${req.params.id}`,
     }, async (client) => {
+      await assertReportEditable(client, editable.id);
       for (const { file, saved } of savedFiles) {
         const ins = await client.query(
           `INSERT INTO daily_photos (daily_report_id, file_path, file_name, mime_type, file_size, uploaded_by, uploaded_at) VALUES ($1, $2, $3, $4, $5, $6, now()) RETURNING *`,

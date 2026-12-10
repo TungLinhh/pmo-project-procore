@@ -3,7 +3,7 @@
 // Màn này thay mô hình dẹt `materials.request_date_1..4` / `delivery_date_1..4`:
 // mỗi đợt yêu cầu và mỗi đợt giao là một dòng riêng, không giới hạn 4. Tồn kho
 // chỉ đọc từ sổ giao dịch đã ghi sổ, không có ô "nhập %" hay số tồn gõ tay.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { procurement, masterData } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
@@ -143,9 +143,20 @@ export default function Procurement() {
 
   useEffect(() => {
     if (!projectId) return;
-    procurement.listMaterialRequests(projectId, { status: 'APPROVED', limit: 200 })
-      .then((page) => setPoMrOptions(page.rows || []))
-      .catch(() => setPoMrOptions([]));
+    (async () => {
+      try {
+        const rows = [];
+        for (let offset = 0; ;) {
+          const page = await procurement.listMaterialRequests(projectId, { status: 'APPROVED', limit: 200, offset });
+          const batch = page.rows || [];
+          rows.push(...batch);
+          const total = Number(page.total);
+          if (!batch.length || !Number.isFinite(total) || rows.length >= total) break;
+          offset += batch.length;
+        }
+        setPoMrOptions(rows);
+      } catch { setPoMrOptions([]); }
+    })();
   }, [projectId, reload]);
 
   const refresh = () => setReload((n) => n + 1);
@@ -288,12 +299,12 @@ export default function Procurement() {
     }), 'proc.vendor_created').then((ok) => { if (ok) setVendorForm({ code: '', name: '' }); });
   }
 
-  const tabs = useMemo(() => ([
+  const tabs = [
     { id: 'mr', label: t('proc.tab.mr') },
     { id: 'po', label: t('proc.tab.po') },
     { id: 'grn', label: t('proc.tab.grn') },
     { id: 'stock', label: t('proc.tab.stock') },
-  ]), []);
+  ];
 
   const reject = (row) => {
     const reason = window.prompt(t('proc.reject_reason'));

@@ -62,6 +62,7 @@ export default function Payment() {
   const viewKey = JSON.stringify([selectedProject, requestStatus]);
   const [queuePage, setQueuePage] = useKeyedState(viewKey, 1);
   const QUEUE_SIZE = 20;
+  const [knownQueueTotal, setKnownQueueTotal] = useState(null);
   // Hợp đồng đang mở chi tiết (gộp, một lúc một cái).
   const [openContract, setOpenContract] = useKeyedState(viewKey, null);
   const [ledgerPage, setLedgerPage] = useKeyedState(viewKey, 1);
@@ -97,10 +98,13 @@ export default function Payment() {
   const setPayments = update => mainResource.setData(previous => ({ ...previous, payments: typeof update === 'function' ? update(previous.payments) : update }));
 
   // T34: hàng đợi phẳng — filter status + phân trang ở server, tổng từ header.
-  const queueResource = useAsyncResource(canRead && selectedProject ? JSON.stringify([selectedProject, reloadTick, requestStatus, queuePage]) : null, async signal => {
-        const params = new URLSearchParams({ limit: String(QUEUE_SIZE), offset: String((queuePage - 1) * QUEUE_SIZE) });
+  const queuePageCount = Math.max(1, Math.ceil((knownQueueTotal ?? 0) / QUEUE_SIZE));
+  const safeQueuePage = knownQueueTotal == null ? queuePage : Math.min(Math.max(1, queuePage), queuePageCount);
+  const queueResource = useAsyncResource(canRead && selectedProject ? JSON.stringify([selectedProject, reloadTick, requestStatus, safeQueuePage]) : null, async signal => {
+        const params = new URLSearchParams({ limit: String(QUEUE_SIZE), offset: String((safeQueuePage - 1) * QUEUE_SIZE) });
         if (requestStatus) params.set('status', requestStatus);
         const { rows, total } = await requestPage(`/projects/${selectedProject}/payment-requests?${params}`, { signal });
+        setKnownQueueTotal(total);
         return { queueItems: Array.isArray(rows) ? rows : [], queueTotal: total };
   }, { queueItems: [], queueTotal: null });
   const { queueItems, queueTotal } = queueResource.data;
@@ -519,7 +523,7 @@ export default function Payment() {
          </tbody>
        </table></div></div>
       }
-      {!loading && !queueLoading && queueTotal != null && <TablePagination page={queuePage} pageCount={Math.max(1, Math.ceil(queueTotal / QUEUE_SIZE))} total={queueTotal} pageSize={QUEUE_SIZE} onPageChange={setQueuePage} unitKey="unit.row" />}
+      {!loading && !queueLoading && queueTotal != null && <TablePagination page={safeQueuePage} pageCount={Math.max(1, Math.ceil(queueTotal / QUEUE_SIZE))} total={queueTotal} pageSize={QUEUE_SIZE} onPageChange={setQueuePage} unitKey="unit.row" />}
 
       {openContractDetail() && (
         <div className="section" data-testid="pay-contract-detail">

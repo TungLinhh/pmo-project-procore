@@ -8,7 +8,7 @@
 import { getDb } from '../db/index.js';
 import { withAudit } from './with-audit.js';
 import { proposalFingerprint } from './schedule-proposal.js';
-import { computeCpm, compressSchedule, mapToCalendar, rowDurationDays, dateDiffDays, normalizeGaps, detectSummaryRows } from './cpm.js';
+import { computeCpm, compressSchedule, mapToCalendar, rowDurationDays, dateDiffDays, normalizeGaps, detectSummaryRows, workingDayBudget } from './cpm.js';
 import { localDateStr, dateOnly, parseDateOnly } from './dates.js';
 import { normalizeProgress, isCompleteProgress } from './progress-presentation.js';
 
@@ -54,19 +54,22 @@ export async function runReplanCompression(db, tenantId, rows, links, targetEnd,
   const liveLinks = links.filter((l) => !excluded.has(l.predecessor_id) && !excluded.has(l.successor_id));
   const items = toEngineItems(live);
   const anchor = todayStr();
-  const targetDays = dateDiffDays(anchor, targetEnd);
-  if (targetDays == null) throw Object.assign(new Error('target_end_date must be YYYY-MM-DD'), { status: 400 });
-  const comp = compressSchedule(items, liveLinks, targetDays, policy);
-  const final = computeCpm(items.map((i) => ({ id: i.id, duration_days: comp.durations[i.id] ?? i.duration_days })), liveLinks);
+  if (dateDiffDays(anchor, targetEnd) == null) throw Object.assign(new Error('target_end_date must be YYYY-MM-DD'), { status: 400 });
   const asStr = (v) => dateOnly(v);
+  // Nạp ngày nghỉ trước rồi mới tính ngân sách ngày công — cùng đường với
+  // schedule-compress. Lỗi DB phải ném ra handler, không nuốt thành "không có ngày nghỉ".
   const hols = await db.prepare(
     `SELECT holiday_date AS d FROM site_holidays
      WHERE (tenant_id IS NULL OR tenant_id = ?) AND holiday_date BETWEEN ? AND ?`
-  ).allAsync(tenantId, anchor, targetEnd).catch(() => []);
+  ).allAsync(tenantId, anchor, targetEnd);
   const gaps = normalizeGaps([
     ...(policy.suspensions || []),
     ...hols.map((h) => ({ from: asStr(h.d), to: asStr(h.d) })),
   ]);
+  const targetDays = workingDayBudget(anchor, targetEnd, gaps);
+  if (targetDays == null) throw Object.assign(new Error('target_end_date must be YYYY-MM-DD'), { status: 400 });
+  const comp = compressSchedule(items, liveLinks, targetDays, policy);
+  const final = computeCpm(items.map((i) => ({ id: i.id, duration_days: comp.durations[i.id] ?? i.duration_days })), liveLinks);
   const cal = mapToCalendar(live, comp.durations, final.es, anchor, todayStr(), gaps);
   for (const r of rows) {
     if (excluded.has(r.id)) {

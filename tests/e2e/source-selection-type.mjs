@@ -312,6 +312,39 @@ try {
       && legacyTypes.includes('shop_drawing:43')
       && legacyTypes.includes('material_submittal:6'),
     JSON.stringify(legacyTypes));
+
+  // ── (B16) progress v2: progress_pct = earned; đủ khối lượng thì không quá hạn ──
+  const pidH = await newProject('H');
+  const zoneH = await zoneOf(pidH, 'ZH');
+  const boqH = Number((await s.db.query(
+    `INSERT INTO boq_items (tenant_id, project_id, code, description_vi, unit, contract_qty, unit_rate, created_by)
+     VALUES ($1,$2,'SST-H-BOQ','Bê tông H','m3',100,10,$3) RETURNING id`,
+    [tenantId, pidH, adminId],
+  )).rows[0].id);
+  const addActivityH = async (code, withBoq) => Number((await s.db.query(
+    `INSERT INTO activities (tenant_id, project_id, boq_item_id, zone_id, code, name_vi, planned_start, planned_end, duration_days, status, created_by)
+     VALUES ($1,$2,$3,$4,$5,'Hạng mục H', CURRENT_DATE - 10, CURRENT_DATE - 1, 10, 'IN_PROGRESS', $6) RETURNING id`,
+    [tenantId, pidH, withBoq ? boqH : null, zoneH, code, adminId],
+  )).rows[0].id);
+  const actFull = await addActivityH('SST-H-FULL', true);
+  const actPart = await addActivityH('SST-H-PART', true);
+  const actNoBoq = await addActivityH('SST-H-NOBOQ', false);
+  await s.db.query(
+    `INSERT INTO progress_entries (tenant_id, project_id, boq_item_id, activity_id, entry_date, qty, status, verified_at, created_by)
+     VALUES ($1,$2,$3,$4,CURRENT_DATE,100,'VERIFIED',now(),$5), ($1,$2,$3,$6,CURRENT_DATE,25,'VERIFIED',now(),$5)`,
+    [tenantId, pidH, boqH, actFull, adminId, actPart],
+  );
+  const rowsH = await sot.readProgressActivities(pidH, dbAdapter);
+  const byIdH = new Map(rowsH.map((r) => [Number(r.id), r]));
+  check('(B16) v2 đủ khối lượng: progress_pct=1 và không quá hạn dù quá ngày kế hoạch',
+    byIdH.get(actFull)?.progress_pct === 1 && byIdH.get(actFull)?.is_overdue === false,
+    JSON.stringify(byIdH.get(actFull)));
+  check('(B16) v2 chưa đủ khối lượng: progress_pct=earned (0.25) và quá hạn',
+    byIdH.get(actPart)?.progress_pct === 0.25 && byIdH.get(actPart)?.is_overdue === true,
+    JSON.stringify(byIdH.get(actPart)));
+  check('(B16) v2 không có contract_qty: progress_pct=null',
+    byIdH.get(actNoBoq)?.progress_pct === null,
+    JSON.stringify(byIdH.get(actNoBoq)));
 } finally {
   for (const listener of cleanupListeners) process.removeListener('exit', listener);
   restoreEnv();

@@ -24,12 +24,15 @@ export default function PlannerApprovalQueue() {
   const [error, setError] = useState('');
   const [requestId, setRequestId] = useState(null);
 
+  const pageCount = Math.max(1, Math.ceil(total / 25));
+  const safeOffset = Math.min(Math.max(0, offset), (pageCount - 1) * 25);
+
   async function load() {
     setLoading(true);
     setError('');
     setRequestId(null);
     try {
-      const page = await requestPage(`/planner/approval-queue?limit=25&offset=${offset}`);
+      const page = await requestPage(`/planner/approval-queue?limit=25&offset=${safeOffset}`);
       setRows(page.rows);
       setTotal(page.total || 0);
       if (selected && !page.rows.some((row) => row.id === selected.id)) setSelected(null);
@@ -39,7 +42,7 @@ export default function PlannerApprovalQueue() {
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offset]);
+  }, [safeOffset]);
 
   async function approve() {
     if (!selected || !draft || !reason.trim()) return;
@@ -96,7 +99,7 @@ export default function PlannerApprovalQueue() {
           </section>}
         </div>}
       </article>)}</div>
-      {total > 0 && <div className="table-page-actions"><button disabled={!offset || loading} onClick={() => setOffset((value) => Math.max(0, value - 25))}>{t('history.previous')}</button><span>{offset + 1}–{Math.min(offset + rows.length, total)} / {formatApiNumber(total)}</span><button disabled={offset + rows.length >= total || loading} onClick={() => setOffset((value) => value + 25)}>{t('history.next')}</button></div>}
+      {total > 0 && <div className="table-page-actions"><button disabled={!safeOffset || loading} onClick={() => setOffset(Math.max(0, safeOffset - 25))}>{t('history.previous')}</button><span>{safeOffset + 1}–{Math.min(safeOffset + rows.length, total)} / {formatApiNumber(total)}</span><button disabled={safeOffset + rows.length >= total || loading} onClick={() => setOffset(safeOffset + 25)}>{t('history.next')}</button></div>}
     </>}
   </section>;
 }

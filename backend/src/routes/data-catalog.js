@@ -147,7 +147,7 @@ const TABLES = {
 
 // Hai dataset đọc cùng miền `progress`. Nguồn của miền đó do
 // lib/source-of-truth.js quyết (một miền, một nguồn) — route không tự đoán.
-const PROGRESS_DATASETS = new Set(['schedule', 'work-items']);
+const PROGRESS_DATASETS = new Set(['schedule', 'work-items', 'data-quality']);
 
 // Bảng đọc cho miền `progress` khi Resolution nói 'v2'. Cùng shape với TABLES
 // để countRows/summaryRecord/table endpoint dùng chung; chỉ được chọn qua
@@ -181,6 +181,17 @@ const PROGRESS_V2_TABLES = {
     sort: { id: 'pe.id', code: 'b.code', name: 'name_vi', type: 'pe.status', progress: 'progress_pct', created: 'pe.created_at' },
     last: 'pe.created_at',
   },
+  // Thẻ data-quality: cùng shape tối thiểu với bản legacy (id/name/created) để
+  // countRows/summaryRecord dùng chung; số gap thật tính ở qualityRows v2 bên dưới.
+  'data-quality': {
+    scope: 'project',
+    from: 'activities a',
+    where: () => ({ sql: 'a.project_id = ?', params: [] }),
+    select: 'a.id, a.name_vi, a.created_at',
+    search: ['a.name_vi', 'a.code'],
+    sort: { id: 'a.id', name: 'a.name_vi', created: 'a.created_at' },
+    last: 'a.created_at',
+  },
 };
 
 // Miền `progress` chọn nguồn theo activities, nhưng hai dataset của nó không đầy
@@ -198,6 +209,19 @@ async function workItemsResolution(projectId, progressResolution, db) {
   return { ...progressResolution, source: 'legacy', hidden_legacy: 0, reason: 'v2_has_no_progress_entries' };
 }
 
+// Gap cho activity v2: duration/weight/qty/unit suy từ activities + BOQ đi kèm.
+// Không có work_item_id/item_type/is_leaf như bản legacy (activities không có
+// các cột đó nên qualityGapRows bỏ qua hai nhóm gap legacy-only thay vì báo giả).
+const QUALITY_V2_QUERY = `
+  SELECT a.id, a.code AS activity_code, a.duration_days AS plan_duration_days,
+         CASE WHEN b.contract_qty > 0 AND b.unit_rate > 0 THEN b.contract_qty * b.unit_rate END AS weight,
+         NULL::int AS department_id, NULL::text AS department_code,
+         b.contract_qty AS quantity, b.unit, NULL::text AS trade
+    FROM activities a
+    JOIN projects p ON p.id = a.project_id
+    LEFT JOIN boq_items b ON b.id = a.boq_item_id AND b.project_id = a.project_id
+   WHERE a.project_id = ? AND p.tenant_id = ? ORDER BY a.id`;
+
 const QUALITY_QUERY = `
   SELECT s.id, s.work_item_id, w.item_type, s.plan_duration_days,
          i.is_leaf, i.weight, i.department_id, COALESCE(i.quantity,w.planned_qty) quantity,
@@ -209,8 +233,8 @@ const QUALITY_QUERY = `
   LEFT JOIN departments d ON d.id=i.department_id AND d.tenant_id=p.tenant_id
   WHERE s.project_id=? AND p.tenant_id=? ORDER BY s.id`;
 
-async function qualityRows(db, projectId, tenantId) {
-  const activities = await db.prepare(QUALITY_QUERY).allAsync(projectId, tenantId);
+async function qualityRows(db, projectId, tenantId, source = null) {
+  const activities = await db.prepare(source === 'v2' ? QUALITY_V2_QUERY : QUALITY_QUERY).allAsync(projectId, tenantId);
   const headcounts = await db.prepare(
     `SELECT m.id,m.headcount FROM daily_manpower m
      JOIN daily_reports r ON r.id=m.daily_report_id JOIN projects p ON p.id=r.project_id
@@ -285,7 +309,7 @@ router.get('/', async (req, res) => {
     // cấu hình mặc định khi miền chưa có dữ liệu v2.
     const progressResolution = projectId ? (await resolveSources(projectId, db)).progress : null;
     const workItemsRes = projectId ? await workItemsResolution(projectId, progressResolution, db) : null;
-    const resolutionFor = (id) => (id === 'schedule' ? progressResolution : id === 'work-items' ? workItemsRes : null);
+    const resolutionFor = (id) => (id === 'schedule' || id === 'data-quality' ? progressResolution : id === 'work-items' ? workItemsRes : null);
     const configFor = (id, legacyConfig) => (resolutionFor(id)?.source === 'v2' ? PROGRESS_V2_TABLES[id] : legacyConfig);
     const datasets = [];
     const role = req.user.is_ceo ? 'CEO' : req.user.role;
@@ -332,10 +356,12 @@ router.get('/', async (req, res) => {
       // đè cả khi `available:false` ⇒ rò số dòng qua total/quality_count
       // (đo: available:false nhưng total=870).
       if (quality?.available) {
-        const gaps = await qualityRows(db, projectId, req.user.tenant_id);
+        const gaps = await qualityRows(db, projectId, req.user.tenant_id, progressResolution?.source);
         quality.total = gaps.length;
         quality.quality_count = gaps.length;
-        quality.last_record = (await db.prepare('SELECT max(created_at) last_record FROM construction_schedule_items WHERE project_id = ?').getAsync(projectId)).last_record || null;
+        quality.last_record = (await db.prepare(progressResolution?.source === 'v2'
+          ? 'SELECT max(created_at) last_record FROM activities WHERE project_id = ?'
+          : 'SELECT max(created_at) last_record FROM construction_schedule_items WHERE project_id = ?').getAsync(projectId)).last_record || null;
       }
     }
     res.json({
@@ -381,7 +407,7 @@ router.get('/tables/:dataset', async (req, res) => {
     addFilters(where, params, config, req.query);
     const clause = where.join(' AND ');
     if (id === 'data-quality') {
-      rows = await qualityRows(db, projectId, req.user.tenant_id);
+      rows = await qualityRows(db, projectId, req.user.tenant_id, datasetResolution?.source);
       const search = String(req.query.search || '').trim().toLowerCase();
       if (search) rows = rows.filter((row) => [row.activity_code, row.record_type, row.record_id, row.gaps].some((value) => String(value ?? '').toLowerCase().includes(search)));
       const sortBy = new Set(['record_id', 'record_type', 'activity_code', 'gaps']);

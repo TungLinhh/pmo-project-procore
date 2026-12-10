@@ -43,6 +43,7 @@ export default function Progress() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useKeyedState(JSON.stringify([projectId, status]), 1);
   const [reload, setReload] = useState(0);
+  const [knownTotal, setKnownTotal] = useState(0);
   const [busy, setBusy] = useState(false);
 
   const [boqOpen, setBoqOpen] = useState(false);
@@ -50,20 +51,21 @@ export default function Progress() {
   const [entryOpen, setEntryOpen] = useState(false);
   const [entryForm, setEntryForm] = useState(emptyEntry);
 
-  const { data: { summary, boq, entries, total }, loading, error } = useAsyncResource(
-    projectId ? JSON.stringify([projectId, page, status, reload]) : null, async () => {
-    const params = { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
+  const pageCount = Math.max(1, Math.ceil((knownTotal || 0) / PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, page), pageCount);
+  const { data: { summary, boq, entries }, loading, error } = useAsyncResource(
+    projectId ? JSON.stringify([projectId, safePage, status, reload]) : null, async () => {
+    const params = { limit: PAGE_SIZE, offset: (safePage - 1) * PAGE_SIZE };
     if (status) params.status = status;
     const [summaryResult, boqResult, entryResult] = await Promise.all([
       constructionProgress.summary(projectId),
       constructionProgress.listBoq(projectId),
       constructionProgress.listEntries(projectId, params),
     ]);
+    setKnownTotal(entryResult.total ?? (entryResult.rows || []).length);
     return { summary: summaryResult, boq: Array.isArray(boqResult) ? boqResult : (boqResult.rows || []),
       entries: entryResult.rows || [], total: entryResult.total ?? (entryResult.rows || []).length };
   }, { summary: null, boq: [], entries: [], total: 0 });
-
-  const pages = Math.max(1, Math.ceil((total || 0) / PAGE_SIZE));
   const progressText = summary?.progress_pct == null
     ? t('cons.unavailable')
     : `${formatApiNumber(summary.progress_pct, { maximumFractionDigits: 2 })}%`;
@@ -279,11 +281,11 @@ export default function Progress() {
               </table>
             </div>
           )}
-          {pages > 1 && (
+          {pageCount > 1 && (
             <nav className="pagination" aria-label={t('cons.entries')}>
-              <button className="btn btn-secondary" disabled={page <= 1} onClick={() => setPage((n) => n - 1)}>{t('pag.prev')}</button>
-              <span>{page} / {pages}</span>
-              <button className="btn btn-secondary" disabled={page >= pages} onClick={() => setPage((n) => n + 1)}>{t('pag.next')}</button>
+              <button className="btn btn-secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>{t('pag.prev')}</button>
+              <span>{safePage} / {pageCount}</span>
+              <button className="btn btn-secondary" disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)}>{t('pag.next')}</button>
             </nav>
           )}
         </section>

@@ -515,7 +515,8 @@ const PROGRESS_V2_SQL = `SELECT a.id, a.code, a.name_vi AS name, a.status,
        CASE WHEN b.contract_qty > 0 AND b.unit_rate > 0 THEN b.contract_qty * b.unit_rate
             ELSE a.duration_days END AS weight,
        (a.status = 'DONE') AS is_done,
-       (a.status <> 'DONE' AND a.planned_end IS NOT NULL AND a.planned_end < ${BUSINESS_TODAY_SQL}) AS is_overdue
+       (a.status <> 'DONE' AND a.planned_end IS NOT NULL AND a.planned_end < ${BUSINESS_TODAY_SQL}
+        AND NOT (COALESCE(b.contract_qty, 0) > 0 AND COALESCE(pe.verified_qty, 0) >= b.contract_qty)) AS is_overdue
   FROM activities a
   LEFT JOIN zones z ON z.id = a.zone_id
   LEFT JOIN boq_items b ON b.id = a.boq_item_id
@@ -542,8 +543,8 @@ export async function readProgressActivities(projectId, db = getDb(), sources = 
       const verifiedQty = Number(r.verified_qty) || 0;
       const earned = contractQty > 0 ? Math.min(1, verifiedQty / contractQty) : 0;
       return {
-        ...r, source: 'v2', progress_pct: r.is_done ? 1 : null,
-        is_done: Boolean(r.is_done), is_overdue: Boolean(r.is_overdue),
+        ...r, source: 'v2', progress_pct: r.is_done ? 1 : (contractQty > 0 ? earned : null),
+        is_done: Boolean(r.is_done), is_overdue: Boolean(r.is_overdue) && earned < 1,
         earned_fraction: earned,
         earned_weight: (Number(r.weight) || 0) * earned,
       };

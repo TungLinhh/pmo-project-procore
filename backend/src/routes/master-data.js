@@ -64,6 +64,26 @@ router.get('/:resource', async (req, res) => {
   withTotal(res, total.n).json(rows.map((r) => decodePii(table, r)));
 });
 
+// Một bản ghi theo id — màn sửa dùng endpoint này thay vì tải trang đầu rồi
+// `find(id)`: bản ghi thứ 501 trở đi không nằm trong trang đầu nên form báo
+// "không tìm thấy" dù bản ghi có thật. Khóa theo tenant như PATCH/DELETE:
+// id của tenant khác trả 404, không lộ bản ghi.
+router.get('/:resource/:id', async (req, res) => {
+  const table = TABLES[req.params.resource];
+  if (!table) return res.status(404).json({ error: `Unknown resource: ${req.params.resource}` });
+  const db = getDb();
+  let id;
+  try {
+    id = intParam(req.params.id, { name: 'id' });
+  } catch (e) {
+    return res.status(e.status || 400).json(errorBody(e));
+  }
+  const row = await db.prepare(`SELECT * FROM ${table} WHERE id = ? AND tenant_id = ?`)
+    .getAsync(id, req.user.tenant_id);
+  if (!row) return res.status(404).json({ error: 'Not found', code: 'NOT_FOUND' });
+  res.json(decodePii(table, row));
+});
+
 // Cot PII ma hoa theo bang (khớp ENCRYPTED_COLUMNS trong lib/crypto.js cho các
 // bảng master-data). Ghi thì mã hoá; trước khi commit phải chứng minh đọc lại được.
 const PII_COLUMNS = {

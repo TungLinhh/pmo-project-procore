@@ -1,18 +1,30 @@
 import { useState } from 'react';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
-import { request } from '../api/index.js';
+import { request, requestPage } from '../api/index.js';
 import DataState from '../components/DataState.jsx';
 import { toast } from '../components/toast.js';
 import { t, th, useLang } from '../i18n/index.js';
 
 const roleLabel = (user) => t(user.is_ceo ? 'settings.role.ceo' : `settings.role.${String(user.role || '').toLowerCase()}`);
+// Ô chọn bộ phận phải thấy cả bộ phận ngoài 500 dòng đầu: tải hết các trang
+// của danh mục (route trần 500/trang, tổng ở X-Total-Count).
+async function fetchAllDepartments() {
+  const rows = [];
+  for (let offset = 0; ;) {
+    const page = await requestPage(`/master-data/departments?limit=500&offset=${offset}`);
+    rows.push(...page.rows);
+    offset += page.rows.length;
+    if (!page.rows.length || page.total == null || offset >= page.total) break;
+  }
+  return rows;
+}
 
 export default function UsersPermissions() {
   useLang();
   const [busyId, setBusyId] = useState(null);
   const [retry, setRetry] = useState(0);
   const { data, error: failure, loading, setData } = useAsyncResource(retry, async () => {
-    const [userRows, deptRows] = await Promise.all([request('/admin/users'), request('/master-data/departments')]);
+    const [userRows, deptRows] = await Promise.all([request('/admin/users'), fetchAllDepartments()]);
     return { users: Array.isArray(userRows) ? userRows : [], departments: Array.isArray(deptRows) ? deptRows : [] };
   });
   const users = data?.users;

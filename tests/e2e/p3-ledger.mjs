@@ -91,6 +91,15 @@ if (!failures) {
     const out = runInit({ ALLOW_LEDGER_ADOPTION: '1' });
     ok(/Adopted/.test(out), 'adoption chạy khi có cờ ALLOW_LEDGER_ADOPTION=1 tường minh');
   } catch (e) { ok(false, `adoption với cờ: ${e.message.slice(0, 200)}`); }
+
+  // 6. Migration 9999xx chưa có rank trong chuỗi phải bị từ chối: trước đây
+  // rank mặc định 0 làm file MỚI chạy trước cả migration nền 0000_*.
+  let unrankedMsg = '';
+  try { orderedMigrationFiles(['0000_naive_nick_fury.sql', '9999zz_fake.sql']); } catch (e) { unrankedMsg = e.message; }
+  ok(/9999zz_fake\.sql/.test(unrankedMsg),
+    `9999zz chưa rank bị từ chối kèm tên file (${unrankedMsg.slice(0, 160) || 'không ném'})`);
+  const based = orderedMigrationFiles(['9999_add_issues_table.sql', '0000_naive_nick_fury.sql']);
+  ok(based[0] === '0000_naive_nick_fury.sql', `0000_* vẫn rank 0 đứng đầu (${based.join(', ')})`);
 }
 
 adminPsql(`DROP DATABASE IF EXISTS ${DBNAME};`);

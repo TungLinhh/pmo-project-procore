@@ -27,6 +27,15 @@ ok(teamFixture.status === 201 && departmentFixture.status === 201, 'tự dựng 
 const teamId = teamFixture.data?.id;
 const departmentId = departmentFixture.data?.id;
 
+// 510 vendor nền **trước** vendor thử bên dưới: GET danh sách xếp theo id và
+// trần 500/trang, nên bản ghi thử nằm ngoài trang đầu — đúng ca mà form sửa
+// cũ (tải trang đầu rồi find) báo "không tìm thấy".
+const bulkTenant = psql("SELECT tenant_id FROM users WHERE email='admin@hbg.com' LIMIT 1");
+psql(`INSERT INTO vendors (tenant_id, code, name, status)
+      SELECT ${bulkTenant}, '${CODE}-B' || lpad(g::text, 4, '0'), 'Bulk vendor', 'ACTIVE'::master_status
+        FROM generate_series(1, 510) g`);
+ok(psql(`SELECT count(*) FROM vendors WHERE code LIKE '${CODE}-B%'`) === '510', 'dựng 510 vendor nền (> một trang 500)');
+
 const created = await api('/api/master-data/vendors', { method: 'POST', ...J(T, {
   code: CODE, name: 'NCC thử CRUD', category: 'Thiết bị', status: 'ACTIVE', contact: '090 000 00 99',
 }) });
@@ -69,6 +78,16 @@ if (id) {
   ok(badStatus.status === 400 && Array.isArray(badStatus.data?.allowed_status) && badStatus.data.allowed_status.includes('ACTIVE'),
     `status sai → 400 kèm giá trị hợp lệ — ${JSON.stringify(badStatus.data?.allowed_status)}`);
   ok((await patch({ status: 'INACTIVE' })).status === 200, 'status hợp lệ → 200');
+
+  // GET theo id (C24): bản ghi nằm sau 510 dòng nền nên không có trong trang
+  // 500 đầu của GET danh sách, nhưng GET-by-id phải lấy đúng nó.
+  ok(Number(psql(`SELECT count(*) FROM vendors WHERE id <= ${id}`)) > 500,
+    'bản ghi thử thực sự đứng sau 500 dòng đầu theo thứ tự id');
+  const byId = await api(`/api/master-data/vendors/${id}`, { headers: H });
+  ok(byId.status === 200 && Number(byId.data?.id) === Number(id) && byId.data?.name === 'NCC đã sửa tên',
+    `GET theo id lấy đúng bản ghi ngoài trang đầu — ${byId.status} "${byId.data?.name}"`);
+  ok((await api('/api/master-data/vendors/99999999', { headers: H })).status === 404,
+    'GET theo id không tồn tại → 404');
 }
 
 // ---- N6: ciphertext hỏng không bao giờ được commit ------------------------
@@ -116,6 +135,9 @@ try {
   const crossTeam = await api('/api/master-data/teams', { method: 'POST', ...J(T, { code: `${CODE}-XT`, name: 'Đội chéo', lead_worker_id: otherWorker }) });
   ok(crossTeam.status === 404, `team.lead_worker_id chéo tenant → 404 (${crossTeam.status})`);
   ok(psql(`SELECT count(*) FROM teams WHERE code = '${CODE}-XT'`) === '0', 'team chéo tenant không được ghi');
+
+  const crossGet = await api(`/api/master-data/teams/${otherTeam}`, { headers: H });
+  ok(crossGet.status === 404, `GET team theo id của tenant khác → 404 (${crossGet.status})`);
 } finally {
   psql(`DELETE FROM workers WHERE tenant_id = ${otherTenant}`);
   psql(`DELETE FROM teams WHERE tenant_id = ${otherTenant}`);
@@ -151,5 +173,7 @@ if (id) {
 }
 psql(`DELETE FROM teams WHERE code = '${CODE}'`);
 psql(`DELETE FROM departments WHERE code = '${CODE}'`);
+psql(`DELETE FROM vendors WHERE code LIKE '${CODE}-B%'`);
+ok(psql(`SELECT count(*) FROM vendors WHERE code LIKE '${CODE}-B%'`) === '0', 'đã dọn 510 vendor nền');
 
 summary();

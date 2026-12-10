@@ -100,8 +100,16 @@ export function listBackups() {
 export function pruneBackups() {
   const dir = backupDir();
   const victims = selectVictims(listBackups().map((b) => b.file));
+  const pruned = [];
   for (const f of victims) {
-    try { rmSync(join(dir, f), { force: true }); } catch {}
+    try {
+      rmSync(join(dir, f), { force: true });
+      pruned.push(f);
+    } catch (e) {
+      // Báo cáo trung thực: file xoá không được KHÔNG tính vào danh sách đã
+      // dọn — trước đây catch nuốt lỗi rồi vẫn trả cả victims như đã prune.
+      console.error(`[backup] không xoá được ${f}: ${e.message}`);
+    }
   }
-  return victims;
+  return pruned;
 }

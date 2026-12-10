@@ -275,6 +275,39 @@ const v2sub = await api(T, `/api/projects/${PID}/submittals`, {
 if (v2sub.status === 201 && v2sub.data?.id) pass('đường thay thế: tạo submittal v2', `id=${v2sub.data.id}`);
 else fail('đường thay thế: tạo submittal v2', `${v2sub.status} ${JSON.stringify(v2sub.data).slice(0, 120)}`);
 
+// Summary: bucket chỉ toàn amount NULL phải trả amount=null, KHÔNG phải 0
+// (0 chỉ đúng khi có dòng đã biết tổng bằng 0). Dự án riêng + tự dọn trong
+// finally vì CLEANUP_SQL ở dưới chỉ phủ PID chính.
+try {
+  const np = await api(T, '/api/projects', { method: 'POST', body: JSON.stringify({ code: `PAY-NULL-${Date.now()}` }) });
+  const NPID = np.data?.id;
+  if (!NPID) throw new Error(`tạo project null-amount thất bại ${JSON.stringify(np.data)}`);
+  try {
+    // psql trả cả command tag ("INSERT 0 1") lẫn id: lấy đúng dòng số.
+    const retId = (sql) => psqlQuery(sql).split('\n').filter((x) => /^\d+$/.test(x)).pop();
+    const nc = retId(`INSERT INTO contracts (project_id, contract_no) VALUES (${NPID}, 'CNT-NULL-${Date.now()}') RETURNING id`);
+    const ni = retId(`INSERT INTO invoices (contract_id, invoice_no) VALUES (${nc}, 'INV-NULL-${Date.now()}') RETURNING id`);
+    psqlQuery(`INSERT INTO payment_requests (invoice_id, request_no, amount, due_date, status) VALUES (${ni}, 'PR-NULL-${Date.now()}', NULL, CURRENT_DATE - 1, 'PENDING')`);
+    const sum = await api(T, `/api/projects/${NPID}/payment-requests/summary`);
+    const rb = sum.data?.buckets?.requested;
+    const ob = sum.data?.buckets?.overdue;
+    if (rb?.amount === null && rb?.known_count === 0 && rb?.unknown_amount === 1
+      && ob?.amount === null && ob?.known_count === 0 && ob?.count === 1) {
+      pass('Summary NULL-only bucket amount=null (requested+overdue)', `requested.amount=${rb.amount} overdue.amount=${ob.amount}`);
+    } else {
+      fail('Summary NULL-only bucket amount=null (requested+overdue)', JSON.stringify(sum.data?.buckets));
+    }
+  } finally {
+    for (const sql of [
+      `DELETE FROM payment_requests WHERE invoice_id IN (SELECT id FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id = ${NPID}))`,
+      `DELETE FROM invoices WHERE contract_id IN (SELECT id FROM contracts WHERE project_id = ${NPID})`,
+      `DELETE FROM contracts WHERE project_id = ${NPID}`,
+      `DELETE FROM project_members WHERE project_id = ${NPID}`,
+      `DELETE FROM projects WHERE id = ${NPID}`,
+    ]) { try { psqlQuery(sql); } catch { break; } }
+  }
+} catch (e) { fail('Summary NULL-only bucket amount=null (requested+overdue)', e.message.slice(0, 160)); }
+
 // Cleanup: everything lives under the throwaway project.
 try {
   const run = (sql) => psqlQuery(sql);

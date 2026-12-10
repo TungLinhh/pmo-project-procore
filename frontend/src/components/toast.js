@@ -20,6 +20,9 @@ const DEDUPE_WINDOW_MS = 30000;
 
 export function reportUnhandled(message) {
   const now = Date.now();
+  for (const [seen, at] of recentlyShown) {
+    if (now - at >= DEDUPE_WINDOW_MS) recentlyShown.delete(seen);
+  }
   const last = recentlyShown.get(message) || 0;
   if (now - last < DEDUPE_WINDOW_MS) return;
   recentlyShown.set(message, now);

@@ -16,7 +16,7 @@
 // Hàm chỉ đọc. Mọi truy vấn khoá `tenant_id` + `project_id`; RLS là lớp hai.
 
 import { getDb } from '../db/index.js';
-import { BUSINESS_TODAY_SQL } from './dates.js';
+import { BUSINESS_TODAY_SQL, businessToday } from './dates.js';
 
 const DAY = 86400000;
 
@@ -25,18 +25,12 @@ const toInt = (value) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-function todayLocal() {
-  const now = new Date();
-  const pad = (part) => String(part).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 function daysLate(dueDate) {
   if (!dueDate) return 0;
   const text = String(dueDate).slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return 0;
   const due = new Date(`${text}T00:00:00`);
-  const today = new Date(`${todayLocal()}T00:00:00`);
+  const today = new Date(`${businessToday()}T00:00:00`);
   if (!Number.isFinite(due.getTime())) return 0;
   return Math.max(0, Math.floor((today - due) / DAY));
 }
@@ -239,7 +233,7 @@ export async function collectDataQuality(tenantId, projectId, options = {}) {
 
   return {
     project_id: pid,
-    as_of: todayLocal(),
+    as_of: businessToday(),
     total: groups.reduce((sum, group) => sum + group.count, 0),
     groups,
   };

@@ -238,4 +238,32 @@ for (const v of ['=1+1', '+1', '-1', '@SUM(1)']) {
 }
 psql(`DELETE FROM audit_log WHERE id = ${csvId}`);
 
+// ===== 7. permission-middleware: tiền tố /api/me không mở quá rộng =======
+// Không có route `/api/members` thật trong index.js (đã kiểm toàn bộ mount),
+// và middleware gắn theo từng router nên gọi HTTP tới /api/members chỉ nhận
+// 404 của catch-all mà không chạm middleware. Probe trung thực duy nhất là
+// gọi thẳng middleware với req giả: /api/members phải rơi nhánh fail-closed
+// 403 (trước sửa: startsWith('/api/me') miễn luôn), còn /api/me và
+// /api/me/privacy vẫn được miễn.
+console.log('\n# permission-middleware: /api/me prefix');
+{
+  const { permissionMiddleware } = await import('../../backend/src/lib/permission-middleware.js');
+  const siteId = Number(psql("SELECT id FROM users WHERE email = 'site@hbg.com' ORDER BY id LIMIT 1"));
+  ok(Number.isInteger(siteId) && siteId > 0, `có user site để đo middleware (${siteId})`);
+  async function runMw(path) {
+    let nextCalled = false; let status = null; let body = null;
+    const req = { method: 'GET', baseUrl: '', path, session: { user_id: siteId }, user: null, body: null };
+    const res = { status(c) { status = c; return this; }, json(b) { body = b; return this; } };
+    await permissionMiddleware(req, res, () => { nextCalled = true; });
+    return { nextCalled, status, body };
+  }
+  const members = await runMw('/api/members');
+  ok(members.status === 403 && !members.nextCalled,
+    `/api/members KHÔNG được miễn như /api/me (got status=${members.status} next=${members.nextCalled} err=${members.body?.error ?? ''})`);
+  for (const p of ['/api/me', '/api/me/privacy']) {
+    const r = await runMw(p);
+    ok(r.nextCalled && r.status === null, `${p} vẫn được miễn quyền (${r.nextCalled ? 'next' : `status=${r.status}`})`);
+  }
+}
+
 summary();

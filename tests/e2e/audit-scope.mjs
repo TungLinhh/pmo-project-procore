@@ -12,6 +12,7 @@ const codeA = `AUD-A-${stamp}`;
 const codeB = `AUD-B-${stamp}`;
 let A = null;
 let B = null;
+let vendorId = null;
 
 
 // Dọn dự án thử nghiệm nếu bài dừng giữa chừng — xem `lib-cleanup.mjs`.
@@ -49,8 +50,16 @@ try {
   const other = await api(`/api/audit?project_id=${B}&limit=50`, { headers: auth(site) });
   ok(other.status === 200 && (other.data || []).length === 0, 'site filtering by another project returns nothing');
 
-  // Admin stays tenant-wide.
-  const adminRows = await api('/api/audit?limit=500', { headers: auth(admin) });
+  // Admin stays tenant-wide. Tự tạo một thao tác cấp tenant (tạo vendor qua
+  // master-data: audit không có project_id) rồi lọc theo user_id của admin —
+  // khẳng định cũ đọc 500 dòng mới nhất toàn hệ thống và đòi có sẵn một dòng
+  // tenant-level trong đó, nên xanh/đỏ theo dữ liệu của lần chạy trước.
+  const adminId = Number(psql("SELECT id FROM users WHERE email='admin@hbg.com' LIMIT 1"));
+  const vendor = await api('/api/master-data/vendors', { method: 'POST', ...J(admin, { code: `AUD-V-${stamp}`, name: 'Audit scope vendor' }) });
+  vendorId = vendor.data?.id ?? null;
+  ok(vendor.status === 201 && !!vendorId, `admin tạo vendor để sinh dòng audit cấp tenant (${vendor.status})`);
+
+  const adminRows = await api(`/api/audit?user_id=${adminId}&limit=500`, { headers: auth(admin) });
   const adminPids = new Set((adminRows.data || []).map((r) => String(r.context?.project_id ?? '')));
   ok(adminRows.status === 200 && adminPids.has(String(A)) && adminPids.has(String(B)), 'admin still sees both projects');
   ok((adminRows.data || []).some((r) => r.context?.project_id == null), 'admin still sees tenant-level rows');
@@ -64,6 +73,10 @@ try {
 } catch (e) {
   ok(false, e.message);
 } finally {
+  if (vendorId) {
+    psql(`DELETE FROM audit_log WHERE resource_type = 'vendors' AND resource_id = ${vendorId}`);
+    psql(`DELETE FROM vendors WHERE id = ${vendorId}`);
+  }
   for (const id of [A, B]) {
     if (!id) continue;
     psql(`DELETE FROM audit_log WHERE context->>'project_id' = '${id}'`);

@@ -71,6 +71,18 @@ try {
   const badName = await api('/api/me/privacy/profile', { method: 'PATCH', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: '' }) });
   (badName.status === 400 ? ok : ng)('rectify guard', `status=${badName.status}`);
 
+  // 3b. RECTIFY voi apply.name la object phai 422, khong ep thanh "[object Object]".
+  const rc = await api('/api/me/privacy/requests', J({ type: 'RECTIFY', detail: 'doi ten' }, T));
+  const rcId = rc.data?.id;
+  (rc.status === 201 && rcId ? ok : ng)('rectify dsr create', `id=${rcId}`);
+  const nameBefore = exec(`SELECT name FROM users WHERE id = ${uid}`);
+  const badApply = await api(`/api/admin/dsr/${rcId}/resolve`, J({ decision: 'DONE', apply: { name: { bad: 1 } } }, A));
+  (badApply.status === 422 ? ok : ng)('dsr apply.name object 422', `status=${badApply.status} err=${badApply.data?.error || ''}`);
+  (exec(`SELECT name FROM users WHERE id = ${uid}`) === nameBefore ? ok : ng)('ten khong doi sau 422', nameBefore);
+  (exec(`SELECT status FROM pdpl_requests WHERE id = ${rcId}`) === 'PENDING' ? ok : ng)('rectify van PENDING sau 422', '');
+  const rej = await api(`/api/admin/dsr/${rcId}/resolve`, J({ decision: 'REJECTED', note: 'test bad apply' }, A));
+  (rej.status === 200 ? ok : ng)('rectify reject cleanup', `status=${rej.status}`);
+
   // 4. Tao ERASE -> admin queue -> duyet -> an danh.
   const er = await api('/api/me/privacy/requests', J({ type: 'ERASE', detail: 'test cleanup' }, T));
   const rid = er.data?.id;

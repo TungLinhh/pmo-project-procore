@@ -2,7 +2,7 @@
 // Chains: 1 row per (department|default, resource_type). Xóa = về legacy.
 import { useState } from 'react';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
-import { request } from '../api/index.js';
+import { request, requestPage } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { useConfirm } from '../components/confirm-context.js';
 import { ICON } from '../icons.jsx';
@@ -17,6 +17,18 @@ const ROLES = ['PM', 'PMO', 'SITE', 'TECHNICAL', 'PROCUREMENT', 'ACCOUNTING', 'A
 // satisfiesLevel ánh is_ceo → 'CEO' nên nấc CEO vẫn tới được người giữ cờ.
 // Giữ nguyên semantics, không đổi nghĩa.
 const api = request;
+// Departments là ô chọn dùng khắp màn: route danh mục trần 500/trang nên tải
+// hết các trang (mẫu MasterDataList), không coi trang đầu là cả danh mục.
+async function fetchAllDepartments() {
+  const rows = [];
+  for (let offset = 0; ;) {
+    const page = await requestPage(`/master-data/departments?limit=500&offset=${offset}`);
+    rows.push(...page.rows);
+    offset += page.rows.length;
+    if (!page.rows.length || page.total == null || offset >= page.total) break;
+  }
+  return rows;
+}
 const resourceLabel = (code) => t(`cc.res.${code}`);
 const roleLabel = (role) => t(`settings.role.${String(role || '').toLowerCase()}`);
 
@@ -30,7 +42,7 @@ export default function ChainConfig() {
     try {
       const [c, d] = await Promise.all([
         api('/approval-chains'),
-        api('/master-data/departments'),
+        fetchAllDepartments(),
       ]);
       return { chains: Array.isArray(c) ? c : [], departments: Array.isArray(d) ? d : [] };
     } catch (e) { toast.error(t('cc.err_load') + e.message); throw e; }

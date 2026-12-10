@@ -77,6 +77,11 @@ function CompressPanelBody({ projectId, onApplied }) {
       }).catch(() => {});
   }, [projectId]);
 
+  async function loadLinks() {
+    const d = await request(`/projects/${projectId}/schedule-links`);
+    setLinks(Array.isArray(d) ? d : []); setLinkCount(Array.isArray(d) ? d.length : null);
+  }
+
   async function autoChain() {
     setBusy(true);
     try {
@@ -93,7 +98,7 @@ function CompressPanelBody({ projectId, onApplied }) {
       const w = await request(`/projects/${projectId}/schedule-links/auto-chain`, { method: 'POST', body: { confirm: true } });
       if (w.error) throw new Error(w.error);
       toast.success(t('cmp.toast_links_created', { n: w.created }));
-      setLinkCount((n) => (n ?? 0) + w.created);
+      await loadLinks();
     } catch (e) { toast.error(t('cmp.err_auto_chain') + e.message); } finally { setBusy(false); }
   }
 
@@ -182,8 +187,7 @@ function CompressPanelBody({ projectId, onApplied }) {
       if (r.error) throw new Error(r.error);
       toast.success(t('cmp.toast_link_created', { id: r.id, pred, type: newType, succ }));
       setNewPred(''); setNewSucc(''); setNewLag(0);
-      const d = await request(`/projects/${projectId}/schedule-links`);
-      setLinks(Array.isArray(d) ? d : []); setLinkCount(Array.isArray(d) ? d.length : null);
+      await loadLinks();
     } catch (e) { toast.error(t('cmp.err_create_link') + e.message); } finally { setBusy(false); }
   }
 

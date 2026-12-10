@@ -45,6 +45,7 @@ export default function Submittals() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useKeyedState(JSON.stringify([projectId, status, type, search]), 1);
   const [reload, setReload] = useState(0);
+  const [knownTotal, setKnownTotal] = useState(0);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState(emptyCreate);
@@ -56,13 +57,16 @@ export default function Submittals() {
   const [reviewForm, setReviewForm] = useState({ level: 1, result: 'APPROVED', comment: '' });
   const [transmittalForm, setTransmittalForm] = useState({ direction: 'OUT', counterparty: '', note: '' });
 
-  const { data: { rows, total }, loading, error } = useAsyncResource(
-    projectId ? JSON.stringify([projectId, page, status, type, search, reload]) : null, async () => {
-    const params = { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
+  const pageCount = Math.max(1, Math.ceil((knownTotal || 0) / PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, page), pageCount);
+  const { data: { rows }, loading, error } = useAsyncResource(
+    projectId ? JSON.stringify([projectId, safePage, status, type, search, reload]) : null, async () => {
+    const params = { limit: PAGE_SIZE, offset: (safePage - 1) * PAGE_SIZE };
     if (status) params.status = status;
     if (type) params.type = type;
     if (search.trim()) params.search = search.trim();
     const result = await submittals.list(projectId, params);
+    setKnownTotal(result.total ?? result.rows.length);
     return { rows: result.rows, total: result.total ?? result.rows.length };
   }, { rows: [], total: 0 });
 
@@ -117,8 +121,7 @@ export default function Submittals() {
     } finally { setBusy(false); }
   }
 
-  const pages = Math.max(1, Math.ceil((total || 0) / PAGE_SIZE));
-  const mayReview = canApprove || canWrite;
+  const mayReview = canApprove;
 
   return (
     <PageShell
@@ -188,11 +191,11 @@ export default function Submittals() {
         </div>
       )}
 
-      {pages > 1 && (
+      {pageCount > 1 && (
         <nav className="pagination" aria-label={t('subm.title')}>
-          <button className="btn btn-secondary" disabled={page <= 1} onClick={() => setPage((n) => n - 1)}>{t('pag.prev')}</button>
-          <span>{page} / {pages}</span>
-          <button className="btn btn-secondary" disabled={page >= pages} onClick={() => setPage((n) => n + 1)}>{t('pag.next')}</button>
+          <button className="btn btn-secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>{t('pag.prev')}</button>
+          <span>{safePage} / {pageCount}</span>
+          <button className="btn btn-secondary" disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)}>{t('pag.next')}</button>
         </nav>
       )}
 

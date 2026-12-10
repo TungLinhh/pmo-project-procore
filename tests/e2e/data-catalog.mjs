@@ -160,7 +160,8 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="data-catalog-card"]') || document.querySelector('[data-testid="page-state"][role="alert"]'));
   assert.equal(await page.locator('h1:visible').count(), 1, 'data hub shows one primary title');
   assert.equal(await page.getByTestId('data-catalog-card').count(), DATASETS.length, 'hub presents each table as a card');
-  assert.equal(await page.getByTestId('data-hidden-legacy').count(), 2, 'both progress cards note the hidden legacy rows');
+  // Ba thẻ theo nguồn v2 (kế hoạch, hạng mục, data-quality — B18) đều ghi chú dòng legacy bị ẩn.
+  assert.equal(await page.getByTestId('data-hidden-legacy').count(), 3, 'all three v2-sourced progress cards note the hidden legacy rows');
   assert.equal(await page.locator('.workspace-project').count(), 1, 'project selector appears only in the shared top bar');
   mkdirSync('artifacts/ui/v2-after/data-hub', { recursive: true });
   await page.screenshot({ path: 'artifacts/ui/v2-after/data-hub/hub-vi-1440x900.png' });

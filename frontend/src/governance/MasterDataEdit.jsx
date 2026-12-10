@@ -14,7 +14,7 @@
 // không lưu được.
 import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { masterData } from '../api/index.js';
+import { masterData, request } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { t, useLang } from '../i18n/index.js';
@@ -81,15 +81,13 @@ export default function MasterDataEdit() {
     let live = true;
     setLoading(true);
     setLoadError('');
-    masterData.list(resource)
-      .then((rows) => {
-        if (!live) return;
-        const found = (Array.isArray(rows) ? rows : []).find((r) => String(r.id) === String(id));
-        if (!found) { setLoadError(t('md.not_found')); setRow(null); return; }
+    request(`/master-data/${resource}/${id}`)
+      .then((found) => {
+        if (!live || !found) return;
         setRow(found);
         setForm(Object.fromEntries(fields.map(([k]) => [k, found[k] ?? ''])));
       })
-      .catch((e) => { if (live) setLoadError(e); })
+      .catch((e) => { if (live) setLoadError(e.status === 404 ? t('md.not_found') : e); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
     // `fields` suy ra từ `resource`+`isEdit`, không cần trong deps.

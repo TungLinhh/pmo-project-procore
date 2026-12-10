@@ -134,6 +134,32 @@ try {
   });
   check('mức độ NCR sai → 422', badSeverity.status === 422 && badSeverity.data.code === 'SEVERITY_INVALID', `${badSeverity.status} ${badSeverity.data.code}`);
 
+  // B4: id trong body không phải số không được xuống SQL thành 500; mã >100 ký tự → 422.
+  for (const [label, body] of [
+    ['zone_id rác', { code: `NCR-GZ-${Date.now()}`, title_vi: 'Zone rác', zone_id: 'abc' }],
+    ['owner_id rác', { code: `NCR-GO-${Date.now()}`, title_vi: 'Owner rác', owner_id: 'abc' }],
+    ['inspection_id rác', { code: `NCR-GI-${Date.now()}`, title_vi: 'Nghiệm thu rác', inspection_id: 'abc' }],
+  ]) {
+    const garbage = await api(site, `/api/projects/${pid}/quality/ncrs`, { method: 'POST', body: JSON.stringify(body) });
+    check(`tạo NCR: ${label} → 422, không 500`, garbage.status === 422, `${garbage.status}`);
+  }
+  const patchGarbage = await api(site, `/api/ncrs/${ncrId}`, {
+    method: 'PATCH', body: JSON.stringify({ owner_id: 'abc' }),
+  });
+  check('sửa NCR: owner_id rác → 422, không 500', patchGarbage.status === 422, `${patchGarbage.status}`);
+  const longNcr = await api(site, `/api/projects/${pid}/quality/ncrs`, {
+    method: 'POST', body: JSON.stringify({ code: 'N'.repeat(101), title_vi: 'Mã quá dài' }),
+  });
+  check('mã NCR dài hơn 100 ký tự → 422', longNcr.status === 422 && longNcr.data.code === 'CODE_TOO_LONG', `${longNcr.status} ${longNcr.data.code}`);
+  const longHse = await api(site, `/api/projects/${pid}/quality/hse-incidents`, {
+    method: 'POST', body: JSON.stringify({ code: 'H'.repeat(101), title_vi: 'Mã sự cố quá dài' }),
+  });
+  check('mã sự cố dài hơn 100 ký tự → 422', longHse.status === 422 && longHse.data.code === 'CODE_TOO_LONG', `${longHse.status} ${longHse.data.code}`);
+  const garbageHseZone = await api(site, `/api/projects/${pid}/quality/hse-incidents`, {
+    method: 'POST', body: JSON.stringify({ code: `HSE-GZ-${Date.now()}`, title_vi: 'Zone rác', zone_id: 'abc' }),
+  });
+  check('tạo sự cố: zone_id rác → 422, không 500', garbageHseZone.status === 422, `${garbageHseZone.status}`);
+
   const jump = await api(site, `/api/ncrs/${ncrId}/transition`, {
     method: 'POST', body: JSON.stringify({ to: 'CLOSED' }),
   });
@@ -353,6 +379,37 @@ try {
   check('NCR cấp 2/2: đóng thật', level2.status === 200 && level2.data.status === 'CLOSED', `${level2.status} ${level2.data?.status}`);
   check('NCR cấp 2/2: audit ghi CLOSED', audit2.action === 'APPROVE' && audit2.after?.status === 'CLOSED',
     `action=${audit2.action} after=${JSON.stringify(audit2.after)}`);
+
+  // B5: đóng sự cố nhiều cấp — investigator nhập ở cấp 1 phải còn sau khi cấp 1 duyệt.
+  const hseChain = await api(admin, '/api/approval-chains', {
+    method: 'POST',
+    body: JSON.stringify({ resource_type: 'hse_incident', levels: [{ level: 1, role: 'PM' }, { level: 2, role: 'TECHNICAL' }] }),
+  });
+  check('cấu hình chain sự cố 2 cấp', hseChain.status === 200, `${hseChain.status}`);
+  const multiHse = await api(site, `/api/projects/${pid}/quality/hse-incidents`, {
+    method: 'POST',
+    body: JSON.stringify({ code: `HSE-MULTI-${Date.now()}`, title_vi: 'Sự cố duyệt hai cấp', incident_type: 'INJURY', severity: 'HIGH' }),
+  });
+  const multiHseId = multiHse.data.id;
+  await api(site, `/api/hse-incidents/${multiHseId}/transition`, { method: 'POST', body: JSON.stringify({ to: 'INVESTIGATING' }) });
+  await api(site, `/api/hse-incidents/${multiHseId}/transition`, { method: 'POST', body: JSON.stringify({ to: 'ACTION' }) });
+  const multiHseAction = await api(site, `/api/hse-incidents/${multiHseId}/actions`, {
+    method: 'POST', body: JSON.stringify({ action_vi: 'Khắc phục giàn giáo' }),
+  });
+  await api(site, `/api/hse-actions/${multiHseAction.data.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'DONE' }) });
+  const hseLevel1 = await api(admin, `/api/hse-incidents/${multiHseId}/transition`, {
+    method: 'POST', body: JSON.stringify({ to: 'CLOSED', root_cause: 'Giàn giáo chưa khoá', investigator: 'Nguyễn Văn An' }),
+  });
+  const hseAfterLevel1 = await api(site, `/api/hse-incidents/${multiHseId}`);
+  check('sự cố cấp 1/2: chưa đóng nhưng đã lưu investigator',
+    hseLevel1.status === 200 && hseAfterLevel1.data?.status === 'ACTION' && hseAfterLevel1.data?.investigator === 'Nguyễn Văn An',
+    `${hseLevel1.status} status=${hseAfterLevel1.data?.status} investigator=${hseAfterLevel1.data?.investigator}`);
+  const hseLevel2 = await api(admin, `/api/hse-incidents/${multiHseId}/transition`, {
+    method: 'POST', body: JSON.stringify({ to: 'CLOSED', root_cause: 'Giàn giáo chưa khoá' }),
+  });
+  check('sự cố cấp 2/2: đóng thật và vẫn giữ investigator',
+    hseLevel2.status === 200 && hseLevel2.data?.status === 'CLOSED' && hseLevel2.data?.investigator === 'Nguyễn Văn An',
+    `${hseLevel2.status} ${hseLevel2.data?.status} investigator=${hseLevel2.data?.investigator}`);
 } finally {
   await s.close();
 }

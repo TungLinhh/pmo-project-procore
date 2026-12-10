@@ -14,6 +14,7 @@ import { findOrCreateProject, findOrCreateZone } from '../../backend/src/service
 import { parse as parseProjectLevel } from '../../backend/src/services/ingest/project_level.js';
 import { parse as parseRfa, commit as commitRfa } from '../../backend/src/services/ingest/rfa_log.js';
 import { parse as parseSpAp, commit as commitSpAp } from '../../backend/src/services/ingest/sp_ap.js';
+import { commit as commitBp } from '../../backend/src/services/ingest/business_process.js';
 import { emitWebhook } from '../../backend/src/lib/erp-webhook.js';
 import { pushFastPRs } from '../../backend/src/lib/erp-fast.js';
 
@@ -186,6 +187,39 @@ try {
   ).getAsync(reProject.id, `REQ-${ts}`);
   ok(inv?.invoice_date === '2026-03-15', `invoice_date đọc từ cột hồ sơ TT, không NULL (got ${inv?.invoice_date})`);
   ok(inv?.request_date === '2026-03-15' && inv?.due_date === '2026-03-20', `các cột ngày khác vẫn đúng (${JSON.stringify(inv)})`);
+
+  // ────────────────────────────────────────────────────────────────────────
+  // 4b. business_process (tx một lượt nạp): dòng hỏng ở tầng khiến lỗi lan ra
+  //     ngoài savepoint từng dòng ⇒ cả lượt rollback — bước cũ còn nguyên, dòng
+  //     tốt trong cùng batch không commit lẻ. (Dòng hỏng tại DB thì savepoint
+  //     cô lập đúng thiết kế: dòng tốt vẫn vào, dòng hỏng chỉ vào errors.)
+  // ────────────────────────────────────────────────────────────────────────
+  const bpCode = `BOUNDARY-BP-${ts}`;
+  const bpCount = async () => Number((await owner.prepare(
+    'SELECT count(*)::int AS n FROM business_process_steps s JOIN business_processes p ON p.id = s.process_id WHERE p.tenant_id = ? AND p.code = ?',
+  ).getAsync(tenantId, bpCode)).n);
+  const bpSeed = await commitBp({ sheets: [{ sheet: 'Quy trình thực hiện dự án', rows: [
+    { rowIndex: 2, ordinal: 1, name_vi: `BP-seed-1-${ts}`, content_vi: null, responsibility_vi: null, verification_vi: null },
+    { rowIndex: 3, ordinal: 2, name_vi: `BP-seed-2-${ts}`, content_vi: null, responsibility_vi: null, verification_vi: null },
+  ] }] }, tenantId, bpCode);
+  ok(bpSeed.ok === 2 && bpSeed.errors === 0, `business_process seed 2 bước (ok=${bpSeed.ok} errors=${bpSeed.errors})`);
+  const bpBefore = await bpCount();
+  let bpThrew = null;
+  try {
+    await commitBp({ sheets: [{ sheet: 'Quy trình thực hiện dự án', rows: [
+      { rowIndex: 2, ordinal: 3, name_vi: `BP-good-${ts}`, content_vi: null, responsibility_vi: null, verification_vi: null },
+      null,
+    ] }] }, tenantId, bpCode);
+  } catch (e) { bpThrew = e; }
+  ok(!!bpThrew, `batch có dòng hỏng (null) ⇒ commit ném lỗi thay vì nuốt (${bpThrew?.message || 'không ném'})`);
+  const bpAfter = await bpCount();
+  ok(bpBefore === 2 && bpAfter === 2, `tx rollback: số bước không đổi sau batch hỏng (${bpBefore} → ${bpAfter})`);
+  const bpOrdinal3 = Number((await owner.prepare(
+    'SELECT count(*)::int AS n FROM business_process_steps s JOIN business_processes p ON p.id = s.process_id WHERE p.tenant_id = ? AND p.code = ? AND s.ordinal = 3',
+  ).getAsync(tenantId, bpCode)).n);
+  ok(bpOrdinal3 === 0, `dòng tốt ordinal 3 không commit lẻ khi batch rollback (đếm ${bpOrdinal3})`);
+  await owner.prepare('DELETE FROM business_process_steps WHERE process_id IN (SELECT id FROM business_processes WHERE tenant_id = ? AND code = ?)').runAsync(tenantId, bpCode);
+  await owner.prepare('DELETE FROM business_processes WHERE tenant_id = ? AND code = ?').runAsync(tenantId, bpCode);
 
   // ────────────────────────────────────────────────────────────────────────
   // 5. data-catalog: available:false không được rò total; work-items chỉ sang

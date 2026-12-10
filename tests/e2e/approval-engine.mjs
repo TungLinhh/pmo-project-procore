@@ -108,6 +108,8 @@ try {
     [{ resource_type: 'submittal', levels: [{ level: 1, role: 'KING' }] }, 400, 'unknown role'],
     [{ resource_type: 'teleport', levels: [{ level: 1, role: 'PM' }] }, 400, 'unknown resource'],
     [{ department_id: 2147483647, resource_type: 'submittal', levels: [{ level: 1, role: 'PM' }] }, 404, 'unknown department'],
+    [{ department_id: 'abc', resource_type: 'submittal', levels: [{ level: 1, role: 'PM' }] }, 400, 'garbage department'],
+    [{ department_id: 0, resource_type: 'submittal', levels: [{ level: 1, role: 'PM' }] }, 400, 'zero department'],
     [{ resource_type: 'submittal', levels: [1, 2, 3, 4, 5, 6].map((level) => ({ level, role: 'PM' })) }, 400, 'six levels'],
   ]) {
     const badChain = await api(admin, '/api/approval-chains', { method: 'POST', body: JSON.stringify(body) });

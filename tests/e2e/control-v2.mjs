@@ -158,8 +158,9 @@ try {
   check('GET health 200', health.status === 200, String(health.status));
   check('tiến độ earned đọc từ BOQ + khối lượng VERIFIED',
     hm.earned_progress_pct === 50 && hm.weight_basis === 'VALUE', `pct=${hm.earned_progress_pct} basis=${hm.weight_basis}`);
+  // B16: CA-2 đã VERIFIED đủ 20/20 nên không còn quá hạn dù quá planned_end; chỉ CA-1 (40/100) quá hạn.
   check('hoạt động quá hạn đọc từ activities',
-    hm.activities_total === 2 && hm.overdue_items === 2, `total=${hm.activities_total} overdue=${hm.overdue_items}`);
+    hm.activities_total === 2 && hm.overdue_items === 1, `total=${hm.activities_total} overdue=${hm.overdue_items}`);
   // Miền shop chỉ đếm submittal loại shop: sub2 là MATERIAL (DRAFT) nên thuộc miền
   // material_submittals, không cộng vào shop. Trước đây total=2/pending=1 vì
   // gộp hai miền và tính cả DRAFT là "pending".
@@ -216,6 +217,19 @@ try {
   check('portfolio có số v2 cho dự án',
     portfolio.status === 200 && mine?.v2?.earned_progress_pct === 50 && mine?.v2?.ncr_open === 1,
     `status=${portfolio.status} pct=${mine?.v2?.earned_progress_pct}`);
+
+  // B17: thêm một dòng trễ thứ hai cho CÙNG đơn PO — PO_OVERDUE phải đếm 1 đơn,
+  // còn lines_overdue vẫn đếm 2 dòng.
+  await s.db.query(
+    `INSERT INTO purchase_order_lines (tenant_id, purchase_order_id, material_code, name_vi, unit, qty, unit_price)
+     VALUES ($1, $2, $3, 'Vật tư trễ thứ ba', 'kg', 10, 5)`,
+    [tenant, po.data.id, `XM-LATE-${Date.now()}`],
+  );
+  const healthLate = await api(admin, `/api/projects/${pid}/health?fresh=1`);
+  const poOverdueEntry = (healthLate.data?.data_quality || []).find((d) => d.code === 'PO_OVERDUE');
+  check('PO_OVERDUE đếm theo đơn (1), không theo dòng (2)',
+    poOverdueEntry?.count === 1 && healthLate.data?.metrics?.material_lines_overdue === 2,
+    `po=${poOverdueEntry?.count} lines=${healthLate.data?.metrics?.material_lines_overdue}`);
 
   // ── Fallback legacy: dự án chỉ có shop_drawings vẫn đọc bảng cũ ──────────
   const legacyProject = await api(admin, '/api/projects', {

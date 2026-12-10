@@ -37,34 +37,39 @@ router.post('/', requireRole('admin', 'ceo'), requireFeature('chains'), async (r
   }
   const v = validateLevels(levels);
   if (!v.ok) return res.status(400).json({ error: v.error });
-  if (department_id) {
-    const dept = await db.prepare('SELECT id FROM departments WHERE id = ? AND tenant_id = ?').getAsync(department_id, req.user.tenant_id);
+  let departmentId = null;
+  if (department_id != null && department_id !== '') {
+    try {
+      departmentId = intParam(department_id, { name: 'department_id' });
+    } catch (e) {
+      return res.status(e.status || 400).json(errorBody(e));
+    }
+  }
+  if (departmentId != null) {
+    const dept = await db.prepare('SELECT id FROM departments WHERE id = ? AND tenant_id = ?').getAsync(departmentId, req.user.tenant_id);
     if (!dept) return res.status(404).json({ error: 'Department not found' });
   }
   try {
     const result = await withAudit(req, {
       action: 'CONFIG', resourceType: 'approval_chain',
-      context: { department_id, resource_type },
-      after: { department_id, resource_type, levels },
-      note: `Cấu hình chain ${resource_type} (${department_id ? 'dept #' + department_id : 'default'})`,
+      context: { department_id: departmentId, resource_type },
+      after: { department_id: departmentId, resource_type, levels },
+      note: `Cấu hình chain ${resource_type} (${departmentId ? 'dept #' + departmentId : 'default'})`,
     }, async (client) => {
-      const existing = await client.query(
-        department_id
-          ? `SELECT id FROM approval_chains WHERE tenant_id = $1 AND department_id = $2 AND resource_type = $3`
-          : `SELECT id FROM approval_chains WHERE tenant_id = $1 AND department_id IS NULL AND resource_type = $2`,
-        department_id ? [req.user.tenant_id, department_id, resource_type] : [req.user.tenant_id, resource_type]
-      );
-      if (existing.rows[0]) {
-        const r = await client.query(
-          `UPDATE approval_chains SET levels = $1 WHERE id = $2 RETURNING *`,
-          [JSON.stringify(levels), existing.rows[0].id]
-        );
-        return r.rows[0];
-      }
-      const r = await client.query(
-        `INSERT INTO approval_chains (tenant_id, department_id, resource_type, levels) VALUES ($1, $2, $3, $4) RETURNING *`,
-        [req.user.tenant_id, department_id, resource_type, JSON.stringify(levels)]
-      );
+      // Một câu upsert thay check-then-insert: hai request cùng tạo chain mặc
+      // định/phòng ban đua nhau sẽ không còn rơi xuống 23505. Hai partial
+      // unique index (0001) tách nhánh NULL/không-NULL nên phải nêu đúng
+      // predicate của index đích trong ON CONFLICT.
+      const sql = departmentId != null
+        ? `INSERT INTO approval_chains (tenant_id, department_id, resource_type, levels)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (tenant_id, department_id, resource_type) WHERE department_id IS NOT NULL
+           DO UPDATE SET levels = EXCLUDED.levels RETURNING *`
+        : `INSERT INTO approval_chains (tenant_id, department_id, resource_type, levels)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (tenant_id, resource_type) WHERE department_id IS NULL
+           DO UPDATE SET levels = EXCLUDED.levels RETURNING *`;
+      const r = await client.query(sql, [req.user.tenant_id, departmentId, resource_type, JSON.stringify(levels)]);
       return r.rows[0];
     });
     res.json(result);

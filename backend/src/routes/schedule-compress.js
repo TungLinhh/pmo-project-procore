@@ -142,7 +142,7 @@ async function runCompression(db, tenantId, rows, links, targetEnd, policy) {
   const hols = await db.prepare(
     `SELECT holiday_date AS d FROM site_holidays
      WHERE (tenant_id IS NULL OR tenant_id = ?) AND holiday_date BETWEEN ? AND ?`
-  ).allAsync(tenantId, anchor, addDays(anchor, SEARCH_HORIZON_DAYS)).catch(() => []);
+  ).allAsync(tenantId, anchor, addDays(anchor, SEARCH_HORIZON_DAYS));
   const holidayDates = new Set(hols.map((h) => asStr(h.d)));
   // Keep the whole known calendar when mapping a schedule, including tails
   // beyond the requested date. The budget itself only counts up to that date.

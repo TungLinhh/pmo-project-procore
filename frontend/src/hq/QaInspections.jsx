@@ -44,8 +44,18 @@ export default function QaInspections() {
   const withZone = (row) => ({ ...row, zone_code: row.zone_code || zoneCode(row.zone_id) });
   const resource = useAsyncResource(projectId, async signal => {
     try {
-      const { rows, total } = await qa.listPage(projectId, { limit: 500 });
-      return { items: rows, serverTotal: total };
+      const rows = [];
+      let serverTotal = null;
+      for (let offset = 0; ;) {
+        const page = await qa.listPage(projectId, { limit: 500, offset });
+        const batch = page.rows || [];
+        rows.push(...batch);
+        serverTotal = page.total ?? serverTotal;
+        const total = Number(page.total);
+        if (!batch.length || !Number.isFinite(total) || rows.length >= total) break;
+        offset += batch.length;
+      }
+      return { items: rows, serverTotal };
     } catch (e) { if (!signal.aborted) toast.error(t('qa.err_load') + e.message); return { items: [], serverTotal: null }; }
   }, { items: [], serverTotal: null });
   const { items, serverTotal } = resource.data;
@@ -98,8 +108,9 @@ export default function QaInspections() {
     return true;
   });
 
-  // Thống kê phía trên tính từ tập full (toàn bộ, qua mọi trang); bảng cắt ở
-  // trình duyệt bên dưới theo filter; vượt 500 thì cảnh báo truncated.
+  // Thống kê phía trên tính từ tập full (toàn bộ các trang đã tải hết); bảng
+  // cắt ở trình duyệt bên dưới theo filter. `truncated` chỉ còn đúng khi
+  // server không báo tổng để biết đã tải hết chưa.
   const page = usePagination(filtered);
   const truncated = serverTotal != null && serverTotal > items.length;
 

@@ -401,6 +401,96 @@ if (projId) {
 }
 
 // ---------------------------------------------------------------------------
+// 5. sync/resolve + MR submit: double-submit song song — đúng một bên thắng
+// ---------------------------------------------------------------------------
+// sync/resolve: nhánh CLIENT claim bằng `UPDATE ... WHERE status='PENDING'`
+// trong transaction (routes/sync.js), nên request thứ hai hoặc 409 (claim hụt)
+// hoặc 422 (đọc lại thì đã RESOLVED) — không bao giờ 200 lần hai, không 5xx.
+// MR submit: `transitionRow` UPDATE có guard `status = <trạng thái đã đọc>`
+// nên kết quả tương tự: một 200, còn lại 409 STALE_RECORD hoặc 422.
+cleanupRowsOnExit(
+  [
+    ['audit_log', "resource_type = 'material_request' AND resource_id IN (SELECT id FROM material_requests WHERE code LIKE 'TST-CONC-MR-%')"],
+    ['approval_steps', "instance_id IN (SELECT id FROM approval_instances WHERE resource_type = 'material_request' AND resource_id IN (SELECT id FROM material_requests WHERE code LIKE 'TST-CONC-MR-%'))"],
+    ['approval_instances', "resource_type = 'material_request' AND resource_id IN (SELECT id FROM material_requests WHERE code LIKE 'TST-CONC-MR-%')"],
+    ['material_request_lines', "material_request_id IN (SELECT id FROM material_requests WHERE code LIKE 'TST-CONC-MR-%')"],
+    ['material_requests', "code LIKE 'TST-CONC-MR-%'"],
+    ['offline_sync_queue', "client_id LIKE 'TST-CONC-%'"],
+  ],
+  { label: 'concurrency-mr-sync' },
+);
+
+{
+  // Dựng hạng mục riêng trong dự án fixture của bài (không mượn dữ liệu dự án
+  // demo — scratch DB không có sẵn hạng mục lịch nào ở project 1).
+  const schedId = (projId && zoneId) ? psql(`
+    INSERT INTO construction_schedule_items
+      (project_id, zone_id, name_vi, plan_start_date, plan_end_date,
+       plan_duration_days, progress_pct, status, created_at)
+    VALUES (${projId}, ${zoneId}, 'Hạng mục thử sync ${stamp}', CURRENT_DATE, CURRENT_DATE + 10,
+            10, 0, 'NOT_STARTED', now()) RETURNING id`) : '';
+  if (!schedId) {
+    ok(false, 'dựng được hạng mục lịch để thử sync/resolve');
+  } else {
+    const enq = await api('/api/sync/enqueue', {
+      method: 'POST', headers: H,
+      body: JSON.stringify({
+        client_id: `TST-CONC-${stamp}-sync`, resource_type: 'construction_schedule_item',
+        server_record_id: Number(schedId), resource_json: { progress_pct: 0.42 },
+      }),
+    });
+    const qid = enq.status === 201 ? Number(enq.data?.id) : null;
+    ok(!!qid, `enqueue được sync item thử (HTTP ${enq.status}${enq.data?.error ? `: ${enq.data.error}` : ''})`);
+    if (qid) {
+      const resolved = await Promise.all([
+        api('/api/sync/resolve', { method: 'POST', headers: H, body: JSON.stringify({ queue_id: qid, winner: 'CLIENT' }) }),
+        api('/api/sync/resolve', { method: 'POST', headers: H, body: JSON.stringify({ queue_id: qid, winner: 'CLIENT' }) }),
+      ]);
+      const codes = resolved.map((r) => r.status).sort((x, y) => x - y);
+      ok(codes[0] === 200 && (codes[1] === 409 || codes[1] === 422) && !codes.some((c) => c >= 500),
+        `sync/resolve double-submit: đúng một 200, còn lại 409/422 (thấy ${JSON.stringify(codes)})`);
+      ok(psql(`SELECT status FROM offline_sync_queue WHERE id = ${qid}`) === 'RESOLVED',
+        'queue item ở RESOLVED sau double-submit');
+      const applies = psql(`SELECT count(*) FROM audit_log WHERE action = 'SYNC_APPLY' AND note LIKE '%queue #${qid}%'`);
+      ok(applies === '1', `chỉ một lần SYNC_APPLY trong audit cho queue #${qid} (thấy ${applies})`);
+      const pct = psql(`SELECT progress_pct FROM construction_schedule_items WHERE id = ${schedId}`);
+      ok(pct === '0.42', `payload CLIENT áp đúng một lần (progress_pct=${pct})`);
+      await db.prepare('DELETE FROM audit_log WHERE note LIKE ?').runAsync(`%queue #${qid}%`).catch(() => {});
+      await db.prepare('DELETE FROM offline_sync_queue WHERE id = ?').runAsync(qid).catch(() => {});
+      await db.prepare('DELETE FROM construction_schedule_items WHERE id = ?').runAsync(schedId).catch(() => {});
+    }
+  }
+
+  const mrMade = await api(`/api/projects/${PROJECT}/procurement/material-requests`, {
+    method: 'POST', headers: H,
+    body: JSON.stringify({
+      code: `TST-CONC-MR-${stamp}`,
+      lines: [{ material_code: 'CONC-X', name_vi: 'Vật tư thử song song', qty: 1 }],
+    }),
+  });
+  const mrId = mrMade.status === 201 ? Number(mrMade.data?.id) : null;
+  ok(!!mrId, `tạo được MR thử để double-submit (HTTP ${mrMade.status}${mrMade.data?.error ? `: ${mrMade.data.error}` : ''})`);
+  if (mrId) {
+    const submits = await Promise.all([
+      api(`/api/material-requests/${mrId}/submit`, { method: 'POST', headers: H }),
+      api(`/api/material-requests/${mrId}/submit`, { method: 'POST', headers: H }),
+    ]);
+    const codes = submits.map((r) => r.status).sort((x, y) => x - y);
+    ok(codes[0] === 200 && (codes[1] === 409 || codes[1] === 422) && !codes.some((c) => c >= 500),
+      `MR submit double-submit: đúng một 200, còn lại 409/422 (thấy ${JSON.stringify(codes)}; lỗi: ${JSON.stringify(submits.map((r) => [r.status, r.data?.code || r.data?.error]))})`);
+    ok(psql(`SELECT status FROM material_requests WHERE id = ${mrId}`) === 'SUBMITTED',
+      'MR ở SUBMITTED sau double-submit');
+    const instances = psql(`SELECT count(*) FROM approval_instances WHERE resource_type = 'material_request' AND resource_id = ${mrId}`);
+    ok(Number(instances) === 1, `chỉ một approval instance sau double-submit (thấy ${instances})`);
+    await db.prepare('DELETE FROM audit_log WHERE resource_type = ? AND resource_id = ?').runAsync('material_request', mrId).catch(() => {});
+    await db.prepare('DELETE FROM approval_steps WHERE instance_id IN (SELECT id FROM approval_instances WHERE resource_type = ? AND resource_id = ?)').runAsync('material_request', mrId).catch(() => {});
+    await db.prepare('DELETE FROM approval_instances WHERE resource_type = ? AND resource_id = ?').runAsync('material_request', mrId).catch(() => {});
+    await db.prepare('DELETE FROM material_request_lines WHERE material_request_id = ?').runAsync(mrId).catch(() => {});
+    await db.prepare('DELETE FROM material_requests WHERE id = ?').runAsync(mrId).catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Dọn
 // ---------------------------------------------------------------------------
 for (const id of madeScenarios) {

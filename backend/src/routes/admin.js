@@ -300,8 +300,11 @@ router.post('/dsr/:id/resolve', async (req, res) => {
         await client.query(`UPDATE auth_refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [target.id]);
       }
       if (decision === 'DONE' && r.type === 'RECTIFY' && apply?.name) {
-        const nm = String(apply.name).trim();
-        if (!nm || nm.length > 200) throw new Error('apply.name 1..200 ky tu');
+        // Object/array/number mà ép String() thành "[object Object]" rồi ghi
+        // làm tên người dùng là sai dữ liệu có thể tin được. Từ chối ở biên.
+        if (typeof apply.name !== 'string') throw Object.assign(new Error('apply.name phai la chuoi'), { status: 422 });
+        const nm = apply.name.trim();
+        if (!nm || nm.length > 200) throw Object.assign(new Error('apply.name 1..200 ky tu'), { status: 422 });
         await client.query('UPDATE users SET name = $1 WHERE id = $2', [nm, target.id]);
       }
       // `AND status = 'PENDING'` trong chính câu UPDATE. Hai admin bấm giải quyết
