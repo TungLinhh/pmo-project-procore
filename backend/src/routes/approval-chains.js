@@ -37,6 +37,33 @@ router.post('/', requireRole('admin', 'ceo'), requireFeature('chains'), async (r
   }
   const v = validateLevels(levels);
   if (!v.ok) return res.status(400).json({ error: v.error });
+  // Audit M7: role của cấp phải qua được gate của route duyệt tương ứng —
+  // cấu hình role không có quyền duyệt (vd TECHNICAL cho submittal) làm vòng
+  // kẹt vĩnh viễn. Ánh xạ tài nguyên -> (module, action) của gate thật.
+  {
+    const { PERMISSION_MATRIX, FULL_ACCESS_ROLES } = await import('../lib/permissions.js');
+    const GATE = {
+      submittal: ['shop', 'approve'], shop_drawing: ['shop', 'approve'],
+      material_request: ['material', 'approve'], purchase_order: ['material', 'approve'],
+      material_submittal: ['shop', 'approve'],
+      ncr: ['issue', 'write'], hse_incident: ['issue', 'write'],
+    };
+    const gate = GATE[resource_type];
+    if (gate) {
+      const [mod, act] = gate;
+      for (const lv of levels) {
+        const role = String(lv.role).trim().toUpperCase();
+        if (FULL_ACCESS_ROLES.includes(role)) continue;
+        const scope = PERMISSION_MATRIX[role]?.[mod]?.[act];
+        if (scope === false || scope === undefined) {
+          return res.status(422).json({
+            error: `Cấp ${lv.level}: vai trò ${role} không có quyền duyệt ${resource_type} (${mod}.${act}) — vòng duyệt sẽ kẹt`,
+            code: 'CHAIN_ROLE_CANNOT_APPROVE',
+          });
+        }
+      }
+    }
+  }
   let departmentId = null;
   if (department_id != null && department_id !== '') {
     try {
