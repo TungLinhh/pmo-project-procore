@@ -45,6 +45,19 @@ router.get('/permissions', (req, res) => {
   res.json({ role: req.user.role, permissions: getPermissions(req.user.is_ceo ? 'CEO' : req.user.role) });
 });
 
+// Cột mã hoá đọc ra cho chủ sở hữu: ciphertext hỏng (bị cắt, sai khoá) là dữ
+// liệu không đọc được nữa, không phải lỗi của cả màn hình. Trả null thay vì ném
+// 500 và thay vì trả chuỗi rác; giá trị thật chỉ được ghi lại qua PUT.
+function decOrNull(stored) {
+  if (!stored) return null;
+  try {
+    return dec(stored);
+  } catch (e) {
+    console.warn('[me] zalo_user_id không giải mã được (ciphertext hỏng hoặc sai DATA_ENC_KEY):', e.message);
+    return null;
+  }
+}
+
 router.get('/notification-prefs', async (req, res) => {
   const db = getDb();
   const u = await db.prepare('SELECT notify_email, notify_zalo, zalo_user_id FROM users WHERE id = ?').getAsync(req.user.id);
@@ -55,15 +68,30 @@ router.get('/notification-prefs', async (req, res) => {
       zalo: u?.notify_zalo === true,
     },
     // zalo_user_id ma hoa cot (task 10) — giai ma khi tra ve chu so huu.
-    zalo_user_id: u?.zalo_user_id ? dec(u.zalo_user_id) : null,
+    zalo_user_id: decOrNull(u?.zalo_user_id),
   });
 });
 
 router.put('/notification-prefs', async (req, res) => {
   const db = getDb();
   const { notify_email, notify_zalo, zalo_user_id } = req.body || {};
+  // zalo_user_id được lưu dưới dạng ciphertext AES-256-GCM: kiểm round-trip
+  // ngay tại biên. enc() ném khi đầu vào đã có prefix enc:v1 nhưng hỏng, và
+  // dec(enc(v)) có thể không trả lại đúng v (khoá sai/đổi giữa chừng). Cả hai
+  // phải là 4xx ở đây, không phải 500 ở lần đọc sau.
+  let storedZalo = null;
+  if (zalo_user_id) {
+    try {
+      storedZalo = enc(zalo_user_id);
+      if (dec(storedZalo) !== String(zalo_user_id)) {
+        throw Object.assign(new Error('zalo_user_id không round-trip được qua mã hoá'), { code: 'ZALO_ID_ROUNDTRIP_FAILED' });
+      }
+    } catch (e) {
+      return res.status(422).json(errorBody(Object.assign(e, { status: 422, code: 'ZALO_ID_ROUNDTRIP_FAILED' })));
+    }
+  }
   await db.prepare(`UPDATE users SET notify_email = ?, notify_zalo = ?, zalo_user_id = ? WHERE id = ?`)
-    .runAsync(notify_email !== false, notify_zalo === true, zalo_user_id ? enc(zalo_user_id) : null, req.user.id);
+    .runAsync(notify_email !== false, notify_zalo === true, storedZalo, req.user.id);
   res.json({ ok: true });
 });
 
