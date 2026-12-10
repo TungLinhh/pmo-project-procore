@@ -19,6 +19,7 @@ import { dataPageLabelForPath } from '../hq/data-catalog-definitions.js';
 
 const WORKSPACES = [
   { id: 'control', to: '/hq', labelKey: 'nav.control_center', icon: ICON.dashboard, routes: ['/hq'] },
+  { id: 'command', to: '/hq/command', labelKey: 'nav.command', icon: ICON.progress, routes: ['/hq/command'] },
   { id: 'alerts', to: '/hq/attention', labelKey: 'workspace.alerts', icon: ICON.issues, badge: 'alerts', routes: ['/hq/attention', '/hq/issues'], tabs: [
     { to: '/hq/attention', labelKey: 'nav.attention' },
     { to: '/hq/issues', labelKey: 'nav.issues' },

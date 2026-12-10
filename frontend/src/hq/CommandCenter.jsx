@@ -1,0 +1,569 @@
+import { useState } from 'react';
+import { construction, constructionProgress, dashboard, getUser, projects, request } from '../api/index.js';
+import ScheduleGantt from '../components/ScheduleGantt.jsx';
+import ZoneMap from '../components/ZoneMap.jsx';
+import DependencyGraph from '../components/DependencyGraph.jsx';
+import DataState from '../components/DataState.jsx';
+import PageShell from '../components/PageShell.jsx';
+import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
+import { t, useLang } from '../i18n/index.js';
+import { formatApiDate, formatApiDay, formatApiNumber } from '../utils/datetime.js';
+import '../styles/command-center.css';
+
+// Portfolio health order: worst first (red, yellow, unknown, green).
+const HEALTH_ORDER = { red: 0, yellow: 1, unknown: 2, green: 3 };
+const healthOf = (row) => {
+  const level = row?.health?.overall;
+  return HEALTH_ORDER[level] != null ? level : 'unknown';
+};
+
+// Linear extrapolation over the last actual points (index domain). Returns
+// null when a fit is not meaningful: fewer than 2 points, a flat index span,
+// or no planned horizon beyond the last actual point.
+function forecastLine(actualByIndex, labelsLength) {
+  const points = actualByIndex
+    .map((value, index) => (value == null ? null : { index, value }))
+    .filter(Boolean)
+    .slice(-4);
+  if (points.length < 2) return null;
+  const last = points[points.length - 1];
+  if (last.index >= labelsLength - 1) return null;
+  const xMean = points.reduce((sum, p) => sum + p.index, 0) / points.length;
+  const yMean = points.reduce((sum, p) => sum + p.value, 0) / points.length;
+  const denom = points.reduce((sum, p) => sum + (p.index - xMean) ** 2, 0);
+  if (!denom) return null;
+  const slope = points.reduce((sum, p) => sum + (p.index - xMean) * (p.value - yMean), 0) / denom;
+  const intercept = yMean - slope * xMean;
+  const line = [{ index: last.index, value: last.value }];
+  for (let index = last.index + 1; index < labelsLength; index += 1) {
+    line.push({ index, value: Math.max(0, intercept + slope * index) });
+  }
+  return line.length > 1 ? line : null;
+}
+
+// Inline SVG planned-vs-actual chart with the optional forecast line.
+// Null weeks break the line instead of being drawn as zero (same rule as
+// SCurveChart in ControlCenter.jsx).
+function CommandSCurve({ curves }) {
+  const curve = curves?.construction;
+  const planned = curve?.planned || { labels: [], values: [] };
+  const actual = curve?.actual || { labels: [], values: [] };
+  const labels = [...new Set([...(planned.labels || []), ...(actual.labels || [])])].sort();
+  const at = (series) => {
+    const map = new Map((series?.labels || []).map((label, i) => [label, series.values?.[i]]));
+    return labels.map((label) => (map.has(label) ? map.get(label) : null));
+  };
+  const plannedValues = at(planned);
+  const actualValues = at(actual);
+  const forecast = labels.length >= 2 ? forecastLine(actualValues, labels.length) : null;
+  const numeric = [...plannedValues, ...actualValues, ...(forecast || []).map((p) => p.value)]
+    .filter((value) => value != null && Number.isFinite(Number(value)));
+  if (labels.length < 2 || numeric.length === 0) {
+    return <DataState kind="empty" reason={t('cmd.scurve_empty')} />;
+  }
+
+  const unit = curves?.unit?.construction;
+  const width = 640;
+  const height = 200;
+  const left = 56;
+  const plotW = width - left - 12;
+  const top = 14;
+  const base = height - 30;
+  const max = Math.max(1, ...numeric.map(Number));
+  const min = Math.min(0, ...numeric.map(Number));
+  const xy = (value, index) => {
+    const x = left + (index * plotW) / (labels.length - 1);
+    const y = base - ((Number(value) - min) / (max - min || 1)) * (base - top);
+    return `${x},${y}`;
+  };
+  const segments = (values) => {
+    const lines = [];
+    const dots = [];
+    let current = [];
+    const flush = () => {
+      if (current.length > 1) lines.push(current.join(' '));
+      else if (current.length === 1) dots.push(current[0]);
+      current = [];
+    };
+    values.forEach((value, index) => {
+      if (value == null) flush();
+      else current.push(xy(value, index));
+    });
+    flush();
+    return { lines, dots };
+  };
+  const plannedSeg = segments(plannedValues);
+  const actualSeg = segments(actualValues);
+  const forecastPoints = forecast ? forecast.map((p) => xy(p.value, p.index)).join(' ') : null;
+  const dot = (pt, color, key) => {
+    const [cx, cy] = pt.split(',').map(Number);
+    return <circle key={key} cx={cx} cy={cy} r="4" fill={color} />;
+  };
+  const fmtAxis = (value) => (unit === '%'
+    ? `${formatApiNumber(value, { maximumFractionDigits: 0 })}%`
+    : formatApiNumber(value, { maximumFractionDigits: 0 }));
+  const rangeTitle = (prefix) => `${prefix}: ${formatApiDay(labels[0])} -> ${formatApiDay(labels[labels.length - 1])}`;
+
+  return (
+    <div data-testid="command-scurve">
+      <svg className="command-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t('cmd.scurve_title')}>
+        <line x1={left} y1={base} x2={left + plotW} y2={base} stroke="var(--c-border)" strokeWidth="1" />
+        <text x={left - 6} y={top + 3} textAnchor="end" fontSize="10" fill="var(--c-text-3)">{fmtAxis(max)}</text>
+        <text x={left - 6} y={base + 3} textAnchor="end" fontSize="10" fill="var(--c-text-3)">{fmtAxis(min)}</text>
+        <text x={left} y={height - 6} textAnchor="start" fontSize="10" fill="var(--c-text-3)">{formatApiDay(labels[0])}</text>
+        <text x={left + plotW} y={height - 6} textAnchor="end" fontSize="10" fill="var(--c-text-3)">{formatApiDay(labels[labels.length - 1])}</text>
+        {plannedSeg.lines.map((pts, i) => (
+          <polyline key={`p${i}`} points={pts} fill="none" stroke="var(--c-text-3)" strokeWidth="2" strokeDasharray="5 4">
+            <title>{rangeTitle(t('cc.legend_planned_short'))}</title>
+          </polyline>
+        ))}
+        {plannedSeg.dots.map((pt, i) => dot(pt, 'var(--c-text-3)', `pd${i}`))}
+        {actualSeg.lines.map((pts, i) => (
+          <polyline key={`a${i}`} points={pts} fill="none" stroke="var(--c-accent)" strokeWidth="3">
+            <title>{rangeTitle(t('cc.legend_actual'))}</title>
+          </polyline>
+        ))}
+        {actualSeg.dots.map((pt, i) => dot(pt, 'var(--c-accent)', `ad${i}`))}
+        {forecastPoints && (
+          <polyline points={forecastPoints} fill="none" stroke="var(--c-watch)" strokeWidth="2" strokeDasharray="6 3">
+            <title>{t('cmd.forecast_note')}</title>
+          </polyline>
+        )}
+      </svg>
+      <div className="command-legend">
+        <span><span className="command-legend-planned" aria-hidden="true">{'┄ '}</span>{t('cc.legend_planned_short')}</span>
+        <span><span aria-hidden="true">{'━ '}</span>{t('cc.legend_actual')}</span>
+        {forecastPoints && <span><span className="command-legend-forecast" aria-hidden="true">{'┄ '}</span>{t('cmd.forecast_note')}</span>}
+        {unit === '%' ? <span>{'%'}</span> : unit === 'count' ? <span>{t('metrics.unit.items')}</span> : unit === 'VND' ? <span>{'VND'}</span> : null}
+      </div>
+      {forecastPoints && <p className="command-caption">{t('cmd.forecast_caption')}</p>}
+    </div>
+  );
+}
+
+const localToday = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+const isItemDone = (item) => String(item?.status || '').toUpperCase() === 'DONE' || (item?.progress != null && Number(item.progress) >= 1);
+const isItemOverdue = (item, today) => !isItemDone(item) && /^\d{4}-\d{2}-\d{2}$/.test(String(item?.end || '').slice(0, 10)) && String(item.end).slice(0, 10) < today;
+
+function groupByZone(items) {
+  const today = localToday();
+  const byZone = new Map();
+  for (const item of items) {
+    const key = String(item?.zoneKey ?? '');
+    if (!byZone.has(key)) byZone.set(key, { key, total: 0, done: 0, overdue: 0 });
+    const zone = byZone.get(key);
+    zone.total += 1;
+    if (isItemDone(item)) zone.done += 1;
+    if (isItemOverdue(item, today)) zone.overdue += 1;
+  }
+  return [...byZone.values()].sort((a, b) => a.key.localeCompare(b.key));
+}
+
+export default function CommandCenter() {
+  useLang();
+  const me = getUser() || {};
+  const privileged = me.role === 'admin' || me.is_ceo;
+  const [projectId, setProjectId] = useProjectSelection();
+  const [filter, setFilter] = useState(null);
+  const [selectedZoneId, setSelectedZoneId] = useKeyedState(projectId, null);
+
+  const portfolioRes = useAsyncResource(
+    privileged ? 'command-portfolio' : null,
+    async () => {
+      const [rowsResult, summaryResult] = await Promise.allSettled([
+        dashboard.portfolio(true),
+        dashboard.summary(),
+      ]);
+      if (rowsResult.status === 'rejected') throw rowsResult.reason;
+      const rows = Array.isArray(rowsResult.value) ? rowsResult.value : [];
+      const stamps = rows
+        .map((row) => row?.project?.updated_at)
+        .map((value) => new Date(value).getTime())
+        .filter((value) => Number.isFinite(value));
+      const sorted = [...rows].sort((a, b) => HEALTH_ORDER[healthOf(a)] - HEALTH_ORDER[healthOf(b)]);
+      return {
+        rows: sorted,
+        closed: summaryResult.status === 'fulfilled' ? summaryResult.value?.projects_closed ?? null : null,
+        updatedAt: stamps.length ? new Date(Math.max(...stamps)).toISOString() : null,
+      };
+    },
+    { rows: [], closed: null, updatedAt: null },
+  );
+  const curvesRes = useAsyncResource(
+    privileged && projectId ? `command-curves:${projectId}` : null,
+    () => projects.sCurves(projectId),
+    null,
+  );
+  const [selectedActivityId, setSelectedActivityId] = useKeyedState(projectId, null);
+  const zonesRes = useAsyncResource(
+    privileged && projectId ? `command-zones:${projectId}` : null,
+    async () => {
+      const asArray = (v) => (Array.isArray(v) ? v : v?.rows || []);
+      const [actsResult, legacyResult, entriesResult, boqResult, zoneListResult, linksResult] = await Promise.all([
+        constructionProgress.listActivities(projectId, { limit: 500 }).catch(() => []),
+        construction.schedule(projectId, { limit: 5000 }).catch(() => []),
+        constructionProgress.listEntries(projectId, { limit: 500 }).catch(() => []),
+        constructionProgress.listBoq(projectId, { limit: 500 }).catch(() => []),
+        request(`/projects/${projectId}/zones`).catch(() => []),
+        request(`/projects/${projectId}/schedule-links`).catch(() => []),
+      ]);
+      const acts = asArray(actsResult);
+      const boqById = new Map(asArray(boqResult).map((b) => [Number(b.id), b]));
+      const verifiedByActivity = new Map();
+      for (const e of asArray(entriesResult)) {
+        if (String(e.status || '').toUpperCase() !== 'VERIFIED' || e.activity_id == null) continue;
+        const key = Number(e.activity_id);
+        verifiedByActivity.set(key, (verifiedByActivity.get(key) || 0) + (Number(e.qty) || 0));
+      }
+      const progressOf = (a) => {
+        if (String(a.status || '').toUpperCase() === 'DONE') return 1;
+        const qty = Number(boqById.get(Number(a.boq_item_id))?.contract_qty);
+        const verified = verifiedByActivity.get(Number(a.id)) || 0;
+        return Number.isFinite(qty) && qty > 0 ? Math.min(1, verified / qty) : null;
+      };
+      const items = acts.length
+        ? acts.map((a) => ({
+            id: a.id, name: a.name_vi || a.code || `#${a.id}`, start: a.planned_start, end: a.planned_end,
+            status: a.status, zoneId: a.zone_id ?? null, zoneKey: String(a.zone_id ?? ''), progress: progressOf(a),
+          }))
+        : asArray(legacyResult).map((a) => ({
+            id: a.id, name: a.name_vi || a.name || `#${a.id}`, start: a.plan_start_date, end: a.plan_end_date,
+            status: a.status, zoneId: a.zone_id ?? null, zoneKey: String(a.zone_code ?? a.zone_id ?? ''),
+            progress: a.progress_pct != null ? Number(a.progress_pct) / (Number(a.progress_pct) > 1 ? 100 : 1) : null,
+          }));
+      return { items, zones: asArray(zoneListResult), links: asArray(linksResult) };
+    },
+    { items: [], zones: [], links: [] },
+  );
+
+  if (!privileged) {
+    return (
+      <PageShell className="command-center" title={t('nav.command')} description={t('cmd.description')}>
+        <DataState kind="forbidden" reason={t('cmd.forbidden_reason')} />
+      </PageShell>
+    );
+  }
+
+  const rows = portfolioRes.data?.rows || [];
+  const closed = portfolioRes.data?.closed ?? null;
+  const updatedAt = portfolioRes.data?.updatedAt ?? null;
+  const redCount = rows.filter((row) => healthOf(row) === 'red').length;
+  const yellowCount = rows.filter((row) => healthOf(row) === 'yellow').length;
+  const overdueValues = rows.map((row) => row?.health?.metrics?.overdue_items ?? null);
+  const overdueKnown = overdueValues.filter((value) => value != null);
+  const overdueTotal = overdueKnown.reduce((sum, value) => sum + (Number(value) || 0), 0);
+  const overdueProjects = rows.filter((row) => Number(row?.health?.metrics?.overdue_items) > 0).length;
+
+  const cards = [
+    {
+      key: null, tone: 'neutral', label: t('cmd.projects_total'), value: rows.length,
+      sub: t('cmd.active_only'), filterKey: null,
+    },
+    {
+      key: 'red', tone: 'red', label: t('cmd.projects_red'), value: redCount,
+      sub: t('cmd.of_total', { total: formatApiNumber(rows.length) }), filterKey: 'red',
+    },
+    {
+      key: 'yellow', tone: 'yellow', label: t('cmd.projects_yellow'), value: yellowCount,
+      sub: t('cmd.of_total', { total: formatApiNumber(rows.length) }), filterKey: 'yellow',
+    },
+    {
+      key: 'overdue', tone: 'red', label: t('cmd.overdue_work'),
+      value: overdueKnown.length ? overdueTotal : t('g.no_data'),
+      sub: overdueKnown.length
+        ? t('cmd.overdue_projects', { count: formatApiNumber(overdueProjects) })
+        : t('cmd.overdue_unavailable'),
+      filterKey: 'overdue',
+    },
+    {
+      key: 'closed', tone: 'neutral', label: t('cmd.projects_closed'),
+      value: closed != null ? closed : t('g.no_data'),
+      sub: t('cmd.closed_sub'), filterKey: 'closed',
+    },
+  ];
+  const activeCard = cards.find((card) => card.filterKey === filter) || null;
+
+  const filteredRows = rows.filter((row) => {
+    if (filter === 'red') return healthOf(row) === 'red';
+    if (filter === 'yellow') return healthOf(row) === 'yellow';
+    if (filter === 'overdue') return Number(row?.health?.metrics?.overdue_items) > 0;
+    if (filter === 'closed') return false;
+    return true;
+  });
+  const selectedRow = projectId ? rows.find((row) => Number(row?.project?.id) === Number(projectId)) || null : null;
+  const scheduleItems = zonesRes.data?.items || [];
+  const zoneRows = groupByZone(scheduleItems);
+  const todayStr = localToday();
+  const visibleItems = selectedZoneId ? scheduleItems.filter((i) => String(i.zoneKey) === String(selectedZoneId)) : scheduleItems;
+  const zoneMapData = (zonesRes.data?.zones || []).map((z) => {
+    const stat = zoneRows.find((r) => r.key === String(z.id) || r.key === String(z.code));
+    return {
+      id: z.id, code: z.code, name: z.name_vi || z.name_en || z.code,
+      polygon: Array.isArray(z.polygon) ? z.polygon : null,
+      progressPct: stat && stat.total > 0 ? stat.done / stat.total : null,
+      overdue: stat?.overdue || 0,
+      hasData: Boolean(stat && stat.total > 0),
+    };
+  });
+  const overdueIds = scheduleItems.filter((i) => isItemOverdue(i, todayStr)).map((i) => i.id);
+  const focusActivityId = selectedActivityId || overdueIds[0] || scheduleItems[0]?.id || null;
+
+  const refresh = () => {
+    portfolioRes.reload();
+    curvesRes.reload();
+    zonesRes.reload();
+  };
+  const toggleCard = (filterKey) => setFilter((prev) => (prev === filterKey ? null : filterKey));
+
+  return (
+    <PageShell className="command-center" title={t('nav.command')} description={t('cmd.description')}>
+      <div className="command-freshness" data-testid="command-freshness">
+        <span>{t('cmd.updated_at')}: <strong>{updatedAt ? formatApiDate(updatedAt) : t('cmd.just_loaded')}</strong></span>
+        <span aria-hidden="true">{'·'}</span>
+        <span>{t('cmd.projects_total')}: <strong>{formatApiNumber(rows.length)}</strong></span>
+        <span aria-hidden="true">{'·'}</span>
+        <span>{t('cmd.projects_closed')}: <strong>{closed != null ? formatApiNumber(closed) : t('g.no_data')}</strong></span>
+        <span className="command-freshness-spacer" />
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={refresh}
+          disabled={portfolioRes.loading}
+          aria-label={t('cmd.refresh')}
+        >
+          {portfolioRes.loading && <span className="spinner" aria-hidden="true" />}
+          {portfolioRes.loading ? t('cmd.refreshing') : t('cmd.refresh')}
+        </button>
+      </div>
+
+      {portfolioRes.error ? (
+        <DataState kind="error" reason={portfolioRes.error.message} requestId={portfolioRes.error.requestId} retry={refresh} />
+      ) : portfolioRes.loading && rows.length === 0 ? (
+        <DataState kind="loading" />
+      ) : (
+        <>
+          <div className="command-scorecards" role="group" aria-label={t('cmd.scorecards')} data-testid="command-scorecards">
+            {cards.map((card) => (
+              <button
+                key={card.label}
+                type="button"
+                className="command-card"
+                data-tone={card.tone}
+                aria-pressed={filter === card.filterKey}
+                onClick={() => toggleCard(card.filterKey)}
+              >
+                <span className="command-card-label">{card.label}</span>
+                <span className="command-card-value">{card.value}</span>
+                <span className="command-card-sub">{card.sub}</span>
+              </button>
+            ))}
+          </div>
+
+          {filter && (
+            <div className="command-filterbar" data-testid="command-filterbar">
+              <span>{t('cmd.filtering_by', { label: activeCard?.label || '' })}</span>
+              <button type="button" className="btn-text" onClick={() => setFilter(null)}>{t('cmd.clear_filter')}</button>
+            </div>
+          )}
+
+          <section className="section command-panel" data-testid="command-matrix">
+            <div className="section-title">
+              <span>{t('cmd.matrix_title')}</span>
+              <span className="meta">{`${formatApiNumber(filteredRows.length)} / ${formatApiNumber(rows.length)}`}</span>
+            </div>
+            {rows.length === 0 ? (
+              <DataState kind="empty" reason={t('cmd.no_projects')} />
+            ) : filteredRows.length === 0 ? (
+              <DataState kind="empty" reason={filter === 'closed' ? t('cmd.closed_not_in_matrix') : t('cmd.filter_empty')} />
+            ) : (
+              <div className="data-table command-matrix-wrap">
+                <div className="data-table-body">
+                  <table className="command-matrix-table">
+                    <thead>
+                      <tr>
+                        <th>{t('cmd.col_project')}</th>
+                        <th className="num">{t('cmd.col_progress')}</th>
+                        <th>{t('cmd.col_health')}</th>
+                        <th className="num">{t('cmd.col_overdue')}</th>
+                        <th className="num">{t('cmd.col_ncr_open')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredRows.map((row) => {
+                        const level = healthOf(row);
+                        const earned = row?.v2?.earned_progress_pct ?? row?.health?.metrics?.earned_progress_pct ?? null;
+                        const overdue = row?.health?.metrics?.overdue_items ?? null;
+                        const ncrOpen = row?.v2?.ncr_open ?? row?.health?.metrics?.ncr_open ?? null;
+                        const selected = Number(row?.project?.id) === Number(projectId);
+                        const code = row?.project?.code || row?.project?.name || row?.project?.id;
+                        return (
+                          <tr
+                            key={row?.project?.id}
+                            data-selected={selected || undefined}
+                            onClick={() => setProjectId(row?.project?.id)}
+                          >
+                            <td>
+                              <button
+                                type="button"
+                                className="command-row-btn"
+                                aria-label={t('cmd.project_select_aria', { code: String(code) })}
+                                onClick={(event) => { event.stopPropagation(); setProjectId(row?.project?.id); }}
+                              >
+                                {code}
+                              </button>
+                              {row?.project?.name && row?.project?.name !== code && (
+                                <span className="command-project-name">{` ${row.project.name}`}</span>
+                              )}
+                            </td>
+                            <td className="num">
+                              {earned == null
+                                ? <span title={t('cmd.earned_unavailable')}>{t('g.no_data')}</span>
+                                : `${formatApiNumber(earned, { maximumFractionDigits: 1 })}%`}
+                            </td>
+                            <td><span className={`badge health-${level.toUpperCase()}`}>{t(`cmd.health_${level}`)}</span></td>
+                            <td className="num">
+                              {overdue == null
+                                ? <span title={t('cmd.overdue_unavailable')}>{t('g.no_data')}</span>
+                                : formatApiNumber(overdue)}
+                            </td>
+                            <td className="num">
+                              {ncrOpen == null
+                                ? <span title={t('cmd.ncr_unavailable')}>{t('g.no_data')}</span>
+                                : formatApiNumber(ncrOpen)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <div className="command-two-col">
+            <section className="command-panel" data-testid="command-scurve-panel">
+              <div className="section-title">
+                <span>{t('cmd.scurve_title')}</span>
+                {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
+              </div>
+              {!projectId ? (
+                <DataState kind="empty" reason={t('cmd.select_project')} />
+              ) : curvesRes.error ? (
+                <DataState kind="error" reason={curvesRes.error.message} requestId={curvesRes.error.requestId} retry={curvesRes.reload} />
+              ) : curvesRes.loading && !curvesRes.data ? (
+                <DataState kind="loading" />
+              ) : (
+                <CommandSCurve curves={curvesRes.data} />
+              )}
+            </section>
+
+            <section className="command-panel" data-testid="command-zones-panel">
+              <div className="section-title">
+                <span>{t('cmd.zone_title')}</span>
+                {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
+              </div>
+              {!projectId ? (
+                <DataState kind="empty" reason={t('cmd.select_project')} />
+              ) : zonesRes.error ? (
+                <DataState kind="error" reason={zonesRes.error.message} requestId={zonesRes.error.requestId} retry={zonesRes.reload} />
+              ) : zonesRes.loading && zoneRows.length === 0 ? (
+                <DataState kind="loading" />
+              ) : zoneRows.length === 0 ? (
+                <DataState kind="empty" reason={t('cmd.zone_empty')} />
+              ) : (
+                <div className="data-table command-matrix-wrap">
+                  <div className="data-table-body">
+                    <table className="command-zone-table">
+                      <thead>
+                        <tr>
+                          <th>{t('cmd.col_zone')}</th>
+                          <th className="num">{t('cmd.col_total')}</th>
+                          <th className="num">{t('cmd.col_done')}</th>
+                          <th className="num">{t('cmd.col_overdue')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {zoneRows.map((zone) => {
+                          const label = (zonesRes.data?.zones || []).find((z) => String(z.id) === String(zone.key))?.code || zone.key || t('cmd.zone_unassigned');
+                          const selected = selectedZoneId === zone.key;
+                          return (
+                            <tr
+                              key={zone.key || '__unassigned'}
+                              data-selected={selected || undefined}
+                              onClick={() => setSelectedZoneId(zone.key)}
+                            >
+                              <td>
+                                <button
+                                  type="button"
+                                  className="command-zone-btn"
+                                  aria-label={t('cmd.zone_select_aria', { zone: label })}
+                                  aria-pressed={selected}
+                                  onClick={(event) => { event.stopPropagation(); setSelectedZoneId(zone.key); }}
+                                >
+                                  {label}
+                                </button>
+                              </td>
+                              <td className="num">{formatApiNumber(zone.total)}</td>
+                              <td className="num">{formatApiNumber(zone.done)}</td>
+                              <td className="num">{formatApiNumber(zone.overdue)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+
+          <section className="command-panel" data-testid="command-schedule-panel">
+            <div className="section-title">
+              <span>{t('cmd.schedule_title')}</span>
+              {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
+            </div>
+            {zonesRes.error ? (
+              <DataState kind="error" reason={zonesRes.error.message} requestId={zonesRes.error.requestId} retry={zonesRes.reload} />
+            ) : zonesRes.loading && scheduleItems.length === 0 ? (
+              <DataState kind="loading" />
+            ) : scheduleItems.length === 0 ? (
+              <DataState kind="empty" reason={t('cmd.zone_empty')} />
+            ) : (
+              <div className="command-schedule-stack">
+                <ZoneMap zones={zoneMapData} selectedId={selectedZoneId} onSelect={(id) => setSelectedZoneId(String(id))} />
+                <ScheduleGantt
+                  items={visibleItems.map((i) => ({
+                    id: i.id, name: i.name, start: i.start, end: i.end,
+                    progress: i.progress, status: i.status, critical: isItemOverdue(i, todayStr), zoneId: i.zoneId,
+                  }))}
+                  today={todayStr}
+                  selectedId={selectedActivityId}
+                  onSelect={setSelectedActivityId}
+                />
+                <div>
+                  <div className="section-title"><span>{t('cmd.why_delayed')}</span></div>
+                  <div className="command-graph-wrap">
+                  <DependencyGraph
+                    nodes={scheduleItems.map((i) => ({ id: i.id, label: i.name, status: i.status, overdue: isItemOverdue(i, todayStr) ? 1 : 0 }))}
+                    edges={(zonesRes.data?.links || []).map((l) => ({ from: l.predecessor_id, to: l.successor_id, type: l.link_type }))}
+                    criticalIds={overdueIds}
+                    focusId={focusActivityId}
+                    depth={3}
+                    selectedId={selectedActivityId}
+                    onSelect={setSelectedActivityId}
+                  />
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </PageShell>
+  );
+}
