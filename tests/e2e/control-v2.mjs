@@ -130,7 +130,8 @@ try {
     }),
   });
   assert.equal(po.status, 201, JSON.stringify(po.data));
-  await api(procToken, `/api/purchase-orders/${po.data.id}/issue`, { method: 'POST' });
+  // Bốn mắt phát hành PO: PM phát hành thay procurement (người tạo PO).
+  await api(pmToken, `/api/purchase-orders/${po.data.id}/issue`, { method: 'POST' });
   const grn = await api(siteToken, `/api/purchase-orders/${po.data.id}/goods-receipts`, {
     method: 'POST',
     body: JSON.stringify({
