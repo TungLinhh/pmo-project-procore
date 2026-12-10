@@ -360,13 +360,13 @@ async function sourceOf(projectId, domain, db, sources) {
 }
 
 const SHOP_V2_SQL = `SELECT s.id, s.code, s.title_vi AS title, s.title_en, s.type, s.status,
-       s.submitted_at, s.approved_at, s.created_at, s.escalated_at, s.tvgs_escalated_at, s.current_holder_id, s.zone_id, z.code AS zone
+       s.submitted_at, s.approved_at, s.created_at, s.escalated_at, s.tvgs_escalated_at, s.current_holder_id, s.zone_id, s.work_item_id, z.code AS zone
   FROM submittals s LEFT JOIN zones z ON z.id = s.zone_id
  WHERE s.project_id = ? AND s.status <> 'VOID' AND s.type IN (${typeList('shop_submittals')})
  ORDER BY s.id`;
 const SHOP_LEGACY_SQL = `SELECT sd.id, sd.drawing_code AS code, sd.name_vi AS title, sd.status,
        sd.planned_submit_date, sd.actual_submit_date AS submitted_at,
-       sd.approval_date AS approved_at, sd.created_at, sd.zone_id, z.code AS zone,
+       sd.approval_date AS approved_at, sd.created_at, sd.zone_id, sd.work_item_id, z.code AS zone,
        sd.progress_pct
   FROM shop_drawings sd LEFT JOIN zones z ON z.id = sd.zone_id
  WHERE sd.project_id = ? ORDER BY sd.id`;
@@ -391,11 +391,11 @@ export async function readShopSubmittals(projectId, db = getDb(), sources = null
 }
 
 const MATERIAL_V2_SQL = `SELECT s.id, s.code, s.title_vi AS title, s.title_en, s.type, s.status,
-       s.submitted_at, s.approved_at, s.created_at, s.escalated_at, s.tvgs_escalated_at, s.current_holder_id, s.zone_id, z.code AS zone
+       s.submitted_at, s.approved_at, s.created_at, s.escalated_at, s.tvgs_escalated_at, s.current_holder_id, s.zone_id, s.work_item_id, z.code AS zone
   FROM submittals s LEFT JOIN zones z ON z.id = s.zone_id
  WHERE s.project_id = ? AND s.status <> 'VOID' AND s.type = 'MATERIAL'
  ORDER BY s.id`;
-const MATERIAL_LEGACY_SQL = `SELECT ms.id, ms.submittal_code AS code, ms.status,
+const MATERIAL_LEGACY_SQL = `SELECT ms.id, ms.submittal_code AS code, ms.status, ms.work_item_id,
        ms.sla_deadline, ms.supervisor_deadline, ms.submitted_date AS submitted_at,
        ms.approved_date AS approved_at, ms.created_at, ms.escalated_at, ms.material_id,
        m.material_code, m.name_vi AS title
@@ -461,7 +461,7 @@ const PROCUREMENT_V2_SQL = `WITH lines AS (
     FROM lines ORDER BY id`;
 // Cùng định nghĩa "chậm" mà health legacy dùng: chưa giao/nhận và quá 30 ngày
 // so với ngày dự kiến (hoặc ngày tạo).
-const PROCUREMENT_LEGACY_SQL = `SELECT id, material_code, name_vi, procurement_status,
+const PROCUREMENT_LEGACY_SQL = `SELECT id, material_code, name_vi, procurement_status, work_item_id,
        progress_pct, request_date_1, expected_delivery_at, delivered_at, created_at,
        (procurement_status NOT IN ('DELIVERED','ACCEPTED')
         AND COALESCE(expected_delivery_at, created_at::date) < ${BUSINESS_TODAY_SQL} - INTERVAL '30 days') AS is_overdue
@@ -475,6 +475,9 @@ export async function readProcurementLines(projectId, db = getDb(), sources = nu
       const received = Number(r.received) || 0;
       return {
         ...r, source: 'v2', code: r.material_code, name: r.name_vi,
+        // Chuỗi PO/GRN không có cột gắn work_item (chỉ gắn BOQ qua MR line):
+        // reader theo hạng mục không được bịa cách gắn — xem pillar-gates.
+        work_item_id: null,
         received, qty,
         progress_pct: qty > 0 ? Math.min(1, received / qty) : 0,
         delivered: qty > 0 && received >= qty,
@@ -506,7 +509,7 @@ export async function readProcurementLines(projectId, db = getDb(), sources = nu
   return [];
 }
 
-const PROGRESS_V2_SQL = `SELECT a.id, a.code, a.name_vi AS name, a.status,
+const PROGRESS_V2_SQL = `SELECT a.id, a.code, a.name_vi AS name, a.status, a.boq_item_id,
        a.planned_start, a.planned_end, a.planned_end AS planned_date,
        a.zone_id, z.code AS zone, a.duration_days,
        b.contract_qty, b.unit_rate,
@@ -525,7 +528,7 @@ const PROGRESS_V2_SQL = `SELECT a.id, a.code, a.name_vi AS name, a.status,
       FROM progress_entries p WHERE p.activity_id = a.id AND p.status = 'VERIFIED'
   ) pe ON true
  WHERE a.project_id = ? ORDER BY a.id`;
-const PROGRESS_LEGACY_SQL = `SELECT csi.id, csi.name_vi AS name, csi.status, csi.progress_pct,
+const PROGRESS_LEGACY_SQL = `SELECT csi.id, csi.name_vi AS name, csi.status, csi.progress_pct, csi.work_item_id,
        csi.plan_start_date AS planned_start, csi.plan_end_date AS planned_end,
        csi.plan_end_date AS planned_date, csi.actual_end_date AS actual_date,
        csi.zone_id, z.code AS zone, 1 AS weight,
@@ -543,7 +546,11 @@ export async function readProgressActivities(projectId, db = getDb(), sources = 
       const verifiedQty = Number(r.verified_qty) || 0;
       const earned = contractQty > 0 ? Math.min(1, verifiedQty / contractQty) : 0;
       return {
-        ...r, source: 'v2', progress_pct: r.is_done ? 1 : (contractQty > 0 ? earned : null),
+        ...r, source: 'v2',
+        // activities chỉ gắn boq_item_id (BOQ không có work_item_id): không có
+        // cách gắn hạng mục công việc thật — reader theo hạng mục phải khai báo.
+        work_item_id: null,
+        progress_pct: r.is_done ? 1 : (contractQty > 0 ? earned : null),
         is_done: Boolean(r.is_done), is_overdue: Boolean(r.is_overdue) && earned < 1,
         earned_fraction: earned,
         earned_weight: (Number(r.weight) || 0) * earned,

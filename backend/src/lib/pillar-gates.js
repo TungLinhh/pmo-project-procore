@@ -15,7 +15,6 @@
 // Layer chưa đủ gate hiện "Chờ điều kiện" (SRS Mục 5), không phải số trống.
 import { getDb } from '../db/index.js';
 import { v2MetricValues } from './control-v2.js';
-import { progressFractionSql } from './progress-presentation.js';
 import { BUSINESS_TODAY_SQL } from './dates.js';
 import {
   aliasLabel, classifySubmittal, resolveSources, sourceDetail,
@@ -74,6 +73,27 @@ export async function loadGateConfigs(tenantId, projectId) {
     if (!byGate.has(key) || Number(r.project_id) === Number(projectId)) byGate.set(key, r);
   }
   return byGate;
+}
+
+// Nhãn nguồn trả về client: khoá CŨ (UI đang đọc) giữ nguyên ý nghĩa, khoá
+// tường minh theo miền nói đúng source/count/hidden_legacy. Project gate và
+// work-item gate dùng chung một helper để không kể hai câu chuyện khác nhau
+// về cùng một miền. (Khoá `payment` tường minh đè khoá chuỗi 'legacy' như
+// shape hiện hành — output không đổi.)
+function gateSources(resolved) {
+  return {
+    shop: aliasLabel('shop_submittals', resolved.shop_submittals),
+    material: aliasLabel('procurement', resolved.procurement),
+    schedule: aliasLabel('progress', resolved.progress),
+    manpower: 'daily_reports',
+    // NCR/sự cố chỉ có ở bảng mới — không có bảng legacy tương đương.
+    quality: 'quality_v2',
+    shop_submittals: sourceDetail(resolved.shop_submittals),
+    material_submittals: sourceDetail(resolved.material_submittals),
+    procurement: sourceDetail(resolved.procurement),
+    progress: sourceDetail(resolved.progress),
+    payment: sourceDetail(resolved.payment),
+  };
 }
 
 // Metrics thật từ DB cho 1 project. Toàn COUNT/SUM — rẻ, chạy song song.
@@ -162,22 +182,7 @@ export async function collectGateMetrics(projectId, v2 = null) {
     material_delayed: matDelayed,
     manpower_7d: manpower7d, reports_7d: reports7d,
     pr_total: prTotal, pr_paid: prPaid, payment_paid_pct: pct(prPaid, prTotal),
-    sources: {
-      // Khoá CŨ (UI đang đọc) — giữ nhãn, thêm khoá tường minh bên dưới.
-      shop: aliasLabel('shop_submittals', resolved.shop_submittals),
-      material: aliasLabel('procurement', resolved.procurement),
-      schedule: aliasLabel('progress', resolved.progress),
-      manpower: 'daily_reports',
-      // NCR/sự cố chỉ có ở bảng mới — không có bảng legacy tương đương.
-      quality: 'quality_v2',
-      payment: 'legacy',
-      // Khoá TƯỜNG MINH theo miền.
-      shop_submittals: sourceDetail(resolved.shop_submittals),
-      material_submittals: sourceDetail(resolved.material_submittals),
-      procurement: sourceDetail(resolved.procurement),
-      progress: sourceDetail(resolved.progress),
-      payment: sourceDetail(resolved.payment),
-    },
+    sources: gateSources(resolved),
   };
 }
 
@@ -234,46 +239,109 @@ export function evaluateLayers(gates) {
   return { layers, feedback };
 }
 
-export async function collectWorkItemGateMetrics(projectId, workItemId = null) {
+// Metrics theo từng hạng mục công việc — đọc qua CÙNG adapter source-of-truth
+// như project gate (`collectGateMetrics` ở trên), không JOIN bảng legacy trực
+// tiếp: mỗi miền chỉ tính đúng các dòng của nguồn đã chọn (v2 khi dự án có
+// dòng đại diện v2, legacy khi chưa), không cộng gộp hai nguồn. Mỗi hạng mục
+// trả kèm `sources` (cùng shape với project gate) và `data_quality`.
+//
+// Giới hạn phải khai báo, không bịa cách gắn: submittal gắn được work_item ở
+// cả hai nguồn (cột `work_item_id` thật). Nhưng chuỗi PO/GRN và activities v2
+// không có cột đó (activities chỉ gắn BOQ, BOQ không gắn work_item) — khi
+// nguồn là v2, các dòng đó không quy được cho hạng mục nào. Thay vì JOIN
+// legacy để giả vờ có số theo hạng mục, ta đếm 0 theo hạng mục và khai
+// `WORK_ITEM_UNATTRIBUTABLE` trong data_quality (cùng mẫu HIDDEN_LEGACY_ROWS
+// của control-v2: dòng bị ẩn phải được công bố, không nuốt im lặng).
+// Thanh toán chưa có nguồn v2 (xem resolveSources) nên vẫn đọc
+// payment_request_items theo work_item như cũ.
+export async function collectWorkItemGateMetrics(projectId, workItemId = null, resolvedArg = null) {
   const db = getDb();
-  const params = workItemId ? [projectId, workItemId] : [projectId];
-  const filter = workItemId ? 'AND wi.id = $2' : '';
-  const result = await db.prepare(
-    `SELECT wi.id AS work_item_id, wi.code, wi.name_vi,
-            COUNT(DISTINCT sd.id) AS shop_total,
-            COUNT(DISTINCT sd.id) FILTER (WHERE sd.status = 'APPROVED') AS shop_approved,
-            COUNT(DISTINCT ms.id) AS msb_total,
-            COUNT(DISTINCT ms.id) FILTER (WHERE ms.status IN ('APPROVED', 'CLOSED')) AS msb_approved,
-            COUNT(DISTINCT m.id) AS material_total,
-            COUNT(DISTINCT m.id) FILTER (WHERE m.procurement_status IN ('DELIVERED', 'ACCEPTED')) AS material_arrived,
-            COUNT(DISTINCT csi.id) AS schedule_total,
-            COUNT(DISTINCT csi.id) FILTER (WHERE ${progressFractionSql('csi.progress_pct')} >= 1 OR csi.status = 'DONE') AS schedule_done,
-            COUNT(DISTINCT pri.id) AS pr_total,
-            COUNT(DISTINCT pri.id) FILTER (WHERE pr.status = 'PAID') AS pr_paid
-     FROM work_items wi
-     LEFT JOIN construction_schedule_items csi ON csi.work_item_id = wi.id
-     LEFT JOIN shop_drawings sd ON sd.work_item_id = wi.id
-     LEFT JOIN material_submittals ms ON ms.work_item_id = wi.id
-     LEFT JOIN materials m ON m.work_item_id = wi.id
-     LEFT JOIN payment_request_items pri ON pri.work_item_id = wi.id
-     LEFT JOIN payment_requests pr ON pr.id = pri.payment_request_id
-     WHERE wi.project_id = $1 ${filter}
-     GROUP BY wi.id, wi.code, wi.name_vi
-     ORDER BY wi.code, wi.id
-     LIMIT 500`,
-  ).allAsync(...params);
-  return result.map((row) => ({
-    work_item_id: Number(row.work_item_id),
-    code: row.code,
-    name_vi: row.name_vi,
-    metrics: {
-      shop_total: Number(row.shop_total), shop_approved: Number(row.shop_approved), shop_approved_pct: pct(Number(row.shop_approved), Number(row.shop_total)),
-      msb_total: Number(row.msb_total), msb_approved: Number(row.msb_approved), msb_approved_pct: pct(Number(row.msb_approved), Number(row.msb_total)),
-      material_total: Number(row.material_total), material_arrived: Number(row.material_arrived), material_arrived_pct: pct(Number(row.material_arrived), Number(row.material_total)),
-      schedule_total: Number(row.schedule_total), schedule_done: Number(row.schedule_done), schedule_done_pct: pct(Number(row.schedule_done), Number(row.schedule_total)),
-      pr_total: Number(row.pr_total), pr_paid: Number(row.pr_paid), payment_paid_pct: pct(Number(row.pr_paid), Number(row.pr_total)),
-    },
-  }));
+  const resolved = resolvedArg ?? await resolveSources(projectId, db);
+  const sources = gateSources(resolved);
+  const byWorkItem = (rows) => {
+    const map = new Map();
+    for (const row of rows) {
+      if (row.work_item_id == null) continue;
+      const id = Number(row.work_item_id);
+      if (!map.has(id)) map.set(id, []);
+      map.get(id).push(row);
+    }
+    return map;
+  };
+  const approvedCount = (rows) => rows.filter((r) => classifySubmittal(r).isApproved).length;
+
+  const [workItems, shopRows, msbRows, procurementRows, progressRows, paymentRows] = await Promise.all([
+    db.prepare(
+      `SELECT wi.id, wi.code, wi.name_vi FROM work_items wi
+        WHERE wi.project_id = ?${workItemId ? ' AND wi.id = ?' : ''}
+        ORDER BY wi.code, wi.id LIMIT 500`,
+    ).allAsync(...(workItemId ? [projectId, workItemId] : [projectId])),
+    readShopSubmittals(projectId, db, resolved),
+    readMaterialSubmittals(projectId, db, resolved),
+    readProcurementLines(projectId, db, resolved),
+    readProgressActivities(projectId, db, resolved),
+    db.prepare(
+      `SELECT pri.work_item_id,
+              COUNT(DISTINCT pri.id)::int AS pr_total,
+              COUNT(DISTINCT pri.id) FILTER (WHERE pr.status = 'PAID')::int AS pr_paid
+         FROM payment_request_items pri
+         JOIN payment_requests pr ON pr.id = pri.payment_request_id
+         JOIN work_items wi ON wi.id = pri.work_item_id AND wi.project_id = ?
+        GROUP BY pri.work_item_id`,
+    ).allAsync(projectId),
+  ]);
+
+  const shopBy = byWorkItem(shopRows);
+  const msbBy = byWorkItem(msbRows);
+  const procurementBy = byWorkItem(procurementRows);
+  const progressBy = byWorkItem(progressRows);
+  const paymentBy = new Map(paymentRows.map((r) => [Number(r.work_item_id), r]));
+
+  const dataQuality = [];
+  for (const [domain, resolution] of Object.entries(resolved)) {
+    if (resolution.hidden_legacy > 0) {
+      dataQuality.push({ code: 'HIDDEN_LEGACY_ROWS', domain, count: resolution.hidden_legacy });
+    }
+  }
+  if (resolved.procurement?.source === 'v2' && procurementRows.length > 0) {
+    dataQuality.push({ code: 'WORK_ITEM_UNATTRIBUTABLE', domain: 'procurement', count: procurementRows.length });
+  }
+  if (resolved.progress?.source === 'v2' && progressRows.length > 0) {
+    dataQuality.push({ code: 'WORK_ITEM_UNATTRIBUTABLE', domain: 'progress', count: progressRows.length });
+  }
+  // Dòng submittal không gắn work_item cũng bị byWorkItem bỏ qua — khai báo
+  // như các miền khác thay vì nuốt im lặng (verify defect #1).
+  const nullShop = shopRows.filter((r) => r.work_item_id == null).length;
+  if (nullShop > 0) dataQuality.push({ code: 'WORK_ITEM_UNATTRIBUTABLE', domain: 'shop_submittals', count: nullShop });
+  const nullMsb = msbRows.filter((r) => r.work_item_id == null).length;
+  if (nullMsb > 0) dataQuality.push({ code: 'WORK_ITEM_UNATTRIBUTABLE', domain: 'material_submittals', count: nullMsb });
+
+  return workItems.map((wi) => {
+    const id = Number(wi.id);
+    const shop = shopBy.get(id) || [];
+    const msb = msbBy.get(id) || [];
+    const procurement = procurementBy.get(id) || [];
+    const progress = progressBy.get(id) || [];
+    const payment = paymentBy.get(id) || { pr_total: 0, pr_paid: 0 };
+    const shopApproved = approvedCount(shop);
+    const msbApproved = approvedCount(msb);
+    const materialArrived = procurement.filter((r) => r.delivered).length;
+    const scheduleDone = progress.filter((r) => r.is_done).length;
+    return {
+      work_item_id: id,
+      code: wi.code,
+      name_vi: wi.name_vi,
+      metrics: {
+        shop_total: shop.length, shop_approved: shopApproved, shop_approved_pct: pct(shopApproved, shop.length),
+        msb_total: msb.length, msb_approved: msbApproved, msb_approved_pct: pct(msbApproved, msb.length),
+        material_total: procurement.length, material_arrived: materialArrived, material_arrived_pct: pct(materialArrived, procurement.length),
+        schedule_total: progress.length, schedule_done: scheduleDone, schedule_done_pct: pct(scheduleDone, progress.length),
+        pr_total: Number(payment.pr_total || 0), pr_paid: Number(payment.pr_paid || 0), payment_paid_pct: pct(Number(payment.pr_paid || 0), Number(payment.pr_total || 0)),
+      },
+      sources,
+      data_quality: dataQuality,
+    };
+  });
 }
 
 export async function getPillarGates(tenantId, projectId, workItemId = null) {
@@ -287,9 +355,21 @@ export async function getPillarGates(tenantId, projectId, workItemId = null) {
     evaluateGate(def, metrics, overrides.get(`${def.from}->${def.to}`) || null)
   );
   const { layers, feedback } = evaluateLayers(gates);
-  const workItemMetrics = await collectWorkItemGateMetrics(projectId, workItemId);
+  const workItemMetrics = await collectWorkItemGateMetrics(projectId, workItemId, v2?.sources?.resolved ?? null);
   const workItems = workItemMetrics.map((row) => {
-    const itemGates = GATES.map((def) => evaluateGate(def, row.metrics, overrides.get(`${def.from}->${def.to}`) || null));
+    const itemGates = GATES.map((def) => {
+      const gate = evaluateGate(def, row.metrics, overrides.get(`${def.from}->${def.to}`) || null);
+      // WAITING vì không quy được cho hạng mục (domain có WORK_ITEM_UNATTRIBUTABLE)
+      // khác bản chất với chưa có dữ liệu nguồn — nói rõ thay vì "chưa nhập liệu".
+      const domainByGate = { G1: 'shop_submittals', G2: 'shop_submittals', G3: 'procurement', G4: 'progress' };
+      const domain = domainByGate[def.id];
+      if (gate.state === 'WAITING' && domain
+        && row.data_quality?.some((d) => d.code === 'WORK_ITEM_UNATTRIBUTABLE' && d.domain === domain)
+        && String(gate.reason_vi || '').startsWith('Chưa có dữ liệu nguồn')) {
+        return { ...gate, reason_vi: 'Chưa quy được cho hạng mục này (thiếu liên kết work_item) — xem data_quality.', unattributable: true };
+      }
+      return gate;
+    });
     const itemLayers = evaluateLayers(itemGates);
     return {
       work_item_id: row.work_item_id,
@@ -299,6 +379,8 @@ export async function getPillarGates(tenantId, projectId, workItemId = null) {
       gates: itemGates,
       feedback: itemLayers.feedback,
       metrics: row.metrics,
+      sources: row.sources,
+      data_quality: row.data_quality,
     };
   });
   return {
@@ -308,6 +390,7 @@ export async function getPillarGates(tenantId, projectId, workItemId = null) {
     gates,
     feedback,
     metrics,
+    data_quality: v2?.data_quality ?? [],
     work_items: workItems,
   };
 }
