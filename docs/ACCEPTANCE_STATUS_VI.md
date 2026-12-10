@@ -96,6 +96,9 @@ production. Các giới hạn được gói ghi rõ:
   backup `data/backups/pmo-pre-migrate-20261210-audit.dump`
   (sha256 `a7f871e0…63b668d`), 103 file SQL / rank 90, ledger 105 dòng
   (103 file + 2 dòng lịch sử `0006/0007` từ adoption cũ), `/api/ready` **200**.
+- Migrate tiếp `9999cl`+`9999cm` cùng ngày (trần tạm ứng + lý do huỷ RFI):
+  backup `data/backups/pmo-pre-migrate-20261210-round2.dump`
+  (sha256 `a10cf1cd…607a67`), 105 file SQL / rank 92, `/api/ready` **200**.
 - Chưa TLS; chưa diễn tập khôi phục backup production; chưa build image/fresh boot;
   chưa có cảnh báo tự động (hiện chỉ ghi log); đo tải mới ở mức một tiến trình.
 - Các PASS của gói chỉ có hiệu lực trong phạm vi đã ghi: golden snapshot bất biến,
