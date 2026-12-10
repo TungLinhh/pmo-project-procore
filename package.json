@@ -32,7 +32,7 @@
     "test:release": "node scripts/release-gate.mjs",
     "test:monitoring": "node tests/e2e/monitoring.mjs",
     "test:retention": "node tests/e2e/retention.mjs",
-    "test:security": "node tests/e2e/refresh-reuse.mjs && node tests/e2e/realtime.mjs && node tests/e2e/secrets-hygiene.mjs",
+    "test:security": "node scripts/with-test-db.mjs --task T99 -- bash -c \"node tests/e2e/refresh-reuse.mjs && node tests/e2e/realtime.mjs && node tests/e2e/secrets-hygiene.mjs\"",
     "test:reconcile": "node tests/e2e/reconcile-values.mjs",
     "audit:acceptance": "node scripts/with-test-db.mjs --task T98 --ui -- node scripts/run-all-e2e.mjs --group=acceptance",
     "storage:gc": "node scripts/storage-gc.mjs",

@@ -217,7 +217,7 @@ export default function Submittals() {
             </label>
             <label>
               <span>{t('subm.levels')}</span>
-              <input className="input" data-testid="submittal-levels" type="number" min="1" max="10" value={createForm.required_levels} onChange={(e) => setCreateForm({ ...createForm, required_levels: e.target.value })} />
+              <input className="input" data-testid="submittal-levels" type="number" min="1" max="5" value={createForm.required_levels} onChange={(e) => setCreateForm({ ...createForm, required_levels: e.target.value })} />
             </label>
             <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setCreateOpen(false)}>{t('g.cancel')}</button>
