@@ -2479,3 +2479,147 @@ Chủ dự án làm solo, không cần chữ ký. Chi tiết từng mục xem
 
 Các mục còn lại (2, 3, 4-defer, 5, 6, 7, 8, 10, 13-đã quyết, 14, 15, 17-đã quyết):
 giữ nguyên code, chỉ ghi quyết định vào tài liệu.
+
+---
+
+# Đợt sửa 2026-12-10 (nhánh `redesign/core-clean`) — 15 commit `e1c15af..3b56be0`
+
+- **Phạm vi đo 2026-12-10:** `git rev-list --count e1c15af..3b56be0` = **15 commit**;
+  `git diff --stat` = **121 file**, **7.538 dòng thêm**, **763 dòng xoá**;
+  `git diff --name-status … -- tests/e2e` = **22 file e2e mới** (tất cả khai báo trong
+  `tests/e2e/manifest.mjs`).
+- **Nguồn lỗi:** `artifacts/bug-report-2026-12-09/BUG_REPORT_ROUND3_VI.md` (HEAD
+  `7e367b1` + cây làm việc) và `docs/BUG_FIX_PLAN_2026-12-09_VI.md`.
+- **Cách đọc:** mỗi dòng là một nhóm lỗi cùng gốc. Cột "Bài kiểm" chỉ ghi tên bài,
+  không phải kết quả chạy: đợt tài liệu này không chạy lại toàn bộ. Bản đồ WP ↔ commit
+  nằm trong `docs/BUG_FIX_PLAN_2026-12-09_VI.md`.
+
+## Đã sửa
+
+### DB, migration, cấu hình
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| FK chéo tenant ở master-data (`workers.team_id`, `teams.lead_worker_id`) | Migration `9999bz`: unique composite `(id, tenant_id)` + FK composite; DB vận hành đo 0/0 dòng chéo tenant trước khi thêm | `tenant-integrity-fk` (mới) |
+| `daily_reports.status` NULL chiếm ngày, không sửa/huỷ được | Migration `9999ca`: backfill DRAFT/CLOSED, dedupe giữ bản mới nhất và đóng bản cũ bằng quy trình void, `SET NOT NULL` | `daily-status-not-null` (mới); `daily-reupload-guard` (mở rộng) |
+| `Idempotency-Key` unique toàn cục chặn chéo tenant | Migration `9999cb`: unique `(project_id, idempotency_key)`; replay tra thêm `project_id`, 409 kèm `IDEMPOTENCY_KEY_REUSED` chỉ khi cùng project | `payment-idempotency-tenant` (mới); `payment-ar` (sửa khẳng định) |
+| Production thiếu `DATABASE_URL`/`APP_DB_*` lại fallback mặc định dev | `buildDatabaseUrl`/`buildAppDatabaseUrl` ném ngay khi production thiếu biến; không ghi mật khẩu dev | `db-config-tx-parity` (mới) |
+| `withClientTx` khác `DbWrapper`: thiếu `RETURNING id`, `getAsync` trả `null`, mảng bị stringify, `undefined` bị ném | Đồng bộ hành vi hai lớp transaction | `db-config-tx-parity` |
+| `db.upsert` không có `conflictWhere` | Nhận `conflictWhere`; `guided-scenario` dùng đúng predicate index | `conflict-predicate-match` (mới) |
+
+### Chọn nguồn, attention, AI
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| Một dòng không đại diện (RFI, MSB, submittal DRAFT, PO CANCELLED) ẩn dữ liệu legacy khỏi health/gate/báo cáo/S-curve/AI | Mỗi miền chỉ tính dòng đại diện theo tập type ánh xạ từ bảng legacy và loại DRAFT/VOID/CANCELLED; `hidden_legacy` vẫn đếm dòng v2 không đại diện | `source-selection-type` (mới) |
+| MSB quá hạn rơi khỏi "Cần xử lý"; attention đếm dòng PO thay vì đơn; payment gồm cả REJECTED | Nhóm shop nhận MSB (giữ khoá `schedule|shop|material|payment`), đếm đơn PO, loại payment REJECTED | `source-selection-type` |
+| Citation/revision của dòng v2 mang `resource_type` legacy | Adapter trả `resource_type` v2 (`submittal`, `activity`, `purchase_order_line`, `material_submittal_v2`) | `source-selection-type` |
+| `listWorkItemLinks` bỏ submittal v2 | Đọc qua resolver `readWorkItemSubmittals()`, luôn trả `sources` | `source-selection-type`; `procurement-boundary` |
+
+### Tiền, ngày, số học
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| S-curve và báo cáo in/Excel xếp `paid_at`/`approved_at` theo múi giờ tiến trình | Instant quy về ngày lịch `Asia/Ho_Chi_Minh`; cùng instant ra cùng ngày ở UTC và +07 | `money-date-boundary` (mới) |
+| Payment/submittals nhận ngày rác (`2026-02-31`, `31/02/2026`, `abc`, chuỗi dài) và mã quá dài | `parseDateOnly` ở biên → 400 `INVALID_DATE`; chặn độ dài `contract_no`/`invoice_no`/`request_no`/`paid_method` | `money-date-boundary` |
+| `quantize4` bỏ sót ở `progress.js`/`daily.js`: `0.00004` lọt kiểm `> 0`, Postgres lưu `0.0000` rồi CHECK 23514 → 500 | Quantize trước khi kiểm trần và trước khi ghi → 422 `INVALID_QTY` | `daily-numeric-guard` (mới) |
+| `occurred_at` nhận `2026-02-31` và lưu lệch sang `2026-03-03` | Kiểm phần ngày bằng `toDate` trước `new Date` → 422 `DATE_INVALID` | `daily-numeric-guard` |
+
+### Nhập liệu hiện trường
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| `router.param('id')` bắt chữ `photos` trong URL tải ảnh báo cáo ngày (400) | Middleware `:id` ràng buộc `\d+`; route ảnh chạy lại | `daily-photo-dedupe` (có sẵn, trước đỏ 400 so với 200) |
+| Nạp lại Excel báo cáo ngày ghi đè cột đếm (counters 0 trong khi bảng còn dòng) | Cột đếm là kết quả đếm lại trong cùng transaction | `daily-reupload-guard` (mở rộng) |
+
+### Mua hàng, kho
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| Id path/body, `unit_cost` NaN/âm, currency quá dài, qty vượt `NUMERIC(18,4)`, `expected_date` quá khứ → 500 | Validate ở biên → 400/422 kèm mã | `procurement-boundary` (mới) |
+| `Boolean("false")` bật kho; kho inactive vẫn cho ISSUE/ADJUSTMENT | `"false"` tắt kho thật; kho inactive chặn cả hai chiều bằng `WAREHOUSE_INACTIVE` | `procurement-boundary` |
+| Tồn kho/danh sách kho không phân trang; PO giao dở không có route đóng | `readPage` + `X-Total-Count`; thêm `POST /api/purchase-orders/:id/close` qua `checkTransition` + `withAudit` | `procurement-boundary` |
+
+### Ingest, upload, ERP
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| Nạp lại upload đã SUCCESS trả STAGED, ghi đè dữ liệu sửa tay, hoặc trả `upload_id` của người khác | 409 `UPLOAD_ALREADY_COMMITTED` kèm trạng thái thật; không ghi đè (trừ `daily_report` tự bảo vệ dữ liệu đã duyệt) | `ingest-boundary` (mới) |
+| `project_level` thiếu cột STT → TypeError; `rfa_log` gán 4 cột vai trò từ cùng một ô | Bỏ dòng + ghi `errors`; đọc theo header | `ingest-boundary` |
+| `sp_ap` `invoice_date` luôn NULL | Đọc đúng cột ngày qua `toDate` | `ingest-boundary` |
+| `data-catalog` trả `total` khi `available:false`; work-items chuyển sang `progress_entries` chỉ vì một activity | Không lộ total; chỉ chuyển khi có dòng thật | `ingest-boundary` |
+| ERP FAST không idempotency, log sau khi gọi; webhook await endpoint chậm | `Idempotency-Key` sha256(tenant/profile/dự án/PR), log pending trước khi gọi; webhook giao ở nền (đo 5 ms với endpoint 400 ms) | `ingest-boundary` |
+| `findOrCreateProject/Zone` đọc-rồi-ghi, đua 23505; 413 in "NaNMB" | `ON CONFLICT DO NOTHING` + đọc lại, membership chỉ khi tự tạo; 413 in đúng số MB | `ingest-boundary` |
+
+### Quản trị, dữ liệu chủ, QA/QC
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| Audit nhận `from/to/resource_id/user_id` rác → 500; CSV audit mất giờ `created_at` | 400 ở biên; CSV dùng ISO 8601 UTC đủ mili giây, vẫn prefix `'` chống injection | `boundary-admin-4xx` (mới) |
+| Master-data: FK body sai kiểu, PII là object, `enc:v1` sai hình dạng, `departments.parent_id` rác → 500 | 400 kèm mã; chặn trước khi ghi | `boundary-admin-4xx` |
+| Holidays: id/ngày rác, audit xoá ngày thiếu năm, tạo trùng vẫn ghi audit CREATE | 400/409; audit đúng ngày + năm; không audit khi không tạo | `boundary-admin-4xx` |
+| Directives/suspensions: id và ngày rác; suspension lệch một ngày ở cả bốn cửa (kể cả `/approve`) | 400; đọc ngày theo thành phần local | `boundary-admin-4xx` |
+| Issues/sync/decision-sets/data-readiness: id trong body không phải số → 500; `UPDATE audit resource_id=0` gán nhầm nhật ký | 400; bỏ đoạn UPDATE audit `resource_id=0` | `issue-sync-boundary` (mới) |
+| Đua mã NCR tự sinh với NCR thủ công → 500, inspection kẹt OPEN | Savepoint riêng cho vòng thử; 23505 chọn mã kế tiếp, không để inspection OPEN | `boundary-admin-4xx` |
+
+### Kế hoạch, tiến độ
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| `scheduleFingerprint` phụ thuộc "hôm nay" ⇒ rollback scenario khác ngày | Fingerprint ổn định; nhận hai thế hệ hash (cũ chỉ khi tính lại khớp), trả `stale`/`legacy_unverified` tường minh, không ghi khi không xác minh được | `schedule-fingerprint` (mới) |
+| `ACCEPT_DELAY` bị bộ lọc FEASIBLE chặn | Đi qua bộ lọc như ngoại lệ hợp lệ; ngày kết thúc cùng hàm `targetEnd`; báo `still_infeasible` khi áp xong vẫn trễ | `accept-delay` (mới) |
+| Pillar-sim: CTL-05 báo risk LOW khi nén 40 ngày; thang progress; TZ; thiếu hạng mục báo ok 0 | Dùng cùng `riskOf` cho mọi trục; thang 0..1; ngày theo thành phần local; trả `INSUFFICIENT_DATA` với milestones rỗng và baseline null tường minh | `pillar-sim-invariants` (mới) |
+| Id/ngày/kỳ rác ở projects, schedule-links, planner-*, kpi-targets, work-item-productivity → 500 | 400 `INVALID_PARAM` | `planner-boundary-4xx` (mới) |
+
+### Job nền, bảo mật
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| Cache portfolio không dọn entry hết TTL | Sweep khi ghi/đọc; giữ `X-Cache`, TTL 10s, `?fresh=1` | `job-hygiene` (mới) |
+| Digest đánh dấu trước khi gửi ⇒ dòng failed không bao giờ gửi lại | Claim pending → gửi → cập nhật sent/failed; lần sau thử lại failed và pending quá hạn | `job-hygiene` |
+| Retention qua HTTP chỉ dọn tenant đang gọi | Chế độ toàn cục dọn mọi tenant; chế độ tenant chỉ tenant đó; giữ sàn 1 ngày và `RETENTION_MIN_ROWS` | `job-hygiene` |
+| `PUT /me/notification-prefs` nhận ciphertext hỏng ⇒ GET 500 vĩnh viễn | PUT kiểm `dec(enc(v)) === v`, sai → 422 `ZALO_ID_ROUNDTRIP_FAILED`; GET trả `null` thay vì 500 | `notification-prefs-crypto` (mới) |
+
+### UI dùng chung
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| `TablePagination` ẩn hẳn khi một trang, mất bộ chọn cỡ trang | Luôn hiện bộ chọn cỡ; chỉ ẩn nút chuyển trang khi `pageCount <= 1` | `shared-ui-fixes` (mới) |
+| UploadWizard kẹt "uploading", Stage gửi mục zip đã mất `File`, đổi dự án không reset zone, chọn lại cùng file vô tác dụng | Trả trạng thái lỗi có thông điệp; không gửi mục thiếu `File`; reset zone; chọn lại file chạy | `shared-ui-fixes` |
+| NotificationCenter trộn tổng server với đếm trang; BellDropdown im lặng cắt 50 | Tổng từ `X-Total-Count`, số đã đọc là nhãn phụ; bell hiện `50/<tổng>` | `shared-ui-fixes` |
+| Hộp `confirm()` chồng nhau; BimLibrary chọn lại cùng file; chuỗi cứng i18n ở CompressPanel/PillarControlPanel/UploadWizard/Toast | Xếp hàng hộp xác nhận; reset `input.value`; đưa chuỗi vào i18n | `shared-ui-fixes`; khoá mới ở `3b56be0` |
+| Login không có nút hiện mật khẩu; huỷ đổi mật khẩu bắt buộc để lại token nửa phiên; banner DB treo; ProjectPicker thiếu "Tất cả dự án" | Bốn nút hiện/ẩn mật khẩu (aria, bàn phím); logout trước khi về `/login`; banner tự kiểm lại; thêm lựa chọn rỗng khi `allowAll` | `login-security-ui` (mới, Chromium) |
+
+### HQ
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| Approval: KPI "đang chờ" và tổng phân trang không cập nhật sau khi duyệt/từ chối | Giảm counts và tổng ngay khi quyết; tự lùi trang khi trang hiện tại rỗng | `hq-screens-fixes` (mới) |
+| Quality: ô chọn nghiệm thu chỉ có trang hiện tại, inspection 501+ đóng panel im lặng | Nạp đủ dự án (lô + tìm nhị phân) | `hq-screens-fixes` |
+| AuditLog: hai thẻ KPI ngụ ý toàn cục | Ghi rõ "trong trang này" | `hq-screens-fixes` |
+| Payment: tổng trộn nguồn; `retention_held` gửi sai giá trị người dùng nhập | Một nguồn (summary v2 nếu có, ngược lại legacy); gửi đúng giá trị nhập | `hq-screens-fixes` |
+| OTDPage in `window_end_exclusive` như mốc bao gồm; ProgressDetail dựng zone từ dữ liệu đã lọc; ReviewQueue cắt 50 dòng; ControlCenter bộ lọc kỳ vô tác dụng ở dự án v2 | Hiện `window_end_exclusive - 1 ngày`; zone từ dữ liệu gốc; "Đang xem trước X/N" + xem thêm; ẩn bộ lọc kỳ khi có dữ liệu v2 | `hq-screens-fixes` |
+
+### Hiện trường
+
+| Lỗi | Hành vi mới | Bài kiểm |
+|---|---|---|
+| FieldHome hiện ID người lập thay vì tên | Hiện tên | `field-misc-fixes` (mới) |
+| FieldIssue giữ nhãn "đã lưu" sau khi sửa; FieldReview đọc `note` thay vì `notes`; chọn ảnh khi chưa có dự án | Đánh dấu "chưa lưu" khi có thay đổi; đọc đúng trường; chặn chọn ảnh khi chưa có dự án | `field-misc-fixes` |
+| Blob URL ảnh không được thu hồi | Thu hồi khi unmount/đổi ảnh | `field-misc-fixes` |
+| Dự án mặc định đè lựa chọn mới | Chỉ đặt mặc định khi chưa có lựa chọn | `field-misc-fixes` |
+| QaInspections mất zone khi đổi nghiệm thu/dự án; ProjectOverview dùng `approval_date`; DataSecurity giữ nháp cũ qua tenant khác; Ops 0 nút trước F5 | Giữ zone; dùng `approved_at`; reset nháp; đọc quyền từ store | `field-misc-fixes` |
+
+## Còn mở (đo lại 2026-12-10)
+
+Danh sách này là các mục **đã biết**; nó không khẳng định mọi mục S3 khác của báo cáo
+vòng 3 đã đóng.
+
+| Mục | Trạng thái đo | Vì sao chưa đóng |
+|---|---|---|
+| `sp_ap` `paidAmount` = value − balance nhưng `payments.paid_amount` ghi bằng số tiền PR | Đọc mã: `services/ingest/sp_ap.js:179-190` tính `paidAmount` rồi bỏ, có comment `SUSPECTED`; `routes/payment.js` (nhánh chi) cưỡng chế `paid_amount = approved request amount`. Ví dụ trong báo cáo vòng 3: 1.000.000 − 400.000 = 600.000 nhưng DB ghi 1.000.000 | Chờ chủ dự án chốt bất biến: `paid_amount` là số đã trả thật hay bằng `amount` của payment request |
+| `retention_held` không giải phóng được một phần | Đọc mã: `routes/payment.js:529-532` bắt buộc `retention_held` bằng `retention_amount` khi retention > 0 | Chờ chủ dự án chốt quy tắc giải phóng từng phần |
+| `required_levels`: UI cho tới 10, backend cắt 5 | Đọc mã: `lib/approval.js:7` `MAX_CHAIN_LEVELS = 5`, `buildSnapshot` `slice(0, 5)`; `routes/submittals.js:134` từ chối > 5. UI 10 theo báo cáo vòng 3 §5.2 | Chưa sửa UI |
+| Hai tab ghi đè báo cáo ngày | Đọc mã: `DailyReportForm.jsx:130-137` chỉ cảnh báo theo `updated_at`; API PATCH chưa có version/If-Match (không có chỗ nào trong backend đọc If-Match) | Cần hợp đồng API có version mới khoá nguyên tử được; đây là best-effort |
+| `audit-scope.mjs` 1 FAIL `admin still sees tenant-level rows` | Chạy `node tests/e2e/audit-scope.mjs` trong đợt này bị từ chối: `TestTargetError: Test target refused (MISSING_CONFIG): thiếu target DB...`. Con số 1 FAIL lấy từ báo cáo vòng 3, chưa chạy lại được | Có sẵn từ trước, chưa sửa; cần scratch DB để đo |
+| `app_db_user` production fail-loud | Đọc mã: `db/index.js:124` ném khi production thiếu `APP_DATABASE_URL` hoặc `APP_DB_USER`/`APP_DB_PASSWORD` (đã làm ở `adee9e6`) | Checklist `PRODUCTION_ENFORCE_READINESS` (`index.js:97`) vẫn là lớp thứ hai; cần môi trường production thật để nghiệm thu |

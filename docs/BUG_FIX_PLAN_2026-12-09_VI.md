@@ -6,6 +6,26 @@ Tài liệu này là **kế hoạch thi hành** cho đợt sửa sau báo cáo
 `docs/BUG_FIX_ROUND_2026-12_VI.md` (sổ đợt trước). Mỗi mục chỉ được đánh dấu
 "đã sửa" khi có **bài kiểm đỏ được** hoặc phép đo chạy thật trên HEAD.
 
+## Trạng thái thi hành (đo 2026-12-10, HEAD `3b56be0`)
+
+15 commit `e1c15af..3b56be0` (đếm bằng `git rev-list --count`) đã đóng phần lớn kế hoạch.
+Bảng dưới đây là trạng thái từng gói; cột "còn" chỉ ghi mục đã biết, không phải danh sách
+đầy đủ mọi mục S3 của báo cáo vòng 3.
+
+| WP | Trạng thái | Commit trong đợt | Còn gì |
+|---|---|---|---|
+| WP1 | đã xong phần chọn nguồn | `337eda7` | Bước migrate `material_submittals` → `submittals` v2 chưa làm (`scripts/migrate-legacy-v2.mjs` không có miền này). `check-source-selection.mjs` PASS hôm nay: 0 `detected.*` ngoài allowlist |
+| WP2 | phần lớn | `adee9e6`, `16e3b39`, `50110b6` | Adoption migration còn một phần (canary + cờ; vẫn ghi cả danh sách và bỏ repair) theo báo cáo vòng 3 §5.1 |
+| WP3 | phần lớn | `50110b6`, `f9df727`, `5fe2e8c`, `5bf1885`, `6973f34`, `adee9e6` | Nhánh id/zone/owner của `quality.js` vẫn 500 theo báo cáo vòng 3 §5.4; bảng endpoint × input rác chưa đo lại toàn bộ |
+| WP4 | một phần | `5fe2e8c`, `50110b6` | MR `order` vẫn là cửa một chiều, không caller frontend (§5.3) |
+| WP5 | phần lớn | `337eda7`, `5bf1885`, `204ca66` | `earned_progress_pct` v2 unavailable: health và metrics trả khác nhau (§5.7) |
+| WP6 | phần lớn | `204ca66`, `337eda7`, `6973f34` | Chưa chạy lại toàn bộ nhóm cron/report; các mục còn lại nằm ở WP5/WP9 |
+| WP7 | đã xong cho migration của đợt | `adee9e6` | Mục schema cũ hơn (index trùng, FK thiếu index dẫn đầu) không nằm trong 15 commit này |
+| WP8 | đã xong | `adee9e6`, `3b56be0` | 22 file e2e mới trong 15 commit, khai báo trong `tests/e2e/manifest.mjs` (đo bằng `git diff --name-status`) |
+| WP9 | phần lớn | `6973f34`, `f9df727`, `5fe2e8c`, `5bf1885` | Chưa chạy lại grep float toàn repo; `retention_held` giải phóng một phần vẫn chờ chủ dự án |
+| WP10 | phần lớn | `7c15c10`, `aeac9fd`, `4b2d9eb`, `ae7538a`, `3b56be0` | Ảnh chụp lại và các màn S3 khác của báo cáo vòng 3 chưa chạy lại |
+| WP11 | tài liệu đang cập nhật | không có commit code | `npm test` (14 suite CI) theo commit `3b56be0`, chưa chạy lại trong đợt tài liệu; `check-docs-status` PASS đo 2026-12-10; UAT tay chưa chạy |
+
 ## 0. Cách đợt này khác đợt trước
 
 Đợt 2026-12-08 sửa đúng nhiều reader nhưng tạo hồi quy vì sửa **từng call site**
@@ -27,9 +47,9 @@ thay vì sửa **luật chọn nguồn**. Đợt này đổi cách làm:
 | Nhóm | Nguồn | Trạng thái |
 |---|---|---|
 | Toàn vẹn master-data, cổng quyền, migration, GUC, SSO | subagent V2 | **đã kiểm chứng**: N6, N7, N4, adoption, GUC tenant, GUC history, SSO race, `db.upsert conflictWhere`, `#10`, `#11`, `#36`, `#40`, `#41`, `#53`, `#54` = REAL; grant backup = PARTIAL (cơ chế đúng, con số "70 bảng" chưa đo lại); bootstrap sequence = CANNOT-VERIFY |
-| Chọn nguồn legacy/v2, attention/health, fingerprint | subagent V1 | đang kiểm chứng |
-| Lỗi validate biên (500) | subagent V3 | chờ |
-| Lỗi UI/UX trên ảnh thật | UI-C, UI-D (+ ảnh 84 tấm) | đang sửa |
+| Chọn nguồn legacy/v2, attention/health, fingerprint | subagent V1 | **đã sửa**: `337eda7`, `5bf1885` |
+| Lỗi validate biên (500) | subagent V3 | **đã sửa phần lớn**: `50110b6`, `f9df727`, `5fe2e8c`, `5bf1885`, `6973f34`; còn `quality.js` id/zone/owner |
+| Lỗi UI/UX trên ảnh thật | UI-C, UI-D (+ ảnh 84 tấm) | **đã sửa phần lớn**: `7c15c10`, `aeac9fd`, `4b2d9eb`, `ae7538a`; ảnh chụp lại chưa chạy |
 
 ## 2. Gói việc (work package) và phụ thuộc
 
@@ -101,6 +121,13 @@ trên code hiện tại.
 | GUC tenant/history sót | Connection trả pool phải sạch GUC | reset trong `finally`, không nuốt lỗi |
 | SSO race | Hai callback song song đều 200, một user | `ON CONFLICT DO NOTHING RETURNING` + re-select |
 | Grant backup | Bảng mới do `pmo_user` tạo vẫn đọc được bởi `pmo_backup` | grant idempotent trong `migrate.js` |
+
+Trạng thái 2026-12-10: N6 → `16e3b39` (`/me` notification-prefs) + `50110b6`
+(master-data); N7 → `adee9e6` (composite FK `9999bz`) + `50110b6` (validate body);
+adoption migration → `adee9e6` có đụng `migrate.js` nhưng vẫn còn một phần.
+Không có commit nào trong `e1c15af..3b56be0` cho `lib/sso.js` hay
+`lib/permissions.js`; trạng thái hiện tại của GUC/SSO/grant chưa đo lại trong
+đợt tài liệu này.
 
 ## 5. WP3 — validate ở biên: 500 → 4xx
 
@@ -175,6 +202,8 @@ status badge, date cell, toast), rồi mới sửa màn. Mỗi sửa có khẳng
 - WP11: `npm test` 14/14; `--group=everything` xanh; `test:security` xanh;
   `check-docs-status`, `check-e2e-manifest`, `check-test-targets` xanh; ghi số
   đo vào `docs/PRODUCTION_GAP_MAP_VI.md`.
+  - Đo lại 2026-12-10: chỉ `check-docs-status` được chạy trong đợt tài liệu này
+    (PASS); các mục còn lại lấy theo commit `3b56be0`, chưa đo lại.
 
 ## 10. Rủi ro và cách chặn
 
