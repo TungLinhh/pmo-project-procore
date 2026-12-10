@@ -79,11 +79,18 @@ export async function classifyProposalFingerprint(db, projectId, tenantId, store
   return { status: candidates.length ? 'stale' : 'legacy_unverified', matches: false, current };
 }
 
+// Thông điệp phải nói được LÝ DO, không chỉ nói "stale": người dùng cần biết
+// dữ liệu đã đổi (nên xem lại và preview lại) hay hash thuộc thế hệ cũ không
+// xác minh được (nên tạo lại đề xuất). `concurrency.mjs` và các bài UI dựa vào
+// chữ "changed" để khẳng định thông điệp giải thích đúng nguyên nhân.
 const fingerprintError = (status) => {
   const unverified = status === 'legacy_unverified';
-  const error = Object.assign(new Error(unverified
+  const message = unverified
     ? 'Proposal fingerprint is from a legacy generation that cannot be verified; preview again before approval'
-    : 'Proposal is stale; preview again before approval'), { status: 409 });
+    : status === 'missing'
+      ? 'Proposal has no stored fingerprint; preview again before approval'
+      : 'Project inputs changed since this proposal was previewed; preview again before approval';
+  const error = Object.assign(new Error(message), { status: 409 });
   error.code = unverified ? 'LEGACY_UNVERIFIED' : 'STALE';
   error.fingerprint_status = status;
   return error;
