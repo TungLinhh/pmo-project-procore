@@ -15,8 +15,39 @@ import { checkTransition, checkLifecycle } from '../lib/transitions.js';
 import { requireFeature } from '../lib/entitlements.js';
 import { errorBody } from '../lib/error-body.js';
 import { intParam } from '../lib/params.js';
-import { dateOnly, BUSINESS_TODAY_SQL } from '../lib/dates.js';
+import { dateOnly, parseDateOnly, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 import { toMicros, fromMicros } from '../lib/num.js';
+
+// Ngày ở biên thanh toán. Có hai loại cột khác nhau:
+//  - cột `date` (signed_date, invoice_date, request_date, due_date,
+//    retention_due_date): chỉ nhận ngày lịch `YYYY-MM-DD` và ngày đó phải
+//    TỒN TẠI — `new Date('2026-02-31')` tự nhảy sang 03/03 mà route cũ vẫn 201;
+//  - cột `timestamptz` (paid_date, released_at): nhận ISO instant, nhưng phần
+//    ngày vẫn phải kiểm trước khi tin constructor.
+// Trả `undefined` khi không truyền, `null` khi rác, còn lại là giá trị đã chuẩn hoá.
+function dayParam(value) {
+  if (value == null || value === '') return undefined;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : dateOnly(value);
+  const s = String(value).trim();
+  if (s.length > 64) return null;
+  const head = s.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}/.test(s) || !parseDateOnly(head)) return null;
+  return head;
+}
+
+function instantParam(value) {
+  if (value == null || value === '') return undefined;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  const s = String(value).trim();
+  if (s.length > 64) return null;
+  const head = /^(\d{4}-\d{2}-\d{2})/.exec(s)?.[1];
+  if (head && !parseDateOnly(head)) return null;
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+const tooLong = (value, max) => value != null && String(value).length > max;
+const badDate = (res, field) => res.status(400).json({ error: `${field} is invalid`, code: 'INVALID_DATE' });
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth);
@@ -45,7 +76,10 @@ router.post('/projects/:id/contracts', async (req, res) => {
   const { contract_no, contract_name, vendor_id, signed_date, total_value } = req.body || {};
   const totalValue = Number(total_value);
   if (!contract_no) return res.status(400).json({ error: 'contract_no required' });
+  if (tooLong(contract_no, 100)) return res.status(400).json({ error: 'contract_no must be ≤100 characters', code: 'INVALID_LENGTH' });
   if (!Number.isFinite(totalValue) || totalValue <= 0) return res.status(400).json({ error: 'total_value must be > 0' });
+  const signedDate = dayParam(signed_date);
+  if (signedDate === null) return badDate(res, 'signed_date');
   if (vendor_id != null) {
     const vendor = await db.prepare('SELECT id FROM vendors WHERE id = ? AND tenant_id = ?').getAsync(vendor_id, req.user.tenant_id);
     if (!vendor) return res.status(404).json({ error: 'Vendor not found' });
@@ -54,12 +88,12 @@ router.post('/projects/:id/contracts', async (req, res) => {
     const r = await withAudit(req, {
       action: 'CREATE', resourceType: 'contract',
       context: { project_id: Number(req.params.id) },
-      after: { contract_no, contract_name, vendor_id, signed_date, total_value },
+      after: { contract_no, contract_name, vendor_id, signed_date: signedDate ?? null, total_value },
       note: `Tạo hợp đồng ${contract_no}`,
     }, async (client) => {
       const ins = await client.query(
         `INSERT INTO contracts (project_id, vendor_id, contract_no, contract_name, signed_date, total_value) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [req.params.id, vendor_id || null, contract_no, contract_name || null, signed_date || null, totalValue]
+        [req.params.id, vendor_id || null, contract_no, contract_name || null, signedDate ?? null, totalValue]
       );
       return ins.rows[0];
     });
@@ -84,6 +118,9 @@ router.post('/contracts/:id/invoices', async (req, res) => {
   const db = getDb();
   const { invoice_no, invoice_date, amount, vat_amount, status } = req.body || {};
   if (!invoice_no) return res.status(400).json({ error: 'invoice_no required' });
+  if (tooLong(invoice_no, 100)) return res.status(400).json({ error: 'invoice_no must be ≤100 characters', code: 'INVALID_LENGTH' });
+  const invoiceDate = dayParam(invoice_date);
+  if (invoiceDate === null) return badDate(res, 'invoice_date');
   // `!amount` used to accept amount = -500 (truthy), which then became the
   // ceiling for every payment request on that invoice and made it unpayable.
   const invoiceAmount = Number(amount);
@@ -94,7 +131,7 @@ router.post('/contracts/:id/invoices', async (req, res) => {
     const r = await withAudit(req, {
       action: 'CREATE', resourceType: 'invoice',
       context: { contract_id: Number(req.params.id) },
-      after: { invoice_no, invoice_date, amount: invoiceAmount, vat_amount: vat, status },
+      after: { invoice_no, invoice_date: invoiceDate ?? null, amount: invoiceAmount, vat_amount: vat, status },
       note: `Tạo hóa đơn ${invoice_no} (${invoiceAmount}đ)`,
     }, async (client) => {
       // Lock the contract so the cumulative cap below cannot be raced, and so
@@ -114,7 +151,7 @@ router.post('/contracts/:id/invoices', async (req, res) => {
       }
       const ins = await client.query(
         `INSERT INTO invoices (contract_id, invoice_no, invoice_date, amount, vat_amount, status) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [req.params.id, invoice_no, invoice_date || null, invoiceAmount, vat, status || 'DRAFT']
+        [req.params.id, invoice_no, invoiceDate ?? null, invoiceAmount, vat, status || 'DRAFT']
       );
       return ins.rows[0];
     });
@@ -130,6 +167,13 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
   const db = getDb();
   const { request_no, request_date, amount, retention_amount, retention_due_date, due_date, notes } = req.body || {};
   if (!request_no || !amount) return res.status(400).json({ error: 'request_no and amount required' });
+  if (tooLong(request_no, 100)) return res.status(400).json({ error: 'request_no must be ≤100 characters', code: 'INVALID_LENGTH' });
+  const requestDate = dayParam(request_date);
+  const retentionDueDate = dayParam(retention_due_date);
+  const dueDate = dayParam(due_date);
+  if (requestDate === null) return badDate(res, 'request_date');
+  if (retentionDueDate === null) return badDate(res, 'retention_due_date');
+  if (dueDate === null) return badDate(res, 'due_date');
   const requestAmount = Number(amount);
   const retention = Number(retention_amount || 0);
   if (!Number.isFinite(requestAmount) || requestAmount <= 0) return res.status(400).json({ error: 'amount must be > 0' });
@@ -139,14 +183,11 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
   if (requestAmount + retention > Number(invoice.amount) + 0.01) {
     return res.status(422).json({ error: 'amount + retention_amount cannot exceed invoice amount' });
   }
-  if (retention_due_date && !/^\d{4}-\d{2}-\d{2}$/.test(String(retention_due_date))) {
-    return res.status(400).json({ error: 'retention_due_date must be YYYY-MM-DD' });
-  }
   try {
     const r = await withAudit(req, {
       action: 'CREATE', resourceType: 'payment_request',
       context: { invoice_id: Number(req.params.id) },
-      after: { request_no, request_date, amount: requestAmount, retention_amount: retention, retention_due_date: retention_due_date || null },
+      after: { request_no, request_date: requestDate ?? null, amount: requestAmount, retention_amount: retention, retention_due_date: retentionDueDate ?? null },
       note: `Tạo yêu cầu thanh toán ${request_no}`,
     }, async (client) => {
       // Serialize request creation per invoice. Individual requests may be
@@ -172,7 +213,7 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
       const ins = await client.query(
         `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, retention_due_date, due_date, status, retention_status, notes, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING', $8, $9, now()) RETURNING *`,
-        [req.params.id, request_no, request_date || null, requestAmount, retention, retention_due_date || null, due_date || null,
+        [req.params.id, request_no, requestDate ?? null, requestAmount, retention, retentionDueDate ?? null, dueDate ?? null,
           retention > 0 ? 'PENDING' : 'NOT_APPLICABLE', notes || null]
       );
       return ins.rows[0];
@@ -451,10 +492,10 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
   if (rawIdemKey.length > 64) return res.status(400).json({ error: 'Idempotency-Key must be ≤64 characters' });
   const idemKey = rawIdemKey || null;
   if (idemKey) {
-    const prev = await db.prepare('SELECT * FROM payments WHERE idempotency_key = ?').getAsync(idemKey);
+    const prev = await db.prepare('SELECT * FROM payments WHERE idempotency_key = ? AND project_id = ?').getAsync(idemKey, pr.project_id);
     if (prev) {
       if (Number(prev.payment_request_id) === Number(pr.id)) return res.json(prev);
-      return res.status(409).json({ error: 'Idempotency-Key đã dùng cho payment request khác' });
+      return res.status(409).json({ error: 'Idempotency-Key đã dùng cho payment request khác', code: 'IDEMPOTENCY_KEY_REUSED' });
     }
   }
   if (pr.status === 'PAID') {
@@ -471,14 +512,8 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
   const retentionDueDateInput = Object.prototype.hasOwnProperty.call(req.body || {}, 'retention_due_date')
     ? (req.body.retention_due_date || null)
     : (pr.retention_due_date || null);
-  const retentionDueDate = retentionDueDateInput instanceof Date
-    ? dateOnly(retentionDueDateInput)
-    : (typeof retentionDueDateInput === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(retentionDueDateInput)
-      ? retentionDueDateInput.slice(0, 10)
-      : retentionDueDateInput);
-  if (retentionDueDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(retentionDueDate))) {
-    return res.status(400).json({ error: 'retention_due_date must be YYYY-MM-DD' });
-  }
+  const retentionDueDate = dayParam(retentionDueDateInput);
+  if (retentionDueDate === null) return badDate(res, 'retention_due_date');
   const vatPaid = Number(vat_paid || 0);
   const requestAmount = Number(pr.amount || 0);
   if (!Number.isFinite(paidAmount) || paidAmount <= 0 || toMicros(paidAmount) > toMicros(requestAmount)) {
@@ -497,9 +532,10 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
     return res.status(400).json({ error: 'retention_held must equal the request retention amount' });
   }
   if (!Number.isFinite(vatPaid) || vatPaid < 0) return res.status(400).json({ error: 'vat_paid must be >= 0' });
-  const paidDate = paid_date ? new Date(paid_date) : new Date();
-  if (Number.isNaN(paidDate.getTime())) return res.status(400).json({ error: 'paid_date is invalid' });
-  const paidAt = paidDate.toISOString();
+  if (tooLong(paid_method, 50)) return res.status(400).json({ error: 'paid_method must be ≤50 characters', code: 'INVALID_LENGTH' });
+  const paidDate = instantParam(paid_date);
+  if (paidDate === null) return badDate(res, 'paid_date');
+  const paidAt = (paidDate || new Date()).toISOString();
   try {
     const r = await withAudit(req, {
       action: 'CREATE', resourceType: 'payment',
@@ -519,7 +555,7 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
         // the key INSIDE this transaction (READ COMMITTED sees the commit) and
         // replay the existing payment instead of reporting a conflict.
         if (idemKey) {
-          const prev = await client.query('SELECT * FROM payments WHERE idempotency_key = $1', [idemKey]);
+          const prev = await client.query('SELECT * FROM payments WHERE idempotency_key = $1 AND project_id = $2', [idemKey, pr.project_id]);
           if (prev.rows[0]) {
             if (Number(prev.rows[0].payment_request_id) === Number(pr.id)) {
               // withAudit always writes an audit row after the callback returns.
@@ -528,7 +564,7 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
               // answers 200 with the payment that already exists.
               throw Object.assign(new Error('idempotent replay'), { replayPayment: prev.rows[0] });
             }
-            throw Object.assign(new Error('Idempotency-Key đã dùng cho payment request khác'), { status: 409 });
+            throw Object.assign(new Error('Idempotency-Key đã dùng cho payment request khác'), { status: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
           }
         }
         throw Object.assign(new Error('Payment request đã được chi bởi phiên khác (concurrent pay)'), { status: 409 });
@@ -553,9 +589,9 @@ router.post('/payment-requests/:id/payments', requireRole('admin', 'accounting')
     // replay cùng key → trả payment cũ 200; còn lại 409 để client không retry mù.
     if (String(e.code) === '23505') {
       if (idemKey) {
-        const prev = await db.prepare('SELECT * FROM payments WHERE idempotency_key = ?').getAsync(idemKey);
+        const prev = await db.prepare('SELECT * FROM payments WHERE idempotency_key = ? AND project_id = ?').getAsync(idemKey, pr.project_id);
         if (prev && Number(prev.payment_request_id) === Number(pr.id)) return res.json(prev);
-        if (prev) return res.status(409).json({ error: 'Idempotency-Key đã dùng cho payment request khác' });
+        if (prev) return res.status(409).json({ error: 'Idempotency-Key đã dùng cho payment request khác', code: 'IDEMPOTENCY_KEY_REUSED' });
       }
       return res.status(409).json({ error: 'Payment đã tồn tại cho request này (duplicate)' });
     }
@@ -573,14 +609,15 @@ router.post('/payment-requests/:id/retention/release', requireRole('admin', 'acc
   if (before.retention_status === 'RELEASED') return res.status(409).json({ error: 'Retention đã được release' });
   const amount = Number(req.body?.released_amount);
   if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'released_amount must be > 0' });
-  const releasedAt = req.body?.released_at ? new Date(req.body.released_at) : new Date();
-  if (Number.isNaN(releasedAt.getTime())) return res.status(400).json({ error: 'released_at is invalid' });
+  const releasedAt = instantParam(req.body?.released_at);
+  if (releasedAt === null) return badDate(res, 'released_at');
+  const releasedInstant = (releasedAt || new Date()).toISOString();
   try {
     const row = await withAudit(req, {
       action: 'RELEASE_RETENTION', resourceType: 'payment_request', resourceId: Number(before.id),
       context: { retention_amount: amount },
       before: { retention_status: before.retention_status, released: before.retention_released_amount },
-      after: { released: fromMicros(toMicros(before.retention_released_amount) + toMicros(amount)), at: releasedAt.toISOString() },
+      after: { released: fromMicros(toMicros(before.retention_released_amount) + toMicros(amount)), at: releasedInstant },
       note: `Release retention ${amount} cho ${before.request_no}`,
     }, async (client) => {
       const locked = await client.query('SELECT * FROM payment_requests WHERE id = $1 FOR UPDATE', [before.id]);
@@ -606,7 +643,7 @@ router.post('/payment-requests/:id/retention/release', requireRole('admin', 'acc
         `UPDATE payments
          SET retention_released_amount = $1, retention_released_at = $2
          WHERE id = $3`,
-        [nextReleased, releasedAt.toISOString(), payment.id]
+        [nextReleased, releasedInstant, payment.id]
       );
       const updated = await client.query(
         `UPDATE payment_requests
@@ -614,7 +651,7 @@ router.post('/payment-requests/:id/retention/release', requireRole('admin', 'acc
              retention_released_at = CASE WHEN $1::varchar = 'RELEASED' THEN $3::timestamptz ELSE retention_released_at END,
              retention_released_by = CASE WHEN $1::varchar = 'RELEASED' THEN $4::int ELSE retention_released_by END
          WHERE id = $5 RETURNING *`,
-        [fullyReleased ? 'RELEASED' : 'PENDING', nextReleased, releasedAt.toISOString(), req.user.id, pr.id]
+        [fullyReleased ? 'RELEASED' : 'PENDING', nextReleased, releasedInstant, req.user.id, pr.id]
       );
       return updated.rows[0];
     });

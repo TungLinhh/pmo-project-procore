@@ -6,6 +6,7 @@
 import { needSync } from './optional-dep.js';
 const XLSX = needSync('xlsx');
 import { getDb } from '../db/index.js';
+import { businessToday } from './dates.js';
 import { getProjectHealth } from './health.js';
 import { getPillarGates } from './pillar-gates.js';
 import { collectV2Metrics } from './control-v2.js';
@@ -16,9 +17,12 @@ import {
 // buildApLedger import động trong hàm (tránh vòng tĩnh với routes/export.js).
 
 const MAX_ROWS = 5000;
+// `Date` từ DB là instant (hoặc DATE ở nửa đêm địa phương): xuất ngày lịch ở
+// MÚI GIỜ NGHIỆP VỤ, không phải ngày UTC của tiến trình. `toISOString()` ở
+// +07 biến 01/03 thành 28/02 trong workbook (BUG_REPORT_ROUND3 7.7).
 const norm = (v) => {
   if (v == null || v === '') return '';
-  return v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
+  return v instanceof Date ? (businessToday(v) || '') : String(v);
 };
 // progress_pct thô có hai thang (0..1 legacy, 0..100 v2); chuẩn hoá tại biên
 // nguồn rồi in một thang % duy nhất.

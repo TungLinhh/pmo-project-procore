@@ -168,7 +168,8 @@ if (token) {
     ok(replay.status === 200 && replay.data?.id === paymentId, `sequential replay 200 same row (got ${replay.status}/${replay.data?.id})`);
 
     // Key chéo tenant: payment của tenant khác giữ key. RLS che dòng đó nên
-    // pre-check không thấy; UNIQUE toàn cục phải từ chối 409 (không 200/500).
+    // pre-check không thấy; idempotency khoá theo PROJECT nên tenant này vẫn
+    // thanh toán được (B16: 409 toàn cục trước đây là lỗi, không phải mong đợi).
     const tenant2Project = await db.prepare(
       `SELECT p.id FROM projects p JOIN tenants t ON t.id = p.tenant_id WHERE t.code LIKE 't2-%' ORDER BY p.id LIMIT 1`
     ).getAsync();
@@ -183,9 +184,10 @@ if (token) {
       const cross = await api(token, `/api/payment-requests/${crossPR.data.id}/payments`, {
         method: 'POST', headers: { 'Idempotency-Key': foreignKey }, body: JSON.stringify({ paid_amount: 300000 }),
       });
-      ok(cross.status === 409, `cross-tenant key -> 409 (got ${cross.status} ${JSON.stringify(cross.data).slice(0, 160)})`);
+      // B16: trước đây khẳng định 409 là đúng, đó là lỗi (unique toàn cục) — nay khoá theo project.
+      ok(cross.status === 201, `cross-tenant key -> 2xx, payment of this tenant created (got ${cross.status} ${JSON.stringify(cross.data).slice(0, 160)})`);
       const crossAfter = await api(token, `/api/payment-requests/${crossPR.data.id}`);
-      ok(crossAfter.data?.status === 'APPROVED', `cross-tenant key leaves PR APPROVED (got ${crossAfter.data?.status})`);
+      ok(crossAfter.data?.status === 'PAID', `cross-tenant key pays this tenant's PR (got ${crossAfter.data?.status})`);
     }
   } finally {
     // Dọn chuỗi thanh toán của dự án tạm; không để FK chặn DELETE project bên dưới.

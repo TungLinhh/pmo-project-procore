@@ -5,18 +5,22 @@
 // simulate-free: pure bucketing + collector, unit-testable qua e2e.
 import { getDb } from '../db/index.js';
 import { collectV2Metrics } from './control-v2.js';
-import { addDaysStr, dateOnly } from './dates.js';
+import { addDaysStr, businessToday, dateOnly } from './dates.js';
 import {
   aliasLabel, sourceDetail,
   readProcurementCurve, readProgressCurve, readShopSubmittals,
 } from './source-of-truth.js';
 
 const DAY = 86400000;
-// `dateOnly` đọc Date theo thành phần LOCAL (ngày nghiệp vụ), chuỗi date-only
-// giữ nguyên 10 ký tự. Không tự viết lại phép đọc này ở đây; chỉ chặn giá trị
-// không phải ngày.
+// `Date` từ DB là một INSTANT (timestamptz như `paid_at`, `approved_at`):
+// "ngày" của nó là ngày lịch ở MÚI GIỜ NGHIỆP VỤ, không phải ngày của TZ tiến
+// trình. Deploy ở UTC xếp `2026-02-28T17:30:00Z` (01/03 00:30 giờ VN) vào
+// 28/02 và S-curve thực chi rơi sai tháng — đo được ở BUG_REPORT_ROUND3 M2.
+// `businessToday()` format theo Asia/Ho_Chi_Minh nên bất biến với TZ máy chủ.
+// Chuỗi date-only giữ nguyên 10 ký tự qua `dateOnly`; chỉ chặn giá trị không
+// phải ngày.
 const norm = (v) => {
-  const day = dateOnly(v);
+  const day = v instanceof Date ? businessToday(v) : dateOnly(v);
   return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
 };
 const toMs = (s) => new Date(s + 'T00:00:00Z').getTime();

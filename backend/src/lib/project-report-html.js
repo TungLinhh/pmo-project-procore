@@ -2,6 +2,7 @@
 // project rows; the frontend opens this authenticated response in a print
 // view, where the browser can save it as PDF without a server PDF dependency.
 import { getDb } from '../db/index.js';
+import { businessToday } from './dates.js';
 import { getProjectHealth } from './health.js';
 import { getPillarGates } from './pillar-gates.js';
 import { collectV2Metrics } from './control-v2.js';
@@ -13,7 +14,12 @@ import {
 const esc = (value) => String(value ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const date = (value) => value instanceof Date ? value.toISOString().slice(0, 10) : String(value || '').slice(0, 10);
+// `Date` từ DB là instant (hoặc DATE ở nửa đêm địa phương): in ngày lịch ở
+// MÚI GIỜ NGHIỆP VỤ, không phải ngày UTC của tiến trình. `toISOString()` ở
+// +07 biến 01/03 thành 28/02 (BUG_REPORT_ROUND3 7.7). Chuỗi date-only giữ nguyên.
+const date = (value) => (value instanceof Date
+  ? (businessToday(value) || '')
+  : String(value || '').slice(0, 10));
 const num = (value) => Number(value || 0).toLocaleString('vi-VN');
 // progress_pct thô có hai thang (0..1 legacy, 0..100 v2): chuẩn hoá tại biên
 // nguồn để báo cáo in một thang % duy nhất, không nhân 100 thêm lần nữa.

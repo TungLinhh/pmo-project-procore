@@ -146,9 +146,17 @@ export async function commit(parsed, projectId, zoneCode) {
           const invoiceNo = b.request_no || `AP-REQ-${row.ref_code}-L${b.batch || bIdx + 1}`;
           let invoice = await db.prepare('SELECT id FROM invoices WHERE contract_id = ? AND invoice_no = ?').getAsync(contract.id, invoiceNo);
           if (!invoice) {
+            // Sổ S&P KHÔNG có cột "ngày hoá đơn" riêng. Bản cũ đọc
+            // `b.payment?.actual || b.payment?.eta` — hai trường `parsePay` chưa bao
+            // giờ tạo ra ⇒ `invoice_date` luôn NULL. Dùng ngày hồ sơ thanh toán
+            // (`dossier_date`), cùng mốc ngày mà dòng dưới ghi vào
+            // `payment_requests.request_date`. Đọc qua `toDate` của `lib/dates.js`
+            // (hiểu `Date` từ xlsx, `dd/mm/yyyy` và cả ISO `YYYY-MM-DD`) — không tự
+            // cắt chuỗi ngày.
+            const invoiceDate = b.payment?.dossier_date ?? null;
             const ins = await db.prepare(
               `INSERT INTO invoices (contract_id, invoice_no, invoice_date, amount, status) VALUES (?, ?, ?, ?, 'SUBMITTED')`
-            ).runAsync(contract.id, invoiceNo, b.payment?.actual || b.payment?.eta || null, b.payment?.value ?? null);
+            ).runAsync(contract.id, invoiceNo, invoiceDate, b.payment?.value ?? null);
             invoice = { id: Number(ins.lastInsertRowid) };
           }
           const prNo = b.request_no || invoiceNo;
@@ -172,6 +180,13 @@ export async function commit(parsed, projectId, zoneCode) {
             if (paidAmount < 0 || paidAmount > value) {
               throw new Error(`invalid paid amount ${paidAmount} for value ${value}`);
             }
+            // SUSPECTED: `paidAmount` (= value - balance) được tính nhưng KHÔNG
+            // được ghi ở đâu. Đo được: sheet value=1.000.000, balance=400.000 ⇒
+            // paidAmount=600.000, nhưng dòng `payments` bên dưới ghi
+            // `amount = paid_amount = requestAmount` (1.000.000). Chưa rõ bất biến
+            // nghiệp vụ nào đúng ("đã trả = PR amount" hay "đã trả = value -
+            // balance") ⇒ GIỮ NGUYÊN hành vi, cần chủ dự án chốt. Xem
+            // BUG_REPORT_ROUND3_VI mục 6.6 (M6) và bảng đính chính mục 2.
             // `paid_amount` PHẢI bằng `amount` của payment request — đúng bất biến
             // `routes/payment.js:381` cưỡng chế (`paid_amount must equal the approved
             // request amount`). Trước đây ghi `amount = value, paid_amount = value`

@@ -17,6 +17,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
 import { intQuery } from '../lib/params.js';
+import { parseDateOnly } from '../lib/dates.js';
 import { SUBMITTAL_TYPES, REVIEW_RESULTS, REVISABLE_FROM, REVIEWABLE_FROM } from '../lib/submittals.js';
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval,
@@ -25,6 +26,18 @@ import {
 import { MAX_CHAIN_LEVELS } from '../lib/approval.js';
 
 const bad = (res, message, code = 'INVALID_SUBMITTAL') => res.status(422).json({ error: message, code });
+// Ngày giờ ở biên transmittal: `new Date('2026-02-31')` tự nhảy sang 03/03, còn
+// chuỗi rác/quá dài để Postgres ném 500. Kiểm phần ngày trước rồi mới tin
+// constructor; `null`/rỗng = không truyền (route tự lấy now()).
+function validInstant(value) {
+  if (value == null || value === '') return true;
+  if (value instanceof Date) return !Number.isNaN(value.getTime());
+  const s = String(value).trim();
+  if (!s || s.length > 64) return false;
+  const head = /^(\d{4}-\d{2}-\d{2})/.exec(s)?.[1];
+  if (head && !parseDateOnly(head)) return false;
+  return !Number.isNaN(new Date(s).getTime());
+}
 const invalidReference = (body) => ['zone_id', 'work_item_id'].find((field) => {
   const value = body[field];
   if (value == null || value === '') return false;
@@ -434,6 +447,9 @@ router.post('/:id/transmittals', async (req, res) => {
     const b = req.body || {};
     if (!['OUT', 'IN'].includes(b.direction)) return bad(res, 'direction must be OUT or IN');
     if (!b.counterparty || !String(b.counterparty).trim()) return bad(res, 'counterparty required');
+    if (!validInstant(b.sent_at) || !validInstant(b.received_at)) {
+      return res.status(400).json({ error: 'sent_at/received_at is invalid', code: 'INVALID_DATE' });
+    }
     const row = await withAudit(req, {
       action: 'CREATE', resourceType: 'submittal_transmittal', resourceId: Number(req.params.id),
       context: { submittal_id: Number(req.params.id), direction: b.direction }, defer: true,
