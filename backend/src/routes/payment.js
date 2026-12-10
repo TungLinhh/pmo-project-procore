@@ -179,7 +179,20 @@ router.post('/contracts/:id/invoices', async (req, res) => {
 // Step 3: Create payment request on invoice
 router.post('/invoices/:id/payment-requests', async (req, res) => {
   const db = getDb();
-  const { request_no, request_date, amount, retention_amount, retention_due_date, due_date, notes } = req.body || {};
+  const { request_no, request_date, amount, retention_amount, retention_due_date, due_date, notes, kind: kindRaw } = req.body || {};
+  // kind (9999cl): mặc định PROGRESS cho caller cũ không gửi. RETENTION_RELEASE
+  // không tạo qua đây được — release đi qua POST /payment-requests/:id/retention/release
+  // sau khi PAID; tạo PR tay loại này sẽ đếm trùng bảo lưu đã giữ.
+  const kind = kindRaw == null || String(kindRaw).trim() === '' ? 'PROGRESS' : String(kindRaw).trim().toUpperCase();
+  if (!['PROGRESS', 'ADVANCE', 'RETENTION_RELEASE'].includes(kind)) {
+    return res.status(422).json({ error: `kind không hợp lệ: ${kindRaw}`, code: 'INVALID_KIND' });
+  }
+  if (kind === 'RETENTION_RELEASE') {
+    return res.status(422).json({
+      error: 'Không tạo payment request loại RETENTION_RELEASE tại đây; giải phóng bảo lưu qua POST /api/payment-requests/:id/retention/release sau khi PAID',
+      code: 'RETENTION_RELEASE_VIA_ENDPOINT',
+    });
+  }
   if (!request_no || !amount) return res.status(400).json({ error: 'request_no and amount required' });
   if (tooLong(request_no, 100)) return res.status(400).json({ error: 'request_no must be ≤100 characters', code: 'INVALID_LENGTH' });
   const requestDate = dayParam(request_date);
@@ -193,7 +206,7 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
   if (requestAmount == null || requestAmount <= 0) return res.status(400).json({ error: 'amount must be > 0' });
   if (retention == null || retention < 0) return res.status(400).json({ error: 'retention_amount must be >= 0' });
   const invoice = await db.prepare(
-    `SELECT i.amount, i.invoice_date, c.legal_regime
+    `SELECT i.amount, i.invoice_date, i.contract_id, c.legal_regime
      FROM invoices i JOIN contracts c ON c.id = i.contract_id WHERE i.id = ?`,
   ).getAsync(req.params.id);
   if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
@@ -218,13 +231,27 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
     const r = await withAudit(req, {
       action: 'CREATE', resourceType: 'payment_request',
       context: { invoice_id: Number(req.params.id) },
-      after: { request_no, request_date: requestDate ?? null, amount: requestAmount, retention_amount: retention, retention_due_date: retentionDueDate ?? null, due_date: effectiveDueDate, due_basis_date: dueBasisDate, legal_regime: legalRegime },
+      after: { request_no, request_date: requestDate ?? null, amount: requestAmount, retention_amount: retention, retention_due_date: retentionDueDate ?? null, due_date: effectiveDueDate, due_basis_date: dueBasisDate, legal_regime: legalRegime, kind },
       note: `Tạo yêu cầu thanh toán ${request_no}`,
     }, async (client) => {
       // Serialize request creation per invoice. Individual requests may be
       // partial, but their active net + retention total cannot exceed the
       // invoice value. The lock prevents two concurrent requests from both
       // passing the same cumulative check.
+      // ADVANCE: khoá contract TRƯỚC invoice (thứ tự contract->invoice). Đường
+      // chi chỉ khoá invoice, tạo hoá đơn chỉ khoá contract — không vòng khoá.
+      // Trần tạm ứng (9999cl) tính trên toàn hợp đồng qua mọi hoá đơn, bằng
+      // micros, ngay dưới khoá contract nên hai đợt tạm ứng song song không
+      // cùng lọt qua.
+      let lockedContract = null;
+      if (kind === 'ADVANCE') {
+        const contractLock = await client.query(
+          'SELECT id, total_value, legal_regime FROM contracts WHERE id = $1 FOR UPDATE',
+          [invoice.contract_id],
+        );
+        if (!contractLock.rows[0]) throw Object.assign(new Error('Contract not found'), { status: 404 });
+        lockedContract = contractLock.rows[0];
+      }
       const lockedInvoice = await client.query(
         'SELECT amount FROM invoices WHERE id = $1 FOR UPDATE',
         [req.params.id],
@@ -240,10 +267,34 @@ router.post('/invoices/:id/payment-requests', async (req, res) => {
       if (toMicros(activeTotal.rows[0].total) + toMicros(requestAmount) + toMicros(retention) > toMicros(invoiceAmount)) {
         throw Object.assign(new Error('active payment requests exceed invoice amount'), { status: 422 });
       }
+      if (kind === 'ADVANCE' && lockedContract) {
+        // total_value null/0: không có mốc tính trần — bỏ qua trần (ghi chú
+        // 9999cl), trần hoá đơn ở trên vẫn áp.
+        const totalValue = Number(lockedContract.total_value || 0);
+        if (totalValue > 0) {
+          const capPct = lockedContract.legal_regime === 'pre_2026_07' ? 50 : 30;
+          const advanceTotal = await client.query(
+            `SELECT COALESCE(SUM(pr.amount + COALESCE(pr.retention_amount, 0)), 0) AS total
+             FROM payment_requests pr JOIN invoices i ON i.id = pr.invoice_id
+             WHERE i.contract_id = $1 AND pr.kind = 'ADVANCE' AND pr.status IN ('PENDING', 'SUBMITTED', 'APPROVED', 'PAID')`,
+            [invoice.contract_id],
+          );
+          const existingMicros = toMicros(advanceTotal.rows[0]?.total || 0);
+          const thisMicros = toMicros(requestAmount) + toMicros(retention);
+          // So chéo ×100 thay vì chia trần cho 100: không làm tròn trần.
+          if ((existingMicros + thisMicros) * 100 > capPct * toMicros(totalValue)) {
+            const capAmount = fromMicros(Math.round((toMicros(totalValue) * capPct) / 100));
+            throw Object.assign(
+              new Error(`Tổng tạm ứng vượt trần ${capPct}% giá trị hợp đồng (trần ${capAmount}đ; đã có ${fromMicros(existingMicros)}đ, đợt này ${fromMicros(thisMicros)}đ)`),
+              { status: 422, code: 'ADVANCE_CAP_EXCEEDED' },
+            );
+          }
+        }
+      }
       const ins = await client.query(
-        `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, retention_due_date, due_date, due_basis_date, status, retention_status, notes, created_at, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PENDING', $9, $10, now(), $11) RETURNING *`,
-        [req.params.id, request_no, requestDate ?? null, requestAmount, retention, retentionDueDate ?? null, effectiveDueDate ?? null, dueBasisDate,
+        `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, retention_due_date, due_date, due_basis_date, kind, status, retention_status, notes, created_at, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'PENDING', $10, $11, now(), $12) RETURNING *`,
+        [req.params.id, request_no, requestDate ?? null, requestAmount, retention, retentionDueDate ?? null, effectiveDueDate ?? null, dueBasisDate, kind,
           retention > 0 ? 'PENDING' : 'NOT_APPLICABLE', notes || null, req.user.id]
       );
       return ins.rows[0];
@@ -463,6 +514,33 @@ router.put('/payment-requests/:id', requireRole('admin', 'accounting', 'pm', 'pm
       note: `${old.status} → ${status}: ${notes || ''}`,
     }, async (client) => {
       if (old.status === 'REJECTED' && (status === 'PENDING' || status === 'SUBMITTED')) {
+        // Tái kích hoạt PR ADVANCE cũng phải qua trần tạm ứng toàn hợp đồng
+        // (verify HIGH: nếu không, reject -> tạo đợt mới đầy trần -> reactivate
+        // sẽ vượt trần xuyên hoá đơn). Khoá contract trước invoice như đường tạo.
+        if (old.kind === 'ADVANCE') {
+          const invRef = (await client.query('SELECT contract_id FROM invoices WHERE id = $1', [old.invoice_id])).rows[0];
+          if (invRef) {
+            const contract = (await client.query(
+              'SELECT total_value, legal_regime FROM contracts WHERE id = $1 FOR UPDATE', [invRef.contract_id],
+            )).rows[0];
+            const totalValue = Number(contract?.total_value || 0);
+            if (contract && totalValue > 0) {
+              const capPct = contract.legal_regime === 'pre_2026_07' ? 50 : 30;
+              const advanceTotal = await client.query(
+                `SELECT COALESCE(SUM(pr.amount + COALESCE(pr.retention_amount, 0)), 0) AS total
+                 FROM payment_requests pr JOIN invoices i ON i.id = pr.invoice_id
+                 WHERE i.contract_id = $1 AND pr.kind = 'ADVANCE' AND pr.id <> $2
+                   AND pr.status IN ('PENDING', 'SUBMITTED', 'APPROVED', 'PAID')`,
+                [invRef.contract_id, old.id],
+              );
+              const existingMicros = toMicros(advanceTotal.rows[0]?.total || 0);
+              const thisMicros = toMicros(old.amount || 0) + toMicros(old.retention_amount || 0);
+              if ((existingMicros + thisMicros) * 100 > capPct * toMicros(totalValue)) {
+                throw Object.assign(new Error('active advance requests exceed contract advance cap'), { status: 422, code: 'ADVANCE_CAP_EXCEEDED' });
+              }
+            }
+          }
+        }
         const invoice = await client.query('SELECT amount FROM invoices WHERE id = $1 FOR UPDATE', [old.invoice_id]);
         const active = await client.query(
           `SELECT COALESCE(SUM(amount + COALESCE(retention_amount, 0)), 0) AS total

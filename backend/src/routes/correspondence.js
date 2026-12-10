@@ -240,6 +240,32 @@ correspondenceResourceRouter.post('/:id/replies', async (req, res) => {
   }
 });
 
+correspondenceResourceRouter.post('/:id/send', async (req, res) => {
+  try {
+    const old = await loadLetter(req, req.params.id);
+    if (!old) return res.status(404).json({ error: 'Correspondence not found' });
+    const check = checkTransition('correspondence', old.status, 'SENT');
+    if (!check.ok) return bad(res, check.error, 'INVALID_TRANSITION');
+    if (req.body?.sent_at != null && req.body.sent_at !== '' && !validInstant(req.body.sent_at)) {
+      return res.status(400).json({ error: 'sent_at is invalid', code: 'INVALID_DATE' });
+    }
+    const row = await withAudit(req, {
+      action: 'UPDATE', resourceType: 'correspondence', resourceId: old.id,
+      context: { project_id: old.project_id, code: old.code, from: old.status, to: 'SENT' },
+      before: old, after: { ...old, status: 'SENT' }, note: `Gửi văn bản ${old.code}`,
+    }, async (client) => {
+      const r = await client.query(
+        `UPDATE correspondences SET status = 'SENT', sent_at = COALESCE($4::timestamptz, now())
+          WHERE id = $1 AND tenant_id = $2 AND status = $3 RETURNING *`,
+        [old.id, req.user.tenant_id, old.status, req.body?.sent_at ? new Date(req.body.sent_at).toISOString() : null],
+      );
+      if (!r.rows[0]) throw Object.assign(new Error('Văn bản đã thay đổi, tải lại rồi thử tiếp'), { status: 409, code: 'STALE_CORRESPONDENCE' });
+      return r.rows[0];
+    });
+    res.json(row);
+  } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
+});
+
 correspondenceResourceRouter.post('/:id/ack', async (req, res) => {
   try {
     const old = await loadLetter(req, req.params.id);

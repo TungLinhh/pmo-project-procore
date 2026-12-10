@@ -1,6 +1,10 @@
-// Admin user management (minimal): list users + assign department.
-// No password/role editing here (auth policy stays in auth.js).
-// Whole router: admin/ceo only, tenant-scoped, never exposes password_hash.
+// Admin user management: list users, assign department, and provision
+// external collaborator accounts (POST /users + PATCH /users/:id —
+// is_external/expires_at enforced in lib/auth.js isAccountExpired).
+// Password *policy* stays in me.js (≥10 chars); this router only applies it
+// at provisioning. Role changes here are least-privilege (see EXTERNAL_ROLES).
+// Whole router: admin/ceo read, admin write, tenant-scoped, never exposes
+// password_hash.
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
@@ -24,15 +28,144 @@ const allowAdminOrCeoRead = (req, res, next) => {
 };
 router.use(allowAdminOrCeoRead);
 
+// Least privilege for API-provisioned accounts: only field/reading roles may
+// be granted here. admin/pm/pmo/accounting/data_admin/editor are refused
+// (422) — elevating anyone to those stays a direct-DB operation, and is_ceo
+// has no write path here at all. 'viewer'/'editor' exist in the users.role
+// enum but are absent from PERMISSION_MATRIX, so granting viewer confers no
+// matrix access beyond project-list visibility.
+const EXTERNAL_ALLOWED_ROLES = new Set(['site', 'technical', 'procurement', 'viewer']);
+// Mirrors POST /api/me/password minimum (routes/me.js).
+const MIN_PASSWORD_LENGTH = 10;
+
+const isoOrNull = (v) => (v == null ? null : new Date(v).toISOString());
+
+// Public user row for admin responses — never password_hash/mfa_secret.
+const publicAdminUser = (u) => ({
+  id: u.id, email: u.email, name: u.name, role: u.role, is_ceo: !!u.is_ceo,
+  tenant_id: u.tenant_id, department_id: u.department_id ?? null,
+  is_external: !!u.is_external, expires_at: isoOrNull(u.expires_at),
+});
+
 router.get('/users', async (req, res) => {
   const db = getDb();
   res.json(await db.prepare(
-    `SELECT u.id, u.email, u.name, u.role, u.is_ceo, u.department_id, d.code AS department_code
+    `SELECT u.id, u.email, u.name, u.role, u.is_ceo, u.department_id, u.is_external, u.expires_at, d.code AS department_code
      FROM users u LEFT JOIN departments d ON d.id = u.department_id
      WHERE u.tenant_id = ? ORDER BY u.id`
   ).allAsync(req.user.tenant_id));
 });
 
+// POST /api/admin/users — cấp tài khoản cộng tác viên ngoài (đường API thay
+// cho INSERT tay vào DB). Admin-only qua router guard (CEO write = false).
+// Body: {email*, name?, role?='site' (chỉ EXTERNAL_ALLOWED_ROLES),
+//        password* (≥10 như /api/me/password), is_external?=true,
+//        expires_at? (ISO, phải ở tương lai), project_ids?=[int]}
+// Tạo với must_change_password=true: đăng nhập lần đầu bị cổng PASSWORD_CHANGE_REQUIRED
+// chặn tới khi tự đổi mật khẩu. Email trùng trong tenant -> 409 (index
+// users_tenant_email_idx là lưới cuối; race qua được pre-check vẫn 409).
+router.post('/users', async (req, res) => {
+  const db = getDb();
+  const body = req.body || {};
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (!email || email.length > 254 || /[\u0000-\u001F\u007F]/.test(email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'email hợp lệ là bắt buộc' });
+  }
+  if (body.name !== undefined && (typeof body.name !== 'string' || body.name.trim().length > 200)) {
+    return res.status(400).json({ error: 'name phải là chuỗi ≤200 ký tự' });
+  }
+  const name = (typeof body.name === 'string' && body.name.trim()) || email.split('@')[0].slice(0, 200);
+  const role = body.role === undefined ? 'site' : body.role;
+  if (typeof role !== 'string' || !EXTERNAL_ALLOWED_ROLES.has(role)) {
+    return res.status(422).json({ error: `role không cấp được qua đường cộng tác viên: ${String(role).slice(0, 50)}` });
+  }
+  if (typeof body.password !== 'string' || !body.password) {
+    return res.status(400).json({ error: 'password là bắt buộc' });
+  }
+  if (body.password.length < MIN_PASSWORD_LENGTH) {
+    return res.status(422).json({ error: `Mật khẩu tối thiểu ${MIN_PASSWORD_LENGTH} ký tự` });
+  }
+  let isExternal = true;
+  if (body.is_external !== undefined) {
+    if (typeof body.is_external !== 'boolean') {
+      return res.status(400).json({ error: 'is_external phải là boolean' });
+    }
+    isExternal = body.is_external;
+  }
+  let expiresAt = null;
+  if (body.expires_at !== undefined && body.expires_at !== null) {
+    if (typeof body.expires_at !== 'string') {
+      return res.status(422).json({ error: 'expires_at phải là chuỗi ISO' });
+    }
+    const t = Date.parse(body.expires_at);
+    if (!Number.isFinite(t)) {
+      return res.status(422).json({ error: 'expires_at không parse được' });
+    }
+    if (t <= Date.now()) {
+      return res.status(422).json({ error: 'expires_at phải ở tương lai' });
+    }
+    expiresAt = new Date(t);
+  }
+  let projectIds = [];
+  if (body.project_ids !== undefined) {
+    if (!Array.isArray(body.project_ids)) {
+      return res.status(400).json({ error: 'project_ids phải là mảng số nguyên' });
+    }
+    for (const raw of body.project_ids) {
+      const n = typeof raw === 'number' ? raw
+        : (typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : NaN);
+      if (!Number.isSafeInteger(n) || n <= 0) {
+        return res.status(400).json({ error: 'project_ids phải là các số nguyên dương' });
+      }
+      if (!projectIds.includes(n)) projectIds.push(n);
+    }
+  }
+  const dup = await db.prepare('SELECT id FROM users WHERE tenant_id = ? AND email = ?').getAsync(req.user.tenant_id, email);
+  if (dup) return res.status(409).json({ error: 'Email đã tồn tại trong tenant' });
+  const hash = await bcrypt.hash(body.password, 10);
+  try {
+    const created = await withAudit(req, {
+      action: 'CREATE', resourceType: 'user',
+      after: {
+        email, name, role, is_external: isExternal,
+        expires_at: isoOrNull(expiresAt), project_ids: projectIds,
+      },
+      note: `Cấp tài khoản ${email} (${role}${isExternal ? ', cộng tác viên ngoài' : ''})`,
+    }, async (client) => {
+      for (const pid of projectIds) {
+        const p = await client.query('SELECT id FROM projects WHERE id = $1 AND tenant_id = $2', [pid, req.user.tenant_id]);
+        if (!p.rows[0]) throw Object.assign(new Error('Project not found'), { status: 404 });
+      }
+      const ins = await client.query(
+        `INSERT INTO users (tenant_id, email, name, role, password_hash, must_change_password, is_external, expires_at)
+         VALUES ($1, $2, $3, $4, $5, true, $6, $7)
+         RETURNING id, email, name, role, tenant_id, is_external, expires_at`,
+        [req.user.tenant_id, email, name, role, hash, isExternal, isoOrNull(expiresAt)],
+      );
+      const user = ins.rows[0];
+      for (const pid of projectIds) {
+        await client.query(
+          'INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+          [pid, user.id],
+        );
+      }
+      return { ...user, is_external: !!user.is_external, expires_at: isoOrNull(user.expires_at), project_ids: projectIds };
+    });
+    res.status(201).json(created);
+  } catch (e) {
+    // Race với pre-check: unique index bắt được thì vẫn là 409, không phải 500.
+    if (e.code === '23505') {
+      return res.status(409).json(errorBody(Object.assign(new Error('Email đã tồn tại trong tenant'), { status: 409 })));
+    }
+    res.status(e.status || 500).json(errorBody(e));
+  }
+});
+
+// PATCH /api/admin/users/:id — sửa department (hành vi cũ giữ nguyên: chỉ
+// chạm cột body có khoá), name, role (cùng tập least-privilege như POST),
+// is_external, expires_at. expires_at=null xoá hạn; đặt ở quá khứ là cách
+// admin vô hiệu hoá tài khoản ngay (token cũ chết ở request kế qua
+// isAccountExpired). User ngoài tenant -> 404. Audit before/after không secret.
 router.patch('/users/:id', async (req, res) => {
   const db = getDb();
   const id = intParam(req.params.id, { name: 'id' });
@@ -40,9 +173,9 @@ router.patch('/users/:id', async (req, res) => {
   // Chỉ chạm cột nào body có khoá đó. Trước đây `{ department_id = null }`
   // biến một PATCH rỗng thành "xoá phòng ban", và `department_id: 'abc'`
   // xuống thẳng Postgres rồi nổ 500.
-  const hasDepartment = Object.prototype.hasOwnProperty.call(body, 'department_id');
+  const has = (k) => Object.prototype.hasOwnProperty.call(body, k);
   let department_id;
-  if (hasDepartment) {
+  if (has('department_id')) {
     if (body.department_id === null) department_id = null;
     else {
       const n = typeof body.department_id === 'number'
@@ -54,30 +187,105 @@ router.patch('/users/:id', async (req, res) => {
       department_id = n;
     }
   }
+  let name;
+  if (has('name')) {
+    if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 200) {
+      return res.status(400).json({ error: 'name phải là chuỗi 1..200 ký tự' });
+    }
+    name = body.name.trim();
+  }
+  let role;
+  if (has('role')) {
+    if (typeof body.role !== 'string' || !EXTERNAL_ALLOWED_ROLES.has(body.role)) {
+      return res.status(422).json({ error: `role không cấp được qua đường cộng tác viên: ${String(body.role).slice(0, 50)}` });
+    }
+    role = body.role;
+  }
+  let isExternal;
+  if (has('is_external')) {
+    if (typeof body.is_external !== 'boolean') {
+      return res.status(400).json({ error: 'is_external phải là boolean' });
+    }
+    isExternal = body.is_external;
+  }
+  let expiresAt;
+  if (has('expires_at')) {
+    if (body.expires_at === null) expiresAt = null;
+    else {
+      if (typeof body.expires_at !== 'string') {
+        return res.status(422).json({ error: 'expires_at phải là chuỗi ISO hoặc null' });
+      }
+      const t = Date.parse(body.expires_at);
+      if (!Number.isFinite(t)) {
+        return res.status(422).json({ error: 'expires_at không parse được' });
+      }
+      expiresAt = new Date(t);
+    }
+  }
   const target = await db.prepare('SELECT * FROM users WHERE id = ? AND tenant_id = ?').getAsync(id, req.user.tenant_id);
   if (!target) return res.status(404).json({ error: 'Not found' });
-  if (!hasDepartment) {
+  // Chặn tự khoá: admin không tự hạ role/đặt hạn chính mình (verify H1).
+  if (Number(id) === Number(req.user.id) && (has('role') || has('expires_at'))) {
+    return res.status(422).json({ error: 'Không thể tự đổi role hoặc đặt hạn cho chính tài khoản đang đăng nhập' });
+  }
+  // Đổi role trên user CEO không có tác dụng (is_ceo giữ quyền CEO) — từ chối
+  // rõ ràng thay vì ghi audit "role=site" mà quyền còn nguyên (verify H2).
+  if (target.is_ceo && has('role')) {
+    return res.status(422).json({ error: 'Tài khoản CEO: không đổi role qua đường này; quyền CEO nằm ở cờ is_ceo riêng' });
+  }
+  // Không hạ quyền/hết hạn admin cuối cùng còn dùng được của tenant.
+  const losesAdmin = target.role === 'admin' && (has('role') || (has('expires_at') && expiresAt != null && expiresAt.getTime() <= Date.now()));
+  if (losesAdmin) {
+    const others = await db.prepare(
+      `SELECT count(*)::int AS n FROM users
+       WHERE tenant_id = ? AND role = 'admin' AND id <> ? AND (expires_at IS NULL OR expires_at > now())`,
+    ).getAsync(req.user.tenant_id, id);
+    if (!Number(others?.n || 0)) {
+      return res.status(422).json({ error: 'Không thể hạ quyền hoặc hết hạn admin cuối cùng của tenant' });
+    }
+  }
+  const touched = has('department_id') || has('name') || has('role') || has('is_external') || has('expires_at');
+  if (!touched) {
     // Không có gì để ghi: trả đúng hình dạng an toàn của PATCH, không audit rỗng.
-    const { id: uid, email, name, role, is_ceo, department_id: current } = target;
-    return res.json({ id: uid, email, name, role, is_ceo, department_id: current });
+    return res.json(publicAdminUser(target));
   }
   if (department_id) {
     const dept = await db.prepare('SELECT id FROM departments WHERE id = ? AND tenant_id = ?').getAsync(department_id, req.user.tenant_id);
     if (!dept) return res.status(404).json({ error: 'Department not found' });
   }
+  const sets = [];
+  const params = [];
+  const before = {};
+  const after = {};
+  const fieldChanges = [];
+  const push = (col, value, from, to) => {
+    params.push(value);
+    sets.push(`${col} = $${params.length}`);
+    before[col] = from;
+    after[col] = to;
+    fieldChanges.push({ field: col, from, to });
+  };
+  if (has('department_id')) push('department_id', department_id, target.department_id, department_id);
+  if (has('name')) push('name', name, target.name, name);
+  if (has('role')) push('role', role, target.role, role);
+  if (has('is_external')) push('is_external', isExternal, !!target.is_external, isExternal);
+  if (has('expires_at')) push('expires_at', isoOrNull(expiresAt), isoOrNull(target.expires_at), isoOrNull(expiresAt));
+  params.push(id, req.user.tenant_id);
   try {
     const result = await withAudit(req, {
       action: 'UPDATE', resourceType: 'user', resourceId: id,
-      before: { department_id: target.department_id },
-      after: { department_id },
-      fieldChanges: [{ field: 'department_id', from: target.department_id, to: department_id }],
-      note: `Gán ${target.email} vào dept ${department_id ?? '—'}`,
+      before,
+      after,
+      fieldChanges,
+      note: `Cập nhật tài khoản ${target.email} (${Object.keys(after).join(', ')})`,
     }, async (client) => {
       const r = await client.query(
-        `UPDATE users SET department_id = $1 WHERE id = $2 RETURNING id, email, name, role, is_ceo, department_id`,
-        [department_id, id]
+        `UPDATE users SET ${sets.join(', ')} WHERE id = $${params.length - 1} AND tenant_id = $${params.length}
+         RETURNING id, email, name, role, is_ceo, tenant_id, department_id, is_external, expires_at`,
+        params
       );
-      return r.rows[0];
+      const row = r.rows[0];
+      return { ...row, is_external: !!row.is_external, expires_at: isoOrNull(row.expires_at) };
     });
     res.json(result);
   } catch (e) {

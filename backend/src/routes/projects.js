@@ -507,6 +507,7 @@ router.post('/:id/evm/close', requireRole('admin', 'ceo', 'pm', 'pmo'), async (r
     const { businessToday, parseDateOnly } = await import('../lib/dates.js');
     const asOf = req.body?.as_of ? String(req.body.as_of).slice(0, 10) : businessToday();
     if (!parseDateOnly(asOf)) return res.status(400).json({ error: 'as_of must be a valid YYYY-MM-DD date', code: 'INVALID_DATE' });
+    if (asOf > businessToday()) return res.status(400).json({ error: 'as_of không thể ở tương lai', code: 'INVALID_DATE' });
     const projectId = Number(req.params.id);
     const snap = await collectEvm({ tenantId: req.user.tenant_id, projectId, asOf });
     if (snap.period_closed) return res.json(snap);

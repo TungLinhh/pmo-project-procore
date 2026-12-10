@@ -86,7 +86,8 @@ const ROUTE_MODULE_MAP = [
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/schedule-baselines/, module: 'schedule', action: 'read' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/s-curves/, module: 'schedule', action: 'read' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/evm(\/|$)/, module: 'schedule', action: 'read' },
-  { method: 'POST', pattern: /^\/api\/projects\/\d+\/evm\/close$/, module: 'schedule', action: 'write' },
+  // Đóng kỳ là hành vi Control Layer (PMO/CEO có control.write/apply, schedule.write=false) — gate schedule.write làm PMO/CEO 403 oan.
+  { method: 'POST', pattern: /^\/api\/projects\/\d+\/evm\/close$/, module: 'control', action: 'write' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/control-summary/, module: 'schedule', action: 'read' },
   { method: 'GET', pattern: /^\/api\/projects\/\d+\/health(-thresholds)?/, module: 'schedule', action: 'read' },
   { method: 'PUT', pattern: /^\/api\/projects\/\d+\/health-thresholds/, module: 'control', action: 'write' },

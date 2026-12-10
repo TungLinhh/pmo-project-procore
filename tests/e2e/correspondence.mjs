@@ -87,8 +87,17 @@ ok(printRes.status === 200 && printText.includes('CV-0001') && printText.include
   && printText.includes('V/v tiến độ thi công'),
   `bản in chứa mã + hash + tiêu đề (status=${printRes.status})`);
 
+// Thư nháp gửi sau: tạo không sent_at -> DRAFT, POST /send -> SENT có sent_at.
+const draft = await create({ subject: 'Thư nháp gửi sau' });
+ok(draft.status === 201 && draft.data?.status === 'DRAFT', `thư không sent_at là DRAFT (status=${draft.data?.status})`);
+const sent = await api(`/api/correspondences/${draft.data.id}/send`, { method: 'POST', ...J(T, {}) });
+ok(sent.status === 200 && sent.data?.status === 'SENT' && !!sent.data?.sent_at,
+  `gửi thư nháp -> SENT kèm sent_at (status=${sent.data?.status})`);
+const resend = await api(`/api/correspondences/${draft.data.id}/send`, { method: 'POST', ...J(T, {}) });
+ok(resend.status === 422, `gửi lại thư đã SENT -> 422 (got ${resend.status})`);
+
 const list = await api(`/api/projects/${PID}/correspondences`, { headers: H });
-ok(Array.isArray(list.data) && list.data.length === 6, `list sổ văn bản = 6 gồm thư trả lời (got ${list.data?.length})`);
+ok(Array.isArray(list.data) && list.data.length === 7, `list sổ văn bản = 7 gồm thư trả lời + thư nháp đã gửi (got ${list.data?.length})`);
 
 await closeDb();
 summary();

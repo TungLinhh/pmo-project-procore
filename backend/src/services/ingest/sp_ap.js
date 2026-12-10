@@ -164,6 +164,20 @@ export async function commit(parsed, projectId, zoneCode) {
           const prNo = b.request_no || invoiceNo;
           let pr = await db.prepare('SELECT id, status FROM payment_requests WHERE invoice_id = ? AND request_no = ?').getAsync(invoice.id, prNo);
           if (!pr) {
+            // Trần tạm ứng cho importer (verify MEDIUM): đợt ADVANCE nhập từ
+            // sổ không được vượt 30%/50% giá trị hợp đồng theo legal_regime.
+            const advanceValue = Number(b.payment?.advance || 0);
+            if (advanceValue > 0 && contract.total_value != null && Number(contract.total_value) > 0 && b.payment?.value != null) {
+              const capPct = contract.legal_regime === 'pre_2026_07' ? 50 : 30;
+              const advActive = await db.prepare(
+                `SELECT COALESCE(SUM(pr.amount + COALESCE(pr.retention_amount,0)),0) AS s
+                 FROM payment_requests pr JOIN invoices i ON i.id = pr.invoice_id
+                 WHERE i.contract_id = ? AND pr.kind = 'ADVANCE' AND pr.status IN ('PENDING','SUBMITTED','APPROVED','PAID')`,
+              ).getAsync(contract.id);
+              if ((Number(advActive?.s || 0) + Number(b.payment.value)) * 100 > capPct * Number(contract.total_value)) {
+                throw new Error(`advance exceeds contract advance cap for ${contractNo}; manual reconciliation required`);
+              }
+            }
             if (invoice.amount != null && b.payment?.value != null) {
               const active = await db.prepare(
                 `SELECT COALESCE(SUM(amount + COALESCE(retention_amount,0)),0) AS s FROM payment_requests
@@ -173,9 +187,13 @@ export async function commit(parsed, projectId, zoneCode) {
                 throw new Error(`payment request exceeds invoice amount for ${prNo}; manual reconciliation required`);
               }
             }
+            // kind theo cột tạm ứng của sổ (9999cl): chỉ ghi phân loại, không
+            // áp trần tạm ứng ở importer trong đợt này (SP-1a đã xếp dòng có
+            // paid_date vào lỗi đối soát; dòng tạm ứng chưa trả vẫn commit).
+            const kind = Number(b.payment?.advance) > 0 ? 'ADVANCE' : 'PROGRESS';
             const ins = await db.prepare(
-              `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, due_date, status, notes) VALUES (?, ?, ?, ?, 0, ?, 'PENDING', 'imported: supplier-AP')`
-            ).runAsync(invoice.id, prNo, b.payment?.dossier_date || null, b.payment?.value ?? null, b.payment?.due_date || null);
+              `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, due_date, kind, status, notes) VALUES (?, ?, ?, ?, 0, ?, ?, 'PENDING', 'imported: supplier-AP')`
+            ).runAsync(invoice.id, prNo, b.payment?.dossier_date || null, b.payment?.value ?? null, b.payment?.due_date || null, kind);
             pr = { id: Number(ins.lastInsertRowid), status: 'PENDING' };
           }
           if (b.payment?.paid_date) {

@@ -162,7 +162,13 @@ rfiResourceRouter.get('/:id', async (req, res) => {
     const row = await db.prepare('SELECT * FROM rfis WHERE id = ? AND tenant_id = ?')
       .getAsync(Number(req.params.id), req.user.tenant_id);
     if (!row) return res.status(404).json({ error: 'RFI not found' });
-    res.json(row);
+    // can_answer: UI ẩn nút Trả lời cho người không có quyền (verify defect 2)
+    // — cùng điều kiện backend dùng khi transition sang ANSWERED.
+    const proj = await db.prepare('SELECT pm_user_id FROM projects WHERE id = ?').getAsync(row.project_id);
+    const canAnswer = (row.respondent_id != null && Number(row.respondent_id) === Number(req.user.id))
+      || (proj?.pm_user_id != null && Number(proj.pm_user_id) === Number(req.user.id))
+      || req.user.role === 'admin' || !!req.user.is_ceo;
+    res.json({ ...row, can_answer: canAnswer });
   } catch (e) { res.status(e.status || 500).json(errorBody(e)); }
 });
 
@@ -177,6 +183,8 @@ rfiResourceRouter.post('/:id/transition', async (req, res) => {
     if (!check.ok) return bad(res, check.error, 'INVALID_TRANSITION');
     const answer = String(req.body?.answer || '').trim();
     if (to === 'ANSWERED' && !answer) return bad(res, 'answer required to answer an RFI', 'ANSWER_REQUIRED');
+    const voidReason = String(req.body?.reason || '').trim();
+    if (to === 'VOID' && !voidReason) return bad(res, 'reason required to void an RFI', 'REASON_REQUIRED');
     if (to === 'ANSWERED') {
       // Chỉ respondent được gán, PM dự án, hoặc admin/CEO mới trả lời được.
       const proj = await db.prepare('SELECT pm_user_id FROM projects WHERE id = ?').getAsync(old.project_id);
@@ -189,7 +197,7 @@ rfiResourceRouter.post('/:id/transition', async (req, res) => {
     const row = await withAudit(req, {
       action: 'UPDATE', resourceType: 'rfi', resourceId: old.id,
       context: { project_id: old.project_id, code: old.code, from: old.status, to },
-      before: old, after: { ...old, status: to }, note: `Chuyển RFI ${old.code} ${old.status} → ${to}`,
+      before: old, after: { ...old, status: to }, note: `Chuyển RFI ${old.code} ${old.status} → ${to}${voidReason ? `: ${voidReason}` : ''}`,
     }, async (client) => {
       const r = await client.query(
         `UPDATE rfis
@@ -197,9 +205,10 @@ rfiResourceRouter.post('/:id/transition', async (req, res) => {
                 submitted_at = CASE WHEN $1 = 'OPEN' AND submitted_at IS NULL THEN now() ELSE submitted_at END,
                 answer = CASE WHEN $1 = 'ANSWERED' THEN $4 WHEN $1 = 'OPEN' THEN NULL ELSE answer END,
                 answered_at = CASE WHEN $1 = 'ANSWERED' THEN now() WHEN $1 = 'OPEN' THEN NULL ELSE answered_at END,
-                answered_by = CASE WHEN $1 = 'ANSWERED' THEN $5 WHEN $1 = 'OPEN' THEN NULL ELSE answered_by END
+                answered_by = CASE WHEN $1 = 'ANSWERED' THEN $5 WHEN $1 = 'OPEN' THEN NULL ELSE answered_by END,
+                void_reason = CASE WHEN $1 = 'VOID' THEN $6 ELSE void_reason END
           WHERE id = $2 AND status = $3 RETURNING *`,
-        [to, old.id, old.status, answer || null, req.user.id],
+        [to, old.id, old.status, answer || null, req.user.id, voidReason || null],
       );
       if (!r.rows[0]) throw Object.assign(new Error('RFI đã thay đổi, tải lại rồi thử tiếp'), { status: 409, code: 'STALE_RFI' });
       return r.rows[0];
