@@ -9,7 +9,9 @@ import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { requireFeature } from '../lib/entitlements.js';
 import { getDb } from '../db/index.js';
 import { withAudit } from '../lib/with-audit.js';
-import { backfillTenant } from '../lib/ai/retrieval.js';
+import { backfillTenant, retrieve } from '../lib/ai/retrieval.js';
+import { answerDocuments } from '../lib/ai/doc-qa.js';
+import { logAiDecision, isTenantAiEnabled } from '../lib/ai/decisions.js';
 import { getProjectMetrics,metricModules } from '../lib/metrics/service.js';
 import { retainAnswer } from '../lib/project-events.js';
 import { answerMetricQuestion } from '../lib/ai/metric-qa.js';
@@ -54,6 +56,11 @@ router.post('/ask', qaLimiter, async (req,res)=>{
  const projectId=Number(project_id);
  if(!Number.isSafeInteger(projectId)||projectId<=0)return res.status(400).json({error:'Select a project for verifiable metric answers'});
  if(!await checkProjectAccess(req.user,projectId))return res.status(404).json({error:'Not found'});
+ // P0-8: công tắc tắt AI theo tenant (9999ci) — chặn trước khi tính bundle.
+ if(!(await isTenantAiEnabled(req.user.tenant_id))){
+  await logAiDecision({tenantId:req.user.tenant_id,projectId,userId:req.user.id,question:question.trim(),intent:'ask',outcome:'BLOCKED'});
+  return res.status(403).json({error:'AI_DISABLED',message:'AI đã bị tắt cho đơn vị này bởi quản trị viên'});
+ }
  const controller=new AbortController();
  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]);
  res.on('close',()=>{if(!res.writableEnded)controller.abort();});
@@ -70,11 +77,37 @@ router.post('/ask', qaLimiter, async (req,res)=>{
    bundle.narrative_records=bundle.narrative_records.filter(n=>activityIds.has(n.activity_id));
    bundle.workflow_records=bundle.workflow_records.filter(n=>activityIds.has(n.activity_id));
   }
-  const answer=req.aiRateLimited&&req.body.model_off!==true?await composeMetricAnswer({bundle,intent:routeMetricIntent(question),question:question.trim(),locale:locale==='en'?'en':'vi',narratives:bundle.narrative_records,generate:async()=>{throw Object.assign(Error('AI request rate limited'),{status:429,code:'AI_REQUEST_RATE_LIMITED'});}}):await answerMetricQuestion({bundle,user:req.user,question:question.trim(),locale:locale==='en'?'en':'vi',signal,requestId:req.requestId,modelOff:req.body.model_off===true});
+  // P0-8 U1: mode documents — trả lời từ chunk retrieval (trích nguyên văn,
+  // citation server dựng), không gọi model sinh văn tự do.
+  let answer;
+  if(req.body.mode==='documents'){
+   const rows=await retrieve(req.user.tenant_id,{userId:req.user.id,role:req.user.role,bypass:isPrivileged(req.user),projectId,query:question.trim(),k:8,signal,requestId:req.requestId});
+   answer=answerDocuments({rows,locale:locale==='en'?'en':'vi',asOf:bundle.as_of,formulaVersion:bundle.formula_version});
+  } else {
+   answer=req.aiRateLimited&&req.body.model_off!==true?await composeMetricAnswer({bundle,intent:routeMetricIntent(question),question:question.trim(),locale:locale==='en'?'en':'vi',narratives:bundle.narrative_records,generate:async()=>{throw Object.assign(Error('AI request rate limited'),{status:429,code:'AI_REQUEST_RATE_LIMITED'});}}):await answerMetricQuestion({bundle,user:req.user,question:question.trim(),locale:locale==='en'?'en':'vi',signal,requestId:req.requestId,modelOff:req.body.model_off===true});
+  }
   if(isRateLimited(answer.fallback_reason)&&!signal.aborted)Object.assign(answer,await enqueueAnswer({user:req.user,projectId,modules:visibleModules,bundle,request:{question:question.trim(),locale:locale==='en'?'en':'vi',since:bundle.since,...(req.body.activity_id!=null?{activity_id:Number(req.body.activity_id)}:{}),...(req.body.department_id!=null?{department_id:Number(req.body.department_id)}:{})}}));
   const evidenceId=await retainAnswer({user:req.user,requestId:req.requestId,answer,bundle});
+  await logAiDecision({tenantId:req.user.tenant_id,projectId,userId:req.user.id,question:question.trim(),intent:answer.intent||null,outcome:(answer.citations?.length?'ANSWERED':'REFUSED'),citationsCount:answer.citations?.length||0,evidenceId,provider:answer.provider||null,model:answer.model||null});
   res.json({...answer,evidence_id:evidenceId,request_id:req.requestId});
  }catch(e){if(!res.destroyed)res.status(e.status||500).json(errorBody(e));}
+});
+
+// POST /api/ai/tenant-setting — công tắc tắt AI theo tenant (admin/CEO).
+router.post('/tenant-setting', aiLimiter, requireRole('admin', 'ceo'), async (req, res) => {
+  const enabled = req.body?.enabled;
+  if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled (boolean) required' });
+  const beforeEnabled = await isTenantAiEnabled(req.user.tenant_id);
+  await withAudit(req, {
+    action: 'AI_TENANT_SETTING', resourceType: 'tenant_ai_setting', resourceId: req.user.tenant_id,
+    context: { tenant_id: req.user.tenant_id },
+    before: { ai_enabled: beforeEnabled }, after: { ai_enabled: enabled },
+    note: `${enabled ? 'Bật' : 'Tắt'} AI cho tenant ${req.user.tenant_id}`,
+  }, async (client) => {
+    await client.query('UPDATE tenants SET ai_enabled = $1 WHERE id = $2', [enabled, req.user.tenant_id]);
+  });
+  await logAiDecision({ tenantId: req.user.tenant_id, userId: req.user.id, question: `tenant-setting enabled=${enabled}`, intent: 'tenant_setting', outcome: 'ANSWERED' });
+  res.json({ tenant_id: req.user.tenant_id, ai_enabled: enabled });
 });
 
 // POST /api/ai/progress-proposals — natural-language progress intake.
@@ -83,6 +116,10 @@ router.post('/progress-proposals', aiLimiter, async (req, res) => {
   const projectId = Number(req.body?.project_id);
   if (!Number.isInteger(projectId) || projectId <= 0) return res.status(400).json({ error: 'project_id required' });
   if (!(await checkProjectAccess(req.user, projectId))) return res.status(404).json({ error: 'Project not found' });
+  if (!(await isTenantAiEnabled(req.user.tenant_id))) {
+    await logAiDecision({ tenantId: req.user.tenant_id, projectId, userId: req.user.id, question: 'progress-proposals', intent: 'progress_proposals', outcome: 'BLOCKED' });
+    return res.status(403).json({ error: 'AI_DISABLED', message: 'AI đã bị tắt cho đơn vị này bởi quản trị viên' });
+  }
   try {
     const proposal = await buildProgressProposal({
       tenantId: req.user.tenant_id,

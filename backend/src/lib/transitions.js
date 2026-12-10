@@ -121,6 +121,16 @@ export const TRANSITIONS = {
     SUPERSEDED: [],
     VOID: [],
   },
+  // Sổ văn bản (P0-6): DRAFT -> SENT -> DELIVERED -> ACKNOWLEDGED/REPLIED;
+  // REPLIED do route đặt khi có thư trả lời con. VOID từ mọi trạng thái sống.
+  correspondence: {
+    DRAFT: ['SENT', 'VOID'],
+    SENT: ['DELIVERED', 'ACKNOWLEDGED', 'REPLIED', 'VOID'],
+    DELIVERED: ['ACKNOWLEDGED', 'REPLIED', 'VOID'],
+    ACKNOWLEDGED: ['REPLIED', 'VOID'],
+    REPLIED: ['VOID'],
+    VOID: [],
+  },
   project: {
     ACTIVE: ['CLOSED'],
     CLOSED: ['ACTIVE'],

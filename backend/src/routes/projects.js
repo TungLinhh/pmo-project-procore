@@ -483,6 +483,61 @@ router.get('/:id/s-curves', async (req, res) => {
   }
 });
 
+// EVM (P0-5): PV/EV/AC tại as_of (mặc định hôm nay nghiệp vụ). Kỳ đã đóng
+// trả snapshot đã lưu. AC là tiền đã chi (paid_amount) — xem lib/evm.js.
+router.get('/:id/evm', async (req, res) => {
+  try {
+    const { collectEvm } = await import('../lib/evm.js');
+    const { businessToday } = await import('../lib/dates.js');
+    const asOf = req.query.as_of ? String(req.query.as_of).slice(0, 10) : businessToday();
+    const { parseDateOnly } = await import('../lib/dates.js');
+    if (!parseDateOnly(asOf)) return res.status(400).json({ error: 'as_of must be a valid YYYY-MM-DD date', code: 'INVALID_DATE' });
+    res.json(await collectEvm({ tenantId: req.user.tenant_id, projectId: Number(req.params.id), asOf }));
+  } catch (e) {
+    res.status(e.status || 500).json(errorBody(e));
+  }
+});
+
+// Đóng kỳ EVM: chụp snapshot PV/EV/AC tại as_of. Đã đóng thì giữ nguyên
+// snapshot cũ (idempotent) — không tính lại dù dữ liệu nguồn đổi sau đó.
+router.post('/:id/evm/close', requireRole('admin', 'ceo', 'pm', 'pmo'), async (req, res) => {
+  try {
+    const { collectEvm, EVM_FORMULA_VERSION } = await import('../lib/evm.js');
+    const { businessToday, parseDateOnly } = await import('../lib/dates.js');
+    const asOf = req.body?.as_of ? String(req.body.as_of).slice(0, 10) : businessToday();
+    if (!parseDateOnly(asOf)) return res.status(400).json({ error: 'as_of must be a valid YYYY-MM-DD date', code: 'INVALID_DATE' });
+    const projectId = Number(req.params.id);
+    const snap = await collectEvm({ tenantId: req.user.tenant_id, projectId, asOf });
+    if (snap.period_closed) return res.json(snap);
+    const db = getDb();
+    const baseline = await db.prepare(
+      'SELECT id FROM schedule_baselines WHERE project_id = ? AND is_current ORDER BY version DESC LIMIT 1',
+    ).getAsync(projectId);
+    const row = await withAudit(req, {
+      action: 'CREATE', resourceType: 'evm_period_close',
+      context: { project_id: projectId, period_end: asOf },
+      after: { project_id: projectId, period_end: asOf, pv: snap.pv, ev: snap.ev, ac: snap.ac },
+      note: `Đóng kỳ EVM ${asOf}`,
+    }, async (client) => {
+      const ins = await client.query(
+        `INSERT INTO project_period_closes
+           (tenant_id, project_id, period_end, baseline_id, pv, ev, ac, bac, cpi, spi, formula_version, closed_by)
+         VALUES ($1,$2,$3::date,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         ON CONFLICT (project_id, period_end) DO NOTHING RETURNING *`,
+        [req.user.tenant_id, projectId, asOf, baseline?.id ?? null, snap.pv, snap.ev, snap.ac, snap.bac, snap.cpi, snap.spi, EVM_FORMULA_VERSION, req.user.id],
+      );
+      return ins.rows[0] || null;
+    });
+    if (!row) {
+      // Đua đóng kỳ: kỳ vừa được đóng bởi request khác — trả snapshot đã lưu.
+      return res.json(await collectEvm({ tenantId: req.user.tenant_id, projectId, asOf }));
+    }
+    res.json({ ...snap, period_closed: true, closed_at: row.closed_at, closed_by: row.closed_by });
+  } catch (e) {
+    res.status(e.status || 500).json(errorBody(e));
+  }
+});
+
 // Health signals (SRS FR-1.6): đèn theo ngưỡng cấu hình được.
 router.get('/:id/health', async (req, res) => {
   const { getProjectHealth } = await import('../lib/health.js');

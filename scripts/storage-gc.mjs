@@ -41,6 +41,7 @@ const db = getDb();
 const REFERENCES = [
   { table: 'file_uploads', column: 'storage_key' },
   { table: 'daily_photos', column: 'file_path' },
+  { table: 'correspondence_files', column: 'storage_key' },
 ];
 
 const live = new Set();
