@@ -183,6 +183,21 @@ const PROGRESS_V2_TABLES = {
   },
 };
 
+// Miền `progress` chọn nguồn theo activities, nhưng hai dataset của nó không đầy
+// cùng lúc: một activity chứng minh `schedule` đã là v2, còn `work-items` v2 đọc
+// `progress_entries` nên vẫn rỗng cho tới khi có người ghi khối lượng. Đo được:
+// 1 activity + 0 progress_entries ⇒ thẻ work-items báo 0 trong khi
+// `work_items` legacy có dòng thật. Vì vậy `work-items` chỉ chuyển sang v2 khi
+// progress_entries thực sự có dòng; nếu không thì giữ legacy và ghi rõ lý do.
+async function workItemsResolution(projectId, progressResolution, db) {
+  if (!progressResolution || progressResolution.source !== 'v2') return progressResolution;
+  const entries = Number((await db.prepare(
+    'SELECT count(*)::int AS n FROM progress_entries WHERE project_id = ?',
+  ).getAsync(Number(projectId))).n);
+  if (entries > 0) return progressResolution;
+  return { ...progressResolution, source: 'legacy', hidden_legacy: 0, reason: 'v2_has_no_progress_entries' };
+}
+
 const QUALITY_QUERY = `
   SELECT s.id, s.work_item_id, w.item_type, s.plan_duration_days,
          i.is_leaf, i.weight, i.department_id, COALESCE(i.quantity,w.planned_qty) quantity,
@@ -269,11 +284,13 @@ router.get('/', async (req, res) => {
     // Một lượt resolve cho cả hai dataset của miền progress; legacy vẫn là
     // cấu hình mặc định khi miền chưa có dữ liệu v2.
     const progressResolution = projectId ? (await resolveSources(projectId, db)).progress : null;
-    const activeTables = progressResolution?.source === 'v2' ? { ...TABLES, ...PROGRESS_V2_TABLES } : TABLES;
+    const workItemsRes = projectId ? await workItemsResolution(projectId, progressResolution, db) : null;
+    const resolutionFor = (id) => (id === 'schedule' ? progressResolution : id === 'work-items' ? workItemsRes : null);
+    const configFor = (id, legacyConfig) => (resolutionFor(id)?.source === 'v2' ? PROGRESS_V2_TABLES[id] : legacyConfig);
     const datasets = [];
     const role = req.user.is_ceo ? 'CEO' : req.user.role;
     for (const [id, legacyConfig] of Object.entries(TABLES)) {
-      const config = activeTables[id] || legacyConfig;
+      const config = configFor(id, legacyConfig);
       if (id === 'bim-models' && !hasFeature(entitlements, 'bim-library')) {
         datasets.push({ id, available: false, total: null, last_record: null, quality_count: null, reason: 'feature_unavailable' });
         continue;
@@ -299,20 +316,27 @@ router.get('/', async (req, res) => {
       }
       const record = { id, available: true, total, last_record, quality_count, reason: null };
       if (PROGRESS_DATASETS.has(id)) {
-        record.source = progressResolution?.source || null;
+        const resolution = resolutionFor(id);
+        record.source = resolution?.source || null;
+        record.source_reason = resolution?.reason || null;
         // Dòng legacy bị ẩn vì miền đã chọn v2: đếm riêng, KHÔNG cộng vào total.
-        record.hidden_legacy = progressResolution?.source === 'v2'
+        record.hidden_legacy = resolution?.source === 'v2'
           ? await countRows(db, legacyConfig, req, projectId)
           : 0;
       }
       datasets.push(record);
     }
     if (projectId) {
-      const gaps = await qualityRows(db, projectId, req.user.tenant_id);
       const quality = datasets.find((dataset) => dataset.id === 'data-quality');
-      quality.total = gaps.length;
-      quality.quality_count = gaps.length;
-      quality.last_record = (await db.prepare('SELECT max(created_at) last_record FROM construction_schedule_items WHERE project_id = ?').getAsync(projectId)).last_record || null;
+      // Chỉ đụng vào total khi dataset thật sự được phép đọc. Khối này từng ghi
+      // đè cả khi `available:false` ⇒ rò số dòng qua total/quality_count
+      // (đo: available:false nhưng total=870).
+      if (quality?.available) {
+        const gaps = await qualityRows(db, projectId, req.user.tenant_id);
+        quality.total = gaps.length;
+        quality.quality_count = gaps.length;
+        quality.last_record = (await db.prepare('SELECT max(created_at) last_record FROM construction_schedule_items WHERE project_id = ?').getAsync(projectId)).last_record || null;
+      }
     }
     res.json({
       datasets,
@@ -342,7 +366,10 @@ router.get('/tables/:dataset', async (req, res) => {
     // trong khi thẻ đã báo nguồn v2 (pagination sẽ lệch ngay).
     const progressResolution = projectId && PROGRESS_DATASETS.has(id)
       ? (await resolveSources(projectId, db)).progress : null;
-    const config = progressResolution?.source === 'v2' ? PROGRESS_V2_TABLES[id] : legacyConfig;
+    const datasetResolution = id === 'work-items'
+      ? await workItemsResolution(projectId, progressResolution, db)
+      : progressResolution;
+    const config = datasetResolution?.source === 'v2' ? PROGRESS_V2_TABLES[id] : legacyConfig;
     let rows;
     let total;
     const { limit, offset } = readPage(req.query, { defaultLimit: 25, maxLimit: 100 });

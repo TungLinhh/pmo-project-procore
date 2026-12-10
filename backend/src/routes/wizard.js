@@ -99,7 +99,7 @@ export function registerWizardRoutes(app) {
     let project = null;
     if (new_project) {
       if (!new_project.code) return res.status(400).json({ error: 'new_project.code required' });
-      project = await findOrCreateProject(tenantOf(req), new_project.code, new_project);
+      project = await findOrCreateProject(tenantOf(req), new_project.code, new_project, req.user.id);
     } else if (project_id) {
       project = await db.prepare('SELECT id, code FROM projects WHERE id = ? AND tenant_id = ?').getAsync(project_id, tenantOf(req));
       if (!project) return res.status(404).json({ error: 'Project not found' });
@@ -130,6 +130,21 @@ export function registerWizardRoutes(app) {
     // Resolve doc_type
     const finalDocType = doc_type || upload.expected_doc_type || detectDocType(upload.original_filename);
     if (!INGESTORS[finalDocType]) return res.status(400).json({ error: `Unknown doc_type: ${finalDocType}`, available: Object.keys(INGESTORS) });
+
+    // Đã SUCCESS thì configure lại = mở đường cho commit lần hai ghi đè dữ liệu
+    // người dùng đã sửa (dòng 143-148 bên dưới đặt status = CONFIGURED, xoá luôn
+    // chốt 409 ở commit). daily_report là ngoại lệ duy nhất vì commit của nó tự
+    // chặn báo cáo APPROVED và giữ dòng đã có progress_entry
+    // (`daily-reupload-guard.mjs` chứng minh), nên nạp lại là hợp lệ.
+    if (upload.status === UPLOAD_STATUS.SUCCESS && finalDocType !== 'daily_report') {
+      return res.status(409).json({
+        error: 'File này đã được nạp thành công. Configure lại sẽ cho phép commit ghi đè dữ liệu đã sửa trong ứng dụng.',
+        code: 'UPLOAD_ALREADY_COMMITTED',
+        upload_id: upload.id,
+        status: upload.status,
+        committed_at: upload.committed_at || null,
+      });
+    }
 
     // Save config into upload row.
     //

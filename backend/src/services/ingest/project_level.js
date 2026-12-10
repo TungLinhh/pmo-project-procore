@@ -7,7 +7,7 @@ import { findOrCreateZone } from './index.js';
 
 const HEADER_KEYWORDS = ['stt', 'tt', 'hạng mục', 'nội dung', 'tiến độ', 'khu vực'];
 
-function parseSheetRows(rows, dataStart, docType) {
+function parseSheetRows(rows, dataStart, docType, errors = []) {
   const out = [];
   // `||` swallows a legitimate 0 % and falls through to a *different* column,
   // so a row reporting 0 % was stored with another column's value while the
@@ -40,10 +40,22 @@ function parseSheetRows(rows, dataStart, docType) {
       if (!stt && !name) continue;
       if (name && /^[0-9.]+$/.test(name)) continue;
       if (stt && /^(Stt|Hạng|%)\b/i.test(stt)) continue;
+      // `stt.match` ném TypeError khi cột STT thiếu (dòng chỉ có tên). Dòng
+      // thiếu/sai STT bị bỏ qua và ghi vào `errors` của kết quả parse, giống
+      // cách các ingestor khác báo dòng hỏng — không làm cả file 500.
+      if (!stt) {
+        errors.push({ row: r + 1, field: 'stt', message: 'Thiếu STT ở dòng hạng mục; dòng bị bỏ qua' });
+        continue;
+      }
       const romanMatch = stt.match(/^([IVX]+)\.?$/);
       const romanMap = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10 };
+      const ordinal = (romanMatch ? romanMap[romanMatch[1]] : null) ?? toInt(stt);
+      if (ordinal == null) {
+        errors.push({ row: r + 1, field: 'stt', message: `STT không phải số: "${stt}"; dòng bị bỏ qua` });
+        continue;
+      }
       out.push({
-        ordinal: romanMatch ? romanMap[romanMatch[1]] : (toInt(stt) ?? (r + 1)),
+        ordinal,
         name_vi: name || stt,
         progress_pct: firstNumber(row[9], row[8], row[7], row[2]),
         plan_start_date: toDate(row[6]) || toDate(row[3]),
@@ -59,6 +71,7 @@ export async function parse(filePath, projectId, options = {}) {
   const wb = readWorkbook(filePath);
   const zones = await db.prepare('SELECT id, code FROM zones WHERE project_id = ?').allAsync(projectId);
   const sheets = [];
+  const errors = [];
   for (const sheetName of wb.SheetNames) {
     if (sheetName.toLowerCase().includes('sơ đồ') || sheetName.toLowerCase().includes('index')) continue;
     const m = sheetName.match(/(?:TĐ|Shop|Vật tư)\s+(.+)/i);
@@ -74,10 +87,12 @@ export async function parse(filePath, projectId, options = {}) {
     }
     const rows = readSheet(filePath, sheetName);
     const dataStart = findDataStart(rows, { codeCol: 3, nameCol: 5, headerKeywords: HEADER_KEYWORDS, maxScan: 30 });
-    const sheetRows = parseSheetRows(rows, dataStart, options.docType);
+    const sheetErrors = [];
+    const sheetRows = parseSheetRows(rows, dataStart, options.docType, sheetErrors);
+    for (const e of sheetErrors) errors.push({ sheet: sheetName, ...e });
     if (sheetRows.length > 0) sheets.push({ sheet: sheetName, zone_id: zoneId, zone_name: zoneName, zone_auto_created: zoneAutoCreated, rows: sheetRows });
   }
-  return { docType: options.docType, sheets, totalRows: sheets.reduce((s, x) => s + x.rows.length, 0) };
+  return { docType: options.docType, sheets, totalRows: sheets.reduce((s, x) => s + x.rows.length, 0), errors };
 }
 
 export async function commit(parsed, projectId, opts = {}) {

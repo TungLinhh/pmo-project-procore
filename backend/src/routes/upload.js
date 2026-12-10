@@ -21,7 +21,17 @@ const router = Router({ mergeParams: true });
 router.use(requireAuth);
 router.use(permissionMiddleware);
 
-const upload = decodeUploadNames(multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } }));
+const UPLOAD_FILE_LIMIT = 50 * 1024 * 1024;
+const multerUpload = decodeUploadNames(multer({ storage: multer.memoryStorage(), limits: { fileSize: UPLOAD_FILE_LIMIT } }));
+// Multer's LIMIT_FILE_SIZE error carries only `code`/`field` — no `limit` — so the
+// global error handler in index.js printed "NaNMB" (Math.round(undefined/…)).
+// Attach the REAL limit here, where it is configured, instead of guessing there.
+const upload = {
+  single: (field) => (req, res, next) => multerUpload.single(field)(req, res, (err) => {
+    if (err?.code === 'LIMIT_FILE_SIZE') err.limit = UPLOAD_FILE_LIMIT;
+    next(err);
+  }),
+};
 
 router.post('/', upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file' });
@@ -91,9 +101,29 @@ router.post('/', upload.single('file'), async (req, res) => {
       relativePath: relative_path || null, projectId: project?.id || null, zoneId: zone?.id || null, docType,
       tenantId: req.user.tenant_id, createdBy: req.user.id,
     });
+    // Nạp lại đúng bytes của một upload đã SUCCESS: không mở lại, không ghi đè.
+    //
+    // Chọn 409 thay vì "tạo bản staged mới": `uploads_tenant_hash_idx` UNIQUE
+    // (tenant_id, file_hash) không cho dòng thứ hai cùng bytes, và migration nằm
+    // ngoài phạm vi sửa. Không bao giờ trả `upload_id` của người khác cho người
+    // nạp mới (trước đây họ nhận id đó rồi 404 ở bước configure). Ngoại lệ duy
+    // nhất là daily_report, đã được mở lại thành STAGED trong stageFile vì
+    // commit của nó tự bảo vệ dữ liệu đã duyệt.
+    if (staged.status === UPLOAD_STATUS.SUCCESS) {
+      const mine = staged.created_by != null && Number(staged.created_by) === Number(req.user.id);
+      return res.status(409).json({
+        error: mine
+          ? 'File này đã được nạp thành công trước đó. Nạp lại sẽ ghi đè dữ liệu đã sửa trong ứng dụng; hãy xem trong màn nghiệp vụ.'
+          : 'File trùng nội dung với một upload đã nạp xong của người khác. Không dùng lại upload đó; hãy nạp bản khác.',
+        code: 'UPLOAD_ALREADY_COMMITTED',
+        status: staged.status,
+        // Chỉ của chính người nạp mới được nêu id; không lộ id của người khác.
+        ...(mine ? { upload_id: staged.upload_id } : {}),
+      });
+    }
     if (!project) {
       return res.status(201).json({
-        ok: true, upload_id: staged.upload_id, staged_only: true, status: UPLOAD_STATUS.STAGED,
+        ok: true, upload_id: staged.upload_id, staged_only: true, status: staged.status,
         project: null, zone: null,
         file: { key: staged.key, file_name: req.file.originalname, size: staged.size, hash: staged.hash },
         message: 'Staged without project. Configure via POST /api/upload/:id/configure or the batch review queue.',

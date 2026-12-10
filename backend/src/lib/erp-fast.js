@@ -4,9 +4,22 @@
 // from profile config with sane defaults (per-customer adjustable — FAST
 // deployments differ). Transport injectable for tests (mocked sender).
 // No new npm deps (native fetch).
+import { createHash } from 'node:crypto';
 import { getDb } from '../db/index.js';
 
 const DEFAULT_PATHS = { push_prs: '/api/prs', vendors: '/api/vendors' };
+
+// Khoá nghiệp vụ của một lần push: cùng tenant/profile/dự án + cùng tập PR
+// (id, trạng thái, số tiền) ⇒ cùng khoá. Gửi lại sau timeout/retry mang đúng
+// khoá cũ nên FAST (hỗ trợ Idempotency-Key) không tạo bút toán trùng; đổi nội
+// dung thì khoá đổi và đó là lần push mới, hợp lệ.
+export function fastPushKey({ tenantId, profileId, projectId = null, rows = [] }) {
+  const material = JSON.stringify([
+    tenantId, profileId, projectId,
+    rows.map((r) => [r.id, r.status, r.amount]),
+  ]);
+  return createHash('sha256').update(material).digest('hex');
+}
 
 function cfgOf(profile) {
   const c = typeof profile.config === 'string' ? JSON.parse(profile.config || '{}') : (profile.config || {});
@@ -17,13 +30,16 @@ function cfgOf(profile) {
   };
 }
 
-async function callFast({ baseUrl, appId, secret, path, method = 'GET', body = null, timeoutMs = 15000 }) {
+async function callFast({ baseUrl, appId, secret, path, method = 'GET', body = null, timeoutMs = 15000, idempotencyKey = null }) {
   let lastErr = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const r = await fetch(baseUrl + path, {
         method,
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}`, 'X-App-Id': appId },
+        headers: {
+          'Content-Type': 'application/json', Authorization: `Bearer ${secret}`, 'X-App-Id': appId,
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
         body: body ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -61,12 +77,24 @@ export async function pushFastPRs({ tenantId, profileId, projectId = null, sende
      WHERE p.tenant_id = ? ${projectId ? 'AND p.id = ?' : ''} AND pr.status IN ('APPROVED', 'PAID') ORDER BY pr.id DESC LIMIT 500`
   ).allAsync(...(projectId ? [tenantId, projectId] : [tenantId]));
   const payload = { project_count: rows.length, payment_requests: rows };
+  const idempotencyKey = fastPushKey({ tenantId, profileId, projectId, rows });
+  const url = `${cfg.baseUrl}${cfg.paths.push_prs}`;
+  // Ghi log TRƯỚC khi gọi mạng: crash giữa đường (timeout, process chết) để lại
+  // dòng 'pending' làm dấu, thay vì mất hẳn như bản cũ chỉ ghi sau khi thành công.
+  // Dòng được cập nhật ok/failed ngay sau khi có kết quả.
+  const log = await db.prepare(
+    `INSERT INTO erp_push_log (tenant_id, profile_id, remote_file, bytes, status) VALUES (?, ?, ?, ?, 'pending')`
+  ).runAsync(tenantId, profileId, url, JSON.stringify(payload).length);
   const post = sender || (async (args) => callFast({ ...args, method: 'POST', body: payload }));
-  const r = await post({ baseUrl: cfg.baseUrl, appId: cfg.appId, secret, path: cfg.paths.push_prs });
-  await db.prepare(
-    `INSERT INTO erp_push_log (tenant_id, profile_id, remote_file, bytes, status) VALUES (?, ?, ?, ?, 'ok')`
-  ).runAsync(tenantId, profileId, `${cfg.baseUrl}${cfg.paths.push_prs}`, JSON.stringify(payload).length);
-  return { ok: true, pushed: rows.length, ...(r && r.mocked ? { mocked: true } : {}) };
+  try {
+    const r = await post({ baseUrl: cfg.baseUrl, appId: cfg.appId, secret, path: cfg.paths.push_prs, idempotencyKey });
+    await db.prepare(`UPDATE erp_push_log SET status = 'ok' WHERE id = ?`).runAsync(log.lastInsertRowid);
+    return { ok: true, pushed: rows.length, idempotency_key: idempotencyKey, ...(r && r.mocked ? { mocked: true } : {}) };
+  } catch (e) {
+    await db.prepare(`UPDATE erp_push_log SET status = 'failed', error = ? WHERE id = ?`)
+      .runAsync(String(e?.message || e).slice(0, 500), log.lastInsertRowid);
+    throw e;
+  }
 }
 
 // Pull vendor tax list (read-only suggest helper — caller decides what to confirm).

@@ -47,18 +47,27 @@ export async function deliverWebhook({ tenantId, profile, event, sender = null }
 }
 
 // Fan-out helper: all enabled webhook subs whose events include type (or '*').
-// Fire-and-forget for domain call sites (never throws into business logic).
+//
+// KHÔNG chờ giao hàng: caller nghiệp vụ (duyệt thanh toán, nén lịch, AI watcher)
+// không được chờ mạng của đối tác. Trước bản sửa hàm này `await` từng lần giao
+// (kèm 3 lần thử + backoff), đo được 411 ms với endpoint chậm 400 ms. Mỗi lần
+// giao vẫn tự ghi `erp_push_log` (ok/failed) nên chạy nền không mất dấu.
 export async function emitWebhook(tenantId, type, data) {
+  let profiles;
   try {
     const db = getDb();
-    const profiles = await db.prepare(
+    profiles = await db.prepare(
       `SELECT * FROM erp_profiles WHERE tenant_id = ? AND connector = 'webhook' AND enabled`
     ).allAsync(tenantId);
-    for (const p of profiles) {
-      const cfg = typeof p.config === 'string' ? JSON.parse(p.config || '{}') : (p.config || {});
-      const events = Array.isArray(cfg.events) ? cfg.events : [];
-      if (!events.includes(type) && !events.includes('*')) continue;
-      await deliverWebhook({ tenantId, profile: p, event: { type, data } }).catch(() => {});
-    }
-  } catch {}
+  } catch { return; }
+  for (const p of profiles) {
+    let cfg;
+    try {
+      cfg = typeof p.config === 'string' ? JSON.parse(p.config || '{}') : (p.config || {});
+    } catch { continue; }
+    const events = Array.isArray(cfg.events) ? cfg.events : [];
+    if (!events.includes(type) && !events.includes('*')) continue;
+    // Nuốt lỗi ở đây: deliverWebhook đã ghi log thất bại trước khi ném.
+    void deliverWebhook({ tenantId, profile: p, event: { type, data } }).catch(() => {});
+  }
 }

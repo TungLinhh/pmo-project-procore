@@ -123,17 +123,31 @@ export async function ingest(filePath, docType, opts) {
 
 export async function findOrCreateProject(tenantId, projectCode, extra = {}, createdBy = null) {
   const db = getDb();
-  let project = await db.prepare('SELECT id, code FROM projects WHERE tenant_id = ? AND code = ?').getAsync(tenantId, projectCode);
+  const read = () => db.prepare('SELECT id, code FROM projects WHERE tenant_id = ? AND code = ?').getAsync(tenantId, projectCode);
+  let project = await read();
+  let created = false;
   if (!project) {
+    // ON CONFLICT thay vì để unique index ném 23505: hai request song song cùng
+    // mã thì kẻ thua trước đây nhận 500 kèm thông điệp thô của Postgres.
+    // DO NOTHING trả 0 dòng khi thua; đọc lại để lấy dòng của kẻ thắng.
     const r = await db.prepare(`
       INSERT INTO projects (tenant_id, code, name_vi, name_en, package, rev_prefix)
       VALUES (?, ?, ?, ?, ?, ?)
-    `).runAsync(tenantId, projectCode, extra.name_vi || projectCode, extra.name_en || null, extra.package || null, extra.rev_prefix || null);
-    project = { id: Number(r.lastInsertRowid), code: projectCode };
+      ON CONFLICT (tenant_id, code) DO NOTHING
+      RETURNING id
+    `).getAsync(tenantId, projectCode, extra.name_vi || projectCode, extra.name_en || null, extra.package || null, extra.rev_prefix || null);
+    if (r) {
+      project = { id: Number(r.id), code: projectCode };
+      created = true;
+    } else {
+      project = await read();
+    }
     // The creator must be able to READ the project right after creating it:
     // checkProjectAccess() requires a project_members row for non-global roles,
     // so a PM who created the project via upload got 404 on the next screen.
-    if (createdBy != null) {
+    // Chỉ gán khi chính lời gọi này tạo dòng: gán cho dự án có sẵn sẽ cho bất kỳ
+    // ai đoán đúng mã tự gia nhập.
+    if (created && createdBy != null && project) {
       await db.prepare('INSERT INTO project_members (project_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING')
         .runAsync(project.id, createdBy);
     }
@@ -153,12 +167,19 @@ export async function findOrCreateZone(projectId, zoneCode, zoneName = null) {
   // (`routes/otd.js:66 GROUP BY zone_id, z.code`) ra hai dòng trùng `zone_code`, và
   // truy vấn của `bim.js` (`UPPER(code) = UPPER(?) … count(*) = 1`) từ chối gắn model
   // vào cả hai.
-  let zone = await db.prepare(
+  const read = () => db.prepare(
     'SELECT id, code FROM zones WHERE project_id = ? AND UPPER(code) = UPPER(?)',
   ).getAsync(projectId, code);
+  let zone = await read();
   if (!zone) {
-    const r = await db.prepare('INSERT INTO zones (project_id, code, name_vi, name_en) VALUES (?, ?, ?, ?)').runAsync(projectId, code, zoneName || code, zoneName || code);
-    zone = { id: Number(r.lastInsertRowid), code };
+    // Cùng lý do với findOrCreateProject: hai request song song cùng mã zone
+    // trước đây để 23505 nổi lên thành 500. DO NOTHING rồi đọc lại.
+    const r = await db.prepare(`
+      INSERT INTO zones (project_id, code, name_vi, name_en) VALUES (?, ?, ?, ?)
+      ON CONFLICT (project_id, code) DO NOTHING
+      RETURNING id
+    `).getAsync(projectId, code, zoneName || code, zoneName || code);
+    zone = r ? { id: Number(r.id), code } : await read();
   }
   return zone;
 }
