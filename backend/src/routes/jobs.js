@@ -19,7 +19,7 @@ import { getDb } from '../db/index.js';
 import { errorBody } from '../lib/error-body.js';
 import { readPage } from '../lib/pagination.js';
 import { intQuery } from '../lib/params.js';
-import { localDateStr } from '../lib/dates.js';
+import { localDateStr, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 import {
   classifySubmittal, markSubmittalEscalated, resolveSourcesForTenant,
   submittalDeadline, readMaterialSubmittals, readShopSubmittals,
@@ -214,6 +214,79 @@ export async function runTvgsEscalation(scopeTenantId = null) {
   };
   return _lastResult;
 }
+
+let _ballLastRun = null;
+let _ballLastResult = null;
+
+// P0-4: leo thang theo ball-in-court đã ghi trên submittals (9999cf). Khác
+// TVGS ở chỗ hạn được persist (`due_at`) và người nhận suy từ holder của
+// stint hiện tại: người giữ cụ thể -> hàng chờ theo role -> PM dự án ->
+// admin/CEO cùng tenant. Mọi SELECT đều khoá tenant_id tường minh (cron
+// không có ngữ cảnh tenant — bài học rò chéo tenant của TVGS cũ).
+export async function runBallEscalation(scopeTenantId = null) {
+  const db = getDb();
+  const now = new Date();
+  const escalated = [];
+  const tenantIds = scopeTenantId == null
+    ? (await db.prepare('SELECT DISTINCT tenant_id FROM projects ORDER BY tenant_id').allAsync()).map((r) => Number(r.tenant_id))
+    : [Number(scopeTenantId)];
+  for (const tenantId of tenantIds) {
+    const rows = await db.prepare(
+      `SELECT s.id, s.code, s.project_id, p.code AS project_code, p.pm_user_id,
+              s.current_holder_id, s.current_holder_role, s.due_at
+         FROM submittals s JOIN projects p ON p.id = s.project_id
+        WHERE s.tenant_id = ? AND s.due_at IS NOT NULL AND s.due_at < now()
+          AND (s.escalated_at IS NULL
+               OR (timezone('Asia/Ho_Chi_Minh', s.escalated_at))::date <> ${BUSINESS_TODAY_SQL})
+        ORDER BY s.due_at`,
+    ).allAsync(tenantId);
+    for (const row of rows) {
+      try {
+        let recipientIds = [];
+        if (row.current_holder_id) {
+          recipientIds = [Number(row.current_holder_id)];
+        } else if (row.current_holder_role) {
+          const holders = await db.prepare(
+            `SELECT id FROM users WHERE tenant_id = ? AND role::text = lower(?) ORDER BY id LIMIT 20`,
+          ).allAsync(tenantId, row.current_holder_role);
+          recipientIds = holders.map((u) => Number(u.id));
+        }
+        if (!recipientIds.length && row.pm_user_id) recipientIds = [Number(row.pm_user_id)];
+        if (!recipientIds.length) {
+          const admins = await db.prepare(
+            `SELECT id FROM users WHERE tenant_id = ? AND (is_ceo = true OR role = 'admin') ORDER BY id LIMIT 5`,
+          ).allAsync(tenantId);
+          recipientIds = admins.map((u) => Number(u.id));
+        }
+        const dueText = row.due_at ? new Date(row.due_at).toISOString() : '';
+        for (const uid of [...new Set(recipientIds)]) {
+          await insertNotification(
+            db, tenantId, uid,
+            `[Ball-in-court] ${row.code} chờ duyệt quá hạn`,
+            `Submittal ${row.code} (dự án ${row.project_code}) đang ở hàng chờ ${row.current_holder_role || '—'}, hạn ${dueText}. Cần xử lý.`,
+            row.project_id, 'submittal', row.id, 'warning',
+          );
+        }
+        await db.prepare('UPDATE submittals SET escalated_at = now() WHERE id = ? AND tenant_id = ?')
+          .runAsync(row.id, tenantId);
+        escalated.push({
+          id: row.id, submittal_code: row.code, project_code: row.project_code,
+          holder_role: row.current_holder_role, notified: recipientIds.length,
+        });
+      } catch (e) {
+        console.error(`[ball-escalate] failed for submittal ${row.id}:`, e.message);
+      }
+    }
+  }
+  _ballLastRun = now.toISOString();
+  _ballLastResult = { escalated_count: escalated.length, items: escalated };
+  return _ballLastResult;
+}
+
+router.post('/ball-escalate', requireRole('admin', 'ceo'), async (req, res) => {
+  const result = await runBallEscalation(req.user.tenant_id);
+  res.json({ ...result, scope: `tenant ${req.user.tenant_id}` });
+});
 
 // Nút "Chạy ngay" chỉ chạy cho **tenant của người bấm**. Cron (setInterval bên dưới)
 // vẫn gọi không tham số nên vẫn toàn hệ thống — đó là việc của hệ thống, không phải
@@ -413,6 +486,7 @@ router.post('/erp-push', requireRole('admin', 'ceo', 'accounting'), async (req, 
 // the backend is a long-lived server process and these crons are part of its
 // steady-state duties (clearing them on shutdown is handled by process exit).
 let _tvgsRunning = false;
+let _ballRunning = false;
 let _slaRunning = false;
 let _backupRunning = false;
 let _backupDay = null; // local YYYY-MM-DD đã chạy thành công
@@ -430,6 +504,14 @@ if (process.env.NODE_ENV !== 'test') {
       .finally(() => { _tvgsRunning = false; });
   }, 3600000);
   console.log('[cron] TVGS escalation scheduled every 1h');
+  setInterval(() => {
+    if (_ballRunning) { console.log('[cron] Ball escalation skipped (previous run still in flight)'); return; }
+    _ballRunning = true;
+    runBallEscalation()
+      .catch(e => console.error('[ball-escalate cron]', e.message))
+      .finally(() => { _ballRunning = false; });
+  }, 3600000);
+  console.log('[cron] Ball-in-court escalation scheduled every 1h');
   setInterval(async () => {
     if (_slaRunning) { console.log('[cron] AI SLA watcher skipped (previous run still in flight)'); return; }
     _slaRunning = true;

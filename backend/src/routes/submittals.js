@@ -18,7 +18,18 @@ import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
 import { intQuery } from '../lib/params.js';
 import { parseDateOnly } from '../lib/dates.js';
-import { SUBMITTAL_TYPES, REVIEW_RESULTS, REVISABLE_FROM, REVIEWABLE_FROM } from '../lib/submittals.js';
+import { SUBMITTAL_TYPES, REVIEW_RESULTS, REVISABLE_FROM, REVIEWABLE_FROM, holderStint } from '../lib/submittals.js';
+
+// P0-4: ghi ball-in-court trong cùng transaction với thay đổi trạng thái —
+// holder luôn khớp stint hiện tại, không bao giờ là bản sao suy ra sau này.
+async function setHolder(client, submittalId, stint) {
+  await client.query(
+    `UPDATE submittals
+        SET current_holder_id = $1, current_holder_role = $2, holder_since = $3, due_at = $4, escalated_at = $5
+      WHERE id = $6`,
+    [stint.current_holder_id, stint.current_holder_role, stint.holder_since, stint.due_at, stint.escalated_at, submittalId],
+  );
+}
 import {
   startApproval, recordDecision, approvalSummary, cancelApproval, openApproval,
   submittalStatusFor, clientQ, dbQ, DECISIONS,
@@ -140,12 +151,15 @@ projectSubmittalsRouter.post('/', async (req, res) => {
       after: { project_id: projectId, code: b.code, type: b.type, status: 'DRAFT' },
       note: `Tạo submittal ${b.code}`,
     }, async (client) => {
+      const stint = holderStint({ status: 'DRAFT', createdBy: req.user.id });
       const ins = await client.query(
         `INSERT INTO submittals
-           (tenant_id, project_id, zone_id, work_item_id, type, code, title_vi, title_en, required_levels, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+           (tenant_id, project_id, zone_id, work_item_id, type, code, title_vi, title_en, required_levels, created_by,
+            current_holder_id, current_holder_role, holder_since, due_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
         [req.user.tenant_id, projectId, b.zone_id ? Number(b.zone_id) : null, b.work_item_id ? Number(b.work_item_id) : null, b.type,
-          String(b.code).trim(), b.title_vi || null, b.title_en || null, requiredLevels, req.user.id],
+          String(b.code).trim(), b.title_vi || null, b.title_en || null, requiredLevels, req.user.id,
+          stint.current_holder_id, stint.current_holder_role, stint.holder_since, stint.due_at],
       );
       return ins.rows[0];
     });
@@ -265,19 +279,22 @@ router.post('/:id/transition', async (req, res) => {
       );
       if (!r.rows[0]) throw Object.assign(new Error('Submittal đã thay đổi, tải lại rồi thử tiếp'), { status: 409, code: 'STALE_SUBMITTAL' });
       const q = clientQ(client);
+      let stintInstance = null;
       if (to === 'SUBMITTED') {
-        // Trình duyệt = mở instance dùng cấu hình hiệu lực tại thời điểm này.
-        // Không có chain cấu hình ⇒ `required_levels` của submittal quyết định.
-        await startApproval(q, {
+        // Trình duyệt = mở instance dùng cấu hình hiện hành. Không có chain
+        // cấu hình ⇒ `required_levels` của submittal quyết định.
+        const started = await startApproval(q, {
           tenantId: req.user.tenant_id, projectId: old.project_id,
           resourceType: 'submittal', resourceId: old.id,
           createdBy: old.created_by, startedBy: req.user.id,
           fallbackCount: old.required_levels,
         });
+        stintInstance = started.instance;
       } else if (to === 'VOID') {
         const open = await openApproval(q, req.user.tenant_id, 'submittal', old.id);
         if (open) await cancelApproval(q, open, { userId: req.user.id, reason: 'Submittal bị huỷ' });
       }
+      await setHolder(client, old.id, holderStint({ status: to, instance: stintInstance, createdBy: old.created_by }));
       return r.rows[0];
     });
     // Kèm lịch sử duyệt để UI không phải gọi thêm.
@@ -334,12 +351,13 @@ router.post('/:id/revisions', async (req, res) => {
       const q = clientQ(client);
       const open = await openApproval(q, req.user.tenant_id, 'submittal', s.id);
       if (open) await cancelApproval(q, open, { userId: req.user.id, reason: `Có bản sửa ${next}` });
-      await startApproval(q, {
+      const started = await startApproval(q, {
         tenantId: req.user.tenant_id, projectId: s.project_id,
         resourceType: 'submittal', resourceId: s.id,
         createdBy: s.created_by, startedBy: req.user.id,
         fallbackCount: s.required_levels,
       });
+      await setHolder(client, s.id, holderStint({ status: 'SUBMITTED', instance: started.instance, createdBy: s.created_by }));
       return rev;
     });
     res.status(201).json(row);
@@ -405,6 +423,12 @@ router.post('/:id/reviews', async (req, res) => {
           WHERE id = $1`,
         [s.id, status],
       );
+      await setHolder(client, s.id, holderStint({
+        status: decision.instance.status === 'PENDING'
+          ? (Number(decision.instance.current_level) > 1 ? 'REVIEWING' : 'SUBMITTED')
+          : status,
+        instance: decision.instance, createdBy: s.created_by,
+      }));
       decisionEvent = { id: s.id, label: s.code, projectId: s.project_id };
       return {
         ...ins.rows[0], submittal_status: status,

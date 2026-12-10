@@ -145,6 +145,7 @@ export const all = [
   "auth-tenant.mjs",
   "auth-ts-tz.mjs",
   "backup.mjs",
+  "ball-in-court.mjs",
   "bim-intake.mjs",
   "bim-viewer.mjs",
   "browser.mjs",
