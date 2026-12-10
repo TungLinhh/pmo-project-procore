@@ -634,7 +634,7 @@ router.get('/:id/control-summary', async (req, res) => {
     const { getQaSummary } = await import('../lib/pillars.js');
     // Auth M1: khối payment chỉ trả khi user đọc được payment của dự án này
     // (route gate schedule.read — SITE không được thấy số tiền qua đây).
-    const canReadPayment = await canAccess(req.user.role, 'payment', 'read', Number(pid), req.user.id);
+    const canReadPayment = await canAccess(req.user.is_ceo ? 'CEO' : req.user.role, 'payment', 'read', Number(pid), req.user.id);
     // Đo dữ liệu v2 một lần, truyền cho S-curve + health để không quét lặp.
     const v2 = await collectV2Metrics(Number(pid));
     const [

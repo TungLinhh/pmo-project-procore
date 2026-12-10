@@ -55,7 +55,7 @@ router.get('/ap-ledger.csv', reportLimiter, requireFeature('erp-export'), async 
   const { checkProjectAccess } = await import('../lib/project-access.js');
   if (!(await checkProjectAccess(req.user, pid))) return res.status(404).json({ error: 'Not found' });
   const { canAccess } = await import('../lib/permissions.js');
-  if (!(await canAccess(req.user.role, 'payment', 'read', pid, req.user.id))) {
+  if (!(await canAccess(req.user.is_ceo ? 'CEO' : req.user.role, 'payment', 'read', pid, req.user.id))) {
     return res.status(403).json({ error: 'Forbidden' });
   }
   const rows = await buildApLedger(pid);
@@ -107,7 +107,7 @@ router.get('/project-report.xlsx', reportLimiter, async (req, res) => {
   try {
     const { buildProjectReport } = await import('../lib/project-report.js');
     const { canAccess } = await import('../lib/permissions.js');
-    const includePayments = await canAccess(req.user.role, 'payment', 'read', pid, req.user.id);
+    const includePayments = await canAccess(req.user.is_ceo ? 'CEO' : req.user.role, 'payment', 'read', pid, req.user.id);
     const XLSX = await need('xlsx');
     const built = await buildProjectReport(pid, { includePayments });
     if (!built) return res.status(404).json({ error: 'Not found' });

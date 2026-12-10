@@ -291,7 +291,7 @@ router.post('/:id/transition', async (req, res) => {
     const voidReason = String(req.body?.reason || '').trim();
     if (to === 'VOID' && ['APPROVED', 'APPROVED_WITH_COMMENTS', 'IFC', 'AS_BUILT'].includes(old.status)) {
       if (!voidReason) return bad(res, 'reason required to void an issued submittal', 'REASON_REQUIRED');
-      if (!(await canAccess(req.user.role, 'shop', 'approve', old.project_id, req.user.id))) {
+      if (!(await canAccess(req.user.is_ceo ? 'CEO' : req.user.role, 'shop', 'approve', old.project_id, req.user.id))) {
         return res.status(403).json({ error: 'Chỉ người có quyền duyệt mới huỷ được hồ sơ đã phát hành', code: 'APPROVAL_REQUIRED' });
       }
     }
