@@ -43,6 +43,14 @@ function DailyReportBody({ onSaved, selectedProject }) {
   const setWeather = weather => setHeader(previous => ({ ...previous, weather }));
   const setNote = note => setHeader(previous => ({ ...previous, note }));
   const [saveState, setSaveState] = useKeyedState(currentReport?.id ?? 'new', 'idle');
+  // Hai tab cùng sửa một báo cáo: API PATCH chưa có version/If-Match, nên trước
+  // khi ghi phải so `updated_at` với bản đã nạp và CẢNH BÁO thay vì ghi đè.
+  const [staleConflict, setStaleConflict] = useKeyedState(currentReport?.id ?? 'new', false);
+  const lastServerVersion = useRef(null);
+  useEffect(() => {
+    // Chỉ đổi qua phản hồi của server (nạp/lưu) — đó là bản mới nhất đã thấy.
+    lastServerVersion.current = currentReport?.updated_at || null;
+  }, [currentReport?.id, currentReport?.updated_at]);
   const lastSaved = useRef({ reportId: null, weather: '', note: '' });
 
   // Nhân lực / thiết bị
@@ -83,11 +91,10 @@ function DailyReportBody({ onSaved, selectedProject }) {
   // Ảnh
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
-  const photoTimers = useRef([]);
   const photoUrls = useRef([]);
-  const clearPhotoTimers = () => { photoTimers.current.forEach(clearTimeout); photoTimers.current = []; };
+  // URL sống theo ảnh đang hiện: thu hồi khi đổi ảnh hoặc rời màn. Hẹn giờ 10
+  // phút như bản cũ sẽ làm ảnh đang xem bị hỏng giữa chừng.
   const revokeAllPhotos = () => {
-    clearPhotoTimers();
     photoUrls.current.forEach((u) => { try { URL.revokeObjectURL(u); } catch {} });
     photoUrls.current = [];
   };
@@ -119,8 +126,21 @@ function DailyReportBody({ onSaved, selectedProject }) {
     let active = true;
     const run = async () => {
       if (pendingHeaderSave.current?.run === run) pendingHeaderSave.current = null;
-      setSaveState('saving');
       try {
+        // Đọc lại bản trên server trước khi ghi: tab khác đã lưu thì `updated_at`
+        // đổi. Không có version trong PATCH nên đây là chốt tốt nhất không đổi
+        // backend; ghi đè im lặng sẽ nuốt mất thay đổi của tab kia.
+        // Chỉ bật "Đang lưu..." sau bước kiểm này: trong lúc đọc chưa có gì để
+        // báo là đang ghi, và cửa sổ saving không dài thêm vì một lượt GET.
+        const fresh = await daily.get(currentReport.id);
+        if (lastServerVersion.current && fresh?.updated_at
+          && fresh.updated_at !== lastServerVersion.current) {
+          if (!active) return;
+          setSaveState('idle');
+          setStaleConflict(true);
+          return;
+        }
+        setSaveState('saving');
         const updated = await daily.update(currentReport.id, { weather_am: weather, notes: note });
         // Ghi nhận đã lưu kể cả khi effect đã dọn: nội dung này thật sự đã lên server.
         lastSaved.current = { reportId: currentReport.id, weather, note };
@@ -141,7 +161,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
       // Không xoá pendingHeaderSave: nếu đây là unmount, effect dọn trang bên
       // dưới còn cần gửi nốt. Effect kế tiếp sẽ ghi đè nó.
     };
-  }, [weather, note, currentReport, setCurrentReport, setSaveState]);
+  }, [weather, note, currentReport, setCurrentReport, setSaveState, setStaleConflict]);
 
   const flushHeader = async () => {
     const pending = pendingHeaderSave.current;
@@ -385,12 +405,7 @@ function DailyReportBody({ onSaved, selectedProject }) {
       return [];
     }
     revokeAllPhotos();
-    withUrls.forEach(p => {
-      if (p.url) {
-        photoUrls.current.push(p.url);
-        photoTimers.current.push(setTimeout(() => URL.revokeObjectURL(p.url), 10 * 60 * 1000));
-      }
-    });
+    withUrls.forEach(p => { if (p.url) photoUrls.current.push(p.url); });
     return withUrls;
   }, []);
   const photos = photoResource.data, photosError = Boolean(photoResource.error);
@@ -451,6 +466,13 @@ function DailyReportBody({ onSaved, selectedProject }) {
           {!editable && (
             <div className="locked-banner" data-testid="daily-locked">{t('fi.locked')}</div>
           )}
+          {staleConflict && (
+            <div className="locked-banner" role="alert" data-testid="daily-stale-banner">
+              {t('dr.stale_conflict')}{' '}
+              <button type="button" className="btn-link" data-testid="daily-stale-reload"
+                onClick={async () => { setStaleConflict(false); await refresh(); }}>{t('opsui.retry')}</button>
+            </div>
+          )}
 
           {/* 1. Thông tin chung */}
           <section className="field-step" data-testid="field-step-info">
@@ -467,10 +489,11 @@ function DailyReportBody({ onSaved, selectedProject }) {
                   onChange={(e) => setNote(e.target.value)} />
               </label>
             </div>
-            {editable && saveState !== 'idle' && (
-              <div className="muted" data-testid="daily-save-state">
-                {saveState === 'saving' ? t('fi.saving') : t('fi.saved')}
-              </div>
+            {editable && saveState === 'saving' && (
+              <div className="muted" data-testid="daily-saving">{t('fi.saving')}</div>
+            )}
+            {editable && saveState === 'saved' && (
+              <div className="muted" data-testid="daily-save-state">{t('fi.saved')}</div>
             )}
           </section>
 

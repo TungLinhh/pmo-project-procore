@@ -167,7 +167,10 @@ export default function ProjectOverview() {
         <div className="stat"><div className="label">{t('po.in_progress')}</div><div className="value" style={{ color: 'var(--c-watch)' }}>{totalItems - totalDone}</div></div>
         <div className="stat"><div className="label">{t('g.overdue')}</div><div className="value" style={{ color: 'var(--c-behind)' }}>{totalOverdue}</div></div>
         <div className="stat"><div className="label">{t('po.shop_drawings')}</div><div className="value">{shopData.length}</div></div>
-        <div className="stat"><div className="label">{t('g.approved')}</div><div className="value" style={{ color: 'var(--c-on-track)' }}>{shopData.filter(s => s.approval_date).length}</div></div>
+        {/* API submittals v2 đánh dấu duyệt bằng `approved_at` (timestamp),
+            không còn `approval_date` của bảng legacy — đếm theo trường cũ
+            luôn ra 0 dù đã duyệt. */}
+        <div className="stat"><div className="label">{t('g.approved')}</div><div className="value" style={{ color: 'var(--c-on-track)' }}>{shopData.filter(s => s.approved_at).length}</div></div>
         <div className="stat"><div className="label">{t('g.zones')}</div><div className="value">{Object.keys(byZone).length}</div></div>
       </div>
 

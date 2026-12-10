@@ -2,7 +2,7 @@ import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // Field Shell (mục 37 - tablet first, no hover, touch ≥ 44px)
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { t, useLang, setLang, getLang } from '../i18n/index.js';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getUser, setToken, setUser, auth, projects, request, defaultProjectId } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import ProjectPicker from './ProjectPicker.jsx';
@@ -38,9 +38,19 @@ export default function FieldShell() {
   const [projectId, setProjectId] = useProjectSelection();
   const showBack = loc.pathname !== '/field' && loc.pathname !== '/field/home';
 
+  // Chạy MỘT lần lúc shell mở: `setProjectId` đổi identity khi search params
+  // đổi, nên để nó trong deps sẽ lặp vô hạn (mỗi vòng spawn thêm một promise
+  // rồi promise cũ resolve với `navigate` của route cũ). Ref giữ setter mới
+  // nhất; functional update tự giữ lựa chọn người dùng đã đặt.
+  const setProject = useRef(setProjectId);
+  useEffect(() => { setProject.current = setProjectId; }, [setProjectId]);
   useEffect(() => {
-    projects.list().then((list) => setProjectId((current) => current || defaultProjectId(list))).catch(() => {});
-  }, [setProjectId]);
+    let active = true;
+    projects.list()
+      .then((list) => { if (active) setProject.current((current) => current || defaultProjectId(list)); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   function toggleLang() {
     const next = getLang() === 'vi' ? 'en' : 'vi';

@@ -34,8 +34,14 @@ export default function QaInspections() {
     projects.list().then((list) => setProjectId((current) => current || defaultProjectId(list))).catch((e) => toast.error(e.message));
   }, [setProjectId]);
   // The zone picker needs the project's zones; without them the Zone column
-  // could never be filled from this screen.
-  const { data: zones } = useAsyncResource(projectId, () => projects.zones(projectId).catch(() => []), []);
+  // could never be filled from this screen. `data` là null trong lúc tải (và
+  // khi chưa chọn dự án) nên phải mặc định mảng rỗng, không `.map` lên null.
+  const { data: zonesData } = useAsyncResource(projectId, () => projects.zones(projectId).catch(() => []), []);
+  const zones = Array.isArray(zonesData) ? zonesData : [];
+  const zoneCode = (zoneId) => zones.find((z) => Number(z.id) === Number(zoneId))?.code || null;
+  // INSERT/UPDATE của backend trả dòng thô `qa_inspections`, không kèm
+  // `zone_code` như danh sách: thay nguyên dòng làm cột Khu vực biến mất.
+  const withZone = (row) => ({ ...row, zone_code: row.zone_code || zoneCode(row.zone_id) });
   const resource = useAsyncResource(projectId, async signal => {
     try {
       const { rows, total } = await qa.listPage(projectId, { limit: 500 });
@@ -61,7 +67,7 @@ export default function QaInspections() {
         zone_id: form.zone_id ? Number(form.zone_id) : null,
         inspected_at: form.inspected_at || null,
       });
-      setItems((prev) => [row, ...prev]);
+      setItems((prev) => [withZone(row), ...prev]);
       setForm({ code: '', title_vi: '', inspector: '', note: '', zone_id: '', inspected_at: '' });
       toast.success(t('qa.toast_created'));
     } catch (err) { toast.error(err.message); }
@@ -72,7 +78,7 @@ export default function QaInspections() {
     setBusy(row.id);
     try {
       const updated = await qa.update(row.id, status);
-      setItems((prev) => prev.map((item) => item.id === row.id ? updated : item));
+      setItems((prev) => prev.map((item) => item.id === row.id ? withZone({ ...item, ...updated }) : item));
       toast.success(t('qa.moved_to', { code: row.code, status: statusMeta()[status].label }));
     } catch (err) { toast.error(err.message); }
     finally { setBusy(null); }

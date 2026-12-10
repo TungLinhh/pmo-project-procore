@@ -10,11 +10,6 @@ import { t, th, useLang, getLang } from '../i18n/index.js';
 
 const LIMIT_MS = 3000;
 
-// Every "Chạy ngay" endpoint below is `requireRole('admin','ceo')`. CEO is
-// role='pmo' + is_ceo (there is no 'ceo' role value), so test both.
-const me = getUser() || {};
-const canRunJobs = me.role === 'admin' || !!me.is_ceo;
-
 async function timed(path) {
   const t0 = performance.now();
   const r = await authorizedFetch('/api' + path, {
@@ -61,7 +56,7 @@ function JobCard({ title, cadence, desc, status, resultText, busy, onRun, noRun 
       </div>
       {!noRun && (
         <div style={{ marginTop: 10 }}>
-          <button className="btn btn-sm" onClick={onRun} disabled={busy}>{busy ? t('ops.running') : t('ops.run_now')}</button>
+          <button className="btn btn-sm" data-testid="ops-run-job" onClick={onRun} disabled={busy}>{busy ? t('ops.running') : t('ops.run_now')}</button>
         </div>
       )}
     </div>
@@ -71,6 +66,13 @@ function JobCard({ title, cadence, desc, status, resultText, busy, onRun, noRun 
 export default function Ops() {
   useLang(); // re-render table headers on VI/EN toggle
   const nav = useNavigate();
+  // Every "Chạy ngay" endpoint below is `requireRole('admin','ceo')`. CEO is
+  // role='pmo' + is_ceo (there is no 'ceo' role value), so test both.
+  //
+  // Đọc trong render, KHÔNG ở cấp module: app nạp lúc còn ở /login (chưa có
+  // user), nên hằng cấp module đóng băng `false` và quyền chỉ đúng sau F5.
+  const me = getUser() || {};
+  const canRunJobs = me.role === 'admin' || !!me.is_ceo;
   const [projectCount, setProjectCount] = useState(null);
   const [firstPid, setFirstPid] = useState(null);
   const [measuring, setMeasuring] = useState(false);

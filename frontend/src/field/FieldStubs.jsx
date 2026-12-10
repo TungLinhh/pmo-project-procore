@@ -193,8 +193,14 @@ export function FieldIssue() {
   // T35: MỘT picker ở shell — form dùng context chung, không select thứ hai.
   const [projectId] = useProjectSelection();
   const [issue,setIssue]=useState({title:'',body:'',severity:'NORMAL'});
-  const [saving,setSaving]=useState(false),[saveError,setSaveError]=useState(''),[saved,setSaved]=useState(false);
+  // idle → (lưu) saved → (sửa tiếp) dirty. Nhãn "đã lưu" chỉ đúng với nội dung
+  // vừa gửi; sửa bất kỳ ô nào sau đó phải chuyển sang "chưa lưu", nếu không
+  // người dùng tưởng thay đổi mới đã lên server.
+  const [saveState,setSaveState]=useState('idle');
+  const [saving,setSaving]=useState(false),[saveError,setSaveError]=useState('');
   const [uploading, setUploading] = useState(false);
+  const [photoPickError, setPhotoPickError] = useState(false);
+  const markDirty = () => setSaveState((state) => state === 'saved' ? 'dirty' : state);
   const resource = useAsyncResource(projectId || null, async () => {
     const [rows, images] = await Promise.all([issuesApi.list(projectId),
       daily.today(projectId).then(report => report ? daily.listPhotos(report.id) : []).catch(() => [])]);
@@ -205,7 +211,7 @@ export function FieldIssue() {
   const setItems = update => resource.setData(current => ({ ...current, items: typeof update === 'function' ? update(current.items) : update }));
   const setPhotos = photos => resource.setData(current => ({ ...current, photos }));
 
-  async function saveIssue(event){event.preventDefault();setSaving(true);setSaveError('');setSaved(false);try{const created=await issuesApi.create({project_id:Number(projectId),title:issue.title.trim(),body:issue.body.trim(),severity:issue.severity});setItems(current=>[created,...current].slice(0,5));setIssue({title:'',body:'',severity:'NORMAL'});setSaved(true);}catch(e){setSaveError(e.message);}finally{setSaving(false);}}
+  async function saveIssue(event){event.preventDefault();setSaving(true);setSaveError('');setSaveState('idle');try{const created=await issuesApi.create({project_id:Number(projectId),title:issue.title.trim(),body:issue.body.trim(),severity:issue.severity});setItems(current=>[created,...current].slice(0,5));setIssue({title:'',body:'',severity:'NORMAL'});setSaveState('saved');}catch(e){setSaveError(e.message);}finally{setSaving(false);}}
   async function onPhoto(e) {
     const files = Array.from(e.target.files || []);
     if (!files.length || !projectId) return;
@@ -225,19 +231,33 @@ export function FieldIssue() {
       <div className="field-card">
         <h2>{t('fs.issue_photo')}</h2>
         <form onSubmit={saveIssue}>
-          <label className="field-label" htmlFor="field-issue-title">{t('mobile.issue_title')}</label><input id="field-issue-title" data-testid="field-issue-title" className="field-input" required maxLength={500} value={issue.title} onChange={e=>{setSaved(false);setIssue({...issue,title:e.target.value});}}/>
-          <label className="field-label" htmlFor="field-issue-body">{t('mobile.issue_body')}</label><textarea id="field-issue-body" data-testid="field-issue-body" className="field-input" rows={4} maxLength={5000} value={issue.body} onChange={e=>setIssue({...issue,body:e.target.value})}/>
-          <label className="field-label" htmlFor="field-issue-severity">{t('mobile.severity')}</label><select id="field-issue-severity" className="field-input" value={issue.severity} onChange={e=>setIssue({...issue,severity:e.target.value})}>{['NORMAL','HIGH','CRITICAL'].map(value=><option key={value} value={value}>{t(`mobile.${value}`)}</option>)}</select>
+          <label className="field-label" htmlFor="field-issue-title">{t('mobile.issue_title')}</label><input id="field-issue-title" data-testid="field-issue-title" className="field-input" required maxLength={500} value={issue.title} onChange={e=>{markDirty();setIssue({...issue,title:e.target.value});}}/>
+          <label className="field-label" htmlFor="field-issue-body">{t('mobile.issue_body')}</label><textarea id="field-issue-body" data-testid="field-issue-body" className="field-input" rows={4} maxLength={5000} value={issue.body} onChange={e=>{markDirty();setIssue({...issue,body:e.target.value});}}/>
+          <label className="field-label" htmlFor="field-issue-severity">{t('mobile.severity')}</label><select id="field-issue-severity" className="field-input" value={issue.severity} onChange={e=>{markDirty();setIssue({...issue,severity:e.target.value});}}>{['NORMAL','HIGH','CRITICAL'].map(value=><option key={value} value={value}>{t(`mobile.${value}`)}</option>)}</select>
           <button className="field-button" data-testid="field-issue-save" disabled={saving||!projectId||!issue.title.trim()}>{t('mobile.save_issue')}</button>
-          {saveError&&<p role="alert">{saveError}</p>}{saved&&<p role="status" data-testid="field-issue-saved">{t('mobile.issue_saved')}</p>}
+          {saveError&&<p role="alert">{saveError}</p>}
+          {saveState==='saved'&&<p role="status" data-testid="field-issue-saved">{t('mobile.issue_saved')}</p>}
+          {saveState==='dirty'&&<p role="status" data-testid="field-issue-unsaved">{t('mobile.issue_unsaved')}</p>}
         </form>
         <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.photo_hint')}</p>
         <div className="field-stat"><span className="k">{t('fs.issues_open')}</span><span className="v">{loading ? '...' : items.length}</span></div>
         <div className="field-stat"><span className="k">{t('fld.sec_photo')}</span><span className="v">{photos.length}</span></div>
-        <label className="field-button" style={{ marginTop: 12, textAlign: 'center', cursor: 'pointer' }}>
+        {/* Chưa có dự án thì ảnh không có báo cáo nào để gắn: chặn trước khi mở
+            hộp chọn file thay vì mở ra rồi im lặng bỏ qua file đã chọn. */}
+        <label className="field-button" data-testid="field-photo-pick"
+          style={{ marginTop: 12, textAlign: 'center', cursor: projectId ? 'pointer' : 'not-allowed' }}
+          onClick={(e) => { if (!projectId) { e.preventDefault(); setPhotoPickError(true); } }}>
           <ICON.camera size={14} />{uploading ? t('fld.busy_uploading') : t('fld.photo_pick')}
-          <input type="file" accept="image/*" multiple capture="environment" onChange={onPhoto} disabled={uploading} style={{ display: 'none' }} />
+          {/* Không đặt `disabled` theo dự án: label chứa control disabled bị coi
+              là disabled, và chặn mở picker đã do preventDefault ở trên lo. */}
+          <input type="file" data-testid="field-photo-input" accept="image/*" multiple capture="environment"
+            onChange={onPhoto} disabled={uploading} style={{ display: 'none' }} />
         </label>
+        {!projectId && photoPickError && (
+          <p role="alert" data-testid="field-photo-no-project" style={{ color: 'var(--c-behind)', fontSize: 12 }}>
+            {t('fld.pick_project')}
+          </p>
+        )}
         {photos.length > 0 && (
           <ul className="field-list" style={{ marginTop: 12 }}>
             {photos.slice(0, 5).map(p => (
@@ -308,6 +328,8 @@ export function FieldReview() {
 
   const labor = (report.manpower || []).filter((row) => (row.kind || 'labor') === 'labor');
   const equipment = (report.manpower || []).filter((row) => row.kind === 'equipment');
+  // API trả `notes`; `note` là tên cũ của vài payload. Đọc cái có dữ liệu.
+  const reportNote = report.notes || report.note;
   // T35: báo cáo thuộc dự án khác với context đang chọn → banner, không render lẫn.
   const projectMismatch = contextProject != null && contextProject !== ''
     && report.project_id != null && Number(report.project_id) !== Number(contextProject);
@@ -328,7 +350,9 @@ export function FieldReview() {
           <div className="field-stat"><span className="k">{t('fld.lbl_equipment')}</span><span className="v">{equipment.reduce((s, row) => s + Number(row.headcount || 0), 0)} {t('fld.unit_machines')}</span></div>
           <div className="field-stat"><span className="k">{t('fld.lbl_photos')}</span><span className="v">{(report.photos || []).length}</span></div>
         </div>
-        {report.note && <p style={{ whiteSpace: 'pre-wrap', marginBottom: 12 }}>{report.notes || report.note}</p>}
+        {/* Điều kiện hiện bám đúng giá trị đem hiện — bản cũ kiểm `note` rồi
+            render `notes`, nên báo cáo chỉ có `notes` không bao giờ hiện. */}
+        {reportNote && <p data-testid="field-review-notes" style={{ whiteSpace: 'pre-wrap', marginBottom: 12 }}>{reportNote}</p>}
         <button className="field-button secondary" onClick={() => nav('/field')}><ICON.back size={14} />{t('fld.btn_back_plain')}</button>
       </div>
     </div>

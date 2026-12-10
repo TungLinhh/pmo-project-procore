@@ -2,7 +2,7 @@
 // 3 nhom tac vu gon trong 1 trang: cau hinh IdP ngoai, trang thai ma hoa,
 // hang doi DSR + so dong y PDPL. Role thuong khong thay nav (HqShell ROLE_HIDE).
 import { useState } from 'react';
-import { useAsyncResource } from '../hooks/useAsyncResource.js';
+import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
 import { trustAdmin, getUser } from '../api/index.js';
 import { t, useLang } from '../i18n/index.js';
 import { toast } from '../components/toast.js';
@@ -31,7 +31,9 @@ export default function DataSecurity() {
   const setCfg = (cfg) => resource.setData(current => ({ ...current, cfg }));
   const setDsr = (dsr) => resource.setData(current => ({ ...current, dsr }));
   const setStatus = (status) => resource.setData(current => ({ ...current, status }));
-  const [draft, setDraft] = useState({});
+  // Nháp SSO thuộc đúng người dùng + tenant đang mở: đổi tenant mà giữ nháp
+  // thì form hiện cấu hình của tenant trước và có thể ghi nó sang tenant mới.
+  const [draft, setDraft] = useKeyedState(`${user.id ?? ''}:${user.tenant_id ?? ''}`, {});
   const issuer = draft.issuer ?? cfg?.issuer ?? '', clientId = draft.clientId ?? cfg?.client_id ?? '';
   const secretEnv = draft.secretEnv ?? cfg?.secret_env ?? 'SSO_CLIENT_SECRET';
   const enabled = draft.enabled ?? !!cfg?.enabled, autoProv = draft.autoProv ?? !!cfg?.auto_provision;
@@ -54,6 +56,8 @@ export default function DataSecurity() {
       });
       toast.success(t('ds.sso_saved'));
       setInlineSecret('');
+      // Bỏ nháp để form đọc lại cấu hình vừa lưu, không giữ giá trị cũ đè lên.
+      setDraft({});
       load();
     } catch (e) { toast.error(t('ds.sso_save_fail') + e.message); } finally { setBusy(false); }
   }
@@ -70,6 +74,7 @@ export default function DataSecurity() {
       await trustAdmin.ssoDelete();
       toast.success(t('ds.sso_deleted'));
       setCfg(null);
+      setDraft({});
       load();
     } catch (e) { toast.error(t('ds.sso_save_fail') + e.message); } finally { setBusy(false); }
   }

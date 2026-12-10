@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getUser } from '../api/index.js';
 
@@ -20,8 +20,14 @@ export function useProjectSelection() {
       window.dispatchEvent(new Event('pmo:project'));
     }
   }, [params, raw, saved, value]);
+  // Giá trị mới nhất đã biết, cập nhật NGAY trong setValue: hai lời gọi trong
+  // cùng một tick (vd. effect đặt mặc định chạy sau khi người dùng vừa chọn dự
+  // án) không được đọc lại `value` cũ của closure — bản cũ đè lựa chọn mới.
+  const latest = useRef(value);
+  useEffect(() => { latest.current = value; }, [value]);
   const setValue = useCallback(next => {
-    const selected = typeof next === 'function' ? next(value) : next;
+    const selected = typeof next === 'function' ? next(latest.current) : next;
+    latest.current = selected;
     const rawValue = selected == null ? 'all' : String(selected);
     localStorage.setItem(storageKey(), rawValue);
     window.dispatchEvent(new Event('pmo:project'));
@@ -30,6 +36,6 @@ export function useProjectSelection() {
       updated.set('project', rawValue);
       return updated;
     }, { replace: true });
-  }, [setParams, value]);
+  }, [setParams]);
   return [value, setValue];
 }
