@@ -24,8 +24,8 @@ const owner = getOwnerDb();
 const projectIds = [];
 const userIds = [];
 const profileIds = [];
-const HOOK_SECRET_ENV = 'INGEST_BOUNDARY_HOOK_SECRET';
-const FAST_SECRET_ENV = 'INGEST_BOUNDARY_FAST_SECRET';
+const HOOK_SECRET_ENV = 'WEBHOOK_INGEST_BOUNDARY_SECRET';
+const FAST_SECRET_ENV = 'FAST_INGEST_BOUNDARY_SECRET';
 let hookServer = null;
 
 const writeBook = (name, sheets) => {
@@ -317,6 +317,7 @@ try {
   // ────────────────────────────────────────────────────────────────────────
   // 6b. FAST push: Idempotency-Key ổn định và log ghi TRƯỚC khi gửi.
   // ────────────────────────────────────────────────────────────────────────
+  process.env.ERP_ALLOW_LOOPBACK = '1';
   process.env[FAST_SECRET_ENV] = 'boundary-fast-secret';
   const fastProfile = await owner.prepare(
     `INSERT INTO erp_profiles (tenant_id, name, secret_env, connector, config, enabled)

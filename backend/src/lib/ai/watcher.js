@@ -10,6 +10,7 @@
 import { getDb } from '../../db/index.js';
 import { callChat } from './providers.js';
 import { getEntitlements, hasFeature } from '../entitlements.js';
+import { isTenantAiEnabled } from './decisions.js';
 import {
   classifySubmittal, resolveSourcesForTenant, submittalDeadline,
   readMaterialSubmittals, readShopSubmittals,
@@ -56,6 +57,8 @@ export async function runAiSlaWatch({ maxDrafts = 20, scopeTenantId = null } = {
   for (const { tenant_id } of tenants) {
     const entitlements = await getEntitlements(tenant_id);
     if (!hasFeature(entitlements, 'ai-assistant')) continue;
+    // Công tắc tenant (9999ci): tắt AI là tắt cả watcher tạo draft bằng model.
+    if (!(await isTenantAiEnabled(tenant_id))) continue;
     // Hạn mức phải **mỗi tenant**, không phải toàn cục.
     //
     // Trước đây `drafted` khai báo ngoài vòng lặp tenant và điều kiện dừng là

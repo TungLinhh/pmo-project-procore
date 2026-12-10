@@ -340,6 +340,34 @@ const approvalClosedChk = psqlQuery(
 );
 check('instance đóng phải có thời điểm đóng', approvalClosedChk.trim() === 'approval_instances_closed_chk', approvalClosedChk.trim());
 
+// 22. Đợt P0 cc–ci + hardening ck: legal_regime, external accounts, RFI/sổ
+// bản vẽ, ball-in-court, EVM khoá kỳ, correspondence, ai_decisions.
+const p0Tables = ['rfis', 'drawing_sheets', 'drawing_revisions', 'project_period_closes', 'correspondences', 'correspondence_files', 'ai_decisions'];
+const p0Rls = psqlQuery(
+  `SELECT relname FROM pg_class WHERE relname IN (${p0Tables.map((t) => `'${t}'`).join(',')}) AND relrowsecurity AND relforcerowsecurity ORDER BY relname`,
+).split('\n').filter(Boolean);
+check('P0 tables RLS bật + force (7)', p0Rls.length === 7, p0Rls.join(' '));
+
+const p0Backup = psqlQuery(
+  `SELECT COUNT(*) FROM information_schema.role_table_grants WHERE grantee='pmo_backup' AND privilege_type='SELECT' AND table_name IN (${p0Tables.map((t) => `'${t}'`).join(',')})`,
+);
+check('P0 tables backup grants (7)', Number(p0Backup) === 7, `pmo_backup SELECT rows=${p0Backup}`);
+
+const oneIssued = psqlQuery(
+  "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename='drawing_revisions' AND indexname='drawing_revisions_one_issued_uq'",
+);
+check('tối đa một bản ISSUED mỗi tờ bản vẽ', /UNIQUE.*status = 'ISSUED'/.test(oneIssued), oneIssued.slice(0, 160));
+
+const holderCols = psqlQuery(
+  "SELECT count(*) FROM information_schema.columns WHERE table_name='submittals' AND column_name IN ('current_holder_id','current_holder_role','holder_since','due_at','tvgs_escalated_at')",
+);
+check('submittals có cột ball-in-court + tvgs riêng', Number(holderCols) === 5, `cols=${holderCols}`);
+
+const aiDecWrite = psqlQuery(
+  "SELECT COUNT(*) FROM information_schema.role_table_grants WHERE grantee='pmo_app' AND table_name='ai_decisions' AND privilege_type IN ('UPDATE','DELETE')",
+);
+check('ai_decisions append-only với pmo_app', Number(aiDecWrite) === 0, `write grants=${aiDecWrite}`);
+
 console.log(`\n=== Schema verify: ${log.filter(l => l.ok).length}/${log.length} PASS ===\n`);
 if (issues.length) {
   console.log('FAILED:', issues);

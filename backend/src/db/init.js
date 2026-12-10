@@ -88,6 +88,11 @@ const tenantName = String(process.env.TENANT_NAME || 'Công ty Xây dựng').tri
 const adminEmail = String(process.env.ADMIN_EMAIL || 'admin@hbg.com').trim().toLowerCase();
 const adminName = String(process.env.ADMIN_NAME || 'Quản trị viên').trim();
 
+// Resync chạy TRƯỚC bootstrap (và một lần nữa ở cuối): INSERT tenant/admin
+// với sequence tụt hậu sẽ đụng id đã tồn tại hoặc cấp lại id mà audit_log
+// cũ còn trỏ tới — đúng tổn hại resync sinh ra để ngăn (audit A4).
+await resyncSequences();
+
 const tenantRow = await db.prepare('SELECT id FROM tenants WHERE code = ?').getAsync(tenantCode);
 let tenantId;
 if (!tenantRow) {
@@ -151,6 +156,10 @@ console.log('✓ No project/master data seeded (empty tenant ready for real inpu
 // Nên: chỉ **đẩy lên**, không bao giờ cuộn lùi. Bảng rỗng thì **không đụng** sequence —
 // sequence mới vốn đã cho id đầu tiên = 1, và `setval(…, 0|1, true)` sẽ làm id đầu
 // tiên nhảy sang 2 (đúng cái lỗi mà comment cũ cảnh báo cho seeded tenant id=1).
+async function resyncSequences() {
+let seqAdvanced = 0;
+let seqLeftAlone = 0;
+const seqFailures = [];
 const seqTables = await db.prepare(
   `SELECT t.tablename FROM pg_tables t
    JOIN information_schema.columns c ON c.table_name = t.tablename
@@ -170,8 +179,6 @@ const singular = (name) => (
 );
 const literal = (v) => `'${String(v).replace(/'/g, "''")}'`;
 
-let seqAdvanced = 0;
-let seqLeftAlone = 0;
 for (const { tablename } of seqTables) {
   try {
     // `HAVING` = bỏ qua bảng rỗng **mà lịch sử chưa từng thấy**. Bảng rỗng nhưng
@@ -197,9 +204,18 @@ for (const { tablename } of seqTables) {
                 WHERE resource_type IN (${[tablename, singular(tablename)].map(literal).join(', ')})) > 0`
     ).getAsync();
     if (r?.v != null) seqAdvanced += 1; else seqLeftAlone += 1;
-  } catch { /* no serial sequence on id (e.g. ledger PK) — ignore */ }
+  } catch (e) {
+    // Bảng không có serial sequence trên id (ledger PK) là hợp lệ; mọi lỗi
+    // khác phải lộ ra thay vì im lặng báo thành công (audit A4).
+    if (/null value|setval|null.*sequence|_id_seq" does not exist/i.test(String(e?.message || ''))) seqLeftAlone += 1;
+    else { seqFailures.push(`${tablename}: ${e.message}`); console.error(`⚠ resync sequence ${tablename} lỗi: ${e.message}`); }
+  }
 }
-console.log(`✓ Sequences: ${seqAdvanced} advanced (không bao giờ cuộn lùi, có tính mốc audit_log), ${seqLeftAlone} bảng rỗng — giữ nguyên`);
+console.log(`✓ Sequences: ${seqAdvanced} advanced (không bao giờ cuộn lùi, có tính mốc audit_log), ${seqLeftAlone} bảng rỗng/không sequence — giữ nguyên`);
+if (seqFailures.length) throw new Error(`Resync sequence thất bại ở ${seqFailures.length} bảng: ${seqFailures.join('; ')}`);
+}
+
+await resyncSequences();
 
 await closeDb();
 console.log(`\n✅ Database ready`);

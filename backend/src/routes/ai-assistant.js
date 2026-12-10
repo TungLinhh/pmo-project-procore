@@ -339,6 +339,7 @@ router.post('/progress-proposals/:id/rollback', requireRole('admin', 'ceo'), asy
 
 // POST /api/ai/backfill (admin/CEO) — embed missing rows for current model.
 router.post('/backfill', aiLimiter, requireRole('admin', 'ceo'), async (req, res) => {
+  if (!(await isTenantAiEnabled(req.user.tenant_id))) return res.status(403).json({ error: 'AI_DISABLED', message: 'AI đã bị tắt cho đơn vị này bởi quản trị viên' });
   try {
     const out = await backfillTenant(req.user.tenant_id, { batch: 100 });
     await withAudit(req, {

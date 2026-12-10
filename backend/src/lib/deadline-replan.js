@@ -128,6 +128,8 @@ function fallbackBody({ projectCode, targetEnd, out, autoExcluded = [] }) {
 }
 
 async function llmExplain(tenantId, { projectCode, targetEnd, out, autoExcluded = [] }) {
+  const { isTenantAiEnabled } = await import('./ai/decisions.js');
+  if (!(await isTenantAiEnabled(tenantId))) throw Object.assign(new Error('AI_DISABLED'), { code: 'AI_DISABLED' });
   const { callChat } = await import('./ai/providers.js');
   const perItem = (out.per_item || []).slice(0, 20).map((p) => `#${p.id} ${p.name}: ${p.old_dur}→${p.new_dur}d ${p.new_start}→${p.new_end}${p.at_floor ? ' (sàn)' : ''}`).join('\n');
   const bn = (out.bottleneck || []).map((b) => `${b.locked ? '🔒' : ''}${b.name || b.id}`).join(', ');
@@ -192,7 +194,7 @@ export async function proposeDeadlineReplan(req, { projectId, targetEnd, policy 
       `INSERT INTO schedule_scenarios (project_id, name, target_end_date, policy, result, status, created_by)
        VALUES ($1, $2, $3, $4, $5, 'DRAFT', $6) RETURNING *`,
       [projectId, `Deadline → ${targetEnd}`, targetEnd, JSON.stringify(cleanPolicy),
-       JSON.stringify({ ...out, cal: undefined }), req.user.id]
+       JSON.stringify(out), req.user.id]
     );
     const row = r.rows[0];
     return {

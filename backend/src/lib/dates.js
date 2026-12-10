@@ -104,6 +104,14 @@ export function toDate(v) {
       : [v.getFullYear(), v.getMonth() + 1, v.getDate()];
     return `${y}-${pad2(mo)}-${pad2(d)}`;
   }
+  // Ô ngày dạng số serial Excel (file thư viện sinh không gắn kiểu Date):
+  // 20000..80000 tương ứng khoảng 1954..2119 từ mốc 1899-12-30. Ngoài khoảng
+  // là số thường, không đoán.
+  if (typeof v === 'number') {
+    if (!Number.isFinite(v) || v < 20000 || v > 80000) return null;
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
+    return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+  }
   if (typeof v !== 'string') return null;
   const s = v.trim();
   if (!s) return null;

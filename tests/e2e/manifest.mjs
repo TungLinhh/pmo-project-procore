@@ -96,6 +96,13 @@ export const release = [
   "production-readiness.mjs",
   "browser.mjs",
   "master-data-crud.mjs",
+  "payment-due-clock.mjs",
+  "external-collaborator.mjs",
+  "rfi-drawings.mjs",
+  "ball-in-court.mjs",
+  "evm.mjs",
+  "correspondence.mjs",
+  "ai-doc-qa.mjs",
   "ai-srs-evaluation.mjs",
 ];
 

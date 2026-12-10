@@ -1,4 +1,18 @@
 import { checkProjectAccess } from './project-access.js';
+import { canAccess } from './permissions.js';
+
+// File thuộc loại tài liệu tiền: member dự án không có quyền đọc payment
+// không tải được file gốc đầy đủ số tiền (audit M9 — SITE chỉ cần member là
+// tải được sổ S&P dù REST chặn payment.*).
+const PAYMENT_DOC_TYPES = new Set(['supplier_payment', 'payment_ar']);
+
+export async function canDownloadUploadFile(user, upload) {
+  if (!(await canAccessUpload(user, upload))) return false;
+  if (upload.project_id && PAYMENT_DOC_TYPES.has(upload.expected_doc_type)) {
+    return canAccess(user.role, 'payment', 'read', Number(upload.project_id), user.id);
+  }
+  return true;
+}
 
 const isGlobalRole = (user) => user?.role === 'admin' || !!user?.is_ceo || user?.role === 'pmo';
 

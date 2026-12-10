@@ -100,6 +100,8 @@ const TABLE_ALLOW = new Map([
     'chi tiết theo work_item; chưa có adapter work_item trong source-of-truth']],
   ['backend/src/lib/suspensions/service.js', ['construction_schedule_items:',
     'suspension áp lên lịch planner, không phải nguồn hiển thị']],
+  ['backend/src/routes/jobs.js', ['submittals:',
+    'ball-in-court là cột v2-only (9999cf): hàng legacy có due_at NULL nên job không đọc nguồn legacy là đúng thiết kế']],
 ]);
 const allowedTables = (r) => new Set((TABLE_ALLOW.get(r) || [])
   .filter((entry) => entry.includes(':'))

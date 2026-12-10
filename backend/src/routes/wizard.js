@@ -319,6 +319,15 @@ export function registerWizardRoutes(app) {
         });
       }
 
+      // 0 dòng parse được = sai loại tài liệu/đồ header — không khoá file ở
+      // SUCCESS (trước đây (0,0) -> SUCCESS terminal, đổi loại phải sửa bytes).
+      if (!parsed.totalRows) {
+        await db.prepare(
+          `UPDATE file_uploads SET status = ?, skip_reason = ?, report_json = ? WHERE id = ?`
+        ).runAsync(UPLOAD_STATUS.FAILED, 'no rows parsed (kiểm tra lại loại tài liệu/header)', JSON.stringify({ ...refusal?.reason ? {} : {}, parsedRows: 0, sheets: (parsed.sheets || []).map((s) => s.sheet) }), uploadId);
+        return res.status(422).json({ error: 'Không parse được dòng dữ liệu nào từ file — kiểm tra lại loại tài liệu hoặc cấu trúc header', code: 'NO_ROWS_PARSED', upload_id: uploadId });
+      }
+
       if (refusal) {
         await db.prepare(
           `UPDATE file_uploads SET status = ?, skip_reason = ?, report_json = ? WHERE id = ?`

@@ -9,6 +9,7 @@ import {withAudit} from '../lib/with-audit.js';
 import {readPage,withTotal} from '../lib/pagination.js';
 import {errorBody} from '../lib/error-body.js';
 import {intParam} from '../lib/params.js';
+import {isTenantAiEnabled} from '../lib/ai/decisions.js';
 import {prepareDraft,insertDraft,decideDraft,draftSummary} from '../lib/schedule-planner/drafts.js';
 const router=Router({mergeParams:true});router.use(requireAuth);
 router.use(async(req,res,next)=>{try{const pid=Number(req.params.id),role=req.user.is_ceo?'CEO':req.user.role.toUpperCase();if(!Number.isSafeInteger(pid)||!await checkProjectAccess(req.user,pid))return res.status(404).json({error:'Not found'});if(!await canAccess(role,'control',req.method==='GET'?'read':'write',pid,req.user.id))return res.status(403).json({error:'Planner permission required'});next();}catch(e){res.status(e.status||500).json(errorBody(e));}});
@@ -25,7 +26,7 @@ router.post('/',async(req,res)=>{try{
  res.status(201).json(draftSummary(row));
 }catch(e){res.status(e.status||500).json(errorBody(e));}});
 router.patch('/:draftId/notices',async(req,res)=>{try{const row=await lookup(req);if(!row)return res.status(404).json({error:'Not found'});if(row.created_by!==req.user.id&&!evaluateProposalAuthority(req.user).allowed)return res.status(403).json({error:'Draft author or CEO/Admin required'});const {vi,en}=req.body||{};if(typeof vi!=='string'||typeof en!=='string'||vi.length>2000||en.length>2000)return res.status(422).json({error:'VI and EN notice text required'});const updated=await withAudit(req,{action:'DRAFT_NOTICE_EDIT',resourceType:'planner_draft',resourceId:row.id,context:{project_id:row.project_id}},async client=>{const r=await client.query("UPDATE planner_drafts SET result=jsonb_set(result,'{notices}',$1::jsonb) WHERE id=$2 AND status='DRAFT' RETURNING *",[JSON.stringify({vi,en,source:'USER_ENTERED'}),row.id]);if(!r.rows[0])throw Object.assign(Error('Draft already decided'),{status:409});return r.rows[0];});res.json(draftSummary(updated));}catch(e){res.status(e.status||500).json(errorBody(e));}});
-router.post('/:draftId/explain',async(req,res)=>{try{const row=await lookup(req);if(!row)return res.status(404).json({error:'Not found'});const answer=await explainPlanner({result:row.result,tenantId:req.user.tenant_id,modelOff:req.body?.model_off===true,requestId:req.id,locale:req.body?.locale==='vi'?'vi':'en'});res.json(answer);}catch(e){res.status(e.status||500).json(errorBody(e));}});
+router.post('/:draftId/explain',async(req,res)=>{try{if(!(await isTenantAiEnabled(req.user.tenant_id)))return res.status(403).json({error:'AI_DISABLED',message:'AI đã bị tắt cho đơn vị này bởi quản trị viên'});const row=await lookup(req);if(!row)return res.status(404).json({error:'Not found'});const answer=await explainPlanner({result:row.result,tenantId:req.user.tenant_id,modelOff:req.body?.model_off===true,requestId:req.id,locale:req.body?.locale==='vi'?'vi':'en'});res.json(answer);}catch(e){res.status(e.status||500).json(errorBody(e));}});
 for(const decision of ['approve','reject'])router.post(`/:draftId/${decision}`,async(req,res)=>{
  if(!evaluateProposalAuthority(req.user).allowed)return res.status(403).json({error:'CEO/Admin approval required'});
  try{const projectId=Number(req.params.id),id=Number(req.params.draftId);if(!await lookup(req))return res.status(404).json({error:'Not found'});

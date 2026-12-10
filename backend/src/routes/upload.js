@@ -12,7 +12,7 @@ import { checkProjectAccess } from '../lib/project-access.js';
 import { findOrCreateProject, findOrCreateZone } from '../services/ingest/index.js';
 import { parse as parseProjectLevel, commit as commitProjectLevel } from '../services/ingest/project_level.js';
 import { aggregateRefusal } from '../lib/aggregate-workbook.js';
-import { canAccessUpload, uploadGlobalRole } from '../lib/upload-access.js';
+import { canAccessUpload, canDownloadUploadFile, uploadGlobalRole } from '../lib/upload-access.js';
 import { UPLOAD_STATUS, statusFromCounts } from '../lib/upload-status.js';
 import { stageFile } from '../lib/stage.js';
 import { errorBody } from '../lib/error-body.js';
@@ -256,6 +256,8 @@ router.get('/:id/download', async (req, res) => {
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'id must be integer' });
   const row = await findVisibleUpload(req.user, id);
   if (!row) return res.status(404).json({ error: 'Upload not found' });
+  // File tiền: tải bản gốc cần quyền đọc payment của dự án (audit M9).
+  if (!(await canDownloadUploadFile(req.user, row))) return res.status(404).json({ error: 'Upload not found' });
   if (!row.storage_key) return res.status(404).json({ error: row.skip_reason || 'No file content for this upload' });
   if (!(await storage.exists(row.storage_key))) return res.status(404).json({ error: 'File missing from storage' });
   await storage.download(res, row.storage_key, row.original_filename || `upload-${row.id}.xlsx`);

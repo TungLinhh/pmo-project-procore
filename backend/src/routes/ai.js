@@ -149,6 +149,8 @@ router.put('/config', ...ADMIN_ONLY, async (req, res) => {
 
 // POST /api/ai/test {purpose} — 1-token live check (proves key + model work).
 router.post('/test', ...ADMIN_ONLY, async (req, res) => {
+  const { isTenantAiEnabled } = await import('../lib/ai/decisions.js');
+  if (!(await isTenantAiEnabled(req.user.tenant_id))) return res.status(403).json({ error: 'AI_DISABLED', message: 'AI đã bị tắt cho đơn vị này bởi quản trị viên' });
   const { purpose = 'chat' } = req.body || {};
   if (!['chat', 'embed'].includes(purpose)) return res.status(400).json({ error: 'purpose must be chat|embed' });
   try {

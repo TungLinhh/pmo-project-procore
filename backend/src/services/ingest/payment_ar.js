@@ -17,10 +17,8 @@ function num(v) {
   return n;
 }
 function dat(v) {
-  const d = toDate(v);
-  if (d) return d;
-  const t = toText(v);
-  return t || null;
+  // Không trả nguyên text rác vào cột ngày (trước đây "45658" lọt thẳng DB).
+  return toDate(v);
 }
 
 // ---- Sum sheet: header row carries 'ten khach hang' ----
