@@ -247,6 +247,8 @@ Mỗi lần chạy lại sẽ sinh lại file, nên **sổ khách hàng vẫn n�
    ⇒ `!undefined` luôn đúng ⇒ **mọi** dòng đã trả đều ném lỗi. Nó bị che vì cả 14 file
    `Vật tư *.xlsx` đều có ô thanh toán rỗng ⇒ không dòng nào có `paid_date` để đi vào
    nhánh đó. Đo: 45/45 dòng đã trả đều lỗi trước khi sửa, 0/45 sau khi sửa.
+   *(2026-12-10 SP-1(a): nhánh PAID bị gỡ — `paid_date` là lỗi đối soát tay, importer
+   không tự ghi `payments`; đoạn trên là lịch sử sửa 2026-09-30.)*
    *Lưu ý khi đọc code:* 6 chỗ khác cũng viết `.rowCount` nhưng gọi `client.query()` thô
    mà `pg` trả `rowCount` thật — chỉ chỗ đi qua shim `db.prepare()` là sai.
 2. `locatePaymentCols` dò cột trên **cả dòng dữ liệu** (band 3 dòng kể từ header), nên

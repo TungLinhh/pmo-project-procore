@@ -37,7 +37,7 @@ Phạm vi: auth/session, phân quyền, tenant/project scope, upload/wizard, wor
 | P1 | Hai `POST /kpi-targets` đồng thời tạo 2 bản ghi `effective_to IS NULL` → dashboard đếm trùng KPI | migration `9999ap` unique index một bản ghi mở; `pg_advisory_xact_lock` ở cả POST và PUT | `schema.mjs` PASS |
 | P1 | Unique index mà `db.upsert()` cần chỉ có trong `init.js`, không có trong ledger | chuyển vào `9999ap_upsert_unique_indexes.sql` (rank 43) | `db/init.js` áp dụng thành công |
 | P1 | Hai `POST /upload/:id/commit` cho cùng upload xen kẽ DELETE-then-INSERT | `pg_try_advisory_lock` theo upload id, trả 409 cho request thứ hai | `test:release` PASS |
-| P1 | `sp_ap` đảo thẳng PENDING→PAID, bỏ `checkTransition`, `paid_amount ≠ amount` | ghi `approved_by/approved_date`, `paid_amount = amount` | `test:sp-ap` PASS |
+| P1 | `sp_ap` đảo thẳng PENDING→PAID, bỏ `checkTransition`, `paid_amount ≠ amount` | ghi `approved_by/approved_date`, `paid_amount = amount` *(2026-12-10 SP-1a: importer không còn tự đảo PAID)* | `test:sp-ap` PASS |
 | P1 | Hóa đơn âm được chấp nhận, tổng hóa đơn vượt giá trị hợp đồng, trùng `invoice_no` trả 500 | validate `amount > 0`, `FOR UPDATE` + chặn vượt hợp đồng, 23505→409 | `payment-sla.mjs` PASS |
 | P2 | `zone_id`/`wbs_id` của work item và QA có thể trỏ sang dự án khác | kiểm tra cùng project ở `ensureWorkItem`, PATCH và QA create | `test:release` PASS |
 | P2 | `PATCH schedule progress` ghi `work_items` không giới hạn project, không có optimistic lock | thêm `project_id` predicate + `SELECT … FOR UPDATE` | `test:release` PASS |
@@ -2617,7 +2617,7 @@ vòng 3 đã đóng.
 
 | Mục | Trạng thái đo | Vì sao chưa đóng |
 |---|---|---|
-| `sp_ap` `paidAmount` = value − balance nhưng `payments.paid_amount` ghi bằng số tiền PR | Đọc mã: `services/ingest/sp_ap.js:179-190` tính `paidAmount` rồi bỏ, có comment `SUSPECTED`; `routes/payment.js` (nhánh chi) cưỡng chế `paid_amount = approved request amount`. Ví dụ trong báo cáo vòng 3: 1.000.000 − 400.000 = 600.000 nhưng DB ghi 1.000.000 | Chờ chủ dự án chốt bất biến: `paid_amount` là số đã trả thật hay bằng `amount` của payment request |
+| `sp_ap` `paidAmount` = value − balance nhưng `payments.paid_amount` ghi bằng số tiền PR | **ĐÃ CHỐT + ĐÃ SỬA 2026-12-10 (SP-1a)**: importer S&P không tự ghi `payments`/đảo PR sang PAID; mọi dòng có `paid_date` → lỗi `manual reconciliation required`, PR giữ `PENDING` để chi tay qua route thanh toán (nơi `paid_amount = amount` được cưỡng chế). Nhánh PAID cũ chưa từng chạy trên sổ thật (đo 2026-09-30). `step1-05-sp-ap` + `sp-ap-unknown-payment` PASS | Không còn chờ chốt bất biến |
 | `retention_held` không giải phóng được một phần | Đọc mã: `routes/payment.js:529-532` bắt buộc `retention_held` bằng `retention_amount` khi retention > 0 | Chờ chủ dự án chốt quy tắc giải phóng từng phần |
 | `required_levels`: UI cho tới 10, backend cắt 5 | Đọc mã: `lib/approval.js:7` `MAX_CHAIN_LEVELS = 5`, `buildSnapshot` `slice(0, 5)`; `routes/submittals.js:134` từ chối > 5. UI 10 theo báo cáo vòng 3 §5.2 | Chưa sửa UI |
 | Hai tab ghi đè báo cáo ngày | Đọc mã: `DailyReportForm.jsx:130-137` chỉ cảnh báo theo `updated_at`; API PATCH chưa có version/If-Match (không có chỗ nào trong backend đọc If-Match) | Cần hợp đồng API có version mới khoá nguyên tử được; đây là best-effort |

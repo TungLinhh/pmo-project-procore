@@ -494,7 +494,7 @@ Note: **no `link` or `is_read` columns**. Use `read_at IS NULL` for unread check
 | `business_process.js` | BP templates |
 | `project_level.js` | Project meta |
 | `generic_tabular.js` | Catch-all (incl. `manpower_master_plan` monthly dossiers) |
-| `sp_ap.js` | Supplier payments (contract→invoice→PR→PAID) |
+| `sp_ap.js` | Supplier payments (contract→invoice→PR PENDING; paid_date → manual reconciliation SP-1a, importer không ghi PAID) |
 | `payment_ar.js` | Receivables (contracts + monthly HSTT dossiers) |
 
 Each parser: `parse(filePath, …) → { sheets[] }` → `commit(parsed, …) → { ok, errors, items[] }` (structured failures `{sheet,row,field,message,ref}`). Wizard: stage → configure → commit via `/api/upload[/:id/...]`.

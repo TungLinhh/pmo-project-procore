@@ -237,7 +237,7 @@ xem P3-5.
 
 | Nhánh | Vì sao chôn | Đã sửa |
 |---|---|---|
-| Nạp bảng kê thanh toán **có dòng đã trả** | `sp_ap.commit()` đọc `flipped.rowCount` trong khi `db.prepare().runAsync()` trả `{ lastInsertRowid, changes }` ⇒ `!undefined` luôn đúng ⇒ **mọi** dòng đã trả đều ném lỗi | đọc `changes`. Đo: trước 45/45 dòng đỏ, sau 0/45 |
+| Nạp bảng kê thanh toán **có dòng đã trả** | `sp_ap.commit()` đọc `flipped.rowCount` trong khi `db.prepare().runAsync()` trả `{ lastInsertRowid, changes }` ⇒ `!undefined` luôn đúng ⇒ **mọi** dòng đã trả đều ném lỗi | đọc `changes`. Đo: trước 45/45 dòng đỏ, sau 0/45 *(nay gỡ theo SP-1a 2026-12-10: paid_date → lỗi đối soát tay, không ghi PAID)* |
 | Dò cột khối thanh toán | `locatePaymentCols` quét cả **dòng dữ liệu**; ô chứa chữ `PAID` bị nhận nhầm là cột "ngày thanh toán thực tế" ⇒ mọi dòng mất ngày trả mà `errors` vẫn 0 | band chỉ gồm dòng tiêu đề |
 | Tạo dòng thanh toán | `pr.amount` lấy từ object in-memory vốn **không có trường đó** ⇒ `Number(undefined ?? 0)` = 0 | đọc từ DB |
 

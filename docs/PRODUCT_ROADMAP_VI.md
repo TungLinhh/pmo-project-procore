@@ -8,14 +8,14 @@
 `docs/ACCEPTANCE_STATUS_VI.md` (A đã chốt dữ liệu / B UAT chưa ký / C production chưa đạt).
 
 Quy ước bằng chứng: **[ĐO]** = đo được trong repo hôm nay; **[NC]** = kết luận từ nghiên cứu
-đối thủ (có nguồn trong các file trên); **[SP]** = còn chờ chủ dự án (chỉ SP-1/SP-2 ở §7).
+đối thủ (có nguồn trong các file trên); **[SP]** = đã chốt (SP-1/SP-2, 2026-12-10, §7).
 
 **Trạng thái quyết định:** D1–D8 **đã chốt 2026-12-10** (xem §7). Ba mục chốt khác khuyến nghị
 của tôi và **đổi kế hoạch**: **D1 = (c)** bán cho cả chủ đầu tư và nhà thầu ⇒ thêm P0-7;
 **D2 = (b)** tính giá theo số dự án, người dùng không giới hạn ⇒ thay công thức ở §5;
 **D3 = (b)** luật sư rà toàn bộ trước ⇒ P0-1 bị chặn ở cửa pháp lý, nên P0-2/P0-7 làm trước.
-Hai mục còn chờ: **SP-1** (`paid_amount` của importer S&P) và **SP-2** (D1 = c có gồm bóc
-tiên lượng/dự toán không).
+Hai mục phụ đã chốt cùng ngày: **SP-1** (`paid_amount` importer S&P — phương án (a): importer
+không tự ghi PAID) và **SP-2** (D1 = c **không** gồm bóc tiên lượng/dự toán).
 
 ---
 
@@ -82,7 +82,7 @@ tiên lượng/dự toán không).
 Nguyên tắc xếp: **giá trị trên mỗi giờ code**, và mỗi tầng phải mở khoá tầng sau (không làm
 song song 8 mục P0 nửa vời — bài học "làm quá nhiều module, không cái nào đủ sâu").
 
-### Tầng P0 — 2 quý tới (0–6 tháng). Điều kiện vào: **đã thỏa** — D1–D8 chốt 2026-12-10 (§7); phạm vi P0 còn phụ thuộc xác nhận SP-2.
+### Tầng P0 — 2 quý tới (0–6 tháng). Điều kiện vào: **đã thỏa** — D1–D8 chốt 2026-12-10 (§7); SP-2 đã chốt cùng ngày (không gồm dự toán) nên phạm vi P0 không còn phụ thuộc.
 
 > **D1 = (c): bán cho cả chủ đầu tư và nhà thầu ngay.** Đây là lựa chọn khác khuyến nghị (a)
 > và **có hệ quả phải nói rõ**: sản phẩm hiện tại là owner-side, nên "cả hai" không thể chỉ là
@@ -91,8 +91,8 @@ song song 8 mục P0 nửa vời — bài học "làm quá nhiều module, khôn
 > mình), nhưng KHÔNG xây bóc tiên lượng/dự toán** (vẫn giữ ở mục "không làm" §4). Phần
 > contractor-side đưa vào P0 là: tài khoản theo dự án, "Hồ sơ của tôi" (submittal/RFI/đề nghị
 > thanh toán của mình), hợp đồng phụ và nhật ký hiện trường theo dự án được chia sẻ; T&M
-> ticket có chữ ký khách vẫn ở tầng P2. Nếu "cả hai" nghĩa là **có dự toán/bóc tiên lượng**,
-> P0 dài thêm ~2 quý và phải cắt P0-3 hoặc P0-6 — chốt riêng (SP-2).
+> ticket có chữ ký khách vẫn ở tầng P2. **SP-2 đã chốt 2026-12-10: không gồm dự toán.** (Nếu
+> đổi ý đưa dự toán vào, P0 dài thêm ~2 quý và phải cắt P0-3 hoặc P0-6.)
 
 | # | Hạng mục | Vì sao đứng đây | Ghi chú kỹ thuật |
 |---|---|---|---|
@@ -136,7 +136,7 @@ BIM state machine ISO 19650 (WIP→Shared→Approval→Published) · webhook + A
 
 | Không làm | Lý do |
 |---|---|
-| Estimating / takeoff / bóc tiên lượng | Là sản phẩm riêng, cạnh tranh với QS và phần mềm dự toán VN. Ta chỉ **nhập** dự toán. **Lưu ý:** D1 = (c) đưa nhà thầu thành người dùng hạng nhất, nên mục này cần xác nhận lại (SP-2) — nếu gồm dự toán thì P0 dài thêm ~2 quý và phải cắt P0-3 hoặc P0-6 |
+| Estimating / takeoff / bóc tiên lượng | Là sản phẩm riêng, cạnh tranh với QS và phần mềm dự toán VN. Ta chỉ **nhập** dự toán. **Lưu ý:** D1 = (c) đưa nhà thầu thành người dùng hạng nhất, nhưng SP-2 đã chốt 2026-12-10 là **không** gồm dự toán — nếu đổi ý thì P0 dài thêm ~2 quý và phải cắt P0-3 hoặc P0-6 |
 | Procore Pay / lien waiver / lien rights | Sản phẩm tài chính có giấy phép *money transmitter*, gắn luật Mỹ. VN không có cơ chế lien tương đương |
 | Marketplace / partner network | Cần hai phía; không có mạng thì vô nghĩa. Thay bằng API + webhook + import/export |
 | Power BI làm tầng analytics | Buộc khách mua license ngoài, dữ liệu phải ra khỏi hệ. Thay bằng báo cáo nhúng + export có schema ổn định |
@@ -213,7 +213,7 @@ thực tế**, kèm hệ quả khi quyết định khác khuyến nghị.
 
 | Mã | Quyết định | Lựa chọn | Khuyến nghị cũ | **ĐÃ CHỐT** | Hệ quả |
 |---|---|---|---|---|---|
-| **D1** | Đối tượng khách chính | (a) chủ đầu tư/ban QLDA · (b) nhà thầu · (c) cả hai ngay | (a) | **(c) cả hai** | Nhà thầu thành người dùng hạng nhất ⇒ thêm P0-7; cách hiểu hiện dùng — "cả hai" **không** gồm dự toán/bóc tiên lượng — vẫn là giả định lập kế hoạch, còn chờ xác nhận SP-2 (§3). Nếu gồm, P0 dài thêm ~2 quý và phải cắt P0-3 hoặc P0-6 |
+| **D1** | Đối tượng khách chính | (a) chủ đầu tư/ban QLDA · (b) nhà thầu · (c) cả hai ngay | (a) | **(c) cả hai** | Nhà thầu thành người dùng hạng nhất ⇒ thêm P0-7; SP-2 chốt 2026-12-10: "cả hai" **không** gồm dự toán/bóc tiên lượng (§3) |
 | **D2** | Mô hình giá | (a) `L×M×K×H` theo khối lượng · (b) theo số dự án · (c) theo người dùng | (a) | **(b) theo số dự án**, người dùng không giới hạn | Thay công thức ở §5. Phải định nghĩa "dự án" trong hợp đồng + điều khoản khai báo/audit; **không** viết logic chặn theo số người dùng |
 | **D3** | Mẫu biểu pháp lý NĐ 207/210/217-2026 | (a) tự làm 3 mẫu trước, luật sư rà sau · (b) thuê luật sư rà toàn bộ trước · (c) hoãn đến khi có khách trả tiền | (a) | **(b) luật sư rà toàn bộ trước** | P0-1 bị chặn ở cửa "có ý kiến luật sư bằng văn bản" ⇒ phải làm P0-2/P0-7 trước để tầng P0 không đứng chờ; chọn luật sư và gửi bộ nháp **ngay**, không chờ code |
 | **D4** | Hai bộ luật song song (`legal_regime`) | (a) có · (b) chỉ luật mới | (a) | **(a) có**, cấp dự án + hợp đồng | Giữ nguyên P0-1/P0-2 như kế hoạch |
@@ -222,11 +222,11 @@ thực tế**, kèm hệ quả khi quyết định khác khuyến nghị.
 | **D7** | Cộng tác viên ngoài miễn phí | (a) có hạn + phạm vi · (b) tính phí | (a) | **(a)** | Nâng lên P0-7; tài khoản theo dự án + `expires_at` + không thấy portfolio |
 | **D8** | `retention_held` phải đúng bằng `retention_amount` | (a) cho giải phóng một phần · (b) giữ "phải đúng bằng" | (a) | **(b) giữ nguyên** | Giữ kiểm tra `retention_held == retention_amount` trên mỗi payment (đã chặn 422 ở `routes/payment.js`); giải phóng từng mốc ghi vào `retention_released_amount` đúng bằng số của mốc, chặn âm/dư, ghi audit "ai giải phóng, mốc nào" (P1-1) |
 
-**Mục còn chờ chủ dự án (không phải D1–D8):**
-- **SP-1**: ngữ nghĩa `paid_amount` của importer S&P — xem `docs/CODEBASE_BUG_AUDIT.md`
-  mục "`sp_ap` `paidAmount`". Cần chốt: cột `value` trong file `Vật tư *.xlsx` là **giá trị hợp
-  đồng** hay **giá trị đợt thanh toán này**.
-- **SP-2**: D1 = (c) có bao gồm bóc tiên lượng/dự toán không (một dòng xác nhận).
+**Hai mục phụ (không phải D1–D8) — ĐÃ CHỐT 2026-12-10:**
+- **SP-1 = phương án (a)**: importer S&P không tự ghi PAID; dòng có `paid_date` thành lỗi
+  đối soát tay (SP-1a), PR giữ `PENDING` để chi qua route thanh toán. Đã sửa ở
+  `backend/src/services/ingest/sp_ap.js` + `tests/e2e/step1-05-sp-ap.mjs`.
+- **SP-2**: D1 = (c) **không** bao gồm bóc tiên lượng/dự toán.
 
 ---
 
@@ -263,6 +263,6 @@ Chỉ những việc không đổi hành vi nghiệp vụ và không cần nội
    `docs/research/2026-12/05-packaging-vn-market.md`; cần nhắc lại ở tài liệu người dùng).
 3. **Giữ D1–D8 ở tài liệu này**, không trộn vào `docs/DATA_DECISIONS_REQUIRED.md`: 17 mục ở đó
    là quyết định **dữ liệu** đã chốt solo 2026-10-11; D1–D8 là quyết định **sản phẩm/giá**
-   và đã chốt 2026-12-10 (§7) — chỉ còn SP-1/SP-2 chờ. Trộn vào sẽ làm sai câu
+   và đã chốt 2026-12-10 (§7) — SP-1/SP-2 cũng đã chốt cùng ngày. Trộn vào sẽ làm sai câu
    "không còn mục nào chờ quyết" trong `docs/ACCEPTANCE_STATUS_VI.md`.
 4. Không thêm module ngoài P0 đã chốt (P0-1–P0-8) cho đến khi P0 có khách thật dùng.
