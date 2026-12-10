@@ -168,7 +168,14 @@ try {
     // Thay bằng quan hệ: nạp được dòng, không lỗi.
     ok(msa.ok > 0 && msa.errors === 0, `MSA materials committed (ok=${msa.ok} skipped_empty=${msa.skipped_empty})`);
     const sp = await ingestFile(SP, 'supplier_payment', null);
-    ok(sp.ok > 100 && sp.errors === 0, `S&P chain committed (ok=${sp.ok})`);
+    // SP-1a (2026-12-10): dòng có paid_date là lỗi đối soát tay chứ không phải
+    // "commit sạch" — khẳng định cũ `errors===0` chỉ đúng khi sổ không có dòng
+    // đã trả nào. Kiểm quan hệ thay cho ngưỡng tuyệt đối: dòng chưa trả vào
+    // được, importer không tự ghi khoản đã chi nào cho dự án này.
+    ok(sp.ok > 100, `S&P chain committed (ok=${sp.ok} errors=${sp.errors})`);
+    const spPays = Number(psql(`SELECT count(*) FROM payments WHERE project_id=${pid.value};`));
+    const spPaidPrs = Number(psql(`SELECT count(*) FROM payment_requests pr JOIN invoices i ON i.id=pr.invoice_id JOIN contracts c ON c.id=i.contract_id WHERE c.project_id=${pid.value} AND pr.status='PAID';`));
+    ok(spPays === 0 && spPaidPrs === 0, `SP-1a: importer wrote no PAID payments (payments=${spPays} paidPRs=${spPaidPrs} rejectedRows=${sp.errors})`);
 
     // 4. dashboard surfaces
     const dash = await fetch(BASE + '/api/dashboard/portfolio-kpi', { headers: H }).then(r => r.json());

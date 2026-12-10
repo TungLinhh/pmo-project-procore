@@ -8,7 +8,6 @@
 import { getDb } from '../../db/index.js';
 import { recordFailure } from './failures.js';
 import { readSheet, readWorkbook, toText, toFloat, toDate } from '../../lib/excel.js';
-import { dateOnlyToInstant, BUSINESS_TODAY_SQL } from '../../lib/dates.js';
 import { norm } from '../../lib/classify.js';
 import { locateMaterialHeader } from './material_supply.js';
 
@@ -119,14 +118,6 @@ export async function parse(filePath, projectId, zoneCode) {
 
 export async function commit(parsed, projectId, zoneCode) {
   const db = getDb();
-  // Imports can mark a request PAID, which checkTransition() treats as
-  // APPROVED->PAID, so the approval trail has to name someone. The importer is
-  // the system acting on behalf of the uploader. CEO is role='pmo' + is_ceo=1,
-  // not a role value (see permissions.js).
-  const approvedBy = await db.prepare(
-    `SELECT u.id FROM users u WHERE u.tenant_id = (SELECT tenant_id FROM projects WHERE id = ?)
-       AND (u.role IN ('admin','accounting') OR u.is_ceo) ORDER BY u.id LIMIT 1`
-  ).getAsync(projectId);
   const report = { doc_type: 'supplier_payment', ok: 0, errors: 0, items: [], skipped_empty: parsed.skippedEmpty || 0 };
   for (const sheet of parsed.sheets) {
     for (const [idx, row] of sheet.rows.entries()) {
@@ -168,87 +159,20 @@ export async function commit(parsed, projectId, zoneCode) {
             pr = { id: Number(ins.lastInsertRowid), status: 'PENDING' };
           }
           if (b.payment?.paid_date) {
-            if (b.payment.value == null || b.payment.balance == null) {
-              throw new Error('paid_date present but contract value/balance is unknown; manual reconciliation required');
-            }
-            const value = Number(b.payment.value);
-            const balance = Number(b.payment.balance);
-            if (!Number.isFinite(value) || !Number.isFinite(balance)) {
-              throw new Error('paid_date present but contract value/balance is unknown; manual reconciliation required');
-            }
-            const paidAmount = value - balance;
-            if (paidAmount < 0 || paidAmount > value) {
-              throw new Error(`invalid paid amount ${paidAmount} for value ${value}`);
-            }
-            // SUSPECTED: `paidAmount` (= value - balance) được tính nhưng KHÔNG
-            // được ghi ở đâu. Đo được: sheet value=1.000.000, balance=400.000 ⇒
-            // paidAmount=600.000, nhưng dòng `payments` bên dưới ghi
-            // `amount = paid_amount = requestAmount` (1.000.000). Chưa rõ bất biến
-            // nghiệp vụ nào đúng ("đã trả = PR amount" hay "đã trả = value -
-            // balance") ⇒ GIỮ NGUYÊN hành vi, cần chủ dự án chốt. Xem
-            // BUG_REPORT_ROUND3_VI mục 6.6 (M6) và bảng đính chính mục 2.
-            // `paid_amount` PHẢI bằng `amount` của payment request — đúng bất biến
-            // `routes/payment.js:381` cưỡng chế (`paid_amount must equal the approved
-            // request amount`). Trước đây ghi `amount = value, paid_amount = value`
-            // với `value` là **giá trị hợp đồng** trong sheet, khác `pr.amount` (tiền
-            // của đợt này) ⇒ mọi khoản nạp vào đều không đi qua nổi kiểm tra đó.
-            // Comment cũ mô tả ý định đúng nhưng code chưa làm theo.
-            // `pr` ở đây **không có trường `amount`**: nhánh tạo mới gán
-            // `{ id, status }`, còn nhánh tìm thấy thì `SELECT id, status`. Nên
-            // `Number(pr.amount ?? 0)` ra `0` **mọi lần** và mọi dòng đã trả đều ném
-            // `has no usable amount`.
-            //
-            // Đo 2026-09-30: nhánh PAID của importer **chưa từng chạy được** — nó bị che
-            // vì cả 14 file `Vật tư *.xlsx` trên máy đều có ô thanh toán **rỗng**, nên
-            // không dòng nào có `paid_date` để đi vào nhánh này. Sửa bằng cách đọc
-            // `amount` từ DB (nguồn chân lý) thay vì tin object in-memory; chỉ tốn
-            // thêm một truy vấn, và chỉ trên nhánh đã trả.
-            const prRow = await db.prepare('SELECT amount FROM payment_requests WHERE id = ?').getAsync(pr.id);
-            const requestAmount = Number(prRow?.amount ?? 0);
-            if (!Number.isFinite(requestAmount) || requestAmount <= 0) {
-              throw new Error(`payment request ${prNo} has no usable amount; manual reconciliation required`);
-            }
-            const existing = await db.prepare('SELECT id FROM payments WHERE payment_request_id = ?').getAsync(pr.id);
-            if (!existing) {
-              await db.prepare(
-                `INSERT INTO payments (project_id, payment_request_id, contract_no, invoice_no, amount, paid_amount, due_date, paid_at, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PAID', 'imported: supplier-AP')`
-              ).runAsync(projectId, pr.id, contractNo, invoiceNo, requestAmount, requestAmount, b.payment.due_date || null, dateOnlyToInstant(b.payment.paid_date));
-            }
-            // PENDING -> PAID bỏ qua `checkTransition` và chốt "PR phải APPROVED mới
-            // chi được" của route, nên dòng PAID không có dấu vết duyệt. Ghi lại
-            // người duyệt trước khi đổi trạng thái.
-            //
-            // `status IN ('PENDING','APPROVED')` — trước đây là `status <> 'PAID'`,
-            // cho phép **PR đã bị từ chối** nhảy thẳng lên PAID, trái với ma trận
-            // chuyển trạng thái (`lib/transitions.js`: REJECTED chỉ về DRAFT/PENDING).
-            // PR ở trạng thái khác thì câu UPDATE không khớp dòng nào ⇒ `runAsync`
-            // trả `rowCount = 0`; đó là hành vi đúng, nhưng phải nói rõ thay vì im
-            // lặng. Nên ta kiểm `rowCount` và báo lỗi dòng nếu không chuyển được.
-            const flipped = await db.prepare(
-              `UPDATE payment_requests
-                  SET status = 'PAID',
-                      approved_by = COALESCE(approved_by, ?),
-                      approved_date = COALESCE(approved_date, ${BUSINESS_TODAY_SQL})
-                WHERE id = ? AND status IN ('PENDING', 'APPROVED')`
-            ).runAsync(approvedBy?.id ?? null, pr.id);
-            // `runAsync()` trả `{ lastInsertRowid, changes }` — **không** có `rowCount`
-            // (`backend/src/db/index.js:218`). Đo 2026-09-30: `flipped.rowCount` luôn
-            // `undefined` ⇒ `!undefined` là đúng ⇒ **mọi** dòng đã trả đều ném lỗi, và
-            // nhánh PAID của importer S&P **chưa từng chạy được**. Nó bị che vì cả 14 file
-            // `Vật tư *.xlsx` trên máy đều có ô thanh toán rỗng ⇒ không dòng nào có
-            // `paid_date` để đi vào đây.
-            //
-            // Lưu ý khi đọc code: 5 chỗ khác cũng viết `.rowCount` (`routes/shop.js`,
-            // `routes/payment.js` ×2, `routes/qa.js`, `routes/projects.js`,
-            // `routes/schedule-compress.js`) nhưng chúng gọi **`client.query()` thô**,
-            // mà `pg` trả `rowCount` thật. Chỉ chỗ này đi qua shim `db.prepare()` nên sai.
-            // Phân biệt bằng cách xem kết quả lấy từ đâu, không phải tên trường.
-            if (!flipped.changes) {
-              const current = await db.prepare('SELECT status FROM payment_requests WHERE id = ?').getAsync(pr.id);
-              throw new Error(
-                `payment request ${prNo} is ${current?.status || 'unknown'}; only PENDING or APPROVED can be imported as PAID`,
-              );
-            }
+            // SP-1 (chủ dự án chốt 2026-12-10, phương án (a)): importer KHÔNG tự
+            // ghi khoản đã chi. Cột "Giá trị còn lại" (balance) của sổ S&P chưa
+            // rõ là dư nợ của cả hợp đồng hay riêng đợt này, nên paidAmount =
+            // value - balance không có một nghĩa duy nhất; ghi nó (hay ghi PR
+            // amount như trước, khi PR amount lại seed từ "giá trị hợp đồng")
+            // đều có thể báo "đã chi" sai hệ thống. Hợp đồng/invoice/PR ở trên
+            // vẫn được dựng ở PENDING để đối soát tay qua màn hình thanh toán;
+            // dòng có paid_date tính là lỗi cần đối soát, không tính là ok.
+            // Đo 2026-09-30: nhánh PAID cũ chưa từng chạy được trên sổ thật (cả
+            // 14 file Vật tư *.xlsx đều có ô thanh toán rỗng) — dừng tự ghi PAID
+            // không làm mất hành vi đã chạy đúng nào.
+            throw new Error(
+              'paid_date present but value/balance semantics unconfirmed (SP-1a); manual reconciliation required — importer does not write payments',
+            );
           }
           report.ok++;
         } catch (e) {

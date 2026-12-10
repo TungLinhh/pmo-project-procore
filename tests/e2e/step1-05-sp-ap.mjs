@@ -27,7 +27,12 @@ ok(parsed.totalRows === fixture.count, 'all synthetic parent rows survive header
 const materialParsed = await materialSupply.parse(SP, proj.id, 'GEN');
 ok(materialParsed.totalRows === fixture.count, 'shared material header detector also preserves all parent rows');
 const rep = await commit(parsed, proj.id, 'GEN');
-ok(rep.errors === 0, `commit clean (ok=${rep.ok} errors=${rep.errors})`);
+// SP-1a (2026-12-10): dòng có paid_date không tự ghi PAID — tính là lỗi cần
+// đối soát tay. Fixture đánh dấu đã trả ở i%3===0 nên số lỗi phải đúng bằng
+// số dòng đã trả, không phải 0.
+const expectedPaidRows = Array.from({ length: fixture.count }, (_, i) => i % 3 === 0).filter(Boolean).length;
+ok(rep.errors === expectedPaidRows, `paid rows rejected for manual reconciliation (ok=${rep.ok} errors=${rep.errors} expectedErrors=${expectedPaidRows})`);
+ok(rep.ok === fixture.count - expectedPaidRows, `unpaid rows committed (ok=${rep.ok})`);
 if (rep.errors) console.log('  sample:', JSON.stringify(rep.items.slice(0, 2)).slice(0, 400));
 
 // chain integrity: every PR of this project joins to an invoice + contract
@@ -43,6 +48,7 @@ const counts = {
   pays: Number((await db.prepare('SELECT count(*)::int c FROM payments WHERE project_id = ?').getAsync(proj.id)).c),
 };
 ok(counts.contracts > 0 && counts.prs > 0, `chain rows created (contracts=${counts.contracts} prs=${counts.prs} payments=${counts.pays})`);
+ok(counts.pays === 0, `importer wrote no payments (SP-1a) (payments=${counts.pays})`);
 // isolation: slice touched ONLY its project rows; global deltas equal project rows
 const after = {
   contracts: Number((await db.prepare('SELECT count(*)::int c FROM contracts').getAsync()).c),
@@ -54,16 +60,16 @@ const after = {
 ok(after.materials === before.materials, 'materials table untouched by AP slice');
 ok(after.contracts - before.contracts === counts.contracts, 'global contract delta == slice rows (no cross-talk)');
 
-// spot-check one paid batch: PR PAID + payments row with paid_amount = value - balance
+// spot-check one paid batch (SP-1a): PR vẫn PENDING chờ đối soát tay, không
+// có dòng payments nào — importer không tự ghi "đã chi" kể cả khi balance=0.
 const spot = await db.prepare(`
-  SELECT pr.request_no, pr.status, p.paid_amount, p.amount FROM payments p
-  JOIN payment_requests pr ON pr.id = p.payment_request_id
+  SELECT pr.id, pr.request_no, pr.status FROM payment_requests pr
   JOIN invoices i ON i.id = pr.invoice_id JOIN contracts c ON c.id = i.contract_id
-  WHERE c.project_id = ? ORDER BY p.id LIMIT 1
+  WHERE c.project_id = ? AND pr.request_no = 'SYN-PR-1' LIMIT 1
 `).getAsync(proj.id);
-ok(spot && Number(spot.paid_amount) > 0, `paid batch persisted (req=${spot?.request_no} paid=${spot?.paid_amount})`);
-ok(spot?.request_no === 'SYN-PR-1' && Number(spot?.paid_amount) === 1000,
-  'first paid batch matches independent synthetic source amount exactly');
+const spotPays = spot ? Number((await db.prepare('SELECT count(*)::int c FROM payments WHERE payment_request_id = ?').getAsync(spot.id)).c) : -1;
+ok(spot?.status === 'PENDING' && spotPays === 0,
+  `first paid batch stays PENDING with no payments row (req=${spot?.request_no} status=${spot?.status} payments=${spotPays})`);
 
 // full cleanup of the slice
 await db.prepare('DELETE FROM payments WHERE project_id = ?').runAsync(proj.id);

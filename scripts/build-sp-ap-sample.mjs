@@ -74,9 +74,9 @@ const NOTICE = 'BANG KE THANH TOAN NCC — dung de KIEM LOGIC ingest; KHONG dung
 
 const db = getDb();
 
-// Chỉ lấy PR ở trạng thái mà `commit()` còn chuyển được sang PAID. `commit` chạy
-// `UPDATE … WHERE status IN ('PENDING','APPROVED')`; PR đã PAID sẽ khớp 0 dòng ⇒ nó
-// **cố ý** ném lỗi. Lấy cả PAID vào là bài kiểm đỏ vì dữ liệu, không phải vì parser.
+// Chỉ lấy PR PENDING/APPROVED: PR đã PAID mang dòng "đã trả" của một vòng đời
+// khác hệ thống hiện tại — lấy vào chỉ tạo lỗi dữ liệu. (Từ SP-1a 2026-12-10
+// importer không tự ghi PAID với mọi PR; lọc này chỉ còn ý nghĩa chọn nguồn.)
 const rows = await db.prepare(`
   SELECT pr.request_no, pr.request_date::text, pr.due_date::text, pr.amount::float8 AS amount,
          pr.status,
@@ -93,13 +93,11 @@ const rows = await db.prepare(`
    -- Một số yêu cầu thanh toán **trùng số** ở dữ liệu demo: đo 2026-09-30, 133 dòng
    -- nhưng chỉ 125 'request_no' khác nhau ('HBG-BTE-YCVT-HVAC-' xuất hiện 4 lần).
    --
-   -- Để nguyên thì 'commit' **lỗi**, và lỗi này **đúng**: nó khoá invoice theo
-   -- '(contract_id, invoice_no)' và 'invoice_no = request_no', nên dòng thứ hai trùng số
-   -- sẽ trỏ về cùng một payment request — cái mà dòng trước đã chuyển sang PAID ⇒
-   -- 'UPDATE … WHERE status IN ('PENDING','APPROVED')' khớp 0 dòng ⇒ ném lỗi
-   -- "only PENDING or APPROVED can be imported as PAID". Importer đang cảnh báo đúng;
-   -- dữ liệu mới là thứ sai. Bảng kê thật thì một số yêu cầu = một dòng, nên ta lấy
-   -- mỗi số một lần — và **không** bịa số hậu tố, để số trong file vẫn là số thật.
+   -- Để nguyên thì hai dòng trùng số trỏ về cùng một PR (khóa theo
+   -- '(contract_id, invoice_no)', invoice_no = request_no) — file mẫu thành
+   -- bảng kê hai dòng cho một yêu cầu, sai hình dạng sổ thật. Bảng kê thật thì
+   -- một số yêu cầu = một dòng, nên ta lấy mỗi số một lần — và **không** bịa số
+   -- hậu tố, để số trong file vẫn là số thật.
    -- 125 dòng vẫn vượt ngưỡng > 50 mà 'step1-05' đòi.
    ORDER BY pr.request_no, c.contract_no, pr.id
    -- DISTINCT ON phải đi cùng ORDER BY để lấy dòng đại diện xác định
@@ -142,8 +140,9 @@ const VN = (d) => {
 const daysAgo = (n) => VN(new Date(Date.now() - n * 86400000).toISOString());
 
 const data = rows.map((r, i) => {
-  // Cứ mỗi 3 dòng thì một dòng "đã trả" — đủ để bài kiểm có dòng PAID để spot-check,
-  // và vẫn giữ dòng chưa trả để nhánh không-paid cũng được chạy.
+  // Cứ mỗi 3 dòng thì một dòng "đã trả" — từ SP-1a (2026-12-10) các dòng này
+  // được importer từ chối thành lỗi đối soát tay (step1-06 nhánh real kiểm
+  // đúng quan hệ đó), và vẫn giữ dòng chưa trả để nhánh không-paid cũng chạy.
   const isPaid = i % 3 === 0;
   const value = Number(r.amount);
   // `commit` tính `paidAmount = value - balance` và bắt buộc 0 ≤ paidAmount ≤ value.
@@ -209,4 +208,4 @@ console.log(`Đã sinh: ${OUT}`);
 console.log(`  ${data.length} hạng mục · ${paid} dòng đã trả (có Ngay TT thuc te) · ${data.length - paid} dòng chưa trả`);
 console.log(`  tổng giá trị: ${data.reduce((s, d) => s + d.value, 0).toLocaleString('vi-VN')} đ`);
 console.log('  ⚠ Số của DỰ ÁN DEMO — dùng để kiểm logic ingest, KHÔNG dùng để đối soát giá trị.');
-console.log('  Chạy:  SP_FILE=' + OUT + ' node tests/e2e/step1-05-sp-ap.mjs');
+console.log('  Chạy:  SP_FILE=' + OUT + ' node tests/e2e/step1-06-bte-dashboard.mjs');

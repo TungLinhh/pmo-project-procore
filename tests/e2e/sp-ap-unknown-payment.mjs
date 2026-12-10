@@ -21,13 +21,19 @@ try {
     }],
   };
   const report = await commit(parsed, project.id, 'ZONE-1');
-  if (report.errors < 1) throw new Error('unknown paid amount was not rejected');
+  // SP-1a: đúng 1 batch đã trả → đúng 1 lỗi đối soát, 0 ok, 0 payments (mọi
+  // status), PR vẫn PENDING chờ chi tay.
+  if (report.errors !== 1 || report.ok !== 0) throw new Error(`expected errors=1 ok=0 (got errors=${report.errors} ok=${report.ok})`);
   const db = getDb();
   const paid = await db.prepare(
     `SELECT COUNT(*)::int AS n FROM payments
-     WHERE project_id = ? AND status = 'PAID'`,
+     WHERE project_id = ?`,
   ).getAsync(project.id);
-  if (paid.n !== 0) throw new Error('unknown paid amount created a PAID payment');
+  if (paid.n !== 0) throw new Error('unknown paid amount created a payment');
+  const pr = await db.prepare(
+    `SELECT status FROM payment_requests WHERE request_no = 'SP-UNKNOWN-REQ-1'`,
+  ).getAsync();
+  if (pr?.status !== 'PENDING') throw new Error(`PR should stay PENDING for manual reconciliation (got ${pr?.status})`);
   console.log('ALL PASS — supplier AP unknown paid amount is rejected without PAID side effect');
 } catch (error) {
   console.error(`FAIL — ${error.message}`);
