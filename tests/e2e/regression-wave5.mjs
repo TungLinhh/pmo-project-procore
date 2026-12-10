@@ -103,7 +103,18 @@ try {
   //    caller only produced 409 when the CONNECT itself failed.
   // ---------------------------------------------------------------------
   {
-    const bytes = await workbook(`LOCKROW${stamp}`);
+    // File phải là lịch hợp lệ thật (header STT/Hạng mục + 1 dòng dữ liệu như
+    // fixture ingest-boundary): workbook 1 cột 'code' bị commit từ chối
+    // NO_ROWS_PARSED đúng thiết kế nên request thắng lock không bao giờ tới
+    // được đoạn ghi — lúc đó bài kiểm đo nhầm thứ tự từ chối thay vì khóa.
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ['regression-wave5', 'lock'],
+      ['-'],
+      [null, null, null, 'STT', null, 'Hạng mục'],
+      [null, null, null, '1', null, `Hạng mục khóa ${stamp}`, '01/01/2026', null, null, null, '31/01/2026'],
+    ]), 'TĐ KHU A');
+    const bytes = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
     const up = await stage(admin, `TĐ lock-${stamp}.xlsx`, bytes);
     const id = up.data?.upload_id;
     ok(!!id, `tiền đề: file được stage (HTTP ${up.status})`);
@@ -121,8 +132,9 @@ try {
       api(`/api/upload/${id}/commit`, { method: 'POST', headers: { Authorization: `Bearer ${admin}` } }),
     ]);
     const codes = [a.status, b.status].sort();
-    ok(codes[0] === 200, `một request commit thành công (mã: ${codes.join(',')})`);
-    ok(codes[1] === 200 || codes[1] === 409, `request còn lại được 200 replay hoặc 409 từ chối, không phải lỗi 5xx (mã: ${codes.join(',')})`);
+    const bodies = [a, b].map((r) => `${r.status}:${JSON.stringify(r.data).slice(0, 160)}`).join(' | ');
+    ok(codes[0] === 200, `một request commit thành công (mã: ${codes.join(',')}; ${bodies})`);
+    ok(codes[1] === 200 || codes[1] === 409, `request còn lại được 200 replay hoặc 409 từ chối, không phải lỗi 5xx (mã: ${codes.join(',')}; ${bodies})`);
     ok(!codes.includes(500), 'không có 500 do lock trả null');
   }
 
