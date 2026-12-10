@@ -210,7 +210,7 @@ Ca được trích nhiều nhất là "Vinnie" của Suffolk với Smartvid.io: 
 Vùng này chín hơn về mặt kỹ thuật nhưng ít sản phẩm thương mại:
 
 - Phát hiện khuyết tật mặt dựng bằng drone: acc 95%, precision 94%, recall 92% ([Preprints 2025](https://www.preprints.org/manuscript/202509.1064)) — nhãn B, chưa bình duyệt.
-- Tổng quan hệ thống 123 bài về phát hiện khuyết tật hạ tầng bằng ML ([Talebi et al., 2025](https://ira.lib.polyu.edu.hk/bitstream/10397/114178/1/Talebi_Infrastructure_Automated_Defect_Detection.pdf)) — nhãn A, kết luận chung: CNN mạnh trên vết nứt/ăn mòn nhưng phụ thuộc dữ liệu huấn luyện từng loại kết cấu.
+- Tổng quan hệ thống gồm 123 công bố về phát hiện khuyết tật hạ tầng bằng ML ([Talebi et al., 2025](https://ira.lib.polyu.edu.hk/bitstream/10397/114178/1/Talebi_Infrastructure_Automated_Defect_Detection.pdf)) — nhãn A, kết luận chung: CNN mạnh trên vết nứt/ăn mòn nhưng phụ thuộc dữ liệu huấn luyện từng loại kết cấu.
 - Phân loại **báo cáo** khuyết tật bằng văn bản (không phải ảnh) là bài toán nhẹ hơn nhiều và dùng được ngay với dữ liệu NCR sẵn có ([Wang & Zhang, interpretable ML cho báo cáo chất lượng](https://www.semanticscholar.org/paper/Interpretable-Machine-Learning-Based-Text-Method-Wang-Zhang/0fd68b45e8cc0506a1675785064f6ac55ae19574)).
 
 Với một nền tảng đã có bảng `ncrs`, `qa_inspection_items`, `hse_incidents`: giá trị thực tế không nằm ở vision mà ở **phân loại – gom nhóm – phát hiện lặp lại** trên dữ liệu chữ mình đã có.
