@@ -37,7 +37,17 @@ Nguồn: `artifacts/bug-report-2026-12-10/BUG_REPORT_ROUND5_VI.md` (§11 là th�
   smoke thật trên DB dev (PM bị 404 đúng chỗ, CEO đọc mẫu 200, version 2,
   xóa opinion khi ACTIVE → 422).
 
-## Batch C — ngày tháng và validate đầu vào (§11.10–11)
+## Batch C — ngày tháng và validate đầu vào (§11.10–11) — ĐÃ XONG (`c19d0c3`)
+
+- CTL-05 completion lấy max chuỗi ngày bằng sort (hết NaN); `remainingDays`
+  bằng hiệu ngày lịch nghiệp vụ; `workingDayBudget` không tính ngày neo;
+  OTD zone không hạng mục → `otd_pct: null`; rfis `issued_on` fallback theo
+  `BUSINESS_TODAY_SQL`. S-curve đã đúng từ trước (`norm` dùng business TZ) —
+  giữ nguyên, có đối chiếu trực tiếp.
+- Validate 4xx: guard `:id` cho resource router submittals, `scopedRow` +
+  inspectionId của quality, `loadLetter`, `files[].upload_id`, FK body
+  master-data (POST) — kèm khẳng định trong submittals/correspondence/
+  quality/master-data-crud (39/39, ALL PASS, 64/64, ALL PASS).
 
 - Helper ngày nghiệp vụ thống nhất: CTL-05 `Math.max` trên chuỗi ngày → NaN,
   `remainingDays` hụt một ngày, `workingDayBudget` lệch biên, OTD
