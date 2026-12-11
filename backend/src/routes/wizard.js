@@ -13,7 +13,7 @@ import { requireAuth, requireRole } from '../lib/auth.js';
 import { UPLOAD_STATUS, statusFromCounts } from '../lib/upload-status.js';
 import { fileExists, storage } from '../lib/storage.js';
 import { listSheets, detectDocType } from '../lib/excel.js';
-import { findOrCreateProject, findOrCreateZone, INGESTORS } from '../services/ingest/index.js';
+import { findOrCreateProject, findOrCreateZone, GENERIC_TYPES, INGESTORS } from '../services/ingest/index.js';
 import { checkProjectAccess } from '../lib/project-access.js';
 import { canAccessUpload } from '../lib/upload-access.js';
 import { errorBody } from '../lib/error-body.js';
@@ -137,6 +137,12 @@ export function registerWizardRoutes(app) {
     // Resolve doc_type
     const finalDocType = doc_type || upload.expected_doc_type || detectDocType(upload.original_filename);
     if (!INGESTORS[finalDocType]) return res.status(400).json({ error: `Unknown doc_type: ${finalDocType}`, available: Object.keys(INGESTORS) });
+    // CSV chỉ có đường generic (parser CSV nằm trong generic_tabular): ép
+    // doc_type nghiệp vụ lên file CSV sẽ nổ ở readWorkbook — chặn sớm 422
+    // với mã rõ ràng thay vì 500 lúc preview.
+    if (String(upload.original_filename || '').toLowerCase().endsWith('.csv') && !GENERIC_TYPES.has(finalDocType)) {
+      return res.status(422).json({ error: 'File CSV chỉ nạp được vào các loại bảng chung (generic); hãy chọn doc_type trong nhóm generic', code: 'CSV_GENERIC_ONLY', upload_id: uploadId });
+    }
 
     // Đã SUCCESS thì configure lại = mở đường cho commit lần hai ghi đè dữ liệu
     // người dùng đã sửa (dòng 143-148 bên dưới đặt status = CONFIGURED, xoá luôn

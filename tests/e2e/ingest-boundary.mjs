@@ -17,6 +17,7 @@ import { parse as parseSpAp, commit as commitSpAp } from '../../backend/src/serv
 import { commit as commitBp } from '../../backend/src/services/ingest/business_process.js';
 import { emitWebhook } from '../../backend/src/lib/erp-webhook.js';
 import { pushFastPRs } from '../../backend/src/lib/erp-fast.js';
+import { assertPublicOutboundUrl } from '../../backend/src/lib/erp-guard.js';
 
 const ts = Date.now();
 const tmp = mkdtempSync(join(tmpdir(), 'ingest-boundary-'));
@@ -324,6 +325,28 @@ try {
   const deadline = Date.now() + 5000;
   while (hookHits === 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
   ok(hookHits === 1, `webhook vẫn được giao ở nền (hits=${hookHits})`);
+
+  // N9 (vòng 5): SSRF guard chặn IPv6 nội bộ + host một nhãn khi không phải test.
+  const prevEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  delete process.env.ERP_ALLOW_LOOPBACK;
+  delete process.env.ERP_ALLOW_PRIVATE_HOSTS;
+  try {
+    for (const [label, url] of [
+      ['ULA fd00::1', 'https://[fd00::1]/x'],
+      ['link-local fe80::1', 'https://[fe80::1]/x'],
+      ['IPv4-mapped ::ffff:127.0.0.1', 'https://[::ffff:127.0.0.1]/x'],
+      ['IPv4-mapped hex ::ffff:7f00:1', 'https://[::ffff:7f00:1]/x'],
+      ['host một nhãn', 'https://intranet-corp/x'],
+      ['localhost', 'https://localhost/x'],
+    ]) {
+      let blocked = false;
+      try { await assertPublicOutboundUrl(url, 'test url'); } catch { blocked = true; }
+      ok(blocked, `SSRF chặn ${label} (production)`);
+    }
+  } finally {
+    if (prevEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevEnv;
+  }
   let hookLog = null;
   while (Date.now() < deadline) {
     hookLog = await owner.prepare('SELECT status FROM erp_push_log WHERE profile_id = ? ORDER BY id DESC LIMIT 1').getAsync(profile.id);

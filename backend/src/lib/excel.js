@@ -5,6 +5,40 @@ import { needSync } from './optional-dep.js';
 import { readFileSync } from 'node:fs';
 const XLSX = needSync('xlsx');
 
+// Parse CSV text -> array-of-arrays (chuỗi). BOM tự bỏ; delimiter tự chọn
+// theo dòng không rỗng đầu tiên (nhiều ';' hơn ',' thì dùng ';' — sổ Việt
+// hay dùng ';' vì số thập phân dấu phẩy). Quote kép theo RFC4180: trường
+// chứa delimiter/dấu nháy/xuống dòng phải nằm trong "...", "" là một ".
+export function parseCsvRows(text) {
+  const src = String(text || '').replace(/^\uFEFF/, '');
+  if (!src.trim()) return [];
+  const firstLine = src.split(/\r\n|\n|\r/).find((l) => l.trim() !== '') || '';
+  const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  const pushField = () => { row.push(field); field = ''; };
+  const pushRow = () => { pushField(); rows.push(row); row = []; };
+  for (let i = 0; i < src.length; i += 1) {
+    const c = src[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (src[i + 1] === '"') { field += '"'; i += 1; } else inQuotes = false;
+      } else field += c;
+    } else if (c === '"' && field === '') {
+      inQuotes = true;
+    } else if (c === delimiter) {
+      pushField();
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && src[i + 1] === '\n') i += 1;
+      pushRow();
+    } else field += c;
+  }
+  if (field !== '' || row.length > 0) pushRow();
+  return rows.filter((r) => r.some((c) => String(c).trim() !== ''));
+}
+
 export function readWorkbook(filePath) {
   const buffer = readFileSync(filePath);
   return XLSX.read(buffer, { type: 'buffer', cellDates: true, cellNF: false, cellText: false });

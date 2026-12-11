@@ -43,11 +43,11 @@ router.post('/profiles', requireRole('admin', 'ceo'), async (req, res) => {
   }
   if (connector === 'webhook') {
     if (!config?.url) return res.status(400).json({ error: 'webhook needs config.url' });
-    try { assertPublicOutboundUrl(config.url, 'webhook url'); } catch (e) { return res.status(422).json({ error: e.message }); }
+    try { await assertPublicOutboundUrl(config.url, 'webhook url'); } catch (e) { return res.status(422).json({ error: e.message }); }
   }
   if (connector === 'fast') {
     if (!config?.base_url) return res.status(400).json({ error: 'fast needs config.base_url' });
-    try { assertPublicOutboundUrl(config.base_url, 'fast base_url'); } catch (e) { return res.status(422).json({ error: e.message }); }
+    try { await assertPublicOutboundUrl(config.base_url, 'fast base_url'); } catch (e) { return res.status(422).json({ error: e.message }); }
   }
   try {
     const row = await withAudit(req, {

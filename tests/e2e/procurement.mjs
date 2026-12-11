@@ -432,6 +432,22 @@ try {
   const crossById = await api(siteToken, `/api/material-requests/${otherMr.data.id}`);
   check('mở MR dự án khác theo id → 404', crossById.status === 404, String(crossById.status));
 
+  // ── Vòng 5: N4 lines [null] -> 422 (khong 500); N5 dong khong link khong lach tran MR ──
+  const nullLineGrn = await api(siteToken, `/api/purchase-orders/${po.data.id}/goods-receipts`, {
+    method: 'POST', body: JSON.stringify({ code: `GRN-NULL-${Date.now()}`, warehouse_id: warehouse.data.id, received_date: '2026-12-10', lines: [null] }),
+  });
+  check('GRN lines [null] -> 422 khong 500', nullLineGrn.status === 422 && nullLineGrn.data.code === 'LINE_INVALID', `${nullLineGrn.status} ${nullLineGrn.data.code}`);
+
+  const mrCap = await api(siteToken, `/api/projects/${pid}/procurement/material-requests`, {
+    method: 'POST', body: JSON.stringify({ code: `MR-CAP-${Date.now()}`, lines: [{ material_code: 'THEP-D10', name_vi: 'Thép D10', unit: 'kg', qty: 10 }] }),
+  });
+  await api(siteToken, `/api/material-requests/${mrCap.data.id}/submit`, { method: 'POST' });
+  await api(procToken, `/api/material-requests/${mrCap.data.id}/approve`, { method: 'POST' });
+  const poBypass = await api(procToken, `/api/projects/${pid}/procurement/purchase-orders`, {
+    method: 'POST', body: JSON.stringify({ code: `PO-BYPASS-${Date.now()}`, vendor_id: vendor.id, material_request_id: mrCap.data.id, order_date: '2026-12-05', lines: [{ material_code: 'THEP-D10', name_vi: 'Thép D10', unit: 'kg', qty: 99999, unit_price: 10 }] }),
+  });
+  check('PO dong khong link vuot tran MR -> 422', poBypass.status === 422 && poBypass.data.code === 'PO_QTY_EXCEEDS_MR', `${poBypass.status} ${poBypass.data.code}`);
+
   const failed = checks.filter((c) => !c.ok);
   console.log(`\n=== Procurement: ${checks.length - failed.length}/${checks.length} PASS ===\n`);
   if (failed.length) {

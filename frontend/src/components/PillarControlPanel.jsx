@@ -217,11 +217,11 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
           {fields.map((f) => (
             <label key={f.k} style={{ fontSize: 12 }}>{f.label}
               {f.array ? (
-                <select multiple value={vals[f.k] || []} onChange={(e) => setVals((v) => ({ ...v, [f.k]: Array.from(e.target.selectedOptions, (o) => o.value) }))} style={{ minWidth: 220, minHeight: 62, marginLeft: 6 }}>
+                <select multiple value={vals[f.k] || []} onChange={(e) => { setVals((v) => ({ ...v, [f.k]: Array.from(e.target.selectedOptions, (o) => o.value) })); setPreview(null); setUnderstood(false); }} style={{ minWidth: 220, minHeight: 62, marginLeft: 6 }}>
                   {scheduleItems.map((item) => <option key={item.id} value={item.id}>{item.name_vi || `#${item.id}`}</option>)}
                 </select>
               ) : (
-                <input type="number" min={f.min} max={f.max} step={f.int ? 1 : 'any'} value={vals[f.k] ?? ''} onChange={(e) => setVals((v) => ({ ...v, [f.k]: e.target.value }))} style={{ width: 90, marginLeft: 6 }} />
+                <input type="number" min={f.min} max={f.max} step={f.int ? 1 : 'any'} value={vals[f.k] ?? ''} onChange={(e) => { setVals((v) => ({ ...v, [f.k]: e.target.value })); setPreview(null); setUnderstood(false); }} style={{ width: 90, marginLeft: 6 }} />
               )}
             </label>
           ))}

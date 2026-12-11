@@ -129,12 +129,17 @@ export async function commit(parsed, projectId, zoneCode) {
           let contract = await db.prepare('SELECT id, total_value, legal_regime FROM contracts WHERE project_id = ? AND contract_no = ?').getAsync(projectId, contractNo);
           if (!contract) {
             const regime = row.contract_date && String(row.contract_date).slice(0, 10) < '2026-07-01' ? 'pre_2026_07' : 'post_2026_07';
+            // b.payment.value là số tiền của ĐỢT thanh toán này (nó cũng là
+            // invoice/PR amount bên dưới), không phải tổng giá trị hợp đồng —
+            // ghi nó vào total_value làm mọi đợt sau bị trần đợt đầu chặn
+            // (vòng 5 N19). Sổ không có cột tổng hợp đồng đáng tin nên để NULL:
+            // các chốt trần ở dưới đều đã bỏ qua khi total_value NULL.
             const ins = await db.prepare(
               `INSERT INTO contracts (project_id, contract_no, contract_name, signed_date, total_value, legal_regime) VALUES (?, ?, ?, ?, ?, ?)`
-            ).runAsync(projectId, contractNo, row.description, row.contract_date, b.payment?.value ?? null,
+            ).runAsync(projectId, contractNo, row.description, row.contract_date, null,
               // Chế độ luật suy từ ngày ký hợp đồng trong sổ (9999cc).
               regime);
-            contract = { id: Number(ins.lastInsertRowid), total_value: b.payment?.value ?? null, legal_regime: regime };
+            contract = { id: Number(ins.lastInsertRowid), total_value: null, legal_regime: regime };
           }
           if (!contract) throw new Error(`Cannot resolve contract ${contractNo}`);
           const invoiceNo = b.request_no || `AP-REQ-${row.ref_code}-L${b.batch || bIdx + 1}`;

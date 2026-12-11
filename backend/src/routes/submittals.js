@@ -250,12 +250,15 @@ router.patch('/:id', async (req, res) => {
     const allowed = ['title_vi', 'title_en', 'zone_id', 'work_item_id'];
     const sets = [];
     const params = [];
+    const applied = {};
     for (const col of allowed) {
       if (b[col] === undefined) continue;
       sets.push(`${col} = $${params.length + 1}`);
-      params.push(['zone_id', 'work_item_id'].includes(col)
+      const value = ['zone_id', 'work_item_id'].includes(col)
         ? (b[col] == null || b[col] === '' ? null : Number(b[col]))
-        : b[col] === '' ? null : b[col]);
+        : b[col] === '' ? null : b[col];
+      params.push(value);
+      applied[col] = value;
     }
     if (!sets.length) return bad(res, 'no editable field');
     const old = await db.prepare('SELECT * FROM submittals WHERE id = ? AND tenant_id = ?')
@@ -273,7 +276,7 @@ router.patch('/:id', async (req, res) => {
     const row = await withAudit(req, {
       action: 'UPDATE', resourceType: 'submittal', resourceId: old.id,
       context: { project_id: old.project_id, code: old.code },
-      before: old, after: { ...old, ...b }, note: 'Cập nhật submittal',
+      before: old, after: { ...old, ...applied }, note: 'Cập nhật submittal',
     }, async (client) => {
       params.push(old.id);
       const r = await client.query(`UPDATE submittals SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`, params);

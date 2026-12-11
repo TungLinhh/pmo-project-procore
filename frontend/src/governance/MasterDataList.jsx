@@ -1,6 +1,6 @@
 import DataState from '../components/DataState.jsx';
 // UI-017: Master Data List - fix auth header + add 2 resources (workers, materials)
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t, useLang } from '../i18n/index.js';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { ICON } from '../icons.jsx';
@@ -108,7 +108,9 @@ export default function MasterDataList() {
       .catch(() => setWorkerNames({}));
   }, []);
 
+  const loadSeq = useRef(0);
   async function load() {
+    const seq = ++loadSeq.current;
     setLoading(true); setLoadError(null);
     setBpDetail(null);
     try {
@@ -128,12 +130,14 @@ export default function MasterDataList() {
       } else {
         data = await r.fetch(kpiProject);
       }
+      if (seq !== loadSeq.current) return; // lượt tải cũ về sau: bỏ qua, không đè lựa chọn mới
       setItems(Array.isArray(data) ? data : []);
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       setLoadError(e);
       setItems([]);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }
   useEffect(() => { if(!access.loading && !access.error && access.can('master_data','read'))load(); }, [resource, kpiProject, access.loading, access.error, reload]); // eslint-disable-line

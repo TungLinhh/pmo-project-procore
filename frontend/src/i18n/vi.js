@@ -2594,6 +2594,7 @@ export default {
   'cmd.scurve_empty': 'Chưa có dữ liệu S-curve cho dự án này.',
   'cmd.zone_title': 'Tổng hợp theo khu vực',
   'cmd.schedule_title': 'Mặt bằng, lịch thi công và chuỗi chặn',
+  'cmd.truncated_note': 'Đang hiển thị một phần dữ liệu (giới hạn tải mỗi lần) — tổng số thật lớn hơn số dòng đã tải.',
   'cmd.why_delayed': 'Vì sao chậm — chuỗi hạng mục chặn',
   'cmd.col_zone': 'Khu vực',
   'cmd.col_total': 'Tổng',

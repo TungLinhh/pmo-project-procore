@@ -1,7 +1,9 @@
 // Generic ingestor for tabular files. PG-only. Mô hình A wizard.
 import { getDb } from '../../db/index.js';
 import { recordFailure } from './failures.js';
-import { readSheet, readWorkbook, toText, toInt, findDataStart } from '../../lib/excel.js';
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
+import { readSheet, readWorkbook, parseCsvRows, toText, toInt, findDataStart } from '../../lib/excel.js';
 
 const COL_COUNT = 10;
 const HEADER_KEYWORDS = ['stt', 'tt', 'no', 'no.'];
@@ -15,11 +17,14 @@ function parseRow(row, colCount) {
 }
 
 export async function parse(filePath, projectId, options = {}) {
-  const wb = readWorkbook(filePath);
   const docType = options.docType || 'generic';
   const sheets = [];
-  for (const sheetName of wb.SheetNames) {
-    const rows = readSheet(filePath, sheetName);
+  // CSV: một file = một "sheet" đặt tên theo tên file; cùng luật tìm header
+  // và cột với Excel (dòng đầu tiên STT + dữ liệu từ dòng có số thứ tự).
+  const sheetInputs = String(filePath).toLowerCase().endsWith('.csv')
+    ? [{ sheetName: basename(filePath).replace(/\.csv$/i, ''), rows: parseCsvRows(readFileSync(filePath, 'utf8')) }]
+    : readWorkbook(filePath).SheetNames.map((sheetName) => ({ sheetName, rows: readSheet(filePath, sheetName) }));
+  for (const { sheetName, rows } of sheetInputs) {
     if (rows.length < 3) continue;
     const dataStart = findDataStart(rows, { codeCol: 0, nameCol: 1, headerKeywords: HEADER_KEYWORDS, maxScan: 40 });
     const sheetRows = [];

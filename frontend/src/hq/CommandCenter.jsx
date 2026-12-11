@@ -215,6 +215,10 @@ export default function CommandCenter() {
         request(`/projects/${projectId}/schedule-links`).catch(() => []),
       ]);
       const acts = asArray(actsResult);
+      const pageTotal = (v, rows) => (v != null && typeof v === 'object' && !Array.isArray(v) && Number.isFinite(Number(v.total)) ? Number(v.total) : rows.length);
+      const truncated = pageTotal(actsResult, acts) > acts.length
+        || pageTotal(entriesResult, asArray(entriesResult)) > asArray(entriesResult).length
+        || pageTotal(boqResult, asArray(boqResult)) > asArray(boqResult).length;
       const boqById = new Map(asArray(boqResult).map((b) => [Number(b.id), b]));
       const verifiedByActivity = new Map();
       for (const e of asArray(entriesResult)) {
@@ -238,9 +242,9 @@ export default function CommandCenter() {
             status: a.status, zoneId: a.zone_id ?? null, zoneKey: String(a.zone_code ?? a.zone_id ?? ''),
             progress: a.progress_pct != null ? Number(a.progress_pct) / (Number(a.progress_pct) > 1 ? 100 : 1) : null,
           }));
-      return { items, zones: asArray(zoneListResult), links: asArray(linksResult) };
+      return { items, zones: asArray(zoneListResult), links: asArray(linksResult), truncated };
     },
-    { items: [], zones: [], links: [] },
+    { items: [], zones: [], links: [], truncated: false },
   );
   // VisualBuilder datasets beyond the schedule: nạp khi mount section, lỗi
   // một nguồn không kéo sập nguồn còn lại (allSettled, thiếu thì rỗng).
@@ -669,6 +673,7 @@ export default function CommandCenter() {
               <DataState kind="empty" reason={t('cmd.zone_empty')} />
             ) : (
               <div className="command-schedule-stack">
+                {zonesRes.data?.truncated && <p className="meta" data-testid="command-truncated-note">{t('cmd.truncated_note')}</p>}
                 <ZoneMap zones={zoneMapData} selectedId={selectedZoneId} onSelect={(id) => setSelectedZoneId(String(id))} />
                 <ScheduleGantt
                   items={visibleItems.map((i) => ({

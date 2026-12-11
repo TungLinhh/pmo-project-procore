@@ -38,6 +38,9 @@ function CompressPanelBody({ projectId, onApplied }) {
     return Array.isArray(rows) ? rows : [];
   }, []);
   const [target, setTarget] = useState('');
+  // Đổi tham số đầu vào (đích/gap/loại trừ) là preview cũ hết hiệu lực — xoá
+  // ngay thay vì để nút Áp dụng dùng kịch bản của tham số trước (vòng 5 N15).
+  const clearPreview = () => { setPreview(null); setUnderstood(false); };
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [understood, setUnderstood] = useState(false);
@@ -74,7 +77,7 @@ function CompressPanelBody({ projectId, onApplied }) {
       .then(list => {
         const p = (Array.isArray(list) ? list : []).find(x => String(x.id) === String(projectId));
         const ed = (p?.end_date || '').slice(0, 10);
-        setDeadline(ed); setDeadlineInput(ed); setReplan(null);
+        setDeadline(ed); setDeadlineInput(ed); setReplan(null); setPreview(null); setUnderstood(false);
       }).catch(() => {});
   }, [projectId]);
 
@@ -343,7 +346,7 @@ function CompressPanelBody({ projectId, onApplied }) {
         <>
         <div className="u-row u-mb-2">
           <label className="u-txt-sm">{t('cmp.target_before')}</label>
-          <input type="date" value={target} onChange={e => setTarget(e.target.value)} className="input-sm" />
+          <input type="date" value={target} onChange={e => { setTarget(e.target.value); clearPreview(); }} className="input-sm" />
           <button className="btn btn-secondary" onClick={() => runPreview()} disabled={busy || !target}>
             <ICON.eye size={12} />{t('cmp.preview')}</button>
         </div>
@@ -352,17 +355,17 @@ function CompressPanelBody({ projectId, onApplied }) {
           <input type="date" value={gapFrom} onChange={e => setGapFrom(e.target.value)} className="input-sm" />
           <input type="date" value={gapTo} onChange={e => setGapTo(e.target.value)} className="input-sm" />
           <button className="btn btn-secondary" disabled={busy || !gapFrom || !gapTo || gapFrom > gapTo}
-            onClick={() => { setGaps(g => [...g, { from: gapFrom, to: gapTo }]); setGapFrom(''); setGapTo(''); }}>{t('cmp.add')}</button>
+            onClick={() => { setGaps(g => [...g, { from: gapFrom, to: gapTo }]); setGapFrom(''); setGapTo(''); clearPreview(); }}>{t('cmp.add')}</button>
           {gaps.map((g, i) => (
             <span key={i} className="badge u-txt-xs">
               {g.from}→{g.to}
-              <button onClick={() => setGaps(gaps.filter((_, j) => j !== i))} style={{ marginLeft: 'var(--space-1)', cursor: 'pointer', border: 0, background: 'transparent' }} title={t('cmp.btn_delete')}>×</button>
+              <button onClick={() => { setGaps(gaps.filter((_, j) => j !== i)); clearPreview(); }} style={{ marginLeft: 'var(--space-1)', cursor: 'pointer', border: 0, background: 'transparent' }} title={t('cmp.btn_delete')}>×</button>
             </span>
           ))}
           {excluded.length > 0 && (
             <span className="badge u-txt-xs">
               {t('cmp.excluded_badge', { n: excluded.length })}
-              <button onClick={() => { setExcluded([]); }} style={{ marginLeft: 'var(--space-1)', cursor: 'pointer', border: 0, background: 'transparent' }} title={t('cmp.btn_drop_exclusion')}>×</button>
+              <button onClick={() => { setExcluded([]); clearPreview(); }} style={{ marginLeft: 'var(--space-1)', cursor: 'pointer', border: 0, background: 'transparent' }} title={t('cmp.btn_drop_exclusion')}>×</button>
             </span>
           )}
         </div>

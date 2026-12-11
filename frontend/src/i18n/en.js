@@ -2593,6 +2593,7 @@ export default {
   'lineage.title': 'Lineage',
   'cmd.zone_title': 'Summary by zone',
   'cmd.schedule_title': 'Site plan, schedule and blockers',
+  'cmd.truncated_note': 'Showing a partial dataset (per-load limit) — the true total is larger than the loaded rows.',
   'cmd.why_delayed': 'Why delayed — blocking chain',
   'cmd.col_zone': 'Zone',
   'cmd.col_total': 'Total',

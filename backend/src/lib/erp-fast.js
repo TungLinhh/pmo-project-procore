@@ -72,7 +72,7 @@ export async function pushFastPRs({ tenantId, profileId, projectId = null, sende
   if (!secret) throw Object.assign(new Error(`FAST secret missing: set ${profile.secret_env} in env`), { status: 503 });
   const cfg = cfgOf(profile);
   if (!cfg.baseUrl) throw Object.assign(new Error('fast profile needs config.base_url'), { status: 422 });
-  assertPublicOutboundUrl(cfg.baseUrl, 'fast base_url');
+  await assertPublicOutboundUrl(cfg.baseUrl, 'fast base_url');
   // projectId is not optional decoration: without it this pushed every
   // APPROVED/PAID request in the tenant, so an ACCOUNTING user assigned to one
   // project could ship the whole tenant's AP ledger to the remote system.
@@ -116,7 +116,7 @@ export async function pullFastVendors({ tenantId, profileId, sender = null }) {
   if (!secret) throw Object.assign(new Error(`FAST secret missing: set ${profile.secret_env} in env`), { status: 503 });
   const cfg = cfgOf(profile);
   if (!cfg.baseUrl) throw Object.assign(new Error('fast profile needs config.base_url'), { status: 422 });
-  assertPublicOutboundUrl(cfg.baseUrl, 'fast base_url');
+  await assertPublicOutboundUrl(cfg.baseUrl, 'fast base_url');
   const get = sender || ((args) => callFast(args));
   const j = await get({ baseUrl: cfg.baseUrl, appId: cfg.appId, secret, path: cfg.paths.vendors });
   const list = Array.isArray(j) ? j : (j.vendors || j.items || j.data || []);

@@ -19,7 +19,7 @@ import { ingestGenericTabular } from './generic_tabular.js';
 import { ingestProjectLevel } from './project_level.js';
 import { getDb } from '../../db/index.js';
 
-const GENERIC_TYPES = new Set(['manpower_master_plan', 'shop_master', 'work_management', 'other_approved', 'file_index', 'zone_map', 'payment_progress']);
+export const GENERIC_TYPES = new Set(['manpower_master_plan', 'shop_master', 'work_management', 'other_approved', 'file_index', 'zone_map', 'payment_progress']);
 const PROJECT_LEVEL_TYPES = new Set(['construction_schedule', 'shop_drawing', 'material_supply']);
 
 // Map doc_type → { parse(filePath, opts), commit(parsed, opts) }

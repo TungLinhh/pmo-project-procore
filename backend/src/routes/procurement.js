@@ -48,6 +48,42 @@ async function assertPoQtyWithinMr(client, { tenantId, mrId, lines, excludePoId 
     const id = Number(line.material_request_line_id);
     byLine.set(id, (byLine.get(id) || 0) + toMicros(line.qty));
   }
+  // Dòng không link (thêm tay trên UI) không được lách trần: cộng theo
+  // material_code vào hạn mức của các dòng MR cùng mã (vòng 5 N5).
+  const unlinkedByCode = new Map();
+  for (const line of lines || []) {
+    if (line?.material_request_line_id) continue;
+    const code = String(line?.material_code || '').trim();
+    if (!code) continue;
+    unlinkedByCode.set(code, (unlinkedByCode.get(code) || 0) + toMicros(line.qty));
+  }
+  if (unlinkedByCode.size) {
+    const mrByCode = (await client.query(
+      'SELECT material_code, COALESCE(SUM(qty), 0) AS s FROM material_request_lines WHERE material_request_id = $1 GROUP BY material_code',
+      [mrId],
+    )).rows;
+    const mrQtyByCode = new Map(mrByCode.map((r) => [String(r.material_code || '').trim(), toMicros(r.s)]));
+    const existingByCode = (await client.query(
+      `SELECT pol.material_code AS code, COALESCE(SUM(pol.qty), 0) AS s
+         FROM purchase_order_lines pol
+         JOIN purchase_orders po ON po.id = pol.purchase_order_id
+        WHERE po.material_request_id = $1 AND po.tenant_id = $2 AND po.status <> 'CANCELLED'
+          AND ($3::int IS NULL OR po.id <> $3)
+        GROUP BY pol.material_code`,
+      [mrId, tenantId, excludePoId],
+    )).rows;
+    const existingQtyByCode = new Map(existingByCode.map((r) => [String(r.code || '').trim(), toMicros(r.s)]));
+    for (const [code, addMicros] of unlinkedByCode) {
+      const cap = mrQtyByCode.get(code);
+      if (cap == null) continue; // mã không có trong MR: dòng tự do thuần, không trần nào để vượt
+      if ((existingQtyByCode.get(code) || 0) + addMicros > cap) {
+        throw Object.assign(
+          new Error(`Số lượng PO vượt số lượng MR đã duyệt cho vật tư ${code} (kể cả dòng không gắn MR)`),
+          { status: 422, code: 'PO_QTY_EXCEEDS_MR' },
+        );
+      }
+    }
+  }
   for (const [lineId, addMicros] of byLine) {
     const mrLine = (await client.query(
       'SELECT qty FROM material_request_lines WHERE id = $1 AND material_request_id = $2',
@@ -1308,6 +1344,12 @@ poRouter.post('/:id/goods-receipts', async (req, res) => {
     const receivedByLine = new Map(posted.map((row) => [Number(row.purchase_order_line_id), Number(row.received)]));
     const receivedThisGrn = new Map();
     const lines = b.lines.map((line) => {
+      if (!line || typeof line !== 'object' || Array.isArray(line)) {
+        const error = new Error('Mỗi dòng GRN phải là một object');
+        error.status = 422;
+        error.code = 'LINE_INVALID';
+        throw error;
+      }
       const poLineId = Number(line.purchase_order_line_id);
       const poLine = byId.get(poLineId);
       if (!poLine) {

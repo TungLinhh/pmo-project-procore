@@ -236,6 +236,11 @@ await api(T, `/api/submittals/${SID_L5}/revisions`, { method: 'POST', body: JSON
 const dL5 = await api(T, `/api/submittals/${SID_L5}`);
 ok('required_levels 5 ⇒ total_levels 5', dL5.data?.approval?.total_levels === 5, `total=${dL5.data?.approval?.total_levels}`);
 
+// N3 (vòng 5): PATCH không ghi status vào audit after (chỉ trường được sửa).
+const patchAudit = await api(T, `/api/submittals/${SID}`, { method: 'PATCH', body: JSON.stringify({ title_vi: 'Bản vẽ sửa tên', status: 'APPROVED' }) });
+const auditText = psqlQuery(`SELECT after::text AS a FROM audit_log WHERE resource_type = 'submittal' AND resource_id = ${SID} ORDER BY id DESC LIMIT 1`);
+ok('PATCH submittal audit khong chua status bi chua ghi', patchAudit.status === 200 && !/"status"\s*:\s*"APPROVED"/.test(auditText),
+  `status=${patchAudit.status} audit_after=${auditText.slice(0, 120)}`);
 const badId = await api(T, '/api/submittals/abc');
 ok('GET /submittals/abc -> 404 (khong 500)', badId.status === 404, `status=${badId.status}`);
 

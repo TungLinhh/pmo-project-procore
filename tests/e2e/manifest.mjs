@@ -357,6 +357,7 @@ export const all = [
   "pillar-sim.mjs",
   "planning-v2.mjs",
   "demo-showcase-seed.mjs",
+  "csv-generic-ingest.mjs",
   "legal-templates.mjs",
   "pipeline-guard.mjs",
   "planner-boundary-4xx.mjs",
