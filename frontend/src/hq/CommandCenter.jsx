@@ -271,6 +271,11 @@ export default function CommandCenter() {
   const [inboxAssigned, setInboxAssigned] = useState(() => new Set());
   const [inboxDismissed, setInboxDismissed] = useState(() => new Set());
   const [inboxBusyKey, setInboxBusyKey] = useState(null);
+  const scheduleRes = useAsyncResource(
+    privileged && projectId ? `command-report-schedule:${projectId}` : null,
+    () => request(`/projects/${projectId}/report-schedules`),
+    null,
+  );
   const inboxRes = useAsyncResource(
     privileged && projectId ? `command-inbox:${projectId}` : null,
     () => attention.get(projectId),
@@ -452,6 +457,20 @@ export default function CommandCenter() {
     },
   ];
 
+  const toggleSchedule = async () => {
+    try {
+      if (scheduleRes.data?.id) {
+        await request(`/projects/${projectId}/report-schedules`, { method: 'DELETE' });
+        toast.success(t('cmd.snapshot_cancelled'));
+      } else {
+        await request(`/projects/${projectId}/report-schedules`, { method: 'POST', body: JSON.stringify({ weekday: 1, hour: 8 }) });
+        toast.success(t('cmd.snapshot_scheduled'));
+      }
+      scheduleRes.reload();
+    } catch (e) {
+      toast.error(`${t('cmd.snapshot_schedule')}: ${e.message}`);
+    }
+  };
   const refresh = () => {
     portfolioRes.reload();
     curvesRes.reload();
@@ -469,6 +488,17 @@ export default function CommandCenter() {
         <span aria-hidden="true">{'·'}</span>
         <span>{t('cmd.projects_closed')}: <strong>{closed != null ? formatApiNumber(closed) : t('g.no_data')}</strong></span>
         <span className="command-freshness-spacer" />
+        {projectId && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={toggleSchedule}
+            disabled={scheduleRes.loading}
+            data-testid="command-snapshot-toggle"
+          >
+            {scheduleRes.data?.id ? t('cmd.snapshot_cancel') : t('cmd.snapshot_schedule')}
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-secondary btn-sm"

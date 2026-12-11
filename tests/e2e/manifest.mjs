@@ -358,6 +358,7 @@ export const all = [
   "planning-v2.mjs",
   "demo-showcase-seed.mjs",
   "csv-generic-ingest.mjs",
+  "report-schedules.mjs",
   "legal-templates.mjs",
   "pipeline-guard.mjs",
   "planner-boundary-4xx.mjs",

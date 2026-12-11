@@ -440,6 +440,54 @@ router.post('/retention/run', requireRole('admin', 'ceo'), async (req, res) => {
   res.json(result);
 });
 
+// Lịch snapshot điều hành (Batch E): tới ngày/giờ VN đã hẹn thì chụp
+// project_history snapshot và thông báo người đặt lịch. Cron không tham số
+// quét toàn hệ thống; nút chạy tay chỉ tenant của người bấm.
+export async function runReportSchedules(scopeTenantId = null) {
+  const db = getDb();
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'short', hour: '2-digit', hour12: false }).formatToParts(new Date());
+  const DAYMAP = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
+  const isoDay = DAYMAP[parts.find((p) => p.type === 'weekday')?.value];
+  const vnHour = Number(parts.find((p) => p.type === 'hour')?.value) % 24;
+  const today = businessToday();
+  const clauses = ['enabled', 'weekday = ?', 'hour <= ?', '(last_sent_date IS NULL OR last_sent_date < ?::date)'];
+  const params = [isoDay, vnHour, today];
+  if (scopeTenantId != null) { clauses.push('tenant_id = ?'); params.push(scopeTenantId); }
+  const due = await db.prepare(`SELECT * FROM report_schedules WHERE ${clauses.join(' AND ')} ORDER BY id`).allAsync(...params);
+  let sent = 0;
+  const failures = [];
+  for (const sch of due) {
+    try {
+      const { captureSnapshot } = await import('../lib/project-snapshots.js');
+      const client = await db.getPool().connect();
+      let snapId = null;
+      try {
+        await client.query('BEGIN');
+        await client.query("SELECT set_config('app.current_tenant', $1, true)", [String(sch.tenant_id)]);
+        const snap = await captureSnapshot(client, { tenantId: sch.tenant_id, projectId: sch.project_id, reason: `REPORT_SCHEDULE:${sch.id}` });
+        snapId = snap.id;
+        await client.query('COMMIT');
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw e;
+      } finally { client.release(); }
+      if (sch.created_by) {
+        await insertNotification(db, sch.tenant_id, sch.created_by, 'Snapshot điều hành đã sẵn sàng',
+          `Lịch snapshot dự án #${sch.project_id} vừa chụp (snapshot #${snapId}, ngày ${today}).`, sch.project_id, 'report_schedule', sch.id, 'info');
+      }
+      await db.prepare('UPDATE report_schedules SET last_sent_date = ?, updated_at = now() WHERE id = ?').runAsync(today, sch.id);
+      sent += 1;
+    } catch (e) {
+      failures.push(`${sch.id}: ${e.message}`);
+    }
+  }
+  return { due: due.length, sent, failures };
+}
+
+router.post('/report-schedules/run', requireRole('admin', 'ceo'), async (req, res) => {
+  res.json(await runReportSchedules(req.user.tenant_id));
+});
+
 // AI SLA watcher (v0.7.0): overdue submittals → LLM drafts (human approves).
 // Same hourly cadence as TVGS; drafts never auto-send.
 // Nút "Chạy ngay" chỉ chạy **tenant của người bấm**; cron gọi không tham số nên
@@ -510,6 +558,7 @@ const localDateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() +
 let _digestRunning = false;
 let _digestDay = null;
 let _retentionRunning = false;
+let _reportRunning = false;
 let _retentionDay = null;
 if (process.env.NODE_ENV !== 'test') {
   setInterval(() => {
@@ -600,6 +649,16 @@ if (process.env.NODE_ENV !== 'test') {
     finally { _retentionRunning = false; }
   }, 3600000);
   console.log('[cron] daily retention scheduled (hourly check)');
+  setInterval(async () => {
+    if (_reportRunning) { console.log('[cron] report schedules skipped (previous run still in flight)'); return; }
+    _reportRunning = true;
+    try {
+      const r = await runReportSchedules();
+      if (r.due) console.log(`[cron] report snapshots sent=${r.sent} due=${r.due}${r.failures.length ? ` failures=${r.failures.join('; ')}` : ''}`);
+    } catch (e) { console.error('[report-schedules cron]', e.message); }
+    finally { _reportRunning = false; }
+  }, 3600000);
+  console.log('[cron] report schedules scheduled (hourly check)');
 }
 
 export default router;

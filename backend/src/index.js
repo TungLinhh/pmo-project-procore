@@ -45,6 +45,7 @@ import { projectCorrespondencesRouter, correspondenceResourceRouter } from './ro
 import { projectLegalTemplatesRouter, legalTemplatesRouter } from './routes/legal-templates.js';
 import entitiesRouter from './routes/entities.js';
 import lineageRouter from './routes/lineage.js';
+import { projectReportSchedulesRouter } from './routes/report-schedules.js';
 import { projectConstructionRouter, boqRouter, activityRouter, progressEntryRouter } from './routes/progress.js';
 import {
   projectProcurementRouter,
@@ -252,6 +253,7 @@ app.use('/api/projects/:id/legal-template', projectLegalTemplatesRouter); // m�
 app.use('/api/legal-templates', legalTemplatesRouter);              // bộ mẫu biểu theo version (P0-1)
 app.use('/api/entities', entitiesRouter);                             // Object Explorer-lite: registry thực thể theo tenant (showcase)
 app.use('/api/lineage', lineageRouter);                               // truy vết file->dòng->bản ghi->audit (showcase)
+app.use('/api/projects/:id/report-schedules', projectReportSchedulesRouter); // lịch snapshot điều hành (Batch E)
 app.use('/api/shop-drawings', shopRouter);
 app.use('/api/material-submittals', materialSubmittalsRouter);
 app.use('/api', paymentRouter);                                // /api/projects/:id/contracts (POST), /api/contracts/:id/invoices, /api/invoices/:id/payment-requests, /api/payment-requests/:id
