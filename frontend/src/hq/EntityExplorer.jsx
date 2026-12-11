@@ -387,7 +387,7 @@ export default function EntityExplorer({ defaultProjectId, apiBasePath = '/api/e
         </div>
       ) : null}
 
-      <ObjectDrawer
+      <ObjectDrawer showLineage
         entityType={drawer?.type}
         entityId={drawer?.id}
         open={Boolean(drawer)}

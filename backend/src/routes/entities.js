@@ -15,6 +15,42 @@ import { getDb } from '../db/index.js';
 import { readPage, withTotal } from '../lib/pagination.js';
 import { errorBody } from '../lib/error-body.js';
 import { ENTITIES, ENTITY_BY_CODE } from '../lib/entity-registry.js';
+import { checkProjectAccess } from '../lib/project-access.js';
+
+// Phạm vi dự án (vòng 5 §8): tenant-only chưa đủ — PM không phải thành viên
+// vẫn đọc được dự án khác. null = toàn tenant (admin/CEO); mảng id = chỉ các
+// dự án user được vào (pm được tính qua pm_user_id như checkProjectAccess).
+async function accessibleProjectIds(db, user) {
+  if (user.role === 'admin' || user.is_ceo) return null;
+  const conds = ['EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = projects.id AND m.user_id = ?)'];
+  const params = [user.tenant_id, user.id];
+  if (user.role === 'pm') { conds[0] = `(projects.pm_user_id = ? OR ${conds[0]})`; params.push(user.id); }
+  const rows = await db.prepare(
+    `SELECT id FROM projects WHERE tenant_id = ? AND (${conds[0]})`,
+  ).allAsync(...params);
+  return rows.map((r) => Number(r.id));
+}
+
+async function assertProjectGate(req, res, projectId) {
+  if (projectId == null) return true;
+  if (!(await checkProjectAccess(req.user, projectId))) {
+    res.status(404).json({ error: 'Project not found' });
+    return false;
+  }
+  return true;
+}
+
+async function rowProjectId(db, entity, row) {
+  if (!row) return null;
+  if (entity.projectFilter === 'self') return Number(row.id);
+  if (entity.projectFilter === 'viaInvoice') {
+    const r = await db.prepare(
+      'SELECT _c.project_id AS pid FROM invoices _i JOIN contracts _c ON _c.id = _i.contract_id WHERE _i.id = ?',
+    ).getAsync(row.invoice_id);
+    return r?.pid != null ? Number(r.pid) : null;
+  }
+  return row.project_id != null ? Number(row.project_id) : null;
+}
 
 const router = Router({ mergeParams: true });
 router.use(requireAuth, permissionMiddleware);
@@ -104,11 +140,18 @@ function projectClause(entity, projectId, params) {
   }
 }
 
-function baseWhere(entity, tenantId, projectId) {
+function baseWhere(entity, tenantId, projectId, accessIds = null) {
   const params = [];
   const where = [tenantClause(entity, params, tenantId)];
   const project = projectClause(entity, projectId, params);
   if (project) where.push(project);
+  else if (accessIds !== null) {
+    params.push(accessIds);
+    if (entity.projectFilter === 'self') where.push('e.id = ANY(?)');
+    else if (entity.projectFilter === 'viaInvoice') {
+      where.push('EXISTS (SELECT 1 FROM invoices _i JOIN contracts _c ON _c.id = _i.contract_id WHERE _i.id = e.invoice_id AND _c.project_id = ANY(?))');
+    } else where.push('e.project_id = ANY(?)');
+  }
   return { where, params };
 }
 
@@ -192,8 +235,10 @@ router.get('/:type/facets', async (req, res) => {
     if (!entity) return;
     const projectId = parseProjectId(req, res);
     if (projectId === undefined) return;
+    if (!(await assertProjectGate(req, res, projectId))) return;
     const db = getDb();
-    const { where, params } = baseWhere(entity, req.user.tenant_id, projectId);
+    const accessIds = projectId == null ? await accessibleProjectIds(db, req.user) : null;
+    const { where, params } = baseWhere(entity, req.user.tenant_id, projectId, accessIds);
     const clause = where.join(' AND ');
     const facets = [];
     for (const column of entity.facets) {
@@ -223,7 +268,9 @@ router.get('/:type', async (req, res) => {
     if (!entity) return;
     const projectId = parseProjectId(req, res);
     if (projectId === undefined) return;
-    const { where, params } = baseWhere(entity, req.user.tenant_id, projectId);
+    if (!(await assertProjectGate(req, res, projectId))) return;
+    const accessIds = projectId == null ? await accessibleProjectIds(getDb(), req.user) : null;
+    const { where, params } = baseWhere(entity, req.user.tenant_id, projectId, accessIds);
     const facetError = applyFacetFilters(entity, req.query, where, params);
     if (facetError) return res.status(400).json({ error: facetError });
     applySearch(entity, req.query, where, params);
@@ -252,6 +299,7 @@ router.get('/:type/:id/history', async (req, res) => {
     const db = getDb();
     const existing = await fetchRow(db, entity, id, req.user.tenant_id);
     if (!existing) return res.status(404).json({ error: 'Not found' });
+    if (!(await assertProjectGate(req, res, await rowProjectId(db, entity, existing)))) return;
     if (!entity.auditResourceTypes.length) return res.json([]);
     const placeholders = entity.auditResourceTypes.map(() => '?').join(', ');
     const rows = await db.prepare(
@@ -277,6 +325,8 @@ router.get('/:type/:id', async (req, res) => {
     const tenantId = req.user.tenant_id;
     const row = await fetchRow(db, entity, id, tenantId);
     if (!row) return res.status(404).json({ error: 'Not found' });
+    if (!(await assertProjectGate(req, res, await rowProjectId(db, entity, row)))) return;
+    const accessIds = await accessibleProjectIds(db, req.user);
 
     const links = [];
 
@@ -307,7 +357,7 @@ router.get('/:type/:id', async (req, res) => {
       if (other.code === entity.code) continue;
       for (const link of other.links) {
         if (link.toEntity !== entity.code) continue;
-        const { where, params } = baseWhere(other, tenantId, null);
+        const { where, params } = baseWhere(other, tenantId, null, accessIds);
         where.push(`e.${ident(link.fk)} = ?`);
         params.push(id);
         const clause = where.join(' AND ');

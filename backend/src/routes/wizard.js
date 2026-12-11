@@ -143,7 +143,10 @@ export function registerWizardRoutes(app) {
     // chốt 409 ở commit). daily_report là ngoại lệ duy nhất vì commit của nó tự
     // chặn báo cáo APPROVED và giữ dòng đã có progress_entry
     // (`daily-reupload-guard.mjs` chứng minh), nên nạp lại là hợp lệ.
-    if (upload.status === UPLOAD_STATUS.SUCCESS && finalDocType !== 'daily_report') {
+    // Miễn trừ chỉ khi file ĐÃ commit bằng chính daily_report — đổi doc_type
+    // trong request configure không được tự mở khoá upload đã SUCCESS bằng
+    // loại khác (vòng 5 N7).
+    if (upload.status === UPLOAD_STATUS.SUCCESS && !(finalDocType === 'daily_report' && upload.expected_doc_type === 'daily_report')) {
       return res.status(409).json({
         error: 'File này đã được nạp thành công. Configure lại sẽ cho phép commit ghi đè dữ liệu đã sửa trong ứng dụng.',
         code: 'UPLOAD_ALREADY_COMMITTED',

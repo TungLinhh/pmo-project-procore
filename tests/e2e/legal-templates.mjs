@@ -101,5 +101,25 @@ const retired = await patch(`/api/legal-templates/${TID}`, admin, { status: 'RET
 const revive = await patch(`/api/legal-templates/${TID}`, admin, { status: 'ACTIVE' });
 ok(retired.status === 200 && revive.status === 422, `RETIRED -> ACTIVE bị chặn 422 (got ${revive.status})`);
 
+// 10. (vòng 5) Version kế tiếp + cổng D3 không cho xoá opinion khi ACTIVE.
+const second = await post('/api/legal-templates', admin, {
+  code: CODE, regime: 'post_2026_07', title_vi: 'Mẫu thử v2', effective_from: '2026-07-01',
+});
+ok(second.status === 201 && second.data?.version === 2, `tạo cùng code lần hai -> version 2 (status=${second.status} v=${second.data?.version})`);
+
+const v2id = second.data?.id;
+await patch(`/api/legal-templates/${v2id}`, admin, { status: 'LAWYER_REVIEWED', lawyer_opinion_ref: `opinion-v2-${stamp}` });
+await patch(`/api/legal-templates/${v2id}`, admin, { status: 'ACTIVE' });
+const clearOpinion = await patch(`/api/legal-templates/${v2id}`, admin, { lawyer_opinion_ref: null });
+ok(clearOpinion.status === 422 && clearOpinion.data?.code === 'LAWYER_OPINION_REQUIRED',
+  `xoá lawyer_opinion_ref khi ACTIVE -> 422 (got ${clearOpinion.status} ${clearOpinion.data?.code})`);
+const effPatch = await patch(`/api/legal-templates/${v2id}`, admin, { effective_to: '2027-01-01' });
+ok(effPatch.status === 200, `PATCH chỉ effective_to hợp lệ -> 200 (got ${effPatch.status})`);
+
+// 11. (vòng 5) CEO đọc được danh sách mẫu (trước đây 403 no permission rule).
+const ceo = await loginAs('ceo@hbg.com');
+const ceoList = await get('/api/legal-templates?limit=1', ceo);
+ok(ceoList.status === 200, `CEO xem danh sách mẫu -> 200 (got ${ceoList.status})`);
+
 await closeDb();
 summary();

@@ -3,7 +3,7 @@
 // touches this pool (see db/index.js getDb vs getOwnerDb).
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { getOwnerDb, closeDb } from './index.js';
+import { getOwnerDb, closeDb, isProductionProcess } from './index.js';
 import { runMigrations } from './migrate.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -15,7 +15,7 @@ const db = getOwnerDb();
 // `npm run dev` and the e2e suite work. A missing APP_DB_USER is already
 // refused when db/index.js builds the app URL (unless APP_DATABASE_URL names
 // the role), so this guard covers the one variable this script writes.
-if (process.env.NODE_ENV === 'production' && !process.env.APP_DB_PASSWORD) {
+if (isProductionProcess && !process.env.APP_DB_PASSWORD) {
   throw new Error('APP_DB_PASSWORD is required in production; refusing to set the development app-role password');
 }
 
@@ -119,7 +119,7 @@ const adminUnset = await db.prepare(
   'SELECT id FROM users WHERE tenant_id = ? AND email = ? AND password_hash IS NULL'
 ).getAsync(tenantId, adminEmail);
 if (adminUnset) {
-  const isProd = process.env.NODE_ENV === 'production' && process.env.ALLOW_DEV_PASSWORD !== '1';
+  const isProd = isProductionProcess && process.env.ALLOW_DEV_PASSWORD !== '1';
   const initialPassword = String(process.env.ADMIN_INITIAL_PASSWORD || (isProd ? '' : 'admin123'));
   if (isProd && initialPassword.length < 12) {
     throw new Error('ADMIN_INITIAL_PASSWORD (>=12 characters) is required for the first production admin login');

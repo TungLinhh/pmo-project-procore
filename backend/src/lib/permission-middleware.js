@@ -24,6 +24,12 @@ const ROUTE_MODULE_MAP = [
   // Explorer + lineage đọc xuyên miền theo tenant (handler tự khoá tenant):
   // control/read là cổng tối thiểu cho demo; siết theo từng entity là việc sau.
   { method:'GET', pattern:/^\/api\/entities(?:\/|$)/, module:'control', action:'read' },
+  // Mẫu biểu pháp lý: đọc theo control/read (CEO qua control apply/read của
+  // held set đều qua được cổng này ở tầng route requireRole admin/ceo giữ
+  // nguyên cho ghi). Trước vòng 5 N11: thiếu rule -> CEO/PM/PMO đều 403.
+  { method:'GET', pattern:/^\/api\/(?:legal-templates(?:\/|$)|projects\/\d+\/legal-template(?:\/|$))/, module:'control', action:'read' },
+  { method:'POST', pattern:/^\/api\/legal-templates$/, module:'control', action:'apply' },
+  { method:'PATCH', pattern:/^\/api\/legal-templates\/\d+/, module:'control', action:'apply' },
   { method:'GET', pattern:/^\/api\/lineage(?:\/|$)/, module:'control', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/department-mappings$/, module:'work_item', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/(uploads|bim-models)$/, module:'file_upload', action:'read' },

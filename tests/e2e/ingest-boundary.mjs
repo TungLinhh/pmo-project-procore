@@ -111,6 +111,24 @@ try {
   const reCfg = await post(adminToken, `/api/upload/${uploadId}/configure`, { project_id: reProject.id, doc_type: 'construction_schedule' });
   ok(reCfg.status === 409 && reCfg.data?.code === 'UPLOAD_ALREADY_COMMITTED',
     `configure lại upload SUCCESS cũng bị chặn (HTTP ${reCfg.status} code=${reCfg.data?.code})`);
+  // N7 (vòng 5): đổi doc_type sang daily_report không mở khoá upload SUCCESS.
+  const reCfgDaily = await post(adminToken, `/api/upload/${uploadId}/configure`, { project_id: reProject.id, doc_type: 'daily_report' });
+  ok(reCfgDaily.status === 409 && reCfgDaily.data?.code === 'UPLOAD_ALREADY_COMMITTED',
+    `configure SUCCESS bằng doc_type daily_report vẫn bị chặn 409 (HTTP ${reCfgDaily.status} code=${reCfgDaily.data?.code})`);
+
+  // N8 (vòng 5): nạp thẳng file 0 dòng parse được -> 422 + FAILED, không khoá SUCCESS.
+  const garbageBook = (() => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['code'], ['XYZ']]), 'S1');
+    return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  })();
+  const garbageProject = await createProject('GARBAGE');
+  const garbage = await uploadBuffer(adminToken, garbageBook, `Tien do garbage ${ts}.xlsx`, { project_code: garbageProject.code });
+  const garbageStatus = garbage.body?.upload_id
+    ? (await owner.prepare('SELECT status FROM file_uploads WHERE id = ?').getAsync(garbage.body.upload_id))?.status : null;
+  ok(garbage.status === 422 && garbage.body?.code === 'NO_ROWS_PARSED' && garbageStatus === 'FAILED',
+    `nạp thẳng 0 dòng -> 422 NO_ROWS_PARSED + FAILED (HTTP ${garbage.status} code=${garbage.body?.code} db=${garbageStatus})`);
+
   const edited = await owner.prepare('SELECT name_vi FROM construction_schedule_items WHERE upload_id = ?').allAsync(uploadId);
   ok(edited.some((r) => r.name_vi === 'USER-EDIT'), `dữ liệu sửa tay còn nguyên (${edited.map((r) => r.name_vi).join(',')})`);
 

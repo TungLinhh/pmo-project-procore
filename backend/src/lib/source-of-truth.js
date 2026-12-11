@@ -397,7 +397,7 @@ const MATERIAL_V2_SQL = `SELECT s.id, s.code, s.title_vi AS title, s.title_en, s
  ORDER BY s.id`;
 const MATERIAL_LEGACY_SQL = `SELECT ms.id, ms.submittal_code AS code, ms.status, ms.work_item_id,
        ms.sla_deadline, ms.supervisor_deadline, ms.submitted_date AS submitted_at,
-       ms.approved_date AS approved_at, ms.created_at, ms.escalated_at, ms.material_id,
+       ms.approved_date AS approved_at, ms.created_at, ms.escalated_at, ms.escalated_at AS tvgs_escalated_at, ms.material_id,
        m.material_code, m.name_vi AS title
   FROM material_submittals ms LEFT JOIN materials m ON m.id = ms.material_id
  WHERE ms.project_id = ? ORDER BY ms.id`;

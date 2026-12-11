@@ -473,8 +473,8 @@ router.patch('/daily-reports/:id/materials/:itemId', async (req, res) => {
     if (!item) return res.status(404).json({ error: 'Daily material not found', code: 'MATERIAL_NOT_FOUND' });
     const b = req.body || {};
     const fields = [];
-    const params = [];
-    const set = (column, value) => { fields.push(`${column} = $${params.length + 2}`); params.push(value); };
+    const params = [item.id];
+    const set = (column, value) => { fields.push(`${column} = $${params.length + 1}`); params.push(value); };
     if (b.material_code !== undefined) set('material_code', b.material_code == null ? null : String(b.material_code).trim().slice(0, 50));
     if (b.name_vi !== undefined || b.material_name_vi !== undefined) {
       const value = b.name_vi !== undefined ? b.name_vi : b.material_name_vi;
@@ -488,7 +488,6 @@ router.patch('/daily-reports/:id/materials/:itemId', async (req, res) => {
       set('quantity', qty);
     }
     if (fields.length === 0) return badField(res, 'no updatable fields');
-    params.push(item.id);
     const row = await withAudit(req, {
       action: 'UPDATE', resourceType: 'daily_material', resourceId: item.id,
       context: { daily_report_id: report.id, project_id: report.project_id },
@@ -570,15 +569,14 @@ function registerTextChildren({ route, table, columns, required, resourceType, l
       if (!item) return res.status(404).json({ error: `${label} not found`, code: 'CHILD_NOT_FOUND' });
       const b = req.body || {};
       const fields = [];
-      const params = [];
+      const params = [item.id];
       for (const column of columns) {
         if (b[column] === undefined) continue;
-        fields.push(`${column} = $${params.length + 2}`);
+        fields.push(`${column} = $${params.length + 1}`);
         params.push(b[column] == null || b[column] === '' ? null : String(b[column]).trim().slice(0, 4000));
       }
       if (fields.length === 0) return badField(res, 'no updatable fields');
-      params.push(item.id);
-      const row = await withAudit(req, {
+        const row = await withAudit(req, {
         action: 'UPDATE', resourceType, resourceId: item.id,
         context: { daily_report_id: report.id, project_id: report.project_id },
         before: item, after: b,
@@ -825,8 +823,8 @@ router.patch('/daily-reports/:id/manpower/:logId', async (req, res) => {
     if (!item) return res.status(404).json({ error: 'Manpower log not found', code: 'MANPOWER_NOT_FOUND' });
     const b = req.body || {};
     const fields = [];
-    const params = [];
-    const set = (column, value) => { fields.push(`${column} = $${params.length + 2}`); params.push(value); };
+    const params = [item.id];
+    const set = (column, value) => { fields.push(`${column} = $${params.length + 1}`); params.push(value); };
     if (b.role_code !== undefined) set('role_code', b.role_code == null ? null : String(b.role_code).slice(0, 50));
     if (b.role_name_vi !== undefined) set('role_name_vi', b.role_name_vi == null ? null : String(b.role_name_vi).slice(0, 500));
     if (b.notes !== undefined) set('notes', b.notes == null ? null : String(b.notes).slice(0, 2000));
@@ -842,7 +840,6 @@ router.patch('/daily-reports/:id/manpower/:logId', async (req, res) => {
       set('headcount', headcount);
     }
     if (fields.length === 0) return badField(res, 'no updatable fields');
-    params.push(item.id);
     const row = await withAudit(req, {
       action: 'UPDATE', resourceType: 'daily_manpower', resourceId: item.id,
       context: { daily_report_id: report.id, project_id: report.project_id },

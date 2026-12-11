@@ -50,6 +50,10 @@ import { applyTenantGuc, resetTenantGuc } from '../lib/tenant.js';
 // loading it must not turn a dev/test process into a production one: the
 // production checks below use this snapshot, not process.env afterwards.
 const isProduction = process.env.NODE_ENV === 'production';
+// Snapshot trước khi dotenv nạp backend/.env (file dev có thể ghi
+// NODE_ENV=production): entrypoint khác (init.js) phải dùng hằng này,
+// không đọc process.env trực tiếp sau khi .env đã ghi đè (vòng 5 N1).
+export const isProductionProcess = isProduction;
 const hasDatabaseEnv = ['DATABASE_URL', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']
   .some((key) => process.env[key] != null && process.env[key] !== '');
 const hasAppRoleEnv = ['APP_DATABASE_URL', 'APP_DB_USER', 'APP_DB_PASSWORD']

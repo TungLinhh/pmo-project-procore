@@ -7,9 +7,10 @@
 //            material-submittals, payment, notifications, directives, materials,
 //            daily, sync, dashboard, master-data, business-process, upload, me)
 
-import 'dotenv/config';
+const isProductionAtBoot = process.env.NODE_ENV === 'production';
+await import('dotenv/config');
 import {assertDeploymentConfig} from './lib/deployment-checks.js';
-if(process.env.NODE_ENV==='production')assertDeploymentConfig();
+if (isProductionAtBoot) assertDeploymentConfig();
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
@@ -101,9 +102,9 @@ import { evaluateProductionEnv } from './lib/production-readiness.js';
 // in production: an owner/superuser request pool silently disables RLS, and a
 // weak app password is a known credential. Missing DB variables already throw
 // when db/index.js builds the URLs.
-if (process.env.NODE_ENV === 'production') {
+if (isProductionAtBoot) {
   const enforceAll = process.env.PRODUCTION_ENFORCE_READINESS === '1';
-  const mustPass = new Set(['app_db_user', 'app_db_password']);
+  const mustPass = new Set(['app_db_user', 'app_db_password', 'data_key']);
   const failed = evaluateProductionEnv()
     .filter((check) => !check.ok && (enforceAll || mustPass.has(check.id)));
   if (failed.length) {
@@ -122,7 +123,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Single-port production serves the SPA itself, so it needs no CORS at all.
 const corsOrigins = String(process.env.CORS_ORIGIN || '')
   .split(',').map((value) => value.trim()).filter(Boolean);
-if (process.env.NODE_ENV === 'production' && corsOrigins.length === 0) {
+if (isProductionAtBoot && corsOrigins.length === 0) {
   app.use(cors({ origin: false }));
 } else if (corsOrigins.length > 0) {
   app.use(cors({ origin: corsOrigins, credentials: false }));

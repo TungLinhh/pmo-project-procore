@@ -52,8 +52,13 @@ async function login(email) {
 // readSheet bỏ dòng trắng hoàn toàn (blankrows:false) nên mọi dòng phải có
 // một ký tự lấp ở cột 32 (không bộ phân tích nào đọc quá cột 31).
 const blank = () => { const r = Array(33).fill(null); r[32] = '.'; return r; };
-function dailyBuffer(sheetName) {
+function dailyBuffer(sheetName, { empty = false } = {}) {
   const grid = Array.from({ length: 85 }, blank);
+  if (empty) {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(grid), sheetName);
+    return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  }
   grid[1][24] = 'Người lập';
   grid[27][0] = 1; grid[27][1] = 'HẠNG MỤC A';
   grid[28][7] = 1; grid[28][8] = 'CÔNG TÁC A1'; grid[28][10] = 2;
@@ -65,9 +70,9 @@ function dailyBuffer(sheetName) {
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
 }
 
-async function uploadDaily(token, projectId, sheetName) {
+async function uploadDaily(token, projectId, sheetName, opts = {}) {
   const fd = new FormData();
-  fd.append('file', new Blob([dailyBuffer(sheetName)]), 'Bao cao cong viec.xlsx');
+  fd.append('file', new Blob([dailyBuffer(sheetName, opts)]), 'Bao cao cong viec.xlsx');
   const stagedRes = await fetch(`${base}/api/upload`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
   const staged = await stagedRes.json();
   assert.ok(staged.upload_id, `stage file: ${JSON.stringify(staged).slice(0, 300)}`);
@@ -208,6 +213,22 @@ try {
     client.release();
   }
   check('D2: unique index chặn dòng sống thứ hai cùng ngày (23505)', indexRejected, String(indexRejected));
+
+  // ── N6 (vòng 5): nạp sheet rỗng vào báo cáo DRAFT không được ghi đè cột đếm ──
+  const dateE = '2026-01-21';
+  await uploadDaily(admin, pid, '21.01.2026');
+  const [reportE] = await reportsOn(pid, dateE);
+  assert.ok(reportE);
+  const countsE1 = await childCounts(reportE.id);
+  const emptyCommit = await uploadDaily(admin, pid, '21.01.2026', { empty: true });
+  const [reportE2] = await reportsOn(pid, dateE);
+  const countsE2 = await childCounts(reportE2.id);
+  check('N6: nạp sheet rỗng không xoá dòng con',
+    sameCounts(countsE1, countsE2), `before=${JSON.stringify(countsE1)} after=${JSON.stringify(countsE2)}`);
+  check('N6: cột đếm khớp số dòng thật sau nạp rỗng',
+    Number(reportE2.work_items_count) === countsE2.work && Number(reportE2.materials_count) === countsE2.materials
+    && Number(reportE2.manpower_count) === countsE2.manpower && Number(reportE2.acceptance_count) === countsE2.acceptance,
+    `counters=${reportE2.work_items_count}/${reportE2.materials_count}/${reportE2.manpower_count}/${reportE2.acceptance_count} commit=${emptyCommit.commit.status}`);
 
   // ── D3: tổng hợp nhân lực không tính báo cáo CLOSED ─────────────────────
   const dateD = '2026-01-19';

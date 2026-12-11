@@ -111,6 +111,9 @@ production. Các giới hạn được gói ghi rõ:
 - Migrate tiếp `9999cq` (hình học zone cho mặt bằng demo):
   backup `data/backups/pmo-pre-migrate-20261210-zone-polygon.dump`
   (sha256 `1f78324e…1b18971eb90a32ab`), 109 file SQL / rank 96, `/api/ready` **200**.
+- Migrate tiếp `9999cr` (sửa trigger drawing_sheets + CHECK opinion cho legal_templates):
+  backup `data/backups/pmo-pre-migrate-20261210-cr.dump`
+  (sha256 `717d5b5f…cf30c7b36`), 110 file SQL / rank 97, `/api/ready` **200**.
 - Chưa TLS; chưa diễn tập khôi phục backup production; chưa build image/fresh boot;
   chưa có cảnh báo tự động (hiện chỉ ghi log); đo tải mới ở mức một tiến trình.
 - Các PASS của gói chỉ có hiệu lực trong phạm vi đã ghi: golden snapshot bất biến,

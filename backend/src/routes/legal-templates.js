@@ -119,17 +119,26 @@ legalTemplatesRouter.post('/', ...CAN_MANAGE, async (req, res) => {
       after: { code: parsed.code, regime: parsed.regime, status: 'DRAFT' },
       note: `Tạo mẫu biểu nháp ${parsed.code} (${parsed.regime})`,
     }, async (client) => {
+      // Version kế tiếp theo (tenant, code) — trước đây cứng =1 nên tạo mẫu
+      // thứ hai trùng khoá unique trả 500 (vòng 5 N13).
+      const nextVersion = (await client.query(
+        'SELECT COALESCE(MAX(version), 0) + 1 AS v FROM legal_templates WHERE tenant_id = $1 AND code = $2',
+        [req.user.tenant_id, parsed.code],
+      )).rows[0].v;
       const r = await client.query(
         `INSERT INTO legal_templates (tenant_id, code, regime, version, effective_from, effective_to, title_vi, body_template, variables, source_ref, status, lawyer_opinion_ref, created_by)
-         VALUES ($1,$2,$3,1,$4,$5,$6,$7,$8,$9,'DRAFT',$10,$11) RETURNING *`,
+         VALUES ($1,$2,$3,$12,$4,$5,$6,$7,$8,$9,'DRAFT',$10,$11) RETURNING *`,
         [req.user.tenant_id, parsed.code, parsed.regime, parsed.effective_from, parsed.effective_to ?? null,
           parsed.title_vi, parsed.body_template ?? null, JSON.stringify(parsed.variables ?? []),
-          parsed.source_ref ?? null, parsed.lawyer_opinion_ref ?? null, req.user.id],
+          parsed.source_ref ?? null, parsed.lawyer_opinion_ref ?? null, req.user.id, nextVersion],
       );
       return r.rows[0];
     });
     return res.status(201).json(created);
-  } catch (e) { return res.status(e.status || 500).json(errorBody(e)); }
+  } catch (e) {
+    if (String(e.code) === '23505') return res.status(409).json({ error: 'Phiên bản mẫu biểu vừa bị tạo bởi người khác — thử lại', code: 'DUPLICATE_VERSION' });
+    return res.status(e.status || 500).json(errorBody(e));
+  }
 });
 
 legalTemplatesRouter.patch('/:id', ...CAN_MANAGE, async (req, res) => {
@@ -147,6 +156,12 @@ legalTemplatesRouter.patch('/:id', ...CAN_MANAGE, async (req, res) => {
         [req.params.id, req.user.tenant_id],
       )).rows[0];
       if (!cur) throw Object.assign(Error('Legal template not found'), { status: 404 });
+      // Cổng D3 không cho xoá văn bản luật sư khi mẫu đang duyệt/phát hành,
+      // kể cả khi không đổi trạng thái (vòng 5 N12).
+      if ('lawyer_opinion_ref' in parsed && !parsed.lawyer_opinion_ref
+        && ['LAWYER_REVIEWED', 'ACTIVE'].includes(cur.status)) {
+        throw Object.assign(Error('Cổng phát hành D3: không xoá lawyer_opinion_ref khi mẫu đang duyệt/phát hành'), { status: 422, code: 'LAWYER_OPINION_REQUIRED' });
+      }
       const next = parsed.status || cur.status;
       if (next !== cur.status) {
         if (!TRANSITIONS[cur.status]?.includes(next)) {
@@ -158,7 +173,13 @@ legalTemplatesRouter.patch('/:id', ...CAN_MANAGE, async (req, res) => {
         }
       }
       const merged = { ...cur, ...parsed };
-      if (merged.effective_to && !(merged.effective_to > merged.effective_from)) {
+      const fromDay = merged.effective_from instanceof Date
+        ? `${merged.effective_from.getFullYear()}-${String(merged.effective_from.getMonth() + 1).padStart(2, '0')}-${String(merged.effective_from.getDate()).padStart(2, '0')}`
+        : String(merged.effective_from || '');
+      const toDay = merged.effective_to instanceof Date
+        ? `${merged.effective_to.getFullYear()}-${String(merged.effective_to.getMonth() + 1).padStart(2, '0')}-${String(merged.effective_to.getDate()).padStart(2, '0')}`
+        : String(merged.effective_to || '');
+      if (merged.effective_to && !(toDay > fromDay)) {
         throw Object.assign(Error('effective_to must be after effective_from'), { status: 422 });
       }
       const r = await client.query(

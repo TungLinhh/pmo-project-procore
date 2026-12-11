@@ -2,6 +2,7 @@ import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useEscape } from '../hooks/useEscape.js';
 import { authorizedFetch } from '../api/index.js';
 import { DataState } from './DataState.jsx';
+import LineageView from './LineageView.jsx';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDate, formatApiDay, formatApiNumber } from '../utils/datetime.js';
 
@@ -97,6 +98,20 @@ function isScalar(value) {
   return value == null || ['string', 'number', 'boolean'].includes(typeof value);
 }
 
+// Nhóm entity drawer <-> type của GET /api/lineage/by-entity (backend
+// routes/lineage.js ENTITY_TYPES). Chỉ gồm mã drawer có thật trong
+// entity-registry; generic_sheet không có mã drawer nên không nằm đây.
+const LINEAGE_TYPE_BY_ENTITY = {
+  activity: 'activity',
+  submittal: 'submittal',
+  purchase_order: 'purchase_order',
+  payment_request: 'payment_request',
+  ncr: 'ncr',
+  issue: 'issue',
+  daily_report: 'daily_report',
+  boq_item: 'boq_item',
+};
+
 export default function ObjectDrawer({
   entityType,
   entityId,
@@ -104,6 +119,9 @@ export default function ObjectDrawer({
   onClose,
   apiBasePath = '/api/entities',
   onNavigate,
+  showLineage = false,
+  lineageTitle,
+  onOpenFile,
 }) {
   const lang = useLang();
   const canFetch = Boolean(open && entityType && entityId != null && entityId !== '');
@@ -122,6 +140,35 @@ export default function ObjectDrawer({
     },
     { detail: null, history: [] },
   );
+
+  // Lineage là phụ: fetch riêng, lỗi của nó không làm mất phần chi tiết.
+  // lineageTitle nhận khoá i18n hoặc chuỗi thuần — t() trả nguyên khoá khi
+  // không tìm thấy (i18n/index.js), nên cả hai trường hợp đều đúng.
+  const lineageType = showLineage ? LINEAGE_TYPE_BY_ENTITY[String(entityType || '')] : undefined;
+  const lineageResource = useAsyncResource(
+    open && lineageType && entityId != null && entityId !== ''
+      ? JSON.stringify(['lineage', lineageType, entityId])
+      : null,
+    async () => fetchEntityJson(
+      `/api/lineage/by-entity?type=${encodeURIComponent(lineageType)}&id=${encodeURIComponent(entityId)}`,
+    ),
+    null,
+  );
+
+  const handleOpenLineageNode = (node) => {
+    if (!node) return;
+    if (node.kind === 'file') {
+      if (!onOpenFile) return;
+      // Node file của by-entity không mang fileId riêng: id dạng `file:<uploadId>`.
+      const fromId = /^file:(.+)$/.exec(String(node.id || ''));
+      const fileId = node.fileId ?? node.uploadId ?? fromId?.[1];
+      if (fileId != null && fileId !== '') onOpenFile(fileId, node);
+      return;
+    }
+    // Node table/audit không mang rowId nên tự bị bỏ qua ở đây.
+    if (node.entityType && node.rowId != null) onNavigate?.(node.entityType, node.rowId);
+  };
+
   useEscape(Boolean(open), onClose);
 
   if (!open) return null;
@@ -133,6 +180,7 @@ export default function ObjectDrawer({
   const fields = entity
     ? Object.entries(entity).filter(([key, value]) => key !== 'tenant_id' && isScalar(value))
     : [];
+  const lineageHeading = t(lineageTitle || 'lineage.title');
 
   return (
     <div
@@ -238,6 +286,25 @@ export default function ObjectDrawer({
                 </ol>
               )}
             </section>
+
+            {lineageType ? (
+              <section aria-label={lineageHeading} style={{ marginTop: 20 }} data-testid="object-drawer-lineage">
+                <h3 style={{ margin: '0 0 8px' }}>{lineageHeading}</h3>
+                {lineageResource.loading ? <DataState kind="loading" /> : null}
+                {!lineageResource.loading && lineageResource.error ? (
+                  <DataState kind="error" reason={lineageResource.error.message} requestId={lineageResource.error.requestId} retry={lineageResource.reload} />
+                ) : null}
+                {!lineageResource.loading && !lineageResource.error && lineageResource.data?.nodes?.length ? (
+                  <LineageView
+                    graph={lineageResource.data}
+                    onOpenNode={onNavigate || onOpenFile ? handleOpenLineageNode : undefined}
+                  />
+                ) : null}
+                {!lineageResource.loading && !lineageResource.error && !lineageResource.data?.nodes?.length ? (
+                  <DataState kind="empty" reason={t('g.no_data')} />
+                ) : null}
+              </section>
+            ) : null}
           </>
         ) : null}
       </aside>

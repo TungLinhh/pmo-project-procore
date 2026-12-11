@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { construction, constructionProgress, dashboard, getUser, procurement, projects, request, submittals } from '../api/index.js';
+import { attention, construction, constructionProgress, dashboard, getUser, issues, procurement, projects, request, submittals } from '../api/index.js';
 import ScheduleGantt from '../components/ScheduleGantt.jsx';
 import ZoneMap from '../components/ZoneMap.jsx';
 import DependencyGraph from '../components/DependencyGraph.jsx';
 import DataState from '../components/DataState.jsx';
+import { toast } from '../components/toast.js';
 import PageShell from '../components/PageShell.jsx';
 import PillarControlPanel from '../components/PillarControlPanel.jsx';
 import VisualBuilder from '../components/VisualBuilder.jsx';
 import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { t, useLang } from '../i18n/index.js';
-import { formatApiCurrency, formatApiDate, formatApiDay, formatApiNumber } from '../utils/datetime.js';
+import { formatApiCurrency, formatApiDate, formatApiDay, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
 import '../styles/command-center.css';
 
 // Portfolio health order: worst first (red, yellow, unknown, green).
@@ -260,6 +261,35 @@ export default function CommandCenter() {
   const [aiCard, setAiCard] = useKeyedState(projectId, null);
   const [aiError, setAiError] = useKeyedState(projectId, null);
   const [aiBusy, setAiBusy] = useState(false);
+  const [inboxAssigned, setInboxAssigned] = useState(() => new Set());
+  const [inboxDismissed, setInboxDismissed] = useState(() => new Set());
+  const [inboxBusyKey, setInboxBusyKey] = useState(null);
+  const inboxRes = useAsyncResource(
+    privileged && projectId ? `command-inbox:${projectId}` : null,
+    () => attention.get(projectId),
+    null,
+  );
+  const assignInboxItem = async (group, item, key) => {
+    if (inboxBusyKey) return;
+    setInboxBusyKey(key);
+    try {
+      await issues.create({
+        project_id: projectId,
+        title: String(item.label || item.code || item.id || ''),
+        body: `${group?.title || ''} — ${item.code || ''} · ${item.days_late ?? ''}`,
+        category: 'PROGRESS',
+        severity: item.priority === 'HIGH' ? 'HIGH' : 'MEDIUM',
+        source_resource: item.kind || group?.key || null,
+        source_id: item.resource_id ?? null,
+      });
+      setInboxAssigned((prev) => new Set(prev).add(key));
+      toast.success(t('cmd.inbox_assigned'));
+    } catch (e) {
+      toast.error(`${t('cmd.inbox_title')}: ${e.message}`);
+    } finally {
+      setInboxBusyKey(null);
+    }
+  };
   const [showPillarPanel, setShowPillarPanel] = useKeyedState(projectId, false);
 
   if (!privileged) {
@@ -664,6 +694,61 @@ export default function CommandCenter() {
                   </div>
                 </div>
               </div>
+            )}
+          </section>
+
+          <section className="command-panel" data-testid="command-inbox-panel">
+            <div className="section-title">
+              <span>{t('cmd.inbox_title')}</span>
+              {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
+            </div>
+            {!projectId ? (
+              <DataState kind="empty" reason={t('cmd.select_project')} />
+            ) : inboxRes.error ? (
+              <DataState kind="error" reason={inboxRes.error.message} requestId={inboxRes.error.requestId} retry={inboxRes.reload} />
+            ) : inboxRes.loading && !inboxRes.data ? (
+              <DataState kind="loading" />
+            ) : (
+              (() => {
+                const flat = (inboxRes.data?.groups || []).flatMap((g) => (g.items || []).map((item) => ({ group: g, item })));
+                const visible = flat.filter(({ item, group }) => !inboxDismissed.has(`${group.key}:${item.id}:${item.resource_id ?? ''}`)).slice(0, 8);
+                if (!visible.length) return <DataState kind="empty" reason={t('cmd.inbox_empty')} />;
+                return (
+                  <div className="data-table command-matrix-wrap">
+                    <div className="data-table-body">
+                      <table className="command-zone-table">
+                        <tbody>
+                          {visible.map(({ group, item }) => {
+                            const key = `${group.key}:${item.id}:${item.resource_id ?? ''}`;
+                            const assigned = inboxAssigned.has(key);
+                            return (
+                              <tr key={key}>
+                                <td>
+                                  <div>{item.label || item.code}</div>
+                                  <div className="meta">{group.title}{item.days_late != null ? ` · ${formatApiDuration(item.days_late, 'days')}` : ''}</div>
+                                </td>
+                                <td className="num">
+                                  {assigned ? (
+                                    <span className="meta">{t('cmd.inbox_assigned')}</span>
+                                  ) : (
+                                    <>
+                                      <button type="button" className="btn btn-secondary btn-sm" disabled={inboxBusyKey === key} onClick={() => assignInboxItem(group, item, key)}>{t('cmd.inbox_assign')}</button>{' '}
+                                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setInboxDismissed((prev) => new Set(prev).add(key))}>{t('cmd.inbox_dismiss')}</button>
+                                    </>
+                                  )}
+                                </td>
+                                <td className="num">
+                                  {item.href ? <a className="btn btn-secondary btn-sm" href={item.href}>{t('cmd.inbox_open')}</a> : null}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })()
             )}
           </section>
 

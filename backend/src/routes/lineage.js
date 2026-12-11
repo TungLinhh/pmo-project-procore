@@ -12,6 +12,7 @@ import { Router } from 'express';
 import { requireAuth } from '../lib/auth.js';
 import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
+import { checkProjectAccess } from '../lib/project-access.js';
 import { errorBody } from '../lib/error-body.js';
 
 const MAX_NODES = 80;
@@ -377,6 +378,10 @@ router.get('/by-upload/:uploadId', async (req, res) => {
     }
     const result = await buildUploadGraph(getDb(), req.user.tenant_id, uploadId, { projectId });
     if (!result) return res.status(404).json({ error: 'Upload not found' });
+    const fileProjectId = result.file?.project_id ?? projectId;
+    if (fileProjectId != null && !(await checkProjectAccess(req.user, fileProjectId))) {
+      return res.status(404).json({ error: 'Upload not found' });
+    }
     res.json(result);
   } catch (e) {
     res.status(e.status || 500).json(errorBody(e));
@@ -392,6 +397,16 @@ router.get('/by-entity', async (req, res) => {
     if (!ENTITY_TYPES[type]) return res.status(404).json({ error: 'Unknown entity type' });
     const result = await buildEntityGraph(getDb(), req.user.tenant_id, type, id);
     if (!result) return res.status(404).json({ error: 'Entity not found' });
+    let entityProjectId = result.entity?.project_id ?? null;
+    if (entityProjectId == null && type === 'payment_request') {
+      const chain = await getDb().prepare(
+        'SELECT _c.project_id AS pid FROM payment_requests _pr JOIN invoices _i ON _i.id = _pr.invoice_id JOIN contracts _c ON _c.id = _i.contract_id WHERE _pr.id = ?',
+      ).getAsync(id);
+      entityProjectId = chain?.pid != null ? Number(chain.pid) : null;
+    }
+    if (entityProjectId != null && !(await checkProjectAccess(req.user, entityProjectId))) {
+      return res.status(404).json({ error: 'Entity not found' });
+    }
     res.json(result);
   } catch (e) {
     res.status(e.status || 500).json(errorBody(e));

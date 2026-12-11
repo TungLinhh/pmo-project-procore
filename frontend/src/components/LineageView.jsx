@@ -87,6 +87,11 @@ export default function LineageView({ graph, onOpenNode, height = 320, emptyText
   const width = PAD * 2 + (maxCol + 1) * NODE_W + maxCol * COL_GAP;
   const totalHeight = Math.max(Number(height) || 0, HEADER_H + contentH + PAD * 2);
   const clickable = typeof onOpenNode === 'function';
+  const handleNodeKeyDown = (event, node) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onOpenNode?.(node);
+  };
 
   return (
     <div style={{ overflowX: 'auto', maxWidth: '100%' }} data-testid="lineage-view">
@@ -151,7 +156,11 @@ export default function LineageView({ graph, onOpenNode, height = 320, emptyText
               key={node.id}
               data-testid={`lineage-node-${node.id}`}
               data-kind={kind}
+              role={clickable ? 'button' : undefined}
+              tabIndex={clickable ? 0 : undefined}
+              aria-label={clickable ? (meta ? `${label} — ${meta}` : label) : undefined}
               onClick={clickable ? () => onOpenNode(node) : undefined}
+              onKeyDown={clickable ? (event) => handleNodeKeyDown(event, node) : undefined}
               style={{ cursor: clickable ? 'pointer' : 'default' }}
             >
               <title>{meta ? `${label} — ${meta}` : label}</title>

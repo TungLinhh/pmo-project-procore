@@ -95,6 +95,40 @@ try {
     method: 'POST', body: JSON.stringify({ category: 'PPE', description: 'Nhắc 2 công nhân đội mũ bảo hộ' }),
   });
   check('thêm ghi nhận an toàn', safety.status === 201 && safety.data.description.includes('mũ bảo hộ'), `${safety.status}`);
+  // ── PATCH bảng con không được ghi sang dòng khác (bind $1=id — hồi quy vòng 5) ──
+  const mat2 = await api(siteToken, `/api/daily-reports/${reportId}/materials`, {
+    method: 'POST', body: JSON.stringify({ material_code: 'THEP-D8', name_vi: 'Thép D8', unit: 'kg', quantity: 500 }),
+  });
+  const patchMat = await api(siteToken, `/api/daily-reports/${reportId}/materials/${mat.data.id}`, {
+    method: 'PATCH', body: JSON.stringify({ name_vi: 'Xi măng PCB40 (sửa)', quantity: 25 }),
+  });
+  check('PATCH vật tư đúng dòng', patchMat.status === 200 && patchMat.data.name_vi === 'Xi măng PCB40 (sửa)' && Number(patchMat.data.quantity) === 25,
+    `${patchMat.status} ${patchMat.data.name_vi} qty=${patchMat.data.quantity}`);
+  const matRows = (await s.db.query('SELECT id, name_vi, quantity FROM daily_materials WHERE daily_report_id = $1 ORDER BY id', [reportId])).rows;
+  check('dòng vật tư kề nguyên vẹn sau PATCH', matRows.length === 2 && matRows[1].name_vi === 'Thép D8' && Number(matRows[1].quantity) === 500,
+    JSON.stringify(matRows));
+  const safety2 = await api(siteToken, `/api/daily-reports/${reportId}/safety`, {
+    method: 'POST', body: JSON.stringify({ category: 'PPE', description: 'Nhắc thêm găng tay' }),
+  });
+  const patchSafety = await api(siteToken, `/api/daily-reports/${reportId}/safety/${safety.data.id}`, {
+    method: 'PATCH', body: JSON.stringify({ description: 'Đã nhắc mũ bảo hộ lần 2' }),
+  });
+  const safetyRows = (await s.db.query('SELECT id, description FROM daily_safety WHERE daily_report_id = $1 ORDER BY id', [reportId])).rows;
+  check('PATCH an toàn đúng dòng', patchSafety.status === 200 && safetyRows.length === 2 && safetyRows[1].description === 'Nhắc thêm găng tay',
+    `${patchSafety.status} ${JSON.stringify(safetyRows)}`);
+  const mp = await api(siteToken, `/api/daily-reports/${reportId}/manpower`, {
+    method: 'POST', body: JSON.stringify({ role_name_vi: 'Thợ điện', headcount: 4 }),
+  });
+  const mp2 = await api(siteToken, `/api/daily-reports/${reportId}/manpower`, {
+    method: 'POST', body: JSON.stringify({ role_name_vi: 'Thợ nước', headcount: 2 }),
+  });
+  const patchMp = await api(siteToken, `/api/daily-reports/${reportId}/manpower/${mp.data.id}`, {
+    method: 'PATCH', body: JSON.stringify({ headcount: 6, role_name_vi: 'Thợ điện (sửa)' }),
+  });
+  const mpRows = (await s.db.query('SELECT id, role_name_vi, headcount FROM daily_manpower WHERE daily_report_id = $1 ORDER BY id', [reportId])).rows;
+  check('PATCH nhân lực đúng dòng', patchMp.status === 200 && mpRows.length === 2 && mpRows[0].role_name_vi === 'Thợ điện (sửa)' && mpRows[1].role_name_vi === 'Thợ nước' && Number(mpRows[1].headcount) === 2,
+    `${patchMp.status} ${JSON.stringify(mpRows)}`);
+
   const info = await api(siteToken, `/api/daily-reports/${reportId}/infos`, {
     method: 'POST', body: JSON.stringify({ category: 'Thời tiết', description: 'Mưa chiều 30 phút' }),
   });
@@ -106,8 +140,8 @@ try {
   // ── Trình — duyệt ────────────────────────────────────────────────────────
   const beforeSubmit = await api(siteToken, `/api/daily-reports/${reportId}/full`);
   check('báo cáo đầy đủ trước khi trình', beforeSubmit.status === 200
-    && beforeSubmit.data.items.length === 2 && beforeSubmit.data.materials.length === 1
-    && beforeSubmit.data.safety.length === 1, JSON.stringify({ items: beforeSubmit.data.items.length, mats: beforeSubmit.data.materials.length, safety: beforeSubmit.data.safety.length }));
+    && beforeSubmit.data.items.length === 2 && beforeSubmit.data.materials.length === 2
+    && beforeSubmit.data.safety.length === 2, JSON.stringify({ items: beforeSubmit.data.items.length, mats: beforeSubmit.data.materials.length, safety: beforeSubmit.data.safety.length }));
 
   const submitted = await api(siteToken, `/api/daily-reports/${reportId}/submit`, { method: 'POST' });
   check('site trình báo cáo', submitted.status === 200 && submitted.data.status === 'SUBMITTED', `${submitted.status} ${submitted.data.status}`);

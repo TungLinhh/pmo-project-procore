@@ -155,6 +155,19 @@ router.post('/', upload.single('file'), async (req, res) => {
     }
     const result = outcome.result;
     const totalRows = (result.ok || 0) + (result.errors || 0);
+    // 0 dòng parse được mà khoá SUCCESS là bắt file chết: configure lại bị
+    // 409 vĩnh viễn. Đánh dấu FAILED + 422 như wizard commit (vòng 5 N8).
+    if (totalRows === 0) {
+      await db.prepare(
+        `UPDATE file_uploads SET status = ?, total_rows = 0, ok_rows = 0, error_rows = 0, report_json = ? WHERE id = ?`
+      ).runAsync(UPLOAD_STATUS.FAILED, JSON.stringify({ ...result, error: 'NO_ROWS_PARSED' }), staged.upload_id);
+      return res.status(422).json({
+        error: 'Không parse được dòng dữ liệu nào từ file — kiểm tra lại loại tài liệu hoặc cấu trúc header',
+        code: 'NO_ROWS_PARSED',
+        upload_id: staged.upload_id,
+        project: { id: project.id, code: project.code }, zone,
+      });
+    }
     const status = statusFromCounts(result.ok, result.errors);
     // staged.id was undefined (stageFile returns upload_id) so this UPDATE
     // matched nothing: the row stayed STAGED even though rows were written,
