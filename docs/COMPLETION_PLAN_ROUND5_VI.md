@@ -1,0 +1,86 @@
+# Kế hoạch hoàn thiện theo BUG_REPORT_ROUND5
+
+Nguồn: `artifacts/bug-report-2026-12-10/BUG_REPORT_ROUND5_VI.md` (§11 là thứ tự sửa
+đề xuất). Trạng thái cập nhật tại HEAD sau commit `d30b3e2`.
+
+## Đã xong
+
+- **Batch A — an toàn dữ liệu ingest/daily**
+  - PATCH bảng con báo cáo ngày: bind đúng `$1=id` (materials, text-children,
+    manpower) + khẳng định hồi quy trong `field-input.mjs` (sửa một dòng, dòng
+    kề nguyên vẹn).
+  - N6 nạp lại sheet rỗng: không tái hiện qua API (commit rỗng bị chặn 422,
+    cột đếm nguyên vẹn) — đã khóa bằng ca kiểm trong `daily-reupload-guard.mjs`.
+  - N7 wizard: miễn trừ SUCCESS chỉ khi file đã commit bằng chính
+    `daily_report`; N8 nạp thẳng 0 dòng → 422 `NO_ROWS_PARSED` + status FAILED.
+    Khẳng định trong `ingest-boundary.mjs`.
+- **Batch B — cấu hình, quyền, cổng D3, phạm vi dự án**
+  - N1: snapshot `NODE_ENV` trước khi dotenv nạp `.env` (`db/index.js` export
+    `isProductionProcess`; `init.js` và server dùng snapshot).
+  - N2: `data_key` vào mustPass lúc boot production.
+  - N10: legacy MSB trả `escalated_at AS tvgs_escalated_at` (hết lặp leo thang).
+  - N11: rule quyền `/api/legal-templates` + `/projects/:id/legal-template`
+    (control) — CEO đọc được 200.
+  - N12: PATCH cấm xóa `lawyer_opinion_ref` khi đang duyệt/phát hành + CHECK ở
+    DB (migration `9999cr`).
+  - N13: POST version = max+1 theo (tenant, code), 23505 → 409.
+  - N14: trigger `drawing_revisions` sửa để so project của sheet với upload
+    (`9999cr`).
+  - Showcase §8: entities + lineage áp `checkProjectAccess` theo dự án
+    (PM không thành viên → 404 như `/zones`); legal PATCH chỉ
+    `effective_to` hợp lệ → 200.
+  - Hoàn thiện nối dây showcase: Inbox trong Command Center (giao xử lý tạo
+    Issue thật), ObjectDrawer mang Lineage theo mặc định từ Explorer.
+- Kiểm chứng đã chạy: `field-input` 34/34, `ingest-boundary` ALL PASS,
+  `daily-reupload-guard` ALL PASS, `legal-templates` ALL PASS, `schema`
+  52/52, `p3-ledger` ALL PASS, `rfi-drawings` ALL PASS, `npm test` 14/14,
+  smoke thật trên DB dev (PM bị 404 đúng chỗ, CEO đọc mẫu 200, version 2,
+  xóa opinion khi ACTIVE → 422).
+
+## Batch C — ngày tháng và validate đầu vào (§11.10–11)
+
+- Helper ngày nghiệp vụ thống nhất: CTL-05 `Math.max` trên chuỗi ngày → NaN,
+  `remainingDays` hụt một ngày, `workingDayBudget` lệch biên, OTD
+  `otd_pct=0` giả, S-curve quy ngày theo business TZ; các chỗ
+  `CURRENT_DATE` trong SQL (`raised_on`, `approved_date`, lead-time,
+  `effective_date`) đổi sang `BUSINESS_TODAY_SQL`.
+- Validate id/ngày trả 4xx thay vì 500: `GET /submittals/abc`, id path của
+  quality/issues/correspondence, `files[].upload_id` rác, FK body không phải
+  số ở master-data (hồi quy §6), id lồng ở suspensions/decision-sets/
+  data-readiness, tham số rác ở các route còn lại trong danh sách §2.2.
+- `ScheduleGantt` lệch một ngày dưới TZ +07 ở đường parse chuỗi ngày.
+
+## Batch D — S2 còn lại trong miền nghiệp vụ (§4)
+
+- N3 submittal PATCH: audit chỉ ghi trường thực sự được ghi.
+- N4 GRN `lines:[null]` → 422 thay vì TypeError 500.
+- N5 trần PO theo MR với dòng không link (đã đo SUSPECTED — xác minh lại
+  trước khi sửa).
+- N15/N16: CompressPanel/PillarControlPanel xóa preview cũ khi tham số đổi.
+- N17 + cắt cứng UI: CommandCenter và các màn còn lại hiển thị tổng/truncated
+  thay vì cắt im lặng (kèm trang hóa phía sau nơi thiếu).
+- N18 MasterDataList: generation guard cho hai lần tải đua nhau.
+- N19 `sp_ap`: `contracts.total_value` không được lấy từ đợt thanh toán đầu
+  làm trần.
+- N9 SSRF guard cho IPv6 literal/hostname nội bộ phân giải được.
+
+## Batch E — nền còn lại của kế hoạch showcase (§11.5, §11.13–14 + lát 4–5)
+
+- Nguồn sự thật legacy/v2: đường migrate `material_submittals` → v2; một định
+  nghĩa "quá hạn" cho shop/MSB/payment dùng chung attention/health/màn chi
+  tiết; `workflow-evidence` dùng `classifySubmittal`; dashboard đọc qua
+  adapter thay vì đếm v2 trực tiếp.
+- CSV ingest tùy ý vào đường generic (đã thiết kế ở vòng 3 trước khi dừng vì
+  quota subagent — làm trực tiếp, kèm test riêng).
+- DB runner: advisory lock quanh migrate, ledger adoption trong transaction,
+  `9999by` idempotent khi crash giữa chừng (§11.13).
+- Index FK nóng + dọn index trùng (§11.14, chọn lọc theo truy vấn thật).
+- Chốt hạ: chạy trọn release gate (`npm run test:release`) trên code đóng
+  băng, không sửa file giữa lượt; mục còn mở ghi rõ trong báo cáo cuối
+  (mẫu biểu chờ luật sư, đo thực địa chờ khách thật).
+
+## Kỷ luật mỗi batch
+
+Sửa theo nguyên nhân gốc, thêm khẳng định hồi quy vào bài test sẵn có, chạy
+bài liên quan + `npm test` trước khi commit; migration mới luôn kèm rank,
+canary và số liệu `AGENTS.md`/`ACCEPTANCE_STATUS_VI.md` trong cùng đợt.
