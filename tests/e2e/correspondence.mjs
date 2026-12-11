@@ -99,5 +99,8 @@ ok(resend.status === 422, `gửi lại thư đã SENT -> 422 (got ${resend.statu
 const list = await api(`/api/projects/${PID}/correspondences`, { headers: H });
 ok(Array.isArray(list.data) && list.data.length === 7, `list sổ văn bản = 7 gồm thư trả lời + thư nháp đã gửi (got ${list.data?.length})`);
 
+const badId = await api('/api/correspondences/abc', { headers: H });
+ok(badId.status === 404, `GET /correspondences/abc -> 404 (got ${badId.status})`);
+
 await closeDb();
 summary();

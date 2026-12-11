@@ -410,6 +410,8 @@ try {
   check('sự cố cấp 2/2: đóng thật và vẫn giữ investigator',
     hseLevel2.status === 200 && hseLevel2.data?.status === 'CLOSED' && hseLevel2.data?.investigator === 'Nguyễn Văn An',
     `${hseLevel2.status} ${hseLevel2.data?.status} investigator=${hseLevel2.data?.investigator}`);
+  const badNcr = await api(admin, '/api/ncrs/abc');
+  check('GET /ncrs/abc -> 404 (khong 500)', badNcr.status === 404, String(badNcr.status));
 } finally {
   await s.close();
 }

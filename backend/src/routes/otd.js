@@ -158,7 +158,7 @@ router.get('/', async (req, res) => {
       zone_code: z.zone_code,
       total: Number(z.total),
       on_time: Number(z.on_time),
-      otd_pct: Number(z.total) > 0 ? Math.round((Number(z.on_time) / Number(z.total)) * 1000) / 10 : 0,
+      otd_pct: Number(z.total) > 0 ? Math.round((Number(z.on_time) / Number(z.total)) * 1000) / 10 : null,
     })),
     trend: trend.map(t => ({
       month: dateOnly(t.month),

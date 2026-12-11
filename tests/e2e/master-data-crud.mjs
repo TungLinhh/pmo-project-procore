@@ -176,4 +176,7 @@ psql(`DELETE FROM departments WHERE code = '${CODE}'`);
 psql(`DELETE FROM vendors WHERE code LIKE '${CODE}-B%'`);
 ok(psql(`SELECT count(*) FROM vendors WHERE code LIKE '${CODE}-B%'`) === '0', 'đã dọn 510 vendor nền');
 
+const badFk = await api('/api/master-data/workers', { method: 'POST', headers: H, body: JSON.stringify({ full_name: 'FK Test', team_id: 'abc' }) });
+ok(badFk.status === 400, `POST workers team_id rac -> 400 (got ${badFk.status})`);
+
 summary();

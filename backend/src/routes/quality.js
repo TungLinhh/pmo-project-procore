@@ -66,6 +66,10 @@ async function projectOr404(req, res) {
 // Đọc một dòng theo id + tenant rồi kiểm quyền dự án. Dùng cho mọi resource
 // không nằm trong URL dự án (NCR, sự cố, hành động, dòng checklist).
 async function scopedRow(req, res, table, label) {
+  if (!/^\d+$/.test(String(req.params.id || '')) || Number(req.params.id) > 2147483647) {
+    res.status(404).json({ error: `${label} not found` });
+    return null;
+  }
   const row = await getDb().prepare(`SELECT * FROM ${table} WHERE id = ? AND tenant_id = ?`)
     .getAsync(Number(req.params.id), req.user.tenant_id);
   if (!row) {
@@ -344,7 +348,7 @@ projectQualityRouter.get('/qa-inspections/:inspectionId/items', async (req, res)
     if (!project) return;
     const inspection = await getDb().prepare(
       'SELECT id FROM qa_inspections WHERE id = ? AND tenant_id = ? AND project_id = ?',
-    ).getAsync(Number(req.params.inspectionId), req.user.tenant_id, project.id);
+    ).getAsync(/^\d+$/.test(String(req.params.inspectionId || '')) ? Number(req.params.inspectionId) : -1, req.user.tenant_id, project.id);
     if (!inspection) return res.status(404).json({ error: 'Inspection not found' });
     const rows = await getDb().prepare(
       'SELECT * FROM qa_inspection_items WHERE inspection_id = ? ORDER BY seq, id',
@@ -359,7 +363,7 @@ projectQualityRouter.post('/qa-inspections/:inspectionId/items', async (req, res
     if (!project) return;
     const inspection = await getDb().prepare(
       'SELECT * FROM qa_inspections WHERE id = ? AND tenant_id = ? AND project_id = ?',
-    ).getAsync(Number(req.params.inspectionId), req.user.tenant_id, project.id);
+    ).getAsync(/^\d+$/.test(String(req.params.inspectionId || '')) ? Number(req.params.inspectionId) : -1, req.user.tenant_id, project.id);
     if (!inspection) return res.status(404).json({ error: 'Inspection not found' });
     if (inspection.status === 'PASSED') return bad(res, 'Nghiệm thu đã PASSED, không sửa checklist', 'INSPECTION_LOCKED');
     const items = Array.isArray(req.body?.items) ? req.body.items : [req.body];

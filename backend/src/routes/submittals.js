@@ -49,6 +49,9 @@ async function resolveFiles(client, tenantId, projectId, files) {
       throw Object.assign(new Error('files[] entries must be objects'), { status: 422 });
     }
     if (item.upload_id != null) {
+      if (!/^\d+$/.test(String(item.upload_id)) || Number(item.upload_id) > 2147483647) {
+        throw Object.assign(new Error('files[] upload_id must be a positive integer'), { status: 422 });
+      }
       const up = (await client.query(
         'SELECT id, original_filename, file_hash, storage_key FROM file_uploads WHERE id = $1 AND tenant_id = $2 AND project_id = $3',
         [Number(item.upload_id), tenantId, projectId],
@@ -205,6 +208,13 @@ projectSubmittalsRouter.post('/', async (req, res) => {
 // ── Resource-scoped ───────────────────────────────────────────────────────────
 const router = Router();
 router.use(requireAuth);
+// id rác ('abc', vượt int4) phải là 404, không lọt xuống Postgres thành 500.
+router.use('/:id', (req, res, next) => {
+  if (!/^\d+$/.test(String(req.params.id || '')) || Number(req.params.id) > 2147483647) {
+    return res.status(404).json({ error: 'Submittal not found' });
+  }
+  return next();
+});
 router.use('/:id', requireResourceProject({ table: 'submittals' }));
 router.use(permissionMiddleware);
 

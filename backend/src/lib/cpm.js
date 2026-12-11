@@ -272,8 +272,11 @@ export function isSuspended(dateStr, gaps) {
 export function workingDayBudget(start, end, gaps = []) {
   const days = dateDiffDays(start, end);
   if (days == null || days < 0) return days;
+  // Ngân sách = số ngày làm việc còn lại SAU mốc neo tới hết ngày đích:
+  // ngày neo (thường là hôm nay) không tính, ngày đích có tính. Vòng cũ đếm
+  // cả ngày neo nên lệch một ngày khi chính ngày neo là ngày nghỉ (vòng 5).
   let available = days;
-  for (let date = start; date <= end; date = shiftDate(date, 1)) {
+  for (let date = shiftDate(start, 1); date <= end; date = shiftDate(date, 1)) {
     if (isSuspended(date, gaps)) available--;
   }
   return available;

@@ -19,7 +19,7 @@ import { withAudit } from '../lib/with-audit.js';
 import { checkTransition } from '../lib/transitions.js';
 import { errorBody } from '../lib/error-body.js';
 import { intQuery } from '../lib/params.js';
-import { parseDateOnly, businessToday } from '../lib/dates.js';
+import { parseDateOnly, businessToday, BUSINESS_TODAY_SQL } from '../lib/dates.js';
 import { rfiCode } from '../lib/rfis.js';
 
 const bad = (res, message, code = 'INVALID_RFI') => res.status(422).json({ error: message, code });
@@ -391,7 +391,7 @@ drawingRevisionResourceRouter.post('/:id/transition', async (req, res) => {
       const r = await client.query(
         `UPDATE drawing_revisions
             SET status = $1,
-                issued_on = CASE WHEN $1 = 'ISSUED' THEN COALESCE($4, issued_on, CURRENT_DATE) ELSE issued_on END,
+                issued_on = CASE WHEN $1 = 'ISSUED' THEN COALESCE($4::date, issued_on, ${BUSINESS_TODAY_SQL}) ELSE issued_on END,
                 issued_by = CASE WHEN $1 = 'ISSUED' THEN $5 ELSE issued_by END
           WHERE id = $2 AND status = $3 RETURNING *`,
         [to, old.id, old.status, issuedOn, req.user.id],

@@ -185,6 +185,7 @@ correspondenceResourceRouter.use('/:id', requireResourceProject({ table: 'corres
 correspondenceResourceRouter.use(permissionMiddleware);
 
 async function loadLetter(req, id) {
+  if (!/^\d+$/.test(String(id || '')) || Number(id) > 2147483647) return null;
   return getDb().prepare('SELECT * FROM correspondences WHERE id = ? AND tenant_id = ?')
     .getAsync(Number(id), req.user.tenant_id);
 }

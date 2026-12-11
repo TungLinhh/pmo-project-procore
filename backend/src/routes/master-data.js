@@ -243,7 +243,9 @@ router.post('/:resource', async (req, res) => {
   // cannot close a loop by construction. PATCH validates acyclicity.
   if (table === 'departments' && data.parent_id != null) {
     // parent_id là FK integer: chuỗi rác từng tới thẳng Postgres và ra 500.
-    const parentId = intParam(data.parent_id, { name: 'parent_id' });
+    let parentId;
+    try { parentId = intParam(data.parent_id, { name: 'parent_id' }); }
+    catch (e) { return res.status(400).json({ error: e.message, code: 'INVALID_PARAM' }); }
     const parent = await db.prepare('SELECT id FROM departments WHERE id = ? AND tenant_id = ?').getAsync(parentId, req.user.tenant_id);
     if (!parent) return res.status(404).json({ error: 'Parent department not found in this tenant', code: 'NOT_FOUND' });
   }
@@ -258,7 +260,9 @@ router.post('/:resource', async (req, res) => {
   for (const fk of TENANT_FK_CHECKS[table] || []) {
     if (data[fk.col] == null) continue;
     // Cùng lý do với departments.parent_id: FK không phải số ⇒ 400, không 500.
-    const refId = intParam(data[fk.col], { name: fk.col });
+    let refId;
+    try { refId = intParam(data[fk.col], { name: fk.col }); }
+    catch (e) { return res.status(400).json({ error: e.message, code: 'INVALID_PARAM' }); }
     const ref = await db.prepare(`SELECT id FROM ${fk.table} WHERE id = ? AND tenant_id = ?`)
       .getAsync(refId, req.user.tenant_id);
     if (!ref) return res.status(404).json({ error: `${fk.label} not found in this tenant`, code: 'NOT_FOUND' });

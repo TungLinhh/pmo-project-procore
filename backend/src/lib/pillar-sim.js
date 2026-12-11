@@ -12,7 +12,7 @@
 //   unready_drawings / pending_materials — gate L1/L2 chưa duyệt (cho CTL-02)
 import { getDb } from '../db/index.js';
 import { scheduleFingerprint, scheduleLinksFingerprint } from './baseline.js';
-import { compressSchedule, computeCpm, mapToCalendar, rowDurationDays } from './cpm.js';
+import { compressSchedule, computeCpm, dateDiffDays, mapToCalendar, rowDurationDays } from './cpm.js';
 import { collectV2Metrics } from './control-v2.js';
 import { BUSINESS_TODAY_SQL, addDaysStr, businessToday, dateOnly } from './dates.js';
 import { isCompleteProgress, normalizeProgress, toProgressPct } from './progress-presentation.js';
@@ -38,8 +38,10 @@ const shift = (value, days) => {
   return day ? addDaysStr(day, days) : null;
 };
 const remainingDays = (completion) => {
-  const end = toDate(completion);
-  return end ? Math.max(0, Math.round((end - Date.now()) / DAY)) : 0;
+  const end = dateOnly(completion);
+  if (!end) return 0;
+  const diff = dateDiffDays(businessToday(), end);
+  return diff == null ? 0 : Math.max(0, diff);
 };
 const outstandingValue = (value) => Math.max(0, Number(value) || 0);
 
@@ -400,7 +402,7 @@ export function simCTL05(base, { delta_pct }) {
       const openUpdates = Object.entries(calendarUpdates)
         .filter(([id]) => !isItemDone(sourceItems.find((r) => Number(r.id) === Number(id))));
       const openEnds = openUpdates.map(([, update]) => update.new_end).filter(Boolean);
-      const completion = openEnds.length ? Math.max(...openEnds) : null;
+      const completion = openEnds.length ? [...openEnds].sort().at(-1) : null;
       const extraPct = Math.round((1 - 1 / (1 + p / 100)) * 1000) / 10;
       return {
         ok: true,
