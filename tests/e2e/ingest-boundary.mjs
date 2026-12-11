@@ -14,6 +14,7 @@ import { findOrCreateProject, findOrCreateZone } from '../../backend/src/service
 import { parse as parseProjectLevel } from '../../backend/src/services/ingest/project_level.js';
 import { parse as parseRfa, commit as commitRfa } from '../../backend/src/services/ingest/rfa_log.js';
 import { parse as parseSpAp, commit as commitSpAp } from '../../backend/src/services/ingest/sp_ap.js';
+import { parse as parseShop, commit as commitShop } from '../../backend/src/services/ingest/shop_drawing.js';
 import { commit as commitBp } from '../../backend/src/services/ingest/business_process.js';
 import { emitWebhook } from '../../backend/src/lib/erp-webhook.js';
 import { pushFastPRs } from '../../backend/src/lib/erp-fast.js';
@@ -136,6 +137,25 @@ try {
   const other = await uploadBuffer(pmToken, schedBuffer, `Tien do ${ts}.xlsx`);
   ok(other.status === 409 && other.body?.code === 'UPLOAD_ALREADY_COMMITTED' && other.body?.upload_id === undefined,
     `người khác nạp cùng bytes: 409, không nhận upload_id của người tạo (got ${other.status} upload_id=${other.body?.upload_id})`);
+
+  // ────────────────────────────────────────────────────────────────────────
+  // 1b. (Batch E) Ingestor shop ghi legacy PHẢI song sinh submittals v2.
+  // ────────────────────────────────────────────────────────────────────────
+  {
+    const shopProject = await createProject('SHOPV2');
+    const shopPath = writeBook('shop-v2.xlsx', [['SHOP KHU A', [
+      ['Mã hiệu', 'Tên bản vẽ'],
+      [`SH-${ts}-01`, 'Bản vẽ test song sinh', null, null],
+      [`SH-${ts}-02`, 'Bản vẽ test hai', null, null],
+    ]]]);
+    const parsedShop = await parseShop(shopPath, shopProject.id, 'KA');
+    const committedShop = await commitShop(parsedShop, shopProject.id, 'KA');
+    const mirrored = await owner.prepare(
+      `SELECT code, type, status, upload_id FROM submittals WHERE project_id = ? AND code LIKE 'SH-${ts}-%' ORDER BY code`,
+    ).allAsync(shopProject.id);
+    ok(committedShop.ok >= 2 && mirrored.length >= 2 && mirrored.every((r) => r.type === 'SHOP_DRAWING'),
+      `shop ingest song sinh submittals v2 (ok=${committedShop.ok} mirrored=${mirrored.length})`);
+  }
 
   // ────────────────────────────────────────────────────────────────────────
   // 2. project_level: sheet thiếu cột STT không được ném TypeError.

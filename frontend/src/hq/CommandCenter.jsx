@@ -3,6 +3,7 @@ import { attention, construction, constructionProgress, dashboard, getUser, issu
 import ScheduleGantt from '../components/ScheduleGantt.jsx';
 import ZoneMap from '../components/ZoneMap.jsx';
 import DependencyGraph from '../components/DependencyGraph.jsx';
+import ObjectDrawer from '../components/ObjectDrawer.jsx';
 import DataState from '../components/DataState.jsx';
 import { toast } from '../components/toast.js';
 import PageShell from '../components/PageShell.jsx';
@@ -202,6 +203,8 @@ export default function CommandCenter() {
     null,
   );
   const [selectedActivityId, setSelectedActivityId] = useKeyedState(projectId, null);
+  const [drawerActivityId, setDrawerActivityId] = useState(null);
+  const openActivity = (id) => { setSelectedActivityId(id); if (id != null) setDrawerActivityId(id); };
   const zonesRes = useAsyncResource(
     privileged && projectId ? `command-zones:${projectId}` : null,
     async () => {
@@ -682,7 +685,7 @@ export default function CommandCenter() {
                   }))}
                   today={todayStr}
                   selectedId={selectedActivityId}
-                  onSelect={setSelectedActivityId}
+                  onSelect={openActivity}
                 />
                 <div>
                   <div className="section-title"><span>{t('cmd.why_delayed')}</span></div>
@@ -694,11 +697,60 @@ export default function CommandCenter() {
                     focusId={focusActivityId}
                     depth={3}
                     selectedId={selectedActivityId}
-                    onSelect={setSelectedActivityId}
+                    onSelect={openActivity}
                   />
                   </div>
                 </div>
               </div>
+            )}
+          </section>
+
+          <section className="command-panel" data-testid="command-lookahead-panel">
+            <div className="section-title">
+              <span>{t('cmd.lookahead_title')}</span>
+              {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
+            </div>
+            {!projectId ? (
+              <DataState kind="empty" reason={t('cmd.select_project')} />
+            ) : zonesRes.error ? (
+              <DataState kind="error" reason={zonesRes.error.message} requestId={zonesRes.error.requestId} retry={zonesRes.reload} />
+            ) : zonesRes.loading && scheduleItems.length === 0 ? (
+              <DataState kind="loading" />
+            ) : (
+              (() => {
+                const horizonDate = new Date(`${todayStr}T00:00:00Z`); horizonDate.setUTCDate(horizonDate.getUTCDate() + 42);
+                const horizonEnd = horizonDate.toISOString().slice(0, 10);
+                const rows = scheduleItems
+                  .filter((i) => i.start && String(i.start).slice(0, 10) <= horizonEnd && String(i.end || i.start).slice(0, 10) >= todayStr)
+                  .filter((i) => !selectedZoneId || String(i.zoneKey) === String(selectedZoneId))
+                  .sort((a, b) => String(a.start).localeCompare(String(b.start)))
+                  .slice(0, 12);
+                if (!rows.length) return <DataState kind="empty" reason={t('cmd.lookahead_empty')} />;
+                return (
+                  <div className="data-table command-matrix-wrap">
+                    <div className="data-table-body">
+                      <table className="command-zone-table">
+                        <tbody>
+                          {rows.map((i) => {
+                            const overdue = isItemOverdue(i, todayStr);
+                            return (
+                              <tr key={i.id} onClick={() => openActivity(i.id)}>
+                                <td>
+                                  <div>{i.name}</div>
+                                  <div className="meta">{formatApiDay(i.start)} → {formatApiDay(i.end)}</div>
+                                </td>
+                                <td className="num" style={overdue ? { color: 'var(--c-behind)', fontWeight: 600 } : undefined}>
+                                  {overdue ? t('cmd.lookahead_late') : (i.progress != null ? `${Math.round(Number(i.progress) * 100)}%` : '')}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })()
             )}
           </section>
 
@@ -885,6 +937,13 @@ export default function CommandCenter() {
           </section>
         </>
       )}
+      <ObjectDrawer
+        entityType="activity"
+        entityId={drawerActivityId}
+        open={drawerActivityId != null}
+        onClose={() => setDrawerActivityId(null)}
+        showLineage
+      />
     </PageShell>
   );
 }

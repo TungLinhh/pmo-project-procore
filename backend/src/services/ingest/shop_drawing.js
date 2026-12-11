@@ -9,6 +9,7 @@ import { getDb } from '../../db/index.js';
 import { recordFailure, trackDuplicate } from './failures.js';
 import { readSheet, readWorkbook, toText, toFloat, toDate, findDataStart } from '../../lib/excel.js';
 import { findOrCreateZone } from './index.js';
+import { mirrorSubmittal } from './mirror-submittal.js';
 import { norm } from '../../lib/classify.js';
 
 const HEADER_KEYWORDS = ['mã hiệu', 'mã', 'tên', 'name', 'stt', 'tt', 'drawing code'];
@@ -242,6 +243,13 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
             approval_date: row.approval_date,
           }
         );
+        // Song sinh v2: màn Submittals chỉ đọc submittals, không đọc shop_drawings.
+        await mirrorSubmittal(db, {
+          projectId, zoneId, type: 'SHOP_DRAWING', code: row.drawing_code,
+          titleVi: row.name_vi, titleEn: row.name_en,
+          status: row.approval_date ? 'APPROVED' : row.actual_submit_date ? 'SUBMITTED' : 'DRAFT',
+          submittedAt: row.actual_submit_date || null, approvedAt: row.approval_date || null, uploadId,
+        });
         report.ok++;
       } catch (e) {
         recordFailure(report, { sheet: sheet.sheet, row: row.rowIndex ?? idx + 1, ref: row.drawing_code, message: e.message, keep: { code: row.drawing_code } });

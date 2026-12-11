@@ -9,6 +9,7 @@ import { getDb } from '../../db/index.js';
 import { recordFailure, trackDuplicate } from './failures.js';
 import { readSheet, readWorkbook, toText, toInt, toDate } from '../../lib/excel.js';
 import { findOrCreateZone } from './index.js';
+import { mirrorSubmittal } from './mirror-submittal.js';
 import { norm } from '../../lib/classify.js';
 
 function resolveZone(zoneCode) {
@@ -229,6 +230,20 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
              procurement_status: deriveProcurementStatus(row.status),
           }
         );
+        // Song sinh v2 MATERIAL để màn Submittals/Explorer thấy dòng từ sổ vật tư.
+        {
+          const allDelivered = b.length > 0 && b.every((x) => x.actual != null);
+          const anyRequested = b.some((x) => x.request_date || x.actual);
+          const actuals = b.map((x) => x.actual).filter(Boolean);
+          await mirrorSubmittal(db, {
+            projectId, zoneId, type: 'MATERIAL', code: `MSB-${row.ref_code}`,
+            titleVi: row.description,
+            status: allDelivered ? 'APPROVED' : anyRequested ? 'SUBMITTED' : 'DRAFT',
+            submittedAt: b.find((x) => x.request_date)?.request_date || null,
+            approvedAt: allDelivered && actuals.length ? actuals[actuals.length - 1] : null,
+            uploadId,
+          });
+        }
         report.ok++;
       } catch (e) {
         recordFailure(report, { sheet: sheet.sheet, row: row.rowIndex ?? idx + 1, ref: row.ref_code, message: e.message, keep: { code: row.ref_code } });

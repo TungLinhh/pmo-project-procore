@@ -64,7 +64,7 @@ export const ENTITY_TYPES = Object.freeze({
   },
   activity: {
     table: 'activities', entityType: 'activity', tenantMode: 'direct',
-    titleSql: "CONCAT_WS(' · ', NULLIF(t.code,''), NULLIF(t.name_vi,''), NULLIF(t.name_en,''))",
+    titleSql: "CONCAT_WS(' · ', NULLIF(t.code,''), NULLIF(t.name_vi,''))",
     auditTypes: ['activity'],
   },
   purchase_order: {
