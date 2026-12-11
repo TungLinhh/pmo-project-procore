@@ -25,6 +25,7 @@ const ALLOW = {
   'embed': 'tên loại cấu hình AI',
   'default': 'giá trị enum kỹ thuật',
   'VI/EN': 'nhãn nút chuyển ngôn ngữ, giống nhau ở cả hai ngôn ngữ',
+  'Enter': 'tên phím KeyboardEvent.key để kích hoạt bằng bàn phím, không phải nhãn hiển thị',
   'REQ-2026-XXX': 'mẫu số yêu cầu thanh toán, người dùng tự thay',
   'lag': 'thuộc tính kỹ thuật của quan hệ phụ thuộc',
   'NOT': 'chữ trong comment',
