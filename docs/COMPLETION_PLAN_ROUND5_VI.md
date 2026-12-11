@@ -60,7 +60,16 @@ Nguồn: `artifacts/bug-report-2026-12-10/BUG_REPORT_ROUND5_VI.md` (§11 là th�
   data-readiness, tham số rác ở các route còn lại trong danh sách §2.2.
 - `ScheduleGantt` lệch một ngày dưới TZ +07 ở đường parse chuỗi ngày.
 
-## Batch D — S2 còn lại trong miền nghiệp vụ (§4)
+## Batch D — S2 còn lại trong miền nghiệp vụ (§4) — ĐÃ XONG (xem commit Batch D)
+
+- N3 audit submittal chỉ ghi trường áp dụng; N4 GRN `lines:[null]` → 422;
+  N5 trần PO cộng dòng không link theo material_code; N9 SSRF chặn IPv6
+  ULA/link-local/mapped + single-label + DNS nội bộ (guard async);
+  N15/N16 xoá preview khi tham số đổi ở CompressPanel/PillarControlPanel;
+  N17 CommandCenter hiện cờ truncated khi total > số dòng đã tải;
+  N18 MasterDataList generation guard; N19 sp_ap để `total_value` NULL.
+  CSV ingest tùy ý vào đường generic (parseCsvRows + guard doc_type ở
+  wizard) kèm `csv-generic-ingest.mjs` ALL PASS.
 
 - N3 submittal PATCH: audit chỉ ghi trường thực sự được ghi.
 - N4 GRN `lines:[null]` → 422 thay vì TypeError 500.
