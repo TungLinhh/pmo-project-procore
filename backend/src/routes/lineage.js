@@ -278,8 +278,8 @@ function entityFromWhere(def, tenantId, id) {
       };
     case 'paymentRequest':
       return {
-        from: `FROM ${def.table} t JOIN invoices i ON i.id = t.invoice_id JOIN contracts c ON c.id = i.contract_id JOIN projects p ON p.id = c.project_id`,
-        where: 'p.tenant_id = ? AND t.id = ?',
+        from: `FROM ${def.table} t`,
+        where: `EXISTS (SELECT 1 FROM invoices i JOIN contracts c ON c.id = i.contract_id JOIN projects p ON p.id = c.project_id WHERE i.id = t.invoice_id AND p.tenant_id = ?) AND t.id = ?`,
         params: [tenantId, id],
       };
     default:
