@@ -90,10 +90,12 @@ Nguồn: `artifacts/bug-report-2026-12-10/BUG_REPORT_ROUND5_VI.md` (§11 là th�
 - Song sinh submittal v2 từ ingestor shop/material_supply (+ `submittals.upload_id`).
 - DB runner: advisory lock quanh migrate + ledger ghi trong cùng transaction
   với từng file; FK indexes nóng (`9999cs`).
-- Còn mở có chủ đích: migrate hàng loạt `material_submittals` legacy cũ
-  (đường ingest mới đã song sinh v2; dữ liệu cũ migrate bằng script sẵn có
-  khi cần), lên lịch snapshot tuần tự động, đồng bộ DB runner đa instance
-  dài hạn.
+- Đã bổ sung sau đó: nhánh migrate `material_submittals → v2` trong
+  `migrate-legacy-v2.mjs` và áp thật lên DB dev (10 dòng, idempotent,
+  BTE phân giải mat=v2); lịch snapshot điều hành (`9999ct` + job giờ VN +
+  nút lên lịch ở Command Center). Release gate xanh trọn vẹn tại `07a029d`
+  (93 bước, 0 failed) sau các bổ sung này. Còn mở có chủ đích: đồng bộ DB
+  runner đa instance dài hạn.
 
 - Nguồn sự thật legacy/v2: đường migrate `material_submittals` → v2; một định
   nghĩa "quá hạn" cho shop/MSB/payment dùng chung attention/health/màn chi

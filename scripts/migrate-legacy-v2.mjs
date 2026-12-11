@@ -216,6 +216,53 @@ async function migrateShopDrawings(report, write) {
 // ── 2. materials → material_requests (+ PO khi có số PO và nhà cung cấp) ──────
 // Dòng legacy không có khối lượng/đơn giá, nên dòng MR/PO ghi qty=1 và ghi rõ
 // trong `note` rằng đây là chỗ giữ chỗ — không được coi là số liệu thật.
+async function migrateMaterialSubmittals(report, write) {
+  // MSB legacy (material_submittals) -> submittals v2 type MATERIAL.
+  // Trước vòng 5 Batch E nhánh này không tồn tại: miền material_submittals
+  // kẹt ở legacy trong khi shop/progress đã sang v2.
+  const s = scope();
+  const rows = (await client.query(
+    `SELECT ms.*, p.tenant_id, m.name_vi AS material_name FROM material_submittals ms
+       JOIN projects p ON p.id = ms.project_id
+       LEFT JOIN materials m ON m.id = ms.material_id${s.sql} ORDER BY ms.id`, s.params,
+  )).rows;
+  const V2_STATUSES = new Set(['DRAFT', 'INTERNAL_REVIEW', 'SUBMITTED', 'REVIEWING', 'APPROVED', 'APPROVED_WITH_COMMENTS', 'REJECTED', 'IFC', 'AS_BUILT', 'VOID']);
+  for (const row of rows) {
+    const b = bucket(report, 'material_submittals');
+    b.total += 1;
+    if (!row.submittal_code) { unmapped(report, 'material_submittals', 'CODE_MISSING'); continue; }
+    const status = V2_STATUSES.has(String(row.status || '').toUpperCase()) ? String(row.status).toUpperCase() : null;
+    if (!status) { unmapped(report, 'material_submittals', `STATUS_${row.status || 'NULL'}`); continue; }
+    const already = await exists(
+      'SELECT 1 FROM submittals WHERE project_id = $1 AND code = $2',
+      [row.project_id, row.submittal_code],
+    );
+    if (already) { b.skipped += 1; continue; }
+    if (!write) { b.migrated += 1; continue; }
+    const actor = await actorByTenant(row.tenant_id);
+    const withRevision = status !== 'DRAFT';
+    const submittal = (await client.query(
+      `INSERT INTO submittals
+         (tenant_id, project_id, zone_id, work_item_id, type, code, title_vi,
+          status, current_revision_no, required_levels, submitted_at, approved_at, created_by, created_at)
+       VALUES ($1,$2,NULL,$3,'MATERIAL',$4,$5,$6,$7,1,$8,$9,$10,COALESCE($11, now()))
+       RETURNING id`,
+      [row.tenant_id, row.project_id, row.work_item_id, row.submittal_code,
+        row.material_name || row.submittal_code, status, withRevision ? 1 : 0,
+        row.submitted_date, status === 'APPROVED' || status === 'APPROVED_WITH_COMMENTS' ? row.approved_date : null,
+        actor, row.created_at],
+    )).rows[0];
+    if (withRevision) {
+      await client.query(
+        `INSERT INTO submittal_revisions (submittal_id, revision_no, note, submitted_at, submitted_by)
+         VALUES ($1,1,$2,$3,$4)`,
+        [submittal.id, `Chuyển từ material_submittals#${row.id}`, row.submitted_date, actor],
+      );
+    }
+    b.migrated += 1;
+  }
+}
+
 async function migrateMaterials(report, write) {
   const s = scope();
   const rows = (await client.query(
@@ -392,6 +439,7 @@ const report = {};
 try {
   if (apply) await client.query('BEGIN');
   await migrateShopDrawings(report, apply);
+  await migrateMaterialSubmittals(report, apply);
   await migrateMaterials(report, apply);
   await migrateScheduleItems(report, apply);
   await migrateDailyWorkItems(report, apply);
