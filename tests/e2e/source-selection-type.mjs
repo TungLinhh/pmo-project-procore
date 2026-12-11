@@ -150,9 +150,9 @@ try {
   await addShopLegacy(pidA, zoneA, 'SST-A-LEGACY');
   const shopA = await resolvedOf(pidA, 'shop_submittals');
   check('(a) RFI v2 không chuyển miền shop sang v2', shopA?.source === 'legacy', JSON.stringify(shopA));
-  check('(a) hidden_legacy đếm dòng v2 không đại diện',
-    shopA?.source === 'legacy' && Number(shopA?.legacy_count) >= 1 && Number(shopA?.hidden_legacy) >= 1,
-    `source=${shopA?.source} legacy=${shopA?.legacy_count} hidden=${shopA?.hidden_legacy}`);
+  check('(a) hidden_v2 đếm dòng v2 không đại diện, hidden_legacy=0',
+    shopA?.source === 'legacy' && Number(shopA?.legacy_count) >= 1 && Number(shopA?.hidden_v2) >= 1 && Number(shopA?.hidden_legacy) === 0,
+    `source=${shopA?.source} legacy=${shopA?.legacy_count} hidden_v2=${shopA?.hidden_v2} hidden_legacy=${shopA?.hidden_legacy}`);
   const rowsA = await sot.readShopSubmittals(pidA, dbAdapter);
   check('(a) reader đọc shop drawing legacy, không đọc RFI',
     rowsA.length === 1 && rowsA[0].code === 'SST-A-LEGACY',
@@ -165,9 +165,9 @@ try {
   await addShopLegacy(pidB, zoneB, 'SST-B-LEGACY');
   const shopB = await resolvedOf(pidB, 'shop_submittals');
   check('(b) submittal DRAFT không ẩn legacy thật', shopB?.source === 'legacy', JSON.stringify(shopB));
-  check('(b) hidden_legacy giữ dòng DRAFT được công bố',
-    shopB?.source === 'legacy' && Number(shopB?.legacy_count) >= 1 && Number(shopB?.hidden_legacy) >= 1,
-    `source=${shopB?.source} legacy=${shopB?.legacy_count} hidden=${shopB?.hidden_legacy}`);
+  check('(b) hidden_v2 giữ dòng DRAFT được công bố, hidden_legacy=0',
+    shopB?.source === 'legacy' && Number(shopB?.legacy_count) >= 1 && Number(shopB?.hidden_v2) >= 1 && Number(shopB?.hidden_legacy) === 0,
+    `source=${shopB?.source} legacy=${shopB?.legacy_count} hidden_v2=${shopB?.hidden_v2} hidden_legacy=${shopB?.hidden_legacy}`);
   const rowsB = await sot.readShopSubmittals(pidB, dbAdapter);
   check('(b) reader đọc legacy thay vì bản nháp',
     rowsB.length === 1 && rowsB[0].code === 'SST-B-LEGACY',
@@ -185,8 +185,8 @@ try {
   check('(c) MSB quá hạn vào nhóm shop của Cần xử lý',
     Number(shopC?.count) >= 1 && (shopC?.items || []).some((i) => i.code === 'SST-C-MSB'),
     JSON.stringify({ count: shopC?.count, codes: (shopC?.items || []).map((i) => i.code) }));
-  check('(c) giữ đủ 4 khoá nhóm cũ',
-    attC.groups.map((g) => g.key).join(',') === 'schedule,shop,material,payment',
+  check('(c) giữ đủ 4 khoá nhóm cũ (+deadline)',
+    attC.groups.map((g) => g.key).join(',') === 'schedule,shop,material,payment,deadline',
     attC.groups.map((g) => g.key).join(','));
   const digestDate = '2097-12-31';
   await s.db.query('DELETE FROM attention_digest_runs WHERE digest_date = $1', [digestDate]);

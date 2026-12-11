@@ -206,7 +206,7 @@ async function workItemsResolution(projectId, progressResolution, db) {
     'SELECT count(*)::int AS n FROM progress_entries WHERE project_id = ?',
   ).getAsync(Number(projectId))).n);
   if (entries > 0) return progressResolution;
-  return { ...progressResolution, source: 'legacy', hidden_legacy: 0, reason: 'v2_has_no_progress_entries' };
+  return { ...progressResolution, source: 'legacy', hidden_legacy: 0, hidden_v2: Number(progressResolution.v2_count || 0), reason: 'v2_has_no_progress_entries' };
 }
 
 // Gap cho activity v2: duration/weight/qty/unit suy từ activities + BOQ đi kèm.
@@ -346,6 +346,9 @@ router.get('/', async (req, res) => {
         // Dòng legacy bị ẩn vì miền đã chọn v2: đếm riêng, KHÔNG cộng vào total.
         record.hidden_legacy = resolution?.source === 'v2'
           ? await countRows(db, legacyConfig, req, projectId)
+          : 0;
+        record.hidden_v2 = resolution?.source === 'legacy'
+          ? await countRows(db, config, req, projectId)
           : 0;
       }
       datasets.push(record);

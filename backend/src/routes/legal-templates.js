@@ -142,6 +142,9 @@ legalTemplatesRouter.post('/', ...CAN_MANAGE, async (req, res) => {
 });
 
 legalTemplatesRouter.patch('/:id', ...CAN_MANAGE, async (req, res) => {
+  if (!/^\d+$/.test(String(req.params.id || '')) || Number(req.params.id) > 2147483647) {
+    return res.status(404).json({ error: 'Legal template not found' });
+  }
   const parsed = parseBody(req, res, { partial: true });
   if (!parsed) return undefined;
   try {

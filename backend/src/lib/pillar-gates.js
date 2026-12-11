@@ -303,6 +303,9 @@ export async function collectWorkItemGateMetrics(projectId, workItemId = null, r
     if (resolution.hidden_legacy > 0) {
       dataQuality.push({ code: 'HIDDEN_LEGACY_ROWS', domain, count: resolution.hidden_legacy });
     }
+    if (resolution.hidden_v2 > 0) {
+      dataQuality.push({ code: 'HIDDEN_V2_ROWS', domain, count: resolution.hidden_v2 });
+    }
   }
   // Mọi miền: dòng không gắn được work_item (kể cả legacy có WI null) đều khai.
   const nullProc = procurementRows.filter((r) => r.work_item_id == null).length;

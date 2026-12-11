@@ -120,6 +120,9 @@ production. Các giới hạn được gói ghi rõ:
 - Migrate tiếp `9999ct` (lịch snapshot điều hành):
   backup `data/backups/pmo-pre-migrate-20261211-ct.dump`
   (sha256 `133855e6…284fb62c`), 112 file SQL / rank 99, `/api/ready` **200**.
+- Migrate tiếp `9999cu` (FK indexes đợt 2 — zone/work_item/baseline links):
+  backup `data/backups/pmo-pre-migrate-20261211-cu.dump`
+  (sha256 `28f9cd48…bfd44`), 113 file SQL / rank 100, `/api/ready` **200**.
 - Chưa TLS; chưa diễn tập khôi phục backup production; chưa build image/fresh boot;
   chưa có cảnh báo tự động (hiện chỉ ghi log); đo tải mới ở mức một tiến trình.
 - Các PASS của gói chỉ có hiệu lực trong phạm vi đã ghi: golden snapshot bất biến,

@@ -129,6 +129,9 @@ export async function collectV2Metrics(projectId, db = getDb()) {
     if (resolution.hidden_legacy > 0) {
       dataQuality.push({ code: 'HIDDEN_LEGACY_ROWS', domain: resolution.domain, count: resolution.hidden_legacy });
     }
+    if (resolution.hidden_v2 > 0) {
+      dataQuality.push({ code: 'HIDDEN_V2_ROWS', domain: resolution.domain, count: resolution.hidden_v2 });
+    }
   }
   const shopAgg = resolved.shop_submittals.source === 'v2' ? aggregateSubmittals(shopRows, 14) : null;
   const materialAgg = resolved.material_submittals.source === 'v2' ? aggregateSubmittals(materialRows, 14) : null;

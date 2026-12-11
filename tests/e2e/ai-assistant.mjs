@@ -177,9 +177,14 @@ try {
   // 4. Scoped ask: cites HBG issues, never the pilot decoy.
   const ask = await call(adminT, 'POST', '/api/ai/ask', { question: 'Why is ZXYQVT Alpha van xả delayed?', project_id: hbg.id });
   ok(ask.s === 200 && typeof ask.j.answer === 'string', `ask 200 (got ${ask.s})`);
-  const cited = (ask.j.citations || []).map((c) => c.resource_id);
-  ok(cited.includes(created.issues[0]), `cites HBG Alpha issue (cited ${JSON.stringify(cited)})`);
-  ok(!cited.includes(created.issues[2]), 'pilot decoy invisible to HBG');
+  const citations = ask.j.citations || [];
+  const cited = citations.map((c) => c.resource_id);
+  // Id số trùng giữa các resource_type (vd submittal:3 vs issue:3) nên phải
+  // khớp theo cặp type:id, không so id trần.
+  const citedIssueIds = citations.filter((c) => c.resource_type === 'issue').map((c) => Number(c.resource_id));
+  ok(citedIssueIds.includes(created.issues[0]), `cites HBG Alpha issue (cited ${JSON.stringify(cited)})`);
+  ok(!citedIssueIds.includes(created.issues[2]), 'pilot decoy invisible to HBG');
+  ok(!citations.some((c) => Number(c.project_id) === pilot.id), 'no citation from pilot project');
   // Empty retrieval → honest no-data (nonsense token matches nothing... mock embeds
   // everything, so scope to an empty project instead: create nothing, ask with
   // project filter on PILOT-001 as HBG admin → 404 cross-tenant).

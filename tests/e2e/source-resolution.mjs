@@ -86,6 +86,15 @@ try {
   const zoneOf = async (pid, code = 'Z1') => Number((await s.db.query(
     'INSERT INTO zones (project_id, code) VALUES ($1, $2) RETURNING id', [pid, code],
   )).rows[0].id);
+  // simulate() tu choi (422 INSUFFICIENT_DATA) khi du an khong co hang muc
+  // lich nao — cac ca do baseline phai seed it nhat mot hang muc co plan_end.
+  const seedScheduleItem = async (pid, zoneId) => {
+    await s.db.query(
+      `INSERT INTO construction_schedule_items (project_id, zone_id, source_sheet, ordinal, name_vi, status, progress_pct, plan_start_date, plan_end_date)
+       VALUES ($1, $2, 'SR', 1, 'Hang muc lich SR', 'IN_PROGRESS', 0, CURRENT_DATE - 5, CURRENT_DATE + 30)`,
+      [pid, zoneId],
+    );
+  };
 
   // ── A ────────────────────────────────────────────────────────────────────
   const pidA = await newProject('SR-A');
@@ -101,6 +110,7 @@ try {
     [pidA],
   );
   void zoneA;
+  await seedScheduleItem(pidA, zoneA);
 
   const simA = await api(admin, `/api/projects/${pidA}/pillar-scenarios/simulate`, {
     method: 'POST', body: JSON.stringify({ type: 'CTL-01', params: { extend_days: 14 } }),
@@ -192,7 +202,7 @@ try {
 
   // ── D ────────────────────────────────────────────────────────────────────
   const pidD = await newProject('SR-D');
-  await zoneOf(pidD, 'ZD');
+  await seedScheduleItem(pidD, await zoneOf(pidD, 'ZD'));
   const statusesD = ['DRAFT', 'INTERNAL_REVIEW', 'SUBMITTED', 'REVIEWING', 'APPROVED', 'APPROVED_WITH_COMMENTS', 'VOID'];
   for (const [i, status] of statusesD.entries()) {
     await s.db.query(

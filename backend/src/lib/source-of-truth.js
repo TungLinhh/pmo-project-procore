@@ -15,8 +15,9 @@
 //      đơn thuần không chứng minh có gì để vẽ S-curve/quá hạn).
 //   2. Không reader nào tự chọn tập `status`: `classifySubmittal()` là nơi duy
 //      nhất định nghĩa pha (draft / awaiting_review / approved / rejected / void).
-//   3. Không cộng gộp hai nguồn trong cùng một số. Dòng legacy bị ẩn được trả
-//      trong `hidden_legacy` của Resolution, và `control-v2` đưa vào data_quality.
+//   3. Không cộng gộp hai nguồn trong cùng một số. Dòng bị nguồn đã chọn che
+//      được trả trong `hidden_legacy` (phía legacy) / `hidden_v2` (phía v2)
+//      của Resolution, và `control-v2` đưa vào data_quality.
 //   4. Đây là nơi DUY NHẤT được gọi tên bảng nguồn của 4 miền chính. Reader
 //      dùng adapter bên dưới (hoặc mảnh SQL xuất từ đây) thay vì tự viết tên bảng.
 //
@@ -28,7 +29,7 @@ import { computeProgress } from './progress.js';
 import { businessToday, BUSINESS_TODAY_SQL } from './dates.js';
 
 /** @typedef {'shop_submittals'|'material_submittals'|'procurement'|'progress'|'payment'} Domain */
-/** @typedef {{domain:Domain, source:'v2'|'legacy'|'none', v2_count:number, legacy_count:number, hidden_legacy:number, reason:string}} Resolution */
+/** @typedef {{domain:Domain, source:'v2'|'legacy'|'none', v2_count:number, legacy_count:number, hidden_legacy:number, hidden_v2:number, reason:string}} Resolution */
 
 export const DOMAINS = Object.freeze([
   'shop_submittals',
@@ -151,8 +152,10 @@ function makeResolution(domain, v2Count, legacyCount, v2Representative = v2Count
     domain, source, v2_count: v2, v2_representative: representative,
     legacy_count: legacy,
     // Chỉ khác 0 khi có dòng bị nguồn đã chọn che: số đó KHÔNG được cộng vào kết
-    // quả, nhưng cũng không được ẩn im lặng.
-    hidden_legacy: source === 'v2' ? legacy : source === 'legacy' ? v2 : 0,
+    // quả, nhưng cũng không được ẩn im lặng. Hai trường tách bạch theo phía bị
+    // ẩn (vòng 5 §5.11: trước đây hidden_legacy mang cả hai nghĩa).
+    hidden_legacy: source === 'v2' ? legacy : 0,
+    hidden_v2: source === 'legacy' ? v2 : 0,
     reason,
   });
 }
@@ -199,7 +202,7 @@ async function resolveDomain(projectId, domain, db) {
     // Chưa có nguồn thanh toán v2: một nguồn duy nhất là legacy (kể cả 0 dòng).
     return Object.freeze({
       domain, source: 'legacy', v2_count: 0, legacy_count: int(pay.c),
-      hidden_legacy: 0, reason: 'no_v2_payment_source',
+      hidden_legacy: 0, hidden_v2: 0, reason: 'no_v2_payment_source',
     });
   }
   const def = PROJECT_COUNTS[domain];
@@ -290,7 +293,7 @@ export async function resolveSourcesForTenant(tenantId, db = getDb()) {
       if (domain === 'payment') {
         record[domain] = Object.freeze({
           domain, source: 'legacy', v2_count: 0, legacy_count: 0,
-          hidden_legacy: 0, reason: 'no_v2_payment_source',
+          hidden_legacy: 0, hidden_v2: 0, reason: 'no_v2_payment_source',
         });
       } else {
         const v2 = counts[domain].v2.get(projectId) || { c: 0, rep: 0 };
@@ -326,6 +329,7 @@ export function sourceDetail(resolution) {
     v2_count: resolution.v2_count,
     legacy_count: resolution.legacy_count,
     hidden_legacy: resolution.hidden_legacy,
+    hidden_v2: resolution.hidden_v2 ?? 0,
     reason: resolution.reason,
   };
 }

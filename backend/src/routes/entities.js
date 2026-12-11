@@ -99,7 +99,7 @@ function parseProjectId(req, res) {
 
 function parseEntityId(req, res) {
   const value = Number(req.params.id);
-  if (!Number.isSafeInteger(value) || value <= 0) {
+  if (!Number.isSafeInteger(value) || value <= 0 || value > 2147483647) {
     res.status(404).json({ error: 'Not found' });
     return null;
   }
