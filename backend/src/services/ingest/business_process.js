@@ -2,7 +2,8 @@
 // PG-only. Mô hình A wizard: parse() returns rows, commit() inserts them.
 import { getDb, withClientTx } from '../../db/index.js';
 import { recordFailure } from './failures.js';
-import { readSheet, toText, toInt, findDataStart } from '../../lib/excel.js';
+import { readSheet, readWorkbook, toText, toInt, findDataStart } from '../../lib/excel.js';
+import { norm } from '../../lib/classify.js';
 
 const HEADER_KEYWORDS = ['stt', 'tt', 'tiến trình', 'quy trình', 'bước'];
 
@@ -19,15 +20,32 @@ function parseRow(row) {
   };
 }
 
+function resolveProcessSheet(filePath) {
+  const wb = readWorkbook(filePath);
+  const exact = 'Quy trình thực hiện dự án';
+  if (wb.SheetNames.includes(exact)) return exact;
+  const byName = wb.SheetNames.find((s) => /quy trinh|process|tien trinh/.test(norm(s)));
+  if (byName) return byName;
+  for (const s of wb.SheetNames) {
+    const rows = readSheet(filePath, s);
+    for (let r = 0; r < Math.min(15, rows.length); r++) {
+      const joined = (rows[r] || []).map((c) => norm(toText(c))).join(' ');
+      if (/stt|tt/.test(joined) && /tien trinh|quy trinh|buoc|noi dung/.test(joined)) return s;
+    }
+  }
+  return wb.SheetNames[0] || exact;
+}
+
 export async function parse(filePath, tenantId, processCode = 'project_execution') {
-  const rows = readSheet(filePath, 'Quy trình thực hiện dự án');
+  const sheetName = resolveProcessSheet(filePath);
+  const rows = readSheet(filePath, sheetName);
   const dataStart = findDataStart(rows, { codeCol: 0, nameCol: 1, headerKeywords: HEADER_KEYWORDS, maxScan: 15 });
   const sheetRows = [];
   for (let i = dataStart; i < rows.length; i++) {
     const parsed = parseRow(rows[i] || []);
     if (parsed) sheetRows.push({ rowIndex: i + 1, ...parsed });
   }
-  return { processCode, sheets: [{ sheet: 'Quy trình thực hiện dự án', rows: sheetRows }], totalRows: sheetRows.length };
+  return { processCode, sheets: [{ sheet: sheetName, rows: sheetRows }], totalRows: sheetRows.length };
 }
 
 export async function commit(parsed, tenantId, processCode = 'project_execution') {

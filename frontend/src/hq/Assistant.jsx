@@ -4,7 +4,7 @@ import { MetricRows } from '../components/MetricsPanel.jsx';
 // hides the nav link, this screen shows an upgrade note if reached directly.
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { request, getUser } from '../api/index.js';
+import { request, getUser, construction, constructionProgress } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { useConfirm } from '../components/confirm-context.js';
 import { ICON } from '../icons.jsx';
@@ -113,6 +113,10 @@ function AssistantWorkspace({ projectId }) {
   const [progressProposal, setProgressProposal] = useState(null);
   const [progressFilter, setProgressFilter] = useState('pending');
   const [progressBusy, setProgressBusy] = useState(false);
+  const [modelOff, setModelOff] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [pendingDraftCount, setPendingDraftCount] = useState(null);
+  const [quickActivities, setQuickActivities] = useState([]);
 
   function selectTab(next) {
     setParams((current) => {
@@ -213,19 +217,89 @@ function AssistantWorkspace({ projectId }) {
   // T50: đổi scope dự án tải lại drafts (tab đang mở) — không giữ list cũ.
   useEffect(() => { if (allowed && tab === 'drafts') loadDrafts(); }, [allowed, tab, draftProject, projectId]); // eslint-disable-line
 
-  useEffect(()=>{if(!answer?.queue_url||!['QUEUED','RUNNING'].includes(answer.queue_status))return;let active=true,timer;async function poll(){try{const job=await request(answer.queue_url);if(!active)return;if(job.status==='DONE'){setAnswer({...job.result,queue_status:'DONE'});return;}if(['EXHAUSTED','EXPIRED'].includes(job.status)){setAnswer(current=>({...current,queue_status:job.status}));return;}}catch(e){if(!active)return;if([403,404,410].includes(e.status)){setAnswer(current=>({...current,queue_status:'EXPIRED'}));return;}}if(active)timer=setTimeout(poll,5000);}timer=setTimeout(poll,5000);return()=>{active=false;clearTimeout(timer);};},[answer?.queue_url,answer?.queue_status]);
+  useEffect(() => {
+    let live = true;
+    if (!allowed) return () => { live = false; };
+    const scope = draftProject === 'current' && projectId ? `&project_id=${projectId}` : '';
+    request(`/ai/drafts?status=pending${scope}`)
+      .then((rows) => { if (live) setPendingDraftCount(Array.isArray(rows) ? rows.length : 0); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [allowed, draftProject, projectId, deciding]);
+
+  useEffect(() => {
+    let live = true;
+    if (!allowed || tab !== 'progress' || !projectId) return () => { live = false; };
+    constructionProgress.listActivities(projectId, { limit: 24 })
+      .then((page) => {
+        const rows = Array.isArray(page) ? page : (page?.rows || []);
+        if (rows.length > 0) return rows;
+        return construction.schedule(projectId, { limit: 24 }).catch(() => []);
+      })
+      .then((rows) => { if (live) setQuickActivities(Array.isArray(rows) ? rows : []); })
+      .catch(() => { if (live) setQuickActivities([]); });
+    return () => { live = false; };
+  }, [allowed, tab, projectId]);
+
+  useEffect(() => {
+    if (!busy) return undefined;
+    const timer = setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
+
+  useEffect(() => {
+    if (!answer?.queue_url || !['QUEUED', 'RUNNING'].includes(answer.queue_status)) return;
+    let active = true;
+    let timer;
+    async function poll() {
+      try {
+        const job = await request(answer.queue_url);
+        if (!active) return;
+        if (job.status === 'DONE') {
+          setAnswer({ ...job.result, queue_status: 'DONE' });
+          toast.success(t('ai.toast_queue_done'));
+          return;
+        }
+        if (['EXHAUSTED', 'EXPIRED'].includes(job.status)) {
+          setAnswer((current) => ({ ...current, queue_status: job.status }));
+          toast.error(t('ai.toast_queue_failed'));
+          return;
+        }
+      } catch (e) {
+        if (!active) return;
+        if ([403, 404, 410].includes(e.status)) {
+          setAnswer((current) => ({ ...current, queue_status: 'EXPIRED' }));
+          toast.error(t('ai.toast_queue_failed'));
+          return;
+        }
+      }
+      if (active) timer = setTimeout(poll, 5000);
+    }
+    timer = setTimeout(poll, 5000);
+    return () => { active = false; clearTimeout(timer); };
+  }, [answer?.queue_url, answer?.queue_status]);
+
+  function cancelAsk() {
+    askController.current?.abort();
+    setBusy(false);
+    toast.info(t('ai.cancelled_msg'));
+  }
 
   async function ask(sample) {
-    const prompt=typeof sample==='string'?sample:question;
-    if (!prompt.trim()||!projectId||busy) return;
+    const prompt = typeof sample === 'string' ? sample : question;
+    if (!prompt.trim() || !projectId || busy) return;
     askController.current?.abort();
     const controller = new AbortController();
     askController.current = controller;
+    const startedAt = Date.now();
+    setElapsedSec(0);
     setBusy(true);
     setAnswer(null);
     try {
       const r = await request('/ai/ask', {
-        method: 'POST', body: { question: prompt.trim(), project_id: projectId || undefined, locale:getLang() }, signal: controller.signal,
+        method: 'POST',
+        body: { question: prompt.trim(), project_id: projectId || undefined, locale: getLang(), ...(modelOff ? { model_off: true } : {}) },
+        signal: controller.signal,
       });
       if (r.error) {
         // Model nghen nhung da tim thay nguon: hien citations + loi de bam Hoi lai.
@@ -233,6 +307,8 @@ function AssistantWorkspace({ projectId }) {
         throw new Error(r.error);
       }
       setAnswer(r);
+      const sec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+      toast.success(t('ai.toast_answer_ready', { sec }));
     } catch (e) {
       if (controller.signal.aborted) return;
       setAnswer({ answer: '', error: e.message, code: e.code, request_id: e.requestId, citations: e.response?.citations || [], answer_source: 'retrieved_sources', index_status: e.response?.index_status });
@@ -277,7 +353,13 @@ function AssistantWorkspace({ projectId }) {
           <button key={id} id={`assistant-tab-${id}`} type="button" role="tab" aria-selected={tab === id}
             aria-controls={`assistant-panel-${id}`} data-testid="assistant-tab" data-tab={id}
             className={`assistant-workspace-tab${tab === id ? ' active' : ''}`} onClick={() => selectTab(id)}>
-            <span className="assistant-workspace-tab-title"><TabIcon size={15} aria-hidden="true" />{t(label)}</span>
+            <span className="assistant-workspace-tab-title">
+              <TabIcon size={15} aria-hidden="true" />
+              {t(label)}
+              {id === 'drafts' && pendingDraftCount != null && pendingDraftCount > 0 && (
+                <span className="badge workflow-PENDING" data-testid="assistant-drafts-badge">{formatApiNumber(pendingDraftCount)}</span>
+              )}
+            </span>
             <span data-testid="assistant-tab-description">{t(description)}</span>
           </button>
         ))}
@@ -294,9 +376,20 @@ function AssistantWorkspace({ projectId }) {
             <label className="assistant-question-label" htmlFor="assistant-question">{t('ai.tab_ask2')}</label>
             <textarea id="assistant-question" data-testid="ai-question" aria-label={t('ai.ph_submittal')} value={question} onChange={e => setQuestion(e.target.value)} placeholder={t('ai.ph_submittal')} rows={3}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } }} />
-            <button data-testid="ai-ask" className="btn assistant-ask-button" onClick={ask} disabled={busy || !question.trim() || !projectId}>
-              <ICON.search size={13} />{busy ? t('ai.busy_thinking') : t('ai.btn_ask')}
-            </button>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 8, fontSize: 12, color: 'var(--c-text-2)' }} title={t('ai.fast_mode_hint')}>
+              <input type="checkbox" data-testid="ai-model-off" checked={modelOff} onChange={(e) => setModelOff(e.target.checked)} />
+              <span>{t('ai.fast_mode_toggle')}</span>
+            </label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+              <button data-testid="ai-ask" className="btn assistant-ask-button" style={{ marginTop: 0 }} onClick={ask} disabled={busy || !question.trim() || !projectId}>
+                <ICON.search size={13} />{busy ? t('ai.busy_thinking') : t('ai.btn_ask')}
+              </button>
+              {busy && (
+                <button type="button" className="btn btn-secondary" data-testid="ai-ask-cancel" onClick={cancelAsk}>
+                  <ICON.x size={13} />{t('ai.cancel_ask')}
+                </button>
+              )}
+            </div>
             {/* T49/B2: 3 chips hỏi ngay — bấm là hỏi luôn (một lần thực thi). */}
             <div className="assistant-ask-now" data-testid="assistant-ask-now">
               {askNowChips().map((chip) => (
@@ -333,7 +426,22 @@ function AssistantWorkspace({ projectId }) {
 
           <section className="section assistant-results" aria-labelledby="assistant-result-heading" data-testid="assistant-result">
             <h2 id="assistant-result-heading">{t('ai.answer_title')}</h2>
-            {busy && <DataState kind="loading" reason={t('ai.answer_loading')} />}
+            {busy && (
+              <div className="assistant-progress-box" data-testid="ai-loading-status" role="status">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+                    <span className="spinner" />
+                    {modelOff ? t('ai.step_analyze') : t('ai.step_model_wait')}
+                  </span>
+                  <span className="badge workflow-PENDING">{t('ai.elapsed_seconds', { sec: elapsedSec })}</span>
+                </div>
+                <div className="assistant-progress-steps">
+                  <span>✓ {t('ai.step_read_data')}</span>
+                  <span>→ {modelOff ? t('ai.step_analyze') : t('ai.step_model_wait')}</span>
+                  <span>{t('ai.step_verify')}</span>
+                </div>
+              </div>
+            )}
             {!busy && !answer && <div data-testid="assistant-result-empty"><DataState kind="empty" reason={projectId ? t('ai.answer_waiting') : t('aiguide.pick_project')} /></div>}
             {answer && <div className="assistant-answer-body">
               {answer.index_status === 'stale' && <div className="ai-warning" role="status">{t('opsui.index_stale')}</div>}
@@ -371,7 +479,23 @@ function AssistantWorkspace({ projectId }) {
         <div id="assistant-panel-progress" role="tabpanel" aria-labelledby="assistant-tab-progress" data-testid="assistant-panel-progress">
           <div className="section" style={{ marginBottom: 8 }}>
             <div className="section-title">{t('ai.progress_title')}</div>
+            <div className="meta" style={{ marginBottom: 6 }}>{t('ai.progress_flow_steps')}</div>
             <div className="meta" style={{ marginBottom: 8 }}>{t('ai.progress_hint_full')}</div>
+            {projectId && quickActivities.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8, alignItems: 'center' }} data-testid="ai-progress-quick-items">
+                <span className="meta" style={{ fontSize: 11.5 }}>{t('ai.progress_quick_items')}</span>
+                {quickActivities.slice(0, 8).map((item) => {
+                  const codeText = item.code || item.wbs_code || `#${item.id}`;
+                  const labelText = [codeText, item.name_vi || item.name_en].filter(Boolean).join(' — ');
+                  return (
+                    <button key={item.id} type="button" className="ai-guide-chip" style={{ fontSize: 11.5 }}
+                      onClick={() => setProgressText((prev) => prev.trim() ? `${prev.trim()} | ${codeText}` : `${codeText} hoàn thành `)}>
+                      {labelText}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <textarea
               value={progressText}
               onChange={(e) => setProgressText(e.target.value)}
@@ -439,6 +563,17 @@ function AssistantWorkspace({ projectId }) {
 
       {tab === 'drafts' && (
         <div id="assistant-panel-drafts" role="tabpanel" aria-labelledby="assistant-tab-drafts" data-testid="assistant-panel-drafts">
+          <div className="section" style={{ marginBottom: 10, padding: '10px 14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <div>
+                <strong style={{ fontSize: 13 }}>{t('ai.drafts_flow_title')}</strong>
+                <div className="meta" style={{ fontSize: 12 }}>{t('ai.drafts_flow_steps')}</div>
+              </div>
+              <button type="button" className="btn btn-secondary btn-sm" data-testid="drafts-refresh" disabled={draftLoading} onClick={() => loadDrafts()}>
+                <ICON.sync size={12} />{t('g.refresh')}
+              </button>
+            </div>
+          </div>
           <div className="filter-bar">
             {['pending', 'approved', 'dismissed'].map(s => (
               <button key={s} className={draftFilter === s ? 'btn' : 'btn btn-secondary'} aria-pressed={draftFilter === s}

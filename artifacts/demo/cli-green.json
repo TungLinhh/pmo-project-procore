@@ -1,6 +1,0 @@
-{
-  "checks": [
-    "operational database rejected before writes"
-  ],
-  "status": "PASS"
-}

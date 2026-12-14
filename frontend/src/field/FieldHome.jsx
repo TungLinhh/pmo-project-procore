@@ -45,13 +45,33 @@ export default function FieldHome() {
       <div className="field-card">
         <h2>{t('fh.sec_today_tasks')}</h2>
         <button className="field-button" data-testid="field-task-daily" onClick={() => nav('/field/daily-report')}>
-          <ICON.edit size={16} />{t('fh.task_daily_report')}</button>
+          <ICON.edit size={16} />
+          <span style={{ display: 'grid', textAlign: 'left', gap: 2 }}>
+            <strong>{t('fh.task_daily_report')}</strong>
+            <small className="meta" style={{ fontWeight: 400 }}>{t('fh.task_daily_report_desc')}</small>
+          </span>
+        </button>
         <button className="field-button" onClick={() => nav('/field/issue')}>
-          <ICON.camera size={16} />{t('fh.task_photo_issue')}</button>
+          <ICON.camera size={16} />
+          <span style={{ display: 'grid', textAlign: 'left', gap: 2 }}>
+            <strong>{t('fh.task_photo_issue')}</strong>
+            <small className="meta" style={{ fontWeight: 400 }}>{t('fh.task_photo_issue_desc')}</small>
+          </span>
+        </button>
         <button className="field-button secondary" onClick={() => nav('/field/material')}>
-          <ICON.materials size={16} />{t('fh.task_material')}</button>
+          <ICON.materials size={16} />
+          <span style={{ display: 'grid', textAlign: 'left', gap: 2 }}>
+            <strong>{t('fh.task_material')}</strong>
+            <small className="meta" style={{ fontWeight: 400 }}>{t('fh.task_material_desc')}</small>
+          </span>
+        </button>
         <button className="field-button secondary" onClick={() => nav('/field/manpower')}>
-          <ICON.manpower size={16} />{t('fh.task_manpower')}</button>
+          <ICON.manpower size={16} />
+          <span style={{ display: 'grid', textAlign: 'left', gap: 2 }}>
+            <strong>{t('fh.task_manpower')}</strong>
+            <small className="meta" style={{ fontWeight: 400 }}>{t('fh.task_manpower_desc')}</small>
+          </span>
+        </button>
       </div>
 
       <div className="field-card">

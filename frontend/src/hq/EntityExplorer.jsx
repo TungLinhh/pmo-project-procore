@@ -55,6 +55,11 @@ function formatEntityValue(value) {
       ? formatApiDay(text)
       : formatApiDate(text);
   }
+  if (/^[A-Z][A-Z0-9_]{1,}$/.test(text)) {
+    const stKey = `data.status.${text}`;
+    const translated = t(stKey);
+    if (translated !== stKey) return translated;
+  }
   return text;
 }
 

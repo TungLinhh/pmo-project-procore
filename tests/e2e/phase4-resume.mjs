@@ -1,4 +1,4 @@
-import assert from'node:assert/strict';import{writeFileSync}from'node:fs';let plan;try{({planResume:plan}=await import('../../backend/src/lib/suspensions/resume.js'));}catch{}const results=[];
+import assert from'node:assert/strict';import{writeFileSync,mkdirSync}from'node:fs';let plan;try{({planResume:plan}=await import('../../backend/src/lib/suspensions/resume.js'));}catch{}const results=[];
 // 28 calendar days Jan 5-Feb 2 contain 20 weekdays. Each activity earned 20 pp:
 // reference = 20/20 = 1 pp/day, 5 pp/week. Remaining A=60pp and B=40pp;
 // weights 1 and 3 => project remaining=(60+3*40)/4=45pp.
@@ -14,4 +14,4 @@ for(const[test,fn]of[
  ['remobilization and ramp separate',()=>{const f=fixture();f.items[0].resource.remobilization_days=2;f.items[0].resource.ramp_up_days=2;f.items[0].resource.ramp_up_factor=.5;const r=plan(f);assert.equal(r.resources[0].remobilization_days,2);assert.equal(r.resources[0].ramp_up_days,2);assert.equal(r.resources[0].effective_available_days,17);}],
  ['multi year resume dates computed with signed calendar',()=>{const r=plan(fixture());assert(r.plan.activities.every(a=>a.after.start_date>='2030-01-07'));assert.equal(r.plan.calendar.status,'APPROVED');}],
 ]){try{assert(plan,'Resume engine not implemented');fn();results.push({test,status:'PASS'});}catch(e){results.push({test,status:'FAIL',reason:e.message});}}
-writeFileSync(`artifacts/phase4/resume-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(results,null,2));results.forEach(r=>console.log(JSON.stringify(r)));process.exitCode=results.some(r=>r.status==='FAIL')?1:0;
+mkdirSync('artifacts/phase4',{recursive:true}),writeFileSync(`artifacts/phase4/resume-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(results,null,2));results.forEach(r=>console.log(JSON.stringify(r)));process.exitCode=results.some(r=>r.status==='FAIL')?1:0;

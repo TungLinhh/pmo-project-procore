@@ -329,6 +329,90 @@ router.get('/escalate-tvgs/status', async (req, res) => {
   });
 });
 
+// GET /api/jobs/attention/portfolio — đồng hồ nghĩa vụ toàn danh mục, bao gồm cả
+// dự án đang chạy, tạm dừng (SUSPENDED) và đã đóng (CLOSED). Quyền đọc theo dự án
+// của chính caller; che số tiền nếu caller không có quyền payment.read ở dự án đó.
+router.get('/attention/portfolio', async (req, res) => {
+  try {
+    const db = getDb();
+    const isAdminOrCeo = req.user.role === 'admin' || Boolean(req.user.is_ceo);
+    const projects = isAdminOrCeo
+      ? await db.prepare(
+        `SELECT id, code, name_vi, name_en, status, lifecycle_state
+           FROM projects
+          WHERE tenant_id = ?
+          ORDER BY id`,
+      ).allAsync(req.user.tenant_id)
+      : await db.prepare(
+        `SELECT p.id, p.code, p.name_vi, p.name_en, p.status, p.lifecycle_state
+           FROM projects p
+          WHERE p.tenant_id = ?
+            AND ((${req.user.role === 'pm' ? 'TRUE' : 'FALSE'} AND p.pm_user_id = ?)
+              OR EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = ?))
+          ORDER BY p.id`,
+      ).allAsync(req.user.tenant_id, req.user.id, req.user.id);
+
+    const { collectAttention } = await import('../lib/attention.js');
+    const { canAccess } = await import('../lib/permissions.js');
+    const role = req.user.is_ceo ? 'CEO' : req.user.role;
+    const { limit, offset } = readPage(req.query, { defaultLimit: 50, maxLimit: 100 });
+    const priorityRank = { HIGH: 0, MED: 1, LOW: 2 };
+
+    const perProject = await Promise.all(projects.map(async (project) => {
+      const canReadPayment = await canAccess(role, 'payment', 'read', project.id, req.user.id);
+      const data = await collectAttention(project.id, 10, null, { canReadPayment });
+      return { project, data };
+    }));
+
+    const allItems = [];
+    let projectsWithObligations = 0;
+    let closedWithObligations = 0;
+    let suspendedWithObligations = 0;
+    for (const { project, data } of perProject) {
+      let hasItem = false;
+      for (const group of data.groups || []) {
+        for (const item of group.items || []) {
+          hasItem = true;
+          allItems.push({
+            ...item,
+            project_id: project.id,
+            project_code: project.code,
+            project_name: project.name_vi || project.name_en || project.code,
+            project_status: project.status,
+            lifecycle_state: project.lifecycle_state || 'ACTIVE',
+            group_key: group.key,
+            group_title: group.title,
+          });
+        }
+      }
+      if (hasItem) {
+        projectsWithObligations += 1;
+        if (project.status === 'CLOSED') closedWithObligations += 1;
+        if (project.lifecycle_state === 'SUSPENDED') suspendedWithObligations += 1;
+      }
+    }
+
+    allItems.sort((a, b) =>
+      (priorityRank[a.priority] ?? 9) - (priorityRank[b.priority] ?? 9)
+      || (Number(b.days_late) || 0) - (Number(a.days_late) || 0)
+      || Number(a.project_id) - Number(b.project_id)
+      || String(a.group_key).localeCompare(String(b.group_key))
+      || String(a.id).localeCompare(String(b.id)));
+
+    const items = allItems.slice(offset, offset + limit);
+    res.json({
+      total: allItems.length,
+      projects_with_obligations: projectsWithObligations,
+      closed_with_obligations: closedWithObligations,
+      suspended_with_obligations: suspendedWithObligations,
+      truncated: allItems.length > offset + items.length,
+      items,
+    });
+  } catch (e) {
+    res.status(e.status || 500).json(errorBody(e));
+  }
+});
+
 // GET /api/jobs/attention?project_id= — gom việc quá hạn theo dự án.
 // Mọi dòng đều có href deep-link (quy tắc U5). 404 khi không có quyền project.
 router.get('/attention', async (req, res) => {

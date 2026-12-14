@@ -98,7 +98,13 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
   try {
     const result = await withAudit(req, {
       action: 'APPLY', resourceType: 'pillar_scenario', resourceId: Number(owned.id),
-      context: { project_id: owned.project_id, type: owned.type },
+      context: {
+        project_id: owned.project_id,
+        type: owned.type,
+        author: owned.created_by ?? null,
+        approver: req.user.id,
+        self_approved: owned.created_by != null && Number(owned.created_by) === Number(req.user.id),
+      },
       before: { status: owned.status, baseline_fingerprint: owned.baseline_fingerprint },
       after: { status: 'APPLIED', shift_days: shiftDays },
       fieldChanges: [{ field: 'status', from: owned.status, to: 'APPLIED' }],

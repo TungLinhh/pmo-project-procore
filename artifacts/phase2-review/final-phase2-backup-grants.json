@@ -1,8 +1,0 @@
-{
-  "results": [
-    {
-      "id": "migrate-only-restores-legacy-backup-sequence-grants",
-      "status": "PASS"
-    }
-  ]
-}

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
 import { progressFraction, progressPercent, isComplete } from '../utils/progress.js';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { authorizedFetch, projects, construction, exportApi, defaultProjectId, request } from '../api/index.js';
+import { authorizedFetch, projects, construction, constructionProgress, exportApi, defaultProjectId, request } from '../api/index.js';
 import { getToken } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
@@ -71,7 +71,38 @@ export default function ProgressDetail() {
 
   const scope = JSON.stringify([selectedProject, zone, search, statusFilter]);
   const { data: items, loading, error } = useAsyncResource(selectedProject ? `${scope}:${reloadTick}` : null,
-    async () => { const rows = await construction.schedule(selectedProject, { zone, search: search || undefined, status: statusFilter || undefined }); return Array.isArray(rows) ? rows : []; }, []);
+    async () => {
+      const rows = await construction.schedule(selectedProject, { zone, search: search || undefined, status: statusFilter || undefined });
+      if (Array.isArray(rows) && rows.length > 0) return rows;
+      // Dự án v2 (activities) không có dòng legacy trong construction_schedule_items:
+      // fallback đọc danh sách activities v2 để màn Chi tiết tiến độ không rỗng.
+      const actPage = await constructionProgress.listActivities(selectedProject, { limit: 2000 }).catch(() => ({ rows: [] }));
+      const actRows = Array.isArray(actPage) ? actPage : (actPage?.rows || []);
+      const q = search.trim().toLowerCase();
+      return actRows
+        .map((a) => ({
+          id: a.id,
+          level_roman: a.code,
+          zone_code: a.zone_code || '',
+          name_vi: a.name_vi || a.code,
+          name_en: a.name_en || a.name_vi || a.code,
+          source_sheet: 'v2',
+          plan_start_date: a.planned_start,
+          plan_end_date: a.planned_end,
+          actual_start_date: a.actual_start,
+          actual_end_date: a.actual_end,
+          plan_duration_days: a.duration_days,
+          status: a.status === 'NOT_STARTED' ? 'PENDING' : a.status,
+          progress_pct: a.status === 'DONE' ? 1 : (a.status === 'IN_PROGRESS' ? 0.5 : 0),
+          _v2: true,
+        }))
+        .filter((item) => {
+          if (zone && item.zone_code !== zone) return false;
+          if (statusFilter && String(item.status || '').toUpperCase() !== statusFilter) return false;
+          if (q && !`${item.level_roman} ${item.name_vi} ${item.name_en} ${item.zone_code}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+    }, []);
   const loadError = projectError || error?.message || '';
   const focusIndex = focusId ? items.findIndex(item => String(item.id) === focusId) : -1;
   const [chosenPage, setPage] = useKeyedState(scope, null);

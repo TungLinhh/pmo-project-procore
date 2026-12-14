@@ -1,7 +1,7 @@
 import { usePermissions } from '../hooks/usePermission.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { request, requestPage, getUser } from '../api/index.js';
+import { request, requestPage, getUser, projects } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDay, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
@@ -55,6 +55,7 @@ function ProjectSuspensions({ projectId }) {
   const [error, setError] = useState('');
   const [requestId, setRequestId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [zonesList, setZonesList] = useState([]);
   const user = getUser();
   const mayApprove = canWrite && (user?.role === 'admin' || (user?.role === 'pmo' && user?.is_ceo));
   const base = `/projects/${projectId}/suspensions`;
@@ -73,6 +74,15 @@ function ProjectSuspensions({ projectId }) {
     }).catch((value) => { if (live) { setError(value); setRequestId(value.requestId || null); } });
     return () => { live = false; };
   }, [canRead, base, projectId, offset]);
+
+  useEffect(() => {
+    let live = true;
+    if (!canRead || !projectId) return () => { live = false; };
+    projects.zones(projectId).then((list) => {
+      if (live) setZonesList(Array.isArray(list) ? list : []);
+    }).catch(() => { if (live) setZonesList([]); });
+    return () => { live = false; };
+  }, [canRead, projectId]);
 
   async function act(fn) {
     setBusy(true);
@@ -215,6 +225,32 @@ function ProjectSuspensions({ projectId }) {
           <h2>{t('susp.step.scope')}</h2>
           <label>{t('susp.scope')} <select data-testid="hold-scope-mode" value={scope} onChange={(event) => setScope(event.target.value)}>{['project', 'zone', 'package'].map((value) => <option key={value} value={value}>{t(`susp.${value}`)}</option>)}</select></label>
           {scope !== 'project' && <label>{t(scope === 'zone' ? 'susp.zone_ids' : 'susp.package_ids')} <input data-testid="hold-scope-ids" value={ids} onChange={(event) => setIds(event.target.value)} placeholder={t('susp.scope_ids_example')} /></label>}
+          {scope === 'zone' && projectId && zonesList.length > 0 && (
+            <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+              <span className="meta">{t('susp.pick_zones')}</span>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {zonesList.map((z) => {
+                  const selected = ids.split(',').map((v) => v.trim()).filter(Boolean);
+                  const active = selected.includes(String(z.id));
+                  const toggle = () => {
+                    const next = active ? selected.filter((v) => v !== String(z.id)) : [...selected, String(z.id)];
+                    setIds(next.join(', '));
+                  };
+                  return (
+                    <button
+                      type="button"
+                      key={z.id}
+                      className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
+                      data-testid={`hold-zone-chip-${z.id}`}
+                      onClick={toggle}
+                    >
+                      {[z.code, z.name_vi].filter(Boolean).join(' — ')} (#{z.id})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="planner-action-row"><button className="btn" data-testid="hold-scope-next" disabled={busy} onClick={continueScope}>{t('history.next')}</button></div>
         </section>}
 

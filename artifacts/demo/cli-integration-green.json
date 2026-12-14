@@ -1,9 +1,0 @@
-{
-  "checks": [
-    "operational database rejected before writes",
-    "setup twice idempotent",
-    "start ready and demo badge contract",
-    "reset dedicated database reseeds"
-  ],
-  "status": "PASS"
-}

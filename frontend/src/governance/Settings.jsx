@@ -22,6 +22,7 @@ import HolidaysPanel from '../components/HolidaysPanel.jsx';
 import ManualNorms from '../components/ManualNorms.jsx';
 import UsersPermissions from './UsersPermissions.jsx';
 import SystemOverview from './SystemOverview.jsx';
+import LegalTemplates from './LegalTemplates.jsx';
 import { SETTINGS_PAGES, SETTINGS_PRIMARY_PATHS, settingsPageForPath } from './settings-pages.js';
 
 function WorkCalendarSettings() {
@@ -56,6 +57,7 @@ const PAGE_COMPONENTS = {
   'system/backups': Backup,
   'system/operations': Ops,
   'system/privacy': DataSecurity,
+  'system/legal-templates': LegalTemplates,
 };
 
 function roleCanSee(page, role, hidden) {
@@ -98,6 +100,7 @@ export default function Settings() {
       'approval-chains': 'approval-rules', 'master-data': 'catalogs',
       ops: 'system/operations', security: 'system/security',
       'data-security': 'system/privacy', backups: 'system/backups',
+      'legal-templates': 'system/legal-templates',
     };
     const target = legacyMap[section] || (SETTINGS_PRIMARY_PATHS.includes(section) ? section : landingPath);
     navigate(`/hq/settings/${target}${location.search.replace(/([?&])section=[^&]*&?/, '$1').replace(/[?&]$/, '')}`, { replace: true });

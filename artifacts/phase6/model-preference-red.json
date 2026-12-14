@@ -1,5 +1,0 @@
-{
-  "test": "preferred free candidates",
-  "status": "FAIL",
-  "reason": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    'thinkingmachines/inkling-small:free',\n    'inclusionai/ling-3.0-flash-sante:free',\n-   'dots-studio/dots-3-note-preview:free',\n    'liquid/lfm-2.5-2.6b:free',\n+   'paid-model'\n  ]\n"
-}

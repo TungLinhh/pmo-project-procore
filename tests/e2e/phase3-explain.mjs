@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';import{writeFileSync,mkdirSync}from'node:fs';
 process.env.NODE_ENV='test';
 const results=[];let compose;
 try{({explainPlanner:compose}=await import('../../backend/src/lib/schedule-planner/explain.js'));}catch{}
@@ -12,4 +12,4 @@ for(const [name,run] of [
  ['model off no invocation',async()=>{let n=0;const r=await compose({result,modelOff:true,generate:async()=>{n++;}});assert.equal(n,0);assert.equal(r.answer_source,'deterministic');}],
  ['invented date rejected',async()=>{const r=await compose({result,generate:async()=>({text:JSON.stringify({...valid,notice_en:'Finish 2099-12-31'})})});assert.equal(r.answer_source,'deterministic');}],
 ]){try{assert(compose,'Explain module not implemented');await run();results.push({test:name,status:'PASS'});}catch(e){results.push({test:name,status:'FAIL',reason:e.message});}}
-writeFileSync(`artifacts/phase3/explain-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(results,null,2));results.forEach(r=>console.log(JSON.stringify(r)));process.exitCode=results.some(r=>r.status==='FAIL')?1:0;
+mkdirSync('artifacts/phase3',{recursive:true}),writeFileSync(`artifacts/phase3/explain-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(results,null,2));results.forEach(r=>console.log(JSON.stringify(r)));process.exitCode=results.some(r=>r.status==='FAIL')?1:0;

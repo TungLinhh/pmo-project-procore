@@ -48,7 +48,7 @@ export default function MetricsPanel({projectId,project,onRefresh,reloadKey=0,ch
  <RemoteSection key={`project-${bundle.fingerprint}`} title={t('metrics.all_metrics')} path={path('project')}>{data=><MetricRows metrics={data.project.metrics}/>}</RemoteSection>
  <RemoteSection key={`departments-${bundle.fingerprint}`} title={t('metrics.departments')} path={path('departments')}>{data=>data.total===0?<p role="status" data-testid="department-unavailable">{t('metrics.no_department_mappings')}</p>:scopes(data,'department')}</RemoteSection>
  <RemoteSection key={`activities-${bundle.fingerprint}`} data-testid="metric-activities" title={t('metrics.activities')} path={path('activities')}>{data=>scopes(data,'activity')}</RemoteSection>
- <a href={bundle.manual_norm_url}>{t('norms.unavailable_hint')}</a>
+ <a className="btn btn-secondary btn-sm" style={{ justifySelf: 'start' }} href={bundle.manual_norm_url}>{t('norms.unavailable_hint')}</a>
  <RemoteSection key={`quality-${bundle.fingerprint}`} data-testid="data-quality-report" title={t('metrics.data_quality')} path={path('quality')}>{data=><Quality quality={data}/>}</RemoteSection>
  <ProjectHistory key={projectId} projectId={projectId}/>
  </div></details>

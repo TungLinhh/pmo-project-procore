@@ -470,6 +470,7 @@ export const correspondences = {
 
 export const attention = {
   get: (projectId, params) => request(`/jobs/attention${qs({ project_id: projectId, ...params })}`),
+  portfolio: (params) => request(`/jobs/attention/portfolio${qs(params)}`),
 };
 
 export const bim = {
@@ -606,6 +607,7 @@ export const uploads = {
   // Mô hình A wizard endpoints
   wizard: {
     docTypes: () => request('/upload/doc-types'),
+    profile: (uploadId) => request(`/upload/${uploadId}/profile`),
     configure: (uploadId, body) => request(`/upload/${uploadId}/configure`, { method: 'POST', body }),
     preview: (uploadId) => request(`/upload/${uploadId}/preview`, { method: 'POST' }),
     commit: (uploadId) => request(`/upload/${uploadId}/commit`, { method: 'POST' }),
@@ -702,4 +704,10 @@ export const ops = {
   erpPush: (profile_id, project_id) => request('/jobs/erp-push', { method: 'POST', body: { profile_id, project_id } }),
 };
 
-export const api = { issues, directives, notifications, stream, audit, projects, submittals, rfis, drawingSheets, correspondences, procurement, constructionProgress, masterData, sync, kpi, permissions, dataCatalog };
+export const legalTemplates = {
+  list: (params) => requestPage(`/legal-templates${qs(params)}`),
+  create: (data) => request('/legal-templates', { method: 'POST', body: data }),
+  update: (id, data) => request(`/legal-templates/${id}`, { method: 'PATCH', body: data }),
+};
+
+export const api = { issues, directives, notifications, stream, audit, projects, submittals, rfis, drawingSheets, correspondences, legalTemplates, procurement, constructionProgress, masterData, sync, kpi, permissions, dataCatalog };

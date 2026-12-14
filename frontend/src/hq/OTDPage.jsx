@@ -49,8 +49,12 @@ export default function OTDPage() {
         {' › '}
         <span aria-current="page">{t('otd.breadcrumb_otd')}</span>
       </nav>
-      <h2>OTD — On-Time Delivery</h2>
-      <p className="muted">{t('otd.subtitle')}</p>
+      <div className="page-header">
+        <div>
+          <h1>{t('otd.h1')}</h1>
+          <p className="muted">{t('otd.subtitle')}</p>
+        </div>
+      </div>
 
       <div className="otd-filters">
         <label>{t('otd.lbl_grace')}</label>
@@ -106,7 +110,7 @@ export default function OTDPage() {
                 <tbody>
                   {data.by_zone.map(z => (
                     <tr key={z.zone_id ?? 'null'}>
-                      <td>{z.zone_code || '(no zone)'}</td>
+                      <td>{z.zone_code || t('otd.no_zone')}</td>
                       <td>{z.total}</td>
                       <td>{z.on_time}</td>
                       <td style={{ color: getColor(z.otd_pct), fontWeight: 600 }}>{z.otd_pct}%</td>

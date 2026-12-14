@@ -54,6 +54,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   // Step 3 state
   const [preview, setPreview] = useState(null);
   const [configuring, setConfiguring] = useState(false);
+  const [profile, setProfile] = useState(null);
 
   // Step 4 state
   const [result, setResult] = useState(null);
@@ -77,7 +78,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
         setStep(0); setFile(null); setUploadId(null);
         setBulkMode(!!startBulk); setBulkFiles([]); setBulkResult(null); setBulkBusy(false);
         setProjectId(defaultProjectId || ''); setZoneId(''); setDocType('');
-        setPreview(null); setResult(null);
+        setPreview(null); setResult(null); setProfile(null);
         setNewProjectOpen(false); setNewZoneOpen(false);
         setNewProject({ code: '', name_vi: '', package: 'MEP' });
         setNewZone({ code: '', name_vi: '' });
@@ -120,10 +121,12 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   const handleUpload = useCallback(async () => {
     if (!file) return;
     setUploading(true);
+    setProfile(null);
     try {
       const r = await uploads.upload(file);
       if (r.error) throw new Error(r.error);
       setUploadId(r.upload_id);
+      uploads.wizard.profile(r.upload_id).then(setProfile).catch(() => {});
       setStep(1);
     } catch (e) {
       toast.error(t('up.err_upload') + e.message);
@@ -140,6 +143,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
     setZoneId('');
     setUploadId(null);
     setPreview(null);
+    setProfile(null);
     setResult(null);
   }, []);
 
@@ -328,10 +332,10 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   <div>
                     <div className="wizard-dropzone-icon">📤</div>
                     <div>{t('up.drag_drop')}</div>
-                    <div className="wizard-dropzone-hint">.xlsx, .xls</div>
+                    <div className="wizard-dropzone-hint">.xlsx, .xls, .csv</div>
                   </div>
                 )}
-                <input id="wizard-file-input" data-testid="wizard-file-input" type="file" ref={fileInputRef} accept=".xlsx,.xls" style={{ display: 'none' }} onChange={e => {
+                <input id="wizard-file-input" data-testid="wizard-file-input" type="file" ref={fileInputRef} accept=".xlsx,.xls,.csv" style={{ display: 'none' }} onChange={e => {
                   const next = e.target.files?.[0] || null;
                   // Xoá value sau khi đọc: chọn lại CÙNG file thì trình duyệt không
                   // phát `change` nếu value không đổi, nên người dùng thấy như nút
@@ -343,7 +347,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
               ) : (
               <div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-                  <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>{t('up.btn_pick_multi')}<input data-testid="bulk-file-input" type="file" multiple accept=".xlsx,.xls,.zip" style={{ display: 'none' }} onChange={e => {
+                  <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>{t('up.btn_pick_multi')}<input data-testid="bulk-file-input" type="file" multiple accept=".xlsx,.xls,.csv,.zip" style={{ display: 'none' }} onChange={e => {
                       const list = Array.from(e.target.files || []);
                       e.target.value = '';
                       const zip = list.find(f => /\.zip$/i.test(f.name));
@@ -435,6 +439,21 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   <option value="">{t('up.doctype_ph')}</option>
                   {docTypes.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
                 </select>
+                {profile?.suggested_doc_type && (
+                  <div className="wizard-suggestion-card" data-testid="wizard-content-suggestion" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--c-border)', background: 'var(--c-surface-2)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                    <div style={{ fontSize: 12 }}>
+                      <strong>{t('up.profile_suggest_title')}:</strong>{' '}
+                      <code>{profile.suggested_doc_type.doc_type}</code>
+                      {profile.suggested_doc_type.reason ? <span className="meta"> · {profile.suggested_doc_type.reason}</span> : null}
+                    </div>
+                    {docType !== profile.suggested_doc_type.doc_type && (
+                      <button type="button" className="btn btn-secondary btn-sm" data-testid="wizard-apply-suggestion"
+                        onClick={() => setDocType(profile.suggested_doc_type.doc_type)}>
+                        {t('up.profile_apply')}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -447,6 +466,37 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                 <div className="wizard-summary-row"><span>{t('up.type_label')}</span><strong>{preview.doc_type}</strong></div>
                 <div className="wizard-summary-row"><span>{t('up.lbl_total_rows')}</span><strong>{preview.total_rows}</strong></div>
               </div>
+
+              {profile?.sheets?.length > 0 && (
+                <div className="wizard-preview-sheet" data-testid="wizard-schema-profile" style={{ marginBottom: 12 }}>
+                  <div className="wizard-preview-sheet-name">{t('up.schema_profile_title')}</div>
+                  {profile.sheets.slice(0, 2).map((sheetProf) => (
+                    <div key={sheetProf.sheet} style={{ marginTop: 6 }}>
+                      <div className="meta" style={{ marginBottom: 4 }}>{sheetProf.sheet} · {sheetProf.data_rows}</div>
+                      <table className="wizard-preview-table">
+                        <thead>
+                          <tr>
+                            <th>{t('up.schema_col_name')}</th>
+                            <th>{t('up.schema_col_type')}</th>
+                            <th>{t('up.schema_col_fill')}</th>
+                            <th>{t('up.schema_col_sample')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sheetProf.columns.slice(0, 8).map((col) => (
+                            <tr key={col.index}>
+                              <td><strong>{col.name}</strong></td>
+                              <td>{t(`up.type_${col.inferred_type || 'text'}`)}</td>
+                              <td>{col.fill_rate}%</td>
+                              <td>{(col.sample || []).join(' · ')}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {preview.sheets?.map((s, i) => (
                 <div key={i} className="wizard-preview-sheet">

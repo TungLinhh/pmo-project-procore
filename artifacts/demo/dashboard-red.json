@@ -1,5 +1,0 @@
-{
-  "step": 4,
-  "status": "FAIL",
-  "error": "Action queue visible before pillars\n\n0 !== 1\n"
-}

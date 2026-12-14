@@ -79,7 +79,12 @@ function ProjectsList() {
 // T31: tab nhật ký HQ dùng CHUNG form với field — HQ giữ breadcrumb/sidebar
 // của HqShell (context picker duy nhất của shell); field giữ nav/offline riêng.
 function HQDailyReport() {
-  return <DailyReportForm />;
+  return (
+    <>
+      <div className="page-header"><h1>{t('nav.daily_report')}</h1></div>
+      <DailyReportForm />
+    </>
+  );
 }
 
 export default function App() {
@@ -140,6 +145,7 @@ export default function App() {
           <Route path="settings/*" element={<Settings />} />
           <Route path="ai-config" element={<LegacySettings section="ai-config" />} />
           <Route path="audit" element={<LegacySettings section="audit" />} />
+          <Route path="legal-templates" element={<LegacySettings section="legal-templates" />} />
           <Route path="otd" element={<OTDPage />} />
           {/* URL lạ trong khu HQ phải nói "không tìm thấy", không đẩy người
               đang đăng nhập về màn đăng nhập (bookmark cũ → tưởng bị đăng

@@ -12,6 +12,7 @@ export const SETTINGS_PAGES = [
   { path: 'system/backups', labelKey: 'settings.backups', titleKey: 'settings.backups', descriptionKey: 'settings.backups_desc', old: 'backups', hideCode: 'backups', roles: ['ADMIN', 'CEO'] },
   { path: 'system/operations', labelKey: 'settings.operations', titleKey: 'settings.operations', descriptionKey: 'settings.operations_desc', old: 'ops', hideCode: 'ops', roles: ['ADMIN', 'CEO'] },
   { path: 'system/privacy', labelKey: 'settings.privacy', titleKey: 'settings.privacy', descriptionKey: 'settings.privacy_desc', old: 'data-security', hideCode: 'data-security', roles: ['ADMIN', 'CEO'] },
+  { path: 'system/legal-templates', labelKey: 'settings.legal_templates', titleKey: 'settings.legal_templates', descriptionKey: 'settings.legal_templates_desc', old: 'legal-templates', roles: ['ADMIN', 'CEO'] },
   { path: 'catalogs/edit', labelKey: 'settings.catalog_edit', titleKey: 'settings.catalog_edit', descriptionKey: 'settings.catalog_edit_desc', hideCode: 'master-data' },
 ];
 
@@ -31,6 +32,7 @@ export const SETTINGS_LEGACY_PATHS = {
   ops: 'system/operations',
   security: 'system/security',
   'data-security': 'system/privacy',
+  'legal-templates': 'system/legal-templates',
   backups: 'system/backups',
 };
 

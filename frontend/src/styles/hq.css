@@ -94,6 +94,20 @@
   color: var(--c-text-3);
   letter-spacing: 0.5px;
 }
+.shell-menu-main a.shell-group-start {
+  margin-top: 8px;
+  position: relative;
+}
+.shell-menu-main a.shell-group-start::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -5px;
+  height: 1px;
+  background: var(--c-border);
+  pointer-events: none;
+}
 /* Collapsible group header — full-width button, hover như menu item */
 .group-toggle {
   display: flex;

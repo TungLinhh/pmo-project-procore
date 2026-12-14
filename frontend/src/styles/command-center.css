@@ -203,3 +203,33 @@
 .visual-legend-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .visual-drill { margin-top: var(--space-4); }
 .visual-drill-table { min-width: 480px; }
+
+.command-orientation-hint {
+  margin: 0 0 var(--space-3);
+  color: var(--c-text-2);
+  font-size: var(--font-sm);
+}
+.command-view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: var(--space-4) 0 var(--space-3);
+  border-bottom: 1px solid var(--c-border);
+  padding-bottom: 10px;
+}
+.command-view-tab {
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  padding: 7px 14px;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.command-view-tab:hover { background: var(--c-surface-2); color: var(--c-text); }
+.command-view-tab[aria-selected='true'] {
+  background: var(--c-primary-bg);
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+}

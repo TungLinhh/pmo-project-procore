@@ -50,6 +50,7 @@ export default function Progress() {
   const [boqForm, setBoqForm] = useState(emptyBoq);
   const [entryOpen, setEntryOpen] = useState(false);
   const [entryForm, setEntryForm] = useState(emptyEntry);
+  const [rejectModal, setRejectModal] = useState(null);
 
   const pageCount = Math.max(1, Math.ceil((knownTotal || 0) / PAGE_SIZE));
   const safePage = Math.min(Math.max(1, page), pageCount);
@@ -121,10 +122,16 @@ export default function Progress() {
   }
 
   function rejectEntry(row) {
-    const reason = window.prompt(t('cons.reject_reason'));
-    if (reason == null) return;
-    if (!reason.trim()) { toast.error(t('cons.reason_required')); return; }
-    act(() => constructionProgress.reject(row.id, reason.trim()), 'cons.rejected');
+    setRejectModal({ row, reason: '' });
+  }
+
+  async function submitRejectEntry(e) {
+    e.preventDefault();
+    if (!rejectModal) return;
+    const reason = rejectModal.reason.trim();
+    if (!reason) { toast.error(t('cons.reason_required')); return; }
+    const saved = await act(() => constructionProgress.reject(rejectModal.row.id, reason), 'cons.rejected');
+    if (saved) setRejectModal(null);
   }
 
   return (
@@ -370,6 +377,29 @@ export default function Progress() {
             <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setEntryOpen(false)}>{t('g.cancel')}</button>
               <button type="submit" className="btn btn-primary" data-testid="progress-save" disabled={busy}>{t('cons.save')}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {rejectModal && (
+        <Modal onClose={() => setRejectModal(null)} maxWidth={480}>
+          <h2>{t('cons.reject')}</h2>
+          <form onSubmit={submitRejectEntry} className="form-grid">
+            <label>
+              <span>{t('cons.reject_reason')}</span>
+              <textarea
+                className="input"
+                data-testid="progress-reject-reason"
+                rows={3}
+                value={rejectModal.reason}
+                onChange={(e) => setRejectModal({ ...rejectModal, reason: e.target.value })}
+                required
+              />
+            </label>
+            <div className="form-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setRejectModal(null)}>{t('g.cancel')}</button>
+              <button type="submit" className="btn btn-primary" data-testid="progress-reject-confirm" disabled={busy || !rejectModal.reason.trim()}>{t('cons.reject')}</button>
             </div>
           </form>
         </Modal>

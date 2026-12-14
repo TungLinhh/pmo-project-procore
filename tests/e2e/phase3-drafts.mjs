@@ -1,6 +1,6 @@
 import '../tools/require-test-target.mjs';
 import assert from 'node:assert/strict';
-import {writeFileSync} from 'node:fs';
+import{writeFileSync,mkdirSync}from'node:fs';
 import {scratch} from './support/scratch.mjs';
 const s=await scratch({port:3383,prefix:'phase3_drafts'}),results=[];
 try{
@@ -25,5 +25,5 @@ try{
  await test('other tenant cannot read draft',async()=>{assert(draft);const c=await s.db.connect();try{await c.query('BEGIN');await c.query("SET LOCAL ROLE pmo_app; SELECT set_config('app.current_tenant','2',true)");assert.equal((await c.query('SELECT id FROM planner_drafts WHERE id=$1',[draft.id])).rows.length,0);await c.query('ROLLBACK');}finally{c.release();}});
  await test('accept-delay approves an infeasible target',async()=>{const r=await call('','POST',{request:{target_end_date:'2026-01-06'},reason:'Synthetic accept delay',option:'ACCEPT_DELAY'},{'Idempotency-Key':'accept-delay'});assert.equal(r.status,201);assert.equal(r.body.result.plan.status,'INFEASIBLE');const ap=await call(`/${r.body.id}/approve`,'POST',{reason:'Synthetic accept delay approval'});assert.equal(ap.status,200);assert.equal(ap.body.status,'APPROVED');});
  await test('non CEO Admin authority is denied',async()=>{const {evaluateProposalAuthority}=await import('../../backend/src/lib/proposal-approval.js');for(const role of ['pmo','pm','site'])assert.equal(evaluateProposalAuthority({role,is_ceo:0}).allowed,false);});
-}finally{await s.close();writeFileSync(`artifacts/phase3/drafts-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(results,null,2));for(const r of results)console.log(JSON.stringify(r));}
+}finally{await s.close();mkdirSync('artifacts/phase3',{recursive:true}),writeFileSync(`artifacts/phase3/drafts-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(results,null,2));for(const r of results)console.log(JSON.stringify(r));}
 process.exitCode=results.some(r=>r.status==='FAIL')?1:0;

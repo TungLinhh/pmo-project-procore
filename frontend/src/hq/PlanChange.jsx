@@ -7,7 +7,7 @@ import PageState from '../components/PageState.jsx';
 import SourceBadge from '../components/SourceBadge.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
 import { useConfirm } from '../components/confirm-context.js';
-import { request, requestPage, getUser } from '../api/index.js';
+import { request, requestPage, getUser, construction, constructionProgress, masterData } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { t, useLang, getLang } from '../i18n/index.js';
 import { formatApiDay, formatApiDuration } from '../utils/datetime.js';
@@ -54,6 +54,8 @@ export default function PlanChange() {
   const [requestId, setRequestId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [modelOff, setModelOff] = useState(true);
+  const [activitiesList, setActivitiesList] = useState([]);
+  const [departmentsList, setDepartmentsList] = useState([]);
   // T51: nút Làm mới ép tải lại ngay cả khi offset đang 0 (mỗi bấm = +1 request).
   const [listReload, setListReload] = useState(0);
   const user = getUser();
@@ -97,6 +99,26 @@ export default function PlanChange() {
     setError('');
     setRequestId(null);
   }, [projectId]);
+
+  useEffect(() => {
+    let live = true;
+    if (!canRead || !projectId) return () => { live = false; };
+    Promise.all([
+      constructionProgress.listActivities(projectId, { limit: 500 })
+        .then((page) => {
+          const rows = Array.isArray(page) ? page : (page?.rows || []);
+          if (rows.length > 0) return rows;
+          return construction.schedule(projectId, { limit: 500 }).catch(() => []);
+        })
+        .catch(() => []),
+      masterData.departments().catch(() => []),
+    ]).then(([acts, depts]) => {
+      if (!live) return;
+      setActivitiesList(Array.isArray(acts) ? acts : []);
+      setDepartmentsList(Array.isArray(depts) ? depts : []);
+    });
+    return () => { live = false; };
+  }, [canRead, projectId]);
 
   // T51: URL bước sau (review/decision) mà không có set/draft → kẹp về Input.
   // Không render panel rỗng mang danh bước sau. Deep-link (?draft=) đang tải
@@ -195,6 +217,8 @@ export default function PlanChange() {
   const activeIndex = Math.max(0, FLOW.indexOf(stage));
   const stepAvailable = (index) => index === 0 || (index === 1 && !!decisionSet) || (index === 2 && !!draft) || (index === 3 && (!!decisionSet || !!draft));
   const plan = draft?.result.plan;
+  const actMap = new Map(activitiesList.map((item) => [Number(item.id), item]));
+  const deptMap = new Map(departmentsList.map((item) => [Number(item.id), item]));
   const stepNav = <ol className="workflow-steps" data-testid="planner-workflow">{FLOW.map((step, index) => (
     <li key={step} aria-current={index === activeIndex ? 'step' : undefined}>
       <button type="button" data-testid={`planner-step-${step}`} disabled={!stepAvailable(index)} onClick={() => setStage(step)}>
@@ -218,6 +242,18 @@ export default function PlanChange() {
           <h2>{t('planner.input_title')}</h2>
           <label>{t('planner.mode')} <select data-testid="planner-mode" value={mode} onChange={(event) => setMode(event.target.value)}><option value="delay">{t('planner.delay')}</option><option value="target">{t('planner.target')}</option></select></label>
           {mode === 'delay' ? <>
+            {activitiesList.length > 0 && (
+              <label>{t('planner.pick_activity')}
+                <select data-testid="planner-activity-pick" value={activity} onChange={(event) => setActivity(event.target.value)}>
+                  <option value="">{t('g.select')}</option>
+                  {activitiesList.map((item) => (
+                    <option key={item.id} value={String(item.id)}>
+                      {[item.code || item.wbs_code, item.name_vi || item.name_en].filter(Boolean).join(' — ')} (#{item.id})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>{t('planner.activity')} <input data-testid="planner-activity" type="number" min="1" required value={activity} onChange={(event) => setActivity(event.target.value)} /></label>
             <label>{t('planner.days')} <input data-testid="planner-days" type="number" min="0" required value={days} onChange={(event) => setDays(event.target.value)} /></label>
           </> : <label>{t('planner.target')} <input data-testid="planner-target-date" type="date" required value={target} onChange={(event) => setTarget(event.target.value)} /></label>}
@@ -245,10 +281,18 @@ export default function PlanChange() {
             <div><dt>{t('planner.departments')}</dt><dd>{plan?.department_deadline_shifts?.rows?.length ? plan.department_deadline_shifts.rows.length : t('g.no_data')}</dd></div>
           </dl>
           {plan?.department_deadline_shifts?.reason === 'no activity-to-department mapping' && <p role="status">{t('metrics.no_department_mappings')}</p>}
-          {plan?.department_deadline_shifts?.rows?.length > 0 && <div className="table-wrap"><table><thead><tr><th>{t('planner.departments')}</th><th>{t('planner.before')}</th><th>{t('planner.after')}</th></tr></thead><tbody>{plan.department_deadline_shifts.rows.map((row) => <tr key={row.department_id}><td>{row.department_id}</td><td>{formatApiDay(row.before_deadline)}</td><td>{formatApiDay(row.after_deadline)}</td></tr>)}</tbody></table></div>}
-          {total > 0 && <div className="table-wrap"><table><thead><tr><th>{t('planner.activity')}</th><th>{t('planner.before')}</th><th>{t('planner.after')}</th><th>{t('planner.float')}</th></tr></thead><tbody>{rows.map((row) => <tr key={row.activity_id}>
-            <td>{row.activity_id}</td><td>{formatApiDay(row.before.start_date)} — {formatApiDay(row.before.end_date)}</td><td>{formatApiDay(row.after.start_date)} — {formatApiDay(row.after.end_date)}</td><td>{row.float_consumed_working_days == null ? t('g.no_data') : formatApiDuration(row.float_consumed_working_days, 'days')}</td>
-          </tr>)}</tbody></table><div className="table-page-actions"><button disabled={!offset} onClick={() => setOffset((value) => value - 25)}>{t('history.previous')}</button><span>{offset + 1}–{Math.min(offset + rows.length, total)} / {total}</span><button disabled={offset + rows.length >= total} onClick={() => setOffset((value) => value + 25)}>{t('history.next')}</button></div></div>}
+          {plan?.department_deadline_shifts?.rows?.length > 0 && <div className="table-wrap"><table><thead><tr><th>{t('planner.departments')}</th><th>{t('planner.before')}</th><th>{t('planner.after')}</th></tr></thead><tbody>{plan.department_deadline_shifts.rows.map((row) => {
+            const dept = deptMap.get(Number(row.department_id));
+            const deptLabel = dept ? [dept.code, dept.name_vi].filter(Boolean).join(' — ') : row.department_id;
+            return <tr key={row.department_id}><td>{deptLabel}</td><td>{formatApiDay(row.before_deadline)}</td><td>{formatApiDay(row.after_deadline)}</td></tr>;
+          })}</tbody></table></div>}
+          {total > 0 && <div className="table-wrap"><table><thead><tr><th>{t('planner.activity')}</th><th>{t('planner.before')}</th><th>{t('planner.after')}</th><th>{t('planner.float')}</th></tr></thead><tbody>{rows.map((row) => {
+            const actRow = actMap.get(Number(row.activity_id));
+            const actLabel = actRow ? `${[actRow.code || actRow.wbs_code, actRow.name_vi || actRow.name_en].filter(Boolean).join(' — ')} (#${row.activity_id})` : row.activity_id;
+            return <tr key={row.activity_id}>
+              <td>{actLabel}</td><td>{formatApiDay(row.before.start_date)} — {formatApiDay(row.before.end_date)}</td><td>{formatApiDay(row.after.start_date)} — {formatApiDay(row.after.end_date)}</td><td>{row.float_consumed_working_days == null ? t('g.no_data') : formatApiDuration(row.float_consumed_working_days, 'days')}</td>
+            </tr>;
+          })}</tbody></table><div className="table-page-actions"><button disabled={!offset} onClick={() => setOffset((value) => value - 25)}>{t('history.previous')}</button><span>{offset + 1}–{Math.min(offset + rows.length, total)} / {total}</span><button disabled={offset + rows.length >= total} onClick={() => setOffset((value) => value + 25)}>{t('history.next')}</button></div></div>}
           {explanation && <p className="meta"><SourceBadge source={explanation.answer_source === 'model' ? 'MODEL' : 'DETERMINISTIC'} /> {rationaleText(explanation)}</p>}
           <section className="planner-notices"><h3>{t('planner.notices_draft')}</h3><label>VI <textarea maxLength={2000} value={noticeVi} onChange={(event) => setNoticeVi(event.target.value)} /></label><label>EN <textarea maxLength={2000} value={noticeEn} onChange={(event) => setNoticeEn(event.target.value)} /></label>
             {draft.status === 'DRAFT' && <button className="btn btn-secondary" disabled={busy} onClick={() => act(async () => setDraft(await request(`${base}/${draft.id}/notices`, { method: 'PATCH', body: { vi: noticeVi, en: noticeEn } })))}>{t('planner.save_notices')}</button>}

@@ -104,7 +104,9 @@ export default function Manpower() {
     setSaving(true);
     try {
       await manpower.savePlan(selectedProject, [{ role_name_vi: role, week_start: planWeek, planned_headcount: qty, kind, unit: kind === 'labor' ? 'average_daily_workforce' : 'average_daily_equipment', working_days: Number(workingDays) }]);
-      toast.success(kind === 'equipment' ? `Đã lưu TB ${role}: ${qty} máy (tuần ${planWeek})` : `Đã lưu KH ${role}: ${qty} người (tuần ${planWeek})`);
+      toast.success(kind === 'equipment'
+        ? t('mp.toast_saved_equip', { role, qty, week: planWeek })
+        : t('mp.toast_saved_labor', { role, qty, week: planWeek }));
       setNewRole(''); setNewQty('');
       const [p, c] = await Promise.all([
         manpower.plan(selectedProject).catch(() => []),

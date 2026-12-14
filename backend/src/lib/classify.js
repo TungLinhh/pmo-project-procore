@@ -37,6 +37,8 @@ const ZONE_RES = [
 ];
 
 const DOC_FILENAME_RULES = [
+  { re: /mshop|shd-/i, family: 'shop', docType: 'shop_drawing' },
+  { re: /csp-|-wm-\d|\bwm\s+0?1\b/i, family: 'schedule', docType: 'construction_schedule' },
   { re: /msa/i, family: 'material', docType: 'material_supply' },
   { re: /mpm|ipc/i, family: 'payment_ar', docType: 'payment_ar' },
   { re: /mds|itp|\both\b/i, family: 'submittal', docType: 'rfa_log' },
@@ -45,6 +47,7 @@ const DOC_FILENAME_RULES = [
   { re: /so do/i, family: 'reference', docType: 'zone_map' },
   { re: /quy trinh thuc hien/i, family: 'process', docType: 'business_process' },
   { re: /nguon luc|tai nguyen/i, family: 'resource', docType: 'resource_directory' },
+  { re: /bao cao cong viec|bao cao ngay|nhat ky/i, family: 'daily', docType: 'daily_report' },
 ];
 
 export function normalizeZoneCode(raw) {
@@ -62,7 +65,8 @@ export function classifyFile(relativePath, filename) {
   const bn = norm(base);
   // Most-specific first: S&P supplier-payment files live in VẬT TƯ folders
   // but must NOT route to the material register parser.
-  if (/s\s*&\s*p|supplier.*pay|cong no.*ncc|thanh toan.*ncc/i.test(base)) {
+  const hasToken = (re) => re.test(base) || re.test(bn);
+  if (hasToken(/s\s*&\s*p|supplier.*pay|cong no.*ncc|thanh toan.*ncc/i)) {
     return { family: 'payment_ap', docType: 'supplier_payment', zone: null, summary: false, confidence: 'high', reason: 'filename S&P/supplier-payment signal' };
   }
   const segments = rel.split('/').slice(0, -1);
@@ -82,8 +86,8 @@ export function classifyFile(relativePath, filename) {
     }
   }
 
-  // QUY TRÌNH refinement: team selection vs process doc
-  if (family === 'process' && /fl-.*tp|thau phu|to doi/i.test(base)) {
+  // QUY TRÌNH refinement: team selection vs process doc (test both raw & deaccented filename)
+  if (family === 'process' && hasToken(/fl-.*tp|thau phu|to doi/i)) {
     family = 'team';
     docType = 'subcontractor_directory';
     reason += ' + filename team signal';
@@ -92,7 +96,7 @@ export function classifyFile(relativePath, filename) {
   // filename doc-code refinement (fills gaps when folder missed)
   if (!family) {
     for (const rule of DOC_FILENAME_RULES) {
-      if (rule.re.test(base)) {
+      if (hasToken(rule.re)) {
         family = rule.family;
         docType = rule.docType;
         confidence = 'medium';
@@ -101,10 +105,17 @@ export function classifyFile(relativePath, filename) {
       }
     }
   } else {
-    for (const rule of DOC_FILENAME_RULES) {
-      if (rule.re.test(base) && (rule.family !== family || rule.docType !== docType)) {
-        reason += `; filename suggests ${rule.family}/${rule.docType} (folder wins)`;
-        break;
+    // Visual zone-map diagrams stored under TIẾN ĐỘ THI CÔNG must not hit schedule parser.
+    if (docType === 'construction_schedule' && /so do khu vuc/i.test(bn)) {
+      family = 'reference';
+      docType = 'zone_map';
+      reason += ' + filename zone_map signal';
+    } else {
+      for (const rule of DOC_FILENAME_RULES) {
+        if (hasToken(rule.re) && (rule.family !== family || rule.docType !== docType)) {
+          reason += `; filename suggests ${rule.family}/${rule.docType} (folder wins)`;
+          break;
+        }
       }
     }
   }
@@ -133,15 +144,15 @@ export async function probeWorkbook(filePath) {
     const wb = XLSX.readFile(filePath);
     const sheets = (wb.SheetNames || []).map(n => {
       const ws = wb.Sheets[n];
-      const ref = ws?.['!ref'];
       let cells = 0;
-      if (ref) {
-        const m = /:([A-Z]+)(\d+)$/.exec(ref);
-        cells = m ? Number(m[2]) : 0;
+      for (const k of Object.keys(ws || {})) {
+        if (k.startsWith('!')) continue;
+        const v = ws[k]?.v;
+        if (v != null && String(v).trim() !== '') cells++;
       }
       return { name: n, cells };
     });
-    return { locked: false, sheets, empty: sheets.length > 0 && sheets.every(s => s.cells === 0) };
+    return { locked: false, sheets, empty: sheets.length > 0 && sheets.every(s => s.cells <= 3) };
   } catch (e) {
     if (/password|encrypted|CDFV2/i.test(e.message)) return { locked: true, sheets: [], empty: false };
     throw e;

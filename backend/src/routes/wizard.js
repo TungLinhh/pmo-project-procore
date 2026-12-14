@@ -13,6 +13,7 @@ import { requireAuth, requireRole } from '../lib/auth.js';
 import { UPLOAD_STATUS, statusFromCounts } from '../lib/upload-status.js';
 import { fileExists, storage } from '../lib/storage.js';
 import { listSheets, detectDocType } from '../lib/excel.js';
+import { profileFile } from '../lib/schema-profile.js';
 import { findOrCreateProject, findOrCreateZone, GENERIC_TYPES, INGESTORS } from '../services/ingest/index.js';
 import { checkProjectAccess } from '../lib/project-access.js';
 import { canAccessUpload } from '../lib/upload-access.js';
@@ -56,7 +57,7 @@ async function lockUpload(db, uploadId) {
 function summarizeSheets(sheets) {
   return (sheets || []).map(s => {
     if (Array.isArray(s.rows)) {
-      return { sheet: s.sheet, row_count: s.rows.length, sample: s.rows.slice(0, 3) };
+      return { sheet: s.sheet, ...(s.headers ? { headers: s.headers } : {}), row_count: s.rows.length, sample: s.rows.slice(0, 3) };
     }
     if (Array.isArray(s.work_items)) {
       const secs = [s.work_items, s.materials, s.manpower, s.acceptance].map(a => (Array.isArray(a) ? a.length : 0));
@@ -82,6 +83,23 @@ export function registerWizardRoutes(app) {
       label: t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
     }));
     res.json(types);
+  });
+
+  // Profile uploaded file schema & bilingual semantic doc_type suggestion (Foundry-style)
+  app.get('/api/upload/:id/profile', requireAuth, permissionMiddleware, async (req, res) => {
+    const db = getDb();
+    const uploadId = Number(req.params.id);
+    if (!Number.isInteger(uploadId) || uploadId <= 0) return res.status(400).json({ error: 'Invalid upload id' });
+    const upload = await db.prepare('SELECT * FROM file_uploads WHERE id = ?').getAsync(uploadId);
+    if (!upload) return res.status(404).json({ error: 'Upload not found' });
+    if (!(await canAccessUpload(req.user, upload))) return res.status(404).json({ error: 'Upload not found' });
+    if (!(await fileExists(upload.storage_key))) return res.status(404).json({ error: 'File not found in storage' });
+    try {
+      const profile = await storage.withTempFile(upload.storage_key, (fullPath) => profileFile(fullPath, upload.original_filename));
+      res.json({ upload_id: uploadId, ...profile });
+    } catch (e) {
+      res.status(e.status || 422).json({ error: e.message || 'Unable to profile uploaded file' });
+    }
   });
 
   // Configure an upload: set project/zone/doc_type. Returns parsed preview.
@@ -330,7 +348,9 @@ export function registerWizardRoutes(app) {
 
       // 0 dòng parse được = sai loại tài liệu/đồ header — không khoá file ở
       // SUCCESS (trước đây (0,0) -> SUCCESS terminal, đổi loại phải sửa bytes).
-      if (!parsed.totalRows) {
+      // Trừ file tham khảo không có bảng dữ liệu (`reference_only: true`) -> đi
+      // xuống nhánh `SKIPPED_REFERENCE` bên dưới.
+      if (!parsed.totalRows && !parsed.reference_only) {
         await db.prepare(
           `UPDATE file_uploads SET status = ?, skip_reason = ?, report_json = ? WHERE id = ?`
         ).runAsync(UPLOAD_STATUS.FAILED, 'no rows parsed (kiểm tra lại loại tài liệu/header)', JSON.stringify({ ...refusal?.reason ? {} : {}, parsedRows: 0, sheets: (parsed.sheets || []).map((s) => s.sheet) }), uploadId);

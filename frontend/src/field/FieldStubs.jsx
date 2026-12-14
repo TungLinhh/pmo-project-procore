@@ -62,7 +62,7 @@ export function FieldMaterial() {
       const code = `YC-${Date.now().toString().slice(-9)}`;
       const r = await procurement.createMaterialRequest(projectId, {
         code,
-        note: form.qty ? `SL cần: ${form.qty}` : null,
+        note: form.qty ? `${t('fld.qty_needed_prefix')}: ${form.qty}` : null,
         lines: [{
           material_code: form.code.trim(),
           name_vi: form.name_vi.trim() || form.code.trim(),

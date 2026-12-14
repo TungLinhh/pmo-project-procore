@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { attention, construction, constructionProgress, dashboard, getUser, issues, procurement, projects, request, submittals } from '../api/index.js';
+import { attention, authorizedFetch, construction, constructionProgress, dashboard, dataCatalog, getUser, issues, procurement, projects, request, submittals } from '../api/index.js';
+import { DATASET_BY_ID } from './data-catalog-definitions.js';
 import ScheduleGantt from '../components/ScheduleGantt.jsx';
 import ZoneMap from '../components/ZoneMap.jsx';
 import DependencyGraph from '../components/DependencyGraph.jsx';
@@ -146,15 +147,47 @@ function CommandSCurve({ curves }) {
   );
 }
 
-const localToday = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
+const businessToday = () => Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 const isItemDone = (item) => String(item?.status || '').toUpperCase() === 'DONE' || (item?.progress != null && Number(item.progress) >= 1);
 const isItemOverdue = (item, today) => !isItemDone(item) && /^\d{4}-\d{2}-\d{2}$/.test(String(item?.end || '').slice(0, 10)) && String(item.end).slice(0, 10) < today;
 
+function itemMatchesWindow(item, window) {
+  if (!window?.start && !window?.end) return true;
+  const s = String(item?.start || item?.end || '').slice(0, 10);
+  const e = String(item?.end || item?.start || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return true;
+  if (window.start && e < window.start) return false;
+  if (window.end && s > window.end) return false;
+  return true;
+}
+
+function buildFallbackSequentialLinks(items) {
+  const byZone = new Map();
+  for (const item of items) {
+    const key = String(item?.zoneKey ?? '');
+    if (!byZone.has(key)) byZone.set(key, []);
+    byZone.get(key).push(item);
+  }
+  const links = [];
+  for (const list of byZone.values()) {
+    const sorted = [...list]
+      .filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(String(i?.start || '').slice(0, 10)))
+      .sort((a, b) => String(a.start).localeCompare(String(b.start)) || String(a.end || '').localeCompare(String(b.end || '')) || Number(a.id) - Number(b.id));
+    for (let idx = 1; idx < sorted.length; idx += 1) {
+      const prev = sorted[idx - 1];
+      const curr = sorted[idx];
+      const prevEnd = String(prev.end || prev.start).slice(0, 10);
+      const currStart = String(curr.start).slice(0, 10);
+      if (prevEnd <= currStart) {
+        links.push({ predecessor_id: prev.id, successor_id: curr.id, link_type: 'FS' });
+      }
+    }
+  }
+  return links;
+}
+
 function groupByZone(items) {
-  const today = localToday();
+  const today = businessToday();
   const byZone = new Map();
   for (const item of items) {
     const key = String(item?.zoneKey ?? '');
@@ -173,6 +206,7 @@ export default function CommandCenter() {
   const privileged = me.role === 'admin' || me.is_ceo;
   const [projectId, setProjectId] = useProjectSelection();
   const [filter, setFilter] = useState(null);
+  const [activeTab, setActiveTab] = useState('overview');
   const [selectedZoneId, setSelectedZoneId] = useKeyedState(projectId, null);
 
   const portfolioRes = useAsyncResource(
@@ -203,8 +237,35 @@ export default function CommandCenter() {
     null,
   );
   const [selectedActivityId, setSelectedActivityId] = useKeyedState(projectId, null);
-  const [drawerActivityId, setDrawerActivityId] = useState(null);
-  const openActivity = (id) => { setSelectedActivityId(id); if (id != null) setDrawerActivityId(id); };
+  const [timeWindow, setTimeWindow] = useKeyedState(projectId, { start: null, end: null });
+  const [drawerTarget, setDrawerTarget] = useState(null);
+  const openActivity = (id) => {
+    setSelectedActivityId(id);
+    if (id != null) setDrawerTarget({ type: 'activity', id });
+  };
+  const toggleZone = (id) => {
+    const key = String(id ?? '');
+    setSelectedZoneId((prev) => (prev === key ? null : key));
+  };
+  const openSourceFile = async (uploadId, node) => {
+    try {
+      const res = await authorizedFetch(`/api/uploads/${encodeURIComponent(uploadId)}/download`);
+      const blob = await res.blob();
+      const disp = res.headers.get('Content-Disposition') || '';
+      const nameMatch = /filename\*?=(?:UTF-8''|"?)([^";]+)/i.exec(disp);
+      const filename = nameMatch ? decodeURIComponent(nameMatch[1].replace(/"/g, '')) : (node?.label || `upload-${uploadId}`);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      toast.error(`${t('cmd.file_download_error')}${e.message}`);
+    }
+  };
   const zonesRes = useAsyncResource(
     privileged && projectId ? `command-zones:${projectId}` : null,
     async () => {
@@ -271,6 +332,7 @@ export default function CommandCenter() {
   const [inboxAssigned, setInboxAssigned] = useState(() => new Set());
   const [inboxDismissed, setInboxDismissed] = useState(() => new Set());
   const [inboxBusyKey, setInboxBusyKey] = useState(null);
+  const [inboxScope, setInboxScope] = useState('auto');
   const scheduleRes = useAsyncResource(
     privileged && projectId ? `command-report-schedule:${projectId}` : null,
     () => request(`/projects/${projectId}/report-schedules`),
@@ -281,17 +343,27 @@ export default function CommandCenter() {
     () => attention.get(projectId),
     null,
   );
+  const portfolioInboxRes = useAsyncResource(
+    privileged ? 'command-inbox-portfolio' : null,
+    () => attention.portfolio({ limit: 50 }),
+    null,
+  );
+  const catalogRes = useAsyncResource(
+    privileged && projectId ? `command-catalog:${projectId}` : null,
+    () => dataCatalog.summary(projectId),
+    null,
+  );
   const assignInboxItem = async (group, item, key) => {
     if (inboxBusyKey) return;
     setInboxBusyKey(key);
     try {
       await issues.create({
-        project_id: projectId,
+        project_id: item.project_id ?? projectId,
         title: String(item.label || item.code || item.id || ''),
-        body: `${group?.title || ''} — ${item.code || ''} · ${item.days_late ?? ''}`,
+        body: `${group?.title || item.group_title || ''} — ${item.code || ''} · ${item.days_late ?? ''}`,
         category: 'PROGRESS',
         severity: item.priority === 'HIGH' ? 'HIGH' : 'MEDIUM',
-        source_resource: item.kind || group?.key || null,
+        source_resource: item.kind || group?.key || item.group_key || null,
         source_id: item.resource_id ?? null,
       });
       setInboxAssigned((prev) => new Set(prev).add(key));
@@ -361,8 +433,9 @@ export default function CommandCenter() {
   const selectedRow = projectId ? rows.find((row) => Number(row?.project?.id) === Number(projectId)) || null : null;
   const scheduleItems = zonesRes.data?.items || [];
   const zoneRows = groupByZone(scheduleItems);
-  const todayStr = localToday();
-  const visibleItems = selectedZoneId ? scheduleItems.filter((i) => String(i.zoneKey) === String(selectedZoneId)) : scheduleItems;
+  const todayStr = businessToday();
+  const zoneFilteredItems = selectedZoneId ? scheduleItems.filter((i) => String(i.zoneKey) === String(selectedZoneId)) : scheduleItems;
+  const visibleItems = zoneFilteredItems.filter((i) => itemMatchesWindow(i, timeWindow));
   const zoneMapData = (zonesRes.data?.zones || []).map((z) => {
     const stat = zoneRows.find((r) => r.key === String(z.id) || r.key === String(z.code));
     return {
@@ -373,8 +446,13 @@ export default function CommandCenter() {
       hasData: Boolean(stat && stat.total > 0),
     };
   });
-  const overdueIds = scheduleItems.filter((i) => isItemOverdue(i, todayStr)).map((i) => i.id);
-  const focusActivityId = selectedActivityId || overdueIds[0] || scheduleItems[0]?.id || null;
+  const overdueIds = visibleItems.filter((i) => isItemOverdue(i, todayStr)).map((i) => i.id);
+  const focusActivityId = (selectedActivityId && visibleItems.some((i) => Number(i.id) === Number(selectedActivityId))
+    ? selectedActivityId
+    : null) || overdueIds[0] || visibleItems[0]?.id || null;
+  const graphEdges = (zonesRes.data?.links || []).length
+    ? zonesRes.data.links.map((l) => ({ from: l.predecessor_id, to: l.successor_id, type: l.link_type }))
+    : buildFallbackSequentialLinks(visibleItems);
 
   // --- AI staged proposal (CTL-02): chỉ simulate + giữ thẻ ở state cục bộ.
   // Simulate endpoint tự lưu một DRAFT kịch bản phía server (route cũ của
@@ -434,9 +512,11 @@ export default function CommandCenter() {
     setShowPillarPanel(false);
   };
   const focusEvidence = (item) => {
+    setActiveTab('schedule');
     setSelectedZoneId(null);
+    setTimeWindow({ start: null, end: null });
     setSelectedActivityId(item.id);
-    document.querySelector('[data-testid="command-schedule-panel"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setDrawerTarget({ type: 'activity', id: item.id });
   };
 
   const visualDatasets = [
@@ -463,7 +543,7 @@ export default function CommandCenter() {
         await request(`/projects/${projectId}/report-schedules`, { method: 'DELETE' });
         toast.success(t('cmd.snapshot_cancelled'));
       } else {
-        await request(`/projects/${projectId}/report-schedules`, { method: 'POST', body: JSON.stringify({ weekday: 1, hour: 8 }) });
+        await request(`/projects/${projectId}/report-schedules`, { method: 'POST', body: { weekday: 1, hour: 8 } });
         toast.success(t('cmd.snapshot_scheduled'));
       }
       scheduleRes.reload();
@@ -473,11 +553,25 @@ export default function CommandCenter() {
   };
   const refresh = () => {
     portfolioRes.reload();
+    portfolioInboxRes.reload();
+    catalogRes.reload();
     curvesRes.reload();
     zonesRes.reload();
     visualRes.reload();
+    inboxRes.reload();
   };
-  const toggleCard = (filterKey) => setFilter((prev) => (prev === filterKey ? null : filterKey));
+  const toggleCard = (filterKey) => setFilter((prev) => {
+    const next = prev === filterKey ? null : filterKey;
+    if (next === 'closed') setActiveTab('actions');
+    return next;
+  });
+
+  const viewTabs = [
+    { id: 'overview', label: t('cmd.tab_overview') },
+    { id: 'schedule', label: t('cmd.tab_schedule') },
+    { id: 'actions', label: t('cmd.tab_actions') },
+    { id: 'visuals', label: t('cmd.tab_visuals') },
+  ];
 
   return (
     <PageShell className="command-center" title={t('nav.command')} description={t('cmd.description')}>
@@ -510,6 +604,8 @@ export default function CommandCenter() {
           {portfolioRes.loading ? t('cmd.refreshing') : t('cmd.refresh')}
         </button>
       </div>
+
+      <p className="command-orientation-hint" data-testid="command-orientation-hint">{t('cmd.orientation_hint')}</p>
 
       {portfolioRes.error ? (
         <DataState kind="error" reason={portfolioRes.error.message} requestId={portfolioRes.error.requestId} retry={refresh} />
@@ -549,7 +645,7 @@ export default function CommandCenter() {
             {rows.length === 0 ? (
               <DataState kind="empty" reason={t('cmd.no_projects')} />
             ) : filteredRows.length === 0 ? (
-              <DataState kind="empty" reason={filter === 'closed' ? t('cmd.closed_not_in_matrix') : t('cmd.filter_empty')} />
+              <DataState kind="empty" reason={filter === 'closed' ? `${t('cmd.closed_not_in_matrix')} ${t('cmd.closed_obligations_hint')}` : t('cmd.filter_empty')} />
             ) : (
               <div className="data-table command-matrix-wrap">
                 <div className="data-table-body">
@@ -616,83 +712,121 @@ export default function CommandCenter() {
             )}
           </section>
 
-          <div className="command-two-col">
-            <section className="command-panel" data-testid="command-scurve-panel">
-              <div className="section-title">
-                <span>{t('cmd.scurve_title')}</span>
-                {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
-              </div>
-              {!projectId ? (
-                <DataState kind="empty" reason={t('cmd.select_project')} />
-              ) : curvesRes.error ? (
-                <DataState kind="error" reason={curvesRes.error.message} requestId={curvesRes.error.requestId} retry={curvesRes.reload} />
-              ) : curvesRes.loading && !curvesRes.data ? (
-                <DataState kind="loading" />
-              ) : (
-                <CommandSCurve curves={curvesRes.data} />
-              )}
-            </section>
-
-            <section className="command-panel" data-testid="command-zones-panel">
-              <div className="section-title">
-                <span>{t('cmd.zone_title')}</span>
-                {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
-              </div>
-              {!projectId ? (
-                <DataState kind="empty" reason={t('cmd.select_project')} />
-              ) : zonesRes.error ? (
-                <DataState kind="error" reason={zonesRes.error.message} requestId={zonesRes.error.requestId} retry={zonesRes.reload} />
-              ) : zonesRes.loading && zoneRows.length === 0 ? (
-                <DataState kind="loading" />
-              ) : zoneRows.length === 0 ? (
-                <DataState kind="empty" reason={t('cmd.zone_empty')} />
-              ) : (
-                <div className="data-table command-matrix-wrap">
-                  <div className="data-table-body">
-                    <table className="command-zone-table">
-                      <thead>
-                        <tr>
-                          <th>{t('cmd.col_zone')}</th>
-                          <th className="num">{t('cmd.col_total')}</th>
-                          <th className="num">{t('cmd.col_done')}</th>
-                          <th className="num">{t('cmd.col_overdue')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {zoneRows.map((zone) => {
-                          const label = (zonesRes.data?.zones || []).find((z) => String(z.id) === String(zone.key))?.code || zone.key || t('cmd.zone_unassigned');
-                          const selected = selectedZoneId === zone.key;
-                          return (
-                            <tr
-                              key={zone.key || '__unassigned'}
-                              data-selected={selected || undefined}
-                              onClick={() => setSelectedZoneId(zone.key)}
-                            >
-                              <td>
-                                <button
-                                  type="button"
-                                  className="command-zone-btn"
-                                  aria-label={t('cmd.zone_select_aria', { zone: label })}
-                                  aria-pressed={selected}
-                                  onClick={(event) => { event.stopPropagation(); setSelectedZoneId(zone.key); }}
-                                >
-                                  {label}
-                                </button>
-                              </td>
-                              <td className="num">{formatApiNumber(zone.total)}</td>
-                              <td className="num">{formatApiNumber(zone.done)}</td>
-                              <td className="num">{formatApiNumber(zone.overdue)}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </section>
+          <div className="command-view-tabs" role="tablist" aria-label={t('nav.command')} data-testid="command-view-tabs">
+            {viewTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                className="command-view-tab"
+                data-testid={`command-tab-${tab.id}`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
+          {activeTab === 'overview' && (
+            <>
+              {projectId && Array.isArray(catalogRes.data?.datasets) && (
+                <div className="command-freshness" style={{ flexWrap: 'wrap', gap: '8px 14px' }} data-testid="command-domain-freshness">
+                  <span className="meta">{t('cmd.domain_freshness')}:</span>
+                  {['submittals', 'schedule', 'material-requests', 'daily-reports', 'payments', 'data-quality'].map((dsId) => {
+                    const ds = catalogRes.data.datasets.find((d) => d.id === dsId);
+                    const def = DATASET_BY_ID[dsId];
+                    if (!ds || !def || !ds.available) return null;
+                    const total = Number(ds.total) || 0;
+                    const label = t(def.title);
+                    const targetHref = `${def.action}?project=${projectId}`;
+                    if (dsId === 'data-quality') {
+                      return (
+                        <a key={dsId} href={targetHref} className={`badge ${total > 0 ? 'workflow-PENDING' : 'workflow-APPROVED'}`} data-testid={`domain-fresh-${dsId}`}>
+                          {`${label}: ${total > 0 ? t('cmd.domain_gaps', { n: formatApiNumber(total) }) : t('cmd.domain_ok')}`}
+                        </a>
+                      );
+                    }
+                    const missing = total === 0 || !ds.last_record;
+                    return (
+                      <a key={dsId} href={targetHref} className={`badge ${missing ? 'workflow-OVERDUE' : 'workflow-APPROVED'}`} data-testid={`domain-fresh-${dsId}`}>
+                        {missing
+                          ? `${label}: ${t('cmd.domain_missing')}`
+                          : `${label}: ${formatApiNumber(total)} · ${formatApiDate(ds.last_record)}`}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="command-two-col">
+                <section className="command-panel" data-testid="command-scurve-panel">
+                  <div className="section-title">
+                    <span>{t('cmd.scurve_title')}</span>
+                    {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
+                  </div>
+                  {!projectId ? (
+                    <DataState kind="empty" reason={t('cmd.select_project')} />
+                  ) : curvesRes.error ? (
+                    <DataState kind="error" reason={curvesRes.error.message} requestId={curvesRes.error.requestId} retry={curvesRes.reload} />
+                  ) : curvesRes.loading && !curvesRes.data ? (
+                    <DataState kind="loading" />
+                  ) : (
+                    <CommandSCurve curves={curvesRes.data} />
+                  )}
+                </section>
+
+                <section className="command-panel" data-testid="command-lookahead-panel">
+                  <div className="section-title">
+                    <span>{t('cmd.lookahead_title')}</span>
+                    {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
+                  </div>
+                  {!projectId ? (
+                    <DataState kind="empty" reason={t('cmd.select_project')} />
+                  ) : zonesRes.error ? (
+                    <DataState kind="error" reason={zonesRes.error.message} requestId={zonesRes.error.requestId} retry={zonesRes.reload} />
+                  ) : zonesRes.loading && scheduleItems.length === 0 ? (
+                    <DataState kind="loading" />
+                  ) : (
+                    (() => {
+                      const horizonDate = new Date(`${todayStr}T00:00:00Z`); horizonDate.setUTCDate(horizonDate.getUTCDate() + 42);
+                      const horizonEnd = horizonDate.toISOString().slice(0, 10);
+                      const rows = visibleItems
+                        .filter((i) => i.start && String(i.start).slice(0, 10) <= horizonEnd && String(i.end || i.start).slice(0, 10) >= todayStr)
+                        .sort((a, b) => String(a.start).localeCompare(String(b.start)))
+                        .slice(0, 12);
+                      if (!rows.length) return <DataState kind="empty" reason={t('cmd.lookahead_empty')} />;
+                      return (
+                        <div className="data-table command-matrix-wrap">
+                          <div className="data-table-body">
+                            <table className="command-zone-table">
+                              <tbody>
+                                {rows.map((i) => {
+                                  const overdue = isItemOverdue(i, todayStr);
+                                  return (
+                                    <tr key={i.id} onClick={() => openActivity(i.id)}>
+                                      <td>
+                                        <div>{i.name}</div>
+                                        <div className="meta">{formatApiDay(i.start)} → {formatApiDay(i.end)}</div>
+                                      </td>
+                                      <td className="num" style={overdue ? { color: 'var(--c-behind)', fontWeight: 600 } : undefined}>
+                                        {overdue ? t('cmd.lookahead_late') : (i.progress != null ? `${Math.round(Number(i.progress) * 100)}%` : '')}
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      );
+                    })()
+                  )}
+                </section>
+              </div>
+            </>
+          )}
+
+          {activeTab === 'schedule' && (
           <section className="command-panel" data-testid="command-schedule-panel">
             <div className="section-title">
               <span>{t('cmd.schedule_title')}</span>
@@ -707,22 +841,39 @@ export default function CommandCenter() {
             ) : (
               <div className="command-schedule-stack">
                 {zonesRes.data?.truncated && <p className="meta" data-testid="command-truncated-note">{t('cmd.truncated_note')}</p>}
-                <ZoneMap zones={zoneMapData} selectedId={selectedZoneId} onSelect={(id) => setSelectedZoneId(String(id))} />
+                {(selectedZoneId || timeWindow.start || timeWindow.end) && (
+                  <div className="command-filterbar" data-testid="command-surface-filters">
+                    {selectedZoneId && (
+                      <button type="button" className="btn-text" data-testid="command-clear-zone" onClick={() => setSelectedZoneId(null)}>
+                        {t('cmd.clear_zone_filter')}
+                      </button>
+                    )}
+                    {(timeWindow.start || timeWindow.end) && (
+                      <button type="button" className="btn-text" data-testid="command-clear-window" onClick={() => setTimeWindow({ start: null, end: null })}>
+                        {t('cmd.clear_window_filter')}
+                      </button>
+                    )}
+                  </div>
+                )}
+                <ZoneMap zones={zoneMapData} selectedId={selectedZoneId} onSelect={toggleZone} />
                 <ScheduleGantt
-                  items={visibleItems.map((i) => ({
+                  items={zoneFilteredItems.map((i) => ({
                     id: i.id, name: i.name, start: i.start, end: i.end,
                     progress: i.progress, status: i.status, critical: isItemOverdue(i, todayStr), zoneId: i.zoneId,
                   }))}
                   today={todayStr}
                   selectedId={selectedActivityId}
+                  windowStart={timeWindow.start}
+                  windowEnd={timeWindow.end}
+                  onWindowChange={(start, end) => setTimeWindow({ start, end })}
                   onSelect={openActivity}
                 />
                 <div>
                   <div className="section-title"><span>{t('cmd.why_delayed')}</span></div>
                   <div className="command-graph-wrap">
                   <DependencyGraph
-                    nodes={scheduleItems.map((i) => ({ id: i.id, label: i.name, status: i.status, overdue: isItemOverdue(i, todayStr) ? 1 : 0 }))}
-                    edges={(zonesRes.data?.links || []).map((l) => ({ from: l.predecessor_id, to: l.successor_id, type: l.link_type }))}
+                    nodes={visibleItems.map((i) => ({ id: i.id, label: i.name, status: i.status, overdue: isItemOverdue(i, todayStr) ? 1 : 0 }))}
+                    edges={graphEdges}
                     criticalIds={overdueIds}
                     focusId={focusActivityId}
                     depth={3}
@@ -734,92 +885,86 @@ export default function CommandCenter() {
               </div>
             )}
           </section>
+          )}
 
-          <section className="command-panel" data-testid="command-lookahead-panel">
-            <div className="section-title">
-              <span>{t('cmd.lookahead_title')}</span>
-              {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
-            </div>
-            {!projectId ? (
-              <DataState kind="empty" reason={t('cmd.select_project')} />
-            ) : zonesRes.error ? (
-              <DataState kind="error" reason={zonesRes.error.message} requestId={zonesRes.error.requestId} retry={zonesRes.reload} />
-            ) : zonesRes.loading && scheduleItems.length === 0 ? (
-              <DataState kind="loading" />
-            ) : (
-              (() => {
-                const horizonDate = new Date(`${todayStr}T00:00:00Z`); horizonDate.setUTCDate(horizonDate.getUTCDate() + 42);
-                const horizonEnd = horizonDate.toISOString().slice(0, 10);
-                const rows = scheduleItems
-                  .filter((i) => i.start && String(i.start).slice(0, 10) <= horizonEnd && String(i.end || i.start).slice(0, 10) >= todayStr)
-                  .filter((i) => !selectedZoneId || String(i.zoneKey) === String(selectedZoneId))
-                  .sort((a, b) => String(a.start).localeCompare(String(b.start)))
-                  .slice(0, 12);
-                if (!rows.length) return <DataState kind="empty" reason={t('cmd.lookahead_empty')} />;
-                return (
-                  <div className="data-table command-matrix-wrap">
-                    <div className="data-table-body">
-                      <table className="command-zone-table">
-                        <tbody>
-                          {rows.map((i) => {
-                            const overdue = isItemOverdue(i, todayStr);
-                            return (
-                              <tr key={i.id} onClick={() => openActivity(i.id)}>
-                                <td>
-                                  <div>{i.name}</div>
-                                  <div className="meta">{formatApiDay(i.start)} → {formatApiDay(i.end)}</div>
-                                </td>
-                                <td className="num" style={overdue ? { color: 'var(--c-behind)', fontWeight: 600 } : undefined}>
-                                  {overdue ? t('cmd.lookahead_late') : (i.progress != null ? `${Math.round(Number(i.progress) * 100)}%` : '')}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                );
-              })()
-            )}
-          </section>
+          {activeTab === 'actions' && (
+            <>
 
           <section className="command-panel" data-testid="command-inbox-panel">
             <div className="section-title">
               <span>{t('cmd.inbox_title')}</span>
-              {selectedRow && <span className="meta">{selectedRow.project?.code}</span>}
+              <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                {(() => {
+                  const effectiveScope = inboxScope === 'auto'
+                    ? (filter === 'closed' || !projectId ? 'portfolio' : 'project')
+                    : inboxScope;
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${effectiveScope === 'portfolio' ? '' : 'btn-secondary'}`}
+                        data-testid="command-inbox-scope-portfolio"
+                        onClick={() => setInboxScope('portfolio')}
+                      >
+                        {t('cmd.inbox_scope_portfolio')}
+                      </button>
+                      {projectId && (
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${effectiveScope === 'project' ? '' : 'btn-secondary'}`}
+                          data-testid="command-inbox-scope-project"
+                          onClick={() => setInboxScope('project')}
+                        >
+                          {selectedRow?.project?.code || t('cmd.inbox_scope_project')}
+                        </button>
+                      )}
+                    </>
+                  );
+                })()}
+              </span>
             </div>
-            {!projectId ? (
-              <DataState kind="empty" reason={t('cmd.select_project')} />
-            ) : inboxRes.error ? (
-              <DataState kind="error" reason={inboxRes.error.message} requestId={inboxRes.error.requestId} retry={inboxRes.reload} />
-            ) : inboxRes.loading && !inboxRes.data ? (
-              <DataState kind="loading" />
-            ) : (
-              (() => {
-                const flat = (inboxRes.data?.groups || []).flatMap((g) => (g.items || []).map((item) => ({ group: g, item })));
-                const visible = flat.filter(({ item, group }) => !inboxDismissed.has(`${group.key}:${item.id}:${item.resource_id ?? ''}`)).slice(0, 8);
-                if (!visible.length) return <DataState kind="empty" reason={t('cmd.inbox_empty')} />;
+            {(() => {
+              const effectiveScope = inboxScope === 'auto'
+                ? (filter === 'closed' || !projectId ? 'portfolio' : 'project')
+                : inboxScope;
+              if (effectiveScope === 'portfolio') {
+                if (portfolioInboxRes.error) {
+                  return <DataState kind="error" reason={portfolioInboxRes.error.message} requestId={portfolioInboxRes.error.requestId} retry={portfolioInboxRes.reload} />;
+                }
+                if (portfolioInboxRes.loading && !portfolioInboxRes.data) {
+                  return <DataState kind="loading" />;
+                }
+                const allItems = portfolioInboxRes.data?.items || [];
+                const scoped = filter === 'closed' ? allItems.filter((item) => item.project_status === 'CLOSED') : allItems;
+                const visible = scoped
+                  .filter((item) => !inboxDismissed.has(`p:${item.project_id}:${item.group_key}:${item.id}:${item.resource_id ?? ''}`))
+                  .slice(0, 12);
+                if (!visible.length) return <DataState kind="empty" reason={t('cmd.inbox_portfolio_empty')} />;
                 return (
                   <div className="data-table command-matrix-wrap">
                     <div className="data-table-body">
-                      <table className="command-zone-table">
+                      <table className="command-zone-table" data-testid="command-inbox-portfolio-table">
                         <tbody>
-                          {visible.map(({ group, item }) => {
-                            const key = `${group.key}:${item.id}:${item.resource_id ?? ''}`;
+                          {visible.map((item) => {
+                            const key = `p:${item.project_id}:${item.group_key}:${item.id}:${item.resource_id ?? ''}`;
                             const assigned = inboxAssigned.has(key);
                             return (
                               <tr key={key}>
                                 <td>
-                                  <div>{item.label || item.code}</div>
-                                  <div className="meta">{group.title}{item.days_late != null ? ` · ${formatApiDuration(item.days_late, 'days')}` : ''}</div>
+                                  <div>
+                                    <strong>{item.project_code}</strong>{' '}
+                                    {item.project_status === 'CLOSED' && <span className="badge workflow-VOID" data-testid="inbox-project-closed">{t('cmd.status_closed')}</span>}{' '}
+                                    {item.lifecycle_state === 'SUSPENDED' && <span className="badge workflow-PENDING" data-testid="inbox-project-suspended">{t('cmd.status_suspended')}</span>}{' '}
+                                    <span>{item.label || item.code}</span>
+                                  </div>
+                                  <div className="meta">{item.group_title}{item.days_late != null ? ` · ${formatApiDuration(item.days_late, 'days')}` : ''}</div>
                                 </td>
                                 <td className="num">
                                   {assigned ? (
                                     <span className="meta">{t('cmd.inbox_assigned')}</span>
                                   ) : (
                                     <>
-                                      <button type="button" className="btn btn-secondary btn-sm" disabled={inboxBusyKey === key} onClick={() => assignInboxItem(group, item, key)}>{t('cmd.inbox_assign')}</button>{' '}
+                                      <button type="button" className="btn btn-secondary btn-sm" disabled={inboxBusyKey === key} onClick={() => assignInboxItem(null, item, key)}>{t('cmd.inbox_assign')}</button>{' '}
                                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => setInboxDismissed((prev) => new Set(prev).add(key))}>{t('cmd.inbox_dismiss')}</button>
                                     </>
                                   )}
@@ -835,8 +980,53 @@ export default function CommandCenter() {
                     </div>
                   </div>
                 );
-              })()
-            )}
+              }
+              if (!projectId) return <DataState kind="empty" reason={t('cmd.select_project')} />;
+              if (inboxRes.error) {
+                return <DataState kind="error" reason={inboxRes.error.message} requestId={inboxRes.error.requestId} retry={inboxRes.reload} />;
+              }
+              if (inboxRes.loading && !inboxRes.data) {
+                return <DataState kind="loading" />;
+              }
+              const flat = (inboxRes.data?.groups || []).flatMap((g) => (g.items || []).map((item) => ({ group: g, item })));
+              const visible = flat.filter(({ item, group }) => !inboxDismissed.has(`${group.key}:${item.id}:${item.resource_id ?? ''}`)).slice(0, 8);
+              if (!visible.length) return <DataState kind="empty" reason={t('cmd.inbox_empty')} />;
+              return (
+                <div className="data-table command-matrix-wrap">
+                  <div className="data-table-body">
+                    <table className="command-zone-table">
+                      <tbody>
+                        {visible.map(({ group, item }) => {
+                          const key = `${group.key}:${item.id}:${item.resource_id ?? ''}`;
+                          const assigned = inboxAssigned.has(key);
+                          return (
+                            <tr key={key}>
+                              <td>
+                                <div>{item.label || item.code}</div>
+                                <div className="meta">{group.title}{item.days_late != null ? ` · ${formatApiDuration(item.days_late, 'days')}` : ''}</div>
+                              </td>
+                              <td className="num">
+                                {assigned ? (
+                                  <span className="meta">{t('cmd.inbox_assigned')}</span>
+                                ) : (
+                                  <>
+                                    <button type="button" className="btn btn-secondary btn-sm" disabled={inboxBusyKey === key} onClick={() => assignInboxItem(group, item, key)}>{t('cmd.inbox_assign')}</button>{' '}
+                                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setInboxDismissed((prev) => new Set(prev).add(key))}>{t('cmd.inbox_dismiss')}</button>
+                                  </>
+                                )}
+                              </td>
+                              <td className="num">
+                                {item.href ? <a className="btn btn-secondary btn-sm" href={item.href}>{t('cmd.inbox_open')}</a> : null}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
           </section>
 
           <section className="command-panel" data-testid="command-ai-panel">
@@ -869,6 +1059,7 @@ export default function CommandCenter() {
                   <div className="command-ai-card" data-testid="command-ai-card">
                     <div className="command-ai-card-head">
                       <strong>{t('cmd.ai_card_title')}</strong>
+                      <span className="badge workflow-PENDING" data-testid="command-ai-sim-badge">{t('cmd.simulation_badge')}</span>
                       <span className="command-ai-lines" style={{ marginTop: 0 }}>
                         <span>
                           {`${t('cmd.ai_risk_label')}: `}
@@ -949,7 +1140,10 @@ export default function CommandCenter() {
               </>
             )}
           </section>
+            </>
+          )}
 
+          {activeTab === 'visuals' && (
           <section className="command-panel" data-testid="command-visual-panel">
             <div className="section-title">
               <span>{t('cmd.visual_title')}</span>
@@ -965,13 +1159,16 @@ export default function CommandCenter() {
               <VisualBuilder datasets={visualDatasets} emptyText={t('cmd.visual_empty')} />
             )}
           </section>
+          )}
         </>
       )}
       <ObjectDrawer
-        entityType="activity"
-        entityId={drawerActivityId}
-        open={drawerActivityId != null}
-        onClose={() => setDrawerActivityId(null)}
+        entityType={drawerTarget?.type || 'activity'}
+        entityId={drawerTarget?.id ?? null}
+        open={drawerTarget != null}
+        onClose={() => setDrawerTarget(null)}
+        onNavigate={(type, id) => setDrawerTarget({ type, id })}
+        onOpenFile={openSourceFile}
         showLineage
       />
     </PageShell>

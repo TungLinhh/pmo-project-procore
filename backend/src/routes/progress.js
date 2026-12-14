@@ -146,9 +146,10 @@ projectConstructionRouter.get('/activities', async (req, res) => {
     if (req.query.status) { where.push('a.status = ?'); params.push(String(req.query.status)); }
     const total = await db.prepare(`SELECT count(*)::int AS n FROM activities a WHERE ${where.join(' AND ')}`).getAsync(...params);
     const rows = await db.prepare(
-      `SELECT a.*, b.code AS boq_code
+      `SELECT a.*, b.code AS boq_code, z.code AS zone_code
          FROM activities a
          LEFT JOIN boq_items b ON b.id = a.boq_item_id
+         LEFT JOIN zones z ON z.id = a.zone_id
         WHERE ${where.join(' AND ')}
         ORDER BY a.planned_start NULLS LAST, a.code
         ${limit === null ? '' : 'LIMIT ? OFFSET ?'}`,

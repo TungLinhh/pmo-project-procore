@@ -88,19 +88,7 @@ deploy/single-machine/logs/
 # Generated source-only delivery archive and verification receipt.
 /delivery/
 
-# Local operational screenshots and row-hash receipts can contain tenant-derived data.
-/artifacts/ui/v2-before/
-/artifacts/ui/v2-after/
-/artifacts/ui/step0/migration-gate.json
-# Harness receipts — sinh lại mỗi lần chạy, không phải bằng chứng để commit.
-/artifacts/remediation/
-/artifacts/demo-walkthrough/
-/artifacts/synthetic-walkthrough/
-/artifacts/ui/step1/field-input-ui.json
-/artifacts/ui/step1/procurement-ui.json
-/artifacts/ui/step1/progress-ui.json
-/artifacts/ui/step1/submittals-ui.json
-/artifacts/ui/step1/project-scope-reset/
+/artifacts/
 
 # Private dedicated guided-demo runtime/build.
 /.demo/

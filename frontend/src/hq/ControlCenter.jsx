@@ -785,7 +785,7 @@ export default function ProjectControlCenter() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".xlsx,.xls"
+            accept=".xlsx,.xls,.csv"
             onChange={e => setUploadFile(e.target.files?.[0] || null)}
             style={{ marginTop: 12 }}
           />

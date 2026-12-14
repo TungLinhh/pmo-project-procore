@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {cpSync,mkdtempSync,symlinkSync,rmSync,writeFileSync} from 'node:fs';import {resolve} from 'node:path';import {execFileSync} from 'node:child_process';import {chromium} from 'playwright';import {scratch} from './support/scratch.mjs';import {seedResumeProject} from './fixtures/phase4-project.mjs';
+import assert from 'node:assert/strict';import{cpSync,mkdtempSync,symlinkSync,rmSync,writeFileSync,mkdirSync}from'node:fs';import {resolve} from 'node:path';import {execFileSync} from 'node:child_process';import {chromium} from 'playwright';import {scratch} from './support/scratch.mjs';import {seedResumeProject} from './fixtures/phase4-project.mjs';
 const root=mkdtempSync('/tmp/pmo-mapping-ui-'),results=[];let s,browser;
 try{
  for(const name of ['backend/src','backend/scripts','backend/drizzle','frontend/src'])cpSync(resolve(name),`${root}/${name}`,{recursive:true});for(const name of ['backend/package.json','frontend/package.json','frontend/index.html','frontend/vite.config.js'])cpSync(resolve(name),`${root}/${name}`);symlinkSync(resolve('node_modules'),`${root}/node_modules`);execFileSync(process.execPath,[resolve('node_modules/vite/bin/vite.js'),'build'],{cwd:`${root}/frontend`,stdio:'pipe'});
@@ -23,5 +23,5 @@ try{
   assert.equal(repRows.length,1,`daily report persisted for project+today (got ${repRows.length})`);
   results.push({test:'phone issue capture and daily report touch layout',status:'PASS'});
  }catch(e){results.push({test:'phone issue capture and daily report touch layout',status:'FAIL',reason:e.message});}
-}finally{if(browser)await browser.close();if(s)await s.close();rmSync(root,{recursive:true,force:true});writeFileSync(`artifacts/phase5/field-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(results,null,2));results.forEach(r=>console.log(JSON.stringify(r)));}
+}finally{if(browser)await browser.close();if(s)await s.close();rmSync(root,{recursive:true,force:true});mkdirSync('artifacts/phase5',{recursive:true}),writeFileSync(`artifacts/phase5/field-${process.argv.includes('--red')?'red':'green'}.json`,JSON.stringify(results,null,2));results.forEach(r=>console.log(JSON.stringify(r)));}
 process.exitCode=results.some(r=>r.status==='FAIL')?1:0;

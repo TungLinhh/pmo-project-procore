@@ -59,7 +59,7 @@ try {
   await page.goto(`${base}/hq?project=${projectId}`, { waitUntil: 'domcontentloaded' });
   const navItems = page.getByTestId('workspace-nav-item');
   await page.locator('[data-workspace-id=decisions]').waitFor();
-  assert.equal(await navItems.count(), 10, 'sidebar must contain nine CEO-visible workspaces');
+  assert.equal(await navItems.count(), 11, 'sidebar must contain eleven CEO-visible workspaces');
   assert.equal(await page.locator('.group-toggle').count(), 0, 'workspace sidebar must not have group headings');
   const sidebarNav = page.locator('.shell-menu');
   const navFits = await sidebarNav.evaluate((node) => node.scrollHeight <= node.clientHeight + 1);
@@ -86,9 +86,9 @@ try {
   assert.equal(await alertWorkspace.locator('.workspace-nav-label').innerText(), 'Cảnh báo & Sự cố');
 
   await page.getByRole('button', { name: /Mở rộng thanh bên|Expand sidebar/ }).click();
-  assert.equal(await navItems.count(), 10, 'pinned-expanded mode must keep all workspace links');
+  assert.equal(await navItems.count(), 11, 'pinned-expanded mode must keep all workspace links');
   await page.getByRole('button', { name: /Thu gọn thanh bên|Collapse sidebar/ }).click();
-  assert.equal(await navItems.count(), 10, 'rail mode must keep all workspace links');
+  assert.equal(await navItems.count(), 11, 'rail mode must keep all workspace links');
   assert((await navItems.first().locator('svg').count()) > 0, 'rail mode must preserve workspace icons');
   mkdirSync('artifacts/ui/v2-after/detail', { recursive: true });
   await page.screenshot({ path: 'artifacts/ui/v2-after/detail/workspace-rail-1440x900.png' });
@@ -102,7 +102,7 @@ try {
     const panel = document.querySelector('.shell-sidebar.open');
     return panel && Math.abs(panel.getBoundingClientRect().left) < 0.5;
   });
-  assert.equal(await navItems.count(), 10, 'mobile drawer must expose all workspaces');
+  assert.equal(await navItems.count(), 11, 'mobile drawer must expose all workspaces');
   const drawerMetrics = await drawer.evaluate((node) => {
     const rect = node.getBoundingClientRect();
     return { width: rect.width, left: rect.left, zIndex: getComputedStyle(node).zIndex };
@@ -111,7 +111,7 @@ try {
   const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   assert.equal(mobileOverflow, false, 'workspace shell must not overflow horizontally on mobile');
   await page.screenshot({ path: 'artifacts/ui/v2-after/detail/workspace-drawer-390x844.png' });
-  result = { status: 'PASS', workspaces: 10, tabsDeepLink: true, lastTabRestored: true, badgeOver99: true, localeSwitch: true, desktopNavFits: navFits, mobileDrawer: drawerMetrics, mobileOverflow: false, pageErrors };
+  result = { status: 'PASS', workspaces: 11, tabsDeepLink: true, lastTabRestored: true, badgeOver99: true, localeSwitch: true, desktopNavFits: navFits, mobileDrawer: drawerMetrics, mobileOverflow: false, pageErrors };
   console.log(JSON.stringify(result));
 } finally {
   await browser?.close();

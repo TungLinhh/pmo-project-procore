@@ -35,33 +35,63 @@ export default function GuidedDashboard() {
     return { rows: sorted, closed: summary?.projects_closed ?? null };
   }, { rows: [], closed: null });
 
+  const q = projectId ? `?project=${projectId}` : '';
+  const pillarSteps = [
+    { key: 'p1', title: t('dash.p1_title'), desc: t('dash.p1_desc'), to: `/hq/submittals${q}` },
+    { key: 'p2', title: t('dash.p2_title'), desc: t('dash.p2_desc'), to: `/hq/procurement${q}` },
+    { key: 'p3', title: t('dash.p3_title'), desc: t('dash.p3_desc'), to: `/hq/construction${q}` },
+    { key: 'p4', title: t('dash.p4_title'), desc: t('dash.p4_desc'), to: `/hq/payment${q}` },
+  ];
+
   return (
     <PageShell
       className="guided-dashboard"
       title={t('nav.control_center')}
       description={t('demo.dashboard_hint')}
-      actions={<Link className="btn btn-secondary" to={`/hq/plan-change?project=${projectId}`}>{t('planner.title')}</Link>}
+      actions={
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {privileged && <Link className="btn" to="/hq/command">{t('dash.btn_command')}</Link>}
+          {me.role !== 'ceo' && !me.is_ceo && <Link className="btn btn-secondary" to="/upload">{t('dash.btn_upload')}</Link>}
+          <Link className="btn btn-secondary" to={`/hq/plan-change${q}`}>{t('planner.title')}</Link>
+        </div>
+      }
     >
       {privileged && portfolioRes.data?.rows?.length > 0 && (
-        <div className="section" data-testid="dashboard-portfolio-strip">
-          <div className="section-title">
-            <span>{t('dash.portfolio_title')}</span>
+        <div className="section dashboard-portfolio-compact" data-testid="dashboard-portfolio-strip">
+          <div className="dashboard-portfolio-compact-head">
+            <strong>{t('dash.portfolio_title')}</strong>
             {portfolioRes.data.closed != null && (
               <span className="meta">{t('dash.portfolio_closed', { count: portfolioRes.data.closed })}</span>
             )}
           </div>
-          <div className="stat-strip">
-            {portfolioRes.data.rows.slice(0, 8).map((row) => (
-              <Link key={row.project.id} className="stat" to={`/hq/projects/${row.project.id}`}>
-                <div className="label">{row.project.code}</div>
-                <div className="value" style={{ color: row.health?.overall === 'red' ? 'var(--c-behind)' : row.health?.overall === 'yellow' ? 'var(--c-watch)' : row.health?.overall === 'unknown' ? 'var(--c-text-2)' : 'var(--c-on-track)' }}>
-                  {row.health?.overall || 'unknown'}
-                </div>
-              </Link>
-            ))}
+          <div className="dashboard-portfolio-chips">
+            {portfolioRes.data.rows.slice(0, 8).map((row) => {
+              const level = ['red', 'yellow', 'green'].includes(row.health?.overall) ? row.health.overall : 'unknown';
+              const toneColor = level === 'red' ? 'var(--c-behind)' : level === 'yellow' ? 'var(--c-watch)' : level === 'unknown' ? 'var(--c-text-2)' : 'var(--c-on-track)';
+              return (
+                <Link key={row.project.id} className="dashboard-portfolio-chip" to={`/hq/projects/${row.project.id}`}>
+                  <span>{row.project.code}</span>
+                  <strong style={{ color: toneColor }}>{t(`cmd.health_${level}`)}</strong>
+                </Link>
+              );
+            })}
           </div>
         </div>
       )}
+
+      <section className="section dashboard-pillar-chain" data-testid="guided-pillar-map">
+        <strong style={{ fontSize: 12 }}>{t('dash.guide_title')}:</strong>
+        <div className="dashboard-pillar-chain-steps">
+          {pillarSteps.map((step, idx) => (
+            <span key={step.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              {idx > 0 && <span className="meta" aria-hidden="true">→</span>}
+              <Link to={step.to} title={step.desc} className="btn btn-secondary btn-sm" style={{ padding: '2px 8px', fontSize: 11.5, minHeight: 24 }}>
+                {step.title}
+              </Link>
+            </span>
+          ))}
+        </div>
+      </section>
       {error && <DataState kind="error" reason={error.message} requestId={error.requestId} retry={() => setReload((n) => n + 1)} />}
       {!projectId && <DataState kind="empty" reason={t('planner.select_project')}
         action={<Link className="btn btn-primary" to="/hq/data">{t('dash.empty_cta')}</Link>} />}

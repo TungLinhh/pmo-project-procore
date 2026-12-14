@@ -2,17 +2,35 @@
 // PG-only. Mô hình A wizard: parse() returns rows, commit() inserts them.
 import { getDb } from '../../db/index.js';
 import { recordFailure } from './failures.js';
-import { readSheet, readWorkbook, toText, toInt, findDataStart } from '../../lib/excel.js';
+import { readSheet, readWorkbook, toText, findDataStart } from '../../lib/excel.js';
+import { norm } from '../../lib/classify.js';
 
 const HEADER_KEYWORDS = ['stt', 'tt', 'no', 'no.'];
+
+function isWorkPackageMatrixSheet(rows, dataStart) {
+  for (let r = Math.max(0, dataStart - 3); r < dataStart; r++) {
+    const col1 = norm(toText(rows[r]?.[1]));
+    if (!col1) continue;
+    if (/noi dung cong viec|hang muc cong viec/.test(col1) && !/ten|ho|nha thau|to doi|don vi/.test(col1)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function parseRow(row) {
   const name = toText(row[1]);
   if (!name) return null;
+  const rawStatus = toText(row[8]);
+  // `subcontractors.status` is Postgres enum master_status (ACTIVE/INACTIVE).
+  // Many sheets put notes or assigned scope text in col 8, which would fail enum validation.
+  const status = rawStatus && /^(ACTIVE|INACTIVE)$/i.test(rawStatus.trim())
+    ? rawStatus.trim().toUpperCase()
+    : 'ACTIVE';
   return {
     name,
     capability_summary: toText(row[2]),
-    status: toText(row[8]) || 'ACTIVE',
+    status,
     is_internal_team: false,
   };
 }
@@ -23,6 +41,7 @@ export async function parse(filePath, projectId) {
   for (const sheetName of wb.SheetNames) {
     const rows = readSheet(filePath, sheetName);
     const dataStart = findDataStart(rows, { codeCol: 0, nameCol: 1, headerKeywords: HEADER_KEYWORDS, maxScan: 20 });
+    if (isWorkPackageMatrixSheet(rows, dataStart)) continue;
     const sheetRows = [];
     for (let r = dataStart; r < rows.length; r++) {
       const parsed = parseRow(rows[r] || []);

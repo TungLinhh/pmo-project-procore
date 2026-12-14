@@ -137,9 +137,42 @@ export function DataCatalogHub() {
   const catalog = hub.data, error = hub.error, setRetry = hub.reload;
   const records = useMemo(() => Object.fromEntries((catalog?.datasets || []).map((record) => [record.id, record])), [catalog]);
 
-  return <PageShell title={t('workspace.data')} description={t('data.hub_desc')} className="data-catalog-page" actions={<Link className="btn btn-secondary" to="/hq/uploads">{t('data.uploads')}</Link>}>
-    <section className="data-catalog-grid" data-testid="data-hub" aria-label={t('workspace.data')}>
-      {error ? <DataState kind="error" reason={error.message} requestId={error.requestId} retry={() => setRetry((n) => n + 1)} /> : catalog ? DATASETS.map((dataset) => <CatalogCard key={dataset.id} dataset={dataset} record={records[dataset.id]} projectId={projectId} />) : <DataState kind="loading" reason={t('data.loading')} />}
+  const sections = [
+    { key: 'pillars', titleKey: 'data.sec_pillars', ids: ['submittals', 'material-requests', 'schedule', 'work-items', 'daily-reports', 'manpower', 'payments'] },
+    { key: 'ingest', titleKey: 'data.sec_ingest', ids: ['uploads', 'data-quality', 'bim-models'] },
+    { key: 'foundation', titleKey: 'data.sec_foundation', ids: ['projects', 'departments', 'department-mappings'] },
+  ];
+  const seen = new Set(sections.flatMap((s) => s.ids));
+  const extras = DATASETS.filter((d) => !seen.has(d.id));
+
+  return <PageShell title={t('workspace.data')} description={t('data.hub_desc')} className="data-catalog-page"
+    actions={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <Link className="btn" to="/upload">{t('data.btn_upload')}</Link>
+      <Link className="btn btn-secondary" to={`/hq/explorer${projectId ? `?project=${projectId}` : ''}`}>{t('data.btn_explorer')}</Link>
+      <Link className="btn btn-secondary" to={`/hq/uploads${projectId ? `?project=${projectId}` : ''}`}>{t('data.uploads')}</Link>
+    </div>}>
+    <section data-testid="data-hub" aria-label={t('workspace.data')} style={{ display: 'grid', gap: 18 }}>
+      {error ? <DataState kind="error" reason={error.message} requestId={error.requestId} retry={() => setRetry((n) => n + 1)} /> : catalog ? (
+        <>
+          {sections.map((sec) => {
+            const list = sec.ids.map((id) => DATASET_BY_ID[id]).filter(Boolean);
+            if (!list.length) return null;
+            return (
+              <div key={sec.key} data-testid={`data-hub-group-${sec.key}`}>
+                <h2 style={{ margin: '0 0 10px', fontSize: 15 }}>{t(sec.titleKey)}</h2>
+                <div className="data-catalog-grid">
+                  {list.map((dataset) => <CatalogCard key={dataset.id} dataset={dataset} record={records[dataset.id]} projectId={projectId} />)}
+                </div>
+              </div>
+            );
+          })}
+          {extras.length > 0 && (
+            <div className="data-catalog-grid">
+              {extras.map((dataset) => <CatalogCard key={dataset.id} dataset={dataset} record={records[dataset.id]} projectId={projectId} />)}
+            </div>
+          )}
+        </>
+      ) : <DataState kind="loading" reason={t('data.loading')} />}
     </section>
   </PageShell>;
 }

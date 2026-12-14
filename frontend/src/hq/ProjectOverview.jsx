@@ -4,7 +4,7 @@ import { useConfirm } from '../components/confirm-context.js';
 // UI-004: Project Overview
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { isComplete } from '../utils/progress.js';
-import { useParams, useNavigate, Link } from 'react-router-dom';import { authorizedFetch, projects, construction, submittals, exportApi, getToken, getUser, masterData } from '../api/index.js';
+import { useParams, useNavigate, Link } from 'react-router-dom';import { authorizedFetch, projects, construction, constructionProgress, submittals, exportApi, getToken, getUser, masterData } from '../api/index.js';
 import { toast } from '../components/toast.js';
 import { ICON } from '../icons.jsx';
 import { t, th, useLang, getLang } from '../i18n/index.js';
@@ -77,13 +77,29 @@ export default function ProjectOverview() {
   }
 
   const resource = useAsyncResource(`${id}:${canEdit}`, async () => {
-    const [list, rows, submittalPage, departments, dq] = await Promise.all([projects.listAll(), construction.schedule(id, { limit: 5000 }), submittals.list(id, { limit: 500 }),
+    const [list, legacyRows, submittalPage, departments, dq] = await Promise.all([projects.listAll(), construction.schedule(id, { limit: 5000 }), submittals.list(id, { limit: 500 }),
       canEdit ? masterData.departments() : [],
       // Khối "việc cần xử lý" là phụ: lỗi quyền/route không được làm hỏng
       // toàn bộ trang tổng quan dự án.
       projects.dataQuality(id, { limit: 3 }).catch(() => null)]);
       const current = list.find(x => x.id === Number(id));
       if (!current) throw new Error('Not found');
+      let rows = Array.isArray(legacyRows) ? legacyRows : [];
+      if (rows.length === 0) {
+        const actPage = await constructionProgress.listActivities(id, { limit: 2000 }).catch(() => ({ rows: [] }));
+        const actRows = Array.isArray(actPage) ? actPage : (actPage?.rows || []);
+        rows = actRows.map((a) => ({
+          id: a.id,
+          zone_code: a.zone_code || '—',
+          name_vi: a.name_vi || a.code,
+          name_en: a.name_en || a.name_vi || a.code,
+          plan_start_date: a.planned_start,
+          plan_end_date: a.planned_end,
+          status: a.status,
+          progress_pct: a.status === 'DONE' ? 1 : (a.status === 'IN_PROGRESS' ? 0.5 : 0),
+          _v2: true,
+        }));
+      }
       return { project: current, schedule: rows, shopData: submittalPage?.rows || [], shopTotal: submittalPage?.total ?? (submittalPage?.rows || []).length, departments, dq };
   });
   const { project = null, schedule = [], shopData = [], shopTotal = null, departments = [], dq = null } = resource.data || {};
@@ -219,9 +235,9 @@ export default function ProjectOverview() {
       <div className="page-header">
         <div>
           <h1>{project.code}</h1>
-          <div className="meta">{project.name_vi} · {project.name_en} · Package: {project.package || '—'}</div>
+          <div className="meta">{project.name_vi} · {project.name_en} · {t('po.package')}: {project.package || '—'}</div>
           <div className="meta" style={{ marginTop: 4 }}>
-            Bộ phận:{' '}
+            {t('po.department')}:{' '}
             {canEdit ? (
               <select value={project.department_id || ''} onChange={e => setDept(e.target.value)} style={{ fontSize: 12 }}>
                 <option value="">{t('ov.unassigned')}</option>
@@ -382,6 +398,7 @@ export default function ProjectOverview() {
                 {Object.entries(byZone).map(([zone, info]) => {
                   const pct = info.total > 0 ? Math.round(info.done / info.total * 100) : 0;
                   const health = info.overdue > 0 ? 'CRITICAL' : (pct >= 90 ? 'ON_TRACK' : pct >= 70 ? 'WATCH' : pct >= 50 ? 'BEHIND' : 'CRITICAL');
+                  const healthKey = { ON_TRACK: 'data.status.ON_TRACK', WATCH: 'dashboard.state.watch', BEHIND: 'data.status.DELAYED', CRITICAL: 'g.critical' }[health] || 'g.critical';
                   const rowCls = info.overdue > 0 ? 'critical' : (pct < 50 ? 'exception' : '');
                   return (
                     <tr key={zone} className={rowCls} onClick={() => nav(`/hq/progress?project=${id}&zone=${zone}`)} style={{ cursor: 'pointer' }}>
@@ -396,7 +413,7 @@ export default function ProjectOverview() {
                           <span>{pct}%</span>
                         </div>
                       </td>
-                      <td><span className={`badge health-${health}`}>{health.replace('_', ' ')}</span></td>
+                      <td><span className={`badge health-${health}`}>{t(healthKey)}</span></td>
                     </tr>
                   );
                 })}

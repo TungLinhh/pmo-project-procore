@@ -1,7 +1,0 @@
-[
-  {
-    "test": "gap export and upload configure preview commit stage corrections for approval",
-    "status": "FAIL",
-    "reason": "Approved input quantity must clear quantity gap"
-  }
-]

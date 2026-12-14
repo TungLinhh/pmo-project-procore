@@ -3,9 +3,9 @@
 // DRAFT→OPEN→ANSWERED→CLOSED/OPEN (+VOID), revision DRAFT→ISSUED.
 // Backend tự chặn người không phải respondent/PM/admin trả lời — UI chỉ
 // hiện nút khi có quyền ghi, lỗi 403 hiện qua toast.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAsyncResource, useKeyedState } from '../hooks/useAsyncResource.js';
-import { drawingSheets, rfis } from '../api/index.js';
+import { drawingSheets, issues as issuesApi, projects, rfis } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { usePermission } from '../hooks/usePermission.js';
 import { t, useLang } from '../i18n/index.js';
@@ -61,6 +61,22 @@ export default function RfiDrawings() {
   const [answerText, setAnswerText] = useState('');
   const [voidOpen, setVoidOpen] = useState(false);
   const [voidReason, setVoidReason] = useState('');
+  const [zonesList, setZonesList] = useState([]);
+  const [ownersList, setOwnersList] = useState([]);
+
+  useEffect(() => {
+    let live = true;
+    if (!projectId) return () => { live = false; };
+    Promise.all([
+      projects.zones(projectId).catch(() => []),
+      issuesApi.owners(projectId).catch(() => []),
+    ]).then(([zList, oList]) => {
+      if (!live) return;
+      setZonesList(Array.isArray(zList) ? zList : []);
+      setOwnersList(Array.isArray(oList) ? oList : []);
+    });
+    return () => { live = false; };
+  }, [projectId]);
 
   const rfiPageCount = Math.max(1, Math.ceil((rfiTotal || 0) / rfiPageSize));
   const safeRfiPage = Math.min(Math.max(1, rfiPage), rfiPageCount);
@@ -370,10 +386,30 @@ export default function RfiDrawings() {
               <span>{t('rfi.due_on')}</span>
               <input className="input" data-testid="rfi-due-on" type="date" value={createForm.due_on} onChange={(e) => setCreateForm({ ...createForm, due_on: e.target.value })} />
             </label>
+            {projectId && ownersList.length > 0 && (
+              <label>
+                <span>{t('rfi.pick_respondent')}</span>
+                <select className="input" data-testid="rfi-respondent-pick" value={createForm.respondent_id}
+                  onChange={(e) => setCreateForm({ ...createForm, respondent_id: e.target.value })}>
+                  <option value="">{t('g.select')}</option>
+                  {ownersList.map((u) => <option key={u.id} value={String(u.id)}>{u.full_name || u.email} (#{u.id})</option>)}
+                </select>
+              </label>
+            )}
             <label>
               <span>{t('rfi.respondent_id')}</span>
               <input className="input" data-testid="rfi-respondent-id" type="number" min="1" value={createForm.respondent_id} onChange={(e) => setCreateForm({ ...createForm, respondent_id: e.target.value })} />
             </label>
+            {projectId && zonesList.length > 0 && (
+              <label>
+                <span>{t('rfi.pick_zone')}</span>
+                <select className="input" data-testid="rfi-zone-pick" value={createForm.zone_id}
+                  onChange={(e) => setCreateForm({ ...createForm, zone_id: e.target.value })}>
+                  <option value="">{t('g.select')}</option>
+                  {zonesList.map((z) => <option key={z.id} value={String(z.id)}>{[z.code, z.name_vi].filter(Boolean).join(' — ')} (#{z.id})</option>)}
+                </select>
+              </label>
+            )}
             <label>
               <span>{t('rfi.zone_id')}</span>
               <input className="input" data-testid="rfi-zone-id" type="number" min="1" value={createForm.zone_id} onChange={(e) => setCreateForm({ ...createForm, zone_id: e.target.value })} />

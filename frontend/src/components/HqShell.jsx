@@ -10,7 +10,7 @@ import '../styles/operations.css';
 import { ROLE_HIDE } from './navigation-access.js';
 import ProjectPicker from './ProjectPicker.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
-import { usePermission } from '../hooks/usePermission.js';
+import { usePermissions } from '../hooks/usePermission.js';
 import DatabaseReadinessNotice from './DatabaseReadinessNotice.jsx';
 import { formatApiTime } from '../utils/datetime.js';
 import WorkspaceTabs from './WorkspaceTabs.jsx';
@@ -18,39 +18,45 @@ import { settingsPageForPath } from '../governance/settings-pages.js';
 import { dataPageLabelForPath } from '../hq/data-catalog-definitions.js';
 
 const WORKSPACES = [
-  { id: 'control', to: '/hq', labelKey: 'nav.control_center', icon: ICON.dashboard, routes: ['/hq'] },
-  { id: 'command', to: '/hq/command', labelKey: 'nav.command', icon: ICON.progress, routes: ['/hq/command'] },
-  { id: 'alerts', to: '/hq/attention', labelKey: 'workspace.alerts', icon: ICON.issues, badge: 'alerts', routes: ['/hq/attention', '/hq/issues'], tabs: [
+  { id: 'control', group: 'exec', to: '/hq', labelKey: 'nav.control_center', icon: ICON.dashboard, routes: ['/hq'] },
+  { id: 'command', group: 'exec', to: '/hq/command', labelKey: 'nav.command', icon: ICON.progress, routes: ['/hq/command'] },
+  { id: 'alerts', group: 'exec', to: '/hq/attention', labelKey: 'workspace.alerts', icon: ICON.issues, badge: 'alerts', routes: ['/hq/attention', '/hq/issues'], tabs: [
     { to: '/hq/attention', labelKey: 'nav.attention' },
     { to: '/hq/issues', labelKey: 'nav.issues' },
   ] },
-  { id: 'progress', to: '/hq/construction', labelKey: 'workspace.progress', icon: ICON.progress, routes: ['/hq/progress', '/hq/construction', '/hq/manpower', '/hq/qa', '/hq/quality', '/hq/daily-report'], tabs: [
-    // Màn mới đứng trước: người dùng mới vào thẳng khối lượng thi công, màn
-    // legacy (lịch thi công) vẫn còn nhưng nằm sau và ghi rõ nguồn cũ.
-    { to: '/hq/construction', labelKey: 'nav.construction' },
-    { to: '/hq/progress', labelKey: 'workspace.schedule' },
-    { to: '/hq/manpower', labelKey: 'nav.manpower' },
-    { to: '/hq/daily-report', labelKey: 'workspace.daily_log' },
-    { to: '/hq/quality', labelKey: 'nav.quality' },
-    { to: '/hq/qa', labelKey: 'nav.qa_legacy' },
-  ] },
-  { id: 'shop', to: '/hq/submittals', labelKey: 'nav.shop', icon: ICON.shop, routes: ['/hq/submittals', '/hq/rfis', '/hq/correspondences'], tabs: [
+  { id: 'shop', group: 'pillars', to: '/hq/submittals', labelKey: 'nav.shop', icon: ICON.shop, routes: ['/hq/submittals', '/hq/rfis', '/hq/correspondences'], tabs: [
     { to: '/hq/submittals', labelKey: 'nav.submittals' },
     { to: '/hq/rfis', labelKey: 'nav.rfis' },
     { to: '/hq/correspondences', labelKey: 'nav.correspondences' },
   ] },
-  { id: 'materials', to: '/hq/procurement', labelKey: 'nav.materials', icon: ICON.materials, routes: ['/hq/procurement'] },
-  { id: 'payment', to: '/hq/payment', labelKey: 'nav.payment', icon: ICON.payment, routes: ['/hq/payment'] },
-  { id: 'assistant', to: '/hq/assistant', labelKey: 'nav.assistant', icon: ICON.search, flag: 'ai-assistant', routes: ['/hq/assistant'] },
-  { id: 'decisions', to: '/hq/plan-change', labelKey: 'workspace.decisions', icon: ICON.calendar, badge: 'approvals', routes: ['/hq/plan-change', '/hq/suspensions', '/hq/approval'], tabs: [
+  { id: 'materials', group: 'pillars', to: '/hq/procurement', labelKey: 'nav.materials', icon: ICON.materials, routes: ['/hq/procurement'] },
+  { id: 'progress', group: 'pillars', to: '/hq/construction', labelKey: 'workspace.progress', icon: ICON.progress, routes: ['/hq/progress', '/hq/construction', '/hq/manpower', '/hq/qa', '/hq/quality', '/hq/daily-report'], tabs: [
+    // Thứ tự tự nhiên từ hiện trường đến lịch: khối lượng -> nhật ký -> nhân lực -> chất lượng -> lịch.
+    // Route /hq/qa vẫn hoạt động cho deep-link nhưng bỏ khỏi tab chính để tránh trùng với /hq/quality.
+    { to: '/hq/construction', labelKey: 'nav.construction' },
+    { to: '/hq/daily-report', labelKey: 'workspace.daily_log' },
+    { to: '/hq/manpower', labelKey: 'nav.manpower' },
+    { to: '/hq/quality', labelKey: 'nav.quality' },
+    { to: '/hq/progress', labelKey: 'workspace.schedule' },
+  ] },
+  { id: 'payment', group: 'pillars', to: '/hq/payment', labelKey: 'nav.payment', icon: ICON.payment, routes: ['/hq/payment'] },
+  { id: 'assistant', group: 'intel', to: '/hq/assistant', labelKey: 'nav.assistant', icon: ICON.search, flag: 'ai-assistant', routes: ['/hq/assistant'] },
+  { id: 'decisions', group: 'intel', to: '/hq/plan-change', labelKey: 'workspace.decisions', icon: ICON.calendar, badge: 'approvals', routes: ['/hq/plan-change', '/hq/suspensions', '/hq/approval'], tabs: [
     { to: '/hq/plan-change', labelKey: 'planner.title' },
     { to: '/hq/suspensions', labelKey: 'susp.title' },
     { to: '/hq/approval', labelKey: 'nav.approval' },
   ] },
-  { id: 'data', to: '/hq/data', labelKey: 'workspace.data', icon: ICON.database, pinned: true, routes: ['/hq/data', '/hq/projects', '/hq/uploads', '/hq/data-readiness', '/hq/bim', '/hq/otd', '/hq/explorer'] },
+  { id: 'data', to: '/hq/data', labelKey: 'workspace.data', icon: ICON.database, pinned: true, routes: ['/hq/data', '/hq/projects', '/hq/uploads', '/hq/data-readiness', '/hq/bim', '/hq/otd', '/hq/explorer'], tabs: [
+    { to: '/hq/data', labelKey: 'data.tab_catalog', end: true },
+    { to: '/hq/uploads', labelKey: 'nav.uploads' },
+    { to: '/hq/explorer', labelKey: 'nav.explorer' },
+    { to: '/hq/data-readiness', labelKey: 'readiness.title' },
+    { to: '/hq/bim', labelKey: 'nav.bim', flag: 'bim-library' },
+  ] },
   { id: 'settings', to: '/hq/settings', labelKey: 'ux.settings', icon: ICON.settings, pinned: true,
     routes: ['/hq/settings', '/hq/notifications', '/hq/audit', '/hq/ai-config', '/hq/health-config', '/hq/approval-chains', '/hq/master-data', '/hq/security', '/hq/data-security', '/hq/ops', '/hq/backups'] },
 ];
+
 
 const pathMatches = (path, route) => route === '/hq'
   ? path === route
@@ -62,9 +68,10 @@ const tabForPath = (workspace, path) => workspace?.tabs?.find((tab) => pathMatch
 
 
 export default function HqShell() {
-  const canReadControl = usePermission('control', 'read');
-  const canReadPayments = usePermission('payment', 'read');
-  const canReadShop = usePermission('shop', 'read');
+  const access = usePermissions();
+  const canReadControl = access.can('control', 'read');
+  const canReadPayments = access.can('payment', 'read');
+  const canReadShop = access.can('shop', 'read');
   const user = getUser() || { full_name: 'Guest', role: 'PMO' };
   const role = (user.is_ceo ? 'CEO' : (user.role || 'PMO')).toUpperCase();
   const hide = ROLE_HIDE[role] || [];
@@ -275,6 +282,7 @@ export default function HqShell() {
     return (!tab.hidden || !hide.includes(tab.hidden)) && !hide.includes(segment) && (!tab.flag || features === null || features.includes(tab.flag));
   };
   const visibleWorkspaces = WORKSPACES.filter((workspace) => (
+    (workspace.id !== 'command' || role === 'ADMIN' || role === 'CEO') &&
     (workspace.id !== 'decisions' || canReadControl) &&
     (workspace.id !== 'shop' || canReadShop) &&
     (!workspace.flag || features === null || features?.includes(workspace.flag)) &&
@@ -347,13 +355,19 @@ export default function HqShell() {
         </div>
         <nav className="shell-menu" aria-label={t('workspace.navigation')} onClick={() => setDrawerOpen(false)}>
           <div className="shell-menu-main">
-            {visibleWorkspaces.filter((workspace) => !workspace.pinned).map((workspace) => {
+            {visibleWorkspaces.filter((workspace) => !workspace.pinned).map((workspace, idx, arr) => {
               const Icon = workspace.icon;
               const count = workspace.badge ? counts[workspace.badge] : null;
               const badgeHint = workspace.badge === 'alerts' ? t('workspace.badge_alerts') : t('workspace.badge_approvals');
               const badgeTitle = count == null ? t(workspace.labelKey) : `${count} ${t('workspace.badge_items')}. ${badgeHint}`;
+              const prevGroup = idx > 0 ? arr[idx - 1].group : null;
+              const isGroupStart = idx > 0 && workspace.group && workspace.group !== prevGroup;
+              const linkClass = [
+                activeWorkspace?.id === workspace.id ? 'active' : null,
+                isGroupStart ? 'shell-group-start' : null,
+              ].filter(Boolean).join(' ') || undefined;
               return (
-                <Link key={workspace.id} to={navTarget(workspace)} className={activeWorkspace?.id === workspace.id ? 'active' : undefined}
+                <Link key={workspace.id} to={navTarget(workspace)} className={linkClass}
                   aria-current={activeWorkspace?.id === workspace.id ? 'page' : undefined} data-testid="workspace-nav-item" data-workspace-id={workspace.id}
                   title={badgeTitle} aria-label={count == null ? t(workspace.labelKey) : `${t(workspace.labelKey)}, ${count} ${t('workspace.badge_items')}`}>
                   <span className="workspace-nav-icon"><Icon size={17} />

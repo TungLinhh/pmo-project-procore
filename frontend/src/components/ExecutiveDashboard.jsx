@@ -315,11 +315,19 @@ function PillarCard({ pillar, metrics, dashboard, curves, projectId, attention }
       <div className="dashboard-pillar-measures">{secondary.map((item) => (
         <MetricLine key={item.metric?.key || item.label} label={item.label} value={item.value} metric={item.metric} reasonKey={item.reasonKey} href={item.href} />
       ))}</div>
-      <div className="dashboard-pillar-source"><SourceBadge source={main?.provenance || 'RECORDED'} detail={t(`dashboard.reason.${main?.key || 'default'}`)} /><Link to={workspace}>{t('dashboard.pillar_open')} →</Link></div>
-      <div className="dashboard-pillar-links"><Link to={table}>{t('dashboard.table_open')}</Link><RemoteSection className="dashboard-pillar-details" title={t('dashboard.details')} path={`/projects/${projectId}/metrics?section=project`}>{(data) => {
-        const rows = data.project.metrics.filter((metric) => metric.pillar === pillar.key);
-        return <div className="dashboard-metric-details">{rows.map((metric) => <p key={metric.id}><strong>{t(`metrics.${metric.key}`)}:</strong> <MetricValue metric={metric} /></p>)}</div>;
-      }}</RemoteSection></div>
+      <div className="dashboard-pillar-footer">
+        <div className="dashboard-pillar-actions">
+          <SourceBadge source={main?.provenance || 'RECORDED'} detail={t(`dashboard.reason.${main?.key || 'default'}`)} />
+          <div className="dashboard-pillar-buttons">
+            <RemoteSection className="dashboard-pillar-details" title={t('dashboard.details')} path={`/projects/${projectId}/metrics?section=project`}>{(data) => {
+              const rows = data.project.metrics.filter((metric) => metric.pillar === pillar.key);
+              return <div className="dashboard-metric-details">{rows.map((metric) => <p key={metric.id}><strong>{t(`metrics.${metric.key}`)}:</strong> <MetricValue metric={metric} /></p>)}</div>;
+            }}</RemoteSection>
+            <Link className="btn btn-secondary btn-sm" to={table}>{t('dashboard.table_open')}</Link>
+            <Link className="btn btn-sm" to={workspace}>{t('dashboard.pillar_open')} →</Link>
+          </div>
+        </div>
+      </div>
     </article>
   );
 }
@@ -460,9 +468,9 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
 
     <details className="dashboard-more" data-testid="dashboard-more" onToggle={(event) => { if (event.target === event.currentTarget) setAnalysisOpen(event.currentTarget.open); }}>
       <summary>{t('dashboard.analysis_history')}<span className="meta">{t('dashboard.analysis_history_hint')}</span></summary>
-      {analysisOpen && <div className="dashboard-more-content">
+      {analysisOpen && <div className="dashboard-more-content dashboard-analysis-grid">
     <section className="section dashboard-progress" data-testid="dashboard-progress">
-      <header className="dashboard-section-heading"><div><h2>{t('cc.scurve')}</h2><p className="meta">{t('dashboard.construction_curve')}</p></div><Link to={`/hq/data/tables/schedule?project=${projectId}`}>{t('dashboard.table_open')}</Link></header>
+      <header className="dashboard-section-heading"><div><h2>{t('cc.scurve')}</h2><p className="meta">{t('dashboard.construction_curve')}</p></div><Link className="btn btn-secondary btn-sm" to={`/hq/data/tables/schedule?project=${projectId}`}>{t('dashboard.table_open')}</Link></header>
       {curveError ? <div className="dashboard-section-state"><DataState kind="error" reason={curveError.message} requestId={curveError.requestId} retry={curveResource.reload} /></div>
         : !curves ? <p role="status">{t('g.loading')}</p>
           : curveLabels.length < 2 ? <p role="status">{t('dashboard.chart_missing')} · {t('dashboard.reason.earned_progress_pct')}</p>
@@ -471,7 +479,7 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
 
     <section className="section dashboard-weekly" data-testid="dashboard-weekly">
       <header className="dashboard-section-heading"><div><h2>{t('exec.digest')}</h2><p className="meta">{t('dashboard.digest_description')}</p></div><label className="dashboard-model-toggle"><input data-testid="dashboard-model-off" type="checkbox" checked={modelOff} onChange={(event) => setModelOff(event.target.checked)} />{t('exec.model_off')}</label></header>
-      <div className="example-questions">{['ask_attention_first', 'ask_pillar_behind', 'ask_adjust_options'].map((intent) => <Link key={intent} data-testid="dashboard-question" className="btn btn-secondary" to={`/hq/assistant?project=${projectId}&question=${encodeURIComponent(t(`dashboard.${intent}`))}`}>{t(`dashboard.${intent}`)}</Link>)}</div>
+      <div className="example-questions">{['ask_attention_first', 'ask_pillar_behind', 'ask_adjust_options'].map((intent) => <Link key={intent} data-testid="dashboard-question" className="btn btn-secondary btn-sm" to={`/hq/assistant?project=${projectId}&question=${encodeURIComponent(t(`dashboard.${intent}`))}`}>{t(`dashboard.${intent}`)}</Link>)}</div>
       <RemoteSection key={`digest-${getLang()}-${modelOff}`} title={t('dashboard.digest_expand')} path={`${base}/digest?locale=${getLang()}&model_off=${modelOff ? '1' : '0'}`} data-testid="executive-digest">{(data) => <DigestBody data={data} />}</RemoteSection>
     </section>
 
@@ -486,7 +494,10 @@ export default function ExecutiveDashboard({ projectId, project, asOf, metrics, 
         ? <div><p>{t('susp.project')}: {translatedStatus(data.lifecycle_state)}</p>{data.rows.map((row) => <p key={row.id}><Link to={`/hq/suspensions?project=${projectId}`}>{t(`susp.${row.scope}`)} {formatApiNumber(row.id)} · {translatedStatus(row.status)} · {formatApiDay(row.start_date)} · {row.scope_ids.map(formatApiNumber).join(', ')}</Link></p>)}</div>
         : null)}</RemoteSection>
     </section>
-    {children}
+    <section className="section dashboard-ledger-card" data-testid="dashboard-ledger-card">
+      <header className="dashboard-section-heading"><div><h2>{t('dashboard.analysis_grid_ledger')}</h2><p className="meta">{t('dashboard.ledger_hint')}</p></div></header>
+      {children}
+    </section>
       </div>}
     </details>
   </div>;

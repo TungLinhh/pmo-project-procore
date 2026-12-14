@@ -77,19 +77,20 @@ export function locateScheduleHeader(rows, maxScan = 40) {
   for (let r = 0; r < Math.min(maxScan, rows.length); r++) {
     const row = rows[r] || [];
     const texts = row.map(N);
-    const nameCol = texts.findIndex(t => /cong viec|hang muc|noi dung|cong tac|ten cong viec/.test(t));
+    let nameCol = texts.findIndex(t => /cong viec|hang muc|noi dung|cong tac|ten cong viec|activity name|task name|work item|description/.test(t));
+    if (nameCol < 0) nameCol = texts.findIndex(t => /\b(task|activity)\b/.test(t) && !/\b(id|code|ma)\b/.test(t));
     if (nameCol < 0) continue;
     // confirm: same row must also carry siblings (stt left, or %/status/dates)
     // so instruction rows ('nhập hạng mục ở ...') don't hijack the match
     const rowText = texts.join(' ');
     const siblings = [
-      texts.slice(Math.max(0, nameCol - 2), nameCol).some(t => /^(stt|tt|no|so tt)$/.test(t || '')),
-      /% hoan thanh|% ht|tinh trang|ngay bat dau|ngay ket thuc|so ngay|hao phi/.test(rowText),
+      texts.slice(Math.max(0, nameCol - 2), nameCol).some(t => /^(stt|tt|no|so tt|id|task id|activity id|wbs|code|ma)$/.test(t || '')),
+      /% hoan thanh|% ht|% complete|percent|progress|tinh trang|trang thai|status|ngay bat dau|ngay ket thuc|start|finish|end date|so ngay|duration|hao phi/.test(rowText),
     ].filter(Boolean).length;
     if (siblings < 1) continue;
     let sttCol = -1;
     for (let c = nameCol - 1; c >= 0; c--) {
-      if (/stt|\bno\b|so tt/.test(texts[c] || '')) { sttCol = c; break; }
+      if (/stt|\bno\b|so tt|task id|activity id|\bwbs\b|\bcode\b|\bid\b/.test(texts[c] || '')) { sttCol = c; break; }
     }
     const band = [row];
     for (let k = 1; k <= 3 && r + k < rows.length; k++) {
@@ -113,11 +114,13 @@ export function locateScheduleHeader(rows, maxScan = 40) {
       }
       return null;
     };
-    const progress = findCol(/% hoan thanh|% ht|ti en do|% thuc hien/, nameCol);
+    const progress = findCol(/% hoan thanh|% ht|ti en do|% thuc hien|% complete|percent|progress/, nameCol);
     const status = findCol(/tinh trang|trang thai|status/, nameCol);
-    const start = findCol(/ngay bat dau|start/, nameCol);
-    const end = findCol(/ngay ket thuc|ngay hoan thanh|finish|end/, nameCol);
-    const duration = findCol(/so ngay|duration|so ngay thi cong/, nameCol);
+    const start = findCol(/ngay bat dau|plan start|planned start|baseline start|start date|\bstart\b/, nameCol);
+    const end = findCol(/ngay ket thuc|ngay hoan thanh|plan finish|planned finish|baseline finish|end date|\bfinish\b|\bend\b/, nameCol);
+    const duration = findCol(/so ngay|duration|so ngay thi cong|days/, nameCol);
+    const actualStartExplicit = findCol(/actual start|thuc te bat dau|tt bat dau/, nameCol);
+    const actualEndExplicit = findCol(/actual finish|actual end|thuc te ket thuc|tt ket thuc/, nameCol);
     // actual twin = immediate right neighbor reading TT/thực tế/actual
     const twin = (hit) => {
       if (!hit) return null;
@@ -132,8 +135,8 @@ export function locateScheduleHeader(rows, maxScan = 40) {
     return {
       headerRow: r, dataStart: bandEnd + 1, sttCol, nameCol,
       progressCol: progress?.col ?? null, statusCol: status?.col ?? null,
-      planStart: start?.col ?? null, actualStart: twin(start),
-      planEnd: end?.col ?? null, actualEnd: twin(end),
+      planStart: start?.col ?? null, actualStart: actualStartExplicit?.col ?? twin(start),
+      planEnd: end?.col ?? null, actualEnd: actualEndExplicit?.col ?? twin(end),
       durationCol: duration?.col ?? null,
     };
   }

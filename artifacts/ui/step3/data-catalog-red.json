@@ -1,8 +1,0 @@
-{
-  "status": "FAIL",
-  "failure": "Expected red baseline: /hq/data had no data-hub test target before the hub implementation.",
-  "tables": [],
-  "apiFailures": [],
-  "pageErrors": [],
-  "writesOnLoad": []
-}

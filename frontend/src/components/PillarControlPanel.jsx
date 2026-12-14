@@ -3,7 +3,7 @@
 // không tự ghi đè baseline; nút "Áp dụng" cần checkbox xác nhận
 // (human-in-the-loop, SRS 4.2.3). Enterprise flag 'pillar-sim'.
 import { useEffect, useState } from 'react';
-import { request, getUser } from '../api/index.js';
+import { constructionProgress, request, getUser } from '../api/index.js';
 import { toast } from './toast.js';
 import { useConfirm } from './confirm-context.js';
 import { t, th, useLang } from '../i18n/index.js';
@@ -118,9 +118,15 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
       .then((j) => setCanSim(Array.isArray(j?.features) && j.features.includes('pillar-sim')))
       .catch(() => setCanSim(false));
     refresh();
-    request(`/projects/${projectId}/construction-schedule?limit=2000`)
-      .then((rows) => setScheduleItems(Array.isArray(rows) ? rows.filter((item) => !isComplete(item) && item.status !== 'DONE') : []))
-      .catch(() => setScheduleItems([]));
+    Promise.all([
+      request(`/projects/${projectId}/construction-schedule?limit=2000`).catch(() => []),
+      constructionProgress.listActivities(projectId, { limit: 500 }).catch(() => ({ rows: [] })),
+    ]).then(([legacyRows, v2Result]) => {
+      const legacy = Array.isArray(legacyRows) ? legacyRows : [];
+      const v2 = Array.isArray(v2Result) ? v2Result : v2Result?.rows || [];
+      const source = legacy.length ? legacy : v2;
+      setScheduleItems(source.filter((item) => !isComplete(item) && item.status !== 'DONE'));
+    }).catch(() => setScheduleItems([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
