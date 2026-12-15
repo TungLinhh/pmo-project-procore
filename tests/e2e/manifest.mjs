@@ -359,6 +359,7 @@ export const all = [
   "demo-showcase-seed.mjs",
   "csv-generic-ingest.mjs",
   "ingest-adaptive-foundry.mjs",
+  "pitch-demo-e2e.mjs",
   "report-schedules.mjs",
   "legal-templates.mjs",
   "pipeline-guard.mjs",
