@@ -168,6 +168,59 @@ export async function parse(filePath, projectId, zoneCode) {
   return { zone: { code, name }, sheets, totalRows: sheets.reduce((s, x) => s + x.rows.length, 0), skippedEmpty };
 }
 
+export async function mirrorMaterialRequest(db, { projectId, zoneId, uploadId, sheetName, rows }) {
+  if (!uploadId || !Array.isArray(rows) || !rows.length) return null;
+  const proj = await db.prepare('SELECT tenant_id FROM projects WHERE id = ?').getAsync(projectId);
+  if (!proj?.tenant_id) return null;
+  const admin = await db.prepare(
+    "SELECT id FROM users WHERE tenant_id = ? ORDER BY (role = 'admin') DESC, id LIMIT 1",
+  ).getAsync(proj.tenant_id);
+  if (!admin?.id) return null;
+
+  const code = `MR-IMP-${uploadId}`.slice(0, 100);
+  let needDate = null;
+  for (const r of rows) {
+    for (const b of r.batches || []) {
+      if (b.eta || b.request_date) { needDate = b.eta || b.request_date; break; }
+    }
+    if (needDate) break;
+  }
+  const note = `Nhập từ tệp Excel (upload #${uploadId}) · ${sheetName || 'MSA'}`;
+  const existing = await db.prepare(
+    'SELECT id, status FROM material_requests WHERE project_id = ? AND code = ?',
+  ).getAsync(projectId, code);
+
+  let mrId = existing?.id ? Number(existing.id) : null;
+  if (!mrId) {
+    const ins = await db.prepare(
+      `INSERT INTO material_requests (tenant_id, project_id, zone_id, code, requested_by, need_date, priority, status, note, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, 'NORMAL', 'DRAFT', ?, ?)
+       RETURNING id`,
+    ).getAsync(proj.tenant_id, projectId, zoneId, code, admin.id, needDate, note, admin.id);
+    mrId = ins?.id ? Number(ins.id) : null;
+  } else if (existing.status !== 'DRAFT') {
+    return mrId;
+  } else {
+    await db.prepare(
+      'UPDATE material_requests SET zone_id = ?, need_date = COALESCE(need_date, ?), note = ? WHERE id = ?',
+    ).runAsync(zoneId, needDate, note, mrId);
+  }
+  if (!mrId) return null;
+
+  await db.prepare('DELETE FROM material_request_lines WHERE material_request_id = ?').runAsync(mrId);
+  const seenCodes = new Set();
+  for (const r of rows) {
+    const matCode = String(r.ref_code || '').trim().slice(0, 100);
+    if (!matCode || seenCodes.has(matCode)) continue;
+    seenCodes.add(matCode);
+    await db.prepare(
+      `INSERT INTO material_request_lines (tenant_id, material_request_id, material_code, name_vi, unit, qty, note)
+       VALUES (?, ?, ?, ?, 'lot', 1, ?)`,
+    ).runAsync(proj.tenant_id, mrId, matCode, r.description || matCode, r.supplier ? `NCC: ${r.supplier}` : null);
+  }
+  return mrId;
+}
+
 export async function commit(parsed, projectId, zoneCode, uploadId = null) {
   const db = getDb();
   const { code } = resolveZone(zoneCode);
@@ -251,6 +304,17 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
     }
   }
   delete report._dupSeen;
+  if (uploadId != null) {
+    const allRows = (parsed.sheets || []).flatMap((s) => s.rows || []);
+    const firstSheet = parsed.sheets?.[0]?.sheet || '';
+    if (allRows.length > 0) {
+      try {
+        await mirrorMaterialRequest(db, { projectId, zoneId, uploadId, sheetName: firstSheet, rows: allRows });
+      } catch (e) {
+        console.warn('[material_supply] mirrorMaterialRequest skipped:', e?.message || e);
+      }
+    }
+  }
   return report;
 }
 

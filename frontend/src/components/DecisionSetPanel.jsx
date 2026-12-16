@@ -100,7 +100,7 @@ export default function DecisionSetPanel({ set, onSelect, busy, selectedId }) {
               {recommended && set.rank_reason && <p className="meta" data-testid="recommendation-reason">{set.rank_reason}</p>}
               <span className="badge">{t(`planner.draft_state.${draft.status}`)}</span>
               {differences.length > 0 && <dl className="decision-differences">
-                {differences.map((key) => <div key={key}>
+                {differences.map((key) => <div key={key} className={key === 'finish' || key === 'shift' ? 'is-key-impact' : ''}>
                   <dt data-testid={`compare-${key}`}>{compareLabel(key)}</dt>
                   <dd data-testid={`compare-${key}-value`}>{showValue(key, draft)}</dd>
                 </div>)}

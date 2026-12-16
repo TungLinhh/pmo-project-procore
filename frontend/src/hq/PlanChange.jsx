@@ -6,6 +6,8 @@ import PageShell from '../components/PageShell.jsx';
 import PageState from '../components/PageState.jsx';
 import SourceBadge from '../components/SourceBadge.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
+import ObjectDrawer from '../components/ObjectDrawer.jsx';
+import { downloadUploadFile } from '../utils/source-download.js';
 import { useConfirm } from '../components/confirm-context.js';
 import { request, requestPage, getUser, construction, constructionProgress, masterData } from '../api/index.js';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
@@ -56,6 +58,7 @@ export default function PlanChange() {
   const [modelOff, setModelOff] = useState(true);
   const [activitiesList, setActivitiesList] = useState([]);
   const [departmentsList, setDepartmentsList] = useState([]);
+  const [drawerTarget, setDrawerTarget] = useState(null);
   // T51: nút Làm mới ép tải lại ngay cả khi offset đang 0 (mỗi bấm = +1 request).
   const [listReload, setListReload] = useState(0);
   const user = getUser();
@@ -274,6 +277,18 @@ export default function PlanChange() {
             <h2 data-testid="planner-draft-status" data-status={draft.status}>{t('planner.draft')} {draft.id} · <span>{t(`planner.draft_state.${draft.status}`)}</span></h2>
             <p>{t('planner.computation')}: {t(`planner.status.${plan?.status || 'UNAVAILABLE'}`)}{plan?.reason ? ` · ${plan.reason}` : ''}</p>
           </div>{decisionSet && <SourceBadge source={decisionSet.answer_source === 'model' ? 'MODEL' : 'DETERMINISTIC'} />}</header>
+          <section className="planner-action-plan" data-testid="planner-action-plan">
+            <div className="planner-action-plan-head">
+              <h3>{t('planner.action_plan_title')}</h3>
+              <span className="badge">{t(`planner.draft_state.${draft.status}`)}</span>
+            </div>
+            <div className="planner-governance-strip">
+              <span className="is-done">✓ {t('planner.gov_step_1')}</span>
+              <span className={draft.status === 'DRAFT' ? 'is-active' : 'is-done'}>{t('planner.gov_step_2')}</span>
+              <span className={draft.status === 'APPROVED' ? 'is-done' : ''}>{draft.status === 'APPROVED' ? '✓ ' : ''}{t('planner.gov_step_3')}</span>
+            </div>
+            <p className="meta" style={{ margin: '6px 0 0' }}>{t('planner.action_tasks_hint')}</p>
+          </section>
           {plan?.assumptions?.map((assumption) => <p key={assumption}><SourceBadge source="ASSUMED" /> <EntitySafeText>{assumption}</EntitySafeText></p>)}
           <dl className="planner-impact-summary">
             <div><dt>{t('planner.finish')}</dt><dd>{plan?.before?.finish_date ? formatApiDay(plan.before.finish_date) : t('g.no_data')} → {plan?.after?.finish_date ? formatApiDay(plan.after.finish_date) : t('g.no_data')}</dd></div>
@@ -289,8 +304,17 @@ export default function PlanChange() {
           {total > 0 && <div className="table-wrap"><table><thead><tr><th>{t('planner.activity')}</th><th>{t('planner.before')}</th><th>{t('planner.after')}</th><th>{t('planner.float')}</th></tr></thead><tbody>{rows.map((row) => {
             const actRow = actMap.get(Number(row.activity_id));
             const actLabel = actRow ? `${[actRow.code || actRow.wbs_code, actRow.name_vi || actRow.name_en].filter(Boolean).join(' — ')} (#${row.activity_id})` : row.activity_id;
+            const drawerEntityType = actRow && !Object.hasOwn(actRow, 'source_sheet') ? 'activity' : 'construction_schedule_item';
             return <tr key={row.activity_id}>
-              <td>{actLabel}</td><td>{formatApiDay(row.before.start_date)} — {formatApiDay(row.before.end_date)}</td><td>{formatApiDay(row.after.start_date)} — {formatApiDay(row.after.end_date)}</td><td>{row.float_consumed_working_days == null ? t('g.no_data') : formatApiDuration(row.float_consumed_working_days, 'days')}</td>
+              <td>
+                <button type="button" className="link-button" data-testid={`planner-trace-activity-${row.activity_id}`}
+                  onClick={() => setDrawerTarget({ type: drawerEntityType, id: row.activity_id })}>
+                  {actLabel}
+                </button>
+              </td>
+              <td>{formatApiDay(row.before.start_date)} — {formatApiDay(row.before.end_date)}</td>
+              <td>{formatApiDay(row.after.start_date)} — {formatApiDay(row.after.end_date)}</td>
+              <td>{row.float_consumed_working_days == null ? t('g.no_data') : formatApiDuration(row.float_consumed_working_days, 'days')}</td>
             </tr>;
           })}</tbody></table><div className="table-page-actions"><button disabled={!offset} onClick={() => setOffset((value) => value - 25)}>{t('history.previous')}</button><span>{offset + 1}–{Math.min(offset + rows.length, total)} / {total}</span><button disabled={offset + rows.length >= total} onClick={() => setOffset((value) => value + 25)}>{t('history.next')}</button></div></div>}
           {explanation && <p className="meta"><SourceBadge source={explanation.answer_source === 'model' ? 'MODEL' : 'DETERMINISTIC'} /> {rationaleText(explanation)}</p>}
@@ -318,5 +342,14 @@ export default function PlanChange() {
         </section>}
       </section>
     </PageShell>
+    <ObjectDrawer
+      entityType={drawerTarget?.type}
+      entityId={drawerTarget?.id}
+      open={Boolean(drawerTarget)}
+      showLineage={true}
+      onClose={() => setDrawerTarget(null)}
+      onNavigate={(type, id) => setDrawerTarget({ type, id })}
+      onOpenFile={(uid, node) => downloadUploadFile(uid, node?.label)}
+    />
   </div>;
 }

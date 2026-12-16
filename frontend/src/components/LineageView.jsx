@@ -146,6 +146,8 @@ export default function LineageView({ graph, onOpenNode, height = 320, emptyText
         {[...pos.values()].map(({ node, x, y }) => {
           const kind = kindOf(node);
           const label = labelOf(node);
+          const countPill = node.count != null ? String(node.count) : null;
+          const displayLabel = truncate(label, countPill ? 21 : 25);
           const meta = [
             t(kindLabels[kind]),
             node.count != null ? `(${node.count})` : '',
@@ -154,6 +156,7 @@ export default function LineageView({ graph, onOpenNode, height = 320, emptyText
           return (
             <g
               key={node.id}
+              className="lineage-node"
               data-testid={`lineage-node-${node.id}`}
               data-kind={kind}
               role={clickable ? 'button' : undefined}
@@ -170,18 +173,49 @@ export default function LineageView({ graph, onOpenNode, height = 320, emptyText
                 width={NODE_W}
                 height={NODE_H}
                 rx={6}
-                strokeWidth={1.5}
-                style={{ fill: 'var(--c-surface)', stroke: KIND_COLOR[kind] }}
+                strokeWidth={1.2}
+                style={{ fill: 'var(--c-surface)', stroke: 'var(--c-border-strong)' }}
+              />
+              <rect
+                x={x}
+                y={y + 4}
+                width={4}
+                height={NODE_H - 8}
+                rx={2}
+                style={{ fill: KIND_COLOR[kind] }}
               />
               <text
-                x={x + NODE_W / 2}
+                x={x + 12}
                 y={y + NODE_H / 2 + 4}
-                textAnchor="middle"
-                fontSize={12}
+                textAnchor="start"
+                fontSize={11.5}
+                fontWeight={kind === 'file' ? 600 : 500}
                 style={{ fill: 'var(--c-text)' }}
               >
-                {truncate(label)}
+                {displayLabel}
               </text>
+              {countPill ? (
+                <>
+                  <rect
+                    x={x + NODE_W - 34}
+                    y={y + 9}
+                    width={26}
+                    height={18}
+                    rx={9}
+                    style={{ fill: 'var(--c-surface-3)' }}
+                  />
+                  <text
+                    x={x + NODE_W - 21}
+                    y={y + 21}
+                    textAnchor="middle"
+                    fontSize={10}
+                    fontWeight={600}
+                    style={{ fill: 'var(--c-text-2)' }}
+                  >
+                    {countPill}
+                  </text>
+                </>
+              ) : null}
             </g>
           );
         })}

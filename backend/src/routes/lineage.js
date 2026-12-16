@@ -14,6 +14,7 @@ import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
 import { checkProjectAccess } from '../lib/project-access.js';
 import { errorBody } from '../lib/error-body.js';
+import { resolveRecordProvenance } from '../lib/provenance.js';
 
 const MAX_NODES = 80;
 const SAMPLE_PER_TABLE = 8;
@@ -44,6 +45,10 @@ export const TARGETS = Object.freeze([
   {
     table: 'ar_contracts', entityType: 'ar_contract', label: 'AR contracts',
     titleSql: "CONCAT_WS(' · ', NULLIF(t.project_name,''), NULLIF(t.client_name,''))",
+  },
+  {
+    table: 'submittals', entityType: 'submittal', label: 'Submittals',
+    titleSql: "CONCAT_WS(' · ', NULLIF(t.code,''), NULLIF(t.title_vi,''), NULLIF(t.title_en,''))",
   },
   {
     table: 'ar_lines', entityType: 'ar_line', label: 'AR lines',
@@ -119,6 +124,26 @@ export const ENTITY_TYPES = Object.freeze({
     titleSql: ingestTitle('materials'),
     auditTypes: ['material'],
   },
+  schedule_item: {
+    table: 'construction_schedule_items', entityType: 'construction_schedule_item', tenantMode: 'project',
+    titleSql: ingestTitle('construction_schedule_items'),
+    auditTypes: ['schedule_item', 'construction_schedule_items'],
+  },
+  material_submittal_v2: {
+    table: 'submittals', entityType: 'submittal', tenantMode: 'direct',
+    titleSql: "CONCAT_WS(' · ', NULLIF(t.code,''), NULLIF(t.title_vi,''), NULLIF(t.title_en,''))",
+    auditTypes: ['submittal'],
+  },
+  ar_contract: {
+    table: 'ar_contracts', entityType: 'ar_contract', tenantMode: 'project',
+    titleSql: ingestTitle('ar_contracts'),
+    auditTypes: ['ar_contract'],
+  },
+  ar_line: {
+    table: 'ar_lines', entityType: 'ar_line', tenantMode: 'project',
+    titleSql: ingestTitle('ar_lines'),
+    auditTypes: ['ar_line'],
+  },
 });
 
 const posInt = (v) => {
@@ -176,16 +201,18 @@ async function presentTargets(db) {
 
 async function loadUploadFile(db, tenantId, uploadId) {
   return db.prepare(
-    'SELECT id, project_id, original_filename, status, expected_doc_type FROM file_uploads WHERE id = ? AND tenant_id = ?',
+    'SELECT id, project_id, original_filename, relative_path, file_hash, status, expected_doc_type, created_at FROM file_uploads WHERE id = ? AND tenant_id = ?',
   ).getAsync(uploadId, tenantId);
 }
 const fileNodeOf = (f) => ({
   id: `file:${f.id}`, kind: 'file', label: f.original_filename,
   status: f.status, doc_type: f.expected_doc_type, project_id: f.project_id ?? null,
+  file_hash: f.file_hash ?? null, created_at: f.created_at ?? null,
 });
 const fileSummaryOf = (f) => (f ? {
-  id: f.id, original_filename: f.original_filename, status: f.status,
-  doc_type: f.expected_doc_type, project_id: f.project_id ?? null,
+  id: f.id, original_filename: f.original_filename, relative_path: f.relative_path ?? null,
+  file_hash: f.file_hash ?? null, status: f.status,
+  doc_type: f.expected_doc_type, project_id: f.project_id ?? null, created_at: f.created_at ?? null,
 } : null);
 
 // Tenant-scoped ingest rows for one upload in one target table: the owning
@@ -318,7 +345,17 @@ export async function buildEntityGraph(db, tenantId, type, id) {
   });
 
   let file = null;
-  const uploadId = posInt(row.upload_id);
+  let uploadId = posInt(row.upload_id);
+  if (uploadId == null) {
+    try {
+      const [prov] = await resolveRecordProvenance(db, tenant, [{
+        resource_type: def.entityType,
+        resource_id: rid,
+        project_id: row.project_id ?? null,
+      }]);
+      uploadId = posInt(prov?.source_file?.upload_id);
+    } catch { /* fall back cleanly if indirect lookup fails */ }
+  }
   if (uploadId != null) {
     file = await loadUploadFile(db, tenant, uploadId);
     if (file) {

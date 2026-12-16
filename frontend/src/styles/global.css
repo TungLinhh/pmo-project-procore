@@ -5,13 +5,13 @@
  */
 
 :root {
-  /* Neutrals */
-  --c-bg: #f5f6f8;
+  /* Neutrals — Palantir Blueprint precision canvas */
+  --c-bg: #f1f4f9;
   --c-surface: #ffffff;
-  --c-surface-2: #fafbfc;
-  --c-surface-3: #eef1f5;      /* hover state */
-  --c-border: #e5e7eb;
-  --c-border-strong: #d1d5db;
+  --c-surface-2: #f8fafc;
+  --c-surface-3: #e8eef6;      /* hover state */
+  --c-border: #dce3ec;
+  --c-border-strong: #c5d0de;
 
   --c-text: #0f172a;
   --c-text-2: #475569;
@@ -21,10 +21,10 @@
      đó hoá thành màu sáng nên token này bị đảo lại trong body.theme-dark. */
   --c-text-i: #ffffff;
 
-  /* Brand - navy */
-  --c-primary: #1e3a5f;
-  --c-primary-2: #2c5282;
-  --c-primary-bg: #f0f4f9;
+  /* Brand - deep institutional navy + crisp action blue */
+  --c-primary: #132a4a;
+  --c-primary-2: #1e3f6b;
+  --c-primary-bg: #eef4fb;
   --c-accent: #2563eb;
 
   /* Health (mục 35, 42 - exception first) */
@@ -883,9 +883,9 @@ body .shell.rail.sidebar-hovering .shell-sidebar.hovering {
   bottom: 0;
   width: 240px;
   z-index: 65;
-  background: var(--c-surface);
-  border-right: 1px solid var(--c-border);
-  box-shadow: 2px 0 12px rgba(0, 0, 0, 0.15);
+  background: #0f172a;
+  border-right: 1px solid #1e293b;
+  box-shadow: 4px 0 24px rgba(2, 6, 23, 0.35);
 }
 /* Nhãn: thu gọn thì ẩn; mở (ghim/hover) thì hiện + fade mượt. */
 body .shell.rail .shell-sidebar .workspace-nav-label,

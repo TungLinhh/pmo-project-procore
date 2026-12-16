@@ -5,6 +5,7 @@ import {useState} from 'react';
 import {request} from '../api/index.js';
 import {t,useLang} from '../i18n/index.js';
 import SourceBadge from './SourceBadge.jsx';
+import SourceFilePill from './SourceFilePill.jsx';
 import { formatApiDate, formatApiMetric, formatApiNumber } from '../utils/datetime.js';
 import DataState from './DataState.jsx';
 export function RemoteSection({title,path,children,...props}){
@@ -25,7 +26,7 @@ export function MetricValue({metric}){
  return <span data-testid="metric-value"><strong>{value}</strong> {metric.provenance&&<SourceBadge source={metric.provenance} detail={detail}/>} {metric.value==null&&<small>{reason}</small>}</span>;
 }
 function Evidence({metric}){
- const render=records=><><div>{formatApiDate(metric.as_of)} · {metric.formula_version}</div><div>{metric.confidence?.reasons?.join(' · ')}</div><div>{records.map(r=>`${r.resource_type}:${r.resource_id}`).join(', ')}</div></>;
+ const render=records=><><div>{formatApiDate(metric.as_of)} · {metric.formula_version}</div><div>{metric.confidence?.reasons?.join(' · ')}</div><div className="evidence-records-list">{records.map((r,idx)=><div key={`${r.resource_type}:${r.resource_id}:${idx}`} className="evidence-record-item"><span>{r.label || `${r.resource_type}:${r.resource_id}`}</span>{r.source_file?<SourceFilePill compact file={r.source_file}/>:<small className="meta"> ({t('prov.manual_entry')})</small>}</div>)}</div></>;
  return metric.evidence_url?<RemoteSection title={t('metrics.sources')} path={metric.evidence_url}>{data=>render(data.rows)}</RemoteSection>:<details><summary>{t('metrics.sources')}</summary>{render(metric.source_records)}</details>;
 }
 export function MetricRows({metrics}){

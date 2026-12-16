@@ -13,6 +13,7 @@ import {tx} from '../lib/tx.js';
 import {lockPlannerSources,plannerFingerprint} from '../lib/schedule-planner/drafts.js';
 import { withAudit } from '../lib/with-audit.js';
 import { errorBody } from '../lib/error-body.js';
+import { resolveRecordProvenance, summarizeSourceFiles } from '../lib/provenance.js';
 const router=Router({mergeParams:true});
 router.use(requireAuth);
 router.use(async(req,res,next)=>{
@@ -35,6 +36,11 @@ router.get(['/metrics','/data-quality'],async(req,res)=>{
  // dòng cụ thể + deep-link cho màn "Chất lượng dữ liệu"; các trường metrics cũ
  // vẫn còn để không phá consumer hiện có.
  const payload=req.path==='/data-quality'?{...bundle,actions:await collectDataQuality(req.user.tenant_id,Number(req.params.id),{limit:req.query.limit})}:bundle;
+ if(req.path==='/metrics' && req.query.section==='evidence' && Array.isArray(payload?.rows)){
+  const enrichedRows=await resolveRecordProvenance(getDb(),req.user.tenant_id,payload.rows);
+  payload.rows=enrichedRows;
+  payload.source_files=summarizeSourceFiles(enrichedRows);
+ }
  res.json(payload);
  }catch(e){res.status(e.status||500).json(errorBody(e));}
 });

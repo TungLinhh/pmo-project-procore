@@ -20,6 +20,10 @@ import DataState from '../components/DataState.jsx';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import SourceBadge from '../components/SourceBadge.jsx';
 import EntitySafeText from '../components/EntitySafeText.jsx';
+import ObjectDrawer from '../components/ObjectDrawer.jsx';
+import SourceFilePill from '../components/SourceFilePill.jsx';
+import UploadLineageModal from '../components/UploadLineageModal.jsx';
+import { downloadUploadFile } from '../utils/source-download.js';
 import { isCeoAdmin, canApproveDraft, canDismissDraft } from '../components/navigation-access.js';
 import { formatApiDate, formatApiDay, formatApiDuration, formatApiNumber } from '../utils/datetime.js';
 import { newId } from '../utils/id.js';
@@ -29,26 +33,74 @@ function safePayload(value) {
   try { const parsed = JSON.parse(value || '{}'); return parsed && typeof parsed === 'object' ? parsed : {}; } catch { return {}; }
 }
 
-function Citation({ c, nav }) {
+const DRAWER_ENTITY_BY_CITATION = {
+  issue: 'issue',
+  construction_schedule_item: 'construction_schedule_item',
+  schedule_item: 'construction_schedule_item',
+  activity: 'activity',
+  shop_drawing: 'shop_drawing',
+  submittal: 'submittal',
+  material_submittal_v2: 'submittal',
+  material: 'material',
+  purchase_order: 'purchase_order',
+  payment_request: 'payment_request',
+  daily_report: 'daily_report',
+  daily_note: 'daily_report',
+  boq_item: 'boq_item',
+  ncr: 'ncr',
+  ar_contract: 'ar_contract',
+  ar_line: 'ar_line',
+};
+
+function Citation({ c, nav, onInspectEntity }) {
   const typeKey = `ai.citation_type.${c.resource_type}`;
   const resourceLabel = t(typeKey) === typeKey ? t('ai.source_record') : t(typeKey);
-  const label = `${resourceLabel} ${formatApiNumber(c.resource_id)}`;
+  const label = c.label || `${resourceLabel} ${formatApiNumber(c.resource_id)}`;
   const projectQuery = c.project_id ? `?project=${c.project_id}` : '';
   const target = {
     issue: `/hq/issues/item?item=${c.resource_id}`,
     construction_schedule_item: `/hq/progress${projectQuery}`,
     schedule_item: `/hq/progress${projectQuery}`,
+    activity: `/hq/construction${projectQuery}`,
     shop_drawing: `/hq/submittals${projectQuery}`,
+    submittal: `/hq/submittals${projectQuery}`,
     material: `/hq/procurement${projectQuery}`,
     material_submittal: `/hq/submittals${projectQuery}`,
+    material_submittal_v2: `/hq/submittals${projectQuery}`,
+    purchase_order: `/hq/procurement${projectQuery}`,
+    purchase_order_line: `/hq/procurement${projectQuery}`,
     ar_line: `/hq/payment${projectQuery}`,
+    ar_contract: `/hq/payment${projectQuery}`,
     payment_request: `/hq/payment${projectQuery}`,
     payment: `/hq/payment${projectQuery}`,
+    contract: `/hq/payment${projectQuery}`,
+    invoice: `/hq/payment${projectQuery}`,
     directive: `/hq/issues${projectQuery}`,
     work_item: `/hq/progress${projectQuery}`,
     daily_note: `/field/daily-report${projectQuery}`,
     daily_report: `/field/daily-report${projectQuery}`,
+    ncr: `/hq/quality${projectQuery}`,
+    rfi: `/hq/rfis${projectQuery}`,
+    project: `/hq${projectQuery}`,
   }[c.resource_type];
+  const drawerType = DRAWER_ENTITY_BY_CITATION[c.resource_type];
+  const fileTag = c.source_file?.filename ? ` · ${c.source_file.filename}` : '';
+  if (drawerType && onInspectEntity) {
+    return (
+      <button
+        type="button"
+        className="badge citation-badge"
+        data-testid="assistant-citation-btn"
+        style={{ cursor: 'pointer', margin: '0 4px 4px 0' }}
+        onClick={() => onInspectEntity(drawerType, c.resource_id)}
+        title={`${resourceLabel}${fileTag}`}
+        aria-label={`${t('ai.btn_sources')}: ${label}`}
+      >
+        <span>{label}</span>
+        {c.source_file?.filename ? <small className="citation-file-tag">({c.source_file.filename})</small> : null}
+      </button>
+    );
+  }
   if (target) {
     return <button className="badge" style={{ cursor: 'pointer', margin: '0 4px 4px 0' }} onClick={() => nav(target)} title={t('ai.btn_sources')} aria-label={`${t('ai.btn_sources')}: ${label}`}>{label}</button>;
   }
@@ -117,6 +169,8 @@ function AssistantWorkspace({ projectId }) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [pendingDraftCount, setPendingDraftCount] = useState(null);
   const [quickActivities, setQuickActivities] = useState([]);
+  const [drawerTarget, setDrawerTarget] = useState(null);
+  const [lineageUploadId, setLineageUploadId] = useState(null);
 
   function selectTab(next) {
     setParams((current) => {
@@ -454,7 +508,17 @@ function AssistantWorkspace({ projectId }) {
               {answer.error && <DataState kind="error" reason={t('ai.answer_error_friendly')} requestId={answer.request_id} retry={() => ask()} />}
               {!answer.error && <EntitySafeText as="div" className="assistant-answer-text">{answer.structured_answer?.summary || answer.answer}</EntitySafeText>}
               {answer.structured_answer?.narratives?.map((n) => <blockquote key={n.source_id}><EntitySafeText>{n.text}</EntitySafeText><small>{t('ai.source_record')} · {formatApiNumber(n.source_id)}</small></blockquote>)}
-              <div className="assistant-citations">{(answer.citations || []).map((c, i) => <Citation key={`${c.resource_type}-${c.resource_id}-${i}`} c={c} nav={nav} />)}</div>
+              <div className="assistant-citations">{(answer.citations || []).map((c, i) => <Citation key={`${c.resource_type}-${c.resource_id}-${i}`} c={c} nav={nav} onInspectEntity={(type, id) => setDrawerTarget({ type, id })} />)}</div>
+              {Array.isArray(answer.source_files) && answer.source_files.length > 0 && (
+                <section className="assistant-source-files" data-testid="assistant-source-files" aria-label={t('prov.source_files_title')}>
+                  <h3>{t('prov.source_files_title')}</h3>
+                  <div className="assistant-source-files-list">
+                    {answer.source_files.map((sf) => (
+                      <SourceFilePill key={sf.upload_id} file={sf} onInspect={(uid) => setLineageUploadId(uid)} />
+                    ))}
+                  </div>
+                </section>
+              )}
               {projectId && /delay|late|deadline|chậm|trễ|hạn/i.test(question) && <button className="btn btn-secondary" data-testid="assistant-decision-set" onClick={() => nav(`/hq/plan-change?project=${projectId}`)}>{t('demo.create_set')}</button>}
               {(answer.provider || answer.warning || answer.code || answer.fallback_reason || answer.latency_ms != null) && (
                 <details data-testid="assistant-technical-details" className="assistant-technical-details">
@@ -642,6 +706,20 @@ function AssistantWorkspace({ projectId }) {
             })}
         </div>
       )}
+      <ObjectDrawer
+        entityType={drawerTarget?.type}
+        entityId={drawerTarget?.id}
+        open={Boolean(drawerTarget)}
+        showLineage={true}
+        onClose={() => setDrawerTarget(null)}
+        onNavigate={(type, id) => setDrawerTarget({ type, id })}
+        onOpenFile={(uid, node) => downloadUploadFile(uid, node?.label)}
+      />
+      <UploadLineageModal
+        uploadId={lineageUploadId}
+        open={Boolean(lineageUploadId)}
+        onClose={() => setLineageUploadId(null)}
+      />
     </PageShell>
   );
 }

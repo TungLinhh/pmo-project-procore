@@ -116,9 +116,10 @@ export async function parse(filePath, projectId, zoneCode) {
   return { zone: { code, name }, sheets, totalRows: sheets.reduce((s, x) => s + x.rows.length, 0), skippedEmpty };
 }
 
-export async function commit(parsed, projectId, zoneCode) {
+export async function commit(parsed, projectId, zoneCode, uploadId = null) {
   const db = getDb();
   const report = { doc_type: 'supplier_payment', ok: 0, errors: 0, items: [], skipped_empty: parsed.skippedEmpty || 0 };
+  const prNote = uploadId ? `imported: supplier-AP | upload #${uploadId}` : 'imported: supplier-AP';
   for (const sheet of parsed.sheets) {
     for (const [idx, row] of sheet.rows.entries()) {
       // parents without any payment batch carry no AP content — skip silently
@@ -198,8 +199,8 @@ export async function commit(parsed, projectId, zoneCode) {
             // paid_date vào lỗi đối soát; dòng tạm ứng chưa trả vẫn commit).
             const kind = Number(b.payment?.advance) > 0 ? 'ADVANCE' : 'PROGRESS';
             const ins = await db.prepare(
-              `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, due_date, kind, status, notes) VALUES (?, ?, ?, ?, 0, ?, ?, 'PENDING', 'imported: supplier-AP')`
-            ).runAsync(invoice.id, prNo, b.payment?.dossier_date || null, b.payment?.value ?? null, b.payment?.due_date || null, kind);
+              `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, due_date, kind, status, notes) VALUES (?, ?, ?, ?, 0, ?, ?, 'PENDING', ?)`,
+            ).runAsync(invoice.id, prNo, b.payment?.dossier_date || null, b.payment?.value ?? null, b.payment?.due_date || null, kind, prNote);
             pr = { id: Number(ins.lastInsertRowid), status: 'PENDING' };
           }
           if (b.payment?.paid_date) {

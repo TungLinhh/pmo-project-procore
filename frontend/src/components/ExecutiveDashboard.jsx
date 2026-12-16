@@ -303,7 +303,7 @@ function PillarCard({ pillar, metrics, dashboard, curves, projectId, attention }
   const table = `/hq/data/tables/${pillar.dataset}${projectQuery}`;
   const workspace = `${pillar.workspace}${projectQuery}`;
   return (
-    <article className="dashboard-pillar-card" data-testid="pillar-card" data-pillar={pillar.key}>
+    <article className="dashboard-pillar-card" data-testid="pillar-card" data-pillar={pillar.key} data-state={state.kind}>
       <header className="dashboard-pillar-heading"><span className="dashboard-pillar-icon"><Icon size={18} /></span><h2>{t(`history.pillar.${pillar.key}`)}</h2><StatusBadge label={t(`dashboard.state.${state.kind}`)} status={state.kind === 'good' ? 'ON_TRACK' : state.kind === 'late' ? 'DELAYED' : state.kind === 'watch' ? 'WARNING' : 'NO_DATA'} /></header>
       <div className="dashboard-pillar-main" title={headlineReason || undefined}>
         <span className="dashboard-pillar-main-label">{t('dashboard.main_measure')}: {t(`metrics.${headline?.key || pillar.metric}`)}</span>

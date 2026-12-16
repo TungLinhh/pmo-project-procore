@@ -75,7 +75,7 @@ export const INGESTORS = {
   // The ONLY ingestor writing money tables (contracts/invoices/PRs/payments).
   supplier_payment: {
     parse: (fp, opts) => parseSpAp(fp, opts.projectId, opts.zoneCode),
-    commit: (parsed, opts) => commitSpAp(parsed, opts.projectId, opts.zoneCode),
+    commit: (parsed, opts) => commitSpAp(parsed, opts.projectId, opts.zoneCode, opts.uploadId),
   },
   // AR (phải thu từ CĐT): writes ONLY ar_contracts/ar_lines, never AP tables.
   payment_ar: {

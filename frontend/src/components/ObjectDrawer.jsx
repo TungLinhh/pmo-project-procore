@@ -3,6 +3,7 @@ import { useEscape } from '../hooks/useEscape.js';
 import { authorizedFetch } from '../api/index.js';
 import { DataState } from './DataState.jsx';
 import LineageView from './LineageView.jsx';
+import { downloadUploadFile } from '../utils/source-download.js';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDate, formatApiDay, formatApiNumber } from '../utils/datetime.js';
 
@@ -104,12 +105,19 @@ function isScalar(value) {
 const LINEAGE_TYPE_BY_ENTITY = {
   activity: 'activity',
   submittal: 'submittal',
+  material_submittal_v2: 'submittal',
   purchase_order: 'purchase_order',
   payment_request: 'payment_request',
   ncr: 'ncr',
   issue: 'issue',
   daily_report: 'daily_report',
   boq_item: 'boq_item',
+  construction_schedule_item: 'construction_schedule_item',
+  schedule_item: 'construction_schedule_item',
+  shop_drawing: 'shop_drawing',
+  material: 'material',
+  ar_contract: 'ar_contract',
+  ar_line: 'ar_line',
 };
 
 export default function ObjectDrawer({
@@ -158,11 +166,12 @@ export default function ObjectDrawer({
   const handleOpenLineageNode = (node) => {
     if (!node) return;
     if (node.kind === 'file') {
-      if (!onOpenFile) return;
-      // Node file của by-entity không mang fileId riêng: id dạng `file:<uploadId>`.
       const fromId = /^file:(.+)$/.exec(String(node.id || ''));
       const fileId = node.fileId ?? node.uploadId ?? fromId?.[1];
-      if (fileId != null && fileId !== '') onOpenFile(fileId, node);
+      if (fileId != null && fileId !== '') {
+        if (onOpenFile) onOpenFile(fileId, node);
+        else downloadUploadFile(fileId, node.label);
+      }
       return;
     }
     // Node table/audit không mang rowId nên tự bị bỏ qua ở đây.
@@ -182,35 +191,51 @@ export default function ObjectDrawer({
     : [];
   const lineageHeading = t(lineageTitle || 'lineage.title');
 
+  const sourceFile = lineageResource.data?.file || null;
+
   return (
     <div
+      className="object-drawer-backdrop"
       data-testid="object-drawer-backdrop"
       onClick={onClose}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 1000 }}
     >
       <aside
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        className="object-drawer"
         data-testid="object-drawer"
         onClick={(event) => event.stopPropagation()}
-        style={{
-          position: 'fixed', right: 0, top: 0, height: '100%',
-          width: 'min(480px, 92vw)', overflowY: 'auto', padding: 16,
-          background: 'var(--surface, #fff)', color: 'var(--text, inherit)',
-          borderLeft: '1px solid var(--border, #ddd)',
-          boxShadow: '-8px 0 24px rgba(0,0,0,0.18)',
-        }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+        <div className="object-drawer-header">
           <div>
-            <h2 style={{ margin: '0 0 4px' }}>{title}</h2>
+            <h2>{title}</h2>
             <small>{entityType} #{String(entityId ?? '')}</small>
           </div>
-          <button type="button" className="btn btn-secondary" onClick={onClose} data-testid="object-drawer-close">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} data-testid="object-drawer-close">
             {t('g.close')}
           </button>
         </div>
+
+        {sourceFile && (
+          <div className="object-drawer-source-banner" data-testid="object-drawer-source-banner">
+            <div className="object-drawer-source-info">
+              <span className="object-drawer-source-kicker">{t('prov.source_file_label')}</span>
+              <strong>{sourceFile.relative_path || sourceFile.original_filename}</strong>
+              <span className="meta">
+                {sourceFile.doc_type || ''}
+                {sourceFile.file_hash ? ` · ${t('prov.hash_prefix')}: ${String(sourceFile.file_hash).slice(0, 8)}` : ''}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => (onOpenFile ? onOpenFile(sourceFile.id, { id: `file:${sourceFile.id}`, label: sourceFile.original_filename }) : downloadUploadFile(sourceFile.id, sourceFile.original_filename))}
+            >
+              {t('prov.download_source')}
+            </button>
+          </div>
+        )}
 
         {resource.loading ? <DataState kind="loading" /> : null}
         {!resource.loading && resource.error ? (
@@ -297,7 +322,7 @@ export default function ObjectDrawer({
                 {!lineageResource.loading && !lineageResource.error && lineageResource.data?.nodes?.length ? (
                   <LineageView
                     graph={lineageResource.data}
-                    onOpenNode={onNavigate || onOpenFile ? handleOpenLineageNode : undefined}
+                    onOpenNode={handleOpenLineageNode}
                   />
                 ) : null}
                 {!lineageResource.loading && !lineageResource.error && !lineageResource.data?.nodes?.length ? (

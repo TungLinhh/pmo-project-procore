@@ -2,10 +2,16 @@
 // Lists every file_uploads row with its classification; ambiguous/unknown rows
 // get one-click confirm that delegates to the existing wizard configure flow.
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
+import { usePermission } from '../hooks/usePermission.js';
+import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { authorizedFetch, uploads, projects as apiProjects, getToken } from '../api/index.js';
+import UploadWizard from '../components/UploadWizard.jsx';
+import UploadLineageModal from '../components/UploadLineageModal.jsx';
+import { pillarTargetsForDocType } from '../utils/source-download.js';
 import { toast } from '../components/toast.js';
-import { t, th } from '../i18n/index.js';
+import { t, th, useLang } from '../i18n/index.js';
 const BASE = '/api';
 function req(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
@@ -30,7 +36,12 @@ const reviewApi = {
 };
 
 export default function ReviewQueue() {
+  useLang();
+  const canUpload = usePermission('file_upload', 'write');
+  const [selectedProjectId] = useProjectSelection();
   const [busy, setBusy] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [lineageUploadId, setLineageUploadId] = useState(null);
   const [filter, setFilter] = useState('needs-review');
   const [confirmId, setConfirmId] = useState(null);
   const [confirmForm, setConfirmForm] = useState({ project_id: '', doc_type: '' });
@@ -148,10 +159,21 @@ export default function ReviewQueue() {
           <div className="meta">{rows.length} files · {rows.filter(r => r.status === 'STAGED').length} staged · {rows.filter(r => (r.status || '').startsWith('SKIPPED')).length} skipped</div>
         </div>
         <div className="page-header-right">
-          <button className="btn" data-testid="classify-staged" onClick={classifyAll} disabled={busy}>{t('rq.btn_classify')}</button>
+          {canUpload && (
+            <button className="btn" data-testid="review-open-upload" onClick={() => setUploadOpen(true)}>
+              + {t('rq.upload_new_btn')}
+            </button>
+          )}
+          <button className="btn btn-secondary" data-testid="classify-staged" onClick={classifyAll} disabled={busy}>{t('rq.btn_classify')}</button>
           <button className="btn btn-secondary" onClick={load} disabled={loading}>{t('rq.btn_refresh')}</button>
         </div>
       </div>
+
+      {!canUpload && (
+        <div className="section" style={{ marginBottom: 12, padding: '10px 14px' }}>
+          <span className="meta">{t('rq.ceo_audit_note')}</span>
+        </div>
+      )}
 
       {skipped > 0 && (
         // Không báo thì hàng đợi trông **rỗng** trong khi thực ra chỉ là không có quyền
@@ -211,9 +233,19 @@ export default function ReviewQueue() {
                     )}
                     <button className="btn btn-secondary" data-testid="download-source" onClick={() => downloadSource(r.id, r.original_filename)} title={t('rq.download_source_title')}>{t('rq.download_source')}</button>
                     {['SUCCESS', 'PARTIAL'].includes(r.status) && (
-                      <button className="btn btn-secondary" onClick={() => toggleRows(r.id)} disabled={!!rowsView[r.id]?.loading}>
-                        {rowsView[r.id]?.rows ? t('rq.hide_rows') : t('rq.view_rows')}
-                      </button>
+                      <>
+                        <button className="btn btn-secondary" data-testid="review-view-lineage" onClick={() => setLineageUploadId(r.id)}>
+                          {t('rq.view_lineage')}
+                        </button>
+                        {r.project_id && pillarTargetsForDocType(r.expected_doc_type, r.project_id)[0] && (
+                          <Link className="btn btn-secondary" to={pillarTargetsForDocType(r.expected_doc_type, r.project_id)[0].to}>
+                            {t('rq.open_pillar')} →
+                          </Link>
+                        )}
+                        <button className="btn btn-secondary" onClick={() => toggleRows(r.id)} disabled={!!rowsView[r.id]?.loading}>
+                          {rowsView[r.id]?.rows ? t('rq.hide_rows') : t('rq.view_rows')}
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -283,6 +315,16 @@ export default function ReviewQueue() {
             );
           })}
       </div>
+      <UploadWizard
+        open={uploadOpen}
+        defaultProjectId={selectedProjectId || undefined}
+        onClose={() => { setUploadOpen(false); load(); }}
+      />
+      <UploadLineageModal
+        uploadId={lineageUploadId}
+        open={Boolean(lineageUploadId)}
+        onClose={() => setLineageUploadId(null)}
+      />
     </div>
   );
 }

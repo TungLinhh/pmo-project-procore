@@ -2,10 +2,11 @@
 // Opt-in investor/competition pitch showcase seeder & multi-format upload pack generator.
 //
 // Creates flagship project `PITCH-2026` ("Tổ hợp Tháp Tài chính Saigon Horizon")
+// AND clean upload sandbox project `PITCH-LIVE` ("Khu Đô thị Ven Sông — Demo Nạp Dữ Liệu Trực Tiếp")
 // anchored dynamically to businessToday() across all 4 pillars (v2 + CPM schedule links
-// + baselines + QA/NCR/HSE + RFIs + Issues + AP/AR + Obligations + Lineage), without
-// touching DEMO-01..06 or BTE-WP4-HBC. Also generates 6 ready-to-upload files in
-// `data/pitch-demo-pack/` and validates every tabular file against real INGESTORS.
+// + baselines + QA/NCR/HSE + RFIs + Issues + AP/AR + Obligations + 4-file Lineage), without
+// touching DEMO-01..06 or BTE-WP4-HBC. Also generates 7 ready-to-upload files in
+// `data/pitch-demo-pack/` covering all 4 pillars + CSV + Batch ZIP and validates via INGESTORS.
 //
 // Usage:
 //   DATABASE_URL=postgresql://pmo_user:<pwd>@127.0.0.1:5433/pmo node scripts/pitch-demo-setup.mjs
@@ -13,7 +14,7 @@
 //   DATABASE_URL=... node scripts/pitch-demo-setup.mjs --clean
 //   node scripts/pitch-demo-setup.mjs --pack-only [outDir]
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32 } from 'node:zlib';
@@ -120,41 +121,38 @@ function makeWorkbookBuffer(sheets) {
   return Buffer.from(xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' }));
 }
 
-// ── Build 6-file Pitch Demo Pack (used for live upload walkthrough) ──
+// ── Build 7-file Pitch Demo Pack (covers all 4 pillars + CSV + Batch ZIP) ──
 export async function generatePitchDemoPack(outDir = PACK_DIR) {
   mkdirSync(outDir, { recursive: true });
+  for (const legacyName of [
+    '01_Tien_do_Primavera_SaigonHorizon.xlsx',
+    '02_Shopdrawing_ThapA_BoSung.xlsx',
+    '03_Vat_tu_Cung_ung_BoSung.xlsx',
+    '04_Theo_doi_Vat_tu_Khong_STT.csv',
+    '05_Danh_sach_Thau_phu_BoSung.xlsx',
+    '06_Bo_ho_so_Batch_Upload.zip',
+  ]) {
+    const p = join(outDir, legacyName);
+    if (existsSync(p)) unlinkSync(p);
+  }
   const files = [];
 
-  // 1) English Primavera/MS Project-style XLSX (triggers Foundry Schema Profiler auto-detection)
+  // 1) Pillar 1: Vietnamese Shopdrawing register
   const buf1 = makeWorkbookBuffer([{
-    name: 'ScheduleExport',
-    aoa: [
-      ['Task ID', 'Activity Name', 'Start', 'Finish', '% Complete', 'Duration'],
-      ['SH-NEW-01', 'Lắp đặt tủ điện phân phối tầng 12 Tháp A', d(-5), d(10), 45, 16],
-      ['SH-NEW-02', 'Kéo cáp trục đứng MEP tầng 12-20 Tháp A', d(2), d(20), 20, 19],
-      ['SH-NEW-03', 'Thử áp đường ống Chiller tầng hầm B1', d(6), d(18), 0, 13],
-      ['SH-NEW-04', 'Nghiệm thu phòng máy lạnh trung tâm', d(19), d(28), 0, 10],
-    ],
-  }]);
-  const f1 = join(outDir, '01_Tien_do_Primavera_SaigonHorizon.xlsx');
-  writeFileSync(f1, buf1);
-
-  // 2) Vietnamese Shopdrawing register
-  const buf2 = makeWorkbookBuffer([{
     name: 'SHOP THAP A',
     aoa: [
       ['SAIGON HORIZON — ĐỢT TRÌNH BẢN VẼ SHOP BỔ SUNG THÁP A'],
       ['STT', 'Mã hiệu', 'Tên bản vẽ', 'Ngày dự kiến trình', 'Ngày thực tế trình', 'Lần 1', 'BQL phản hồi', 'Ngày phản hồi', 'Ngày phê duyệt', 'Ghi chú'],
-      [1, 'SH-SHD-101', 'Mặt bằng trục đứng MEP tầng 12 Tháp A (Rev 02)', vd(-8), vd(-6), null, 'Chờ duyệt', null, null, 'Bổ sung xử lý clash'],
-      [2, 'SH-SHD-102', 'Chi tiết bệ máy Chiller tầng kỹ thuật mái', vd(-6), vd(-5), null, 'Đã duyệt', vd(-2), vd(-1), 'Đạt chuẩn kỹ thuật'],
+      [1, 'SH-SHD-101', 'Mặt bằng trục đứng MEP tầng 12 Tháp A (Rev 02)', vd(-8), vd(-6), null, 'C', null, null, 'Chờ duyệt TVGS — bổ sung xử lý clash'],
+      [2, 'SH-SHD-102', 'Chi tiết bệ máy Chiller tầng kỹ thuật mái', vd(-6), vd(-5), null, 'A', vd(-2), vd(-1), 'Đã duyệt — đạt chuẩn kỹ thuật'],
       [3, 'SH-SHD-103', 'Sơ đồ cấp nguồn dự phòng thang máy Tháp A', vd(-3), null, null, null, null, null, 'Chuẩn bị trình TVGS'],
     ],
   }]);
-  const f2 = join(outDir, '02_Shopdrawing_ThapA_BoSung.xlsx');
-  writeFileSync(f2, buf2);
+  const f1 = join(outDir, '01_Shopdrawing_ThapA_BoSung.xlsx');
+  writeFileSync(f1, buf1);
 
-  // 3) Vietnamese Material Supply register
-  const buf3 = makeWorkbookBuffer([{
+  // 2) Pillar 2: Vietnamese Material Supply register (also mirrors DRAFT Material Request!)
+  const buf2 = makeWorkbookBuffer([{
     name: 'VẬT TƯ THÁP A',
     aoa: [
       ['SAIGON HORIZON — TIẾN ĐỘ CUNG ỨNG VẬT TƯ BỔ SUNG THÁP A'],
@@ -164,44 +162,73 @@ export async function generatePitchDemoPack(outDir = PACK_DIR) {
       ['VT-SH-103', 'Van cân bằng áp lực DN150', 'SH-HD-MEP02', 'Thiết bị Điện Phương Nam', 'Honeywell', 'YCVT-103', 1, null, vd(-6), vd(-5), vd(9), null, '', 'Requested', 'Chờ xác nhận lịch tàu'],
     ],
   }]);
-  const f3 = join(outDir, '03_Vat_tu_Cung_ung_BoSung.xlsx');
+  const f2 = join(outDir, '02_Vat_tu_Cung_ung_BoSung.xlsx');
+  writeFileSync(f2, buf2);
+
+  // 3) Pillar 3: English Primavera/MS Project-style XLSX (triggers Foundry Schema Profiler auto-detection)
+  const buf3 = makeWorkbookBuffer([{
+    name: 'ScheduleExport',
+    aoa: [
+      ['Task ID', 'Activity Name', 'Start', 'Finish', '% Complete', 'Duration'],
+      ['SH-NEW-01', 'Lắp đặt tủ điện phân phối tầng 12 Tháp A', d(-5), d(10), 45, 16],
+      ['SH-NEW-02', 'Kéo cáp trục đứng MEP tầng 12-20 Tháp A', d(2), d(20), 20, 19],
+      ['SH-NEW-03', 'Thử áp đường ống Chiller tầng hầm B1', d(6), d(18), 0, 13],
+      ['SH-NEW-04', 'Nghiệm thu phòng máy lạnh trung tâm', d(19), d(28), 0, 10],
+    ],
+  }]);
+  const f3 = join(outDir, '03_Tien_do_Primavera_SaigonHorizon.xlsx');
   writeFileSync(f3, buf3);
 
-  // 4) Headered CSV without STT integer col (adaptive CSV ingest)
-  const csv4 = [
+  // 4) Pillar 4 (AP): Supplier Payment schedule (clean commit -> contracts + invoices + PENDING payment_requests)
+  const buf4 = makeWorkbookBuffer([{
+    name: 'S&P NCC',
+    aoa: [
+      ['SAIGON HORIZON — HỒ SƠ ĐỀ NGHỊ THANH TOÁN NHÀ CUNG CẤP (AP)'],
+      ['Mã hiệu', 'Tên vật tư', 'Số HĐ', 'Nhà cung cấp', 'Yêu cầu số', 'Lần giao', 'Ngày ký hợp đồng', 'Ngày thực tế giao', 'Giá trị HĐ', 'Tạm ứng', 'Giá trị còn lại', 'Giao đầy đủ hồ sơ', 'Ngày đến hạn', 'Ngày thực tế TT'],
+      ['AP-SH-201', 'Tủ RMU trung thế 24kV Schneider (Đợt 1)', 'SH-HD-MEP02', 'Thiết bị Điện Phương Nam', 'PR-IMP-201', 1, vd(-20), vd(-5), 1450000000, 435000000, 1015000000, vd(-4), vd(7), null],
+      ['AP-SH-202', 'Cáp động lực chống cháy LS-Vina (Đợt 2)', 'SH-HD-MEP02', 'Thiết bị Điện Phương Nam', 'PR-IMP-202', 1, vd(-20), vd(-3), 890000000, 0, 890000000, vd(-2), vd(-1), null],
+      ['AP-SH-203', 'Hệ thống van & khớp nối Chiller B1', 'SH-HD-MEP03', 'Cơ điện Đông Nam', 'PR-IMP-203', 1, vd(-15), vd(-2), 620000000, 0, 620000000, vd(-1), vd(10), null],
+    ],
+  }]);
+  const f4 = join(outDir, '04_Thanh_toan_NCC_AP_SaigonHorizon.xlsx');
+  writeFileSync(f4, buf4);
+
+  // 5) Pillar 4 (AR): Client Receivables & IPC Schedule (Sum sheet + Chi tiết AR sheet)
+  const buf5 = makeWorkbookBuffer([
+    {
+      name: 'Sum',
+      aoa: [
+        ['BẢNG TỔNG HỢP CÔNG NỢ PHẢI THU CHỦ ĐẦU TƯ (AR)'],
+        ['STT', 'Tên dự án', 'Tên khách hàng', 'Giá trị HĐ', 'Giá trị quyết toán', 'Đã thanh toán', 'Còn lại', 'Đã xuất HĐ', 'Đến hạn', 'Dự báo Đợt 1', 'Dự báo Đợt 2', 'Nợ hóa đơn', 'Ghi chú'],
+        [1, 'Khu Đô thị Ven Sông — Gói MEP & Kết cấu', 'Tập đoàn Phát triển Hạ tầng Nam Bộ', 95000000000, 32000000000, 24000000000, 71000000000, 30000000000, 6000000000, 12000000000, 18000000000, 6000000000, 'Đợt 2 chờ xác nhận IPC'],
+      ],
+    },
+    {
+      name: 'Chi tiết AR',
+      aoa: [
+        ['CHI TIẾT HỢP ĐỒNG & HÓA ĐƠN PHẢI THU CĐT'],
+        ['STT', 'Nội dung đợt thanh toán', 'Số hợp đồng', 'Ngày ký', 'Giá trị hợp đồng', 'Giá trị quyết toán', 'Hóa đơn', null, null, 'Tạm ứng / Thanh toán', null, null],
+        [null, null, null, null, null, null, 'Ngày HĐ', 'Số HĐ', 'Giá trị', 'Ngày TT', 'Số CT', 'Giá trị'],
+        [1, 'Đợt 1 — Tạm ứng & Hoàn thành phần ngầm', 'HD-AR-01', vd(-45), 95000000000, 32000000000, vd(-30), 'INV-AR-01', 24000000000, vd(-20), 'UNC-01', 24000000000],
+        [2, 'Đợt 2 — Nghiệm thu kết cấu Tháp A', 'HD-AR-01', vd(-45), null, null, vd(-4), 'INV-AR-02', 6000000000, null, null, null],
+      ],
+    },
+  ]);
+  const f5 = join(outDir, '05_Cong_no_CDT_AR_SaigonHorizon.xlsx');
+  writeFileSync(f5, buf5);
+
+  // 6) Headered CSV without STT integer col (adaptive CSV ingest)
+  const csv6 = [
     'code,name,zone,qty,unit,due_date',
     `SH-CSV-01,Cáp nguồn XLPE 4x240mm2 Tháp A,THAP-A,1200,m,${d(5)}`,
     `SH-CSV-02,Tủ tụ bù hạ thế 800kVAR Khối đế,PODIUM,2,bộ,${d(8)}`,
     `SH-CSV-03,Đầu báo khói địa chỉ tầng 12-18,THAP-A,180,cái,${d(3)}`,
     `SH-CSV-04,Máng cáp sơn tĩnh điện 400x100,THAP-B,450,m,${d(12)}`,
   ].join('\n') + '\n';
-  const f4 = join(outDir, '04_Theo_doi_Vat_tu_Khong_STT.csv');
-  writeFileSync(f4, csv4, 'utf8');
+  const f6 = join(outDir, '06_Theo_doi_Vat_tu_Khong_STT.csv');
+  writeFileSync(f6, csv6, 'utf8');
 
-  // 5) Subcontractor Directory workbook (skipping work-package sheet, parsing THÔNG TIN TPTĐ)
-  const buf5 = makeWorkbookBuffer([
-    {
-      name: 'Danh mục theo dõi',
-      aoa: [
-        ['STT', 'NỘI DUNG CÔNG VIỆC', 'ĐƠN VỊ THẦU PHỤ'],
-        [1, 'Thi công hệ thống MEP trục đứng Tháp A', 'Cơ điện Sao Việt'],
-      ],
-    },
-    {
-      name: 'THÔNG TIN TPTĐ',
-      aoa: [
-        ['DANH SÁCH NHÀ THẦU PHỤ & TỔ ĐỘI BỔ SUNG — SAIGON HORIZON'],
-        ['STT', 'Họ và tên', 'Số điện thoại', 'Hạng mục thi công', '', '', '', '', 'Ghi chú'],
-        [1, 'Công ty TNHH Cơ điện Sao Việt', '0903.888.112', 'MEP trục đứng & Trạm biến áp', null, null, null, null, 'Phụ trách Tháp A'],
-        [2, 'Tổ đội Kết cấu Phú Hưng', '0918.456.789', 'Cốt thép & Cốp pha sàn tầng cao', null, null, null, null, 'Tăng cường ca đêm'],
-        [3, 'Công ty CP Nhôm kính Đông Dương', '0989.222.345', 'Vách kính mặt dựng Unitized', null, null, null, null, 'Tháp B & Khối đế'],
-      ],
-    },
-  ]);
-  const f5 = join(outDir, '05_Danh_sach_Thau_phu_BoSung.xlsx');
-  writeFileSync(f5, buf5);
-
-  // 6) Batch ZIP containing a valid schedule XLSX + a PDF attachment + a visual diagram XLSX
+  // 7) Batch ZIP containing a valid schedule XLSX + a PDF attachment + a visual diagram XLSX
   const zipSched = makeWorkbookBuffer([{
     name: 'TĐ PODIUM',
     aoa: [
@@ -220,16 +247,17 @@ export async function generatePitchDemoPack(outDir = PACK_DIR) {
     { name: 'TIẾN ĐỘ SHOP/Ban_ve_tham_khao_ThapA.pdf', data: Buffer.from('%PDF-1.4\n% Saigon Horizon Pitch Reference Drawing\n%%EOF\n', 'utf8') },
     { name: 'FILE START.xlsx', data: zipDiag },
   ]);
-  const f6 = join(outDir, '06_Bo_ho_so_Batch_Upload.zip');
-  writeFileSync(f6, zipBuf);
+  const f7 = join(outDir, '07_Bo_ho_so_Batch_Upload.zip');
+  writeFileSync(f7, zipBuf);
 
   // Validate every tabular file parses with >0 rows (and 0 errors) via real INGESTORS
   const checks = [
-    { file: f1, docType: 'construction_schedule' },
-    { file: f2, docType: 'shop_drawing' },
-    { file: f3, docType: 'material_supply' },
-    { file: f4, docType: 'work_management' },
-    { file: f5, docType: 'subcontractor_directory' },
+    { file: f1, docType: 'shop_drawing' },
+    { file: f2, docType: 'material_supply' },
+    { file: f3, docType: 'construction_schedule' },
+    { file: f4, docType: 'supplier_payment' },
+    { file: f5, docType: 'payment_ar' },
+    { file: f6, docType: 'work_management' },
   ];
   for (const ch of checks) {
     const parsed = await INGESTORS[ch.docType].parse(ch.file, { tenantId: 1, projectId: 1 });
@@ -239,15 +267,15 @@ export async function generatePitchDemoPack(outDir = PACK_DIR) {
     const c = classifyFile(ch.file, ch.file.split('/').pop());
     files.push({ file: ch.file, docType: ch.docType, classifiedAs: c.docType, parsedRows: parsed.totalRows });
   }
-  files.push({ file: f6, docType: 'zip_batch', classifiedAs: 'batch(xlsx+pdf+diagram)', parsedRows: 3 });
+  files.push({ file: f7, docType: 'zip_batch', classifiedAs: 'batch(xlsx+pdf+diagram)', parsedRows: 3 });
   return { outDir, files };
 }
 
-// ── Delete PITCH-2026 safely (child tables before parent) ──
+// ── Delete PITCH-2026 & PITCH-LIVE safely (child tables before parent) ──
 async function deletePitchProject(client, tenantId) {
   const colsRows = await client.query(`SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'`);
   const cols = new Set(colsRows.rows.map((r) => `${r.table_name}.${r.column_name}`));
-  const projs = await client.query(`SELECT id, code FROM projects WHERE tenant_id = $1 AND code = 'PITCH-2026'`, [tenantId]);
+  const projs = await client.query(`SELECT id, code FROM projects WHERE tenant_id = $1 AND code IN ('PITCH-2026', 'PITCH-LIVE')`, [tenantId]);
   if (!projs.rows.length) return { deleted: 0 };
   const ids = projs.rows.map((r) => Number(r.id));
 
@@ -266,6 +294,23 @@ async function deletePitchProject(client, tenantId) {
     byParent('daily_infos', 'daily_report_id', 'daily_reports', 'id'),
     byParent('daily_photos', 'daily_report_id', 'daily_reports', 'id'),
     byParent('directives', 'issue_id', 'issues', 'id'),
+    byProject('directives'),
+    byProject('notifications'),
+    byProject('attention_digest_runs'),
+    byProject('report_schedules'),
+    byProject('erp_push_log'),
+    byProject('project_period_closes'),
+    byProject('suspension_members'),
+    byProject('project_suspensions'),
+    byProject('data_readiness_drafts'),
+    byProject('planner_recovery_certifications'),
+    byProject('planner_department_deadlines'),
+    byProject('planner_kpi_bindings'),
+    byProject('planner_resource_inputs'),
+    byProject('work_item_productivity'),
+    byProject('manual_productivity_norms'),
+    byProject('kpi_targets'),
+    byProject('area_hierarchy'),
     [`DELETE FROM submittal_reviews WHERE revision_id IN (SELECT r.id FROM submittal_revisions r JOIN submittals s ON s.id = r.submittal_id WHERE s.project_id = ANY($1))`, 'submittal_reviews', 'revision_id'],
     byParent('submittal_transmittals', 'submittal_id', 'submittals', 'id'),
     byParent('submittal_revisions', 'submittal_id', 'submittals', 'id'),
@@ -279,6 +324,7 @@ async function deletePitchProject(client, tenantId) {
     [`DELETE FROM drawing_revisions WHERE sheet_id IN (SELECT id FROM drawing_sheets WHERE project_id = ANY($1))`, 'drawing_revisions', 'sheet_id'],
     [`DELETE FROM correspondence_files WHERE correspondence_id IN (SELECT id FROM correspondences WHERE project_id = ANY($1))`, 'correspondence_files', 'correspondence_id'],
     [`DELETE FROM planner_drafts WHERE project_id = ANY($1)`, 'planner_drafts', 'project_id'],
+    byProject('planner_decision_sets'),
     [`DELETE FROM schedule_scenarios WHERE project_id = ANY($1)`, 'schedule_scenarios', 'project_id'],
     byProject('pillar_scenarios'),
     byProject('ai_answer_jobs'),
@@ -405,28 +451,92 @@ async function seedPitchProject(client, ctx) {
     zoneIds[z.code] = Number(zr.id);
   }
 
-  // 4. Pre-seeded evidence upload in storage (so source document download + lineage work immediately)
-  const sourceSeedBuf = makeWorkbookBuffer([{
-    name: 'Baseline Saigon Horizon',
-    aoa: [
-      ['SAIGON HORIZON — HỒ SƠ TIẾN ĐỘ & SHOP DRAWING GỐC'],
-      ['STT', 'Hạng mục', 'Khu vực', 'Ngày bắt đầu', '% hoàn thành', 'Ngày kết thúc'],
-      [1, 'Kết cấu lõi thang máy tầng 10-18 Tháp A', 'THAP-A', vd(-30), 0.72, vd(-4)],
-      [2, 'Trình duyệt Shop trục MEP tầng 12 Tháp A', 'THAP-A', vd(-20), 0.50, vd(15)],
-      [3, 'Lắp đặt Chiller trung tâm 2x650RT', 'HAM-B1', vd(-5), 0.25, vd(35)],
-    ],
-  }]);
-  const stored = storage.save(sourceSeedBuf, 'SH-Baseline-Master-Goc.xlsx');
-  const seedUpload = await one(
-    `INSERT INTO file_uploads (tenant_id, project_id, zone_id, original_filename, relative_path, storage_key,
-       file_size, file_hash, mime_type, expected_doc_type, status, total_rows, ok_rows, error_rows, created_by)
-     VALUES ($1,$2,$3,'SH-Baseline-Master-Goc.xlsx','SAIGON-HORIZON/TIẾN ĐỘ THI CÔNG/SH-Baseline-Master-Goc.xlsx',
-       $4,$5,$6,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-       'construction_schedule','SUCCESS',3,3,0,$7)
-     RETURNING id`,
-    [tenantId, projectId, zoneIds['THAP-A'], stored.key, stored.size, stored.hash, adminId],
-  );
-  const seedUploadId = Number(seedUpload.id);
+  // 4. Pre-seeded 4 real domain source workbooks in storage (for complete 4-pillar download + lineage)
+  async function insertSeedUpload({ zoneKey, filename, relPath, docType, rowCount, sheets }) {
+    const buf = makeWorkbookBuffer(sheets);
+    const saved = storage.save(buf, filename);
+    const r = await one(
+      `INSERT INTO file_uploads (tenant_id, project_id, zone_id, original_filename, relative_path, storage_key,
+         file_size, file_hash, mime_type, expected_doc_type, status, total_rows, ok_rows, error_rows, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+         $9,'SUCCESS',$10,$10,0,$11)
+       RETURNING id`,
+      [tenantId, projectId, zoneIds[zoneKey], filename, relPath, saved.key, saved.size, saved.hash, docType, rowCount, adminId],
+    );
+    return { id: Number(r.id), stored: saved };
+  }
+
+  const upShop = await insertSeedUpload({
+    zoneKey: 'THAP-A',
+    filename: 'SH-01-Shopdrawing-Register.xlsx',
+    relPath: 'SAIGON-HORIZON/01-SHOPDRAWING/SH-01-Shopdrawing-Register.xlsx',
+    docType: 'shop_drawing',
+    rowCount: 3,
+    sheets: [{
+      name: 'SHOP SAIGON HORIZON',
+      aoa: [
+        ['SAIGON HORIZON — SỔ THEO DÕI TRÌNH DUYỆT BẢN VẼ SHOP & BIỆN PHÁP'],
+        ['STT', 'Mã hiệu', 'Tên bản vẽ', 'Ngày dự kiến trình', 'Ngày thực tế trình', 'Lần 1', 'BQL phản hồi', 'Ngày phản hồi', 'Ngày phê duyệt', 'Ghi chú'],
+        [1, 'SH-DWG-A01', 'Mặt bằng trục đứng MEP tầng 12 Tháp A', vd(-25), vd(-20), null, 'C', null, null, 'Chờ duyệt TVGS'],
+        [2, 'SH-DWG-B01', 'Chi tiết vách kính Unitized Tháp B', vd(-25), vd(-20), null, 'A', vd(-12), vd(-12), 'Đã duyệt'],
+        [3, 'SH-DWG-P01', 'Kết cấu mái kính sảnh Khối đế', vd(-25), vd(-20), null, 'A', vd(-18), vd(-18), 'Đã duyệt'],
+      ],
+    }],
+  });
+  const upMat = await insertSeedUpload({
+    zoneKey: 'HAM-B1',
+    filename: 'SH-02-VatTu-CungUng.xlsx',
+    relPath: 'SAIGON-HORIZON/02-VAT-TU/SH-02-VatTu-CungUng.xlsx',
+    docType: 'material_supply',
+    rowCount: 3,
+    sheets: [{
+      name: 'VẬT TƯ SAIGON HORIZON',
+      aoa: [
+        ['SAIGON HORIZON — TIẾN ĐỘ CUNG ỨNG VẬT TƯ CHÍNH'],
+        ['Mã hiệu', 'Tên vật tư', 'Số HĐ', 'Nhà cung cấp', 'Nhãn hiệu', 'Yêu cầu số', 'Lần giao', 'Ngày yêu cầu', 'Ngày dự kiến về', 'Status'],
+        ['VT-SH-STEEL25', 'Thép thanh vằn D25 CB500V', 'SH-PO-001', 'Đông Nam', 'Hòa Phát', 'SH-MR-001', 1, vd(-20), vd(-3), 'IN_TRANSIT'],
+        ['VT-SH-CHILLER', 'Cụm Chiller giải nhiệt nước 2x650RT', 'SH-PO-002', 'Đông Nam', 'Trane', 'SH-MR-002', 1, vd(-20), vd(10), 'PO_ISSUED'],
+        ['VT-SH-GLASS', 'Kính hộp Low-E Unitized 24mm', 'SH-PO-003', 'Đông Nam', 'Eurowindow', 'SH-MR-003', 1, vd(-20), vd(-6), 'DELIVERED'],
+      ],
+    }],
+  });
+  const upSched = await insertSeedUpload({
+    zoneKey: 'THAP-A',
+    filename: 'SH-03-TienDo-ThiCong-Master.xlsx',
+    relPath: 'SAIGON-HORIZON/03-TIEN-DO/SH-03-TienDo-ThiCong-Master.xlsx',
+    docType: 'construction_schedule',
+    rowCount: 8,
+    sheets: [{
+      name: 'TIẾN ĐỘ GỐC',
+      aoa: [
+        ['SAIGON HORIZON — TIẾN ĐỘ THI CÔNG TỔNG THỂ (MASTER BASELINE)'],
+        ['STT', 'Hạng mục', 'Khu vực', 'Ngày bắt đầu', '% hoàn thành', 'Ngày kết thúc'],
+        [1, 'Đổ bê tông nắp hầm B1 & Bệ máy kỹ thuật', 'HAM-B1', vd(-60), 1.0, vd(-25)],
+        [2, 'Kết cấu lõi thang máy tầng 15–18 Tháp A', 'THAP-A', vd(-24), 0.65, vd(12)],
+        [3, 'Gia công & lắp đặt ống trục MEP tầng 12 Tháp A', 'THAP-A', vd(13), 0.25, vd(38)],
+        [4, 'Cẩu lắp cụm Chiller 2x650RT & Bơm tuần hoàn', 'HAM-B1', vd(39), 0.0, vd(64)],
+      ],
+    }],
+  });
+  const upPay = await insertSeedUpload({
+    zoneKey: 'PODIUM',
+    filename: 'SH-04-CongNo-ThanhToan-AP-AR.xlsx',
+    relPath: 'SAIGON-HORIZON/04-THANH-TOAN/SH-04-CongNo-ThanhToan-AP-AR.xlsx',
+    docType: 'payment_ar',
+    rowCount: 3,
+    sheets: [{
+      name: 'AR SAIGON HORIZON',
+      aoa: [
+        ['SAIGON HORIZON — TỔNG HỢP THANH TOÁN & CÔNG NỢ (AP / AR)'],
+        ['STT', 'Tên dự án', 'Tên khách hàng', 'Giá trị HĐ', 'Giá trị quyết toán', 'Đã thanh toán', 'Còn lại', 'Đã xuất HĐ', 'Đến hạn'],
+        [1, 'Tổ hợp Tháp Tài chính Saigon Horizon', 'Tập đoàn Đầu tư Saigon Horizon JSC', 185000000000, 62000000000, 48000000000, 137000000000, 58500000000, 10500000000],
+      ],
+    }],
+  });
+  const upShopId = upShop.id;
+  const upMatId = upMat.id;
+  const upSchedId = upSched.id;
+  const upPayId = upPay.id;
 
   // 5. BOQ & Activities v2 + Verified Progress
   const boqSpecs = [
@@ -509,7 +619,7 @@ async function seedPitchProject(client, ctx) {
          progress_pct, status, plan_start_date, plan_end_date, plan_duration_days, upload_id)
        VALUES ($1,$2,'TIẾN ĐỘ GỐC',$3,$4,$5,$6,$7,$8,$9,$10)
        RETURNING id`,
-      [projectId, zoneIds[cs.zone], cs.ord, cs.name, cs.pct, cs.st, d(cs.s), d(cs.e), cs.dur, seedUploadId],
+      [projectId, zoneIds[cs.zone], cs.ord, cs.name, cs.pct, cs.st, d(cs.s), d(cs.e), cs.dur, upSchedId],
     );
     csiIds.push(Number(r.id));
   }
@@ -541,16 +651,17 @@ async function seedPitchProject(client, ctx) {
   const subIds = {};
   for (const sb of submittalSpecs) {
     const isPending = sb.status === 'SUBMITTED' || sb.status === 'REVIEWING';
+    const subUploadId = sb.type === 'MATERIAL' ? upMatId : upShopId;
     const r = await one(
       `INSERT INTO submittals (tenant_id, project_id, zone_id, type, code, title_vi, status,
          current_revision_no, submitted_at, approved_at, created_by,
-         current_holder_id, current_holder_role, holder_since, due_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,1,$8,$9,$10,$11,$12,$13,$14)
+         current_holder_id, current_holder_role, holder_since, due_at, upload_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,1,$8,$9,$10,$11,$12,$13,$14,$15)
        RETURNING id`,
       [tenantId, projectId, zoneIds[sb.zone], sb.type, sb.code, sb.title, sb.status,
         inst(sb.subOff), sb.appOff != null ? inst(sb.appOff) : null, adminId,
         isPending ? sb.holder : null, isPending ? sb.holderRole : null,
-        isPending ? inst(sb.subOff) : null, isPending ? inst(sb.subOff + 3) : null],
+        isPending ? inst(sb.subOff) : null, isPending ? inst(sb.subOff + 3) : null, subUploadId],
     );
     subIds[sb.code] = Number(r.id);
     await client.query(
@@ -570,7 +681,7 @@ async function seedPitchProject(client, ctx) {
          planned_submit_date, actual_submit_date, bql_l1_response, bql_l1_comment, approval_date, status, upload_id)
        VALUES ($1,$2,'SHOP SAIGON HORIZON',$3,$4,$5,$6,$7,$8,$9,$10,$11::workflow_status,$12)`,
       [projectId, zoneIds[sd.zone], sd.code, sd.name, sd.pct, d(-25), d(-20), sd.resp, sd.cmt,
-        sd.appOff != null ? d(sd.appOff) : null, sd.st, seedUploadId],
+        sd.appOff != null ? d(sd.appOff) : null, sd.st, upShopId],
     );
   }
 
@@ -598,9 +709,9 @@ async function seedPitchProject(client, ctx) {
   );
   const mr1 = await one(
     `INSERT INTO material_requests (tenant_id, project_id, zone_id, code, requested_by, need_date,
-       priority, status, approved_by, approved_at, created_by)
-     VALUES ($1,$2,$3,'SH-MR-001',$4,$5,'URGENT','APPROVED',$6,$7,$8) RETURNING id`,
-    [tenantId, projectId, zoneIds['THAP-A'], pmId, d(-4), adminId, inst(-18), adminId],
+       priority, status, note, approved_by, approved_at, created_by)
+     VALUES ($1,$2,$3,'SH-MR-001',$4,$5,'URGENT','APPROVED',$6,$7,$8,$9) RETURNING id`,
+    [tenantId, projectId, zoneIds['THAP-A'], pmId, d(-4), `Từ hồ sơ cung ứng vật tư (upload #${upMatId})`, adminId, inst(-18), adminId],
   );
   const mrLine1 = await one(
     `INSERT INTO material_request_lines (tenant_id, material_request_id, boq_item_id, material_code, name_vi, unit, qty)
@@ -639,9 +750,9 @@ async function seedPitchProject(client, ctx) {
   // PO-002: Chiller overdue/pending
   const mr2 = await one(
     `INSERT INTO material_requests (tenant_id, project_id, zone_id, code, requested_by, need_date,
-       priority, status, approved_by, approved_at, created_by)
-     VALUES ($1,$2,$3,'SH-MR-002',$4,$5,'URGENT','APPROVED',$6,$7,$8) RETURNING id`,
-    [tenantId, projectId, zoneIds['HAM-B1'], pmId, d(12), adminId, inst(-10), adminId],
+       priority, status, note, approved_by, approved_at, created_by)
+     VALUES ($1,$2,$3,'SH-MR-002',$4,$5,'URGENT','APPROVED',$6,$7,$8,$9) RETURNING id`,
+    [tenantId, projectId, zoneIds['HAM-B1'], pmId, d(12), `Từ hồ sơ cung ứng vật tư (upload #${upMatId})`, adminId, inst(-10), adminId],
   );
   const mrLine2 = await one(
     `INSERT INTO material_request_lines (tenant_id, material_request_id, boq_item_id, material_code, name_vi, unit, qty)
@@ -669,7 +780,7 @@ async function seedPitchProject(client, ctx) {
       `INSERT INTO materials (project_id, zone_id, source_sheet, material_code, name_vi, progress_pct,
          request_date_1, delivery_date_1, procurement_status, po_number, expected_delivery_at, upload_id)
        VALUES ($1,$2,'VẬT TƯ SAIGON HORIZON',$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-      [projectId, zoneIds[m.zone], m.code, m.name, m.pct, d(-20), d(m.exp), m.st, m.po, d(m.exp), seedUploadId],
+      [projectId, zoneIds[m.zone], m.code, m.name, m.pct, d(-20), d(m.exp), m.st, m.po, d(m.exp), upMatId],
     );
   }
 
@@ -716,9 +827,9 @@ async function seedPitchProject(client, ctx) {
   );
   const pr1 = await one(
     `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, due_date,
-       status, approved_by, approved_date, created_by, retention_status, retention_due_date)
-     VALUES ($1,'SH-PR-01',$2,6000000000,300000000,$3,'PAID'::workflow_status,$4,$5,$6,'PENDING',$7) RETURNING id`,
-    [inv1.id, d(-40), d(-25), ceoId || adminId, d(-37), acctId || adminId, d(45)],
+       status, approved_by, approved_date, notes, created_by, retention_status, retention_due_date)
+     VALUES ($1,'SH-PR-01',$2,6000000000,300000000,$3,'PAID'::workflow_status,$4,$5,$6,$7,'PENDING',$8) RETURNING id`,
+    [inv1.id, d(-40), d(-25), ceoId || adminId, d(-37), `Hồ sơ thanh toán Đợt 1 (upload #${upPayId})`, acctId || adminId, d(45)],
   );
   await client.query(
     `INSERT INTO payments (project_id, payment_request_id, contract_no, invoice_no, amount, paid_amount,
@@ -735,9 +846,9 @@ async function seedPitchProject(client, ctx) {
   );
   await client.query(
     `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, due_date,
-       status, approved_by, approved_date, created_by, retention_status)
-     VALUES ($1,'SH-PR-02',$2,4200000000,210000000,$3,'APPROVED'::workflow_status,$4,$5,$6,'NOT_APPLICABLE')`,
-    [inv2.id, d(-15), d(-7), ceoId || adminId, d(-12), acctId || adminId],
+       status, approved_by, approved_date, notes, created_by, retention_status)
+     VALUES ($1,'SH-PR-02',$2,4200000000,210000000,$3,'APPROVED'::workflow_status,$4,$5,$6,$7,'NOT_APPLICABLE')`,
+    [inv2.id, d(-15), d(-7), ceoId || adminId, d(-12), `Hồ sơ thanh toán Đợt 2 quá hạn (upload #${upPayId})`, acctId || adminId],
   );
 
   // Pending AP Payment Request
@@ -748,9 +859,9 @@ async function seedPitchProject(client, ctx) {
   );
   await client.query(
     `INSERT INTO payment_requests (invoice_id, request_no, request_date, amount, retention_amount, due_date,
-       status, created_by, retention_status)
-     VALUES ($1,'SH-PR-03',$2,3100000000,155000000,$3,'PENDING'::workflow_status,$4,'NOT_APPLICABLE')`,
-    [inv3.id, d(-2), d(8), acctId || adminId],
+       status, notes, created_by, retention_status)
+     VALUES ($1,'SH-PR-03',$2,3100000000,155000000,$3,'PENDING'::workflow_status,$4,$5,'NOT_APPLICABLE')`,
+    [inv3.id, d(-2), d(8), `Đề nghị thanh toán Đợt 3 (upload #${upPayId})`, acctId || adminId],
   );
 
   // AR Contracts & Lines
@@ -760,14 +871,14 @@ async function seedPitchProject(client, ctx) {
      VALUES ($1,'AR SAIGON HORIZON',$2,1,'Tổ hợp Tháp Tài chính Saigon Horizon','Tập đoàn Đầu tư Saigon Horizon JSC',
        185000000000,62000000000,48000000000,137000000000,58500000000,10500000000,18000000000,24000000000,10500000000,
        'Đợt 2 đến hạn giải ngân — cần chốt nghiệm thu Tháp A')`,
-    [projectId, seedUploadId],
+    [projectId, upPayId],
   );
   await client.query(
     `INSERT INTO ar_lines (project_id, source_sheet, upload_id, kind, ordinal, label, ref_no, ref_date, amount, note)
      VALUES
        ($1,'AR SAIGON HORIZON',$2,'PAID',1,'Tạm ứng & Thanh toán Đợt 1 CĐT','IPC-01',$3,48000000000,'Đã về tài khoản'),
        ($1,'AR SAIGON HORIZON',$2,'INVOICE',2,'Hồ sơ nghiệm thu Đợt 2 (Tháp A + Khối đế)','IPC-02',$4,10500000000,'Đang chờ CĐT giải ngân')`,
-    [projectId, seedUploadId, d(-32), d(-4)],
+    [projectId, upPayId, d(-32), d(-4)],
   );
 
   // Quality & Drawings & Correspondences
@@ -801,8 +912,8 @@ async function seedPitchProject(client, ctx) {
   );
   await client.query(
     `INSERT INTO drawing_revisions (tenant_id, sheet_id, revision_no, rev_label, status, issued_on, issued_by, upload_id, file_hash, file_name, file_size, change_note, submitted_by, created_by)
-     VALUES ($1,$2,1,'REV-01','ISSUED',$3,$4,$5,$6,'SH-Baseline-Master-Goc.xlsx',$7,'Phát hành thi công đợt 1',$8,$9)`,
-    [tenantId, ds1.id, d(-18), adminId, seedUploadId, stored.hash, stored.size, pmId, adminId],
+     VALUES ($1,$2,1,'REV-01','ISSUED',$3,$4,$5,$6,'SH-01-Shopdrawing-Register.xlsx',$7,'Phát hành thi công đợt 1',$8,$9)`,
+    [tenantId, ds1.id, d(-18), adminId, upShopId, upShop.stored.hash, upShop.stored.size, pmId, adminId],
   );
 
   await client.query(
@@ -857,25 +968,26 @@ async function seedPitchProject(client, ctx) {
     [tenantId, hse1.id, 'Đội Thiết bị & HSE', d(3), adminId],
   );
 
-  // Issues
+  // Issues (first issue traces upstream to SH-03-TienDo-ThiCong-Master.xlsx)
   await client.query(
-    `INSERT INTO issues (tenant_id, project_id, zone_id, title, body, category, severity, status, owner_user_id, due_date)
+    `INSERT INTO issues (tenant_id, project_id, zone_id, source_resource, source_id, title, body, category, severity, status, owner_user_id, due_date)
      VALUES
-       ($1,$2,$3,'Chậm duyệt bản vẽ Shop trục MEP tầng 12 Tháp A làm tắc đường găng Chiller',
+       ($1,$2,$3,'schedule_item',$11,'Chậm duyệt bản vẽ Shop trục MEP tầng 12 Tháp A làm tắc đường găng Chiller',
         'SH-SUB-01 chờ TVGS quá 9 ngày vì xung đột cao độ dầm D12-A (SH-RFI-001). Nếu không chốt trong 48h, công tác kéo ống và cẩu lắp Chiller SH-PO-002 sẽ trễ dây chuyền.',
         'Hồ sơ & Kỹ thuật','CRITICAL','OPEN',$4,$5),
-       ($1,$2,$3,'Quá hạn thanh toán Đợt 2 nhà thầu phụ Kết cấu & MEP (SH-PR-02: 4.2 tỷ)',
+       ($1,$2,$3,NULL,NULL,'Quá hạn thanh toán Đợt 2 nhà thầu phụ Kết cấu & MEP (SH-PR-02: 4.2 tỷ)',
         'Hồ sơ SH-PR-02 đã duyệt nhưng quá hạn thanh toán 7 ngày; cần đối soát giải ngân Đợt 2 CĐT (IPC-02) để giữ quân số ca đêm.',
         'Thanh toán & Dòng tiền','HIGH','OPEN',$6,$7),
-       ($1,$2,$8,'Thiếu 65 tấn thép D25 chưa giao đủ theo SH-PO-001',
+       ($1,$2,$8,NULL,NULL,'Thiếu 65 tấn thép D25 chưa giao đủ theo SH-PO-001',
         'Đã nhập kho 115/180 tấn (SH-GRN-001); cần đốc thúc nhà cung cấp giao 65 tấn còn lại cho sàn tầng 16–18.',
         'Vật tư & Cung ứng','MEDIUM','OPEN',$9,$10)`,
-    [tenantId, projectId, zoneIds['THAP-A'], techId || pmId, d(-1), acctId || adminId, d(-2), zoneIds['HAM-B1'], procId || pmId, d(2)],
+    [tenantId, projectId, zoneIds['THAP-A'], techId || pmId, d(-1), acctId || adminId, d(-2), zoneIds['HAM-B1'], procId || pmId, d(2), String(csiIds[2])],
   );
 
   return {
     projectId,
     zones: Object.keys(zoneIds).length,
+    uploads: 4,
     submittals: Object.keys(submittalSpecs).length,
     activities: actSpecs.length,
     scheduleItems: csiSpecs.length,
@@ -885,6 +997,49 @@ async function seedPitchProject(client, ctx) {
     hse: 1,
     issues: 3,
   };
+}
+
+// ── Clean Live-Ingest Sandbox Project (`PITCH-LIVE`: 0 rows, ready for live 4-pillar stage upload) ──
+async function seedPitchLiveProject(client, ctx) {
+  const one = async (sql, p = []) => (await client.query(sql, p)).rows[0];
+  const { tenantId, adminId, pmId, siteId, techId, procId, acctId, pmoId, ceoId, hasPolygon } = ctx;
+
+  const proj = await one(
+    `INSERT INTO projects (tenant_id, code, name_vi, name_en, start_date, end_date, status, lifecycle_state, pm_user_id)
+     VALUES ($1, 'PITCH-LIVE', 'Khu Đô thị Ven Sông — Demo Nạp Dữ Liệu Trực Tiếp', 'Riverside Urban Complex — Live Ingest Demo',
+       $2, $3, 'ACTIVE'::master_status, 'ACTIVE', $4)
+     RETURNING id`,
+    [tenantId, d(-15), d(120), pmId],
+  );
+  const projectId = Number(proj.id);
+
+  for (const uid of [adminId, ceoId, pmId, pmoId, siteId, procId, acctId, techId].filter(Boolean)) {
+    await client.query(
+      `INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [projectId, uid],
+    );
+  }
+
+  const liveZones = [
+    { code: 'THAP-A', nameVi: 'Tháp A', nameEn: 'Tower A', poly: [{ x: 6, y: 6 }, { x: 46, y: 6 }, { x: 46, y: 46 }, { x: 6, y: 46 }] },
+    { code: 'PODIUM', nameVi: 'Khối đế', nameEn: 'Podium', poly: [{ x: 54, y: 6 }, { x: 94, y: 6 }, { x: 94, y: 46 }, { x: 54, y: 46 }] },
+    { code: 'HAM-B1', nameVi: 'Tầng hầm B1', nameEn: 'Basement B1', poly: [{ x: 6, y: 54 }, { x: 46, y: 54 }, { x: 46, y: 94 }, { x: 6, y: 94 }] },
+    { code: 'MEP', nameVi: 'Hệ thống MEP Trục đứng', nameEn: 'Core MEP', poly: [{ x: 54, y: 54 }, { x: 94, y: 54 }, { x: 94, y: 94 }, { x: 54, y: 94 }] },
+  ];
+  for (const z of liveZones) {
+    if (hasPolygon) {
+      await client.query(
+        `INSERT INTO zones (project_id, code, name_vi, name_en, polygon) VALUES ($1,$2,$3,$4,$5::jsonb)`,
+        [projectId, z.code, z.nameVi, z.nameEn, JSON.stringify(z.poly)],
+      );
+    } else {
+      await client.query(
+        `INSERT INTO zones (project_id, code, name_vi, name_en) VALUES ($1,$2,$3,$4)`,
+        [projectId, z.code, z.nameVi, z.nameEn],
+      );
+    }
+  }
+  return { projectId, zones: liveZones.length };
 }
 
 // ── Main ──
@@ -922,6 +1077,9 @@ async function main() {
     const existing = await ownerDb.prepare(
       `SELECT id, code FROM projects WHERE tenant_id = ? AND code = 'PITCH-2026' LIMIT 1`,
     ).getAsync(tenantId);
+    const existingLive = await ownerDb.prepare(
+      `SELECT id, code FROM projects WHERE tenant_id = ? AND code = 'PITCH-LIVE' LIMIT 1`,
+    ).getAsync(tenantId);
 
     if (clean) {
       const client = await ownerDb.getPool().connect();
@@ -929,7 +1087,7 @@ async function main() {
         await client.query('BEGIN');
         const res = await deletePitchProject(client, tenantId);
         await client.query('COMMIT');
-        console.log(`[pitch-demo-setup] --clean complete: removed ${res.deleted} PITCH-2026 project(s).`);
+        console.log(`[pitch-demo-setup] --clean complete: removed ${res.deleted} pitch project(s).`);
       } catch (e) {
         await client.query('ROLLBACK').catch(() => {});
         throw e;
@@ -940,18 +1098,19 @@ async function main() {
       process.exit(0);
     }
 
-    if (existing && !force) {
+    if (existing && existingLive && !force) {
       const packRes = await generatePitchDemoPack(PACK_DIR);
-      console.log(`[pitch-demo-setup] PITCH-2026 already exists (id=${existing.id}). Re-validated ${packRes.files.length} files in ${packRes.outDir}. Use --force to reseed.`);
+      console.log(`[pitch-demo-setup] PITCH-2026 (id=${existing.id}) & PITCH-LIVE (id=${existingLive.id}) exist. Re-validated ${packRes.files.length} files in ${packRes.outDir}. Use --force to reseed.`);
       await closeDb();
       process.exit(0);
     }
 
     const client = await ownerDb.getPool().connect();
     let seeded;
+    let seededLive;
     try {
       await client.query('BEGIN');
-      if (existing && force) {
+      if ((existing || existingLive) && force) {
         await deletePitchProject(client, tenantId);
       }
       const polyProbe = await client.query(
@@ -970,7 +1129,10 @@ async function main() {
         techId: await getUser('technical@hbg.com'),
         hasPolygon: polyProbe.rows.length > 0,
       };
-      seeded = await seedPitchProject(client, ctx);
+      if (force || !existing) seeded = await seedPitchProject(client, ctx);
+      else seeded = { projectId: Number(existing.id), reused: true };
+      if (force || !existingLive) seededLive = await seedPitchLiveProject(client, ctx);
+      else seededLive = { projectId: Number(existingLive.id), reused: true };
       await client.query('COMMIT');
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
@@ -980,8 +1142,9 @@ async function main() {
     }
 
     const packRes = await generatePitchDemoPack(PACK_DIR);
-    console.log(`[pitch-demo-setup] PITCH-2026 seeded successfully (projectId=${seeded.projectId}, businessToday=${today}):`);
-    console.log('  Coverage:', seeded);
+    console.log(`[pitch-demo-setup] Seeded successfully (PITCH-2026=${seeded.projectId}, PITCH-LIVE=${seededLive.projectId}, businessToday=${today}):`);
+    console.log('  PITCH-2026 coverage:', seeded);
+    console.log('  PITCH-LIVE coverage:', seededLive);
     console.log(`[pitch-demo-setup] Generated ${packRes.files.length} validated pitch files in ${packRes.outDir}:`);
     for (const f of packRes.files) {
       console.log(`  - ${f.file} (${f.docType}, parsedRows=${f.parsedRows})`);

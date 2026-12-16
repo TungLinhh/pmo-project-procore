@@ -7,8 +7,10 @@ import { useAsyncResource } from '../hooks/useAsyncResource.js';
 // Props: open, onClose, onDone (callback khi commit xong), defaultProjectId (optional)
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import Modal from './Modal.jsx';
-import { uploads, projects as apiProjects } from '../api/index.js';
+import LineageView from './LineageView.jsx';
+import { authorizedFetch, uploads, projects as apiProjects } from '../api/index.js';
 import { toast } from './toast.js';
+import { pillarTargetsForDocType } from '../utils/source-download.js';
 import { t, useLang } from '../i18n/index.js';
 
 function steps() {
@@ -59,6 +61,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   // Step 4 state
   const [result, setResult] = useState(null);
   const [committing, setCommitting] = useState(false);
+  const [commitLineage, setCommitLineage] = useState(null);
 
   // Load projects + doc types on mount
   useEffect(() => {
@@ -78,7 +81,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
         setStep(0); setFile(null); setUploadId(null);
         setBulkMode(!!startBulk); setBulkFiles([]); setBulkResult(null); setBulkBusy(false);
         setProjectId(defaultProjectId || ''); setZoneId(''); setDocType('');
-        setPreview(null); setResult(null); setProfile(null);
+        setPreview(null); setResult(null); setProfile(null); setCommitLineage(null);
         setNewProjectOpen(false); setNewZoneOpen(false);
         setNewProject({ code: '', name_vi: '', package: 'MEP' });
         setNewZone({ code: '', name_vi: '' });
@@ -122,6 +125,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
     if (!file) return;
     setUploading(true);
     setProfile(null);
+    setCommitLineage(null);
     try {
       const r = await uploads.upload(file);
       if (r.error) throw new Error(r.error);
@@ -145,6 +149,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
     setPreview(null);
     setProfile(null);
     setResult(null);
+    setCommitLineage(null);
   }, []);
 
   const collectFiles = useCallback((fileList) => {
@@ -271,6 +276,10 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
       if (r.error) throw new Error(r.error);
       setResult(r);
       setStep(3);
+      authorizedFetch(`/api/lineage/by-upload/${encodeURIComponent(uploadId)}`)
+        .then((res) => res.json())
+        .then((g) => { if (g?.nodes?.length) setCommitLineage(g); })
+        .catch(() => {});
       toast.success(r.approval_required ? t('readiness.staged') : t('up.insert_rows', { n: r.ok || r.total?.ok || 0 }));
       // Don't auto-navigate — let user click "Đóng" to stay in control
     } catch (e) {
@@ -486,8 +495,13 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                           {sheetProf.columns.slice(0, 8).map((col) => (
                             <tr key={col.index}>
                               <td><strong>{col.name}</strong></td>
-                              <td>{t(`up.type_${col.inferred_type || 'text'}`)}</td>
-                              <td>{col.fill_rate}%</td>
+                              <td><span className="badge">{t(`up.type_${col.inferred_type || 'text'}`)}</span></td>
+                              <td>
+                                <div className="wizard-fill-cell">
+                                  <div className="wizard-fill-bar"><i style={{ width: `${Math.min(100, Math.max(0, Number(col.fill_rate) || 0))}%` }} /></div>
+                                  <span>{col.fill_rate}%</span>
+                                </div>
+                              </td>
                               <td>{(col.sample || []).join(' · ')}</td>
                             </tr>
                           ))}
@@ -520,22 +534,45 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
             </div>
           )}
 
-          {step === 3 && result && (
-            <div className="wizard-step-content">
-              <div className="wizard-result">
-                <div className={`wizard-result-icon ${result.status === 'SUCCESS' ? 'ok' : 'partial'}`}>
-                  {result.status === 'SUCCESS' ? '✓' : '!'}
+          {step === 3 && result && (() => {
+            const pillarTargets = pillarTargetsForDocType(docType, projectId);
+            return (
+              <div className="wizard-step-content">
+                <div className="wizard-result">
+                  <div className={`wizard-result-icon ${result.status === 'SUCCESS' ? 'ok' : 'partial'}`}>
+                    {result.status === 'SUCCESS' ? '✓' : '!'}
+                  </div>
+                  <h3>{result.approval_required ? t('readiness.staged') : result.status === 'SUCCESS' ? t('up.insert_ok') : t('up.done_with_errors')}</h3>
+                  {result.approval_required && <a href={`/hq/data-readiness?project=${projectId}`}>{t('readiness.review')}</a>}
+                  <div className="wizard-result-stats">
+                    <div><strong>{result.ok ?? result.total?.ok ?? 0}</strong> {t('up.lbl_ok_rows')}</div>
+                    <div><strong>{result.errors ?? result.total?.errors ?? 0}</strong>{t('up.lbl_bad_rows')}</div>
+                    <div>{t('up.summary_zone')} <strong>{result.zone || 'N/A'}</strong></div>
+                  </div>
                 </div>
-                <h3>{result.approval_required ? t('readiness.staged') : result.status === 'SUCCESS' ? t('up.insert_ok') : t('up.done_with_errors')}</h3>
-                {result.approval_required && <a href={`/hq/data-readiness?project=${projectId}`}>{t('readiness.review')}</a>}
-                <div className="wizard-result-stats">
-                  <div><strong>{result.ok ?? result.total?.ok ?? 0}</strong> {t('up.lbl_ok_rows')}</div>
-                  <div><strong>{result.errors ?? result.total?.errors ?? 0}</strong>{t('up.lbl_bad_rows')}</div>
-                  <div>{t('up.summary_zone')} <strong>{result.zone || 'N/A'}</strong></div>
-                </div>
+                {commitLineage?.nodes?.length > 0 && (
+                  <div className="wizard-preview-sheet" data-testid="wizard-commit-lineage">
+                    <div className="wizard-preview-sheet-name">{t('prov.lineage_modal_title')}</div>
+                    <div style={{ padding: 10 }}>
+                      <LineageView graph={commitLineage} height={180} />
+                    </div>
+                  </div>
+                )}
+                {pillarTargets.length > 0 && (
+                  <div className="wizard-pillar-links" data-testid="wizard-pillar-links">
+                    <div className="wizard-pillar-links-title">{t('prov.open_updated_pillars')}</div>
+                    <div className="wizard-pillar-links-row">
+                      {pillarTargets.map((item) => (
+                        <a key={item.to} className="btn btn-secondary btn-sm" href={item.to}>
+                          {t(item.labelKey)} →
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
 
         <div className="wizard-footer">
