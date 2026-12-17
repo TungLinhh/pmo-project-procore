@@ -8,7 +8,7 @@ import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import Modal from './Modal.jsx';
 import LineageView from './LineageView.jsx';
-import { authorizedFetch, uploads, projects as apiProjects } from '../api/index.js';
+import { authorizedFetch, getUser, uploads, projects as apiProjects } from '../api/index.js';
 import { toast } from './toast.js';
 import { pillarTargetsForDocType } from '../utils/source-download.js';
 import { t, useLang } from '../i18n/index.js';
@@ -17,14 +17,19 @@ function steps() {
   return [t('up.step_upload'), t('up.step_configure'), t('up.preview'), t('up.done')];
 }
 
-export default function UploadWizard({ open, onClose, onDone, defaultProjectId, startBulk }) {
+export default function UploadWizard({ open, onClose, onDone, defaultProjectId, defaultDocType = '', startBulk }) {
   const titleId = useId();
   useLang(); // nhãn trong wizard phải đổi theo nút [VI|EN] khi đang mở
+  const me = getUser();
+  const viewerRole = String(me?.role || '').toLowerCase();
+  const canCreateProject = !me || ['admin', 'pm'].includes(viewerRole);
+  const canCreateZone = !me || ['admin', 'pm', 'site'].includes(viewerRole);
   const [step, setStep] = useState(0);
   const [file, setFile] = useState(null);
   const fileInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [uploadId, setUploadId] = useState(null);
+  const [uploadConflict, setUploadConflict] = useState('');
 
   // Bulk intake: multi-file / folder / zip (each staged individually server-side)
   const [bulkMode, setBulkMode] = useState(!!startBulk);
@@ -40,7 +45,8 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   // Step 2 state
   const [projects, setProjects] = useState([]);
   const [docTypes, setDocTypes] = useState([]);
-  const [projectId, setProjectId] = useState(defaultProjectId || '');
+  const [projectChoice, setProjectChoice] = useState(null);
+  const projectId = projectChoice ?? (defaultProjectId ? String(defaultProjectId) : '');
   const [zoneId, setZoneId] = useState('');
   const [manualDocType, setDocType] = useState('');
   const {data: zones, setData: setZones} = useAsyncResource(projectId || null, async () => {
@@ -78,9 +84,9 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   useEffect(() => {
     if (!open) {
       const t = setTimeout(() => {
-        setStep(0); setFile(null); setUploadId(null);
+        setStep(0); setFile(null); setUploadId(null); setUploadConflict('');
         setBulkMode(!!startBulk); setBulkFiles([]); setBulkResult(null); setBulkBusy(false);
-        setProjectId(defaultProjectId || ''); setZoneId(''); setDocType('');
+        setProjectChoice(null); setZoneId(''); setDocType('');
         setPreview(null); setResult(null); setProfile(null); setCommitLineage(null);
         setNewProjectOpen(false); setNewZoneOpen(false);
         setNewProject({ code: '', name_vi: '', package: 'MEP' });
@@ -119,11 +125,12 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
     });
     return guess?.id || '';
   })();
-  const docType = manualDocType || guessedDocType;
+  const docType = manualDocType || guessedDocType || profile?.suggested_doc_type?.doc_type || defaultDocType || '';
 
   const handleUpload = useCallback(async () => {
     if (!file) return;
     setUploading(true);
+    setUploadConflict('');
     setProfile(null);
     setCommitLineage(null);
     try {
@@ -133,7 +140,11 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
       uploads.wizard.profile(r.upload_id).then(setProfile).catch(() => {});
       setStep(1);
     } catch (e) {
-      toast.error(t('up.err_upload') + e.message);
+      const msg = String(e?.message || '');
+      if (e?.code === 'UPLOAD_ALREADY_COMMITTED' || /đã được nạp|trùng nội dung|already.*committed/i.test(msg)) {
+        setUploadConflict(msg);
+      }
+      toast.error(t('up.err_upload') + msg);
     } finally {
       setUploading(false);
     }
@@ -143,6 +154,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   // gửi nhầm ingestor hoặc zone 404 mà người dùng không thấy mình đã chọn gì.
   const pickFile = useCallback((next) => {
     setFile(next || null);
+    setUploadConflict('');
     setDocType('');
     setZoneId('');
     setUploadId(null);
@@ -221,7 +233,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
     try {
       const p = await uploads.createProject(newProject);
       setProjects(prev => [...prev, p]);
-      setProjectId(p.id);
+      setProjectChoice(String(p.id));
       setZoneId(''); // dự án mới ⇒ zone của dự án trước không còn hợp lệ
       setNewProjectOpen(false);
       setNewProject({ code: '', name_vi: '', package: 'MEP' });
@@ -315,8 +327,8 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                 <button data-testid="upload-bulk-mode" className={`btn ${bulkMode ? '' : 'btn-secondary'}`} onClick={() => setBulkMode(true)}>{t('up.multi_label')}</button>
               </div>
               {!bulkMode ? (
-              <div
-                className={`wizard-dropzone ${file ? 'has-file' : ''}`}
+                <div className="wizard-dropzone-wrap">
+                  <div className={`wizard-dropzone ${file ? 'has-file' : ''}`}
                 role="button"
                 tabIndex={0}
                 aria-label={t('up.drag_drop')}
@@ -352,6 +364,13 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   e.target.value = '';
                   pickFile(next);
                 }} />
+              </div>
+              {uploadConflict && (
+                <div className="wizard-suggestion-card" data-testid="wizard-conflict-banner" style={{ marginTop: 10, padding: '8px 12px', borderRadius: 8, border: '1px solid #f59e0b', background: 'rgba(245, 158, 11, 0.08)', fontSize: 12 }}>
+                  <strong>{uploadConflict}</strong>
+                  <div className="meta" style={{ marginTop: 4 }}>{t('up.conflict_hint')}</div>
+                </div>
+              )}
               </div>
               ) : (
               <div>
@@ -406,11 +425,11 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   <div className="wizard-field-row">
                     {/* Đổi dự án thì zone đang chọn thuộc dự án cũ: gửi kèm là
                         404 (hoặc tệ hơn, gắn file vào zone dự án khác). */}
-                    <select data-testid="wizard-project-select" value={projectId} onChange={e => { setProjectId(e.target.value); setZoneId(''); }}>
+                    <select data-testid="wizard-project-select" value={projectId} onChange={e => { setProjectChoice(e.target.value); setZoneId(''); }}>
                       <option value="">{t('up.project_ph')}</option>
                       {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name_vi || p.code}</option>)}
                     </select>
-                    <button className="btn-text" onClick={() => setNewProjectOpen(true)}>{t('up.btn_new')}</button>
+                    {canCreateProject && <button className="btn-text" onClick={() => setNewProjectOpen(true)}>{t('up.btn_new')}</button>}
                   </div>
                 ) : (
                   <div className="wizard-inline-form">
@@ -430,7 +449,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                       <option value="">{t('up.zone_ph')}</option>
                       {zones.map(z => <option key={z.id} value={z.id}>{z.code} — {z.name_vi || z.name_en}</option>)}
                     </select>
-                    {projectId && <button className="btn-text" onClick={() => setNewZoneOpen(true)}>{t('up.btn_new')}</button>}
+                    {projectId && canCreateZone && <button className="btn-text" onClick={() => setNewZoneOpen(true)}>{t('up.btn_new')}</button>}
                   </div>
                 ) : (
                   <div className="wizard-inline-form">

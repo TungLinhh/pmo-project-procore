@@ -13,6 +13,7 @@ import { requireAuth } from '../lib/auth.js';
 import { permissionMiddleware } from '../lib/permission-middleware.js';
 import { getDb } from '../db/index.js';
 import { checkProjectAccess } from '../lib/project-access.js';
+import { canAccessUpload } from '../lib/upload-access.js';
 import { errorBody } from '../lib/error-body.js';
 import { resolveRecordProvenance } from '../lib/provenance.js';
 
@@ -278,6 +279,40 @@ export async function buildUploadGraph(db, tenantId, uploadId, { projectId = nul
     }
   }
 
+  // AP (`sp_ap.js`) records `upload #<id>` inside `payment_requests.notes` rather
+  // than a dedicated `upload_id` column; surface those rows in upload lineage too.
+  const prParams = [tenant, `upload #${uid}($|[^0-9])`];
+  let prWhere = `FROM payment_requests pr
+    JOIN invoices i ON i.id = pr.invoice_id
+    JOIN contracts c ON c.id = i.contract_id
+    JOIN projects p ON p.id = c.project_id
+    WHERE p.tenant_id = ? AND pr.notes ~* ?`;
+  if (projectId != null) { prWhere += ' AND c.project_id = ?'; prParams.push(projectId); }
+  const [prCountRow, prRows] = await Promise.all([
+    db.prepare(`SELECT COUNT(*)::int AS c ${prWhere}`).getAsync(...prParams),
+    db.prepare(`SELECT pr.id, COALESCE(NULLIF(pr.request_no,''), '#' || pr.id::text) AS title ${prWhere} ORDER BY pr.id ASC LIMIT ${SAMPLE_PER_TABLE}`).allAsync(...prParams),
+  ]);
+  const prCount = prCountRow?.c ?? prRows.length;
+  if (prCount > 0) {
+    const tableId = 'table:payment_requests';
+    if (graph.addNode({
+      id: tableId, kind: 'table', label: 'Payment requests', table: 'payment_requests',
+      entityType: 'payment_request', count: prCount,
+    })) {
+      graph.addEdge(fileNode.id, tableId);
+      for (const row of prRows) {
+        const rowId = `row:payment_requests:${row.id}`;
+        const title = cleanTitle(row.title, row.id);
+        if (graph.addNode({
+          id: rowId, kind: 'row', label: title, title,
+          entityType: 'payment_request', table: 'payment_requests', rowId: row.id,
+        })) {
+          graph.addEdge(tableId, rowId);
+        }
+      }
+    }
+  }
+
   const audits = await db.prepare(
     `SELECT id, action, resource_type, resource_id, created_at FROM audit_log
       WHERE tenant_id = ? AND (context->>'upload_id' = ? OR (resource_type = 'file_upload' AND resource_id = ?))
@@ -412,6 +447,12 @@ router.get('/by-upload/:uploadId', async (req, res) => {
     if (req.query.project_id != null && req.query.project_id !== '') {
       projectId = posInt(req.query.project_id);
       if (projectId == null) return res.status(400).json({ error: 'project_id must be a positive integer' });
+    }
+    const upload = await getDb().prepare(
+      'SELECT id, tenant_id, project_id, created_by, expected_doc_type FROM file_uploads WHERE id = ? AND tenant_id = ?',
+    ).getAsync(uploadId, req.user.tenant_id);
+    if (!upload || !(await canAccessUpload(req.user, upload))) {
+      return res.status(404).json({ error: 'Upload not found' });
     }
     const result = await buildUploadGraph(getDb(), req.user.tenant_id, uploadId, { projectId });
     if (!result) return res.status(404).json({ error: 'Upload not found' });

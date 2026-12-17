@@ -16,6 +16,8 @@ import PageShell from '../components/PageShell.jsx';
 import DataState from '../components/PageState.jsx';
 import Modal from '../components/Modal.jsx';
 import ApprovalTrail from '../components/ApprovalTrail.jsx';
+import UploadWizard from '../components/UploadWizard.jsx';
+import { ICON } from '../icons.jsx';
 import { toast } from '../components/toast.js';
 
 const PAGE_SIZE = 20;
@@ -40,6 +42,8 @@ export default function Submittals() {
   useLang();
   const canWrite = usePermission('shop', 'write');
   const canApprove = usePermission('shop', 'approve');
+  const canUpload = usePermission('file_upload', 'write');
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [projectId, setProjectId] = useProjectSelection();
   const [projectError, setProjectError] = useState(null);
   const [searchParams] = useSearchParams();
@@ -147,7 +151,16 @@ export default function Submittals() {
     <PageShell
       title={t('subm.title')}
       description={t('subm.description')}
-      actions={canWrite && <button className="btn btn-primary" data-testid="submittal-new" onClick={() => setCreateOpen(true)}>{t('subm.new')}</button>}
+      actions={(
+        <div className="u-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {projectId && canWrite && canUpload && (
+            <button type="button" className="btn btn-secondary" data-testid="pillar-upload-btn" onClick={() => setUploadOpen(true)}>
+              <ICON.upload size={14} />{t('up.import_file')}
+            </button>
+          )}
+          {canWrite && <button className="btn btn-primary" data-testid="submittal-new" onClick={() => setCreateOpen(true)}>{t('subm.new')}</button>}
+        </div>
+      )}
     >
       <section className="toolbar" aria-label={t('subm.title')}>
         <input
@@ -412,6 +425,13 @@ export default function Submittals() {
           )}
         </Modal>
       )}
+      <UploadWizard
+        open={uploadOpen}
+        onClose={() => { setUploadOpen(false); setReload((n) => n + 1); }}
+        onDone={() => setReload((n) => n + 1)}
+        defaultProjectId={projectId}
+        defaultDocType="shop_drawing"
+      />
     </PageShell>
   );
 }

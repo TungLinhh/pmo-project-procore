@@ -16,6 +16,8 @@ import DataState from '../components/PageState.jsx';
 import Modal from '../components/Modal.jsx';
 import ApprovalTrail from '../components/ApprovalTrail.jsx';
 import TablePagination from '../components/TablePagination.jsx';
+import UploadWizard from '../components/UploadWizard.jsx';
+import { ICON } from '../icons.jsx';
 import { useServerPage } from '../hooks/usePagination.js';
 import { toast } from '../components/toast.js';
 
@@ -97,6 +99,8 @@ export default function Procurement() {
   const canWrite = usePermission('material', 'write');
   const canApprove = usePermission('material', 'approve');
   const canManageWarehouse = usePermission('master_data', 'write');
+  const canUpload = usePermission('file_upload', 'write');
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const [tab, setTab] = useState('mr');
   const [vendors, setVendors] = useState([]);
@@ -333,10 +337,19 @@ export default function Procurement() {
     <PageShell
       title={t('proc.title')}
       description={t('proc.description')}
-      actions={projectId && canManageWarehouse && (
-        <button className="btn btn-secondary" data-testid="proc-new-warehouse" onClick={() => setWarehouseOpen(true)}>
-          {t('proc.new_warehouse')}
-        </button>
+      actions={projectId && ((canWrite && canUpload) || canManageWarehouse) && (
+        <div className="u-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {canWrite && canUpload && (
+            <button type="button" className="btn btn-secondary" data-testid="pillar-upload-btn" onClick={() => setUploadOpen(true)}>
+              <ICON.upload size={14} />{t('up.import_file')}
+            </button>
+          )}
+          {canManageWarehouse && (
+            <button className="btn btn-secondary" data-testid="proc-new-warehouse" onClick={() => setWarehouseOpen(true)}>
+              {t('proc.new_warehouse')}
+            </button>
+          )}
+        </div>
       )}
     >
       {error && <DataState kind="error" error={projectError ? undefined : error} reason={projectError ? error.message : undefined} retry={refresh} />}
@@ -792,6 +805,13 @@ export default function Procurement() {
           </form>
         </Modal>
       )}
+      <UploadWizard
+        open={uploadOpen}
+        onClose={() => { setUploadOpen(false); refresh(); }}
+        onDone={refresh}
+        defaultProjectId={projectId}
+        defaultDocType="material_supply"
+      />
     </PageShell>
   );
 }

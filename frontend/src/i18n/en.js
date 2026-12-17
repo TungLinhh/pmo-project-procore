@@ -2090,6 +2090,8 @@ export default {
   'sl.in_review': 'In review',
   'sl.overdue': 'OVERDUE',
   'up.btn_excel': 'Upload Excel',
+  'up.import_file': 'Import file',
+  'up.conflict_hint': 'This file matches an already-committed upload byte-for-byte, so overwriting is blocked to protect in-app edits.',
   // Remaining 1–3 word labels — wave 14. See `scripts/check-hardcoded-labels.mjs`:
   // the original i18n meter only counted Vietnamese literals.
   'g.ack': 'Ack',

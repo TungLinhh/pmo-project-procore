@@ -26,8 +26,16 @@ try {
 
   const ceoTok = await loginAs('ceo@hbg.com');
   const pmTok = await loginAs('pm@hbg.com');
+  const pmoTok = await loginAs('pmo@hbg.com');
   const adminTok = await loginAs('admin@hbg.com');
-  ok(!!ceoTok && !!pmTok && !!adminTok, 'logged in as ceo@hbg.com, pm@hbg.com, and admin@hbg.com');
+  const techTok = await loginAs('technical@hbg.com');
+  const procTok = await loginAs('procurement@hbg.com');
+  const acctTok = await loginAs('accounting@hbg.com');
+  const siteTok = await loginAs('site@hbg.com');
+  ok(
+    !!(ceoTok && pmTok && pmoTok && adminTok && techTok && procTok && acctTok && siteTok),
+    'all 8 role accounts (ceo, pm, pmo, admin, technical, procurement, accounting, site) logged in',
+  );
 
   const projs = await api('/api/projects', { headers: auth(ceoTok) });
   const list = Array.isArray(projs.data) ? projs.data : projs.data?.rows || [];
@@ -115,6 +123,53 @@ try {
     ok(false, 'expected at least 1 clickable assistant-citation-btn');
   }
 
+  // Verify CEO never sees pillar-upload-btn on any of the 4 pillar pages
+  for (const pillarPath of ['/hq/submittals', '/hq/procurement', '/hq/construction', '/hq/payment']) {
+    await page.goto(`${BASE}${pillarPath}?project=${PID}`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(300);
+    const btnCount = await page.locator('[data-testid="pillar-upload-btn"]').count();
+    ok(btnCount === 0, `CEO sees 0 pillar-upload-btn on ${pillarPath} (got ${btnCount})`);
+  }
+
+  // Verify Technical sees pillar-upload-btn on /hq/submittals
+  await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
+  await page.fill('input[type="email"], input[type="text"]', 'technical@hbg.com');
+  await page.fill('input[type="password"]', 'admin123');
+  await page.click('button[type="submit"]');
+  await page.waitForTimeout(800);
+  await page.goto(`${BASE}/hq/submittals?project=${LIVE_ID}`, { waitUntil: 'networkidle' });
+  await page.locator('[data-testid="pillar-upload-btn"]').waitFor({ timeout: 8000 });
+  ok(true, 'TECHNICAL sees pillar-upload-btn on /hq/submittals');
+
+  // Verify Procurement sees pillar-upload-btn on /hq/procurement
+  await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
+  await page.fill('input[type="email"], input[type="text"]', 'procurement@hbg.com');
+  await page.fill('input[type="password"]', 'admin123');
+  await page.click('button[type="submit"]');
+  await page.waitForTimeout(800);
+  await page.goto(`${BASE}/hq/procurement?project=${LIVE_ID}`, { waitUntil: 'networkidle' });
+  await page.locator('[data-testid="pillar-upload-btn"]').waitFor({ timeout: 8000 });
+  ok(true, 'PROCUREMENT sees pillar-upload-btn on /hq/procurement');
+
+  // Verify Accounting sees pillar-upload-btn on /hq/payment
+  await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
+  await page.fill('input[type="email"], input[type="text"]', 'accounting@hbg.com');
+  await page.fill('input[type="password"]', 'admin123');
+  await page.click('button[type="submit"]');
+  await page.waitForTimeout(800);
+  await page.goto(`${BASE}/hq/payment?project=${LIVE_ID}`, { waitUntil: 'networkidle' });
+  await page.locator('[data-testid="pillar-upload-btn"]').waitFor({ timeout: 8000 });
+  ok(true, 'ACCOUNTING sees pillar-upload-btn on /hq/payment');
+
+  // Verify Site navigates to /field/daily-report cleanly
+  await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
+  await page.fill('input[type="email"], input[type="text"]', 'site@hbg.com');
+  await page.fill('input[type="password"]', 'admin123');
+  await page.click('button[type="submit"]');
+  await page.waitForTimeout(800);
+  await page.goto(`${BASE}/field/daily-report?project=${PID}`, { waitUntil: 'networkidle' });
+  ok(page.url().includes('/field/daily-report'), `SITE opens /field/daily-report cleanly (${page.url()})`);
+
   // 2c) Admin Playwright UI UploadWizard check on PITCH-LIVE (03_Tien_do_Primavera_SaigonHorizon.xlsx)
   await page.evaluate(({ tok }) => {
     localStorage.setItem('pmo_token', tok);
@@ -145,58 +200,75 @@ try {
 
   ok(pageErrs.length === 0 && api5xx.length === 0, `0 JS/API errors during UI walk (page=${pageErrs.length}, api5xx=${api5xx.length})`);
 
-  // 3. Complete 4-Pillar API Ingest Pipeline into PITCH-LIVE
-  async function stageAndCommit(filename, mime, filePath, docType, targetProjectId) {
+  // 3. Complete 8-role 4-Pillar API Ingest Pipeline into PITCH-LIVE
+  const fdCeo = new FormData();
+  fdCeo.append('file', new Blob([readFileSync(join(TMP_PACK, '01_Shopdrawing_ThapA_BoSung.xlsx'))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'ceo-blocked.xlsx');
+  const ceoUpRes = await fetch(`${BASE}/api/upload`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${ceoTok}` },
+    body: fdCeo,
+  });
+  ok(ceoUpRes.status === 403, `CEO cannot POST /api/upload directly (HTTP ${ceoUpRes.status})`);
+
+  async function stageAndCommit(token, filename, mime, filePath, docType, targetProjectId) {
     const fd = new FormData();
     fd.append('file', new Blob([readFileSync(filePath)], { type: mime }), filename);
     const up = await fetch(`${BASE}/api/upload`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${adminTok}` },
+      headers: { Authorization: `Bearer ${token}` },
       body: fd,
     }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
     if (up.status !== 201 || !up.body?.upload_id) {
       throw new Error(`stage ${filename} failed: HTTP ${up.status} ${JSON.stringify(up.body)}`);
     }
     const uploadId = up.body.upload_id;
-    const prof = await api(`/api/upload/${uploadId}/profile`, { headers: auth(adminTok) });
+    const prof = await api(`/api/upload/${uploadId}/profile`, { headers: auth(token) });
     const cfg = await api(`/api/upload/${uploadId}/configure`, {
       method: 'POST',
-      headers: auth(adminTok),
+      headers: auth(token),
       body: JSON.stringify({ project_id: targetProjectId, doc_type: docType }),
     });
     if (cfg.status !== 200) throw new Error(`configure ${filename} failed: HTTP ${cfg.status} ${JSON.stringify(cfg.data)}`);
     const cmt = await api(`/api/upload/${uploadId}/commit`, {
       method: 'POST',
-      headers: auth(adminTok),
+      headers: auth(token),
       body: JSON.stringify({}),
     });
     if (cmt.status !== 200 || cmt.data?.status !== 'SUCCESS') {
       throw new Error(`commit ${filename} failed: HTTP ${cmt.status} ${JSON.stringify(cmt.data)}`);
     }
-    return { uploadId, profile: prof.data, configure: cfg.data, commit: cmt.data };
+    const linSelf = await api(`/api/lineage/by-upload/${uploadId}`, { headers: auth(token) });
+    if (linSelf.status !== 200 || !(linSelf.data?.nodes?.length >= 2)) {
+      throw new Error(`lineage/by-upload for uploader failed: HTTP ${linSelf.status}`);
+    }
+    return { uploadId, profile: prof.data, configure: cfg.data, commit: cmt.data, lineage: linSelf.data };
   }
 
   const xlsxMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-  const rShop = await stageAndCommit('01_Shopdrawing_ThapA_BoSung.xlsx', xlsxMime, join(TMP_PACK, '01_Shopdrawing_ThapA_BoSung.xlsx'), 'shop_drawing', LIVE_ID);
-  ok(rShop.commit.ok === 3, `PITCH-LIVE Pillar 1 shop_drawing committed ok=3 (${rShop.commit.ok})`);
+  const rShop = await stageAndCommit(techTok, '01_Shopdrawing_ThapA_BoSung.xlsx', xlsxMime, join(TMP_PACK, '01_Shopdrawing_ThapA_BoSung.xlsx'), 'shop_drawing', LIVE_ID);
+  ok(rShop.commit.ok === 3, `TECHNICAL commits Pillar 1 shop_drawing + lineage ok=3 (${rShop.commit.ok})`);
 
-  const rMat = await stageAndCommit('02_Vat_tu_Cung_ung_BoSung.xlsx', xlsxMime, join(TMP_PACK, '02_Vat_tu_Cung_ung_BoSung.xlsx'), 'material_supply', LIVE_ID);
-  ok(rMat.commit.ok === 3, `PITCH-LIVE Pillar 2 material_supply committed ok=3 (${rMat.commit.ok})`);
+  const rMat = await stageAndCommit(procTok, '02_Vat_tu_Cung_ung_BoSung.xlsx', xlsxMime, join(TMP_PACK, '02_Vat_tu_Cung_ung_BoSung.xlsx'), 'material_supply', LIVE_ID);
+  ok(rMat.commit.ok === 3, `PROCUREMENT commits Pillar 2 material_supply + lineage ok=3 (${rMat.commit.ok})`);
 
-  const rSpAp = await stageAndCommit('04_Thanh_toan_NCC_AP_SaigonHorizon.xlsx', xlsxMime, join(TMP_PACK, '04_Thanh_toan_NCC_AP_SaigonHorizon.xlsx'), 'supplier_payment', LIVE_ID);
-  ok(rSpAp.commit.ok === 3, `PITCH-LIVE Pillar 4 AP supplier_payment committed ok=3 (${rSpAp.commit.ok})`);
+  const rSpAp = await stageAndCommit(acctTok, '04_Thanh_toan_NCC_AP_SaigonHorizon.xlsx', xlsxMime, join(TMP_PACK, '04_Thanh_toan_NCC_AP_SaigonHorizon.xlsx'), 'supplier_payment', LIVE_ID);
+  ok(rSpAp.commit.ok === 3, `ACCOUNTING commits Pillar 4 AP supplier_payment + lineage ok=3 (${rSpAp.commit.ok})`);
 
-  const rAr = await stageAndCommit('05_Cong_no_CDT_AR_SaigonHorizon.xlsx', xlsxMime, join(TMP_PACK, '05_Cong_no_CDT_AR_SaigonHorizon.xlsx'), 'payment_ar', LIVE_ID);
-  ok(rAr.commit.ok === 6, `PITCH-LIVE Pillar 4 AR payment_ar committed ok=6 (${rAr.commit.ok})`);
+  const rAr = await stageAndCommit(pmoTok, '05_Cong_no_CDT_AR_SaigonHorizon.xlsx', xlsxMime, join(TMP_PACK, '05_Cong_no_CDT_AR_SaigonHorizon.xlsx'), 'payment_ar', LIVE_ID);
+  ok(rAr.commit.ok === 6, `PMO commits Pillar 4 AR payment_ar + lineage ok=6 (${rAr.commit.ok})`);
 
-  const rCsv = await stageAndCommit('06_Theo_doi_Vat_tu_Khong_STT.csv', 'text/csv', join(TMP_PACK, '06_Theo_doi_Vat_tu_Khong_STT.csv'), 'work_management', LIVE_ID);
-  ok(rCsv.commit.ok === 4, `PITCH-LIVE CSV without STT committed ok=4 (${rCsv.commit.ok})`);
+  const rCsv = await stageAndCommit(pmTok, '06_Theo_doi_Vat_tu_Khong_STT.csv', 'text/csv', join(TMP_PACK, '06_Theo_doi_Vat_tu_Khong_STT.csv'), 'work_management', LIVE_ID);
+  ok(rCsv.commit.ok === 4, `PM commits CSV without STT + lineage ok=4 (${rCsv.commit.ok})`);
 
-  // Verify lineage graph & file download for uploaded files
+  // Verify lineage graph & file download permissions
   const linShop = await api(`/api/lineage/by-upload/${rShop.uploadId}`, { headers: auth(ceoTok) });
-  ok(linShop.status === 200 && (linShop.data?.nodes?.length || 0) >= 3, `lineage/by-upload returns graph nodes (${linShop.data?.nodes?.length})`);
+  ok(linShop.status === 200 && (linShop.data?.nodes?.length || 0) >= 3, `CEO reads lineage/by-upload graph nodes (${linShop.data?.nodes?.length})`);
   const dlRes = await fetch(`${BASE}/api/uploads/${rMat.uploadId}/download`, { headers: auth(ceoTok) });
   ok(dlRes.status === 200 && (await dlRes.arrayBuffer()).byteLength > 100, `CEO downloads uploaded workbook bytes (HTTP ${dlRes.status})`);
+  const sitePayDl = await fetch(`${BASE}/api/uploads/${rSpAp.uploadId}/download`, { headers: auth(siteTok) });
+  ok(sitePayDl.status === 404, `SITE is blocked (404 non-disclosure) from payment workbook download (HTTP ${sitePayDl.status})`);
+  const sitePayApi = await api(`/api/projects/${LIVE_ID}/payment-requests`, { headers: auth(siteTok) });
+  ok(sitePayApi.status === 403, `SITE is blocked 403 from payment API (HTTP ${sitePayApi.status})`);
 
   // Verify CSV rows readable
   const csvRows = await api(`/api/uploads/${rCsv.uploadId}/rows`, { headers: auth(adminTok) });

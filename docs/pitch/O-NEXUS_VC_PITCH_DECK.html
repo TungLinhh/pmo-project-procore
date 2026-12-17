@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>O-NEXUS — VC Pitch Deck (Hệ điều hành Điều hành & Trí tuệ Danh mục Xây dựng)</title>
+  <style>
+    :root {
+      --bg-dark: #0b1220;
+      --bg-slate: #0f172a;
+      --bg-card-dark: rgba(20, 30, 52, 0.88);
+      --border-dark: rgba(148, 163, 184, 0.22);
+      --text-dark: #f8fafc;
+      --muted-dark: #94a3b8;
+      --bg-light: #f1f4f9;
+      --surface-light: #ffffff;
+      --border-light: #dce3ec;
+      --navy: #132a4a;
+      --text-light: #0f172a;
+      --muted-light: #475569;
+      --cyan: #38bdf8;
+      --cyan-deep: #0284c7;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #ef4444;
+      --violet: #8b5cf6;
+      --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #070b14;
+      color: var(--text-dark);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Stage */
+    .deck-viewport {
+      width: 100vw;
+      height: calc(100vh - 52px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 24px;
+      position: relative;
+    }
+
+    .slide {
+      display: none;
+      width: min(1320px, 100%);
+      height: min(742px, 100%);
+      aspect-ratio: 16 / 9;
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      padding: 42px 52px 36px;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .slide.active { display: flex; }
+
+    .slide.dark {
+      background: radial-gradient(1200px 620px at 88% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+                  linear-gradient(160deg, var(--bg-dark) 0%, var(--bg-slate) 100%);
+      color: var(--text-dark);
+    }
+    .slide.light {
+      background: linear-gradient(180deg, #f8fafc 0%, var(--bg-light) 100%);
+      color: var(--text-light);
+      border-color: var(--border-light);
+    }
+
+    /* Top kicker + header */
+    .slide-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+    .slide.light .kicker { color: var(--cyan-deep); }
+    .kicker-dot {
+      width: 8px; height: 8px; border-radius: 2px;
+      background: currentColor;
+      display: inline-block;
+    }
+    .slide-tag {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-dark);
+      color: var(--muted-dark);
+    }
+    .slide.light .slide-tag {
+      border-color: var(--border-light);
+      color: var(--muted-light);
+      background: #fff;
+    }
+
+    h1 {
+      font-size: clamp(32px, 3.6vw, 48px);
+      line-height: 1.12;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+    h2 {
+      font-size: clamp(24px, 2.5vw, 33px);
+      line-height: 1.18;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--muted-dark);
+      max-width: 880px;
+    }
+    .slide.light .subtitle { color: var(--muted-light); }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+      min-height: 0;
+    }
+
+    .slide-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted-dark);
+      border-top: 1px solid var(--border-dark);
+      padding-top: 10px;
+      margin-top: 10px;
+    }
+    .slide.light .slide-footer {
+      color: var(--muted-light);
+      border-top-color: var(--border-light);
+    }
+
+    /* Layout helpers */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .split-55 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: stretch; }
+    .split-45 { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 22px; align-items: stretch; }
+
+    /* Cards */
+    .card {
+      border-radius: 10px;
+      padding: 16px 18px;
+      border: 1px solid var(--border-dark);
+      background: var(--bg-card-dark);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .slide.light .card {
+      background: var(--surface-light);
+      border-color: var(--border-light);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .card.accent-top-cyan { border-top: 3px solid var(--cyan); }
+    .card.accent-top-emerald { border-top: 3px solid var(--emerald); }
+    .card.accent-top-amber { border-top: 3px solid var(--amber); }
+    .card.accent-top-rose { border-top: 3px solid var(--rose); }
+    .card.accent-top-navy { border-top: 3px solid var(--navy); }
+    .card.accent-left-cyan { border-left: 4px solid var(--cyan); }
+    .card.accent-left-emerald { border-left: 4px solid var(--emerald); }
+    .card.accent-left-amber { border-left: 4px solid var(--amber); }
+    .card.accent-left-rose { border-left: 4px solid var(--rose); }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card p, .card li {
+      font-size: 13.5px;
+      line-height: 1.48;
+      color: var(--muted-dark);
+    }
+    .slide.light .card p, .slide.light .card li { color: var(--muted-light); }
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    ul.clean li { position: relative; padding-left: 16px; }
+    ul.clean li::before {
+      content: "▪";
+      position: absolute;
+      left: 0;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+    .slide.light ul.clean li::before { color: var(--cyan-deep); }
+
+    .stat-num {
+      font-size: 30px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .c-cyan { color: var(--cyan); }
+    .c-emerald { color: var(--emerald); }
+    .c-amber { color: var(--amber); }
+    .c-rose { color: var(--rose); }
+    .slide.light .c-cyan { color: var(--cyan-deep); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .slide.light .pill {
+      background: #e0f2fe;
+      color: #0369a1;
+      border-color: #bae6fd;
+    }
+    .pill.emerald { background: rgba(16, 185, 129, 0.15); color: var(--emerald); border-color: rgba(16, 185, 129, 0.35); }
+    .pill.amber { background: rgba(245, 158, 11, 0.15); color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }
+    .pill.rose { background: rgba(239, 68, 68, 0.15); color: var(--rose); border-color: rgba(239, 68, 68, 0.35); }
+    .slide.light .pill.emerald { background: #d1fae5; color: #047857; border-color: #a7f3d0; }
+    .slide.light .pill.amber { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+    .slide.light .pill.rose { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+
+    /* Table */
+    table.pitch-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.8px;
+      background: var(--surface-light);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border-light);
+    }
+    .slide.dark table.pitch-table {
+      background: var(--bg-card-dark);
+      border-color: var(--border-dark);
+    }
+    table.pitch-table th {
+      text-align: left;
+      padding: 9px 12px;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      background: #e2e8f0;
+      color: var(--navy);
+      border-bottom: 1px solid var(--border-light);
+    }
+    .slide.dark table.pitch-table th {
+      background: rgba(15, 23, 42, 0.95);
+      color: var(--cyan);
+      border-bottom-color: var(--border-dark);
+    }
+    table.pitch-table td {
+      padding: 8.5px 12px;
+      border-bottom: 1px solid var(--border-light);
+      color: var(--text-light);
+      vertical-align: top;
+    }
+    .slide.dark table.pitch-table td {
+      border-bottom-color: var(--border-dark);
+      color: var(--text-dark);
+    }
+    table.pitch-table tr:last-child td { border-bottom: none; }
+    .mono { font-family: var(--font-mono); font-size: 12px; }
+
+    /* Flow banner */
+    .flow-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+    .flow-step {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-dark);
+      background: rgba(15, 23, 42, 0.72);
+      position: relative;
+    }
+    .slide.light .flow-step {
+      background: #fff;
+      border-color: var(--border-light);
+    }
+    .flow-step .step-idx {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+    .slide.light .flow-step .step-idx { color: var(--cyan-deep); }
+
+    /* Mock Foundry UI diagram */
+    .ui-frame {
+      border-radius: 10px;
+      border: 1px solid var(--border-light);
+      background: #fff;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 52px 1fr;
+      height: 100%;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+    .ui-rail {
+      background: #0f172a;
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .ui-rail-dot {
+      width: 26px; height: 26px; border-radius: 6px;
+      background: rgba(148, 163, 184, 0.16);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .ui-rail-dot.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-left: 3px solid #38bdf8;
+    }
+    .ui-canvas {
+      padding: 14px;
+      background: #f1f4f9;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ui-mini-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .ui-mini-card {
+      background: #fff;
+      border: 1px solid #dce3ec;
+      border-radius: 7px;
+      padding: 8px;
+      font-size: 11px;
+    }
+
+    /* Bottom presenter toolbar */
+    .toolbar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 52px;
+      background: #0f172a;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 40;
+      font-size: 13px;
+    }
+    .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 10px; }
+    .nav-btn {
+      background: rgba(148, 163, 184, 0.12);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-btn:hover { background: rgba(56, 189, 248, 0.2); border-color: var(--cyan); }
+    .nav-btn.primary { background: var(--cyan-deep); border-color: var(--cyan); }
+    .progress-track {
+      width: 180px;
+      height: 6px;
+      background: rgba(148, 163, 184, 0.2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--cyan);
+      transition: width 0.2s ease;
+    }
+
+    /* Speaker Notes Drawer */
+    .notes-drawer {
+      position: fixed;
+      right: 20px;
+      bottom: 64px;
+      width: min(460px, calc(100vw - 40px));
+      background: rgba(15, 23, 42, 0.97);
+      border: 1px solid var(--cyan);
+      border-radius: 10px;
+      padding: 16px 18px;
+      z-index: 50;
+      display: none;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .notes-drawer.open { display: block; }
+    .notes-drawer h4 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+    .notes-drawer p { font-size: 13px; line-height: 1.55; color: #e2e8f0; }
+
+    /* Grid Overview Modal */
+    .grid-overlay {
+      position: fixed;
+      inset: 0 0 52px 0;
+      background: rgba(7, 11, 20, 0.95);
+      z-index: 45;
+      display: none;
+      padding: 28px;
+      overflow-y: auto;
+    }
+    .grid-overlay.open { display: block; }
+    .thumb-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 14px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .thumb {
+      background: #0f172a;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 14px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .thumb.current { border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25); }
+    .thumb-num { font-family: var(--font-mono); font-size: 11px; color: var(--cyan); margin-bottom: 4px; }
+    .thumb-title { font-size: 13.5px; font-weight: 700; color: #f8fafc; }
+
+    @media print {
+      @page { size: landscape; margin: 0; }
+      html, body { overflow: visible; background: #fff; }
+      .toolbar, .notes-drawer, .grid-overlay { display: none !important; }
+      .deck-viewport { display: block; height: auto; padding: 0; }
+      .slide {
+        display: flex !important;
+        width: 100%;
+        height: 100vh;
+        border-radius: 0;
+        page-break-after: always;
+        break-after: page;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck-viewport" id="deck">
+
+    <!-- SLIDE 1: COVER -->
+    <section class="slide dark active" data-title="O-NEXUS — Hệ điều hành Điều hành Xây dựng" data-note="Thời lượng: 0:45. Chào nhà đầu tư. Định vị ngay từ câu đầu: O-NEXUS không làm thêm một app ghi chép rời rạc. Chúng tôi xây lớp điều hành và trí tuệ quyết định nằm trên toàn bộ dữ liệu phân mảnh của chủ đầu tư và tổng thầu.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>O-NEXUS · CONSTRUCTION INTELLIGENCE OS</span>
+        <span class="slide-tag">VC PITCH DECK · 2026</span>
+      </div>
+      <div class="slide-body split-55">
+        <div style="display:flex; flex-direction:column; justify-content:center; gap:18px;">
+          <div class="pill">CHỦ ĐẦU TƯ &amp; TỔNG THẦU · B2B SAAS</div>
+          <h1>Thông tin đến <span class="c-cyan">trước</span> vấn đề.<br/>Ra quyết định có bằng chứng gốc.</h1>
+          <p class="subtitle">
+            O-NEXUS hợp nhất hồ sơ kỹ thuật, vật tư, hiện trường và dòng tiền của hàng chục dự án từ các tệp Excel, Primavera, CSV, ZIP rời rạc thành một <strong>Phòng điều hành sống</strong> — tự truy vết SHA-256 tới từng dòng chứng từ và sinh phương án tăng tốc kiểm soát 4 mắt.
+          </p>
+          <div style="display:flex; gap:14px; flex-wrap:wrap; margin-top:6px;">
+            <span class="pill emerald">4 Trụ cột nối vòng có cổng</span>
+            <span class="pill">Ingest thích ứng kiểu Foundry</span>
+            <span class="pill amber">AI xác định · Không bịa số</span>
+          </div>
+        </div>
+        <div class="card accent-top-cyan" style="justify-content:space-between;">
+          <div class="card-title">Bốn con số cốt lõi của MVP đang chạy thật <span class="pill">LIVE</span></div>
+          <div class="grid-2" style="gap:12px;">
+            <div class="card" style="background:rgba(15,23,42,0.7);">
+              <div class="stat-num c-cyan">≤ 2</div>
+              <p>cú bấm từ danh mục xuống đúng dòng chứng từ / file Excel gốc</p>
+            </div>
+            <div class="card" style="background:rgba(15,23,42,0.7);">
+              <div class="stat-num c-emerald">4 / 4</div>
+              <p>trụ cột sáng lên tức thì từ tệp nhà thầu có sẵn</p>
+            </div>
+            <div class="card" style="background:rgba(15,23,42,0.7);">
+              <div class="stat-num c-amber">0%</div>
+              <p>sai số cộng gộp — tính bằng số nguyên micro từ gốc</p>
+            </div>
+            <div class="card" style="background:rgba(15,23,42,0.7);">
+              <div class="stat-num" style="color:#f8fafc;">8 vai trò</div>
+              <p>phân quyền ma trận + RLS cách ly đa tenant ở Postgres</p>
+            </div>
+          </div>
+          <p class="mono" style="font-size:11.5px; color:#94a3b8;">Nhấn phím [N] để bật/tắt ghi chú thuyết trình · [G] xem lưới 14 slide</p>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>O-NEXUS · Lớp điều hành &amp; trí tuệ dự án xây dựng</span>
+        <span>01 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: PROBLEM -->
+    <section class="slide light" data-title="Nỗi đau thực địa của Chủ đầu tư & Nhà thầu" data-note="Thời lượng: 1:00. Thiệt hại nghìn tỷ trong xây dựng ít khi bắt nguồn từ thiếu phần mềm kế toán — nó đến từ độ trễ thông tin giữa 4 khâu: Bản vẽ, Vật tư, Hiện trường và Tiền.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>01 · VẤN ĐỀ THỊ TRƯỜNG</span>
+        <span class="slide-tag">THE COST OF BLIND SPOTS</span>
+      </div>
+      <div class="slide-body">
+        <div>
+          <h2>Thiệt hại lớn nhất đến từ một gốc: <span style="color:#b91c1c;">Thông tin đến chậm hơn vấn đề</span></h2>
+          <p class="subtitle">Mỗi tuần giao ban CEO vẫn nghe báo cáo PowerPoint/Excel "tự làm đẹp" trong khi ngoài công trường đã tắc vật tư, trễ đường găng và thầu phụ dọa dừng việc vì chậm thanh toán.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card accent-top-rose">
+            <div class="card-title">1. Dữ liệu gãy thành ốc đảo</div>
+            <ul class="clean">
+              <li>Kỹ thuật giữ bảng Shopdrawing; Mua hàng giữ Excel vật tư; Chỉ huy trưởng giữ Nhật ký; Kế toán giữ sổ Công nợ.</li>
+              <li>Tổng hợp thủ công bằng copy-paste: cộng nhầm bảng tổng (`Sum`/`Tổng hợp`), số liệu vênh 10–30%.</li>
+            </ul>
+          </div>
+          <div class="card accent-top-amber">
+            <div class="card-title">2. Chậm dây chuyền không thấy sớm</div>
+            <ul class="clean">
+              <li>Thi công lắp khi Shopdrawing chưa duyệt → đập làm lại.</li>
+              <li>Huy động tổ đội khi vật tư còn kẹt PO → trả công chờ.</li>
+              <li>Nghiệm thu xong nhưng kẹt hồ sơ AP → nhà thầu phụ ngừng cấp hàng.</li>
+            </ul>
+          </div>
+          <div class="card accent-top-navy">
+            <div class="card-title">3. Phần mềm ngoại thất bại tại hiện trường</div>
+            <ul class="clean">
+              <li>Tính phí theo seat người dùng: thầu phụ &amp; đội thi công từ chối dùng.</li>
+              <li>Bắt buộc nhập tay lại từ đầu → xung đột thói quen Excel / Primavera có sẵn của kỹ sư.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>Vấn đề cốt lõi: không thiếu công cụ ghi chép, thiếu lớp tổng hợp sự thật &amp; chỉ điểm nút thắt</span>
+        <span>02 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: SOLUTION -->
+    <section class="slide dark" data-title="Giải pháp: 1 Phòng điều hành + 4 Trụ cột nối vòng" data-note="Thời lượng: 1:00. O-NEXUS kết nối 4 trụ cột thành một vòng nhân quả có cổng chặn, đặt trên nền dữ liệu tổng quát nhập một lần tại nguồn.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>02 · KIẾN TRÚC GIẢI PHÁP</span>
+        <span class="slide-tag">CLOSED-LOOP 4 PILLARS</span>
+      </div>
+      <div class="slide-body">
+        <div>
+          <h2>Bốn trụ cột nối vòng có cổng — Nhập tại nguồn, truy tới chứng từ</h2>
+          <p class="subtitle">Không nhập số tổng. Mọi KPI trên bảng điều hành của CEO đều tính trực tiếp từ bản ghi gốc và neo cổng phụ thuộc liên trụ cột.</p>
+        </div>
+        <div class="flow-bar">
+          <div class="flow-step" style="border-top:3px solid var(--cyan);">
+            <div class="step-idx">TRỤ 1 · KỸ THUẬT</div>
+            <div class="card-title">Shopdrawing &amp; BPTC</div>
+            <p style="font-size:12.5px; color:#cbd5e1; margin-top:6px;">Hồ sơ bản vẽ, RFI, công văn đi/đến theo chuỗi bản sửa. <strong>Cổng mở:</strong> Bản vẽ được duyệt mới cho phép trình vật tư &amp; thi công.</p>
+          </div>
+          <div class="flow-step" style="border-top:3px solid var(--amber);">
+            <div class="step-idx">TRỤ 2 · CUNG ỨNG</div>
+            <div class="card-title">Vật tư MR → PO → Kho</div>
+            <p style="font-size:12.5px; color:#cbd5e1; margin-top:6px;">Trình duyệt mẫu vật tư, yêu cầu mua hàng, đơn đặt, phiếu nhập kho (GRN). <strong>Cổng mở:</strong> Vật tư đủ mới huy động tổ đội hiệu quả.</p>
+          </div>
+          <div class="flow-step" style="border-top:3px solid var(--emerald);">
+            <div class="step-idx">TRỤ 3 · HIỆN TRƯỜNG</div>
+            <div class="card-title">Tiến độ &amp; Chất lượng</div>
+            <p style="font-size:12.5px; color:#cbd5e1; margin-top:6px;">Đường găng CPM, nhật ký công trường mobile, khối lượng BOQ verified, QA/NCR/HSE. Tách 2 bước nhập → duyệt độc lập.</p>
+          </div>
+          <div class="flow-step" style="border-top:3px solid var(--violet);">
+            <div class="step-idx">TRỤ 4 · DÒNG TIỀN</div>
+            <div class="card-title">Thanh toán AP &amp; AR</div>
+            <p style="font-size:12.5px; color:#cbd5e1; margin-top:6px;">Hợp đồng → Hóa đơn → Đề nghị thanh toán → Chi trả &amp; Giữ lại bảo hành. Nghiệm thu xong mới chi; tiền AR về nuôi đợt sau.</p>
+          </div>
+        </div>
+        <div class="card accent-left-cyan" style="flex-direction:row; align-items:center; justify-content:space-between; gap:20px;">
+          <div>
+            <strong>Nguyên tắc Bất biến:</strong> Importer <em>không bao giờ</em> tự đánh dấu "Đã thanh toán" — mọi đề nghị thanh toán nạp từ Excel dừng ở <span class="mono">PENDING</span> để kế toán đối soát tay &amp; ký duyệt.
+          </div>
+          <span class="pill emerald">ZERO SILENT WRITE</span>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>Nối thông mạch: Bản vẽ duyệt → Vật tư sẵn sàng → Thi công nghiệm thu → Dòng tiền AP/AR</span>
+        <span>03 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: MOAT 1 — FOUNDRY INGEST -->
+    <section class="slide light" data-title="Moat #1: Nạp dữ liệu thích ứng kiểu Palantir Foundry" data-note="Thời lượng: 1:10. Đây là lý do nhà thầu dùng ngay từ tuần đầu: không bắt bỏ Excel hay Primavera, ném file vào là hệ thống tự phân tích schema, chặn ghi trùng, lưu SHA-256 và lập sơ đồ truy vết.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>03 · LỢI THẾ CÔNG NGHỆ #1</span>
+        <span class="slide-tag">FOUNDRY-STYLE ADAPTIVE INGEST</span>
+      </div>
+      <div class="slide-body split-45">
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <h2>"Chuyển đổi số không đau" từ chính file Excel &amp; Primavera sẵn có</h2>
+          <p class="subtitle">Hệ thống chấp nhận file tiếng Việt lẫn tiếng Anh, CSV thiếu cột, hay cả thư mục ZIP hỗn hợp của nhà thầu.</p>
+          <div class="card accent-left-cyan">
+            <div class="card-title">Foundry Schema Profiler song ngữ</div>
+            <p>Tự đọc header thực tế (<span class="mono">Task ID</span>, <span class="mono">Start</span>, <span class="mono">Finish</span>, <span class="mono">% Complete</span>…), tính tỷ lệ lấp đầy (fill-rate %) từng cột, phân kiểu ngày/số/chữ và gợi ý đúng loại bảng dữ liệu.</p>
+          </div>
+          <div class="card accent-left-emerald">
+            <div class="card-title">Chặn tổng hợp trùng &amp; Lưu vết SHA-256</div>
+            <p>Tự động gắn nhãn <span class="mono">SKIPPED_REFERENCE</span> với sheet tổng hợp (<span class="mono">Tổng hợp</span>, <span class="mono">Sum</span>) và PDF ảnh kèm trong ZIP; lưu file gốc bằng mã băm nội dung SHA-256 để chống nạp trùng đè sửa đổi.</p>
+          </div>
+        </div>
+        <div class="card" style="background:#0f172a; color:#f8fafc; justify-content:space-between;">
+          <div class="card-title" style="color:#38bdf8;">Sơ đồ Truy vết Đầu–Cuối (Data Lineage DAG)</div>
+          <svg viewBox="0 0 540 310" width="100%" aria-label="Lineage Pipeline Diagram">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+              </marker>
+            </defs>
+            <!-- Stage 1 -->
+            <rect x="14" y="24" width="150" height="62" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+            <text x="26" y="48" fill="#38bdf8" font-size="11" font-weight="700" font-family="monospace">SOURCE FILE (SHA-256)</text>
+            <text x="26" y="68" fill="#f8fafc" font-size="12" font-weight="600">Primavera / Excel / ZIP</text>
+            <!-- Stage 2 -->
+            <rect x="195" y="24" width="150" height="62" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="1.5"/>
+            <text x="207" y="48" fill="#10b981" font-size="11" font-weight="700" font-family="monospace">SCHEMA PROFILER</text>
+            <text x="207" y="68" fill="#f8fafc" font-size="12" font-weight="600">Fill-rate · DocType · Gate</text>
+            <!-- Stage 3 -->
+            <rect x="376" y="24" width="150" height="62" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+            <text x="388" y="48" fill="#f59e0b" font-size="11" font-weight="700" font-family="monospace">STAGED PREVIEW</text>
+            <text x="388" y="68" fill="#f8fafc" font-size="12" font-weight="600">Chặn trùng · Xem trước</text>
+            <line x1="164" y1="55" x2="192" y2="55" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)"/>
+            <line x1="345" y1="55" x2="373" y2="55" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)"/>
+
+            <!-- Outputs 4 pillars -->
+            <rect x="14" y="135" width="120" height="66" rx="8" fill="#132a4a" stroke="#38bdf8"/>
+            <text x="24" y="158" fill="#38bdf8" font-size="10.5" font-weight="700">TRỤ 1 · SHOP</text>
+            <text x="24" y="178" fill="#e2e8f0" font-size="11.5">Submittals / RFI</text>
+
+            <rect x="145" y="135" width="120" height="66" rx="8" fill="#132a4a" stroke="#f59e0b"/>
+            <text x="155" y="158" fill="#f59e0b" font-size="10.5" font-weight="700">TRỤ 2 · VẬT TƯ</text>
+            <text x="155" y="178" fill="#e2e8f0" font-size="11.5">Materials + Draft MR</text>
+
+            <rect x="276" y="135" width="120" height="66" rx="8" fill="#132a4a" stroke="#10b981"/>
+            <text x="286" y="158" fill="#10b981" font-size="10.5" font-weight="700">TRỤ 3 · TIẾN ĐỘ</text>
+            <text x="286" y="178" fill="#e2e8f0" font-size="11.5">CPM + Schedule</text>
+
+            <rect x="407" y="135" width="120" height="66" rx="8" fill="#132a4a" stroke="#8b5cf6"/>
+            <text x="417" y="158" fill="#c4b5fd" font-size="10.5" font-weight="700">TRỤ 4 · DÒNG TIỀN</text>
+            <text x="417" y="178" fill="#e2e8f0" font-size="11.5">AP PENDING + AR</text>
+
+            <line x1="451" y1="86" x2="74" y2="132" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arr)"/>
+            <line x1="451" y1="86" x2="205" y2="132" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arr)"/>
+            <line x1="451" y1="86" x2="336" y2="132" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arr)"/>
+            <line x1="451" y1="86" x2="467" y2="132" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arr)"/>
+
+            <rect x="14" y="232" width="513" height="58" rx="8" fill="#162238" stroke="#334155"/>
+            <text x="28" y="255" fill="#10b981" font-size="11.5" font-weight="700">AUDIT TRAIL + OBJECT INSPECTOR</text>
+            <text x="28" y="275" fill="#cbd5e1" font-size="12">Mọi KPI, câu trả lời AI &amp; dòng bảng đều bấm ngược về đúng file gốc để tải kiểm tra.</text>
+          </svg>
+          <p style="font-size:12px; color:#94a3b8;">Hoạt động ngay tại <strong>/hq/uploads</strong> và nút <strong>Nạp tệp dữ liệu</strong> ngay trên từng màn Trụ cột.</p>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>Giảm thời gian onboarding dự án mới từ nhiều tuần xuống còn vài phút</span>
+        <span>04 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: MOAT 2 — COMMAND CENTER -->
+    <section class="slide light" data-title="Moat #2: Phòng điều hành Sống & Mặt bằng Zone" data-note="Thời lượng: 0:55. CEO không đọc báo cáo chết. Một màn hình duy nhất dùng chung bộ lọc: bấm vùng trên mặt bằng thì Gantt, nguyên nhân và hộp thư nghĩa vụ đồng loạt thu hẹp theo.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>04 · LỢI THẾ CÔNG NGHỆ #2</span>
+        <span class="slide-tag">ONE OPERATING ROOM · NOT REPORTS</span>
+      </div>
+      <div class="slide-body split-55">
+        <div class="ui-frame">
+          <div class="ui-rail">
+            <div class="ui-rail-dot active"></div>
+            <div class="ui-rail-dot"></div>
+            <div class="ui-rail-dot"></div>
+            <div class="ui-rail-dot"></div>
+            <div class="ui-rail-dot" style="margin-top:auto;"></div>
+          </div>
+          <div class="ui-canvas">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:12.5px; color:#132a4a;">Phòng Điều hành · PITCH-2026 Saigon Horizon</strong>
+              <span class="pill emerald">LIVE · 4/4 TRỤ CỘT</span>
+            </div>
+            <div class="ui-mini-row">
+              <div class="ui-mini-card" style="border-top:3px solid #f59e0b;"><strong>Trụ 1 · Shop</strong><br/><span style="color:#b45309;">8/12 duyệt</span></div>
+              <div class="ui-mini-card" style="border-top:3px solid #ef4444;"><strong>Trụ 2 · Vật tư</strong><br/><span style="color:#b91c1c;">2 PO trễ</span></div>
+              <div class="ui-mini-card" style="border-top:3px solid #0284c7;"><strong>Trụ 3 · Tiến độ</strong><br/><span style="color:#0369a1;">64% · -7 ngày</span></div>
+              <div class="ui-mini-card" style="border-top:3px solid #10b981;"><strong>Trụ 4 · Tiền</strong><br/><span style="color:#b91c1c;">SH-PR-02 trễ</span></div>
+            </div>
+            <div class="grid-2" style="gap:8px; flex:1;">
+              <div class="ui-mini-card" style="display:flex; flex-direction:column; gap:6px;">
+                <strong style="color:#132a4a;">Mặt bằng Polygon (4 Zone)</strong>
+                <svg viewBox="0 0 200 110" width="100%" style="background:#f8fafc; border-radius:6px; border:1px solid #e2e8f0;">
+                  <rect x="10" y="10" width="84" height="40" rx="4" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5"/>
+                  <text x="20" y="34" font-size="10" font-weight="700" fill="#991b1b">THAP-A · CHẬM</text>
+                  <rect x="106" y="10" width="84" height="40" rx="4" fill="#fef3c7" stroke="#f59e0b"/>
+                  <text x="116" y="34" font-size="10" font-weight="700" fill="#92400e">PODIUM</text>
+                  <rect x="10" y="60" width="84" height="40" rx="4" fill="#dcfce7" stroke="#10b981"/>
+                  <text x="20" y="84" font-size="10" font-weight="700" fill="#065f46">HAM-B1 · ĐẠT</text>
+                  <rect x="106" y="60" width="84" height="40" rx="4" fill="#e0f2fe" stroke="#0284c7"/>
+                  <text x="122" y="84" font-size="10" font-weight="700" fill="#075985">MEP</text>
+                </svg>
+              </div>
+              <div class="ui-mini-card" style="display:flex; flex-direction:column; gap:6px;">
+                <strong style="color:#132a4a;">Object Inspector (Bấm là thấy file gốc)</strong>
+                <div style="background:#0f172a; color:#f8fafc; padding:8px; border-radius:6px; font-size:10.5px; line-height:1.45;">
+                  <div style="color:#38bdf8; font-weight:700;">Tệp: SH-03-TienDo-ThiCong-Master.xlsx</div>
+                  <div>SHA-256: e4a1...9c82 · Sheet: CPM</div>
+                  <div>Quan hệ: Chặn bởi SH-PR-02 &amp; Van DN150</div>
+                  <div style="margin-top:4px; color:#10b981;">[↓ Tải tệp gốc] [Xem sơ đồ truy vết]</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:12px; justify-content:center;">
+          <h2>Một phòng điều hành thống nhất, tối đa 2 cú bấm tới chứng từ gốc</h2>
+          <ul class="clean" style="gap:10px;">
+            <li><strong>Đồng bộ bộ lọc sống:</strong> Chọn dự án hoặc bấm trực tiếp lên polygon Zone trên mặt bằng → Gantt/CPM, Đồ thị nguyên nhân và Hộp thư việc cần xử lý tự động thu hẹp đồng loạt.</li>
+            <li><strong>Ai giữ việc &amp; trễ bao lâu:</strong> ActionQueue chỉ mặt đặt tên đầu mối đang giữ hồ sơ (<span class="mono">current_holder</span>), số ngày quá hạn và giá trị rủi ro.</li>
+            <li><strong>Tách rạch ròi sự thật:</strong> Màn hình sống tách biệt với Snapshot đã gửi báo cáo; độ tươi và phần dữ liệu thiếu hiện công khai để chỉ đích danh nguồn cần bổ sung.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>Giao ban ban giám đốc chuyển từ "đọc báo cáo số liệu" sang "chốt quyết định"</span>
+        <span>05 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: MOAT 3 — DETERMINISTIC AI + 4-EYES -->
+    <section class="slide dark" data-title="Moat #3: AI Xác định có trích dẫn & Kiểm soát 4 mắt" data-note="Thời lượng: 1:00. VC rất dị ứng AI bịa số trong tài chính/xây dựng. Kiến trúc của chúng tôi tách rạch ròi: engine toán học CPM chạy xác định; AI chỉ đọc trong quyền người hỏi, xếp hạng phương án và gắn bằng chứng file gốc.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>05 · LỢI THẾ CÔNG NGHỆ #3</span>
+        <span class="slide-tag">DETERMINISTIC ENGINE + 4-EYES AI</span>
+      </div>
+      <div class="slide-body">
+        <div>
+          <h2>Engine toán học tính số thật · AI giải trình &amp; xếp hạng · Con người duyệt cuối</h2>
+          <p class="subtitle">Tắt mô hình LLM ngoài (Air-gapped / chế độ nhanh), mọi phân tích điểm nghẽn và mô phỏng nén lịch vẫn trả kết quả xác định với trích dẫn bấm tới file gốc.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card accent-top-cyan">
+            <div class="card-title">1. Hỏi đáp AI có chứng từ SHA-256</div>
+            <p>Khi hỏi <em>"Dự án chậm ở đâu và vì sao?"</em>, câu trả lời đính kèm khối <strong>Tệp nguồn đã xác thực</strong>. Bấm bất kỳ trích dẫn nào để mở ObjectDrawer ngay bên phải, kiểm tra sheet gốc &amp; tải tệp.</p>
+          </div>
+          <div class="card accent-top-amber">
+            <div class="card-title">2. Sandbox mô phỏng cạnh phương án gốc</div>
+            <p>Chạy các kịch bản CTL-01→CTL-06 (đẩy duyệt bản vẽ, điều chỉnh cung ứng, tăng ca/nén CPM) trên bản nháp tách biệt. Chốt <span class="mono">source_fingerprint</span> chống ghi đè khi nền dữ liệu đã đổi.</p>
+          </div>
+          <div class="card accent-top-emerald">
+            <div class="card-title">3. Quy trình 4 mắt &amp; Hoàn tác đầy vết</div>
+            <p>PM đề xuất phương án → không thể tự duyệt bước cuối → CEO/Admin thẩm định &amp; áp dụng vào đường cơ sở mới (hoặc Rollback ngay lập tức, mọi thao tác lưu <span class="mono">audit_log</span>).</p>
+          </div>
+        </div>
+        <div class="card" style="background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.35); flex-direction:row; justify-content:space-between; align-items:center;">
+          <div><strong>Bảo vệ quyền đọc nghiêm ngặt:</strong> AI và trích dẫn chỉ đọc trong phạm vi dự án &amp; module người hỏi được cấp (ví dụ: Kỹ sư hiện trường không thể qua AI để đọc đơn giá thanh toán).</div>
+          <span class="pill emerald">RBAC + RLS ENFORCED</span>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>Chống ảo giác AI tuyệt đối trên con số ngân sách &amp; đường găng dự án</span>
+        <span>06 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: MOAT 4 — SUSPENSION & CONFIGURABLE LAW -->
+    <section class="slide light" data-title="Moat #4: Dừng/Đóng dự án không mất mạch & Pháp lý cấu hình" data-note="Thời lượng: 0:45. Thị trường xây dựng hay gặp tình trạng dự án tạm dừng vì vốn/pháp lý. Phần mềm thường đóng băng luôn công nợ. O-NEXUS đóng băng hiện trạng thi công nhưng giữ đồng hồ nghĩa vụ sống.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>06 · LỢI THẾ CÔNG NGHỆ #4</span>
+        <span class="slide-tag">CONTINUITY &amp; LEGAL CONFIG</span>
+      </div>
+      <div class="slide-body grid-2">
+        <div class="card accent-top-amber">
+          <div class="card-title">Dừng hoặc Đóng dự án — Đồng hồ nghĩa vụ vẫn chạy <span class="pill amber">SUSPENSION ENGINE</span></div>
+          <ul class="clean" style="margin-top:6px;">
+            <li><strong>Đóng băng truy vết:</strong> Lưu tức thì ảnh chụp lúc tạm dừng — hạng mục đã xong, việc đang dở, vật tư tồn kho, công nợ còn treo, hồ sơ chờ và đầu mối giữ.</li>
+            <li><strong>Nghĩa vụ không bị quên:</strong> Hạn bảo lãnh ngân hàng, hạn thanh toán, tiền giữ lại bảo hành tiếp tục đếm ngược trên danh mục toàn công ty ngay cả khi dự án đã đóng/tạm dừng.</li>
+            <li><strong>Mở lại chuẩn xác:</strong> Khôi phục thi công đúng điểm dừng theo Baseline đã lưu, giữ nguyên logic tiến độ như trước lúc hoãn.</li>
+            <li><strong>Chốt đóng dự án:</strong> Còn nghĩa vụ treo phải qua cổng xác nhận; vượt chốt bắt buộc nhập lý do ghi vào sổ kiểm toán.</li>
+          </ul>
+        </div>
+        <div class="card accent-top-navy">
+          <div class="card-title">Luật là dữ liệu cấu hình · Không đóng cứng trong mã <span class="pill">2 MODES PARALLEL</span></div>
+          <ul class="clean" style="margin-top:6px;">
+            <li><strong>Hai chế độ hợp đồng chạy song song:</strong> Chế độ trước và sau ngày hiệu lực luật mới (neo theo thời điểm ký hợp đồng của từng dự án).</li>
+            <li><strong>Tham số sửa trực tiếp khi văn bản đổi:</strong> Trần tạm ứng %, hạn thanh toán theo ngày làm việc (tính từ mốc nộp hồ sơ hợp lệ), tỷ lệ giữ lại bảo hành.</li>
+            <li><strong>Mẫu biểu pháp lý theo phiên bản:</strong> Khung cổng sinh biên bản / công văn đã sẵn sàng để phát hành ngay khi cập nhật mẫu từ bộ phận pháp chế.</li>
+            <li><strong>Kiểm soát lịch nghỉ &amp; múi giờ nghiệp vụ:</strong> Mọi ngày hạn neo nhất quán theo <span class="mono">Asia/Ho_Chi_Minh</span>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>Giảm thiểu rủi ro tranh chấp pháp lý, phạt chậm trả và thất thoát bảo lãnh khi dừng/nghiệm thu dự án</span>
+        <span>07 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: 8 ROLES WORKFLOW -->
+    <section class="slide light" data-title="Tổ chức 8 vai trò thực chiến & Nạp liệu tại từng Trụ cột" data-note="Thời lượng: 0:45. Hệ thống chia rõ quyền nhập và quyền duyệt cho 8 vai trò thật trong doanh nghiệp xây dựng — nút Nạp tệp nằm ngay tại từng trang Trụ cột theo đúng phân quyền.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>07 · PHÂN QUYỀN &amp; LUỒNG LÀM VIỆC 8 VAI TRÒ</span>
+        <span class="slide-tag">MA TRẬN RBAC + SCOPE THEO DỰ ÁN</span>
+      </div>
+      <div class="slide-body">
+        <div>
+          <h2>Mỗi bộ phận làm đúng việc của mình — Không chờ nhau, không chồng quyền</h2>
+          <p class="subtitle">Nút <strong>Nạp tệp dữ liệu</strong> được gắn trực tiếp ngay tại từng trang Trụ cột cho các vai trò tác nghiệp, đồng thời ẩn hoàn toàn các thao tác ngoài phạm vi (như CEO chỉ kiểm chứng &amp; phê duyệt 4 mắt).</p>
+        </div>
+        <table class="pitch-table">
+          <thead>
+            <tr>
+              <th>Vai trò</th>
+              <th>Phạm vi dữ liệu</th>
+              <th>Luồng công việc chính &amp; Lối tắt nạp liệu</th>
+              <th>Cơ chế kiểm soát an toàn</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>CEO / Chủ tịch</strong></td>
+              <td>Toàn danh mục (<span class="mono">all</span>)</td>
+              <td>Phòng điều hành, mặt bằng Zone, AI Q&amp;A truy vết file gốc, Phê duyệt &amp; Áp dụng phương án 4 mắt</td>
+              <td>Không tự nhập/tải file; không sửa Master Data</td>
+            </tr>
+            <tr>
+              <td><strong>PM (Chỉ huy/GĐDA)</strong></td>
+              <td>Dự án quản lý (<span class="mono">own</span>)</td>
+              <td>Lập &amp; nén lịch CPM (đề xuất), mở sự cố, nạp Excel tiến độ/bản vẽ/vật tư, tạo dự án/zone mới</td>
+              <td>Đề xuất kế hoạch không tự duyệt bước cuối (<span class="mono">apply=false</span>)</td>
+            </tr>
+            <tr>
+              <td><strong>PMO (Kiểm soát)</strong></td>
+              <td>Dự án được gán</td>
+              <td>Theo dõi KPI, phê duyệt Submittal/Material/Daily Report/Payment, xuất trình bảng tổng hợp</td>
+              <td>Không tự sửa trực tiếp đường găng thi công</td>
+            </tr>
+            <tr>
+              <td><strong>TECHNICAL (Kỹ thuật)</strong></td>
+              <td>Dự án được gán</td>
+              <td>Nạp trực tiếp sổ <strong>Shopdrawing</strong> tại Trụ 1 (<span class="mono">/hq/submittals</span>), quản lý RFI, công văn, QA</td>
+              <td>Không xem đơn giá/thanh toán; không tự duyệt bản vẽ</td>
+            </tr>
+            <tr>
+              <td><strong>PROCUREMENT (Cung ứng)</strong></td>
+              <td>Dự án được gán</td>
+              <td>Nạp Excel <strong>Vật tư</strong> tại Trụ 2 (<span class="mono">/hq/procurement</span>), xử lý MR → PO → GRN → Tồn kho</td>
+              <td>Không dùng Control Layer; không duyệt chi tiền AP</td>
+            </tr>
+            <tr>
+              <td><strong>ACCOUNTING (Kế toán)</strong></td>
+              <td>Dự án được gán</td>
+              <td>Nạp sổ <strong>AP/AR</strong> tại Trụ 4 (<span class="mono">/hq/payment</span>), đối soát tay chứng từ <span class="mono">PENDING</span> &amp; chi tiền</td>
+              <td>Khoá tải file nếu ngoài dự án; chống chia nhỏ thanh toán</td>
+            </tr>
+            <tr>
+              <td><strong>SITE (Hiện trường)</strong></td>
+              <td>Dự án / Zone gán</td>
+              <td>Shell Mobile <span class="mono">/field</span> nhập Nhật ký, nhân lực, khối lượng BOQ, chụp ảnh sự cố, xem Shopdrawing</td>
+              <td>Chặn toàn bộ dữ liệu thanh toán &amp; tải tệp tài chính (<span class="mono">403</span>)</td>
+            </tr>
+            <tr>
+              <td><strong>ADMIN</strong></td>
+              <td>Toàn hệ thống</td>
+              <td>Nạp hàng loạt đa file/ZIP (<span class="mono">/hq/uploads</span>), quản lý tài khoản, bảo mật, backup, cấu hình AI &amp; gói</td>
+              <td>Cách ly chặt theo Tenant (Postgres RLS)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="slide-footer">
+        <span>Mọi quy tắc được thực thi đồng thời ở Postgres RLS, API Middleware và Giao diện</span>
+        <span>08 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: LIVE DEMO BLUEPRINT -->
+    <section class="slide dark" data-title="Kịch bản Demo Trực tiếp (4.5 phút)" data-note="Thời lượng: 1:00 giới thiệu demo (sau đó chuyển sang cửa sổ trình duyệt chạy thật 4.5 phút trên PITCH-LIVE và PITCH-2026).">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>08 · CHỨNG MINH TRÊN HỆ THỐNG CHẠY THẬT</span>
+        <span class="slide-tag">LIVE DEMO BLUEPRINT · 4.5 PHÚT</span>
+      </div>
+      <div class="slide-body">
+        <div>
+          <h2>Kịch bản Demo trực tiếp: Từ 0 dữ liệu → 4/4 Trụ cột → AI &amp; Phê duyệt 4 mắt</h2>
+          <p class="subtitle">Chạy trực tiếp trên bản dựng cục bộ với hai dự án đối chứng: <strong>PITCH-LIVE</strong> (trống sạch) và <strong>PITCH-2026 Saigon Horizon</strong> (dự án mẫu đầy đủ vấn đề thực địa).</p>
+        </div>
+        <div class="grid-4">
+          <div class="card accent-top-cyan">
+            <div class="pill">BƯỚC 1 · 1:30</div>
+            <div class="card-title">Nạp trực tiếp từ số 0</div>
+            <p>Trên <strong>PITCH-LIVE</strong> (trống): Kéo thả file Primavera tiếng Anh &amp; bộ Excel 4 trụ cột → xem Schema Profiler tự gợi ý → Commit → xem Sơ đồ Lineage → 4/4 Trụ cột sáng lên tức thì.</p>
+          </div>
+          <div class="card accent-top-amber">
+            <div class="pill amber">BƯỚC 2 · 1:00</div>
+            <div class="card-title">Phòng điều hành &amp; Zone</div>
+            <p>Chuyển sang <strong>PITCH-2026</strong>: Bấm Zone <span class="mono">THAP-A</span> trên bản đồ polygon → Gantt &amp; đồ thị nguyên nhân hẹp theo → mở ObjectDrawer tải file Excel nguồn SHA-256.</p>
+          </div>
+          <div class="card accent-top-rose">
+            <div class="pill rose">BƯỚC 3 · 1:00</div>
+            <div class="card-title">Hỏi đáp AI &amp; Truy vết</div>
+            <p>Tại <span class="mono">/hq/assistant</span>: Hỏi nguyên nhân chậm → AI trả kèm thẻ Tệp nguồn đã kiểm chứng → bấm trích dẫn mở ngay hồ sơ &amp; đồ thị nguồn.</p>
+          </div>
+          <div class="card accent-top-emerald">
+            <div class="pill emerald">BƯỚC 4 · 1:00</div>
+            <div class="card-title">Tăng tốc 4 mắt &amp; Rollback</div>
+            <p>PM chạy mô phỏng rút 7 ngày → CEO thẩm định bảng Tác động &amp; Kế hoạch hành động → Duyệt áp dụng Baseline v2 → Hoàn tác giữ nguyên dấu vết kiểm toán.</p>
+          </div>
+        </div>
+        <div class="card" style="background:rgba(56,189,248,0.08); border-color:rgba(56,189,248,0.3); flex-direction:row; justify-content:space-between; align-items:center;">
+          <span>Chuẩn bị sân khấu bằng đúng 1 lệnh: <span class="mono">node scripts/pitch-demo-setup.mjs --force</span></span>
+          <span class="pill">7 FILE ĐA ĐỊNH DẠNG SẴN SÀNG</span>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>Chuyển qua cửa sổ trình duyệt Live App ngay sau slide này hoặc đi hết Deck rồi Demo</span>
+        <span>09 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: MARKET OPPORTUNITY -->
+    <section class="slide light" data-title="Cơ hội Thị trường Construction Tech Việt Nam & ĐNÁ" data-note="Thời lượng: 0:45. Thị trường xây dựng VN và ĐNÁ tăng trưởng hạ tầng mạnh nhưng chi tiêu IT còn rất thấp. Chủ đầu tư và tổng thầu hạng vừa–lớn kẹt giữa Excel rời rạc và ERP quá nặng.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>09 · CƠ HỘI THỊ TRƯỜNG</span>
+        <span class="slide-tag">MARKET GAP IN SEA CONSTRUCTION</span>
+      </div>
+      <div class="slide-body split-55">
+        <div style="display:flex; flex-direction:column; gap:14px; justify-content:center;">
+          <h2>Khoảng trống tỷ đô giữa "Excel + Zalo" và ERP nghìn tỷ</h2>
+          <div class="card accent-left-cyan">
+            <div class="card-title">Tại sao ngay lúc này? (Why Now)</div>
+            <ul class="clean">
+              <li>Đầu tư hạ tầng, khu công nghiệp, bất động sản công nghiệp tại Việt Nam &amp; ĐNÁ bùng nổ kéo theo bài toán quản trị đa dự án đồng thời.</li>
+              <li>Áp lực pháp lý về minh bạch hồ sơ nghiệm thu, tiến độ, hóa đơn và dòng tiền buộc CEO không thể quản lý bằng cảm tính.</li>
+              <li>LLM + Vector Indexing đủ trưởng thành để đọc hiểu bảng biểu tiếng Việt lẫn tiếng Anh, mở khóa bài toán tự động nạp liệu vốn bất khả thi 3 năm trước.</li>
+            </ul>
+          </div>
+          <div class="card accent-left-emerald">
+            <div class="card-title">Khách hàng mục tiêu ban đầu (Beachhead ICP)</div>
+            <p>Tổng thầu xây dựng / MEP và Chủ đầu tư đang vận hành đồng thời <strong>5–30 dự án</strong> có giá trị từ 50–2.000 tỷ đồng/dự án tại Việt Nam, mở rộng sang Đông Nam Á.</p>
+          </div>
+        </div>
+        <div class="card" style="background:#0f172a; color:#f8fafc; justify-content:space-around;">
+          <div>
+            <div class="pill" style="margin-bottom:8px;">PHÂN KHÚC KHÁCH HÀNG KÉP</div>
+            <h3 style="font-size:20px; margin-bottom:6px;">Bán được cho cả 2 phía chuỗi giá trị</h3>
+            <p style="font-size:13px; color:#cbd5e1;">Cùng một nền tảng cấu trúc dữ liệu, cấu hình theo vai trò Chủ đầu tư (giám sát AR/AP, tiến độ giải ngân, chất lượng) hoặc Nhà thầu (bản vẽ, cung ứng vật tư, nhật ký đội, công nợ thầu phụ).</p>
+          </div>
+          <div style="border-top:1px solid rgba(148,163,184,0.25); padding-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div>
+              <div class="stat-num c-cyan">300–500+</div>
+              <p style="font-size:12px; color:#94a3b8;">Doanh nghiệp xây dựng &amp; CĐT quy mô vừa–lớn phù hợp tại Việt Nam (Beachhead)</p>
+            </div>
+            <div>
+              <div class="stat-num c-emerald">10x</div>
+              <p style="font-size:12px; color:#94a3b8;">Rút ngắn thời gian phát hiện nút thắt liên khâu so với chu kỳ họp tuần</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>Tránh đối đầu trực diện ở phân khúc ghi sổ kế toán; đánh vào lớp điều hành &amp; trí tuệ dự án</span>
+        <span>10 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: COMPETITIVE POSITIONING -->
+    <section class="slide light" data-title="Định vị Cạnh tranh" data-note="Thời lượng: 0:45. Hãy chỉ rõ sự khác biệt: Excel miễn phí nhưng mù dây chuyền; Procore/ACC đắt theo user và không hiểu file Việt Nam; ERP kế toán thì chậm và tách rời hiện trường.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>10 · ĐỊNH VỊ CẠNH TRANH</span>
+        <span class="slide-tag">COMPETITIVE MATRIX</span>
+      </div>
+      <div class="slide-body">
+        <div>
+          <h2>O-NEXUS thắng nhờ tốc độ tiếp nhận dữ liệu thật &amp; kiểm soát liên trụ cột</h2>
+        </div>
+        <table class="pitch-table">
+          <thead>
+            <tr>
+              <th>Tiêu chí quyết định của CEO</th>
+              <th>Excel + Zalo + Họp tuần</th>
+              <th>Nền tảng ngoại (Procore / ACC)</th>
+              <th>ERP truyền thống</th>
+              <th style="background:#0f172a; color:#38bdf8;">O-NEXUS (Foundry-style)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Nạp dữ liệu có sẵn của nhà thầu</strong></td>
+              <td>Làm tay rời rạc</td>
+              <td>Bắt nhập lại theo form cứng</td>
+              <td>Rất nặng, tùy biến hàng tháng</td>
+              <td><strong>Tự thích ứng Excel / Primavera / ZIP trong vài phút</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Liên thông 4 trụ cột &amp; Cổng chặn</strong></td>
+              <td>Đứt gãy giữa các phòng ban</td>
+              <td>Mạnh hiện trường, yếu AP/AR VN</td>
+              <td>Mạnh tài chính, mù tiến độ/shop</td>
+              <td><strong>Nối đủ Shop → Vật tư → Tiến độ → AP/AR</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Truy vết chứng từ &amp; Chống bịa số AI</strong></td>
+              <td>Không truy ngược được</td>
+              <td>Chủ yếu tìm văn bản thủ công</td>
+              <td>Không có AI lập kế hoạch</td>
+              <td><strong>Lineage SHA-256 + CPM xác định + 4-eyes</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Xử lý dự án Dừng / Đóng vẫn giữ nghĩa vụ</strong></td>
+              <td>Quên bảo lãnh &amp; tiền giữ lại</td>
+              <td>Không thiết kế cho mạch nghĩa vụ</td>
+              <td>Chỉ theo dõi sổ cái kế toán</td>
+              <td><strong>Đóng băng Baseline + đồng hồ nghĩa vụ sống</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Mô hình định giá &amp; Thầu phụ</strong></td>
+              <td>Rẻ trước mắt, đắt vì sai sót</td>
+              <td>Tính phí theo seat → đội ngũ né dùng</td>
+              <td>Chi phí license + triển khai lớn</td>
+              <td><strong>Giá theo số dự án · User không giới hạn</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="slide-footer">
+        <span>Khác biệt bản chất: lớp điều hành tổng hợp đứng trên công cụ sẵn có của hiện trường</span>
+        <span>11 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: BUSINESS MODEL & UNIT ECONOMICS -->
+    <section class="slide dark" data-title="Mô hình Kinh doanh & Unit Economics" data-note="Thời lượng: 0:50. Định giá theo số dự án hoạt động và KHÔNG giới hạn số tài khoản nội bộ — gỡ bỏ rào cản lớn nhất khiến các dự án xây dựng ngại triển khai phần mềm.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>11 · MÔ HÌNH KINH DOANH &amp; MỞ RỘNG</span>
+        <span class="slide-tag">PRICING &amp; LAND-AND-EXPAND</span>
+      </div>
+      <div class="slide-body grid-3">
+        <div class="card accent-top-cyan">
+          <div class="card-title">Định giá theo Số Dự án <span class="pill">UNLIMITED SEATS</span></div>
+          <ul class="clean" style="margin-top:4px;">
+            <li><strong>Không giới hạn người dùng nội bộ:</strong> Cả công ty từ CEO, PMO, kỹ thuật, mua hàng, kế toán tới kỹ sư hiện trường đều có tài khoản.</li>
+            <li><strong>Cộng tác viên ngoài miễn phí có kiểm soát:</strong> Mời thầu phụ/tư vấn giám sát tham gia đúng phạm vi dự án, tạo hiệu ứng mạng lưới tự nhiên.</li>
+          </ul>
+        </div>
+        <div class="card accent-top-amber">
+          <div class="card-title">3 Gói Năng lực (Entitlement-Gated)</div>
+          <ul class="clean" style="margin-top:4px;">
+            <li><strong>Small (AP &amp; Vận hành nền):</strong> 4 trụ cột cốt lõi, nhật ký hiện trường, nạp Excel, kiểm soát AP.</li>
+            <li><strong>Mid (Danh mục &amp; Thu-Chi AR):</strong> Bổ sung công nợ phải thu AR, phòng điều hành đa dự án, tạm dừng/đóng.</li>
+            <li><strong>Enterprise (Trí tuệ &amp; Tích hợp):</strong> Trợ lý AI truy vết sâu, mô phỏng nén lịch, tích hợp ERP SFTP, BIM 3D &amp; SSO.</li>
+          </ul>
+        </div>
+        <div class="card accent-top-emerald">
+          <div class="card-title">Động cơ Land &amp; Expand</div>
+          <ul class="clean" style="margin-top:4px;">
+            <li><strong>Land (Tuần 1):</strong> Khách hàng nạp thử Excel/Primavera của 1–2 dự án đang chậm tiến độ → thấy ngay điểm nghẽn để chứng minh giá trị.</li>
+            <li><strong>Expand (Tháng 2–6):</strong> Lan sang toàn danh mục dự án của công ty và nâng gói AI + ERP SFTP.</li>
+            <li><strong>Lock-in tự nhiên:</strong> Sổ kiểm toán, lịch sử Baseline &amp; hồ sơ truy vết trở thành bộ nhớ tổ chức.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>Cấu trúc gói Small / Mid / Enterprise đã được thực thi sẵn trong tầng Entitlements của sản phẩm</span>
+        <span>12 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 13: TECHNICAL READINESS & TRACTION -->
+    <section class="slide light" data-title="Năng lực Kỹ thuật & Mức độ Sẵn sàng Pilot" data-note="Thời lượng: 0:45. Cho nhà đầu tư thấy đây không phải slide vẽ trên Figma — kiến trúc lõi đã hoàn thiện với Postgres 16 + pgvector + RLS đa tenant, bộ kiểm thử tự động và sẵn sàng pilot thực địa.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>12 · MỨC ĐỘ HOÀN THIỆN SẢN PHẨM</span>
+        <span class="slide-tag">PRODUCTION-GRADE ARCHITECTURE</span>
+      </div>
+      <div class="slide-body grid-2">
+        <div class="card accent-top-navy">
+          <div class="card-title">Kiến trúc Backend &amp; An toàn Dữ liệu</div>
+          <ul class="clean" style="margin-top:4px;">
+            <li><strong>Core Stack:</strong> Node 22 ESM, React, PostgreSQL 16 + <span class="mono">pgvector</span>, tách biệt luồng Owner Migration và App Pool non-superuser.</li>
+            <li><strong>Bảo mật đa Tenant ở tầng DB:</strong> Row-Level Security (RLS) bằng GUC + fail-closed RBAC trả <span class="mono">404</span> với dự án ngoài phạm vi để không lộ tồn tại.</li>
+            <li><strong>Chính xác tài chính:</strong> Cộng trừ tiền tệ và khối lượng bằng số nguyên micro (<span class="mono">toMicros</span>), loại bỏ sai số dấu phẩy động.</li>
+            <li><strong>Lưu trữ chứng từ:</strong> Storage định danh bằng <span class="mono">sha256.ext</span> (Local hoặc S3), hỗ trợ streaming SSE thời gian thực.</li>
+          </ul>
+        </div>
+        <div class="card accent-top-emerald">
+          <div class="card-title">Đã hoàn thiện vs Đang mở cho Giai đoạn Pilot</div>
+          <ul class="clean" style="margin-top:4px;">
+            <li><strong>Đã chứng minh qua vòng chạy thật:</strong> Nạp đa định dạng (.xlsx/.csv/.zip) → Xử lý truy vết 4 trụ cột → Trực quan Phòng điều hành &amp; ZoneMap → AI trích dẫn file gốc → Duyệt 4 mắt → Áp dụng/Hoàn tác.</li>
+            <li><strong>Kiểm định kỹ thuật tự động:</strong> Bộ suite CI toàn diện, kiểm tra bảo mật RLS, kiểm tra đồng bộ schema &amp; UI không tràn bố cục trên Desktop + Mobile 390px.</li>
+            <li><strong>Hạng mục chờ Pilot khách hàng thật:</strong> Phát hành bộ mẫu biểu pháp lý chính thức sau rà soát cuối của luật sư và hiệu chỉnh chỉ số thực địa qua 2–3 nhà thầu đầu tiên.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>Khung/cổng pháp lý &amp; API đã sẵn sàng — sẵn sàng triển khai Pilot ngay lập tức</span>
+        <span>13 / 14</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 14: ROADMAP & THE ASK -->
+    <section class="slide dark" data-title="Lộ trình 18 tháng & Đề xuất Đồng hành" data-note="Thời lượng: 1:00. Chốt gọn gàng, rõ ràng: 3 chặng 18 tháng từ Pilot thực địa → Chuẩn hóa thư viện ngành → Mở rộng ĐNÁ, cùng mục tiêu đồng hành với nhà đầu tư.">
+      <div class="slide-top">
+        <span class="kicker"><span class="kicker-dot"></span>13 · LỘ TRÌNH 18 THÁNG &amp; ĐỀ XUẤT HỢP TÁC</span>
+        <span class="slide-tag">ROADMAP &amp; THE ASK</span>
+      </div>
+      <div class="slide-body split-55">
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <h2>Từ Pilot thực địa tới Hệ điều hành chuẩn cho Doanh nghiệp Xây dựng</h2>
+          <div class="card accent-left-cyan">
+            <div class="card-title">Quý 1–2 · Pilot Thực địa (3–5 CĐT &amp; Tổng thầu)</div>
+            <p>Chạy song song trên dự án đang thi công thật, hoàn thiện mẫu biểu pháp lý bản địa theo luật sư, đo thời gian phát hiện nút thắt thực tế tại hiện trường.</p>
+          </div>
+          <div class="card accent-left-amber">
+            <div class="card-title">Quý 3–4 · Thư viện Dữ liệu Ngành &amp; Kết nối Kế toán</div>
+            <p>Mở rộng đầu nối SFTP/API tới hệ thống kế toán phổ biến (MISA, SAP, Bravo), thư viện ánh xạ tự động 50+ biến thể biểu mẫu nhà thầu VN.</p>
+          </div>
+          <div class="card accent-left-emerald">
+            <div class="card-title">Quý 5–6 · Quy mô hóa &amp; Mở rộng Đông Nam Á</div>
+            <p>Đóng gói Self-serve Onboarding, phát triển kênh đối tác triển khai PMO và mở rộng sang thị trường Thái Lan / Indonesia / Philippines.</p>
+          </div>
+        </div>
+        <div class="card accent-top-cyan" style="justify-content:space-between;">
+          <div>
+            <div class="pill" style="margin-bottom:10px;">CÙNG ĐỒNG HÀNH XÂY DỰNG NỀN TẢNG</div>
+            <h3 style="font-size:22px; margin-bottom:10px;">Mục tiêu vòng đồng hành</h3>
+            <ul class="clean" style="gap:10px;">
+              <li><strong>50% · Kỹ thuật &amp; Trí tuệ dữ liệu:</strong> Tự động hóa nhận diện mọi biến thể bảng biểu xây dựng, nâng cao độ chính xác mô phỏng liên trụ cột.</li>
+              <li><strong>35% · Triển khai &amp; Tăng trưởng B2B:</strong> Đưa 5–10 khách hàng tiên phong vào vận hành thương mại trả phí định kỳ.</li>
+              <li><strong>15% · Pháp chế &amp; An toàn vận hành:</strong> Chuẩn hóa hợp đồng/mẫu biểu theo quy định hiện hành &amp; vận hành hạ tầng đám mây dự phòng cao.</li>
+            </ul>
+          </div>
+          <div style="border-top:1px solid var(--border-dark); padding-top:12px;">
+            <strong class="c-cyan">Trải nghiệm Demo trực tiếp ngay bây giờ →</strong>
+            <p class="mono" style="margin-top:4px; color:#cbd5e1;">http://127.0.0.1:3000 · Dự án PITCH-LIVE &amp; PITCH-2026</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>O-NEXUS · Cảm ơn Quý Nhà đầu tư · Sẵn sàng hỏi đáp &amp; Demo trực tiếp</span>
+        <span>14 / 14</span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Presenter Bottom Toolbar -->
+  <footer class="toolbar">
+    <div class="toolbar-left">
+      <button class="nav-btn" id="btnPrev" title="Slide trước (←)">← Trước</button>
+      <button class="nav-btn primary" id="btnNext" title="Slide tiếp (→ / Space)">Tiếp →</button>
+      <span id="slideCounter" class="mono" style="color:#cbd5e1; margin-left:6px;">01 / 14</span>
+      <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:7.14%;"></div></div>
+    </div>
+    <div class="toolbar-right">
+      <button class="nav-btn" id="btnGrid" title="Xem toàn bộ 14 slide (G)">Lưới slide (G)</button>
+      <button class="nav-btn" id="btnNotes" title="Ghi chú thuyết trình (N)">Lời thoại (N)</button>
+      <button class="nav-btn" id="btnPrint" title="Xuất PDF / In">Xuất PDF</button>
+      <button class="nav-btn" id="btnFull" title="Toàn màn hình (F)">Toàn màn hình (F)</button>
+    </div>
+  </footer>
+
+  <!-- Speaker Notes Drawer -->
+  <aside class="notes-drawer" id="notesDrawer" aria-live="polite">
+    <h4 id="notesTitle">Ghi chú thuyết trình</h4>
+    <p id="notesBody"></p>
+  </aside>
+
+  <!-- Slide Overview Grid -->
+  <div class="grid-overlay" id="gridOverlay">
+    <div class="thumb-grid" id="thumbGrid"></div>
+  </div>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const total = slides.length;
+      let idx = 0;
+
+      const counterEl = document.getElementById('slideCounter');
+      const fillEl = document.getElementById('progressFill');
+      const notesDrawer = document.getElementById('notesDrawer');
+      const notesTitle = document.getElementById('notesTitle');
+      const notesBody = document.getElementById('notesBody');
+      const gridOverlay = document.getElementById('gridOverlay');
+      const thumbGrid = document.getElementById('thumbGrid');
+
+      function buildThumbs() {
+        thumbGrid.innerHTML = '';
+        slides.forEach((s, i) => {
+          const btn = document.createElement('button');
+          btn.className = 'thumb' + (i === idx ? ' current' : '');
+          btn.innerHTML = `<div class="thumb-num">${String(i + 1).padStart(2, '0')} / ${total}</div><div class="thumb-title">${s.dataset.title || 'Slide'}</div>`;
+          btn.addEventListener('click', () => {
+            go(i);
+            gridOverlay.classList.remove('open');
+          });
+          thumbGrid.appendChild(btn);
+        });
+      }
+
+      function go(nextIdx) {
+        idx = Math.max(0, Math.min(total - 1, nextIdx));
+        slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+        const cur = slides[idx];
+        counterEl.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+        fillEl.style.width = `${((idx + 1) / total) * 100}%`;
+        notesTitle.textContent = `Slide ${idx + 1} — ${cur.dataset.title || ''}`;
+        notesBody.textContent = cur.dataset.note || '';
+        try { window.location.hash = `s=${idx + 1}`; } catch {}
+        if (gridOverlay.classList.contains('open')) buildThumbs();
+      }
+
+      document.getElementById('btnPrev').addEventListener('click', () => go(idx - 1));
+      document.getElementById('btnNext').addEventListener('click', () => go(idx + 1));
+      document.getElementById('btnNotes').addEventListener('click', () => notesDrawer.classList.toggle('open'));
+      document.getElementById('btnGrid').addEventListener('click', () => {
+        gridOverlay.classList.toggle('open');
+        if (gridOverlay.classList.contains('open')) buildThumbs();
+      });
+      document.getElementById('btnPrint').addEventListener('click', () => window.print());
+      document.getElementById('btnFull').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(idx + 1); }
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(idx - 1); }
+        else if (e.key === 'Home') { e.preventDefault(); go(0); }
+        else if (e.key === 'End') { e.preventDefault(); go(total - 1); }
+        else if (e.key === 'n' || e.key === 'N') { notesDrawer.classList.toggle('open'); }
+        else if (e.key === 'g' || e.key === 'G') {
+          gridOverlay.classList.toggle('open');
+          if (gridOverlay.classList.contains('open')) buildThumbs();
+        } else if (e.key === 'f' || e.key === 'F') {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+          else document.exitFullscreen?.();
+        } else if (e.key === 'Escape') {
+          gridOverlay.classList.remove('open');
+          notesDrawer.classList.remove('open');
+        }
+      });
+
+      const hashMatch = window.location.hash.match(/s=(\d+)/);
+      go(hashMatch ? Number(hashMatch[1]) - 1 : 0);
+    })();
+  </script>
+</body>
+</html>

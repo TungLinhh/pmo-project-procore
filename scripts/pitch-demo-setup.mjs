@@ -40,6 +40,7 @@ const positionalDir = argv.find((a) => !a.startsWith('-'));
 const PACK_DIR = positionalDir || join(ROOT, 'data', 'pitch-demo-pack');
 
 const xlsx = needSync('xlsx');
+const bcrypt = needSync('bcryptjs');
 const today = businessToday();
 const d = (off) => addDaysStr(today, off);
 const inst = (off) => dateOnlyToInstant(d(off));
@@ -999,6 +1000,44 @@ async function seedPitchProject(client, ctx) {
   };
 }
 
+// ── Ensure all 8 pitch roles exist on any fresh DB (idempotent; never overwrites existing passwords) ──
+const PITCH_ROLE_ACCOUNTS = [
+  { key: 'ceoId', email: 'ceo@hbg.com', name: 'Trần Minh Khôi (CEO)', role: 'pmo', is_ceo: true },
+  { key: 'pmId', email: 'pm@hbg.com', name: 'Nguyễn Quang Huy (PM)', role: 'pm', is_ceo: false },
+  { key: 'pmoId', email: 'pmo@hbg.com', name: 'Lê Thảo Vy (PMO)', role: 'pmo', is_ceo: false },
+  { key: 'siteId', email: 'site@hbg.com', name: 'Phạm Đức Anh (Kỹ sư hiện trường)', role: 'site', is_ceo: false },
+  { key: 'techId', email: 'technical@hbg.com', name: 'Vũ Hoàng Nam (Kỹ thuật Shopdrawing)', role: 'technical', is_ceo: false },
+  { key: 'procId', email: 'procurement@hbg.com', name: 'Đặng Thu Hà (Cung ứng & Vật tư)', role: 'procurement', is_ceo: false },
+  { key: 'acctId', email: 'accounting@hbg.com', name: 'Bùi Ngọc Lan (Kế toán thanh toán)', role: 'accounting', is_ceo: false },
+];
+
+async function ensurePitchUsers(client, tenantId) {
+  const pwHash = await bcrypt.hash('admin123', 10);
+  const out = {};
+  for (const acc of PITCH_ROLE_ACCOUNTS) {
+    const existing = await client.query(
+      `SELECT id, password_hash FROM users WHERE tenant_id = $1 AND email = $2 ORDER BY id LIMIT 1`,
+      [tenantId, acc.email],
+    );
+    if (existing.rows[0]) {
+      const row = existing.rows[0];
+      if (!row.password_hash) {
+        await client.query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [pwHash, row.id]);
+      }
+      out[acc.key] = Number(row.id);
+    } else {
+      const inserted = await client.query(
+        `INSERT INTO users (tenant_id, email, name, role, is_ceo, password_hash)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id`,
+        [tenantId, acc.email, acc.name, acc.role, acc.is_ceo, pwHash],
+      );
+      out[acc.key] = Number(inserted.rows[0].id);
+    }
+  }
+  return out;
+}
+
 // ── Clean Live-Ingest Sandbox Project (`PITCH-LIVE`: 0 rows, ready for live 4-pillar stage upload) ──
 async function seedPitchLiveProject(client, ctx) {
   const one = async (sql, p = []) => (await client.query(sql, p)).rows[0];
@@ -1070,9 +1109,6 @@ async function main() {
       throw new Error('admin@hbg.com not found — run setup/init first.');
     }
     const tenantId = Number(admin.tenant_id);
-    const getUser = async (email) => ownerDb.prepare(
-      `SELECT id FROM users WHERE tenant_id = ? AND email = ? ORDER BY id LIMIT 1`,
-    ).getAsync(tenantId, email).then((r) => (r ? Number(r.id) : null));
 
     const existing = await ownerDb.prepare(
       `SELECT id, code FROM projects WHERE tenant_id = ? AND code = 'PITCH-2026' LIMIT 1`,
@@ -1116,23 +1152,33 @@ async function main() {
       const polyProbe = await client.query(
         `SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='zones' AND column_name='polygon' LIMIT 1`,
       );
-      const pmId = (await getUser('pm@hbg.com')) || Number(admin.id);
+      const roleIds = await ensurePitchUsers(client, tenantId);
       const ctx = {
         tenantId,
         adminId: Number(admin.id),
-        ceoId: await getUser('ceo@hbg.com'),
-        pmId,
-        pmoId: await getUser('pmo@hbg.com'),
-        siteId: await getUser('site@hbg.com'),
-        procId: await getUser('procurement@hbg.com'),
-        acctId: await getUser('accounting@hbg.com'),
-        techId: await getUser('technical@hbg.com'),
+        ceoId: roleIds.ceoId,
+        pmId: roleIds.pmId || Number(admin.id),
+        pmoId: roleIds.pmoId,
+        siteId: roleIds.siteId,
+        procId: roleIds.procId,
+        acctId: roleIds.acctId,
+        techId: roleIds.techId,
         hasPolygon: polyProbe.rows.length > 0,
       };
       if (force || !existing) seeded = await seedPitchProject(client, ctx);
-      else seeded = { projectId: Number(existing.id), reused: true };
+      else {
+        for (const uid of [ctx.adminId, ctx.ceoId, ctx.pmId, ctx.pmoId, ctx.siteId, ctx.procId, ctx.acctId, ctx.techId].filter(Boolean)) {
+          await client.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [Number(existing.id), uid]);
+        }
+        seeded = { projectId: Number(existing.id), reused: true };
+      }
       if (force || !existingLive) seededLive = await seedPitchLiveProject(client, ctx);
-      else seededLive = { projectId: Number(existingLive.id), reused: true };
+      else {
+        for (const uid of [ctx.adminId, ctx.ceoId, ctx.pmId, ctx.pmoId, ctx.siteId, ctx.procId, ctx.acctId, ctx.techId].filter(Boolean)) {
+          await client.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [Number(existingLive.id), uid]);
+        }
+        seededLive = { projectId: Number(existingLive.id), reused: true };
+      }
       await client.query('COMMIT');
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});

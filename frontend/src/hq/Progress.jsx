@@ -14,6 +14,8 @@ import { formatApiDay, formatApiNumber, todayLocal } from '../utils/datetime.js'
 import PageShell from '../components/PageShell.jsx';
 import DataState from '../components/PageState.jsx';
 import Modal from '../components/Modal.jsx';
+import UploadWizard from '../components/UploadWizard.jsx';
+import { ICON } from '../icons.jsx';
 import { toast } from '../components/toast.js';
 
 const PAGE_SIZE = 25;
@@ -38,6 +40,8 @@ export default function Progress() {
   const canWrite = usePermission('daily_report', 'write');
   const canApprove = usePermission('daily_report', 'approve');
   const canManageBoq = usePermission('work_item', 'write');
+  const canUpload = usePermission('file_upload', 'write');
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [projectId] = useProjectSelection();
 
   const [status, setStatus] = useState('');
@@ -139,7 +143,14 @@ export default function Progress() {
       title={t('cons.title')}
       description={t('cons.description')}
       actions={canWrite && projectId && (
-        <button className="btn btn-primary" data-testid="progress-new" onClick={() => setEntryOpen(true)}>{t('cons.entry_new')}</button>
+        <div className="u-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {canUpload && (
+            <button type="button" className="btn btn-secondary" data-testid="pillar-upload-btn" onClick={() => setUploadOpen(true)}>
+              <ICON.upload size={14} />{t('up.import_file')}
+            </button>
+          )}
+          <button className="btn btn-primary" data-testid="progress-new" onClick={() => setEntryOpen(true)}>{t('cons.entry_new')}</button>
+        </div>
       )}
     >
       {error && <DataState kind="error" error={error} retry={refresh} />}
@@ -404,6 +415,13 @@ export default function Progress() {
           </form>
         </Modal>
       )}
+      <UploadWizard
+        open={uploadOpen}
+        onClose={() => { setUploadOpen(false); refresh(); }}
+        onDone={refresh}
+        defaultProjectId={projectId}
+        defaultDocType="construction_schedule"
+      />
     </PageShell>
   );
 }

@@ -2091,6 +2091,8 @@ export default {
   'sl.in_review': 'Đang duyệt',
   'sl.overdue': 'QUÁ HẠN',
   'up.btn_excel': 'Tải Excel',
+  'up.import_file': 'Nạp tệp dữ liệu',
+  'up.conflict_hint': 'Tệp này trùng hoàn toàn nội dung với một lần nạp đã hoàn tất trước đó, nên hệ thống khóa ghi đè nhằm bảo vệ dữ liệu đã chỉnh sửa trong ứng dụng.',
   // Nhãn 1–3 từ còn sót — đợt 14. Xem `scripts/check-hardcoded-labels.mjs`:
   // bộ đo i18n gốc chỉ đo chuỗi tiếng Việt nên nhãn tiếng Anh lọt qua.
   'g.ack': 'Đã biết',

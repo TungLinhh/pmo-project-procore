@@ -1,66 +1,103 @@
-# Kịch bản Thuyết trình & Demo Trực tiếp cho Nhà đầu tư / Cuộc thi (5–7 phút)
+# Kịch bản Thuyết trình & Demo Trực tiếp cho Nhà đầu tư / VC (10–15 phút)
 
-> **Lưu ý dữ liệu:** Bản cài mới tinh (`npm run setup`) luôn khởi tạo hệ thống rỗng (0 dự án mẫu). Bộ đôi dự án trình diễn **`PITCH-2026`** (dự án đầy đủ 4 trụ cột + 4 tệp nguồn SHA-256) và **`PITCH-LIVE`** (dự án trống 0 → 4/4 trụ cột để nạp trực tiếp trên sân khấu) cùng **7 file nạp đa định dạng** được dựng chủ động (**opt-in**) bằng lệnh dưới đây.
+> **Lưu ý kiến trúc dữ liệu:** Bản cài mới (`npm run setup`) luôn khởi tạo hệ thống sạch (0 dự án mẫu). Bộ tài khoản 8 vai trò và cặp dự án đối chứng **`PITCH-2026`** (đầy đủ 4 trụ cột + 4 tệp nguồn SHA-256) + **`PITCH-LIVE`** (dự án trống sạch 0 → 4/4 trụ cột để nạp trực tiếp) cùng **7 tệp đa định dạng** được nạp chủ động bằng 1 lệnh dưới đây.
 
 ---
 
-## 1. Chuẩn bị trước buổi Pitch (1 lệnh khôi phục sạch)
+## 1. Bộ tài liệu Thuyết trình & Chuẩn bị trong 30 giây
+
+1. **Slide Deck tương tác (14 slide, dùng được offline, có sẵn Lời thoại & Xuất PDF):**
+   - Mở trực tiếp file [O-NEXUS_VC_PITCH_DECK.html](file:////wsl.localhost/Ubuntu-24.04/home/vutun/pmo_project_procore/docs/pitch/O-NEXUS_VC_PITCH_DECK.html) trong trình duyệt (Chrome/Edge).
+   - Phím tắt khi thuyết trình: `→` / `Space` chuyển slide · `N` bật/tắt **Lời thoại từng slide** · `G` xem lưới 14 slide · `F` toàn màn hình · nút **Xuất PDF** để in gửi trước cho quỹ đầu tư.
+2. **Tóm tắt 1 trang gửi trước/sau buổi họp:** [PITCH_ONE_PAGER_VI.md](file:////wsl.localhost/Ubuntu-24.04/home/vutun/pmo_project_procore/docs/PITCH_ONE_PAGER_VI.md).
+3. **Khôi phục sạch môi trường Demo Live bằng 1 lệnh duy nhất:**
 
 ```bash
 DATABASE_URL='postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo' \
   node scripts/pitch-demo-setup.mjs --force
 ```
 
-Lệnh này đồng thời:
-1. Dựng lại **`PITCH-2026` — Tổ hợp Tháp Tài chính Saigon Horizon** với toàn bộ mốc ngày tính động theo hôm nay (`businessToday()`), đầy đủ 4 trụ cột, 4 vùng mặt bằng có tọa độ polygon, đường găng CPM có liên kết phụ thuộc, Baseline v1 bất biến, QA/NCR/HSE, RFI, Sự cố, Nghĩa vụ AP/AR quá hạn, và **4 tệp Excel nguồn riêng cho 4 trụ cột** (`SH-01-Shopdrawing-Register.xlsx`, `SH-02-VatTu-CungUng.xlsx`, `SH-03-TienDo-ThiCong-Master.xlsx`, `SH-04-CongNo-ThanhToan-AP-AR.xlsx`) gắn mã băm SHA-256 trong kho lưu trữ.
-2. Dựng **`PITCH-LIVE` — Khu Đô thị Ven Sông (Demo Nạp Dữ Liệu Trực Tiếp)**: dự án sạch hoàn toàn (0 dữ liệu) để trình diễn vòng đời nạp file từ số 0 lên đủ cả 4 trụ cột ngay trước ban giám khảo / nhà đầu tư.
-3. Sinh sẵn bộ **7 file đa định dạng của nhà thầu** tại `data/pitch-demo-pack/`:
-   - `01_Shopdrawing_ThapA_BoSung.xlsx` (`shop_drawing`, 3 bản vẽ — **Trụ 1**)
-   - `02_Vat_tu_Cung_ung_BoSung.xlsx` (`material_supply`, 3 vật tư, tự đồng bộ sang `submittals` & nháp `material_requests` — **Trụ 2**)
-   - `03_Tien_do_Primavera_SaigonHorizon.xlsx` (`construction_schedule`, header tiếng Anh chuẩn Primavera `Task ID` / `Start` / `Finish` / `% Complete` kích hoạt **Foundry Schema Profiler** — **Trụ 3**)
-   - `04_Thanh_toan_NCC_AP_SaigonHorizon.xlsx` (`supplier_payment`, hợp đồng + hóa đơn + 3 đề nghị thanh toán `PENDING` chờ đối soát tay — **Trụ 4 AP**)
-   - `05_Cong_no_CDT_AR_SaigonHorizon.xlsx` (`payment_ar`, bảng tổng hợp `Sum` + chi tiết đợt nghiệm thu — **Trụ 4 AR**)
-   - `06_Theo_doi_Vat_tu_Khong_STT.csv` (`work_management`, file CSV không cột `STT` để chứng minh ingest thích ứng & truy vết tới từng dòng)
-   - `07_Bo_ho_so_Batch_Upload.zip` (gói ZIP hỗn hợp gồm `.xlsx` tiến độ hợp lệ + `.pdf` tự gắn nhãn `SKIPPED_FORMAT` + `FILE START.xlsx` sơ đồ cây tự gắn `SKIPPED_REFERENCE`).
-
-### Tài khoản trình diễn (mật khẩu chung: `admin123`)
-- **CEO / Chủ tịch (Điều hành danh mục, Phê duyệt 4 mắt, Truy vết & Tải chứng từ gốc):** `ceo@hbg.com`
-- **PM / Admin (Nạp dữ liệu 4 trụ cột, Mô phỏng phương án, Tạo sự cố):** `pm@hbg.com` hoặc `admin@hbg.com`
-- **Hiện trường (Kỹ sư công trường trên Mobile 390px):** `site@hbg.com`
+Lệnh này tự động bảo đảm đầy đủ **8 tài khoản vai trò**, dựng lại `PITCH-2026`, `PITCH-LIVE`, và sinh 7 tệp hợp lệ tại `data/pitch-demo-pack/`:
+- `01_Shopdrawing_ThapA_BoSung.xlsx` (`shop_drawing` — Trụ 1)
+- `02_Vat_tu_Cung_ung_BoSung.xlsx` (`material_supply` — Trụ 2, tự tạo nháp `material_requests`)
+- `03_Tien_do_Primavera_SaigonHorizon.xlsx` (`construction_schedule` — Trụ 3, header tiếng Anh chuẩn Primavera kích hoạt **Foundry Schema Profiler**)
+- `04_Thanh_toan_NCC_AP_SaigonHorizon.xlsx` (`supplier_payment` — Trụ 4 AP, 3 đề nghị dừng ở `PENDING`)
+- `05_Cong_no_CDT_AR_SaigonHorizon.xlsx` (`payment_ar` — Trụ 4 AR, tự bỏ qua sheet `Sum`)
+- `06_Theo_doi_Vat_tu_Khong_STT.csv` (`work_management` — CSV không cột `STT`)
+- `07_Bo_ho_so_Batch_Upload.zip` (ZIP hỗn hợp: `.xlsx` tiến độ hợp lệ + `.pdf` tự gắn `SKIPPED_FORMAT` + `FILE START.xlsx` tự gắn `SKIPPED_REFERENCE`)
 
 ---
 
-## 2. Kịch bản Demo 6 Màn (5–7 phút)
+## 2. Bảng tài khoản 8 Vai trò trình diễn (mật khẩu chung: `admin123`)
 
-### Màn 1 — Trung tâm Điều khiển Danh mục (`/hq`, vai trò `ceo@hbg.com`)
-- Mở **`PITCH-2026`**: chỉ ngay **4 thẻ Trụ cột** nằm trọn trên một màn hình với dải màu trạng thái, số liệu đối chiếu và nút truy cập nhanh (`Chi tiết`, `Bảng dữ liệu`, `Mở trụ cột →`).
-- Cuộn xuống **Cần xử lý (`ActionQueue`)**: chỉ ra các điểm nghẽn đang quá hạn (`SH-PR-02: 4.2 tỷ`, `SH-SUB-01`, sự cố đường găng), ai đang giữ việc và trễ bao nhiêu ngày.
+| Vai trò | Email | Màn hình mặc định | Quyền nạp tệp trực tiếp tại Trụ cột | Luồng chính để trình diễn |
+|---|---|---|---|---|
+| **CEO / Chủ tịch** | `ceo@hbg.com` | `/hq` | Không (chỉ kiểm chứng & duyệt) | Phòng điều hành, ZoneMap, AI Q&A truy vết SHA-256, Duyệt & Áp dụng 4 mắt |
+| **PM (GĐ Dự án)** | `pm@hbg.com` | `/hq` | Trụ 1, Trụ 2, Trụ 3, Trụ 4 | Tạo dự án/zone, nén lịch CPM (đề xuất), mở sự cố đường găng |
+| **PMO (Kiểm soát)** | `pmo@hbg.com` | `/hq` | Trụ 4 & `/hq/uploads` | Giám sát KPI, phê duyệt Submittal / Vật tư / Nhật ký / Đề nghị thanh toán |
+| **TECHNICAL (Kỹ thuật)** | `technical@hbg.com` | `/hq` | **Trụ 1 (`/hq/submittals`)** + `/hq/uploads` | Nạp trực tiếp sổ Shopdrawing, xử lý RFI, công văn & QA/QC |
+| **PROCUREMENT (Vật tư)** | `procurement@hbg.com` | `/hq` | **Trụ 2 (`/hq/procurement`)** + `/hq/uploads` | Nạp Excel Vật tư, xử lý MR → PO → GRN → Tồn kho |
+| **ACCOUNTING (Kế toán)** | `accounting@hbg.com` | `/hq` | **Trụ 4 (`/hq/payment`)** + `/hq/uploads` | Nạp sổ AP/AR, đối soát tay chứng từ `PENDING` & ghi nhận chi trả |
+| **SITE (Hiện trường)** | `site@hbg.com` | `/field` (390px) | Nhật ký/Vật tư/Tiến độ (trừ tài chính) | Nhập nhật ký ngày, nhân lực, BOQ; dữ liệu tài chính bị chặn `403`/`404` |
+| **ADMIN** | `admin@hbg.com` | `/hq` | Toàn bộ + Nạp hàng loạt ZIP | Nạp batch đa tệp `/hq/uploads`, quản lý tenant & cấu hình AI |
 
-### Màn 2 — Nạp dữ liệu Thích ứng kiểu Palantir Foundry từ 0 → 4/4 Trụ cột (`/hq/uploads`, dự án `PITCH-LIVE`, vai trò `admin@hbg.com` hoặc `pm@hbg.com`)
-1. Chọn dự án **`PITCH-LIVE`** (đang trống 0 dữ liệu) -> bấm **+ Tải lên tệp mới**.
-2. Thả file `03_Tien_do_Primavera_SaigonHorizon.xlsx`:
-   - Mở **Hồ sơ cấu trúc tệp (Schema Profile)**: hệ thống tự đọc cột tiếng Anh (`Start`, `Finish`, `% Complete`), phân kiểu dữ liệu + tỷ lệ lấp đầy, và gợi ý `construction_schedule`.
-   - Bấm **Xem trước** -> **Hoàn tất (Commit)** -> ngay tại Bước 4 hiện **Sơ đồ truy vết (`File -> Bảng -> Dòng dữ liệu`)** và các nút mở thẳng sang **Tiến độ & Thi công (Trụ 3)**, **Trung tâm điều khiển**, **Phòng điều hành sống**.
-3. Nạp tiếp các file còn lại trong `data/pitch-demo-pack/` (`01_Shopdrawing`, `02_Vat_tu_Cung_ung`, `04_Thanh_toan_NCC_AP`, `05_Cong_no_CDT_AR`, `06_...csv`, `07_...zip`) -> quay lại `/hq?project=<PITCH_LIVE_ID>` cho thấy **cả 4 Trụ cột sáng lên tức thì từ dữ liệu vừa nạp**, kể cả nháp yêu cầu vật tư và 3 đề nghị thanh toán `PENDING`.
+---
 
-### Màn 3 — Phòng điều hành Sống (`/hq/command`, dự án `PITCH-2026`, `ceo@hbg.com`)
-1. Chọn dòng **`PITCH-2026`** trong Ma trận sức khỏe danh mục.
-2. Mở tab **2. Mặt bằng, Lịch & Nguyên nhân** -> bấm trực tiếp vào vùng **`THAP-A`** trên bản đồ polygon -> Gantt, đồ thị nguyên nhân và đường găng thu hẹp theo zone được chọn.
-3. Bấm vào hạng mục găng để mở ngăn kéo **Object Inspector (`ObjectDrawer`)**: thấy ngay **Banner Tệp nguồn dữ liệu (`SH-03-TienDo-ThiCong-Master.xlsx`, mã SHA-256, nút Tải tệp gốc)**, quan hệ liên kết và Sơ đồ truy vết.
+## 3. Lịch trình Buổi Pitch 12 Phút (Deck 6' + Live Demo 4.5' + Chốt 1.5')
 
-### Màn 4 — Hiện trường Mobile & Tạo Sự cố Mới (`/field/daily-report`, `/hq/issues`, `/hq/quality`, `/hq/rfis`)
-- Mở `/field/daily-report` (khung 390px) của `site@hbg.com` minh họa kỹ sư công trường nhập nhật ký ngày, nhân lực và khối lượng tại nguồn.
-- Tại `/hq/issues?project=<PITCH_2026_ID>`: mở `SH-QA-001` / `SH-RFI-001`, hoặc bấm **Tạo sự cố mới** (ví dụ: *"Thiếu van cân bằng DN150 tầng 12 Tháp A"*).
+### Phần A — Trình bày Slide Deck (`0:00 – 6:00`, dùng `O-NEXUS_VC_PITCH_DECK.html`)
+- **0:00 – 1:45 (Slide 1–2):** Nêu bài toán: thiệt hại xây dựng đến từ độ trễ thông tin giữa 4 khâu (*Bản vẽ – Vật tư – Hiện trường – Tiền*), Excel tổng hợp tay vênh số, phần mềm ngoại thu phí theo đầu người nên bị hiện trường tẩy chay.
+- **1:45 – 4:15 (Slide 3–8):** Giới thiệu 4 Lợi thế công nghệ: Nạp liệu thích ứng kiểu Foundry, Phòng điều hành 1 màn hình, AI xác định có trích dẫn SHA-256 & duyệt 4 mắt, Dừng/đóng dự án vẫn giữ đồng hồ nghĩa vụ, và phân quyền 8 vai trò thực chiến.
+- **4:15 – 6:00 (Slide 10–13):** Quy mô thị trường Beachhead VN/ĐNÁ, Ma trận cạnh tranh, Mô hình giá theo dự án (không giới hạn user) và kiến trúc kỹ thuật Postgres + RLS + số nguyên micro.
 
-### Màn 5 — Trợ lý AI với Truy xuất File Nguồn & Kế hoạch Hành động 4 Mắt (`/hq/assistant` & `/hq/plan-change`)
-1. Tại **`/hq/assistant`** (`PITCH-2026`):
-   - Hỏi: `"Dự án đang chậm ở đâu và vì sao?"` (có thể bật **Chế độ nhanh từ dữ liệu gốc** để ra kết quả tức thì).
-   - Chỉ ra thẻ **Nguồn tệp & Chứng từ gốc đã kiểm chứng**: hiện từng file Excel nguồn kèm tên sheet, mã SHA-256, nút **Xem sơ đồ truy vết** và **Tải tệp gốc** ngay trong câu trả lời AI.
-   - Bấm trực tiếp vào bất kỳ thẻ trích dẫn nào -> mở ngay **`ObjectDrawer`** bên phải để kiểm chứng số liệu gốc và sơ đồ truy vết.
-2. Tại **`/hq/plan-change?project=<PITCH_2026_ID>`**:
-   - Đóng vai `pm@hbg.com` tạo đề xuất rút ngắn hạn hoàn thành hoặc chạy **`CTL-02`**: bước Thẩm định hiện **Kế hoạch hành động & Cổng phê duyệt 3 bước**, bấm vào tên bất kỳ hạng mục nào trong bảng so sánh Trước/Sau để truy ngược file Excel nguồn.
-   - Chuyển sang `ceo@hbg.com`: **Phê duyệt & Áp dụng** -> thấy lịch mới & Baseline mới -> bấm **Hoàn tác (Rollback)** để chứng minh không mất dấu vết kiểm toán.
+### Phần B — Chạy Demo Trực tiếp trên App (`6:00 – 10:30`, `http://127.0.0.1:3000`)
 
-### Màn 6 — Kiểm toán Toàn cục & Dừng / Đóng Dự án (`/hq/explorer` & `/hq/suspensions`)
-- Mở **`/hq/explorer?project=<PITCH_2026_ID>`** để duyệt mọi đối tượng toàn danh mục theo kiểu Foundry Ontology.
-- Chọn **`DEMO-05`** (*Tạm dừng*) và **`DEMO-06`** (*Đã đóng*) để chứng minh đồng hồ nghĩa vụ (thanh toán, bảo lãnh, giữ lại) vẫn tiếp tục bám sát dù dự án đã tạm dừng hoặc đóng.
+1. **Cảnh 1 — Nạp trực tiếp từ số 0 lên đủ 4/4 Trụ cột (1:30 · Dự án `PITCH-LIVE`):**
+   - Đăng nhập `technical@hbg.com` (hoặc `admin@hbg.com`), mở `/hq/submittals?project=<PITCH_LIVE_ID>` -> bấm nút **Nạp tệp dữ liệu** ngay trên trang Trụ 1 -> thả `01_Shopdrawing_ThapA_BoSung.xlsx` -> Preview -> Commit -> ngay Bước 4 hiện **Sơ đồ truy vết (`File → Bảng → Dòng`)** và nút mở Trụ cột.
+   - Chuyển sang `/hq/uploads?project=<PITCH_LIVE_ID>` với `admin@hbg.com`, nạp `03_Tien_do_Primavera_SaigonHorizon.xlsx` -> chỉ ngay **Hồ sơ cấu trúc tệp (Schema Profile)** đọc cột tiếng Anh (`Start`, `Finish`, `% Complete`), tỷ lệ fill-rate %, gợi ý tự động `construction_schedule`.
+   - Nạp tiếp `02_Vat_tu_Cung_ung_BoSung.xlsx`, `04_Thanh_toan_NCC_AP_SaigonHorizon.xlsx`, `05_Cong_no_CDT_AR_SaigonHorizon.xlsx`, `06_...csv`, `07_...zip` -> quay về `/hq?project=<PITCH_LIVE_ID>` cho thấy **4/4 Trụ cột sáng lên tức thì** (kể cả nháp MR và 3 PR `PENDING` chờ đối soát tay).
+
+2. **Cảnh 2 — Phòng điều hành Sống & Mặt bằng Zone (1:00 · `PITCH-2026`, `ceo@hbg.com`):**
+   - Mở `/hq` của `PITCH-2026`: 4 thẻ Trụ cột gói gọn trên 1 màn hình; **Cần xử lý (`ActionQueue`)** nêu rõ điểm nghẽn (`SH-PR-02: 4.2 tỷ`, `SH-SUB-01`, sự cố đường găng), ai đang giữ việc và số ngày trễ.
+   - Vào `/hq/command?project=<PITCH_2026_ID>`, chọn tab **2. Mặt bằng, Lịch & Nguyên nhân** -> bấm polygon **`THAP-A`** -> Gantt và đồ thị nguyên nhân lập tức thu hẹp theo zone. Bấm hạng mục găng để mở **`ObjectDrawer`**: hiện banner **Tệp nguồn + SHA-256 + nút Tải tệp gốc**.
+
+3. **Cảnh 3 — Trợ lý AI Truy xuất Tệp nguồn & Kế hoạch 4 mắt (1:30 · `/hq/assistant` & `/hq/plan-change`):**
+   - Tại `/hq/assistant` (`PITCH-2026`): đặt câu hỏi *"Dự án đang chậm ở đâu và vì sao?"* (bật **Chế độ nhanh từ dữ liệu gốc** để ra tức thì nếu mạng/LLM chậm). Chỉ vào thẻ **Nguồn tệp & Chứng từ gốc đã kiểm chứng** và bấm thẳng vào trích dẫn để mở `ObjectDrawer` ngay bên phải.
+   - Tại `/hq/plan-change?project=<PITCH_2026_ID>`: dùng `pm@hbg.com` mô phỏng **`CTL-02`** / đề xuất rút hạn -> hiện **Kế hoạch hành động cụ thể & thanh 4 mắt 3 bước**, bấm dòng hạng mục để đối chiếu file Excel nguồn -> chuyển sang `ceo@hbg.com` bấm **Phê duyệt & Áp dụng** -> bấm **Hoàn tác (Rollback)** để chứng minh mọi thay đổi đều hoàn tác được và lưu dấu vết kiểm toán.
+
+4. **Cảnh 4 — Hiện trường Mobile & Dừng/Đóng Dự án (0:30):**
+   - Cho xem nhanh `/field` trên khung Mobile `390px` của `site@hbg.com` và `/hq/suspensions` trên `DEMO-05` (*Tạm dừng*) / `DEMO-06` (*Đã đóng*) để khẳng định đồng hồ nghĩa vụ bảo lãnh/thanh toán không bao giờ bị mất dấu.
+
+### Phần C — Chốt Lộ trình & Q&A (`10:30 – 12:00`, Slide 14)
+
+---
+
+## 4. Bộ 10 Câu hỏi Phản biện Khó của VC & Cách Trả lời Chuẩn
+
+1. **"Vì sao nhà thầu đang quen Excel/Zalo lại chịu đổi sang O-NEXUS?"**
+   -> Chúng tôi *không* bắt họ bỏ Excel ngày đầu tiên. Kỹ sư vẫn xuất từ Primavera hoặc file Excel đang dùng và thả thẳng vào O-NEXUS; Schema Profiler đọc hiểu cả tiếng Việt lẫn tiếng Anh, còn lãnh đạo lập tức thấy nút thắt liên trụ cột. Nhà thầu phụ được mời miễn phí đúng phạm vi nên không phát sinh rào cản chi phí.
+2. **"Procore hoặc Autodesk Construction Cloud (ACC) cũng có quản lý bản vẽ, nhật ký, RFIs — điểm thắng của bạn là gì?"**
+   -> Công cụ ngoại đắt và tính phí theo đầu người dùng, mạnh phần bản vẽ/hiện trường phương Tây nhưng đứt gãy với hồ sơ thanh toán AP/AR, tiền giữ lại, bảng khối lượng và biểu mẫu đa ngôn ngữ tại Việt Nam/ĐNÁ. O-NEXUS nằm ở lớp **tổng hợp & điều hành liên 4 trụ cột** và cho phép giá theo dự án không giới hạn user.
+3. **"Nếu AI bịa con số ngân sách hoặc tiến độ thì ai chịu trách nhiệm?"**
+   -> AI trong O-NEXUS **tuyệt đối không tự tính số**. Engine toán học CPM và số nguyên micro thực hiện toàn bộ phép tính xác định; AI chỉ xếp hạng, giải trình và bắt buộc đính kèm trích dẫn + tệp nguồn SHA-256 bấm ra được dòng gốc. Thậm chí tắt hẳn AI ngoài thì mọi chức năng phân tích & mô phỏng vẫn chạy.
+4. **"Làm sao ngăn dữ liệu rác hoặc file tổng hợp bị cộng gộp hai lần?"**
+   -> Lớp kiểm soát đầu vào tự động nhận diện sheet/file tổng hợp để chuyển sang `SKIPPED_REFERENCE`, chống nạp trùng byte bằng mã băm SHA-256, và chặn importer tự ghi "Đã thanh toán" — mọi khoản chi nạp từ file bắt buộc dừng ở `PENDING` chờ đối soát tay.
+5. **"Mỗi dự án mỗi kiểu bảng Excel khác nhau — Scale lên 100 khách hàng có phải code tay parser cho từng khách hàng không?"**
+   -> Chúng tôi tách parser chuyên biệt cho 4 lõi nghiệp vụ (Shop/Vật tư/Tiến độ/Thanh toán) kết hợp với nhánh `generic_tabular` + **Foundry Schema Profiler** tự nhận diện kiểu cột, fill-rate và cho xem trước cấu trúc trước khi commit.
+6. **"Bảo mật dữ liệu nhạy cảm như đơn giá hợp đồng, công nợ khi nhiều doanh nghiệp dùng chung SaaS?"**
+   -> Cách ly ở tầng cơ sở dữ liệu bằng **PostgreSQL Row-Level Security (RLS)** theo tenant, cộng thêm tầng middleware kiểm soát ma trận 8 vai trò × 17 module (`fail-closed` trả `404` với dự án ngoài phạm vi) và tách biệt pool ứng dụng non-superuser.
+7. **"Vì sao kỹ sư hiện trường (`SITE`) không xem được dữ liệu tài chính qua trợ lý AI?"**
+   -> Công cụ tìm kiếm và trích xuất ngữ cảnh của AI tuân thủ chính ma trận quyền và phạm vi dự án của người hỏi — `SITE` bị chặn ngay từ tầng truy vấn dữ liệu thanh toán lẫn tải tệp nguồn tài chính (`403`).
+8. **"Unit economics của việc không giới hạn số lượng user có bị đội chi phí hạ tầng không?"**
+   -> Tải nặng nhất không phải CRUD người dùng mà là lưu trữ tệp lớn (giới hạn 50MB/tệp, lưu content-addressed SHA-256 chống trùng lặp dung lượng giữa các bản upload giống nhau) và lượt gọi AI (được gói trong tầng `Enterprise` và có chế độ deterministic không tốn token LLM cho truy vấn dữ liệu gốc).
+9. **"Nếu doanh nghiệp đã có phần mềm kế toán MISA / SAP rồi thì O-NEXUS có bị trùng chức năng không?"**
+   -> Không trùng: kế toán ghi sổ cái sau khi sự việc tài chính đã thành chứng từ; O-NEXUS bắt nối chuỗi từ lúc bản vẽ chưa duyệt -> thiếu vật tư -> chậm công trường -> hồ sơ đề nghị thanh toán bị treo trước khi tiền kịp xuất ra, và hỗ trợ xuất/đẩy SFTP sang ERP ở gói Enterprise.
+10. **"Sản phẩm đã kiểm chứng đến đâu hay chỉ mới là giao diện demo?"**
+    -> Toàn bộ vòng chạy thật (nạp file đa định dạng -> băm SHA-256 -> xử lý 4 trụ cột -> phòng điều hành & bản đồ polygon -> AI trích dẫn tệp nguồn -> mô phỏng 4 mắt áp dụng & hoàn tác) đều đang chạy thực tế trên Postgres 16 + pgvector + backend Node 22 kèm bộ kiểm thử tự động hàng ngày.
+
+---
+
+## 5. Checklist Dự phòng Sân khấu (Offline / Mạng yếu)
+1. **LLM ngoài chậm hoặc mất mạng khi đang demo `/hq/assistant`:** Tích chọn ô **Chế độ nhanh từ dữ liệu gốc** (`ai-model-off`) ngay dưới khung hỏi — câu trả lời cùng đầy đủ trích dẫn `ObjectDrawer` và thẻ **Tệp nguồn đã xác thực** vẫn trả về dưới 1 giây bằng động cơ xác định.
+2. **Trình chiếu Slide khi không có Internet:** Mở thẳng `docs/pitch/O-NEXUS_VC_PITCH_DECK.html` — toàn bộ CSS, SVG và script điều khiển nằm trong 1 tệp duy nhất, không phụ thuộc CDN.
+3. **Lỡ thao tác làm bẩn dữ liệu khi thử trước giờ G:** Chạy lại lệnh `node scripts/pitch-demo-setup.mjs --force` (mất ~2 giây) để đưa `PITCH-2026`, `PITCH-LIVE` và toàn bộ 8 tài khoản về đúng trạng thái sạch ban đầu.

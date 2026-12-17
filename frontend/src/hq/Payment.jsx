@@ -17,6 +17,7 @@ import { formatApiCurrency, formatApiDay, formatApiNumber, formatApiTime, isLega
 import { newId } from '../utils/id.js';
 import { t, th, useLang } from '../i18n/index.js';
 import Modal from '../components/Modal.jsx';
+import UploadWizard from '../components/UploadWizard.jsx';
 
 function statusLabels() {
   return {
@@ -36,6 +37,8 @@ export default function Payment() {
   const canRead=access.can('payment','read');
   const canPay = access.can('payment','write') && (me.role === 'admin' || me.role === 'accounting');
   const canManageRequest = access.can('payment','write') && ['admin', 'accounting', 'pm', 'pmo'].includes(String(me.role || '').toLowerCase());
+  const canUpload = access.can('file_upload', 'write');
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useProjectSelection();
   const [projectError, setProjectError] = useState(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -362,6 +365,11 @@ export default function Payment() {
         </div>
         <div className="page-header-right">
           <Link className="btn btn-secondary" to={`/hq/data/tables/payments?project=${selectedProject}`}>{t('dashboard.table_open')}</Link>
+          {selectedProject && canManageRequest && canUpload && (
+            <button type="button" className="btn btn-secondary" data-testid="pillar-upload-btn" onClick={() => setUploadOpen(true)}>
+              <ICON.upload size={13} />{t('up.import_file')}
+            </button>
+          )}
           {canManageRequest && <button className="btn" onClick={() => setShowAddModal(true)}><ICON.plus size={13} />{t('pay.sec_add_request')}</button>}
         </div>
       </div>
@@ -648,6 +656,13 @@ export default function Payment() {
           </div>
         </Modal>
       )}
+      <UploadWizard
+        open={uploadOpen}
+        onClose={() => { setUploadOpen(false); setReloadTick((n) => n + 1); }}
+        onDone={() => setReloadTick((n) => n + 1)}
+        defaultProjectId={selectedProject}
+        defaultDocType="supplier_payment"
+      />
     </div>
   );
 }

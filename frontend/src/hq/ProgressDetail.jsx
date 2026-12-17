@@ -15,6 +15,7 @@ import TablePagination from '../components/TablePagination.jsx';
 import { t, th, getLang, useLang } from '../i18n/index.js';
 import { formatApiDay } from '../utils/datetime.js';
 import Modal from '../components/Modal.jsx';
+import UploadWizard from '../components/UploadWizard.jsx';
 
 // Nhãn sức khỏe là chữ nghiệp vụ, không phải mã máy: mọi giá trị đều có bản dịch
 // (trước đây badge in thẳng 'ON TRACK' / 'BEHIND' cả ở chế độ VI).
@@ -36,6 +37,9 @@ function HealthBadge({ value }) {
 
 export default function ProgressDetail() {
   const canCreateIssue = usePermission('issue', 'write');
+  const canWriteSchedule = usePermission('schedule', 'write');
+  const canUpload = usePermission('file_upload', 'write');
+  const [uploadOpen, setUploadOpen] = useState(false);
   useLang(); // re-render table headers on VI/EN toggle
   const [params] = useSearchParams();
   const nav = useNavigate();
@@ -224,6 +228,11 @@ export default function ProgressDetail() {
           <div className="meta">{statsAvailable ? t('pd.schedule_meta', { n: total, z: zones.length }) : t('g.no_data')}</div>
         </div>
         <div className="page-header-right">
+          {selectedProject && canWriteSchedule && canUpload && (
+            <button type="button" className="btn btn-secondary" data-testid="pillar-upload-btn" onClick={() => setUploadOpen(true)}>
+              <ICON.upload size={13} />{t('up.import_file')}
+            </button>
+          )}
           {exportApi.ENABLED && <button className="btn btn-secondary" onClick={download}><ICON.download size={13} />{t('pd.export_excel')}</button>}
         </div>
       </div>
@@ -378,6 +387,13 @@ export default function ProgressDetail() {
           </div>
         </Modal>
       )}
+      <UploadWizard
+        open={uploadOpen}
+        onClose={() => { setUploadOpen(false); setReloadTick((n) => n + 1); }}
+        onDone={() => setReloadTick((n) => n + 1)}
+        defaultProjectId={selectedProject}
+        defaultDocType="construction_schedule"
+      />
     </div>
   );
 }

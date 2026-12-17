@@ -33,6 +33,7 @@ const ROUTE_MODULE_MAP = [
   { method:'GET', pattern:/^\/api\/projects\/\d+\/report-schedules(?:\/|$)/, module:'control', action:'read' },
   { method:'POST|DELETE', pattern:/^\/api\/projects\/\d+\/report-schedules(?:\/|$)/, module:'control', action:'write' },
   { method:'POST', pattern:/^\/api\/jobs\/report-schedules\/run$/, module:'control', action:'apply' },
+  { method:'GET', pattern:/^\/api\/lineage\/by-upload\/\d+$/, module:'file_upload', action:'read' },
   { method:'GET', pattern:/^\/api\/lineage(?:\/|$)/, module:'control', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/department-mappings$/, module:'work_item', action:'read' },
   { method:'GET', pattern:/^\/api\/data-catalog\/tables\/(uploads|bim-models)$/, module:'file_upload', action:'read' },
