@@ -162,7 +162,7 @@ export default function Issues() {
       <div className="data-table-body">
         <table data-testid="incident-table">
           <thead><tr>
-            <th>{t('iss.id')}</th><th>{t('g.severity')}</th><th>{t('iss.title')}</th><th>{t('g.category')}</th><th>{t('iss.owner')}</th><th className="num">{t('iss.age')}</th><th>{t('g.status')}</th><th>{t('iss.created')}</th>
+            <th scope="col">{t('iss.id')}</th><th scope="col">{t('g.severity')}</th><th scope="col">{t('iss.title')}</th><th scope="col">{t('g.category')}</th><th scope="col">{t('iss.owner')}</th><th scope="col" className="num">{t('iss.age')}</th><th scope="col">{t('g.status')}</th><th scope="col">{t('iss.created')}</th>
           </tr></thead>
           <tbody>{items.map((issue) => {
             const severity = String(issue.severity || '').toUpperCase();

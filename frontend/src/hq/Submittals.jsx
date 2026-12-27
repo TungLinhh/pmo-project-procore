@@ -19,6 +19,7 @@ import ApprovalTrail from '../components/ApprovalTrail.jsx';
 import UploadWizard from '../components/UploadWizard.jsx';
 import { ICON } from '../icons.jsx';
 import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
 
 const PAGE_SIZE = 20;
 const TYPES = ['SHOP_DRAWING', 'MATERIAL', 'METHOD_STATEMENT', 'RFI', 'SAMPLE', 'MOCKUP', 'AS_BUILT'];
@@ -40,6 +41,7 @@ const emptyCreate = { type: 'SHOP_DRAWING', code: '', title_vi: '', required_lev
 
 export default function Submittals() {
   useLang();
+  const confirm = useConfirm();
   const canWrite = usePermission('shop', 'write');
   const canApprove = usePermission('shop', 'approve');
   const canUpload = usePermission('file_upload', 'write');
@@ -189,15 +191,15 @@ export default function Submittals() {
           <table className="table" data-testid="submittals-table">
             <thead>
               <tr>
-                <th>{t('subm.code')}</th>
-                <th>{t('subm.type')}</th>
-                <th>{t('subm.name')}</th>
-                <th>{t('subm.status')}</th>
-                <th>{t('subm.submitter')}</th>
-                <th>{t('subm.revision')}</th>
-                <th>{t('subm.levels')}</th>
-                <th>{t('subm.updated')}</th>
-                <th>{t('subm.actions')}</th>
+                <th scope="col">{t('subm.code')}</th>
+                <th scope="col">{t('subm.type')}</th>
+                <th scope="col">{t('subm.name')}</th>
+                <th scope="col">{t('subm.status')}</th>
+                <th scope="col">{t('subm.submitter')}</th>
+                <th scope="col">{t('subm.revision')}</th>
+                <th scope="col">{t('subm.levels')}</th>
+                <th scope="col">{t('subm.updated')}</th>
+                <th scope="col">{t('subm.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -296,8 +298,8 @@ export default function Submittals() {
                   </button>
                 )}
                 {canWrite && detail.status !== 'VOID' && (
-                  <button className="btn btn-secondary" disabled={busy} onClick={() => {
-                    if (window.confirm(t('subm.confirm_void'))) run(() => submittals.transition(detail.id, 'VOID'), 'subm.transition_done');
+                  <button className="btn btn-secondary" disabled={busy} onClick={async () => {
+                    if (await confirm({ message: t('subm.confirm_void') })) run(() => submittals.transition(detail.id, 'VOID'), 'subm.transition_done');
                   }}>{t('subm.to_void')}</button>
                 )}
               </div>
@@ -313,7 +315,7 @@ export default function Submittals() {
               {(detail.revisions?.length ?? 0) === 0 && <p className="meta">{t('subm.no_revisions')}</p>}
               {detail.revisions?.length > 0 && (
                 <table className="table">
-                  <thead><tr><th>{t('subm.revision')}</th><th>{t('subm.revision_note')}</th><th>{t('subm.submitted_at')}</th></tr></thead>
+                  <thead><tr><th scope="col">{t('subm.revision')}</th><th scope="col">{t('subm.revision_note')}</th><th scope="col">{t('subm.submitted_at')}</th></tr></thead>
                   <tbody>
                     {detail.revisions.map((rev) => (
                       <tr key={rev.id}><td>R{rev.revision_no}</td><td>{rev.note || '—'}</td><td>{formatApiDay(rev.submitted_at)}</td></tr>
@@ -326,7 +328,7 @@ export default function Submittals() {
               {(detail.reviews?.length ?? 0) === 0 && <p className="meta">{t('subm.no_reviews')}</p>}
               {detail.reviews?.length > 0 && (
                 <table className="table">
-                  <thead><tr><th>{t('subm.review_level')}</th><th>{t('subm.review_result')}</th><th>{t('subm.review_comment')}</th><th>{t('subm.reviewed_at')}</th></tr></thead>
+                  <thead><tr><th scope="col">{t('subm.review_level')}</th><th scope="col">{t('subm.review_result')}</th><th scope="col">{t('subm.review_comment')}</th><th scope="col">{t('subm.reviewed_at')}</th></tr></thead>
                   <tbody>
                     {detail.reviews.map((review) => (
                       <tr key={review.id}>
@@ -375,7 +377,7 @@ export default function Submittals() {
               {(detail.transmittals?.length ?? 0) === 0 && <p className="meta">{t('subm.no_transmittals')}</p>}
               {detail.transmittals?.length > 0 && (
                 <table className="table">
-                  <thead><tr><th>{t('subm.direction')}</th><th>{t('subm.counterparty')}</th><th>{t('subm.note')}</th><th>{t('subm.sent_at')}</th></tr></thead>
+                  <thead><tr><th scope="col">{t('subm.direction')}</th><th scope="col">{t('subm.counterparty')}</th><th scope="col">{t('subm.note')}</th><th scope="col">{t('subm.sent_at')}</th></tr></thead>
                   <tbody>
                     {detail.transmittals.map((item) => (
                       <tr key={item.id}>

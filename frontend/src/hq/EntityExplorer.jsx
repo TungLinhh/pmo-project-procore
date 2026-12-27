@@ -341,9 +341,9 @@ export default function EntityExplorer({ defaultProjectId, apiBasePath = '/api/e
                   <table style={{ width: '100%', borderCollapse: 'collapse' }} data-testid="entity-table">
                     <thead>
                       <tr>
-                        <th style={{ textAlign: 'left' }}>{entityColumnLabel(entity.titleColumn)}</th>
+                        <th scope="col" style={{ textAlign: 'left' }}>{entityColumnLabel(entity.titleColumn)}</th>
                         {entity.facets.map((column) => (
-                          <th key={column} style={{ textAlign: 'left' }}>{entityColumnLabel(column)}</th>
+                          <th scope="col" key={column} style={{ textAlign: 'left' }}>{entityColumnLabel(column)}</th>
                         ))}
                       </tr>
                     </thead>

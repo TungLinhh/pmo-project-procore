@@ -341,7 +341,7 @@ function ProjectSuspensions({ projectId }) {
       <details className="suspension-history" data-testid="suspension-history">
         <summary>{t('susp.history')} {total > 0 ? `· ${formatApiNumber(total)}` : ''}</summary>
         {total === 0 && rows.length === 0 ? <PageState kind="empty" reason={t('susp.no_history')} /> : <>
-          <div className="table-wrap"><table><thead><tr><th>{t('planner.draft')}</th><th>{t('susp.scope')}</th><th>{t('susp.state')}</th><th>{t('planner.reason')}</th></tr></thead><tbody>{rows.map((row) => <tr data-testid={`hold-row-${row.id}`} data-status={row.status} key={row.id}>
+          <div className="table-wrap"><table><thead><tr><th scope="col">{t('planner.draft')}</th><th scope="col">{t('susp.scope')}</th><th scope="col">{t('susp.state')}</th><th scope="col">{t('planner.reason')}</th></tr></thead><tbody>{rows.map((row) => <tr data-testid={`hold-row-${row.id}`} data-status={row.status} key={row.id}>
             <td><button className="link-button" onClick={() => selectHold(row.id)}>{row.id}</button></td><td>{t(`susp.${row.scope}`)}</td><td>{stateLabel(row.status)}</td><td><EntitySafeText>{row.reason}</EntitySafeText></td>
           </tr>)}</tbody></table></div>
           {total > 0 && <div className="table-page-actions"><button disabled={!offset} onClick={() => setOffset((value) => Math.max(0, value - 25))}>{t('history.previous')}</button><span>{offset + 1}–{Math.min(offset + rows.length, total)} / {formatApiNumber(total)}</span><button disabled={offset + rows.length >= total} onClick={() => setOffset((value) => value + 25)}>{t('history.next')}</button></div>}

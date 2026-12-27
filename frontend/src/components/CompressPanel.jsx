@@ -279,8 +279,8 @@ function CompressPanelBody({ projectId, onApplied }) {
       </summary>
       {/* Deadline propose (CEO/PM/PMO): PATCH end_date → AI auto-proposes scenario+draft. */}
       <div className="u-row u-mb-2">
-        <label className="u-txt-sm">{deadline ? t('cmp.deadline_current', { d: deadline }) : t('cmp.deadline_plain')}</label>
-        <input type="date" value={deadlineInput} onChange={e => setDeadlineInput(e.target.value)} className="input-sm" />
+        <label className="u-txt-sm" htmlFor="cmp-deadline-input">{deadline ? t('cmp.deadline_current', { d: deadline }) : t('cmp.deadline_plain')}</label>
+        <input id="cmp-deadline-input" type="date" value={deadlineInput} onChange={e => setDeadlineInput(e.target.value)} className="input-sm" />
         <button className="btn btn-secondary" onClick={saveDeadline} disabled={busy || !deadlineInput || deadlineInput === deadline}>{t('cmp.tab_deadline2')}</button>
       </div>
       {replan && !replan.skipped && replan.draft && (
@@ -327,7 +327,7 @@ function CompressPanelBody({ projectId, onApplied }) {
       </div>
       {links.length > 0 && (
         <div className="data-table u-mb-3"><div className="data-table-body"><table>
-          <thead><tr><th>{th("ID")}</th><th>{th("Trước")}</th><th>{th("Loại")}</th><th>{th("Sau")}</th><th>{th("Độ trễ")}</th><th></th></tr></thead>
+          <thead><tr><th scope="col">{th("ID")}</th><th scope="col">{th("Trước")}</th><th scope="col">{th("Loại")}</th><th scope="col">{th("Sau")}</th><th scope="col">{th("Độ trễ")}</th><th scope="col"></th></tr></thead>
           <tbody>
             {links.slice(0, 50).map(l => (
               <tr key={l.id}>
@@ -345,15 +345,15 @@ function CompressPanelBody({ projectId, onApplied }) {
       {canCompress && (
         <>
         <div className="u-row u-mb-2">
-          <label className="u-txt-sm">{t('cmp.target_before')}</label>
-          <input type="date" value={target} onChange={e => { setTarget(e.target.value); clearPreview(); }} className="input-sm" />
+          <label className="u-txt-sm" htmlFor="cmp-target-input">{t('cmp.target_before')}</label>
+          <input id="cmp-target-input" type="date" value={target} onChange={e => { setTarget(e.target.value); clearPreview(); }} className="input-sm" />
           <button className="btn btn-secondary" onClick={() => runPreview()} disabled={busy || !target}>
             <ICON.eye size={12} />{t('cmp.preview')}</button>
         </div>
         <div className="u-row u-mb-3">
-          <label className="u-txt-sm">{t('cmp.break_from_to')}</label>
-          <input type="date" value={gapFrom} onChange={e => setGapFrom(e.target.value)} className="input-sm" />
-          <input type="date" value={gapTo} onChange={e => setGapTo(e.target.value)} className="input-sm" />
+          <label className="u-txt-sm" htmlFor="cmp-gap-from">{t('cmp.break_from_to')}</label>
+          <input id="cmp-gap-from" type="date" value={gapFrom} onChange={e => setGapFrom(e.target.value)} className="input-sm" />
+          <input id="cmp-gap-to" aria-label={t('cmp.break_from_to')} type="date" value={gapTo} onChange={e => setGapTo(e.target.value)} className="input-sm" />
           <button className="btn btn-secondary" disabled={busy || !gapFrom || !gapTo || gapFrom > gapTo}
             onClick={() => { setGaps(g => [...g, { from: gapFrom, to: gapTo }]); setGapFrom(''); setGapTo(''); clearPreview(); }}>{t('cmp.add')}</button>
           {gaps.map((g, i) => (
@@ -398,7 +398,7 @@ function CompressPanelBody({ projectId, onApplied }) {
           ) : (
             <>
               <div className="data-table"><div className="data-table-body"><table>
-                <thead><tr><th>{th("Hạng mục")}</th><th className="num">{th("Cũ (ngày)")}</th><th className="num">{th("Mới")}</th><th>{th("Bắt đầu mới")}</th><th>{th("Kết thúc mới")}</th><th>{th("Khoá")}</th></tr></thead>
+                <thead><tr><th scope="col">{th("Hạng mục")}</th><th scope="col" className="num">{th("Cũ (ngày)")}</th><th scope="col" className="num">{th("Mới")}</th><th scope="col">{th("Bắt đầu mới")}</th><th scope="col">{th("Kết thúc mới")}</th><th scope="col">{th("Khoá")}</th></tr></thead>
                 <tbody>
                   {(showAllItems ? preview.per_item : preview.per_item.slice(0, 8)).map(p => (
                     <tr key={p.id}>
@@ -433,7 +433,7 @@ function CompressPanelBody({ projectId, onApplied }) {
         <div className="u-mt-3">
           <div className="section-title u-txt-sm">{t('cmp.scenarios_title', { n: scenarios.length })}</div>
           <div className="data-table"><div className="data-table-body"><table>
-            <thead><tr><th>{th("ID")}</th><th>{th("Tên")}</th><th>{th("Mục tiêu")}</th><th>{th("Trạng thái")}</th><th>{th("Tạo lúc")}</th><th></th></tr></thead>
+            <thead><tr><th scope="col">{th("ID")}</th><th scope="col">{th("Tên")}</th><th scope="col">{th("Mục tiêu")}</th><th scope="col">{th("Trạng thái")}</th><th scope="col">{th("Tạo lúc")}</th><th scope="col"></th></tr></thead>
             <tbody>
               {scenarios.map(s => (
                 <tr key={s.id}>

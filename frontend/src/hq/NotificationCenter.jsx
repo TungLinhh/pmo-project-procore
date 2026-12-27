@@ -97,8 +97,8 @@ export default function NotificationCenter() {
       </div>
 
       <div className="filter-bar">
-        <label>{t('g.filter')}</label>
-        <select data-testid="notification-filter" value={filter} onChange={e => { setFilter(e.target.value); page.setPage(1); }}>
+        <label htmlFor="notification-filter">{t('g.filter')}</label>
+        <select id="notification-filter" data-testid="notification-filter" value={filter} onChange={e => { setFilter(e.target.value); page.setPage(1); }}>
           {/* Chỉ mục "tất cả" có tổng đáng tin: đó là X-Total-Count của danh sách
               chưa lọc. Các mục còn lại là bộ lọc phía server, tổng của chúng chỉ
               biết sau khi chọn — đừng gắn số của trang hiện tại vào. */}

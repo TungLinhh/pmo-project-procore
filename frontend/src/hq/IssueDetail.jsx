@@ -218,10 +218,10 @@ export default function IssueDetail() {
             <table>
               <thead>
                 <tr>
-                  <th>{th("Thời gian")}</th>
-                  <th>{th("Người")}</th>
-                  <th>{th("Hành động")}</th>
-                  <th>{th("Ghi chú")}</th>
+                  <th scope="col">{th("Thời gian")}</th>
+                  <th scope="col">{th("Người")}</th>
+                  <th scope="col">{th("Hành động")}</th>
+                  <th scope="col">{th("Ghi chú")}</th>
                 </tr>
               </thead>
               <tbody>

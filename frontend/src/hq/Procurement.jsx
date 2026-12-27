@@ -20,6 +20,7 @@ import UploadWizard from '../components/UploadWizard.jsx';
 import { ICON } from '../icons.jsx';
 import { useServerPage } from '../hooks/usePagination.js';
 import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
 
 const PAGE_SIZE = 50;
 const PRIORITIES = ['LOW', 'NORMAL', 'URGENT'];
@@ -94,6 +95,7 @@ function LinesEditor({ lines, setLines, withPrice, testPrefix }) {
 
 export default function Procurement() {
   useLang();
+  const confirm = useConfirm();
   const [projectId, setProjectId] = useProjectSelection();
   const [projectError, setProjectError] = useState(null);
   const canWrite = usePermission('material', 'write');
@@ -316,12 +318,31 @@ export default function Procurement() {
     { id: 'grn', label: t('proc.tab.grn') },
     { id: 'stock', label: t('proc.tab.stock') },
   ];
+  const tabIds = tabs.map((item) => item.id);
+  const onTabKeyDown = (event) => {
+    const index = tabIds.indexOf(tab);
+    let next = null;
+    if (event.key === 'ArrowRight') next = tabIds[(index + 1) % tabIds.length];
+    else if (event.key === 'ArrowLeft') next = tabIds[(index - 1 + tabIds.length) % tabIds.length];
+    else if (event.key === 'Home') next = tabIds[0];
+    else if (event.key === 'End') next = tabIds[tabIds.length - 1];
+    if (!next) return;
+    event.preventDefault();
+    setTab(next);
+    page.setPage(1);
+    document.getElementById(`proc-tab-${next}`)?.focus();
+  };
 
-  const reject = (row) => {
-    const reason = window.prompt(t('proc.reject_reason'));
-    if (reason == null) return;
-    if (!reason.trim()) { toast.error(t('proc.reason_required')); return; }
-    act(() => procurement.rejectMaterialRequest(row.id, reason.trim()), 'proc.rejected');
+  const reject = async (row) => {
+    const res = await confirm({
+      title: t('proc.reject_reason'),
+      message: row.code,
+      requireReason: true,
+      confirmText: t('proc.reject'),
+      confirmStyle: 'danger',
+    });
+    if (!res) return;
+    act(() => procurement.rejectMaterialRequest(row.id, res.reason), 'proc.rejected');
   };
 
   async function openApproval(kind, id) {
@@ -396,9 +417,9 @@ export default function Procurement() {
                 <table className="table" data-testid="proc-lead-time-vendors">
                   <thead>
                     <tr>
-                      <th>{t('proc.vendor')}</th>
-                      <th>{t('proc.lead_time_avg')}</th>
-                      <th>{t('proc.lines')}</th>
+                      <th scope="col">{t('proc.vendor')}</th>
+                      <th scope="col">{t('proc.lead_time_avg')}</th>
+                      <th scope="col">{t('proc.lines')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -424,14 +445,18 @@ export default function Procurement() {
 
       {!error && projectId && (
         <section>
-          <div className="toolbar" role="tablist" aria-label={t('proc.title')}>
-            {tabs.map((item) => (
-              <button key={item.id} role="tab" aria-selected={tab === item.id}
-                className={`btn ${tab === item.id ? 'btn-primary' : 'btn-secondary'}`}
-                data-testid={`proc-tab-${item.id}`} onClick={() => { setTab(item.id); page.setPage(1); }}>
-                {item.label}
-              </button>
-            ))}
+          <div className="toolbar">
+            <div role="tablist" aria-label={t('proc.title')} onKeyDown={onTabKeyDown}
+              style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {tabs.map((item) => (
+                <button key={item.id} id={`proc-tab-${item.id}`} role="tab" aria-selected={tab === item.id}
+                  aria-controls="proc-panel" tabIndex={tab === item.id ? 0 : -1}
+                  className={`btn ${tab === item.id ? 'btn-primary' : 'btn-secondary'}`}
+                  data-testid={`proc-tab-${item.id}`} onClick={() => { setTab(item.id); page.setPage(1); }}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
             <span style={{ flex: 1 }} />
             {tab === 'mr' && canWrite && (
               <button className="btn btn-primary" data-testid="proc-new-mr" onClick={() => { setMrForm(emptyMr()); setMrOpen(true); }}>{t('proc.new_mr')}</button>
@@ -444,12 +469,13 @@ export default function Procurement() {
             )}
           </div>
 
+          <div role="tabpanel" id="proc-panel" aria-labelledby={`proc-tab-${tab}`}>
           {tab === 'mr' && (mrs.length === 0 ? <DataState kind="empty" reason={t('proc.empty_mr')} /> : (
             <div className="card table-scroll">
               <table className="table" data-testid="proc-mr-table">
                 <thead><tr>
-                  <th>{t('proc.code')}</th><th>{t('proc.need_date')}</th><th>{t('proc.priority')}</th>
-                  <th>{t('proc.lines')}</th><th>{t('proc.status')}</th><th>{t('proc.actions')}</th>
+                  <th scope="col">{t('proc.code')}</th><th scope="col">{t('proc.need_date')}</th><th scope="col">{t('proc.priority')}</th>
+                  <th scope="col">{t('proc.lines')}</th><th scope="col">{t('proc.status')}</th><th scope="col">{t('proc.actions')}</th>
                 </tr></thead>
                 <tbody>
                   {mrs.map((row) => (
@@ -479,7 +505,7 @@ export default function Procurement() {
                         )}
                         {canWrite && ['DRAFT', 'SUBMITTED', 'APPROVED'].includes(row.status) && (
                           <button className="btn btn-danger" disabled={busy}
-                            onClick={() => { if (window.confirm(t('proc.confirm_cancel'))) act(() => procurement.cancelMaterialRequest(row.id), 'proc.cancelled'); }}>{t('proc.cancel')}</button>
+                            onClick={async () => { if (await confirm({ message: t('proc.confirm_cancel') })) act(() => procurement.cancelMaterialRequest(row.id), 'proc.cancelled'); }}>{t('proc.cancel')}</button>
                         )}
                       </div></td>
                     </tr>
@@ -495,9 +521,9 @@ export default function Procurement() {
             <div className="card table-scroll">
               <table className="table" data-testid="proc-po-table">
                 <thead><tr>
-                  <th>{t('proc.code')}</th><th>{t('proc.vendor')}</th><th>{t('proc.order_date')}</th>
-                  <th>{t('proc.expected_date')}</th><th>{t('proc.value')}</th><th>{t('proc.received')}</th>
-                  <th>{t('proc.status')}</th><th>{t('proc.actions')}</th>
+                  <th scope="col">{t('proc.code')}</th><th scope="col">{t('proc.vendor')}</th><th scope="col">{t('proc.order_date')}</th>
+                  <th scope="col">{t('proc.expected_date')}</th><th scope="col">{t('proc.value')}</th><th scope="col">{t('proc.received')}</th>
+                  <th scope="col">{t('proc.status')}</th><th scope="col">{t('proc.actions')}</th>
                 </tr></thead>
                 <tbody>
                   {pos.map((row) => (
@@ -522,11 +548,11 @@ export default function Procurement() {
                         )}
                         {canApprove && row.status === 'PARTIALLY_RECEIVED' && (
                           <button className="btn btn-secondary" disabled={busy} data-testid="proc-po-close"
-                            onClick={() => { if (window.confirm(t('proc.confirm_close_po'))) act(() => procurement.closePurchaseOrder(row.id), 'proc.closed'); }}>{t('proc.close_po')}</button>
+                            onClick={async () => { if (await confirm({ message: t('proc.confirm_close_po') })) act(() => procurement.closePurchaseOrder(row.id), 'proc.closed'); }}>{t('proc.close_po')}</button>
                         )}
                         {canApprove && ['DRAFT', 'ISSUED'].includes(row.status) && (
                           <button className="btn btn-danger" disabled={busy}
-                            onClick={() => { if (window.confirm(t('proc.confirm_cancel'))) act(() => procurement.cancelPurchaseOrder(row.id), 'proc.cancelled'); }}>{t('proc.cancel')}</button>
+                            onClick={async () => { if (await confirm({ message: t('proc.confirm_cancel') })) act(() => procurement.cancelPurchaseOrder(row.id), 'proc.cancelled'); }}>{t('proc.cancel')}</button>
                         )}
                       </div></td>
                     </tr>
@@ -542,8 +568,8 @@ export default function Procurement() {
             <div className="card table-scroll">
               <table className="table" data-testid="proc-grn-table">
                 <thead><tr>
-                  <th>{t('proc.code')}</th><th>{t('proc.po')}</th><th>{t('proc.warehouse')}</th>
-                  <th>{t('proc.received_date')}</th><th>{t('proc.status')}</th><th>{t('proc.actions')}</th>
+                  <th scope="col">{t('proc.code')}</th><th scope="col">{t('proc.po')}</th><th scope="col">{t('proc.warehouse')}</th>
+                  <th scope="col">{t('proc.received_date')}</th><th scope="col">{t('proc.status')}</th><th scope="col">{t('proc.actions')}</th>
                 </tr></thead>
                 <tbody>
                   {grns.map((row) => (
@@ -560,11 +586,16 @@ export default function Procurement() {
                         )}
                         {canApprove && ['DRAFT', 'POSTED'].includes(row.status) && (
                           <button className="btn btn-danger" disabled={busy} data-testid="proc-grn-void"
-                            onClick={() => {
-                              const reason = window.prompt(t('proc.void_reason'));
-                              if (reason == null) return;
-                              if (!reason.trim()) { toast.error(t('proc.reason_required')); return; }
-                              act(() => procurement.voidGoodsReceipt(row.id, reason.trim()), 'proc.voided');
+                            onClick={async () => {
+                              const res = await confirm({
+                                title: t('proc.void_reason'),
+                                message: row.code,
+                                requireReason: true,
+                                confirmText: t('proc.void'),
+                                confirmStyle: 'danger',
+                              });
+                              if (!res) return;
+                              act(() => procurement.voidGoodsReceipt(row.id, res.reason), 'proc.voided');
                             }}>{t('proc.void')}</button>
                         )}
                       </div></td>
@@ -581,8 +612,8 @@ export default function Procurement() {
             <div className="card table-scroll">
               <table className="table" data-testid="proc-stock-table">
                 <thead><tr>
-                  <th>{t('proc.warehouse')}</th><th>{t('proc.material_code')}</th><th>{t('proc.material_name')}</th>
-                  <th>{t('proc.unit')}</th><th>{t('proc.on_hand')}</th><th>{t('proc.last_txn')}</th>
+                  <th scope="col">{t('proc.warehouse')}</th><th scope="col">{t('proc.material_code')}</th><th scope="col">{t('proc.material_name')}</th>
+                  <th scope="col">{t('proc.unit')}</th><th scope="col">{t('proc.on_hand')}</th><th scope="col">{t('proc.last_txn')}</th>
                 </tr></thead>
                 <tbody>
                   {stock.map((row, index) => (
@@ -599,6 +630,7 @@ export default function Procurement() {
               </table>
             </div>
           ))}
+          </div>
         </section>
       )}
 
@@ -703,7 +735,7 @@ export default function Procurement() {
             <div className="card" style={{ padding: 8 }}>
               <table className="table">
                 <thead><tr>
-                  <th>{t('proc.material_code')}</th><th>{t('proc.ordered')}</th><th>{t('proc.received')}</th><th>{t('proc.receive_now')}</th><th>{t('proc.qty_rejected')}</th>
+                  <th scope="col">{t('proc.material_code')}</th><th scope="col">{t('proc.ordered')}</th><th scope="col">{t('proc.received')}</th><th scope="col">{t('proc.receive_now')}</th><th scope="col">{t('proc.qty_rejected')}</th>
                 </tr></thead>
                 <tbody>
                   {grnForm.lines.map((line, index) => (

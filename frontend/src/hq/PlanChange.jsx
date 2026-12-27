@@ -57,6 +57,10 @@ export default function PlanChange() {
   const [busy, setBusy] = useState(false);
   const [modelOff, setModelOff] = useState(true);
   const [activitiesList, setActivitiesList] = useState([]);
+  // Nguồn của activitiesList: 'activity' (v2) | 'construction_schedule_item'
+  // (legacy) | null (không xác định được). id hai bảng khác nhau nên drawer
+  // không được đoán loại entity từ sự có mặt của một dòng trong list.
+  const [activitiesSource, setActivitiesSource] = useState(null);
   const [departmentsList, setDepartmentsList] = useState([]);
   const [drawerTarget, setDrawerTarget] = useState(null);
   // T51: nút Làm mới ép tải lại ngay cả khi offset đang 0 (mỗi bấm = +1 request).
@@ -99,6 +103,7 @@ export default function PlanChange() {
     setListTotal(0);
     setOffset(0);
     setListOffset(0);
+    setActivitiesSource(null);
     setError('');
     setRequestId(null);
   }, [projectId]);
@@ -110,14 +115,17 @@ export default function PlanChange() {
       constructionProgress.listActivities(projectId, { limit: 500 })
         .then((page) => {
           const rows = Array.isArray(page) ? page : (page?.rows || []);
-          if (rows.length > 0) return rows;
-          return construction.schedule(projectId, { limit: 500 }).catch(() => []);
+          if (rows.length > 0) return { rows, source: 'activity' };
+          return construction.schedule(projectId, { limit: 500 })
+            .then((legacy) => ({ rows: Array.isArray(legacy) ? legacy : (legacy?.rows || []), source: 'construction_schedule_item' }))
+            .catch(() => ({ rows: [], source: null }));
         })
-        .catch(() => []),
+        .catch(() => ({ rows: [], source: null })),
       masterData.departments().catch(() => []),
     ]).then(([acts, depts]) => {
       if (!live) return;
-      setActivitiesList(Array.isArray(acts) ? acts : []);
+      setActivitiesList(Array.isArray(acts.rows) ? acts.rows : []);
+      setActivitiesSource(acts.source);
       setDepartmentsList(Array.isArray(depts) ? depts : []);
     });
     return () => { live = false; };
@@ -296,19 +304,19 @@ export default function PlanChange() {
             <div><dt>{t('planner.departments')}</dt><dd>{plan?.department_deadline_shifts?.rows?.length ? plan.department_deadline_shifts.rows.length : t('g.no_data')}</dd></div>
           </dl>
           {plan?.department_deadline_shifts?.reason === 'no activity-to-department mapping' && <p role="status">{t('metrics.no_department_mappings')}</p>}
-          {plan?.department_deadline_shifts?.rows?.length > 0 && <div className="table-wrap"><table><thead><tr><th>{t('planner.departments')}</th><th>{t('planner.before')}</th><th>{t('planner.after')}</th></tr></thead><tbody>{plan.department_deadline_shifts.rows.map((row) => {
+          {plan?.department_deadline_shifts?.rows?.length > 0 && <div className="table-wrap"><table><thead><tr><th scope="col">{t('planner.departments')}</th><th scope="col">{t('planner.before')}</th><th scope="col">{t('planner.after')}</th></tr></thead><tbody>{plan.department_deadline_shifts.rows.map((row) => {
             const dept = deptMap.get(Number(row.department_id));
             const deptLabel = dept ? [dept.code, dept.name_vi].filter(Boolean).join(' — ') : row.department_id;
             return <tr key={row.department_id}><td>{deptLabel}</td><td>{formatApiDay(row.before_deadline)}</td><td>{formatApiDay(row.after_deadline)}</td></tr>;
           })}</tbody></table></div>}
-          {total > 0 && <div className="table-wrap"><table><thead><tr><th>{t('planner.activity')}</th><th>{t('planner.before')}</th><th>{t('planner.after')}</th><th>{t('planner.float')}</th></tr></thead><tbody>{rows.map((row) => {
+          {total > 0 && <div className="table-wrap"><table><thead><tr><th scope="col">{t('planner.activity')}</th><th scope="col">{t('planner.before')}</th><th scope="col">{t('planner.after')}</th><th scope="col">{t('planner.float')}</th></tr></thead><tbody>{rows.map((row) => {
             const actRow = actMap.get(Number(row.activity_id));
             const actLabel = actRow ? `${[actRow.code || actRow.wbs_code, actRow.name_vi || actRow.name_en].filter(Boolean).join(' — ')} (#${row.activity_id})` : row.activity_id;
-            const drawerEntityType = actRow && !Object.hasOwn(actRow, 'source_sheet') ? 'activity' : 'construction_schedule_item';
             return <tr key={row.activity_id}>
               <td>
                 <button type="button" className="link-button" data-testid={`planner-trace-activity-${row.activity_id}`}
-                  onClick={() => setDrawerTarget({ type: drawerEntityType, id: row.activity_id })}>
+                  disabled={!activitiesSource}
+                  onClick={() => activitiesSource && setDrawerTarget({ type: activitiesSource, id: row.activity_id })}>
                   {actLabel}
                 </button>
               </td>
@@ -334,7 +342,7 @@ export default function PlanChange() {
           {decisionSet && <DecisionSetPanel set={decisionSet} busy={busy} onSelect={selectDraft} />}
           <div className="planner-history-heading"><h2>{t('planner.history')}</h2><button className="btn btn-secondary" data-testid="planner-history-refresh" onClick={() => { setListReload((n) => n + 1); setListOffset(0); }} disabled={listLoading}>{t('g.refresh')}</button></div>
           {listLoading ? <PageState kind="loading" /> : listTotal === 0 ? <PageState kind="empty" reason={t('planner.no_drafts_reason')} /> : <>
-            <div className="table-wrap"><table><thead><tr><th>{t('planner.draft')}</th><th>{t('planner.state')}</th><th>{t('planner.reason')}</th></tr></thead><tbody>{list.map((item) => <tr key={item.id}>
+            <div className="table-wrap"><table><thead><tr><th scope="col">{t('planner.draft')}</th><th scope="col">{t('planner.state')}</th><th scope="col">{t('planner.reason')}</th></tr></thead><tbody>{list.map((item) => <tr key={item.id}>
               <td><button className="link-button" onClick={() => selectDraft(item)}>{item.id}</button></td><td>{t(`planner.draft_state.${item.status}`)}</td><td><EntitySafeText>{item.reason}</EntitySafeText></td>
             </tr>)}</tbody></table></div>
             {listTotal > 0 && <div className="table-page-actions"><button disabled={!listOffset} onClick={() => setListOffset((value) => Math.max(0, value - 25))}>{t('history.previous')}</button><span>{listOffset + 1}–{Math.min(listOffset + list.length, listTotal)} / {listTotal}</span><button disabled={listOffset + list.length >= listTotal} onClick={() => setListOffset((value) => value + 25)}>{t('history.next')}</button></div>}

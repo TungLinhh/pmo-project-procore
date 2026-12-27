@@ -25,9 +25,9 @@ function ToastItem({ item, onClose }) {
   }, [scheduleClose]);
 
   const colors = {
-    success: { bg: '#16a34a', icon: '✓' },
-    error: { bg: '#dc2626', icon: '✕' },
-    info: { bg: '#2563eb', icon: 'ⓘ' },
+    success: { bg: 'var(--c-solid-ok)', icon: '✓' },
+    error: { bg: 'var(--c-solid-alert)', icon: '✕' },
+    info: { bg: 'var(--c-solid-info)', icon: 'ⓘ' },
   };
   const c = colors[item.type] || colors.info;
 

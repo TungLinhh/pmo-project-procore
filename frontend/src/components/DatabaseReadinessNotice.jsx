@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t, useLang } from '../i18n/index.js';
+import { formatApiTime } from '../utils/datetime.js';
 import EntitySafeText from './EntitySafeText.jsx';
 
 // Trạng thái /api/ready mà banner không cần hiện. Mọi trạng thái khác
@@ -65,7 +66,7 @@ export default function DatabaseReadinessNotice() {
       <p>{message}</p>
       {status.migrations?.pending?.length > 0 && <details><summary>{t('db.pending_details')}</summary><ul>{status.migrations.pending.map((name) => <li key={name}><EntitySafeText>{name}</EntitySafeText></li>)}</ul></details>}
       {status.requestId && <small>{t('opsui.request_id')}: {status.requestId}</small>}
-      {checkedAt && <small data-testid="db-last-checked"> {t('db.last_checked', { time: checkedAt.toLocaleTimeString() })}</small>}
+      {checkedAt && <small data-testid="db-last-checked"> {t('db.last_checked', { time: formatApiTime(checkedAt) })}</small>}
       <button className="btn-text" onClick={() => setRetry((n) => n + 1)}>{t('opsui.retry')}</button>
     </section>
   );

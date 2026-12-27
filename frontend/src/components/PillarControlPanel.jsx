@@ -238,7 +238,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
         {res && (
           <div style={{ marginBottom: 10 }}>
             <div className="data-table"><div className="data-table-body"><table>
-              <thead><tr><th>{th("Chỉ số")}</th><th>{th("Trước")}</th><th>{th("Sau")}</th></tr></thead>
+              <thead><tr><th scope="col">{th("Chỉ số")}</th><th scope="col">{th("Trước")}</th><th scope="col">{th("Sau")}</th></tr></thead>
               <tbody>
                 {cmpRows.map((r) => (
                   <tr key={r.k}><td>{metricLabel(r.k)}</td><td>{fmtVal(r.b)}</td><td><strong>{fmtVal(r.a)}</strong></td></tr>
@@ -263,7 +263,7 @@ export default function PillarControlPanel({ projectId, projectCode, onApplied }
         )}
 
         <div className="data-table"><div className="data-table-body"><table>
-          <thead><tr><th>{th("#")}</th><th>{th("Loại")}</th><th>{th("Trạng thái")}</th><th>{th("Rủi ro")}</th><th>{th("Tạo")}</th><th></th></tr></thead>
+          <thead><tr><th scope="col">{th("#")}</th><th scope="col">{th("Loại")}</th><th scope="col">{th("Trạng thái")}</th><th scope="col">{th("Rủi ro")}</th><th scope="col">{th("Tạo")}</th><th scope="col"></th></tr></thead>
           <tbody>
             {scenarios.map((s) => {
               const r = asObj(s.result);

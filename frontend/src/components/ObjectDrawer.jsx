@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useEscape } from '../hooks/useEscape.js';
 import { authorizedFetch } from '../api/index.js';
@@ -6,6 +7,9 @@ import LineageView from './LineageView.jsx';
 import { downloadUploadFile } from '../utils/source-download.js';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDate, formatApiDay, formatApiNumber } from '../utils/datetime.js';
+
+// Cùng selector với Modal.jsx: chỉ phần tử thật sự nhận focus được.
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // Nhãn cột ưu tiên khoá i18n có sẵn; cột lạ suy từ tên cột do API trả
 // (data-driven) thay vì thêm khoá dịch mới cho từng entity.
@@ -180,6 +184,38 @@ export default function ObjectDrawer({
 
   useEscape(Boolean(open), onClose);
 
+  const drawerRef = useRef(null);
+  const openerRef = useRef(null);
+
+  // Cùng hành vi với Modal.jsx: đưa focus vào drawer khi mở, giữ Tab ở trong,
+  // và trả focus về phần tử đã mở nó khi đóng.
+  useEffect(() => {
+    if (!open) return undefined;
+    openerRef.current = document.activeElement;
+    const box = drawerRef.current;
+    const target = box?.querySelector(FOCUSABLE) || box;
+    target?.focus?.();
+    return () => {
+      if (openerRef.current instanceof HTMLElement) openerRef.current.focus();
+    };
+  }, [open]);
+
+  function trapTab(e) {
+    if (e.key !== 'Tab') return;
+    const items = [...(drawerRef.current?.querySelectorAll(FOCUSABLE) || [])].filter((el) => el.offsetParent !== null);
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !drawerRef.current?.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !drawerRef.current?.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
   if (!open) return null;
 
   const entity = resource.data?.detail?.entity || null;
@@ -200,11 +236,14 @@ export default function ObjectDrawer({
       onClick={onClose}
     >
       <aside
+        ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         className="object-drawer"
         data-testid="object-drawer"
+        tabIndex={-1}
+        onKeyDown={trapTab}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="object-drawer-header">

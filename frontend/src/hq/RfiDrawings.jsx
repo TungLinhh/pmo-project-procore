@@ -273,13 +273,13 @@ export default function RfiDrawings() {
               <table className="table" data-testid="rfis-table">
                 <thead>
                   <tr>
-                    <th>{t('rfi.code')}</th>
-                    <th>{t('rfi.field_title')}</th>
-                    <th>{t('g.status')}</th>
-                    <th>{t('rfi.discipline')}</th>
-                    <th>{t('rfi.due_on')}</th>
-                    <th>{t('rfi.updated')}</th>
-                    <th>{t('rfi.actions')}</th>
+                    <th scope="col">{t('rfi.code')}</th>
+                    <th scope="col">{t('rfi.field_title')}</th>
+                    <th scope="col">{t('g.status')}</th>
+                    <th scope="col">{t('rfi.discipline')}</th>
+                    <th scope="col">{t('rfi.due_on')}</th>
+                    <th scope="col">{t('rfi.updated')}</th>
+                    <th scope="col">{t('rfi.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -325,12 +325,12 @@ export default function RfiDrawings() {
               <table className="table" data-testid="drawing-sheets-table">
                 <thead>
                   <tr>
-                    <th>{t('draw.code')}</th>
-                    <th>{t('draw.name')}</th>
-                    <th>{t('draw.discipline')}</th>
-                    <th>{t('draw.current_revision')}</th>
-                    <th>{t('g.status')}</th>
-                    <th>{t('draw.actions')}</th>
+                    <th scope="col">{t('draw.code')}</th>
+                    <th scope="col">{t('draw.name')}</th>
+                    <th scope="col">{t('draw.discipline')}</th>
+                    <th scope="col">{t('draw.current_revision')}</th>
+                    <th scope="col">{t('g.status')}</th>
+                    <th scope="col">{t('draw.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -583,13 +583,13 @@ export default function RfiDrawings() {
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>{t('draw.revision_no')}</th>
-                      <th>{t('draw.rev_label')}</th>
-                      <th>{t('g.status')}</th>
-                      <th>{t('draw.issued_on')}</th>
-                      <th>{t('draw.file_name')}</th>
-                      <th>{t('draw.change_note')}</th>
-                      <th>{t('draw.actions')}</th>
+                      <th scope="col">{t('draw.revision_no')}</th>
+                      <th scope="col">{t('draw.rev_label')}</th>
+                      <th scope="col">{t('g.status')}</th>
+                      <th scope="col">{t('draw.issued_on')}</th>
+                      <th scope="col">{t('draw.file_name')}</th>
+                      <th scope="col">{t('draw.change_note')}</th>
+                      <th scope="col">{t('draw.actions')}</th>
                     </tr>
                   </thead>
                   <tbody>

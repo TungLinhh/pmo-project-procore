@@ -593,7 +593,14 @@ export const uploads = {
     if (rel) fd.append('relative_path', rel);
     const r = await authorizedFetch(`${BASE}/upload`, { method: 'POST', body: fd, headers: _token ? { Authorization: `Bearer ${_token}` } : {} });
     const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
+    if (!r.ok) {
+      // Giữ mã nghiệp vụ (`UPLOAD_ALREADY_COMMITTED`…) để banner của wizard
+      // phân biệt được trùng nội dung với lỗi mạng thường.
+      const err = new Error(body.error || `HTTP ${r.status}`);
+      err.code = body.code;
+      err.status = r.status;
+      throw err;
+    }
     return body;
   },
   batchZip: async (file) => {
@@ -601,7 +608,12 @@ export const uploads = {
     fd.append('file', file);
     const r = await authorizedFetch(`${BASE}/upload/batch`, { method: 'POST', body: fd, headers: _token ? { Authorization: `Bearer ${_token}` } : {} });
     const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
+    if (!r.ok) {
+      const err = new Error(body.error || `HTTP ${r.status}`);
+      err.code = body.code;
+      err.status = r.status;
+      throw err;
+    }
     return body;
   },
   // Mô hình A wizard endpoints

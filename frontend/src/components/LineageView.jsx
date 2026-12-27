@@ -99,7 +99,7 @@ export default function LineageView({ graph, onOpenNode, height = 320, emptyText
         width={width}
         height={totalHeight}
         viewBox={`0 0 ${width} ${totalHeight}`}
-        role="img"
+        role="group"
         aria-label={t(kindLabels.title)}
         style={{ fontFamily: 'inherit', display: 'block' }}
       >

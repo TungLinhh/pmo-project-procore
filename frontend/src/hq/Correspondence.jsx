@@ -244,14 +244,14 @@ export default function Correspondence() {
           <table className="table" data-testid="correspondences-table">
             <thead>
               <tr>
-                <th>{t('corr.code')}</th>
-                <th>{t('corr.subject')}</th>
-                <th>{t('corr.kind')}</th>
-                <th>{t('corr.direction')}</th>
-                <th>{t('corr.counterparty_org')}</th>
-                <th>{t('g.status')}</th>
-                <th>{t('corr.sent_at')}</th>
-                <th>{t('corr.actions')}</th>
+                <th scope="col">{t('corr.code')}</th>
+                <th scope="col">{t('corr.subject')}</th>
+                <th scope="col">{t('corr.kind')}</th>
+                <th scope="col">{t('corr.direction')}</th>
+                <th scope="col">{t('corr.counterparty_org')}</th>
+                <th scope="col">{t('g.status')}</th>
+                <th scope="col">{t('corr.sent_at')}</th>
+                <th scope="col">{t('corr.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -424,7 +424,7 @@ export default function Correspondence() {
               {detail.replies?.length > 0 && (
                 <table className="table">
                   <thead>
-                    <tr><th>{t('corr.code')}</th><th>{t('corr.subject')}</th><th>{t('g.status')}</th><th>{t('corr.sent_at')}</th></tr>
+                    <tr><th scope="col">{t('corr.code')}</th><th scope="col">{t('corr.subject')}</th><th scope="col">{t('g.status')}</th><th scope="col">{t('corr.sent_at')}</th></tr>
                   </thead>
                   <tbody>
                     {detail.replies.map((reply) => (

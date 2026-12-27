@@ -12,6 +12,7 @@
   --c-surface-3: #e8eef6;      /* hover state */
   --c-border: #dce3ec;
   --c-border-strong: #c5d0de;
+  --c-border-2: #b7c3d3;     /* hover/focus (dark mode override bên dưới) */
 
   --c-text: #0f172a;
   --c-text-2: #475569;
@@ -45,6 +46,9 @@
      too light to sit behind white in dark mode. */
   --c-solid-alert: #b91c1c;
   --c-solid-alert-fg: #ffffff;
+  /* Nền đặc cho toast icon (chữ trắng). Đủ tối để trắng đạt ≥ 4.5:1. */
+  --c-solid-ok: #15803d;
+  --c-solid-info: #1d4ed8;
 
   /* Workflow */
   --c-draft: #64748b;
@@ -90,7 +94,7 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { height: 100%; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', 'Roboto', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
   background: var(--c-bg);
   color: var(--c-text);
   font-size: var(--font-base);
@@ -215,8 +219,20 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--c-text); }
 .btn.btn-danger { background: var(--c-solid-alert); border-color: var(--c-solid-alert); color: var(--c-solid-alert-fg); }
 .btn.btn-danger:hover:not(:disabled) { filter: brightness(1.08); }
 .btn.btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }
+/* `.btn` khai báo sau `.btn-primary` với cùng specificity nên CTA primary bị đè
+   (cả light lẫn dark). Selector kép thắng, giữ nguyên màu chữ và trạng thái. */
+.btn.btn-primary { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-text-i); }
+.btn.btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+.btn.btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
 /* Token utilities: thay inline spacing/fontSize lặp lại (Payment, CompressPanel,
    DailyReportForm). Chỉ thêm class khi có chỗ dùng thật thứ hai. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .u-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 .u-row-end { display: flex; justify-content: flex-end; gap: var(--space-2); }
 .u-mt-1 { margin-top: var(--space-1); }
@@ -331,9 +347,9 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--c-text); }
 .pie-tooltip .label { font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
 .pie-tooltip .label .swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
 .pie-tooltip .row { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; }
-.pie-tooltip .row .k { color: rgba(255,255,255,0.7); }
-.pie-tooltip .row .v { color: white; font-weight: 500; }
-.pie-tooltip .breakdown { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.15); }
+.pie-tooltip .row .k { color: inherit; opacity: 0.7; }
+.pie-tooltip .row .v { color: currentColor; font-weight: 500; }
+.pie-tooltip .breakdown { margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
 
 .bell-wrap { position: relative; }
 .bell-dropdown {
@@ -366,7 +382,7 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--c-text); }
   display: flex;
   gap: 10px;
   padding: 10px 14px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--c-border);
   cursor: pointer;
   text-align: left;
   background: var(--c-surface);
@@ -376,7 +392,7 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--c-text); }
 }
 .bell-item:hover { background: var(--c-surface-2); }
 .bell-item.unread { background: var(--c-primary-bg); border-left-color: var(--c-accent); }
-.bell-item.unread:hover { background: #e6efff; }
+.bell-item.unread:hover { background: var(--c-surface-3); }
 .bell-item.critical.unread { background: var(--c-critical-bg); border-left-color: var(--c-critical); }
 .bell-item.warning.unread { background: var(--c-watch-bg); border-left-color: var(--c-watch); }
 .bell-item .content { flex: 1; min-width: 0; }
@@ -456,9 +472,9 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--c-text); }
   animation: toast-in 0.18s ease-out;
   min-width: 240px;
 }
-.toast-success { border-left-color: #16a34a; }
-.toast-error { border-left-color: #dc2626; }
-.toast-info { border-left-color: #2563eb; }
+.toast-success { border-left-color: var(--c-solid-ok); }
+.toast-error { border-left-color: var(--c-solid-alert); }
+.toast-info { border-left-color: var(--c-solid-info); }
 .toast-exit { animation: toast-out 0.18s ease-in forwards; }
 .toast-icon {
   width: 22px;
@@ -644,6 +660,18 @@ body.theme-dark .btn-secondary:hover {
   background: var(--c-surface-3);
   border-color: var(--c-border-2);
 }
+/* `body.theme-dark .btn` (0,2,1) đè `.btn.btn-danger`/`.btn.btn-primary` (0,2,0)
+   nên nút xoá/huỷ và CTA hoá xanh ở dark mode. Giữ đúng nền đặc của chúng. */
+body.theme-dark .btn.btn-danger {
+  background: var(--c-solid-alert);
+  color: var(--c-solid-alert-fg);
+  border-color: var(--c-solid-alert);
+}
+body.theme-dark .btn.btn-primary {
+  background: var(--c-accent);
+  color: var(--c-text-i);
+  border-color: var(--c-accent);
+}
 /* Modal overlay + centered dialog (shared by all modals app-wide) */
 .modal-backdrop {
   position: fixed;
@@ -655,6 +683,7 @@ body.theme-dark .btn-secondary:hover {
   justify-content: center;
   overflow-y: auto;
   padding: 48px 16px;
+  animation: modal-backdrop-in 160ms ease-out;
 }
 .modal-backdrop .modal {
   background: var(--c-surface);
@@ -665,6 +694,12 @@ body.theme-dark .btn-secondary:hover {
   width: 100%;
   max-width: 560px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: modal-in 180ms ease-out;
+}
+@keyframes modal-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 body.theme-dark .modal-backdrop {
   background: rgba(0, 0, 0, 0.7);
@@ -1082,5 +1117,17 @@ body .dashboard-action-row {
   }
   .settings-layout > aside.settings-menu {
     display: none;
+  }
+}
+
+/* Tôn trọng prefers-reduced-motion toàn cục (giữ các rule cụ thể ở trên). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

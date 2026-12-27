@@ -6,6 +6,7 @@
   display: grid;
   grid-template-columns: 220px 1fr;
   height: 100vh;
+  height: 100dvh;
   background: var(--c-bg);
   transition: grid-template-columns var(--t-fast);
 }
@@ -15,8 +16,10 @@
 /* Rail: bỏ logo công ty, chỉ giữ nút mở rộng menu ở đầu thanh. */
 /* Trong dark mode --c-primary hoá thành xanh sáng (#7cb9ff) nên chữ trắng
    trên đó chỉ còn 2.05:1. Dùng --c-text-i (tối) trên nền sáng. */
-.theme-dark .shell-brand .logo,
 .theme-dark .shell-avatar { color: var(--c-text-i); }
+/* Logo trong shell luôn nền #2563eb (operations.css): chữ tối chỉ đạt ~3.7:1,
+   nên giữ chữ trắng (5.2:1) thay vì theo --c-text-i. */
+.theme-dark .shell-brand .logo { color: #ffffff; }
 .theme-dark .field-header .logo { color: var(--c-text-i); }
 .shell.rail .shell-brand { padding: 8px 0 10px; justify-content: center; width: 100%; }
 .shell.rail .shell-brand .logo { display: none; }
@@ -313,6 +316,12 @@
 }
 .gate-banner.feedback { color: var(--c-watch); border-color: var(--c-watch); background: transparent; }
 .pillar-card {
+  /* Có thể render là <div> hoặc <button>: reset UA style để trông y hệt nhau. */
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
   background: var(--c-surface);
   border-radius: 10px;
   border: 1px solid var(--c-border);
@@ -616,6 +625,7 @@ table code { background: var(--c-surface-2); padding: 1px 5px; border-radius: 3p
     left: 0;
     width: 280px;
     height: 100vh;
+    height: 100dvh;
     z-index: 80;
     transform: translateX(-100%);
     transition: transform 0.2s ease-out;

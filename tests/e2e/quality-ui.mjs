@@ -32,7 +32,6 @@ try {
   page.on('pageerror', (error) => result.pageErrors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') result.pageErrors.push(`console: ${message.text()}`); });
   page.on('response', (response) => { if (response.url().includes('/api/') && response.status() >= 400) result.apiFailures.push(`${response.status()} ${response.url()}`); });
-  page.on('dialog', (dialog) => dialog.type() === 'prompt' ? dialog.accept('Nguyên nhân gốc kiểm thử') : dialog.accept());
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -84,6 +83,7 @@ try {
   await page.keyboard.press('Escape');
 
   await insRow.getByTestId('qual-fail').click();
+  await page.getByTestId('confirm-accept').click();
   // Chờ đúng dòng của bài này và đúng trạng thái nghiệp vụ (data-status), không
   // dựa vào class trang trí.
   await page.waitForFunction((code) => {
@@ -136,6 +136,8 @@ try {
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await openNcrDetail();
   await page.getByTestId('qual-close-ncr').click();
+  await page.getByTestId('approval-reason').fill('Nguyên nhân gốc kiểm thử');
+  await page.getByTestId('confirm-accept').click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="qual-ncr-row"]')].some((row) => row.textContent.includes('Đã đóng')));
 
@@ -165,6 +167,8 @@ try {
   await page.getByTestId('qual-incident-action-row').first().getByTestId('qual-toggle-action').click();
   await page.waitForFunction(() => document.querySelector('[data-testid="qual-incident-action-row"]')?.textContent.includes('Đã xong'));
   await page.getByTestId('qual-close-incident').click();
+  await page.getByTestId('approval-reason').fill('Nguyên nhân gốc kiểm thử');
+  await page.getByTestId('confirm-accept').click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="qual-incident-row"]')].some((row) => row.textContent.includes('Đã đóng')));
 

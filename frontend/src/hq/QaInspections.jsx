@@ -136,7 +136,7 @@ export default function QaInspections() {
             <option value="">{t('g.all')}</option>
             {Object.keys(statusMeta()).map((s) => <option key={s} value={s}>{t(statusMeta()[s].label)}</option>)}
           </select></label>
-          <label>{th('Ngày')}<DateField testId="qa-date-filter" value={filter.date} onChange={(date) => setFilter({ ...filter, date })} aria-label={th('Ngày')} style={{ width: 140 }} /></label>
+          <label htmlFor="qa-date-filter">{th('Ngày')}<DateField id="qa-date-filter" testId="qa-date-filter" value={filter.date} onChange={(date) => setFilter({ ...filter, date })} aria-label={th('Ngày')} style={{ width: 140 }} /></label>
           <input data-testid="qa-search" placeholder={t('g.ph_search')} value={filter.search} onChange={(e) => setFilter({ ...filter, search: e.target.value })} style={{ flex: 1, minWidth: 140 }} />
         </div>
       </div>
@@ -157,7 +157,7 @@ export default function QaInspections() {
         </div>
       </form>}
       <div className="data-table"><div className="data-table-body"><table>
-        <thead><tr><th>{th("Mã")}</th><th>{th("Hạng mục")}</th><th>{th("Khu vực")}</th><th>{th("Người kiểm tra")}</th><th>{th("Ngày")}</th><th>{th("Trạng thái")}</th><th>{th("Thao tác")}</th></tr></thead>
+        <thead><tr><th scope="col">{th("Mã")}</th><th scope="col">{th("Hạng mục")}</th><th scope="col">{th("Khu vực")}</th><th scope="col">{th("Người kiểm tra")}</th><th scope="col">{th("Ngày")}</th><th scope="col">{th("Trạng thái")}</th><th scope="col">{th("Thao tác")}</th></tr></thead>
         <tbody>
           {loading && <tr><td colSpan={7}>{t('qa.busy_loading')}</td></tr>}
           {!loading && page.visible.map((row) => {

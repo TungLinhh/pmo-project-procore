@@ -889,6 +889,7 @@ export default {
   'ai.c_rollback_title': 'Roll back the progress?',
   'ai.c_rollback_confirm': 'Rollback',
   'dash.empty_cta': 'Go to Data to enter information',
+  'dash.select_project_detail': 'Select a project to see detailed metrics',
   'dash.portfolio_title': 'Project portfolio', 'dash.portfolio_closed': '{count} closed projects',
   'dash.btn_command': 'Command Center',
   'dash.btn_upload': 'Import data (Excel / CSV / ZIP)',
@@ -1322,6 +1323,7 @@ export default {
   'pay.btn_import_vendor': 'Import vendors (CSV)',
   'pay.st_waiting': 'Waiting',
   'pay.lbl_ratio': 'Ratio',
+  'pay.lbl_count': 'Count',
   'pay.note_one_instalment': 'Each payment request is one instalment',
   'pay.suffix_paid': 'paid',
   'pay.err_generic': 'Failed: ',
@@ -1691,6 +1693,7 @@ export default {
   'up.summary_project': 'Project:',
   'up.summary_zone': 'Zone:',
   'up.lbl_ok_rows': 'rows OK',
+  'up.sheet_rows': '{n} rows',
   'up.project_code_example': 'Project code (e.g. CT-2026-01)',
   'up.zone_code_example': 'Zone code (e.g. BOH)',
   // Trích tự động từ frontend/src/hq/Issues.jsx
@@ -2028,6 +2031,7 @@ export default {
   'cf.default_message': 'Are you sure?',
   'cf.default_confirm': 'Confirm',
   'cf.default_cancel': 'Cancel',
+  'cf.input_required': 'Enter a value.',
   // Trích tự động từ frontend/src/components/CompressPanel.jsx
   'cmp.btn_cancel2': 'Cancel',
   'cmp.btn_edit': 'Edit',

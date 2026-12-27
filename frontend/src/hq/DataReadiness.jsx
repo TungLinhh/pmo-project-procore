@@ -184,9 +184,9 @@ function ProjectDataReadiness({ projectId }) {
               <table data-testid="mapping-rows">
                 <thead>
                   <tr>
-                    <th>{t('readiness.activity')}</th>
-                    <th>{t('readiness.department')}</th>
-                    <th>{t('readiness.errors')}</th>
+                    <th scope="col">{t('readiness.activity')}</th>
+                    <th scope="col">{t('readiness.department')}</th>
+                    <th scope="col">{t('readiness.errors')}</th>
                   </tr>
                 </thead>
                 <tbody>

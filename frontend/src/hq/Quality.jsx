@@ -20,6 +20,7 @@ import ApprovalTrail from '../components/ApprovalTrail.jsx';
 import TablePagination from '../components/TablePagination.jsx';
 import { useServerPage } from '../hooks/usePagination.js';
 import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
 
 const SEVERITIES = ['MINOR', 'MAJOR', 'CRITICAL'];
 const INCIDENT_TYPES = ['INJURY', 'NEAR_MISS', 'PROPERTY_DAMAGE', 'ENVIRONMENT', 'OTHER'];
@@ -58,6 +59,7 @@ const emptyIncident = () => ({
 
 export default function Quality() {
   useLang();
+  const confirm = useConfirm();
   const [projectId] = useProjectSelection();
   const canWrite = usePermission('issue', 'write');
 
@@ -252,13 +254,13 @@ export default function Quality() {
   }
 
   async function removeItem(item) {
-    if (!window.confirm(t('qual.confirm_delete_item'))) return;
+    if (!(await confirm({ message: t('qual.confirm_delete_item') }))) return;
     const ok = await act(() => quality.deleteInspectionItem(item.id), 'qual.item_deleted');
     if (ok) await reloadInspectionDetail(inspectionDetail.id);
   }
 
   async function transitionInspection(row, status) {
-    if (status === 'FAILED' && !window.confirm(t('qual.confirm_fail'))) return;
+    if (status === 'FAILED' && !(await confirm({ message: t('qual.confirm_fail') }))) return;
     const ok = await act(() => qa.update(row.id, status), 'qual.inspection_updated');
     if (ok) {
       if (inspectionDetail?.id === row.id) await reloadInspectionDetail(row.id);
@@ -290,16 +292,25 @@ export default function Quality() {
   async function ncrTransition(row, to) {
     const extra = {};
     if (to === 'CLOSED' && !row.root_cause) {
-      const cause = window.prompt(t('qual.prompt_root_cause'));
-      if (cause == null) return;
-      if (!cause.trim()) { toast.error(t('qual.root_cause_required')); return; }
-      extra.root_cause = cause.trim();
+      const res = await confirm({
+        title: t('qual.close'),
+        message: t('qual.prompt_root_cause'),
+        requireReason: true,
+        confirmText: t('qual.close'),
+      });
+      if (!res) return;
+      extra.root_cause = res.reason;
     }
     if (to === 'VOID') {
-      const reason = window.prompt(t('qual.prompt_void_reason'));
-      if (reason == null) return;
-      if (!reason.trim()) { toast.error(t('qual.reason_required')); return; }
-      extra.reason = reason.trim();
+      const res = await confirm({
+        title: t('qual.void'),
+        message: t('qual.prompt_void_reason'),
+        requireReason: true,
+        confirmText: t('qual.void'),
+        confirmStyle: 'danger',
+      });
+      if (!res) return;
+      extra.reason = res.reason;
     }
     const ok = await act(() => quality.transitionNcr(row.id, to, extra), 'qual.ncr_updated');
     if (ok) { setNcrDetail(null); refresh(); }
@@ -352,17 +363,26 @@ export default function Quality() {
     const extra = {};
     if (to === 'CLOSED') {
       if (!row.root_cause) {
-        const cause = window.prompt(t('qual.prompt_root_cause'));
-        if (cause == null) return;
-        if (!cause.trim()) { toast.error(t('qual.root_cause_required')); return; }
-        extra.root_cause = cause.trim();
+        const res = await confirm({
+          title: t('qual.close'),
+          message: t('qual.prompt_root_cause'),
+          requireReason: true,
+          confirmText: t('qual.close'),
+        });
+        if (!res) return;
+        extra.root_cause = res.reason;
       }
     }
     if (to === 'VOID') {
-      const reason = window.prompt(t('qual.prompt_void_reason'));
-      if (reason == null) return;
-      if (!reason.trim()) { toast.error(t('qual.reason_required')); return; }
-      extra.reason = reason.trim();
+      const res = await confirm({
+        title: t('qual.void'),
+        message: t('qual.prompt_void_reason'),
+        requireReason: true,
+        confirmText: t('qual.void'),
+        confirmStyle: 'danger',
+      });
+      if (!res) return;
+      extra.reason = res.reason;
     }
     const ok = await act(() => quality.transitionIncident(row.id, to, extra), 'qual.incident_updated');
     if (ok) { setIncidentDetail(null); refresh(); }
@@ -393,6 +413,20 @@ export default function Quality() {
     { id: 'ncr', label: t('qual.tab_ncr') },
     { id: 'incident', label: t('qual.tab_incident') },
   ];
+  const tabIds = tabs.map((item) => item.id);
+  const onTabKeyDown = (event) => {
+    const index = tabIds.indexOf(tab);
+    let next = null;
+    if (event.key === 'ArrowRight') next = tabIds[(index + 1) % tabIds.length];
+    else if (event.key === 'ArrowLeft') next = tabIds[(index - 1 + tabIds.length) % tabIds.length];
+    else if (event.key === 'Home') next = tabIds[0];
+    else if (event.key === 'End') next = tabIds[tabIds.length - 1];
+    if (!next) return;
+    event.preventDefault();
+    setTab(next);
+    page.setPage(1);
+    document.getElementById(`qual-tab-${next}`)?.focus();
+  };
   const dq = summary?.data_quality || [];
   const dqText = (code) => (tr(`qual.dq.${code}`, code));
 
@@ -431,14 +465,18 @@ export default function Quality() {
 
       {!error && projectId && (
         <section>
-          <div className="toolbar" role="tablist" aria-label={t('qual.title')}>
-            {tabs.map((item) => (
-              <button key={item.id} role="tab" aria-selected={tab === item.id}
-                className={`btn ${tab === item.id ? 'btn-primary' : 'btn-secondary'}`}
-                data-testid={`qual-tab-${item.id}`} onClick={() => { setTab(item.id); page.setPage(1); }}>
-                {item.label}
-              </button>
-            ))}
+          <div className="toolbar">
+            <div role="tablist" aria-label={t('qual.title')} onKeyDown={onTabKeyDown}
+              style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {tabs.map((item) => (
+                <button key={item.id} id={`qual-tab-${item.id}`} role="tab" aria-selected={tab === item.id}
+                  aria-controls="qual-panel" tabIndex={tab === item.id ? 0 : -1}
+                  className={`btn ${tab === item.id ? 'btn-primary' : 'btn-secondary'}`}
+                  data-testid={`qual-tab-${item.id}`} onClick={() => { setTab(item.id); page.setPage(1); }}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
             <span style={{ flex: 1 }} />
             {canWrite && tab === 'inspection' && (
               <button className="btn btn-primary" data-testid="qual-new-inspection" onClick={() => { setInspectionForm(emptyInspection()); setInspectionOpen(true); }}>{t('qual.new_inspection')}</button>
@@ -451,14 +489,15 @@ export default function Quality() {
             )}
           </div>
 
+          <div role="tabpanel" id="qual-panel" aria-labelledby={`qual-tab-${tab}`}>
           {loading && <DataState kind="loading" />}
 
           {!loading && tab === 'inspection' && (inspections.length === 0 ? <DataState kind="empty" reason={t('qual.empty_inspection')} /> : (
             <div className="card table-scroll">
               <table className="table" data-testid="qual-inspection-table">
                 <thead><tr>
-                  <th>{t('qual.code')}</th><th>{t('qual.item')}</th><th>{t('qual.zone')}</th>
-                  <th>{t('qual.inspector')}</th><th>{t('qual.date')}</th><th>{t('qual.status')}</th><th>{t('qual.actions')}</th>
+                  <th scope="col">{t('qual.code')}</th><th scope="col">{t('qual.item')}</th><th scope="col">{t('qual.zone')}</th>
+                  <th scope="col">{t('qual.inspector')}</th><th scope="col">{t('qual.date')}</th><th scope="col">{t('qual.status')}</th><th scope="col">{t('qual.actions')}</th>
                 </tr></thead>
                 <tbody>
                   {inspections.map((row) => {
@@ -514,8 +553,8 @@ export default function Quality() {
             <div className="card table-scroll">
               <table className="table" data-testid="qual-ncr-table">
                 <thead><tr>
-                  <th>{t('qual.code')}</th><th>{t('qual.item')}</th><th>{t('qual.severity')}</th>
-                  <th>{t('qual.due_date')}</th><th>{t('qual.actions_done')}</th><th>{t('qual.status')}</th><th>{t('qual.actions')}</th>
+                  <th scope="col">{t('qual.code')}</th><th scope="col">{t('qual.item')}</th><th scope="col">{t('qual.severity')}</th>
+                  <th scope="col">{t('qual.due_date')}</th><th scope="col">{t('qual.actions_done')}</th><th scope="col">{t('qual.status')}</th><th scope="col">{t('qual.actions')}</th>
                 </tr></thead>
                 <tbody>
                   {ncrs.map((row) => (
@@ -540,8 +579,8 @@ export default function Quality() {
             <div className="card table-scroll">
               <table className="table" data-testid="qual-incident-table">
                 <thead><tr>
-                  <th>{t('qual.code')}</th><th>{t('qual.item')}</th><th>{t('qual.type')}</th><th>{t('qual.severity')}</th>
-                  <th>{t('qual.occurred_at')}</th><th>{t('qual.lost_days')}</th><th>{t('qual.status')}</th><th>{t('qual.actions')}</th>
+                  <th scope="col">{t('qual.code')}</th><th scope="col">{t('qual.item')}</th><th scope="col">{t('qual.type')}</th><th scope="col">{t('qual.severity')}</th>
+                  <th scope="col">{t('qual.occurred_at')}</th><th scope="col">{t('qual.lost_days')}</th><th scope="col">{t('qual.status')}</th><th scope="col">{t('qual.actions')}</th>
                 </tr></thead>
                 <tbody>
                   {incidents.map((row) => (
@@ -562,6 +601,7 @@ export default function Quality() {
                 onPageChange={page.setPage} onPageSizeChange={page.changePageSize} unitKey="unit.issue" />
             </div>
           ))}
+          </div>
         </section>
       )}
 
@@ -598,7 +638,7 @@ export default function Quality() {
             <DetailRow label={t('qual.date')}>{inspectionDetail.inspected_at ? formatApiDay(inspectionDetail.inspected_at) : null}</DetailRow>
           </div>
           <div className="data-table-body"><table className="table" data-testid="qual-checklist">
-            <thead><tr><th>#</th><th>{t('qual.requirement')}</th><th>{t('qual.result')}</th><th>{t('qual.note')}</th><th /></tr></thead>
+            <thead><tr><th scope="col">#</th><th scope="col">{t('qual.requirement')}</th><th scope="col">{t('qual.result')}</th><th scope="col">{t('qual.note')}</th><th scope="col" /></tr></thead>
             <tbody>
               {(inspectionDetail.items || []).map((item) => (
                 <tr key={item.id} data-testid="qual-checklist-row">
@@ -677,7 +717,7 @@ export default function Quality() {
           <ApprovalTrail approval={ncrDetail.approval} testId="ncr-approval-trail" />
           <h3>{t('qual.corrective_actions')}</h3>
           <div className="data-table-body"><table className="table" data-testid="qual-ncr-actions">
-            <thead><tr><th>#</th><th>{t('qual.action')}</th><th>{t('qual.responsible')}</th><th>{t('qual.due_date')}</th><th>{t('qual.status')}</th><th /></tr></thead>
+            <thead><tr><th scope="col">#</th><th scope="col">{t('qual.action')}</th><th scope="col">{t('qual.responsible')}</th><th scope="col">{t('qual.due_date')}</th><th scope="col">{t('qual.status')}</th><th scope="col" /></tr></thead>
             <tbody>
               {(ncrDetail.actions || []).map((action) => (
                 <tr key={action.id} data-testid="qual-ncr-action-row">
@@ -763,7 +803,7 @@ export default function Quality() {
           <ApprovalTrail approval={incidentDetail.approval} testId="incident-approval-trail" />
           <h3>{t('qual.corrective_actions')}</h3>
           <div className="data-table-body"><table className="table" data-testid="qual-incident-actions">
-            <thead><tr><th>#</th><th>{t('qual.action')}</th><th>{t('qual.responsible')}</th><th>{t('qual.due_date')}</th><th>{t('qual.status')}</th><th /></tr></thead>
+            <thead><tr><th scope="col">#</th><th scope="col">{t('qual.action')}</th><th scope="col">{t('qual.responsible')}</th><th scope="col">{t('qual.due_date')}</th><th scope="col">{t('qual.status')}</th><th scope="col" /></tr></thead>
             <tbody>
               {(incidentDetail.actions || []).map((action) => (
                 <tr key={action.id} data-testid="qual-incident-action-row">

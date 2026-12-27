@@ -188,8 +188,8 @@ export default function ReviewQueue() {
       )}
 
       <div className="filter-bar">
-        <label>{t('rq.filter')}</label>
-        <select data-testid="review-filter" value={filter} onChange={e => setFilter(e.target.value)}>
+        <label htmlFor="review-filter">{t('rq.filter')}</label>
+        <select id="review-filter" data-testid="review-filter" value={filter} onChange={e => setFilter(e.target.value)}>
           <option value="needs-review">{t('rq.filter_needs_review')} ({countFor('needs-review')})</option>
           <option value="staged">{t('rq.filter_staged')} ({countFor('staged')})</option>
           <option value="skipped">{t('rq.filter_skipped')} ({countFor('skipped')})</option>
@@ -288,7 +288,7 @@ export default function ReviewQueue() {
                           {t('rq.rows_preview', { shown: shown.length, total: allRows.length })}
                         </div>
                         <table className="wizard-preview-table">
-                          <thead><tr><th>{th('Sheet')}</th><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th><th>C5</th><th>C6</th></tr></thead>
+                          <thead><tr><th scope="col">{th('Sheet')}</th><th scope="col">#</th><th scope="col">C1</th><th scope="col">C2</th><th scope="col">C3</th><th scope="col">C4</th><th scope="col">C5</th><th scope="col">C6</th></tr></thead>
                           <tbody>
                             {shown.map((g, i) => (
                               <tr key={i}>

@@ -198,7 +198,7 @@ export default function VisualBuilder({ datasets, emptyText }) {
               <table className="visual-drill-table">
                 <thead>
                   <tr>
-                    {drill.columns.map((col) => <th key={col}>{col}</th>)}
+                    {drill.columns.map((col) => <th scope="col" key={col}>{col}</th>)}
                   </tr>
                 </thead>
                 <tbody>

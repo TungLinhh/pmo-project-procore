@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- Trước đây là `frontend` — tên scaffold của Vite. Nó hiện ở **tab trình duyệt**,
          lịch sử, và bookmark, tức mỗi lần trình diễn là khách nhìn thấy chữ "frontend".
          `lang` cũng là `en` trong khi toàn bộ sản phẩm mặc định tiếng Việt
@@ -12,6 +12,13 @@
     <meta name="description" content="Hệ thống quản lý dự án: tiến độ, shop drawing, vật tư, thanh toán, sự cố và báo cáo Ban điều hành." />
   </head>
   <body>
+    <!-- Đặt theme trước first paint: tránh nháy trắng và để các màn không dùng
+         HqShell (Login, SSO) cũng nhận dark. Cùng khoá với HqShell. -->
+    <script>
+      try {
+        if (localStorage.getItem('pmo_theme') === 'dark') document.body.classList.add('theme-dark');
+      } catch (e) { /* storage bị chặn: giữ theme sáng */ }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

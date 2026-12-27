@@ -140,13 +140,13 @@ export default function AuditLog() {
         <table className="table">
           <thead>
             <tr>
-              <th style={{ width: 30 }}></th>
-              <th>{th("Thời gian")}</th>
-              <th>{th("Hành động")}</th>
-              <th>{th("Tài nguyên")}</th>
-              <th>{th("Ngữ cảnh")}</th>
-              <th>{th("Người thực hiện")}</th>
-              <th>{th("Ghi chú")}</th>
+              <th scope="col" style={{ width: 30 }}></th>
+              <th scope="col">{th("Thời gian")}</th>
+              <th scope="col">{th("Hành động")}</th>
+              <th scope="col">{th("Tài nguyên")}</th>
+              <th scope="col">{th("Ngữ cảnh")}</th>
+              <th scope="col">{th("Người thực hiện")}</th>
+              <th scope="col">{th("Ghi chú")}</th>
             </tr>
           </thead>
           <tbody>
@@ -180,17 +180,17 @@ export default function AuditLog() {
                 </tr>
                 {expanded === r.id && (
                   <tr>
-                    <td colSpan="7" style={{ background: '#f9fafb', padding: 16 }}>
+                    <td colSpan="7" style={{ background: 'var(--c-surface-2)', padding: 16 }}>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                         <div>
                           <h4 style={{ margin: '0 0 4px 0', fontSize: 12 }}>{t('aud.before')}</h4>
-                          <pre style={{ background: '#fee2e2', padding: 8, borderRadius: 4, fontSize: 11, overflow: 'auto', maxHeight: 300 }}>
+                          <pre style={{ background: 'var(--c-behind-bg)', color: 'var(--c-text)', padding: 8, borderRadius: 4, fontSize: 11, overflow: 'auto', maxHeight: 300 }}>
                             {JSON.stringify(r.before, null, 2)}
                           </pre>
                         </div>
                         <div>
                           <h4 style={{ margin: '0 0 4px 0', fontSize: 12 }}>{t('aud.after')}</h4>
-                          <pre style={{ background: '#d1fae5', padding: 8, borderRadius: 4, fontSize: 11, overflow: 'auto', maxHeight: 300 }}>
+                          <pre style={{ background: 'var(--c-approved-bg)', color: 'var(--c-text)', padding: 8, borderRadius: 4, fontSize: 11, overflow: 'auto', maxHeight: 300 }}>
                             {JSON.stringify(r.after, null, 2)}
                           </pre>
                         </div>
@@ -198,7 +198,7 @@ export default function AuditLog() {
                       {r.field_changes && (
                         <div style={{ marginTop: 8 }}>
                           <strong>{t('aud.field_changes')}</strong>
-                          <pre style={{ background: '#fef3c7', padding: 8, borderRadius: 4, fontSize: 11, margin: '4px 0 0 0' }}>
+                          <pre style={{ background: 'var(--c-watch-bg)', color: 'var(--c-text)', padding: 8, borderRadius: 4, fontSize: 11, margin: '4px 0 0 0' }}>
                             {JSON.stringify(r.field_changes, null, 2)}
                           </pre>
                         </div>

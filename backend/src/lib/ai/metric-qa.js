@@ -53,7 +53,7 @@ export function validateAnswerSchema(value,rule=schema,path='$'){
 const sourceId=r=>`${r.resource_type}:${r.resource_id}`;
 const viNumberWord=/(^|[^\p{L}])(một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|trăm|nghìn|ngàn|triệu|tỷ)(?=$|[^\p{L}])/iu;
 const proseHasFigure=text=>viNumberWord.test(text) || /\d|[０-９٠-٩۰-۹]/u.test(text) || /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)\b/i.test(text) || /\b(khong|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|tram|nghin|trieu|ty)\s*(phan tram|ngay|tuan|nguoi|dong|percent|days)\b/i.test(normalized(text));
-const narrativeText=text=>String(text || '').replace(/\d+(?:[.,]\d+)*/g,'[value omitted]').replace(/\r?\n/g,' ').slice(0,600);
+const narrativeText=text=>String(text || '').replace(/\d+(?:[.,]\d+)*/g,'…').replace(/\r?\n/g,' ').slice(0,600);
 function validateEvidence(answer,selected,narratives){
  validateAnswerSchema(answer);
  if(proseHasFigure(answer.summary) || answer.narratives.some(n=>proseHasFigure(n.text)))throw Error('Unverified figure in prose');
@@ -94,6 +94,10 @@ export async function composeMetricAnswer({bundle,intent,question,locale='vi',na
  const score=n=>terms.reduce((total,term)=>total+(normalized(n.text).includes(term)?1:0),0);
  const dedupedNarratives=[...new Map(relevantNarratives.map(n=>[n.source_id,n])).values()];
  const ranked=dedupedNarratives.map((n,index)=>({n,index,score:score(n)})).sort((a,b)=>b.score-a.score||a.index-b.index).map(r=>r.n);
+ // Keep the verbatim source excerpt for display after validation: the model
+ // only ever sees the figure-redacted copy above, so it cannot copy invented
+ // numbers into prose, while the evidence card still shows the real record.
+ const narrativeDisplay=new Map(ranked.slice(0,12).map(n=>[n.source_id,String(n.text||'').replace(/\r?\n/g,' ').slice(0,600)]));
  const narrativeInputs=ranked.slice(0,12).map(n=>({...n,text:narrativeText(n.text)})).filter(n=>!proseHasFigure(n.text));
  const template={summary:workflow?workflowSummary(intent,locale,narrativeInputs.length>0):locale==='vi'?'Kết quả từ dữ liệu trong phạm vi dự án.':'Results from recorded project data.',
   claims:selected.map(m=>({metric_id:m.id,value:m.value,source_ids:m.source_records.slice(0,3).map(sourceId)})),
@@ -130,9 +134,10 @@ export async function composeMetricAnswer({bundle,intent,question,locale='vi',na
  }
  if(answerSource==='deterministic')fallback=true;
  const citationMap=new Map();
- for(const c of answer.claims){const m=selected.find(m=>m.id===c.metric_id);for(const s of m.source_records)if(c.source_ids.includes(sourceId(s)))citationMap.set(sourceId(s),s);}
- for(const n of answer.narratives){const s=narrativeInputs.find(r=>r.source_id===n.source_id);citationMap.set(n.source_id,{resource_type:s.resource_type,resource_id:s.resource_id,project_id:s.project_id});}
- return {answer:renderMetricAnswer(answer,selected,narrativeInputs,locale),structured_answer:answer,metrics:selected,citations:[...citationMap.values()],intent,locale,
+ const outputAnswer={...answer,narratives:answer.narratives.map(n=>({...n,text:narrativeDisplay.get(n.source_id)??n.text}))};
+ for(const c of outputAnswer.claims){const m=selected.find(m=>m.id===c.metric_id);for(const s of m.source_records)if(c.source_ids.includes(sourceId(s)))citationMap.set(sourceId(s),s);}
+ for(const n of outputAnswer.narratives){const s=narrativeInputs.find(r=>r.source_id===n.source_id);if(s)citationMap.set(n.source_id,{resource_type:s.resource_type,resource_id:s.resource_id,project_id:s.project_id});}
+ return {answer:renderMetricAnswer(outputAnswer,selected,narrativeInputs,locale),structured_answer:outputAnswer,metrics:selected,citations:[...citationMap.values()],intent,locale,
   answer_source:answerSource,provider,model,provider_status:providerStatus,fallback,fallback_reason:reason,validation_errors:validationErrors,attempts,latency_ms:Date.now()-started,formula_version:bundle.formula_version,as_of:bundle.as_of,manual_norm_url:bundle.manual_norm_url};
 }
 

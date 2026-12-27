@@ -202,12 +202,12 @@ export default function Manpower() {
             <table>
               <thead>
                 <tr>
-                  <th>{th("Vai trò")}</th>
-                  <th className="num">{t('mp.average_daily')}</th>
-                  <th className="num">{th("Kế hoạch tuần")}</th>
-                  <th className="num">{th("% KH")}</th>
-                  <th className="num">{t('mp.worker_days')}</th>
-                  <th>{th("Trạng thái")}</th>
+                  <th scope="col">{th("Vai trò")}</th>
+                  <th scope="col" className="num">{t('mp.average_daily')}</th>
+                  <th scope="col" className="num">{th("Kế hoạch tuần")}</th>
+                  <th scope="col" className="num">{th("% KH")}</th>
+                  <th scope="col" className="num">{t('mp.worker_days')}</th>
+                  <th scope="col">{th("Trạng thái")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -271,7 +271,7 @@ export default function Manpower() {
             )}
           </div>
           <div className="data-table"><div className="data-table-body"><table>
-            <thead><tr><th>{th("Tuần")}</th><th className="num">{th("Kế hoạch")}</th><th className="num">{th("Thực tế")}</th><th className="num">{th("% Huy động")}</th><th></th></tr></thead>
+            <thead><tr><th scope="col">{th("Tuần")}</th><th scope="col" className="num">{th("Kế hoạch")}</th><th scope="col" className="num">{th("Thực tế")}</th><th scope="col" className="num">{th("% Huy động")}</th><th scope="col"></th></tr></thead>
             <tbody>
               {curve.weeks.map((w) => {
                 const max = Math.max(w.planned, w.actual, 1);
@@ -306,7 +306,7 @@ export default function Manpower() {
           )}
           {/* Thiết bị tuần đang xem (kind=equipment — không trộn vào % huy động) */}
           <div className="data-table" style={{ marginTop: 12 }}><div className="data-table-body"><table>
-            <thead><tr><th>{t('mp.equipment_week_title', { week: String(planWeek).slice(5) })}</th><th className="num">{th("Số lượng")}</th></tr></thead>
+            <thead><tr><th scope="col">{t('mp.equipment_week_title', { week: String(planWeek).slice(5) })}</th><th scope="col" className="num">{th("Số lượng")}</th></tr></thead>
             <tbody>
               {weekEquipment.length === 0
                 ? <tr><td colSpan={2} style={{ color: 'var(--c-text-3)', fontSize: 12 }}>{t('mp.empty_equip_week')}</td></tr>
@@ -316,7 +316,7 @@ export default function Manpower() {
             </tbody>
           </table></div></div>
           <div className="data-table" style={{ marginTop: 12 }}><div className="data-table-body"><table>
-            <thead><tr><th>{th("Tuần")}</th><th className="num">{th("Máy KH")}</th><th className="num">{th("Máy TT")}</th><th className="num">{th("Huy động")}</th></tr></thead>
+            <thead><tr><th scope="col">{th("Tuần")}</th><th scope="col" className="num">{th("Máy KH")}</th><th scope="col" className="num">{th("Máy TT")}</th><th scope="col" className="num">{th("Huy động")}</th></tr></thead>
             <tbody>
               {(curve.equipment_weeks || []).map((w) => (
                 <tr key={`equipment-${w.week_start}`}>
@@ -366,7 +366,7 @@ export default function Manpower() {
               : <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>{t('mp.readonly_note2')}</span>}
           </div>
           <div className="data-table"><div className="data-table-body"><table>
-            <thead><tr><th>{th("Hạng mục")}</th><th>{th("Kỳ")}</th><th>{th("Vai trò")}</th><th className="num">{th("KH")}</th><th className="num">{th("TT")}</th><th className="num">{th("Lệch")}</th><th className="num">{th("Số lượng KH")}</th><th className="num">{th("Số lượng TT")}</th></tr></thead>
+            <thead><tr><th scope="col">{th("Hạng mục")}</th><th scope="col">{th("Kỳ")}</th><th scope="col">{th("Vai trò")}</th><th scope="col" className="num">{th("KH")}</th><th scope="col" className="num">{th("TT")}</th><th scope="col" className="num">{th("Lệch")}</th><th scope="col" className="num">{th("Số lượng KH")}</th><th scope="col" className="num">{th("Số lượng TT")}</th></tr></thead>
             <tbody>
               {productivityRows.map((row) => (
                 <tr key={row.id}>
@@ -394,9 +394,9 @@ export default function Manpower() {
             <table>
               <thead>
                 <tr>
-                  <th>{th("Tên")}</th>
-                  <th>{th("Năng lực")}</th>
-                  <th>{th("Trạng thái")}</th>
+                  <th scope="col">{th("Tên")}</th>
+                  <th scope="col">{th("Năng lực")}</th>
+                  <th scope="col">{th("Trạng thái")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -422,10 +422,10 @@ export default function Manpower() {
             <table>
               <thead>
                 <tr>
-                  <th>{th("Tên")}</th>
-                  <th>{th("Hệ thống")}</th>
-                  <th>{th("Phân loại")}</th>
-                  <th>{th("Vị trí")}</th>
+                  <th scope="col">{th("Tên")}</th>
+                  <th scope="col">{th("Hệ thống")}</th>
+                  <th scope="col">{th("Phân loại")}</th>
+                  <th scope="col">{th("Vị trí")}</th>
                 </tr>
               </thead>
               <tbody>

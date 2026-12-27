@@ -1,6 +1,7 @@
 /* Field PWA - tablet first, no hover, touch ≥ 44px, compact */
 .field-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--c-bg);
   display: flex;
   flex-direction: column;
@@ -20,7 +21,7 @@
 .field-header .logo {
   width: 32px; height: 32px;
   background: var(--c-primary);
-  color: white;
+  color: var(--c-text-i);
   border-radius: var(--r-md);
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 13px;

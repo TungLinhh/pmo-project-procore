@@ -58,7 +58,7 @@ export default function HolidaysPanel() {
         {loading ? <div className="empty">{t('g.loading')}</div> :
          items.length === 0 ? <div className="empty">{t('hol.empty')}</div> :
         <table>
-          <thead><tr><th>{th("Ngày")}</th><th>{th("Tên")}</th><th>{th("Phạm vi")}</th><th></th></tr></thead>
+          <thead><tr><th scope="col">{th("Ngày")}</th><th scope="col">{th("Tên")}</th><th scope="col">{th("Phạm vi")}</th><th scope="col"></th></tr></thead>
           <tbody>
             {items.map(h => (
               <tr key={h.id}>

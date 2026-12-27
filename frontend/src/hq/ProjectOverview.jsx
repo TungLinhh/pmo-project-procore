@@ -382,13 +382,13 @@ export default function ProjectOverview() {
             <table>
               <thead>
                 <tr>
-                  <th>{th("Khu vực")}</th>
-                  <th className="num">{th("Hạng mục")}</th>
-                  <th className="num">{th("Xong")}</th>
-                  <th className="num">{th("Đang thực hiện")}</th>
-                  <th className="num">{th("Quá hạn")}</th>
-                  <th>{th("Tiến độ")}</th>
-                  <th>{th("Sức khỏe")}</th>
+                  <th scope="col">{th("Khu vực")}</th>
+                  <th scope="col" className="num">{th("Hạng mục")}</th>
+                  <th scope="col" className="num">{th("Xong")}</th>
+                  <th scope="col" className="num">{th("Đang thực hiện")}</th>
+                  <th scope="col" className="num">{th("Quá hạn")}</th>
+                  <th scope="col">{th("Tiến độ")}</th>
+                  <th scope="col">{th("Sức khỏe")}</th>
                 </tr>
               </thead>
               <tbody>

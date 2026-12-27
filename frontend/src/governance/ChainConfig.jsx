@@ -124,7 +124,7 @@ export default function ChainConfig() {
         <h2 style={{ fontSize: 13, margin: '0 0 10px' }}>{t('cc.sec_chains')}</h2>
         {chains.length === 0 ? <div className="empty">{t('cc.empty_chains')}</div> : (
           <table>
-            <thead><tr><th>{th("Tài nguyên")}</th><th>{th("Bộ phận")}</th><th>{th("Cấp")}</th><th></th></tr></thead>
+            <thead><tr><th scope="col">{th("Tài nguyên")}</th><th scope="col">{th("Bộ phận")}</th><th scope="col">{th("Cấp")}</th><th scope="col"></th></tr></thead>
             <tbody>
               {chains.map(c => (
                 <tr key={c.id}>
@@ -176,7 +176,7 @@ export default function ChainConfig() {
         <h2 style={{ fontSize: 13, margin: '0 0 10px' }}>{t('cc.sec_tree')}</h2>
         {departments.length === 0 ? <div className="empty">{t('cc.empty_depts')}</div> : (
           <table>
-            <thead><tr><th>{th("Bộ phận")}</th><th>{th("Thuộc")}</th></tr></thead>
+            <thead><tr><th scope="col">{th("Bộ phận")}</th><th scope="col">{th("Thuộc")}</th></tr></thead>
             <tbody>
               {departments.map(d => (
                 <tr key={d.id}>

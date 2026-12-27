@@ -131,7 +131,7 @@ export default function AiConfig() {
         <p className="meta">{t('ux.preferred_models')}</p>
         <div>
         <div className="data-table"><div className="data-table-body"><table>
-          <thead><tr><th>{th("Mục đích")}</th><th>{th("Nhà cung cấp")}</th><th>{th("Mô hình")}</th><th>{th("Biến môi trường chứa key")}</th><th>{th("Đã có key")}</th><th>{th("Ưu tiên")}</th><th>{th("Bật")}</th><th></th></tr></thead>
+          <thead><tr><th scope="col">{th("Mục đích")}</th><th scope="col">{th("Nhà cung cấp")}</th><th scope="col">{th("Mô hình")}</th><th scope="col">{th("Biến môi trường chứa key")}</th><th scope="col">{th("Đã có key")}</th><th scope="col">{th("Ưu tiên")}</th><th scope="col">{th("Bật")}</th><th scope="col"></th></tr></thead>
           <tbody>
             {configs.length === 0 && <tr><td colSpan={8}>{t('aic.empty')}</td></tr>}
             {configs.map((c, i) => (
@@ -191,7 +191,7 @@ export default function AiConfig() {
         <div className="section-title"><span>{t('aic.lbl_spend_month')}</span>
           <span style={{ fontSize: 12 }}>${Number(usage.spent_usd || 0).toFixed(4)} / ${usage.cap_usd}</span></div>
         <div className="data-table"><div className="data-table-body"><table>
-          <thead><tr><th>{th("Nhà cung cấp")}</th><th>{th("Mô hình")}</th><th>{th("Mục đích")}</th><th className="num">{th("Số lần gọi")}</th><th className="num">{th("Token vào/ra")}</th><th className="num">{th("USD (ước)")}</th></tr></thead>
+          <thead><tr><th scope="col">{th("Nhà cung cấp")}</th><th scope="col">{th("Mô hình")}</th><th scope="col">{th("Mục đích")}</th><th scope="col" className="num">{th("Số lần gọi")}</th><th scope="col" className="num">{th("Token vào/ra")}</th><th scope="col" className="num">{th("USD (ước)")}</th></tr></thead>
           <tbody>
             {(usage.rows || []).length === 0 && <tr><td colSpan={6}>{t('aic.empty_calls')}</td></tr>}
             {(usage.rows || []).map((r, i) => (

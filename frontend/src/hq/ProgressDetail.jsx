@@ -238,13 +238,13 @@ export default function ProgressDetail() {
       </div>
 
       <div className="filter-bar">
-        <label>{t('g.zone')}</label>
-        <select data-testid="progress-zone-filter" value={zone} onChange={e => setZone(e.target.value)}>
+        <label htmlFor="pd-zone-filter">{t('g.zone')}</label>
+        <select id="pd-zone-filter" data-testid="progress-zone-filter" value={zone} onChange={e => setZone(e.target.value)}>
           <option value="">{t('pd.lbl_all')}</option>
           {zones.map(z => <option key={z} value={z}>{z}</option>)}
         </select>
-        <label>{t('pd.lbl_status')}</label>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+        <label htmlFor="pd-status-filter">{t('pd.lbl_status')}</label>
+        <select id="pd-status-filter" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
           <option value="">{t('pd.lbl_all')}</option>
           <option value="DONE">{t('pd.st_done')}</option>
           <option value="IN_PROGRESS">{t('pd.st_doing')}</option>
@@ -283,13 +283,13 @@ export default function ProgressDetail() {
           <table>
             <thead>
               <tr>
-                <th>{th("Khu vực")}</th>
-                <th>{th("Cấp")}</th>
-                <th>{th("Tên hạng mục")}</th>
-                <th>{th("Sheet nguồn")}</th>
-                <th className="num">{th("Tiến độ")}</th>
-                <th>{th("Kết thúc KH")}</th>
-                <th>{th("Sức khỏe")}</th>
+                <th scope="col">{th("Khu vực")}</th>
+                <th scope="col">{th("Cấp")}</th>
+                <th scope="col">{th("Tên hạng mục")}</th>
+                <th scope="col">{th("Sheet nguồn")}</th>
+                <th scope="col" className="num">{th("Tiến độ")}</th>
+                <th scope="col">{th("Kết thúc KH")}</th>
+                <th scope="col">{th("Sức khỏe")}</th>
               </tr>
             </thead>
             <tbody>

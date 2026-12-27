@@ -652,11 +652,11 @@ export default function CommandCenter() {
                   <table className="command-matrix-table">
                     <thead>
                       <tr>
-                        <th>{t('cmd.col_project')}</th>
-                        <th className="num">{t('cmd.col_progress')}</th>
-                        <th>{t('cmd.col_health')}</th>
-                        <th className="num">{t('cmd.col_overdue')}</th>
-                        <th className="num">{t('cmd.col_ncr_open')}</th>
+                        <th scope="col">{t('cmd.col_project')}</th>
+                        <th scope="col" className="num">{t('cmd.col_progress')}</th>
+                        <th scope="col">{t('cmd.col_health')}</th>
+                        <th scope="col" className="num">{t('cmd.col_overdue')}</th>
+                        <th scope="col" className="num">{t('cmd.col_ncr_open')}</th>
                       </tr>
                     </thead>
                     <tbody>

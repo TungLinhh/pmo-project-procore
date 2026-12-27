@@ -115,7 +115,7 @@ export default function HealthConfig() {
       </div>
       <div className="section">
         <div className="data-table"><div className="data-table-body"><table>
-          <thead><tr><th>{th("Chỉ số")}</th><th>{th("Ngữ nghĩa")}</th><th>{th("Vàng tại")}</th><th>{th("Đỏ tại")}</th><th>{th("Đang áp dụng")}</th></tr></thead>
+          <thead><tr><th scope="col">{th("Chỉ số")}</th><th scope="col">{th("Ngữ nghĩa")}</th><th scope="col">{th("Vàng tại")}</th><th scope="col">{th("Đỏ tại")}</th><th scope="col">{th("Đang áp dụng")}</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.metric}>
@@ -143,7 +143,7 @@ export default function HealthConfig() {
           </div>
         </div>
         <div className="data-table"><div className="data-table-body"><table>
-          <thead><tr><th>{t('hc.condition')}</th><th>{th("Điều kiện")}</th><th>{th("Mở")}</th><th>{th("Ngưỡng %")}</th><th>{th("Trạng thái")}</th><th>{th("Đang áp dụng")}</th></tr></thead>
+          <thead><tr><th scope="col">{t('hc.condition')}</th><th scope="col">{th("Điều kiện")}</th><th scope="col">{th("Mở")}</th><th scope="col">{th("Ngưỡng %")}</th><th scope="col">{th("Trạng thái")}</th><th scope="col">{th("Đang áp dụng")}</th></tr></thead>
           <tbody>
             {gates.map((g) => (
               <tr key={g.id}>

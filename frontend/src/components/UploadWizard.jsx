@@ -6,6 +6,7 @@ import { useAsyncResource } from '../hooks/useAsyncResource.js';
 //
 // Props: open, onClose, onDone (callback khi commit xong), defaultProjectId (optional)
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import Modal from './Modal.jsx';
 import LineageView from './LineageView.jsx';
 import { authorizedFetch, getUser, uploads, projects as apiProjects } from '../api/index.js';
@@ -19,11 +20,17 @@ function steps() {
 
 export default function UploadWizard({ open, onClose, onDone, defaultProjectId, defaultDocType = '', startBulk }) {
   const titleId = useId();
+  const formUid = useId();
+  const projectSelectId = `${formUid}-project`;
+  const zoneSelectId = `${formUid}-zone`;
+  const docTypeSelectId = `${formUid}-doc-type`;
   useLang(); // nhãn trong wizard phải đổi theo nút [VI|EN] khi đang mở
   const me = getUser();
   const viewerRole = String(me?.role || '').toLowerCase();
   const canCreateProject = !me || ['admin', 'pm'].includes(viewerRole);
-  const canCreateZone = !me || ['admin', 'pm', 'site'].includes(viewerRole);
+  // routes/wizard.js:418 của zone là requireRole('admin','pm') — 'site' thấy nút
+  // nhưng bấm là 403, nên đừng mời họ vào.
+  const canCreateZone = !me || ['admin', 'pm'].includes(viewerRole);
   const [step, setStep] = useState(0);
   const [file, setFile] = useState(null);
   const fileInputRef = useRef(null);
@@ -68,6 +75,8 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   const [result, setResult] = useState(null);
   const [committing, setCommitting] = useState(false);
   const [commitLineage, setCommitLineage] = useState(null);
+  // Lineage sau commit là fetch phụ: đổi file/đóng wizard thì bỏ kết quả cũ.
+  const lineageSeq = useRef(0);
 
   // Load projects + doc types on mount
   useEffect(() => {
@@ -84,6 +93,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   useEffect(() => {
     if (!open) {
       const t = setTimeout(() => {
+        lineageSeq.current += 1;
         setStep(0); setFile(null); setUploadId(null); setUploadConflict('');
         setBulkMode(!!startBulk); setBulkFiles([]); setBulkResult(null); setBulkBusy(false);
         setProjectChoice(null); setZoneId(''); setDocType('');
@@ -153,6 +163,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   // Chọn file mới = phiên configure mới. Giữ doc type/zone của file trước là
   // gửi nhầm ingestor hoặc zone 404 mà người dùng không thấy mình đã chọn gì.
   const pickFile = useCallback((next) => {
+    lineageSeq.current += 1;
     setFile(next || null);
     setUploadConflict('');
     setDocType('');
@@ -288,9 +299,10 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
       if (r.error) throw new Error(r.error);
       setResult(r);
       setStep(3);
+      const seq = ++lineageSeq.current;
       authorizedFetch(`/api/lineage/by-upload/${encodeURIComponent(uploadId)}`)
         .then((res) => res.json())
-        .then((g) => { if (g?.nodes?.length) setCommitLineage(g); })
+        .then((g) => { if (seq === lineageSeq.current && g?.nodes?.length) setCommitLineage(g); })
         .catch(() => {});
       toast.success(r.approval_required ? t('readiness.staged') : t('up.insert_rows', { n: r.ok || r.total?.ok || 0 }));
       // Don't auto-navigate — let user click "Đóng" to stay in control
@@ -341,7 +353,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   const f = e.dataTransfer.files[0];
                   if (f) pickFile(f);
                 }}
-                onClick={() => document.getElementById('wizard-file-input').click()}
+                onClick={() => fileInputRef.current?.click()}
               >
                 {file ? (
                   <div>
@@ -420,12 +432,12 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
           {step === 1 && (
             <div className="wizard-step-content">
               <div className="wizard-field">
-                <label>{t('up.project_req')}</label>
+                <label htmlFor={projectSelectId}>{t('up.project_req')}</label>
                 {!newProjectOpen ? (
                   <div className="wizard-field-row">
                     {/* Đổi dự án thì zone đang chọn thuộc dự án cũ: gửi kèm là
                         404 (hoặc tệ hơn, gắn file vào zone dự án khác). */}
-                    <select data-testid="wizard-project-select" value={projectId} onChange={e => { setProjectChoice(e.target.value); setZoneId(''); }}>
+                    <select id={projectSelectId} data-testid="wizard-project-select" value={projectId} onChange={e => { setProjectChoice(e.target.value); setZoneId(''); }}>
                       <option value="">{t('up.project_ph')}</option>
                       {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name_vi || p.code}</option>)}
                     </select>
@@ -442,10 +454,10 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
               </div>
 
               <div className="wizard-field">
-                <label>{t('g.zone')}</label>
+                <label htmlFor={zoneSelectId}>{t('g.zone')}</label>
                 {!newZoneOpen ? (
                   <div className="wizard-field-row">
-                    <select data-testid="wizard-zone-select" value={zoneId} onChange={e => setZoneId(e.target.value)} disabled={!projectId}>
+                    <select id={zoneSelectId} data-testid="wizard-zone-select" value={zoneId} onChange={e => setZoneId(e.target.value)} disabled={!projectId}>
                       <option value="">{t('up.zone_ph')}</option>
                       {zones.map(z => <option key={z.id} value={z.id}>{z.code} — {z.name_vi || z.name_en}</option>)}
                     </select>
@@ -462,8 +474,8 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
               </div>
 
               <div className="wizard-field">
-                <label>{t('up.doctype_req')}</label>
-                <select data-testid="doc-type-select" value={docType} onChange={e => setDocType(e.target.value)}>
+                <label htmlFor={docTypeSelectId}>{t('up.doctype_req')}</label>
+                <select id={docTypeSelectId} data-testid="doc-type-select" value={docType} onChange={e => setDocType(e.target.value)}>
                   <option value="">{t('up.doctype_ph')}</option>
                   {docTypes.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
                 </select>
@@ -504,10 +516,10 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                       <table className="wizard-preview-table">
                         <thead>
                           <tr>
-                            <th>{t('up.schema_col_name')}</th>
-                            <th>{t('up.schema_col_type')}</th>
-                            <th>{t('up.schema_col_fill')}</th>
-                            <th>{t('up.schema_col_sample')}</th>
+                            <th scope="col">{t('up.schema_col_name')}</th>
+                            <th scope="col">{t('up.schema_col_type')}</th>
+                            <th scope="col">{t('up.schema_col_fill')}</th>
+                            <th scope="col">{t('up.schema_col_sample')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -532,16 +544,16 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
               )}
 
               {preview.sheets?.map((s, i) => (
-                <div key={i} className="wizard-preview-sheet">
-                  <div className="wizard-preview-sheet-name">{s.sheet} <span className="badge">{s.row_count} rows</span></div>
+                <div key={`${s.sheet}-${i}`} className="wizard-preview-sheet">
+                  <div className="wizard-preview-sheet-name">{s.sheet} <span className="badge">{t('up.sheet_rows', { n: s.row_count })}</span></div>
                   {s.sample?.length > 0 && (
                     <table className="wizard-preview-table">
                       <thead>
-                        <tr>{Object.keys(s.sample[0]).filter(k => k !== 'rowIndex').map(k => <th key={k}>{k}</th>)}</tr>
+                        <tr>{Object.keys(s.sample[0]).filter(k => k !== 'rowIndex').map(k => <th scope="col" key={k}>{k}</th>)}</tr>
                       </thead>
                       <tbody>
                         {s.sample.map((r, ri) => (
-                          <tr key={ri}>
+                          <tr key={r.rowIndex != null ? `row-${r.rowIndex}` : `idx-${ri}`}>
                             {Object.keys(s.sample[0]).filter(k => k !== 'rowIndex').map(k => <td key={k}>{formatCell(r[k])}</td>)}
                           </tr>
                         ))}
@@ -562,11 +574,11 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                     {result.status === 'SUCCESS' ? '✓' : '!'}
                   </div>
                   <h3>{result.approval_required ? t('readiness.staged') : result.status === 'SUCCESS' ? t('up.insert_ok') : t('up.done_with_errors')}</h3>
-                  {result.approval_required && <a href={`/hq/data-readiness?project=${projectId}`}>{t('readiness.review')}</a>}
+                  {result.approval_required && <Link to={`/hq/data-readiness?project=${projectId}`}>{t('readiness.review')}</Link>}
                   <div className="wizard-result-stats">
                     <div><strong>{result.ok ?? result.total?.ok ?? 0}</strong> {t('up.lbl_ok_rows')}</div>
                     <div><strong>{result.errors ?? result.total?.errors ?? 0}</strong>{t('up.lbl_bad_rows')}</div>
-                    <div>{t('up.summary_zone')} <strong>{result.zone || 'N/A'}</strong></div>
+                    <div>{t('up.summary_zone')} <strong>{result.zone || t('g.no_data')}</strong></div>
                   </div>
                 </div>
                 {commitLineage?.nodes?.length > 0 && (
@@ -582,9 +594,9 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                     <div className="wizard-pillar-links-title">{t('prov.open_updated_pillars')}</div>
                     <div className="wizard-pillar-links-row">
                       {pillarTargets.map((item) => (
-                        <a key={item.to} className="btn btn-secondary btn-sm" href={item.to}>
+                        <Link key={item.to} className="btn btn-secondary btn-sm" to={item.to}>
                           {t(item.labelKey)} →
-                        </a>
+                        </Link>
                       ))}
                     </div>
                   </div>

@@ -207,7 +207,7 @@ export default function Ops() {
           </div>
         ) : <div className="meta">{t('ops.checking_env')}</div>}
         {readiness?.checks && <div className="data-table" style={{ marginTop: 8 }}><div className="data-table-body"><table>
-          <thead><tr><th>{th("Kiểm tra")}</th><th>{th("Kết quả")}</th><th>{th("Chi tiết")}</th></tr></thead>
+          <thead><tr><th scope="col">{th("Kiểm tra")}</th><th scope="col">{th("Kết quả")}</th><th scope="col">{th("Chi tiết")}</th></tr></thead>
           <tbody>{readiness.checks.map((check) => <tr key={check.id}>
             <td>{check.label}</td>
             <td><span className={`badge ${check.ok ? 'workflow-APPROVED' : 'workflow-REJECTED'}`}>{check.ok ? t('ops.pass_lower') : t('ops.lbl_error')}</span></td>
@@ -219,7 +219,7 @@ export default function Ops() {
       <div className="section">
         <div className="section-title">{t('ops.measure_detail')}</div>
         <div className="data-table"><div className="data-table-body"><table>
-          <thead><tr><th>{th("Đường dẫn API")}</th><th className="num">{th("HTTP")}</th><th className="num">{th("Thời gian")}</th><th>{th("Cache")}</th><th>{th("Kết quả")}</th></tr></thead>
+          <thead><tr><th scope="col">{th("Đường dẫn API")}</th><th scope="col" className="num">{th("HTTP")}</th><th scope="col" className="num">{th("Thời gian")}</th><th scope="col">{th("Cache")}</th><th scope="col">{th("Kết quả")}</th></tr></thead>
           <tbody>
             {/* Tham số callback ĐỪNG đặt tên là `t`: nó che hàm `t()` dịch của
                 i18n, và `t('…')` bên trong sẽ gọi lên object mẫu đo →
@@ -249,7 +249,7 @@ export default function Ops() {
         {portfolioNote && <div className="meta" style={{ marginBottom: 8 }}>{portfolioNote}</div>}
         {portfolio && (
           <div className="data-table"><div className="data-table-body"><table>
-            <thead><tr><th>{th("Dự án")}</th><th className="num">{th("Sức khỏe")}</th><th className="num">{th("Shop duyệt")}</th><th className="num">{th("MSB chờ")}</th><th className="num">{th("Vật tư quá hạn")}</th><th className="num">{th("Nhân lực hôm nay")}</th><th className="num">{th("Issues mở / nặng")}</th></tr></thead>
+            <thead><tr><th scope="col">{th("Dự án")}</th><th scope="col" className="num">{th("Sức khỏe")}</th><th scope="col" className="num">{th("Shop duyệt")}</th><th scope="col" className="num">{th("MSB chờ")}</th><th scope="col" className="num">{th("Vật tư quá hạn")}</th><th scope="col" className="num">{th("Nhân lực hôm nay")}</th><th scope="col" className="num">{th("Issues mở / nặng")}</th></tr></thead>
             <tbody>
               {portfolio.map((row) => (
                 <tr key={row.project.id}>

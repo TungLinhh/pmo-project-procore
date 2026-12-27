@@ -174,6 +174,8 @@ createRoot(document.getElementById('root')).render(<ConfirmProvider><App /></Con
     if (path.startsWith('/api/projects/1/construction-schedule')) return json({ rows: [] });
     if (path === '/api/projects/1/bim-models') return json([], { 'X-Total-Count': '0' });
     if (path === '/api/upload/doc-types') return json([]);
+    if (path === '/api/upload/900/profile') return json({ sheets: [], suggested_doc_type: null });
+    if (path === '/api/projects/1/construction/activities') return json([]);
     if (path === '/api/stream/ticket') return json({ ticket: 'probe' });
     unhandled.push(`${method} ${path}`);
     return json({});

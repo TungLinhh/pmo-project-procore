@@ -335,14 +335,30 @@ export default function Approval() {
     else next.delete('tab');
     setParams(next);
   }
+  const tabIds = mayApprovePlanner ? ['business', 'planner'] : ['business'];
+  const panelTab = active === 'planner' && mayApprovePlanner ? 'planner' : 'business';
+  function onTabKeyDown(event) {
+    const index = tabIds.indexOf(panelTab);
+    let next = null;
+    if (event.key === 'ArrowRight') next = tabIds[(index + 1) % tabIds.length];
+    else if (event.key === 'ArrowLeft') next = tabIds[(index - 1 + tabIds.length) % tabIds.length];
+    else if (event.key === 'Home') next = tabIds[0];
+    else if (event.key === 'End') next = tabIds[tabIds.length - 1];
+    if (!next) return;
+    event.preventDefault();
+    selectTab(next);
+    document.getElementById(`approval-${next}-tab`)?.focus();
+  }
   if (access.loading) return <PageState kind="loading" />;
   if (access.error) return <PageState error={access.error} retry={access.retry} />;
   if (!access.can('approval', 'read')) return <PageState kind="forbidden" />;
   return <PageShell title={t('nav.approval')} description={t('planner.approval_center_description')}>
-    <nav className="approval-tabs" role="tablist" aria-label={t('workspace.tabs')} data-testid="approval-tabs">
-      <button type="button" role="tab" aria-selected={active === 'business'} data-testid="approval-business-tab" onClick={() => selectTab('business')}>{t('planner.operational_approvals')}</button>
-      {mayApprovePlanner && <button type="button" role="tab" aria-selected={active === 'planner'} data-testid="approval-planner-tab" onClick={() => selectTab('planner')}>{t('planner.planner_approvals')}</button>}
+    <nav className="approval-tabs" role="tablist" aria-label={t('workspace.tabs')} data-testid="approval-tabs" onKeyDown={onTabKeyDown}>
+      <button type="button" id="approval-business-tab" role="tab" aria-selected={active === 'business'} aria-controls="approval-panel" tabIndex={active === 'business' ? 0 : -1} data-testid="approval-business-tab" onClick={() => selectTab('business')}>{t('planner.operational_approvals')}</button>
+      {mayApprovePlanner && <button type="button" id="approval-planner-tab" role="tab" aria-selected={active === 'planner'} aria-controls="approval-panel" tabIndex={active === 'planner' ? 0 : -1} data-testid="approval-planner-tab" onClick={() => selectTab('planner')}>{t('planner.planner_approvals')}</button>}
     </nav>
-    {active === 'planner' && mayApprovePlanner ? <PlannerApprovalQueue /> : active === 'planner' ? <PageState kind="empty" reason={t('planner.awaiting_ceo_admin')} /> : <ApprovalContent access={access} />}
+    <div role="tabpanel" id="approval-panel" aria-labelledby={`approval-${panelTab}-tab`}>
+      {active === 'planner' && mayApprovePlanner ? <PlannerApprovalQueue /> : active === 'planner' ? <PageState kind="empty" reason={t('planner.awaiting_ceo_admin')} /> : <ApprovalContent access={access} />}
+    </div>
   </PageShell>;
 }

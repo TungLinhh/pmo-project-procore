@@ -68,13 +68,26 @@ try {
   await page.getByTestId('progress-entry-row').waitFor();
   await page.waitForFunction(() => document.querySelector('[data-testid="progress-entry-row"]')?.textContent.includes('Bản nháp'));
 
+  // Sửa khối lượng qua hộp thoại Confirm có ô nhập (thay window.prompt của trình duyệt).
+  await page.getByTestId('progress-edit').click();
+  const qtyInput = page.getByTestId('confirm-input');
+  await qtyInput.waitFor();
+  assert.equal(await qtyInput.inputValue(), '40', 'edit dialog is prefilled with the current qty');
+  await qtyInput.fill('0');
+  await page.getByTestId('confirm-accept').click();
+  await page.getByText('Khối lượng phải là số dương').waitFor();
+  assert.equal(await page.getByRole('dialog').count(), 1, 'invalid input keeps the dialog open');
+  await qtyInput.fill('45');
+  await page.getByTestId('confirm-accept').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="progress-entry-row"]')?.textContent.includes('45'));
+
   await page.getByTestId('progress-submit').click();
   await page.waitForFunction(() => document.querySelector('[data-testid="progress-entry-row"]')?.textContent.includes('Đã trình'));
 
   await page.getByTestId('progress-verify').click();
   await page.waitForFunction(() => document.querySelector('[data-testid="progress-entry-row"]')?.textContent.includes('Đã duyệt'));
-  // Tiến độ = 40/100 khối lượng × đơn giá 50 → 40%.
-  await page.waitForFunction(() => document.querySelector('[data-testid="progress-pct"]')?.textContent.includes('40'));
+  // Tiến độ = 45/100 khối lượng × đơn giá 50 → 45%.
+  await page.waitForFunction(() => document.querySelector('[data-testid="progress-pct"]')?.textContent.includes('45'));
   assert.equal(await page.getByTestId('progress-basis').textContent(), 'Theo giá trị', 'weight basis shown');
   assert.equal(await page.getByTestId('progress-unverified').textContent(), '0', 'no unapproved entries left');
 
@@ -85,7 +98,7 @@ try {
        JOIN boq_items b ON b.id = p.boq_item_id WHERE b.code = $1`, [code],
   );
   assert.equal(entryRow.rows[0]?.status, 'VERIFIED', 'entry verified in database');
-  assert.equal(Number(entryRow.rows[0]?.qty), 40, 'entry qty saved');
+  assert.equal(Number(entryRow.rows[0]?.qty), 45, 'entry qty saved');
   assert(entryRow.rows[0]?.verified_by, 'verifier recorded');
 
   assert.deepEqual(result.apiFailures, [], `no API failures: ${result.apiFailures.join(' | ')}`);

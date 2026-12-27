@@ -226,7 +226,7 @@ export default function DataCatalogTable() {
     {missingProject ? <DataState kind="empty" reason={t('data.no_project_reason')} /> : table.loading ? <DataState kind="loading" /> : table.error ? <DataState kind="error" reason={table.error.message} requestId={table.error.requestId} retry={table.retry} /> : !hasRows ? <DataState kind="empty" reason={t('data.no_rows_reason')} /> : <>
       <div className="data-table-body data-catalog-table-scroll" data-testid="data-table-scroll">
         <table className="data-catalog-table" data-testid="data-table">
-          <thead><tr>{dataset.columns.map(([key, label, sortKey]) => <th key={key} aria-sort={table.sort === sortKey ? (table.direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
+          <thead><tr>{dataset.columns.map(([key, label, sortKey]) => <th scope="col" key={key} aria-sort={table.sort === sortKey ? (table.direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
             {sortKey ? <button type="button" className="data-catalog-sort" onClick={() => table.changeSort(sortKey)}>{t(label)}{table.sort === sortKey ? (table.direction === 'asc' ? ' ↑' : ' ↓') : ''}</button> : t(label)}
           </th>)}</tr></thead>
           <tbody>{table.rows.map((row, index) => <tr key={row.id ?? `${row.record_type || id}:${row.record_id ?? `${table.page}-${index}`}`}>

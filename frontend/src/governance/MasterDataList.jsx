@@ -241,8 +241,8 @@ export default function MasterDataList() {
              <table>
                <thead>
                  <tr>
-                   {cols.map((c) => <th key={c.key}>{c.label}</th>)}
-                   {showActions && <th style={{ width: 88 }}>{t('md.col_actions')}</th>}
+                   {cols.map((c) => <th scope="col" key={c.key}>{c.label}</th>)}
+                   {showActions && <th scope="col" style={{ width: 88 }}>{t('md.col_actions')}</th>}
                  </tr>
                </thead>
                 <tbody>

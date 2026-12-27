@@ -130,7 +130,7 @@ export default function Attention() {
         <div className="data-table-body">
           <table>
             <thead><tr>
-              <th>{t('data.code')}</th><th>{t('att.item')}</th><th>{t('att.due_date')}</th><th className="num">{t('att.late_by')}</th><th>{t('iss.owner')}</th><th>{t('g.severity')}</th><th>{t('att.action')}</th>
+              <th scope="col">{t('data.code')}</th><th scope="col">{t('att.item')}</th><th scope="col">{t('att.due_date')}</th><th scope="col" className="num">{t('att.late_by')}</th><th scope="col">{t('iss.owner')}</th><th scope="col">{t('g.severity')}</th><th scope="col">{t('att.action')}</th>
             </tr></thead>
             <tbody>{selected.items.map((item) => <tr key={`${selected.key}-${item.id}`} data-testid="attention-row">
               <td><code>{item.code}</code></td>

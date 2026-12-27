@@ -482,8 +482,8 @@ export default function ProjectControlCenter() {
             tham số kỳ vào API v2 (API không nhận). */}
         {!loading && !hasV2Data && (
           <>
-            <label title={t('cc.filter_period_title')}>{t('cc.lbl_period')}</label>
-            <select data-testid="control-period-filter" value={period} onChange={e => setPeriod(e.target.value)}>
+            <label htmlFor="control-period-filter" title={t('cc.filter_period_title')}>{t('cc.lbl_period')}</label>
+            <select id="control-period-filter" data-testid="control-period-filter" value={period} onChange={e => setPeriod(e.target.value)}>
               <option value="all">{t('cc.period_all')}</option>
               <option value="today">{t('cc.period_today')}</option>
               <option value="this_week">{t('cc.period_week')}</option>
@@ -502,7 +502,7 @@ export default function ProjectControlCenter() {
           </>
         )}
         <div className="right">
-          <span className="shell-freshness"><span className="dot" />{loadedAt ? `Tải lúc ${loadedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${loadInfo ? ` · ${loadInfo}` : ''}` : t('cc.loading_dots')}</span>
+          <span className="shell-freshness"><span className="dot" />{loadedAt ? `${t('cc.loaded_at')}${formatApiTime(loadedAt)}${loadInfo ? ` · ${loadInfo}` : ''}` : t('cc.loading_dots')}</span>
         </div>
       </div>
 
@@ -726,7 +726,7 @@ export default function ProjectControlCenter() {
           </div>
 
           {/* Optional extension pillar. The four SRS core cards above are unchanged. */}
-          <div className="pillar-card" onClick={() => nav(`/hq/qa?project=${selectedProject}`)}>
+          <button type="button" className="pillar-card" onClick={() => nav(`/hq/qa?project=${selectedProject}`)}>
             <div className="head">
               <h3><span className="layer-tag">+</span> QA/QC</h3>
               <span className={`badge ${qaInfo?.failed ? 'workflow-REJECTED' : 'workflow-APPROVED'}`}>
@@ -740,7 +740,7 @@ export default function ProjectControlCenter() {
               <div><span className="k">{t('cc.lbl_total')}</span><span className="v sm">{qaInfo?.total ?? '—'}</span></div>
             </div>
             <div className="view-link">{t('cc.btn_open_acceptance')}<ICON.arrow size={11} /></div>
-          </div>
+          </button>
         </div>
         )}
       </div>
@@ -752,10 +752,10 @@ export default function ProjectControlCenter() {
             <table>
               <thead>
                 <tr>
-                  <th>{th("Thời gian")}</th>
-                  <th>{th("Sự kiện")}</th>
-                  <th>{th("Chi tiết")}</th>
-                  <th>{th("Trạng thái")}</th>
+                  <th scope="col">{th("Thời gian")}</th>
+                  <th scope="col">{th("Sự kiện")}</th>
+                  <th scope="col">{th("Chi tiết")}</th>
+                  <th scope="col">{th("Trạng thái")}</th>
                 </tr>
               </thead>
               <tbody>

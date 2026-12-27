@@ -57,8 +57,9 @@ export default function OTDPage() {
       </div>
 
       <div className="otd-filters">
-        <label>{t('otd.lbl_grace')}</label>
+        <label htmlFor="otd-grace-days">{t('otd.lbl_grace')}</label>
         <input
+          id="otd-grace-days"
           type="number"
           min="0"
           max="30"
@@ -101,10 +102,10 @@ export default function OTDPage() {
               <table className="otd-table">
                 <thead>
                   <tr>
-                    <th>{th("Khu vực")}</th>
-                    <th>{th("Tổng")}</th>
-                    <th>{th("Đúng hạn")}</th>
-                    <th>{th("OTD %")}</th>
+                    <th scope="col">{th("Khu vực")}</th>
+                    <th scope="col">{th("Tổng")}</th>
+                    <th scope="col">{th("Đúng hạn")}</th>
+                    <th scope="col">{th("OTD %")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -127,10 +128,10 @@ export default function OTDPage() {
               <table className="otd-table">
                 <thead>
                   <tr>
-                    <th>{th("Tháng")}</th>
-                    <th>{th("Tổng")}</th>
-                    <th>{th("Đúng hạn")}</th>
-                    <th>{th("OTD %")}</th>
+                    <th scope="col">{th("Tháng")}</th>
+                    <th scope="col">{th("Tổng")}</th>
+                    <th scope="col">{th("Đúng hạn")}</th>
+                    <th scope="col">{th("OTD %")}</th>
                   </tr>
                 </thead>
                 <tbody>

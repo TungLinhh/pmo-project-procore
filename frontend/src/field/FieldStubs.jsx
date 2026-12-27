@@ -82,14 +82,14 @@ export function FieldMaterial() {
         <h2>{t('fld.material_used')}</h2>
         <p style={{ color: 'var(--c-text-2)', fontSize: 12, marginBottom: 12 }}>{t('fld.material_title')}</p>
         <div className="field-stat"><span className="k">{t('fld.mat_db_count')}</span><span className="v">{loading ? '...' : items.length} {t('fld.unit_code')}</span></div>
-        <label className="field-label">{t('fld.lbl_material_code')}</label>
-        <input className="field-input" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder={t('fld.mat_ph_code')} />
-        <label className="field-label">{t('fld.lbl_material_name')}</label>
-        <input className="field-input" value={form.name_vi} onChange={e => setForm({ ...form, name_vi: e.target.value })} placeholder={t('fld.mat_ph_name')} />
+        <label className="field-label" htmlFor="field-material-code">{t('fld.lbl_material_code')}</label>
+        <input id="field-material-code" className="field-input" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder={t('fld.mat_ph_code')} />
+        <label className="field-label" htmlFor="field-material-name">{t('fld.lbl_material_name')}</label>
+        <input id="field-material-name" className="field-input" value={form.name_vi} onChange={e => setForm({ ...form, name_vi: e.target.value })} placeholder={t('fld.mat_ph_name')} />
         {/* Khối lượng là số thật trên dòng yêu cầu vật tư (v2), không còn là
             ghi chú tự do của danh mục dẹt cũ. */}
-        <label className="field-label">{t('fld.material_qty')}</label>
-        <input className="field-input" type="number" value={form.qty} onChange={e => setForm({ ...form, qty: e.target.value })} placeholder={t('fld.ph_qty')} />
+        <label className="field-label" htmlFor="field-material-qty">{t('fld.material_qty')}</label>
+        <input id="field-material-qty" className="field-input" type="number" value={form.qty} onChange={e => setForm({ ...form, qty: e.target.value })} placeholder={t('fld.ph_qty')} />
         <button className="field-button" style={{ marginTop: 12 }} onClick={add} disabled={busy}>
           <ICON.plus size={14} />{busy ? t('fld.busy_saving') : t('fld.sec_material')}
         </button>
@@ -153,15 +153,15 @@ export function FieldManpower() {
         )}
         <div className="field-stat"><span className="k">{t('fld.stat_total')}</span><span className="v">{teams.filter((t) => (t.kind || 'labor') === 'labor').reduce((s, t) => s + (Number(t.headcount) || 0), 0)}</span></div>
         <div className="field-stat"><span className="k">{t('fld.stat_total_equip')}</span><span className="v">{teams.filter((t) => t.kind === 'equipment').reduce((s, t) => s + (Number(t.headcount) || 0), 0)}</span></div>
-        <label className="field-label">{t('fld.lbl_type')}</label>
-        <select className="field-input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+        <label className="field-label" htmlFor="field-manpower-kind">{t('fld.lbl_type')}</label>
+        <select id="field-manpower-kind" className="field-input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
           <option value="labor">{t('fld.lbl_labour')}</option>
           <option value="equipment">{t('fld.lbl_equipment')}</option>
         </select>
-        <label className="field-label">{form.kind === 'equipment' ? t('fld.lbl_equip') : t('fld.lbl_team')}</label>
-        <input className="field-input" value={form.role_name} onChange={e => setForm({ ...form, role_name: e.target.value })} placeholder={form.kind === 'equipment' ? t('fld.lbl_equip_ph') : t('fld.lbl_team_ph')} />
-        <label className="field-label">{t('fld.lbl_headcount', { unit: form.kind === 'equipment' ? t('fld.unit_machines') : t('fld.unit_people') })}</label>
-        <input className="field-input" type="number" value={form.headcount} onChange={e => setForm({ ...form, headcount: e.target.value })} placeholder={t('fld.ph_headcount')} />
+        <label className="field-label" htmlFor="field-manpower-role">{form.kind === 'equipment' ? t('fld.lbl_equip') : t('fld.lbl_team')}</label>
+        <input id="field-manpower-role" className="field-input" value={form.role_name} onChange={e => setForm({ ...form, role_name: e.target.value })} placeholder={form.kind === 'equipment' ? t('fld.lbl_equip_ph') : t('fld.lbl_team_ph')} />
+        <label className="field-label" htmlFor="field-manpower-headcount">{t('fld.lbl_headcount', { unit: form.kind === 'equipment' ? t('fld.unit_machines') : t('fld.unit_people') })}</label>
+        <input id="field-manpower-headcount" className="field-input" type="number" value={form.headcount} onChange={e => setForm({ ...form, headcount: e.target.value })} placeholder={t('fld.ph_headcount')} />
         <button className="field-button" style={{ marginTop: 12 }} onClick={add} disabled={busy}>
           <ICON.plus size={14} />{busy ? t('fld.busy_adding') : t('fld.btn_add_team')}
         </button>

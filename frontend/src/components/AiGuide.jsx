@@ -76,7 +76,7 @@ export function GuideRules({ rules }) {
   return (
     <table className="ai-guide-rules">
       <thead>
-        <tr><th>{t('guide.sec_info')}</th><th>{t('guide.sec_howto')}</th></tr>
+        <tr><th scope="col">{t('guide.sec_info')}</th><th scope="col">{t('guide.sec_howto')}</th></tr>
       </thead>
       <tbody>
         {rules.map((r) => (

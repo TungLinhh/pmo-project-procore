@@ -144,7 +144,7 @@ export default function BimLibrary() {
       </div>
 
       <div className="data-table"><div className="data-table-body"><table>
-        <thead><tr><th>{th("Tệp")}</th><th>{th("Khu vực")}</th><th className="num">{th("Dung lượng")}</th><th className="num">{th("Tầng")}</th><th className="num">{th("Không gian")}</th><th>{th("Schema")}</th><th>{th("Tải về")}</th><th>{th("Xem 3D")}</th></tr></thead>
+        <thead><tr><th scope="col">{th("Tệp")}</th><th scope="col">{th("Khu vực")}</th><th scope="col" className="num">{th("Dung lượng")}</th><th scope="col" className="num">{th("Tầng")}</th><th scope="col" className="num">{th("Không gian")}</th><th scope="col">{th("Schema")}</th><th scope="col">{th("Tải về")}</th><th scope="col">{th("Xem 3D")}</th></tr></thead>
         <tbody>
           {loading ? <tr><td colSpan={8}>{t('bim.busy_loading')}</td></tr> :
            models.length === 0 ? <tr><td colSpan={8}>{t('bim.empty')}</td></tr> :

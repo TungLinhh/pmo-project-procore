@@ -129,7 +129,7 @@ function CurveDetails({ curve, labels }) {
   return (
     <details className="dashboard-curve-table" data-testid="dashboard-curve-details" onToggle={(e) => setOpen(e.target.open)}>
       <summary>{t('dashboard.details')}</summary>
-      {open && <table><thead><tr><th>{t('metrics.as_of')}</th><th>{t('cc.legend_planned_short')}</th><th>{t('cc.legend_actual')}</th></tr></thead><tbody>{labels.map((date) => {
+      {open && <table><thead><tr><th scope="col">{t('metrics.as_of')}</th><th scope="col">{t('cc.legend_planned_short')}</th><th scope="col">{t('cc.legend_actual')}</th></tr></thead><tbody>{labels.map((date) => {
         const planned = curve.planned.values[curve.planned.labels.indexOf(date)];
         const actual = curve.actual.values[curve.actual.labels.indexOf(date)];
         return <tr key={date}><td>{formatApiDay(date)}</td><td>{planned == null ? t('g.no_data') : formatApiNumber(planned)}</td><td>{actual == null ? t('g.no_data') : formatApiNumber(actual)}</td></tr>;
@@ -440,7 +440,7 @@ function RecentDecisions({ projectId, base }) {
       {events.total > 0 && <div className="recent-decisions-actions">
         <button className="btn btn-secondary" data-testid="view-history" onClick={() => setExpanded((v) => !v)}>{t('exec.view_history')}</button>
       </div>}
-      {expanded && <RemoteSection title={t('exec.timeline')} path={`${base}/timeline`} data-testid="executive-timeline">{(data) => <div className="data-table-body"><table><thead><tr><th>{t('metrics.as_of')}</th><th>{t('history.change')}</th><th>{t('data.status')}</th><th>{t('planner.reason')}</th></tr></thead><tbody>{data.rows.map((row) => <tr key={`${row.kind}-${row.id}`}><td>{formatApiDate(row.created_at)}</td><td><Link to={eventHref(projectId, row)}>{t(`exec.kind.${row.kind}`)} {formatApiNumber(row.id)}</Link></td><td>{translatedStatus(row.status)}</td><td>{row.reason}</td></tr>)}</tbody></table></div>}</RemoteSection>}
+      {expanded && <RemoteSection title={t('exec.timeline')} path={`${base}/timeline`} data-testid="executive-timeline">{(data) => <div className="data-table-body"><table><thead><tr><th scope="col">{t('metrics.as_of')}</th><th scope="col">{t('history.change')}</th><th scope="col">{t('data.status')}</th><th scope="col">{t('planner.reason')}</th></tr></thead><tbody>{data.rows.map((row) => <tr key={`${row.kind}-${row.id}`}><td>{formatApiDate(row.created_at)}</td><td><Link to={eventHref(projectId, row)}>{t(`exec.kind.${row.kind}`)} {formatApiNumber(row.id)}</Link></td><td>{translatedStatus(row.status)}</td><td>{row.reason}</td></tr>)}</tbody></table></div>}</RemoteSection>}
     </div>
   );
 }

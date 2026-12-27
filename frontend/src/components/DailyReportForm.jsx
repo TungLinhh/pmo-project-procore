@@ -449,14 +449,14 @@ function DailyReportBody({ onSaved, selectedProject }) {
 
       {loadingReport ? <div className="form-step">{t('dr.busy_loading_today')}</div> : !currentReport ? (
         <div className="form-step">
-          <label>{t('dr.lbl_date')}</label>
-          <input aria-label={t('dr.lbl_date')} type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
+          <label htmlFor="daily-report-date">{t('dr.lbl_date')}</label>
+          <input id="daily-report-date" aria-label={t('dr.lbl_date')} type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
 
-          <label>{t('dr.lbl_weather')}</label>
-          <input aria-label={t('dr.lbl_weather')} value={weather} onChange={(e) => setWeather(e.target.value)} placeholder={t('dr.weather_ph')} />
+          <label htmlFor="daily-report-weather">{t('dr.lbl_weather')}</label>
+          <input id="daily-report-weather" aria-label={t('dr.lbl_weather')} value={weather} onChange={(e) => setWeather(e.target.value)} placeholder={t('dr.weather_ph')} />
 
-          <label>{t('dr.lbl_note')}</label>
-          <textarea data-testid="daily-note" aria-label={t('dr.lbl_note')} value={note} onChange={(e) => setNote(e.target.value)} rows={3} />
+          <label htmlFor="daily-report-note">{t('dr.lbl_note')}</label>
+          <textarea id="daily-report-note" data-testid="daily-note" aria-label={t('dr.lbl_note')} value={note} onChange={(e) => setNote(e.target.value)} rows={3} />
 
           <button data-testid="daily-create" type="button" onClick={createReport} className="btn-primary">{t('dr.btn_create')}</button>
         </div>

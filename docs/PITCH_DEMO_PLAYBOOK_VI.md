@@ -1,6 +1,8 @@
 # Kịch bản Thuyết trình & Demo Trực tiếp cho Nhà đầu tư / VC (10–15 phút)
 
-> **Lưu ý kiến trúc dữ liệu:** Bản cài mới (`npm run setup`) luôn khởi tạo hệ thống sạch (0 dự án mẫu). Bộ tài khoản 8 vai trò và cặp dự án đối chứng **`PITCH-2026`** (đầy đủ 4 trụ cột + 4 tệp nguồn SHA-256) + **`PITCH-LIVE`** (dự án trống sạch 0 → 4/4 trụ cột để nạp trực tiếp) cùng **7 tệp đa định dạng** được nạp chủ động bằng 1 lệnh dưới đây.
+> **Dùng bản không slide?** Nếu thuyết trình trực tiếp hoàn toàn trên sản phẩm, mở sổ tay từng-click [DEMO_LIVE_RUNBOOK_VI.md](DEMO_LIVE_RUNBOOK_VI.md) (có sẵn đường dẫn Windows Explorer, dropdown từng tệp `01`→`07` và lời thoại).
+>
+> **Lưu ý kiến trúc dữ liệu:** Bản cài mới (`npm run setup`) luôn khởi tạo hệ thống sạch (0 dự án mẫu). Bộ tài khoản 8 vai trò và cặp dự án đối chứng **`PITCH-2026`** (đầy đủ 4 trụ cột + 4 tệp nguồn SHA-256) + **`PITCH-LIVE`** (dự án trống sạch để nạp trực tiếp) cùng **7 tệp đa định dạng** được nạp chủ động bằng 1 lệnh dưới đây.
 
 ---
 
@@ -52,21 +54,24 @@ Lệnh này tự động bảo đảm đầy đủ **8 tài khoản vai trò**, 
 
 ### Phần B — Chạy Demo Trực tiếp trên App (`6:00 – 10:30`, `http://127.0.0.1:3000`)
 
-1. **Cảnh 1 — Nạp trực tiếp từ số 0 lên đủ 4/4 Trụ cột (1:30 · Dự án `PITCH-LIVE`):**
-   - Đăng nhập `technical@hbg.com` (hoặc `admin@hbg.com`), mở `/hq/submittals?project=<PITCH_LIVE_ID>` -> bấm nút **Nạp tệp dữ liệu** ngay trên trang Trụ 1 -> thả `01_Shopdrawing_ThapA_BoSung.xlsx` -> Preview -> Commit -> ngay Bước 4 hiện **Sơ đồ truy vết (`File → Bảng → Dòng`)** và nút mở Trụ cột.
-   - Chuyển sang `/hq/uploads?project=<PITCH_LIVE_ID>` với `admin@hbg.com`, nạp `03_Tien_do_Primavera_SaigonHorizon.xlsx` -> chỉ ngay **Hồ sơ cấu trúc tệp (Schema Profile)** đọc cột tiếng Anh (`Start`, `Finish`, `% Complete`), tỷ lệ fill-rate %, gợi ý tự động `construction_schedule`.
-   - Nạp tiếp `02_Vat_tu_Cung_ung_BoSung.xlsx`, `04_Thanh_toan_NCC_AP_SaigonHorizon.xlsx`, `05_Cong_no_CDT_AR_SaigonHorizon.xlsx`, `06_...csv`, `07_...zip` -> quay về `/hq?project=<PITCH_LIVE_ID>` cho thấy **4/4 Trụ cột sáng lên tức thì** (kể cả nháp MR và 3 PR `PENDING` chờ đối soát tay).
+1. **Cảnh 1 — Nạp trực tiếp từ số 0 đủ 4 nhóm tệp (1:30 · Dự án `PITCH-LIVE`):**
+   - Thư mục tệp trên Windows Explorer: `\\wsl.localhost\Ubuntu-24.04\home\vutun\pmo_project_procore\data\pitch-demo-pack` (hoặc `~/pmo_project_procore/data/pitch-demo-pack/` trong WSL).
+   - Đăng nhập `technical@hbg.com` (hoặc `admin@hbg.com`), mở `/hq/submittals?project=<PITCH_LIVE_ID>` → bấm **`Nạp tệp dữ liệu`** → thả `01_Shopdrawing_ThapA_BoSung.xlsx` → **`Tải lên →`** → **`Xem trước →`** → **`Xác nhận Insert`** → ngay màn **`Insert thành công!`** hiện **Sơ đồ truy vết từ tệp gốc đến bảng dữ liệu** (`File → Bảng → Dòng`) + SHA-256.
+   - Chuyển sang `/hq/uploads?project=<PITCH_LIVE_ID>` với `admin@hbg.com` → bấm **`+ Tải lên tệp mới`** → nạp `03_Tien_do_Primavera_SaigonHorizon.xlsx` → ở bước **`Xem trước →`**, chỉ ngay **Hồ sơ cấu trúc dữ liệu (Schema Profile)** đọc cột tiếng Anh (`Start`, `Finish`, `% Complete`), tỷ lệ fill-rate % → **`Xác nhận Insert`**.
+   - Nạp tiếp: `02_Vat_tu_Cung_ung_BoSung.xlsx` (giữ `Material Supply`), `04_Thanh_toan_NCC_AP_SaigonHorizon.xlsx` (giữ `Supplier Payment`), **`05_Cong_no_CDT_AR_SaigonHorizon.xlsx` (⚠️ đổi thủ công sang `Payment Ar` để lấy đủ 6 dòng, tránh auto `Supplier Payment` ra 0 dòng)**, **`06_Theo_doi_Vat_tu_Khong_STT.csv` (⚠️ chọn thủ công `Work Management`)**.
+   - Với **`07_Bo_ho_so_Batch_Upload.zip`**: chuyển tab **`Nhiều file / cả folder / .zip`** → **`Chọn nhiều file`** → chọn file `.zip` (`.pdf` gắn `SKIPPED_FORMAT`), rồi đóng wizard và bấm **`Phân loại file đã nạp`** để gắn `SKIPPED_REFERENCE` cho `FILE START.xlsx`.
+   - Chi tiết từng click, dropdown và lời thoại từng bước: xem [DEMO_LIVE_RUNBOOK_VI.md](DEMO_LIVE_RUNBOOK_VI.md).
 
 2. **Cảnh 2 — Phòng điều hành Sống & Mặt bằng Zone (1:00 · `PITCH-2026`, `ceo@hbg.com`):**
    - Mở `/hq` của `PITCH-2026`: 4 thẻ Trụ cột gói gọn trên 1 màn hình; **Cần xử lý (`ActionQueue`)** nêu rõ điểm nghẽn (`SH-PR-02: 4.2 tỷ`, `SH-SUB-01`, sự cố đường găng), ai đang giữ việc và số ngày trễ.
    - Vào `/hq/command?project=<PITCH_2026_ID>`, chọn tab **2. Mặt bằng, Lịch & Nguyên nhân** -> bấm polygon **`THAP-A`** -> Gantt và đồ thị nguyên nhân lập tức thu hẹp theo zone. Bấm hạng mục găng để mở **`ObjectDrawer`**: hiện banner **Tệp nguồn + SHA-256 + nút Tải tệp gốc**.
 
-3. **Cảnh 3 — Trợ lý AI Truy xuất Tệp nguồn & Kế hoạch 4 mắt (1:30 · `/hq/assistant` & `/hq/plan-change`):**
-   - Tại `/hq/assistant` (`PITCH-2026`): đặt câu hỏi *"Dự án đang chậm ở đâu và vì sao?"* (bật **Chế độ nhanh từ dữ liệu gốc** để ra tức thì nếu mạng/LLM chậm). Chỉ vào thẻ **Nguồn tệp & Chứng từ gốc đã kiểm chứng** và bấm thẳng vào trích dẫn để mở `ObjectDrawer` ngay bên phải.
-   - Tại `/hq/plan-change?project=<PITCH_2026_ID>`: dùng `pm@hbg.com` mô phỏng **`CTL-02`** / đề xuất rút hạn -> hiện **Kế hoạch hành động cụ thể & thanh 4 mắt 3 bước**, bấm dòng hạng mục để đối chiếu file Excel nguồn -> chuyển sang `ceo@hbg.com` bấm **Phê duyệt & Áp dụng** -> bấm **Hoàn tác (Rollback)** để chứng minh mọi thay đổi đều hoàn tác được và lưu dấu vết kiểm toán.
+3. **Cảnh 3 — Trợ lý AI Truy xuất Tệp nguồn & Kế hoạch 4 mắt (1:30 · `/hq/assistant` & `/hq/command`):**
+   - Tại `/hq/assistant?project=<PITCH_2026_ID>`: tích **`Chế độ nhanh từ dữ liệu gốc (không chờ model AI)`** → gõ *"Dự án đang chậm ở đâu và vì sao?"* → bấm **`Hỏi`**. Để mở `ObjectDrawer`, **bấm chip tên tệp `.xlsx` màu xanh** ở cuối kết quả (không bấm "Xem nguồn" của dòng narrative).
+   - Tại `/hq/command?project=<PITCH_2026_ID>` tab **`3. Nghĩa vụ & Đề xuất AI`**: bấm **`Đề xuất AI: nén lịch 7 ngày`** → **`Xem kịch bản`** → **`Mô phỏng`** → tích **`Tôi hiểu đây là mô phỏng`** → **`Áp dụng làm baseline`** + nhập lý do → khi đã áp dụng, bấm **`Hoàn tác`** + nhập lý do để chứng minh mọi thay đổi đều hoàn tác được và lưu dấu vết kiểm toán.
 
 4. **Cảnh 4 — Hiện trường Mobile & Dừng/Đóng Dự án (0:30):**
-   - Cho xem nhanh `/field` trên khung Mobile `390px` của `site@hbg.com` và `/hq/suspensions` trên `DEMO-05` (*Tạm dừng*) / `DEMO-06` (*Đã đóng*) để khẳng định đồng hồ nghĩa vụ bảo lãnh/thanh toán không bao giờ bị mất dấu.
+   - Cho xem nhanh `/field` trên khung Mobile `390px` của `site@hbg.com`; mở `/hq?project=<DEMO-05_ID>` thấy nhãn **Tạm dừng** ngay đầu trang và danh mục ghi **1 dự án đã đóng**, rồi vào `/hq/suspensions` mở mục **Lịch sử tạm dừng** để khẳng định đồng hồ nghĩa vụ bảo lãnh/thanh toán không bao giờ bị mất dấu khi dự án dừng hoặc đóng.
 
 ### Phần C — Chốt Lộ trình & Q&A (`10:30 – 12:00`, Slide 14)
 
@@ -101,3 +106,14 @@ Lệnh này tự động bảo đảm đầy đủ **8 tài khoản vai trò**, 
 1. **LLM ngoài chậm hoặc mất mạng khi đang demo `/hq/assistant`:** Tích chọn ô **Chế độ nhanh từ dữ liệu gốc** (`ai-model-off`) ngay dưới khung hỏi — câu trả lời cùng đầy đủ trích dẫn `ObjectDrawer` và thẻ **Tệp nguồn đã xác thực** vẫn trả về dưới 1 giây bằng động cơ xác định.
 2. **Trình chiếu Slide khi không có Internet:** Mở thẳng `docs/pitch/O-NEXUS_VC_PITCH_DECK.html` — toàn bộ CSS, SVG và script điều khiển nằm trong 1 tệp duy nhất, không phụ thuộc CDN.
 3. **Lỡ thao tác làm bẩn dữ liệu khi thử trước giờ G:** Chạy lại lệnh `node scripts/pitch-demo-setup.mjs --force` (mất ~2 giây) để đưa `PITCH-2026`, `PITCH-LIVE` và toàn bộ 8 tài khoản về đúng trạng thái sạch ban đầu.
+
+## 6. Checklist Giờ G (làm ngay trước khi chia sẻ màn hình)
+
+1. **Reset chuẩn:** `DATABASE_URL='postgresql://pmo_user:pmo_dev_pwd@127.0.0.1:5433/pmo' node scripts/pitch-demo-setup.mjs --force` → ghi lại `PITCH-2026=<id>` và `PITCH-LIVE=<id>` vừa in ra (id đổi sau mỗi lần reset; mọi URL trong kịch bản dùng id này).
+2. **Dịch vụ:** `systemctl --user restart pmo-api.service` → `pmo-api` và `pmo-db` đều `active`; `/api/health` và `/api/ready` đều trả `200`.
+3. **Cửa sổ:** mở sẵn desktop `1920x1080` (Tiếng Việt, Light) và mobile `390px`; đăng nhập trước các tài khoản của kịch bản (`ceo`, `pm`, `technical`, `admin`, `site`).
+4. **Thử LLM một lần** bằng đúng câu hỏi của cảnh 3; nếu chậm hơn ~10 giây hoặc lỗi thì bật **Chế độ nhanh từ dữ liệu gốc** (`ai-model-off`) và dùng mode đó khi pitch.
+5. **Tệp pack:** `\\wsl.localhost\Ubuntu-24.04\home\vutun\pmo_project_procore\data\pitch-demo-pack` (WSL: `data/pitch-demo-pack/`) đủ **7 tệp**; không xoá/đổi tên trước buổi pitch.
+6. **Tránh luồng phụ thuộc embed AI** (hỏi đáp tài liệu, backfill chỉ mục) trong buổi pitch — tuyến embed miễn phí của OpenRouter không ổn định; Trợ lý AI theo chỉ số không dùng embed.
+7. **Nếu lỡ làm bẩn dữ liệu:** chạy lại bước 1 rồi bước 2. **Dự phòng khi mất mạng/LLM chậm:** dùng chế độ nhanh và deck HTML offline ở mục 5.
+8. **Không commit/push** trong lúc pitch; mọi thay đổi thử nghiệm để sau.

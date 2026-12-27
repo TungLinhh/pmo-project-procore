@@ -146,15 +146,15 @@ export default function LegalTemplates() {
               <table data-testid="legal-templates-table">
                 <thead>
                   <tr>
-                    <th>{t('legal.code')}</th>
-                    <th>{t('legal.regime')}</th>
-                    <th className="num">{t('legal.version')}</th>
-                    <th>{t('legal.title_vi')}</th>
-                    <th>{t('legal.effective_from')}</th>
-                    <th>{t('legal.scope')}</th>
-                    <th>{t('pay.lbl_status')}</th>
-                    <th>{t('legal.opinion_ref')}</th>
-                    <th>{t('legal.actions')}</th>
+                    <th scope="col">{t('legal.code')}</th>
+                    <th scope="col">{t('legal.regime')}</th>
+                    <th scope="col" className="num">{t('legal.version')}</th>
+                    <th scope="col">{t('legal.title_vi')}</th>
+                    <th scope="col">{t('legal.effective_from')}</th>
+                    <th scope="col">{t('legal.scope')}</th>
+                    <th scope="col">{t('pay.lbl_status')}</th>
+                    <th scope="col">{t('legal.opinion_ref')}</th>
+                    <th scope="col">{t('legal.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>

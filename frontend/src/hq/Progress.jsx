@@ -17,6 +17,7 @@ import Modal from '../components/Modal.jsx';
 import UploadWizard from '../components/UploadWizard.jsx';
 import { ICON } from '../icons.jsx';
 import { toast } from '../components/toast.js';
+import { useConfirm } from '../components/confirm-context.js';
 
 const PAGE_SIZE = 25;
 const STATUSES = ['DRAFT', 'SUBMITTED', 'VERIFIED', 'REJECTED', 'VOIDED'];
@@ -37,6 +38,7 @@ const emptyEntry = () => ({ boq_item_id: '', entry_date: todayLocal(), qty: '', 
 
 export default function Progress() {
   useLang();
+  const confirm = useConfirm();
   const canWrite = usePermission('daily_report', 'write');
   const canApprove = usePermission('daily_report', 'approve');
   const canManageBoq = usePermission('work_item', 'write');
@@ -206,12 +208,12 @@ export default function Progress() {
               <table className="table" data-testid="boq-table">
                 <thead>
                   <tr>
-                    <th>{t('cons.boq_code')}</th>
-                    <th>{t('cons.boq_desc')}</th>
-                    <th>{t('cons.boq_unit')}</th>
-                    <th>{t('cons.boq_contract_qty')}</th>
-                    <th>{t('cons.boq_unit_rate')}</th>
-                    <th>{t('cons.boq_verified')}</th>
+                    <th scope="col">{t('cons.boq_code')}</th>
+                    <th scope="col">{t('cons.boq_desc')}</th>
+                    <th scope="col">{t('cons.boq_unit')}</th>
+                    <th scope="col">{t('cons.boq_contract_qty')}</th>
+                    <th scope="col">{t('cons.boq_unit_rate')}</th>
+                    <th scope="col">{t('cons.boq_verified')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -247,12 +249,12 @@ export default function Progress() {
               <table className="table" data-testid="progress-table">
                 <thead>
                   <tr>
-                    <th>{t('cons.entry_date')}</th>
-                    <th>{t('cons.boq_code')}</th>
-                    <th>{t('cons.entry_qty')}</th>
-                    <th>{t('cons.status')}</th>
-                    <th>{t('cons.entry_note')}</th>
-                    <th>{t('cons.actions')}</th>
+                    <th scope="col">{t('cons.entry_date')}</th>
+                    <th scope="col">{t('cons.boq_code')}</th>
+                    <th scope="col">{t('cons.entry_qty')}</th>
+                    <th scope="col">{t('cons.status')}</th>
+                    <th scope="col">{t('cons.entry_note')}</th>
+                    <th scope="col">{t('cons.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -268,10 +270,22 @@ export default function Progress() {
                           {canWrite && EDITABLE.has(row.status) && (
                             <button className="btn btn-secondary" disabled={busy} data-testid="progress-edit"
                               onClick={async () => {
-                                const next = window.prompt(t('cons.edit_qty_prompt'), String(row.qty));
-                                if (next == null || !String(next).trim()) return;
-                                const qty = Number(String(next).replace(',', '.'));
-                                if (!Number.isFinite(qty) || qty <= 0) { toast.error(t('cons.qty_invalid')); return; }
+                                const res = await confirm({
+                                  title: t('cons.edit_qty'),
+                                  message: row.boq_code || '',
+                                  confirmText: t('cons.save'),
+                                  input: {
+                                    label: t('cons.edit_qty_prompt'),
+                                    defaultValue: String(row.qty),
+                                    inputMode: 'decimal',
+                                    validate: (value) => {
+                                      const qty = Number(String(value).replace(',', '.'));
+                                      return !Number.isFinite(qty) || qty <= 0 ? t('cons.qty_invalid') : null;
+                                    },
+                                  },
+                                });
+                                if (!res) return;
+                                const qty = Number(String(res.value).replace(',', '.'));
                                 await act(() => constructionProgress.updateEntry(row.id, { qty }), 'cons.qty_updated');
                               }}>
                               {t('cons.edit_qty')}
@@ -297,8 +311,8 @@ export default function Progress() {
                           )}
                           {canApprove && row.status === 'VERIFIED' && (
                             <button className="btn btn-secondary" disabled={busy} data-testid="progress-void"
-                              onClick={() => {
-                                if (window.confirm(t('cons.confirm_void'))) act(() => constructionProgress.voidEntry(row.id), 'cons.voided');
+                              onClick={async () => {
+                                if (await confirm({ message: t('cons.confirm_void') })) act(() => constructionProgress.voidEntry(row.id), 'cons.voided');
                               }}>
                               {t('cons.void')}
                             </button>

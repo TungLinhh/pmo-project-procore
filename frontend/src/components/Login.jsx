@@ -1,6 +1,6 @@
 // UI-001: Login (HQ + Field). Không hiển thị tài khoản mẫu; đăng nhập bằng tài khoản do admin tạo.
 // Task 10: song ngu VI/EN + nut SSO (IdP ngoai) + nhan sso_pending tu /sso/callback.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { auth, sso, request, setToken, setRefreshToken, setUser } from '../api/index.js';
 import { t, useLang, setLang, getLang } from '../i18n/index.js';
@@ -12,6 +12,7 @@ import '../styles/login.css';
 // sau khi đổi — nếu không người dùng đang gõ dở sẽ nhảy về cuối chuỗi.
 function PasswordField({ label, value, onChange, autoComplete, testId }) {
   const [visible, setVisible] = useState(false);
+  const inputId = useId();
   const inputRef = useRef(null);
   const selection = useRef(null);
   // `selection.current` giữ vùng chọn đọc được TRƯỚC khi cú click trên nút làm
@@ -43,9 +44,9 @@ function PasswordField({ label, value, onChange, autoComplete, testId }) {
   const action = visible ? t('login.hide_password') : t('login.show_password');
   return (
     <div className="login-field">
-      <label>{label}</label>
+      <label htmlFor={inputId}>{label}</label>
       <div className="login-password">
-        <input ref={inputRef} type={visible ? 'text' : 'password'} value={value} onChange={onChange}
+        <input id={inputId} ref={inputRef} type={visible ? 'text' : 'password'} value={value} onChange={onChange}
           required autoComplete={autoComplete} />
         <button type="button" className="login-password-toggle" data-testid={testId}
           aria-pressed={visible} aria-label={action} title={action}
@@ -62,6 +63,7 @@ function PasswordField({ label, value, onChange, autoComplete, testId }) {
 export default function Login() {
   const nav = useNavigate();
   const loc = useLocation();
+  const formId = useId();
   useLang();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -247,8 +249,8 @@ export default function Login() {
             <h2>{t('login.mfa_title')}</h2>
             <div className="sub">{t('login.mfa_account')} {mfaStep.email} {t('login.mfa_sub')}</div>
             <div className="login-field">
-              <label>{t('login.mfa_code')}</label>
-              <input inputMode="numeric" pattern="[0-9]*" maxLength={6} value={mfaCode} onChange={e => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))} required autoComplete="one-time-code" />
+              <label htmlFor={`${formId}-mfa-code`}>{t('login.mfa_code')}</label>
+              <input id={`${formId}-mfa-code`} inputMode="numeric" pattern="[0-9]*" maxLength={6} value={mfaCode} onChange={e => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))} required autoComplete="one-time-code" />
             </div>
             <button className="login-submit" type="submit" disabled={busy}>
               {busy ? t('login.busy') : t('login.mfa_confirm')}
@@ -288,13 +290,13 @@ export default function Login() {
           <h2>{t('login.title')}</h2>
           <div className="sub">{t('login.subtitle')}</div>
           <div className="login-field">
-            <label>{t('login.email')}</label>
-            <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setTenant(''); setTenantChoices([]); setError(null); }} required autoComplete="username" />
+            <label htmlFor={`${formId}-email`}>{t('login.email')}</label>
+            <input id={`${formId}-email`} type="email" value={email} onChange={(e) => { setEmail(e.target.value); setTenant(''); setTenantChoices([]); setError(null); }} required autoComplete="username" />
           </div>
           {tenantChoices.length > 0 && (
             <div className="login-field">
-              <label>{t('lg.lbl_tenant')}</label>
-              <select value={tenant} onChange={(e) => setTenant(e.target.value)} required>
+              <label htmlFor={`${formId}-tenant`}>{t('lg.lbl_tenant')}</label>
+              <select id={`${formId}-tenant`} value={tenant} onChange={(e) => setTenant(e.target.value)} required>
                 <option value="">{t('lg.pick_tenant')}</option>
                 {tenantChoices.map((t) => <option key={t.id} value={t.code || t.id}>{t.name || t.code} ({t.code || `#${t.id}`})</option>)}
               </select>

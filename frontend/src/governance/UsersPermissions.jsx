@@ -51,7 +51,7 @@ export default function UsersPermissions() {
   return <section className="section" data-testid="settings-users-table">
     <p className="meta">{t('settings.users_scope')}</p>
     <div className="data-table"><div className="data-table-body"><table>
-      <thead><tr><th>{th('Người dùng')}</th><th>{t('settings.role_heading')}</th><th>{t('settings.department_heading')}</th></tr></thead>
+      <thead><tr><th scope="col">{th('Người dùng')}</th><th scope="col">{t('settings.role_heading')}</th><th scope="col">{t('settings.department_heading')}</th></tr></thead>
       <tbody>
         {users.map((user) => <tr key={user.id}>
           <td>{user.name || user.full_name || user.email}<div className="meta">{user.email}</div></td>

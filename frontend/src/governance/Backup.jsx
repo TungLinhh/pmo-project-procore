@@ -80,7 +80,7 @@ export default function Backup() {
       <div className="section">
         <div className="section-title">{t('bk.sec_copies')}</div>
         <div className="data-table"><div className="data-table-body"><table>
-          <thead><tr><th>{th("Tệp")}</th><th className="num">{th("Dung lượng")}</th><th>{th("Thời điểm")}</th></tr></thead>
+          <thead><tr><th scope="col">{th("Tệp")}</th><th scope="col" className="num">{th("Dung lượng")}</th><th scope="col">{th("Thời điểm")}</th></tr></thead>
           <tbody>
             {rows.map((b) => (
               <tr key={b.file}>

@@ -94,7 +94,7 @@ export default function Payment() {
         ]) : [[], []];
         const invs = {}; for (const inv of invList || []) (invs[inv.contract_id] ||= []).push(inv);
         return { contracts: Array.isArray(cs) ? cs : [], summary: prSummary && !prSummary.error ? prSummary : null,
-          invoices: invs, payments: Array.isArray(paymentRows) ? paymentRows : [], canAR: okAR, canERP: ent.features.includes('erp-export'), arContracts: arcs || [], arLines: lines || [] };
+          invoices: invs, payments: Array.isArray(paymentRows) ? paymentRows : [], canAR: okAR, canERP: Array.isArray(ent?.features) && ent.features.includes('erp-export'), arContracts: arcs || [], arLines: lines || [] };
   }, { contracts: [], summary: null, invoices: {}, payments: [], canAR: false, canERP: false, arContracts: [], arLines: [] });
   const { contracts, summary, invoices, payments, canAR, canERP, arContracts, arLines } = mainResource.data;
   const loading = mainResource.loading;
@@ -190,7 +190,7 @@ export default function Payment() {
     .filter((row) => row.value > 0)
     .map((row) => ({
       ...row,
-      breakdown: [{ k: 'Count', v: row.value }, { k: t('pay.lbl_ratio'), v: pieTotal > 0 ? `${Math.round(row.value / pieTotal * 100)}%` : '0%' }],
+      breakdown: [{ k: t('pay.lbl_count'), v: row.value }, { k: t('pay.lbl_ratio'), v: pieTotal > 0 ? `${Math.round(row.value / pieTotal * 100)}%` : '0%' }],
     }));
 
   async function doAdd() {
@@ -375,8 +375,8 @@ export default function Payment() {
       </div>
 
       <div className="filter-bar">
-        <label>{t('pay.lbl_status')}</label>
-        <select value={requestStatus} onChange={(event) => { setRequestStatus(event.target.value); setQueuePage(1); }}>
+        <label htmlFor="pay-status-filter">{t('pay.lbl_status')}</label>
+        <select id="pay-status-filter" value={requestStatus} onChange={(event) => { setRequestStatus(event.target.value); setQueuePage(1); }}>
           <option value="">{t('pay.lbl_all')}</option>
           {Object.entries(statusLabels()).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
@@ -425,13 +425,13 @@ export default function Payment() {
               <table>
                 <thead>
                   <tr>
-                    <th>{th("Dự án")}</th>
-                    <th>{th("Khách hàng")}</th>
-                    <th className="num">{th("Giá trị HĐ")}</th>
-                    <th className="num">{th("Đã TU/TT")}</th>
-                    <th className="num">{th("Còn lại HĐ")}</th>
-                    <th className="num">{th("HĐ đã xuất")}</th>
-                    <th className="num">{th("Đủ ĐK TT ngay")}</th>
+                    <th scope="col">{th("Dự án")}</th>
+                    <th scope="col">{th("Khách hàng")}</th>
+                    <th scope="col" className="num">{th("Giá trị HĐ")}</th>
+                    <th scope="col" className="num">{th("Đã TU/TT")}</th>
+                    <th scope="col" className="num">{th("Còn lại HĐ")}</th>
+                    <th scope="col" className="num">{th("HĐ đã xuất")}</th>
+                    <th scope="col" className="num">{th("Đủ ĐK TT ngay")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -452,8 +452,8 @@ export default function Payment() {
           </div>
           {arSheets.length > 0 && (
             <div className="u-row u-mt-2">
-              <label className="u-txt-sm">{t('pay.sec_sheet')}</label>
-              <select className="input-sm" value={arSheet} onChange={e => setArSheet(e.target.value)}>
+              <label className="u-txt-sm" htmlFor="pay-ar-sheet">{t('pay.sec_sheet')}</label>
+              <select id="pay-ar-sheet" className="input-sm" value={arSheet} onChange={e => setArSheet(e.target.value)}>
                 <option value="">{t('pay.all_rows')}{arLines.length} {t('pay.unit_rows')}, {t('pay.unit_showing')} 100) —</option>
                 {arSheets.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
@@ -465,12 +465,12 @@ export default function Payment() {
                 <table>
                   <thead>
                     <tr>
-                      <th>{th("Loại")}</th>
-                      <th>{th("Hạng mục")}</th>
-                      <th>{th("Số HĐ/chứng từ")}</th>
-                      <th>{th("Ngày")}</th>
-                      <th className="num">{th("Giá trị (VND)")}</th>
-                      <th>{th("Ghi chú")}</th>
+                      <th scope="col">{th("Loại")}</th>
+                      <th scope="col">{th("Hạng mục")}</th>
+                      <th scope="col">{th("Số HĐ/chứng từ")}</th>
+                      <th scope="col">{th("Ngày")}</th>
+                      <th scope="col" className="num">{th("Giá trị (VND)")}</th>
+                      <th scope="col">{th("Ghi chú")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -498,8 +498,8 @@ export default function Payment() {
        queueItems.length === 0 ? <div className="empty">{t('pay.empty_filtered')}</div> :
        <div className="data-table" data-testid="pay-queue"><div className="data-table-body"><table>
          <thead><tr>
-           <th>{th("Hồ sơ")}</th><th>{th("Hợp đồng")}</th><th className="num">{th("Giá trị (VND)")}</th>
-           <th>{th("Hạn thanh toán")}</th><th>{th("Trạng thái")}</th><th>{th("Thao tác")}</th>
+           <th scope="col">{th("Hồ sơ")}</th><th scope="col">{th("Hợp đồng")}</th><th scope="col" className="num">{th("Giá trị (VND)")}</th>
+           <th scope="col">{th("Hạn thanh toán")}</th><th scope="col">{th("Trạng thái")}</th><th scope="col">{th("Thao tác")}</th>
          </tr></thead>
          <tbody>
            {queueItems.map((req) => (
@@ -563,7 +563,7 @@ export default function Payment() {
           </div>
         )}
         <div className="data-table"><div className="data-table-body"><table>
-          <thead><tr><th>{th("#")}</th><th>{th("Hợp đồng")}</th><th>{th("Hóa đơn")}</th><th className="num">{th("Đã chi")}</th><th>{th("Ngày chi")}</th><th>{th("Phương thức")}</th><th>{t('pay.retention_held')}</th><th className="num">{t('pay.retention_released')}</th></tr></thead>
+          <thead><tr><th scope="col">{th("#")}</th><th scope="col">{th("Hợp đồng")}</th><th scope="col">{th("Hóa đơn")}</th><th scope="col" className="num">{th("Đã chi")}</th><th scope="col">{th("Ngày chi")}</th><th scope="col">{th("Phương thức")}</th><th scope="col">{t('pay.retention_held')}</th><th scope="col" className="num">{t('pay.retention_released')}</th></tr></thead>
           <tbody>
             {visiblePayments.map((p) => (
               <tr key={p.id} id={`payment-${p.id}`}>
@@ -761,7 +761,7 @@ function ErpPanel({ projectId, profiles, setProfiles, pushProfile, setPushProfil
       </div>
       {vendorSugs && (
         <div className="data-table u-mb-2"><div className="data-table-body"><table>
-          <thead><tr><th>{th("NCC trong file")}</th><th>{th("MST")}</th><th>{th("Khớp trong hệ thống")}</th><th></th></tr></thead>
+          <thead><tr><th scope="col">{th("NCC trong file")}</th><th scope="col">{th("MST")}</th><th scope="col">{th("Khớp trong hệ thống")}</th><th scope="col"></th></tr></thead>
           <tbody>
             {vendorSugs.suggestions.map((s, i) => (
               <tr key={i}>
@@ -776,7 +776,7 @@ function ErpPanel({ projectId, profiles, setProfiles, pushProfile, setPushProfil
       )}
       {pushLog.length > 0 && (
         <div className="data-table"><div className="data-table-body"><table>
-          <thead><tr><th>{th("Thời gian")}</th><th>{th("Hồ sơ")}</th><th>{th("Tệp")}</th><th className="num">{th("Dung lượng")}</th><th>{th("Trạng thái")}</th></tr></thead>
+          <thead><tr><th scope="col">{th("Thời gian")}</th><th scope="col">{th("Hồ sơ")}</th><th scope="col">{th("Tệp")}</th><th scope="col" className="num">{th("Dung lượng")}</th><th scope="col">{th("Trạng thái")}</th></tr></thead>
           <tbody>
             {pushLog.slice(0, 5).map(l => (
               <tr key={l.id}>

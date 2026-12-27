@@ -15,6 +15,8 @@ import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
 import path from 'node:path';
+import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { getDb, closeDb } from './db/index.js';
 import { installAsyncSafetyNet, wrapRouterStack } from './lib/async-handler.js';
@@ -351,8 +353,40 @@ app.use((err, req, res, next) => {
 const frontendDist = process.env.FRONTEND_DIST_DIR
   ? path.resolve(process.env.FRONTEND_DIST_DIR)
   : path.join(__dirname, '../../frontend/dist');
-app.use(express.static(frontendDist));
+// Nén gzip asset tĩnh có hash (JS/CSS/SVG/WASM). Trước đây main JS 1.4MB đi
+// nguyên khối không nén. Chỉ áp cho `/assets/` để không đụng API/SSE.
+const COMPRESSIBLE_ASSET = /^\/assets\/[\w.-]+\.(?:js|css|svg|json|wasm)$/;
+app.use((req, res, next) => {
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return next();
+  if (!COMPRESSIBLE_ASSET.test(req.path)) return next();
+  const filePath = path.join(frontendDist, req.path);
+  if (!filePath.startsWith(frontendDist + path.sep)) return next();
+  fs.stat(filePath, (err, stat) => {
+    if (err || !stat.isFile()) return next();
+    res.type(path.extname(filePath).slice(1));
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    if (req.method === 'HEAD') return res.end();
+    const gz = zlib.createGzip();
+    fs.createReadStream(filePath).on('error', next).pipe(gz).on('error', next).pipe(res);
+  });
+});
+app.use(express.static(frontendDist, {
+  index: false,
+  setHeaders(res, filePath) {
+    const rel = path.relative(frontendDist, filePath).split(path.sep).join('/');
+    // Asset có hash: cache vĩnh viễn; index/asset không hash: luôn kiểm lại.
+    res.setHeader('Cache-Control', rel.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+  },
+}));
 app.get('*', (req, res) => {
+  // Asset thiếu phải là 404, không được trả index.html 200 (trình duyệt sẽ
+  // nhận HTML thay vì JS/CSS rồi báo lỗi khó hiểu).
+  if (req.path.startsWith('/assets/') || /\.[A-Za-z0-9]{1,8}$/.test(req.path)) {
+    return res.status(404).type('text/plain').send('Not found');
+  }
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(frontendDist, 'index.html'));
 });
 
