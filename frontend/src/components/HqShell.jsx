@@ -282,9 +282,10 @@ export default function HqShell() {
     return (!tab.hidden || !hide.includes(tab.hidden)) && !hide.includes(segment) && (!tab.flag || features === null || features.includes(tab.flag));
   };
   const visibleWorkspaces = WORKSPACES.filter((workspace) => (
-    (workspace.id !== 'command' || role === 'ADMIN' || role === 'CEO') &&
+    (workspace.id !== 'command' || ['ADMIN', 'CEO', 'PM', 'PMO'].includes(role)) &&
     (workspace.id !== 'decisions' || canReadControl) &&
     (workspace.id !== 'shop' || canReadShop) &&
+    (!hide.includes(workspace.id)) &&
     (!workspace.flag || features === null || features?.includes(workspace.flag)) &&
     (workspace.tabs ? workspace.tabs.some((tab) => isPathAvailable(tab.to, tab)) : workspace.routes.some((path) => isPathAvailable(path)))
   ));

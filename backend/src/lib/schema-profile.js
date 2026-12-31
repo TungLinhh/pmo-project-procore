@@ -95,28 +95,31 @@ function profileSheet(sheetName, rows) {
 const CONTENT_SIGNALS = [
   {
     doc_type: 'construction_schedule',
-    patterns: [/activity|task name|task id|wbs|cong viec|hang muc|ti[eê]n do|% complete|% hoan thanh|baseline|planned start|planned finish|start|finish|duration|so ngay/i],
+    patterns: [/\b(activity|task name|task id|wbs|start|finish|duration)\b|cong viec|hang muc|tien do|% complete|% hoan thanh|baseline|planned start|planned finish|so ngay/i],
     minHits: 2,
   },
   {
     doc_type: 'shop_drawing',
-    patterns: [/shop|ban ve|drawing|revision|rev|shd|trinh duyet ban ve|ma ban ve/i],
+    patterns: [/\b(shop|rev|shd)\b|shop\s*drawing|ban ve|drawing|revision|trinh duyet ban ve|ma ban ve/i],
     minHits: 2,
   },
   {
     doc_type: 'material_supply',
-    patterns: [/vat tu|material|don vi|quy cach|nhap kho|deliver|expected|lead time|po|msa/i],
+    patterns: [/vat tu|material|don vi|quy cach|nhap kho|deliver|expected|lead time|\b(po|msa)\b|thoi gian giao|lan giao|ngay du kien ve|ngay thuc te giao|yeu cau so/i],
+    minHits: 2,
+  },
+  {
+    doc_type: 'payment_ar',
+    patterns: [/phai thu|chu dau tu|\bcdt\b|khach hang|\b(ipc|mpm|ar)\b|ky thanh toan|dot thanh toan|gia tri hop dong|gia tri quyet toan|nghiem thu thanh toan|da xuat hd|du bao dot|no hoa don|cong no/i],
+    strongPatterns: [/phai thu|chu dau tu|\bcdt\b|khach hang|du bao dot|chi tiet ar|\bipc\b/i],
     minHits: 2,
   },
   {
     doc_type: 'supplier_payment',
-    patterns: [/nha cung cap|ncc|supplier|hoa don|invoice|thanh toan|payment|tam ung|giu lai|retention|vat|hop dong/i],
+    patterns: [/nha cung cap|\bncc\b|supplier|s\s*&\s*p|hoa don|invoice|thanh toan|payment|tam ung|giu lai|retention|\bvat\b(?!\s*tu)|thue vat|gia tri hd|gia tri con lai|ngay den han|ngay thuc te tt|hop dong/i],
+    strongPatterns: [/nha cung cap|\bncc\b|supplier|s\s*&\s*p|\bap\b|tam ung|giu lai|retention|gia tri con lai|ngay den han|ngay thuc te tt/i],
+    excludeIf: /chu dau tu|\bcdt\b|phai thu|khach hang|du bao dot|chi tiet ar/i,
     minHits: 3,
-  },
-  {
-    doc_type: 'payment_ar',
-    patterns: [/phai thu|chu dau tu|ipc|ky thanh toan|gia tri hop dong|nghiem thu thanh toan|ar|mpm/i],
-    minHits: 2,
   },
   {
     doc_type: 'daily_report',
@@ -125,31 +128,54 @@ const CONTENT_SIGNALS = [
   },
   {
     doc_type: 'rfa_log',
-    patterns: [/rfi|rfa|yeu cau thong tin|phan hoi|question|respondent|duyet khac|itp|mds/i],
+    patterns: [/\b(rfi|rfa|itp|mds)\b|yeu cau thong tin|phan hoi|question|respondent|duyet khac/i],
     minHits: 2,
   },
   {
     doc_type: 'subcontractor_directory',
-    patterns: [/thau phu|subcontractor|doi thi cong|lien he|contact|mst|tax/i],
+    patterns: [/thau phu|subcontractor|doi thi cong|lien he|contact|\bmst\b|tax/i],
     minHits: 2,
   },
 ];
 
 export function suggestDocTypeFromProfile(profile, filename = '') {
   const headerTexts = [];
+  const sheetTexts = [];
   for (const s of profile?.sheets || []) {
+    if (s.sheet) sheetTexts.push(norm(s.sheet));
     for (const c of s.columns || []) headerTexts.push(norm(c.name));
   }
-  const joinedHeaders = headerTexts.join(' | ');
   const fileNorm = norm(filename);
+  const allContext = [fileNorm, ...sheetTexts, ...headerTexts].join(' | ');
+  if (profile?.is_csv || /\.csv$/i.test(String(filename || ''))) {
+    const csvGeneric = [
+      { doc_type: 'manpower_master_plan', re: /\bmpm\b|manpower|nhan luc/i },
+      { doc_type: 'shop_master', re: /\bmshop\b/i },
+      { doc_type: 'payment_progress', re: /payment progress|tien do thanh toan/i },
+    ].find((g) => g.re.test(allContext));
+    return {
+      doc_type: csvGeneric?.doc_type || 'work_management',
+      score: 2,
+      confidence: 'medium',
+      matched_headers: headerTexts.slice(0, 4),
+      reason: 'CSV files import into generic tabular types (work_management)',
+    };
+  }
   let best = null;
   for (const rule of CONTENT_SIGNALS) {
+    if (rule.excludeIf && (rule.excludeIf.test(fileNorm) || sheetTexts.some((s) => rule.excludeIf.test(s)) || headerTexts.some((h) => rule.excludeIf.test(h)))) {
+      continue;
+    }
     const matched = [];
     for (const h of headerTexts) {
       if (rule.patterns.some((re) => re.test(h)) && !matched.includes(h)) matched.push(h);
     }
     const fileHit = rule.patterns.some((re) => re.test(fileNorm));
-    const score = matched.length + (fileHit ? 1 : 0);
+    const sheetHit = sheetTexts.some((s) => rule.patterns.some((re) => re.test(s)));
+    const strongHit = !rule.strongPatterns
+      || rule.strongPatterns.some((re) => re.test(fileNorm) || sheetTexts.some((s) => re.test(s)) || headerTexts.some((h) => re.test(h)));
+    if (!strongHit) continue;
+    const score = matched.length + (fileHit ? 1 : 0) + (sheetHit ? 1 : 0);
     if (score >= rule.minHits && (!best || score > best.score)) {
       best = {
         doc_type: rule.doc_type,
@@ -158,7 +184,7 @@ export function suggestDocTypeFromProfile(profile, filename = '') {
         matched_headers: matched.slice(0, 6),
         reason: matched.length
           ? `Matched headers: ${matched.slice(0, 4).join(', ')}`
-          : `Matched filename signal (${filename})`,
+          : `Matched filename/sheet signal (${filename})`,
       };
     }
   }
@@ -171,7 +197,6 @@ export function suggestDocTypeFromProfile(profile, filename = '') {
       reason: `Tabular structure (${headerTexts.length} columns) fits generic work_management`,
     };
   }
-  void joinedHeaders;
   return best;
 }
 
@@ -192,6 +217,6 @@ export function profileFile(filePath, originalFilename = '') {
       if (prof && prof.columns.length > 0) sheets.push(prof);
     }
   }
-  const suggested_doc_type = suggestDocTypeFromProfile({ sheets }, name);
+  const suggested_doc_type = suggestDocTypeFromProfile({ sheets, is_csv: isCsv }, name);
   return { filename: name, is_csv: isCsv, sheets, suggested_doc_type };
 }

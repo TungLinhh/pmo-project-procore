@@ -53,10 +53,10 @@
 
 .daily-report-form .btn-secondary {
   background: var(--c-surface-2);
-  color: #2d3748;
-  border: none;
+  color: var(--c-text);
+  border: 1px solid var(--c-border);
   padding: 6px 14px;
-  border-radius: 4px;
+  border-radius: var(--r-chip);
   cursor: pointer;
   font-size: var(--font-base);
 }
@@ -69,7 +69,7 @@
 
 .daily-report-form .btn-link {
   background: none;
-  color: #3182ce;
+  color: var(--c-accent);
   border: none;
   cursor: pointer;
   margin-left: var(--space-3);
@@ -78,9 +78,11 @@
 }
 
 .daily-report-form .report-info {
-  background: #ebf8ff;
+  background: var(--c-primary-bg);
+  color: var(--c-text);
+  border: 1px solid var(--c-border);
   padding: var(--space-2) var(--space-3);
-  border-radius: 4px;
+  border-radius: var(--r-chip);
   margin-bottom: var(--space-4);
   font-size: 14px;
 }
@@ -88,7 +90,7 @@
 .daily-report-form .section {
   margin-top: 20px;
   padding-top: var(--space-4);
-  border-top: 1px solid #edf2f7;
+  border-top: 1px solid var(--c-border);
 }
 
 .daily-report-form .section h4 {
@@ -134,18 +136,18 @@
   background: var(--c-surface-2);
   color: var(--c-text);
 }
-.daily-report-form .status-badge.approved { background: #c6f6d5; color: #22543d; }
-.daily-report-form .status-badge.submitted { background: #bee3f8; color: #2a4365; }
+.daily-report-form .status-badge.approved { background: var(--c-approved-bg); color: var(--c-approved); }
+.daily-report-form .status-badge.submitted { background: var(--c-submitted-bg); color: var(--c-submitted); }
 .daily-report-form .status-badge.rejected,
-.daily-report-form .status-badge.void { background: #fed7d7; color: #742a2a; }
+.daily-report-form .status-badge.void { background: var(--c-rejected-bg); color: var(--c-rejected); }
 
 .daily-report-form .locked-banner {
   margin: var(--space-3) 0;
   padding: 10px 12px;
-  border-radius: 6px;
-  background: #fffaf0;
-  border: 1px solid #f6ad55;
-  color: #7b341e;
+  border-radius: var(--r-sm);
+  background: var(--c-watch-bg);
+  border: 1px solid var(--c-watch);
+  color: var(--c-watch);
   font-size: var(--font-base);
 }
 

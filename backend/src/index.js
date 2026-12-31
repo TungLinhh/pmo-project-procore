@@ -326,7 +326,15 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 // Client-safe error body — shared with routes that answer 5xx directly
 // (see lib/error-body.js).
 app.use((err, req, res, next) => {
-  console.error('[error]', { requestId: req.requestId, status: err.status || 500 });
+  console.error('[error]', {
+    requestId: req.requestId,
+    method: req.method,
+    url: req.originalUrl,
+    status: err.status || 500,
+    code: err.code || null,
+    message: err.message,
+    stack: err.stack,
+  });
   if (res.headersSent) return next(err);
   // Multer rejects oversized/too-many uploads with its own error codes and no
   // `status`, so an Excel file over the 50MB limit answered 500 "Internal
@@ -392,7 +400,15 @@ app.get('*', (req, res) => {
 
 // Final safety: any error escaping past static/fallback still becomes JSON.
 app.use((err, req, res, next) => {
-  console.error('[error:late]', { requestId: req.requestId, status: err.status || 500 });
+  console.error('[error:late]', {
+    requestId: req.requestId,
+    method: req.method,
+    url: req.originalUrl,
+    status: err.status || 500,
+    code: err.code || null,
+    message: err.message,
+    stack: err.stack,
+  });
   if (res.headersSent) return next(err);
   res.status(err.status || 500).json(errorBody(err));
 });

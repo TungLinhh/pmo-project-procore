@@ -107,10 +107,25 @@ router.get('/review', async (req, res) => {
   }
 
   res.json({
-    rows: visible.map((r) => ({
-      ...r,
-      classification: safeParse(r.report_json)?.classification || null,
-    })),
+    rows: visible.map((r) => {
+      const rep = safeParse(r.report_json);
+      const errItems = Array.isArray(rep?.items)
+        ? rep.items.filter((it) => it && (it.ok === false || it.error || it.message)).slice(0, 50)
+        : [];
+      const dupRows = Array.isArray(rep?.duplicate_rows) ? rep.duplicate_rows.slice(0, 50) : [];
+      const hasSummary = rep && (rep.ok != null || rep.errors != null || errItems.length > 0 || dupRows.length > 0);
+      return {
+        ...r,
+        classification: rep?.classification || null,
+        report_summary: hasSummary ? {
+          ok: rep.ok ?? rep.total?.ok ?? null,
+          errors: rep.errors ?? rep.total?.errors ?? null,
+          skipped_empty: rep.skipped_empty ?? 0,
+          error_items: errItems,
+          duplicate_rows: dupRows,
+        } : null,
+      };
+    }),
     limit,
     offset,
     scanned,

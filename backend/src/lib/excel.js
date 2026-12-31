@@ -166,6 +166,9 @@ export function detectDocType(filename) {
   // gạch nối (`bte-wm`, `wm-01`, `shd-`) thì tra thẳng trên `f` như cũ.
   const has = (...pats) => pats.some((pat) => f.includes(pat) || g.includes(pat) || t.includes(pat) || u.includes(pat));
 
+  // AP (phải trả nhà cung cấp / S&P) BEFORE AR & generic payment_progress.
+  if (/s\s*&\s*p|supplier.*pay|cong no.*ncc|thanh toan.*ncc|\bncc\s+ap\b/i.test(t) || /s\s*&\s*p/i.test(f)) return 'supplier_payment';
+
   // AR (phải thu) BEFORE generic payment: these files have their own ingestor.
   // Matches norm() diacritic-stripped style via fNoDiacritics for safety.
   if (has('bai tram', 'mpm', 'hstt', 'ipc', 'phải thu', 'phai thu', 'công nợ', 'cong no')) return 'payment_ar';
@@ -196,7 +199,7 @@ export function detectDocType(filename) {
   // giữa/cuối. Bản cũ dùng `includes('shop ')`, và biến thể `g` biến `BTE-SHOP-01` thành
   // `bte shop 01` nên `shop ` khớp, kéo theo **che mất** `csp-`/`shd-` đứng sau nó
   // (`BTE-SHOP-CSP-01` ra `shop_drawing` thay vì `construction_schedule`).
-  if (/^shop/.test(u) || /shop(drawing|bangve)?\d/.test(u)) return 'shop_drawing';
+  if (/^shop/.test(u) || /shop(drawing|bangve)?\d/.test(u) || has('shopdrawing', 'shop drawing')) return 'shop_drawing';
   // `<mã dự án>-SHOP…`: mã dự án BTE có tiền tố `SHOP` nên tên như
   // `BTE-WP4-SHOP.xlsx` hay `BTE-SHOP-01.xlsx` ra `unknown` ở bản cũ. Khớp khi
   // `shop` đứng sau một đoạn mã dự án (trước đó đã phải là `shd-`/`csp-`/`msa` thì

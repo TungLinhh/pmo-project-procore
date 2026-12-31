@@ -182,6 +182,7 @@ export async function resolveRecordProvenance(db, tenantId, records = []) {
     ).allAsync(tid, actIds);
     for (const row of rows) {
       const uid = row.match_upload_id || row.project_upload_id || null;
+      const inferred = !row.match_upload_id && !!row.project_upload_id;
       addUpload(uid);
       metaByKey.set(`activity:${row.id}`, {
         code: row.code || null,
@@ -189,6 +190,7 @@ export async function resolveRecordProvenance(db, tenantId, records = []) {
         pillar: 'construction',
         upload_id: uid ? Number(uid) : null,
         source_sheet: row.match_sheet || null,
+        inferred,
       });
     }
   }
@@ -209,7 +211,8 @@ export async function resolveRecordProvenance(db, tenantId, records = []) {
        WHERE pol.tenant_id = ? AND pol.id = ANY(?::int[])`,
     ).allAsync(tid, poLineIds);
     for (const row of rows) {
-      const uid = row.mat_upload_id || row.sub_upload_id || extractUploadIdFromText(row.mr_note) || row.proj_mat_upload_id || null;
+      const explicitUid = row.mat_upload_id || row.sub_upload_id || extractUploadIdFromText(row.mr_note);
+      const uid = explicitUid || row.proj_mat_upload_id || null;
       addUpload(uid);
       metaByKey.set(`purchase_order_line:${row.id}`, {
         code: row.material_code || row.po_code || null,
@@ -217,6 +220,7 @@ export async function resolveRecordProvenance(db, tenantId, records = []) {
         pillar: 'materials',
         upload_id: uid ? Number(uid) : null,
         source_sheet: row.mat_sheet || null,
+        inferred: !explicitUid && !!row.proj_mat_upload_id,
       });
     }
   }
@@ -231,7 +235,8 @@ export async function resolveRecordProvenance(db, tenantId, records = []) {
        WHERE po.tenant_id = ? AND po.id = ANY(?::int[])`,
     ).allAsync(tid, poIds);
     for (const row of rows) {
-      const uid = extractUploadIdFromText(row.mr_note) || row.proj_mat_upload_id || null;
+      const explicitUid = extractUploadIdFromText(row.mr_note);
+      const uid = explicitUid || row.proj_mat_upload_id || null;
       addUpload(uid);
       metaByKey.set(`purchase_order:${row.id}`, {
         code: row.code || null,
@@ -239,6 +244,7 @@ export async function resolveRecordProvenance(db, tenantId, records = []) {
         pillar: 'materials',
         upload_id: uid ? Number(uid) : null,
         source_sheet: null,
+        inferred: !explicitUid && !!row.proj_mat_upload_id,
       });
     }
   }
@@ -269,6 +275,7 @@ export async function resolveRecordProvenance(db, tenantId, records = []) {
         pillar: 'payments',
         upload_id: uid ? Number(uid) : null,
         source_sheet: null,
+        inferred: !explicitUid && !!row.proj_pay_upload_id,
       });
     }
   }
@@ -359,6 +366,7 @@ export async function resolveRecordProvenance(db, tenantId, records = []) {
         pillar: 'construction',
         upload_id: row.proj_dr_upload_id ? Number(row.proj_dr_upload_id) : null,
         source_sheet: row.source_sheet_name || null,
+        inferred: !!row.proj_dr_upload_id,
       };
       metaByKey.set(`daily_report:${row.id}`, entry);
       metaByKey.set(`daily_note:${row.id}`, entry);
@@ -386,6 +394,7 @@ export async function resolveRecordProvenance(db, tenantId, records = []) {
         pillar: 'construction',
         upload_id: row.proj_dr_upload_id ? Number(row.proj_dr_upload_id) : null,
         source_sheet: row.source_sheet_name || null,
+        inferred: !!row.proj_dr_upload_id,
       });
     }
   }
@@ -423,13 +432,15 @@ export async function resolveRecordProvenance(db, tenantId, records = []) {
     const info = metaByKey.get(key);
     const up = info?.upload_id ? uploadsById.get(Number(info.upload_id)) : null;
     const sourceFile = filePayload(up, info?.source_sheet || null);
+    const inferred = !!(sourceFile && info?.inferred);
     return {
       ...r,
       code: info?.code ?? null,
       label: info?.label ?? `${r.resource_type} #${r.resource_id}`,
       pillar: info?.pillar ?? PILLAR_BY_TYPE[r.resource_type] ?? 'project',
-      origin_kind: sourceFile ? 'file_upload' : 'manual_entry',
-      source_file: sourceFile,
+      origin_kind: sourceFile ? (inferred ? 'file_upload_inferred' : 'file_upload') : 'manual_entry',
+      inferred,
+      source_file: sourceFile ? { ...sourceFile, inferred } : null,
     };
   });
 }

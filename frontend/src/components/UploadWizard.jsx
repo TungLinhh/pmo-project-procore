@@ -70,6 +70,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
   const [preview, setPreview] = useState(null);
   const [configuring, setConfiguring] = useState(false);
   const [profile, setProfile] = useState(null);
+  const [profiling, setProfiling] = useState(false);
 
   // Step 4 state
   const [result, setResult] = useState(null);
@@ -106,36 +107,51 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
     }
   }, [open, defaultProjectId, startBulk]);
 
-  // Auto-suggest doc_type from filename.
-  // Token ngắn (td/msa/mpm/hstt/mcr/rfa/bql) phải đứng riêng (ngăn cách bởi
-  // ký tự không phải chữ) — includes() trần bắt nhầm ("outdoor" → td...).
+  // Auto-suggest doc_type from filename (diacritic-insensitive + _/- normalized).
   const guessedDocType = (() => {
     if (!file) return '';
-    const fn = file.name.toLowerCase();
-    const tok = (t) => new RegExp(`(^|[^a-zà-ỹ])${t}($|[^a-zà-ỹ])`).test(fn);
-    // S&P supplier-payment files live among VẬT TƯ names — must win over material_supply.
-    if (/s\s*&\s*p|supplier.*pay|cong no.*ncc|thanh toan.*ncc/i.test(file.name)) {
+    const isCsvFile = /\.csv$/i.test(file.name);
+    if (isCsvFile) {
+      return docTypes.find(d => d.id === 'work_management')?.id || '';
+    }
+    const fn = String(file.name || '')
+      .toLowerCase()
+      .replace(/[_\-.,+()[\]{}#]+/g, ' ')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const tok = (word) => new RegExp(`(^|[^a-z0-9])${word}($|[^a-z0-9])`).test(fn);
+    // S&P / AP supplier-payment files take priority over material_supply & AR.
+    if (/s\s*&\s*p|supplier.*pay|cong no.*ncc|thanh toan.*ncc|\bncc\s+ap\b/.test(fn)) {
       const sp = docTypes.find(d => d.id === 'supplier_payment');
       if (sp) return sp.id;
     }
     const guess = docTypes.find(d => {
       const id = d.id.toLowerCase();
-      if (id === 'shop_drawing' && (fn.includes('shop') || tok('bql') || fn.includes('shd-'))) return true;
-      if (id === 'construction_schedule' && (fn.includes('tđ') || tok('td') || fn.includes('schedule') || fn.includes('csp-'))) return true;
-      if (id === 'material_supply' && (fn.includes('vật tư') || fn.includes('vat tu') || tok('msa'))) return true;
-      if (id === 'rfa_log' && (tok('mcr') || tok('rfa') || fn.includes('duyệt khác') || fn.includes('duyet khac'))) return true;
-      if (id === 'work_breakdown' && fn.includes('cây')) return true;
-      if (id === 'daily_report' && (fn.includes('báo cáo') || fn.includes('bao cao') || fn.includes('daily'))) return true;
-      if (id === 'business_process' && fn.includes('quy trình')) return true;
-      if (id === 'payment_progress' && (fn.includes('thanh toán') || fn.includes('thanh toan'))) return true;
-      if (id === 'payment_ar' && (fn.includes('bãi tràm') || fn.includes('bai tram') || tok('mpm') || tok('hstt') || fn.includes('phải thu') || fn.includes('phai thu') || fn.includes('công nợ'))) return true;
-      if (id === 'subcontractor_directory' && fn.includes('thầu phụ')) return true;
-      if (id === 'resource_directory' && fn.includes('nguồn lực')) return true;
+      if (id === 'payment_ar' && (fn.includes('bai tram') || tok('mpm') || tok('hstt') || tok('ipc') || fn.includes('phai thu') || fn.includes('cong no') || tok('ar'))) return true;
+      if (id === 'shop_drawing' && (fn.includes('shop') || tok('bql') || tok('shd'))) return true;
+      if (id === 'construction_schedule' && (tok('td') || fn.includes('tien do') || fn.includes('schedule') || fn.includes('primavera') || tok('csp'))) return true;
+      if (id === 'material_supply' && (fn.includes('vat tu') || tok('msa'))) return true;
+      if (id === 'rfa_log' && (tok('mcr') || tok('rfa') || tok('rfi') || fn.includes('duyet khac'))) return true;
+      if (id === 'work_breakdown' && fn.includes('so do cay')) return true;
+      if (id === 'daily_report' && (fn.includes('bao cao') || fn.includes('nhat ky') || fn.includes('daily'))) return true;
+      if (id === 'business_process' && fn.includes('quy trinh')) return true;
+      if (id === 'payment_progress' && fn.includes('thanh toan')) return true;
+      if (id === 'subcontractor_directory' && fn.includes('thau phu')) return true;
+      if (id === 'resource_directory' && fn.includes('nguon luc')) return true;
       return false;
     });
     return guess?.id || '';
   })();
-  const docType = manualDocType || guessedDocType || profile?.suggested_doc_type?.doc_type || defaultDocType || '';
+  const isCsvSelected = Boolean(file && /\.csv$/i.test(file.name));
+  const profileSuggestion = profile?.suggested_doc_type?.doc_type || '';
+  const docType = manualDocType
+    || (profile?.suggested_doc_type && ['high', 'medium'].includes(profile.suggested_doc_type.confidence) ? profileSuggestion : '')
+    || guessedDocType
+    || profileSuggestion
+    || defaultDocType
+    || '';
 
   const handleUpload = useCallback(async () => {
     if (!file) return;
@@ -147,8 +163,16 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
       const r = await uploads.upload(file);
       if (r.error) throw new Error(r.error);
       setUploadId(r.upload_id);
-      uploads.wizard.profile(r.upload_id).then(setProfile).catch(() => {});
       setStep(1);
+      setProfiling(true);
+      try {
+        const prof = await uploads.wizard.profile(r.upload_id);
+        setProfile(prof);
+      } catch {
+        // Profiling is advisory; keep filename guess if endpoint fails.
+      } finally {
+        setProfiling(false);
+      }
     } catch (e) {
       const msg = String(e?.message || '');
       if (e?.code === 'UPLOAD_ALREADY_COMMITTED' || /đã được nạp|trùng nội dung|already.*committed/i.test(msg)) {
@@ -368,7 +392,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                     <div className="wizard-dropzone-hint">.xlsx, .xls, .csv</div>
                   </div>
                 )}
-                <input id="wizard-file-input" data-testid="wizard-file-input" type="file" ref={fileInputRef} accept=".xlsx,.xls,.csv" style={{ display: 'none' }} onChange={e => {
+                <input id="wizard-file-input" data-testid="wizard-file-input" type="file" ref={fileInputRef} accept=".xlsx,.xls,.csv" className="sr-only" onChange={e => {
                   const next = e.target.files?.[0] || null;
                   // Xoá value sau khi đọc: chọn lại CÙNG file thì trình duyệt không
                   // phát `change` nếu value không đổi, nên người dùng thấy như nút
@@ -378,7 +402,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                 }} />
               </div>
               {uploadConflict && (
-                <div className="wizard-suggestion-card" data-testid="wizard-conflict-banner" style={{ marginTop: 10, padding: '8px 12px', borderRadius: 8, border: '1px solid #f59e0b', background: 'rgba(245, 158, 11, 0.08)', fontSize: 12 }}>
+                <div className="wizard-suggestion-card" data-testid="wizard-conflict-banner" style={{ marginTop: 10, padding: '8px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--c-watch)', background: 'var(--c-watch-bg)', fontSize: 12 }}>
                   <strong>{uploadConflict}</strong>
                   <div className="meta" style={{ marginTop: 4 }}>{t('up.conflict_hint')}</div>
                 </div>
@@ -387,7 +411,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
               ) : (
               <div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-                  <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>{t('up.btn_pick_multi')}<input data-testid="bulk-file-input" type="file" multiple accept=".xlsx,.xls,.csv,.zip" style={{ display: 'none' }} onChange={e => {
+                  <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>{t('up.btn_pick_multi')}<input data-testid="bulk-file-input" type="file" multiple accept=".xlsx,.xls,.csv,.zip" className="sr-only" onChange={e => {
                       const list = Array.from(e.target.files || []);
                       e.target.value = '';
                       const zip = list.find(f => /\.zip$/i.test(f.name));
@@ -395,7 +419,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                       else collectFiles(list);
                     }} />
                   </label>
-                  <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>{t('up.pick_folder')}<input type="file" webkitdirectory="" directory="" style={{ display: 'none' }} onChange={e => { collectFiles(e.target.files); e.target.value = ''; }} />
+                  <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>{t('up.pick_folder')}<input type="file" webkitdirectory="" directory="" className="sr-only" onChange={e => { collectFiles(e.target.files); e.target.value = ''; }} />
                   </label>
                   {bulkFiles.length > 0 && (
                     <button data-testid="bulk-stage" className="btn" onClick={handleBulkUpload} disabled={bulkBusy || resendable.length === 0}>
@@ -479,6 +503,17 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   <option value="">{t('up.doctype_ph')}</option>
                   {docTypes.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
                 </select>
+                {profiling && (
+                  <div className="meta" role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                    <span className="spinner" aria-hidden="true" />
+                    {t('up.profiling')}
+                  </div>
+                )}
+                {isCsvSelected && (
+                  <div className="meta" data-testid="wizard-csv-notice" style={{ marginTop: 6, color: 'var(--c-watch)' }}>
+                    {t('up.csv_generic_notice')}
+                  </div>
+                )}
                 {profile?.suggested_doc_type && (
                   <div className="wizard-suggestion-card" data-testid="wizard-content-suggestion" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--c-border)', background: 'var(--c-surface-2)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                     <div style={{ fontSize: 12 }}>
@@ -577,7 +612,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   {result.approval_required && <Link to={`/hq/data-readiness?project=${projectId}`}>{t('readiness.review')}</Link>}
                   <div className="wizard-result-stats">
                     <div><strong>{result.ok ?? result.total?.ok ?? 0}</strong> {t('up.lbl_ok_rows')}</div>
-                    <div><strong>{result.errors ?? result.total?.errors ?? 0}</strong>{t('up.lbl_bad_rows')}</div>
+                    <div><strong>{result.errors ?? result.total?.errors ?? 0}</strong> {t('up.lbl_bad_rows')}</div>
                     <div>{t('up.summary_zone')} <strong>{result.zone || t('g.no_data')}</strong></div>
                   </div>
                 </div>

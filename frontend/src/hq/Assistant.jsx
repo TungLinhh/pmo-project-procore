@@ -507,7 +507,19 @@ function AssistantWorkspace({ projectId }) {
               {answer.as_of && <p className="meta">{t('ai.data_as_of')}: {formatApiDate(answer.as_of)}</p>}
               {answer.error && <DataState kind="error" reason={t('ai.answer_error_friendly')} requestId={answer.request_id} retry={() => ask()} />}
               {!answer.error && <EntitySafeText as="div" className="assistant-answer-text">{answer.structured_answer?.summary || answer.answer}</EntitySafeText>}
-              {answer.structured_answer?.narratives?.map((n) => <blockquote key={n.source_id}><EntitySafeText>{n.text}</EntitySafeText><small>{t('ai.source_record')} · {formatApiNumber(n.source_id)}</small></blockquote>)}
+              {answer.structured_answer?.narratives?.map((n) => {
+                const rawSid = String(n.source_id || '');
+                const [sidType, sidNum] = rawSid.includes(':') ? rawSid.split(':') : ['', rawSid];
+                const typeKey = sidType ? `ai.citation_type.${sidType}` : '';
+                const typeLabel = typeKey && t(typeKey) !== typeKey ? t(typeKey) : sidType;
+                const displaySid = [typeLabel, /^\d+$/.test(sidNum || '') ? `#${formatApiNumber(Number(sidNum))}` : sidNum].filter(Boolean).join(' ');
+                return (
+                  <blockquote key={rawSid}>
+                    <EntitySafeText>{n.text}</EntitySafeText>
+                    <small>{t('ai.source_record')} · {displaySid || rawSid || t('g.no_data')}</small>
+                  </blockquote>
+                );
+              })}
               <div className="assistant-citations">{(answer.citations || []).map((c, i) => <Citation key={`${c.resource_type}-${c.resource_id}-${i}`} c={c} nav={nav} onInspectEntity={(type, id) => setDrawerTarget({ type, id })} />)}</div>
               {Array.isArray(answer.source_files) && answer.source_files.length > 0 && (
                 <section className="assistant-source-files" data-testid="assistant-source-files" aria-label={t('prov.source_files_title')}>

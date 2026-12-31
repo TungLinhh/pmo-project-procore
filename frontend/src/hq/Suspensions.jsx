@@ -338,7 +338,7 @@ function ProjectSuspensions({ projectId }) {
         </section>}
       </section>
 
-      <details className="suspension-history" data-testid="suspension-history">
+      <details key={rows.length > 0 ? 'has-rows' : 'empty'} className="suspension-history" data-testid="suspension-history" open={rows.length > 0}>
         <summary>{t('susp.history')} {total > 0 ? `· ${formatApiNumber(total)}` : ''}</summary>
         {total === 0 && rows.length === 0 ? <PageState kind="empty" reason={t('susp.no_history')} /> : <>
           <div className="table-wrap"><table><thead><tr><th scope="col">{t('planner.draft')}</th><th scope="col">{t('susp.scope')}</th><th scope="col">{t('susp.state')}</th><th scope="col">{t('planner.reason')}</th></tr></thead><tbody>{rows.map((row) => <tr data-testid={`hold-row-${row.id}`} data-status={row.status} key={row.id}>

@@ -37,10 +37,10 @@ const ZONE_RES = [
 ];
 
 const DOC_FILENAME_RULES = [
-  { re: /mshop|shd-/i, family: 'shop', docType: 'shop_drawing' },
+  { re: /mshop|shd-|shop\s*drawing/i, family: 'shop', docType: 'shop_drawing' },
   { re: /csp-|-wm-\d|\bwm\s+0?1\b/i, family: 'schedule', docType: 'construction_schedule' },
-  { re: /msa/i, family: 'material', docType: 'material_supply' },
-  { re: /mpm|ipc/i, family: 'payment_ar', docType: 'payment_ar' },
+  { re: /msa|vat tu|vật tư/i, family: 'material', docType: 'material_supply' },
+  { re: /mpm|ipc|cong no.*cdt|phai thu|chi tiet ar/i, family: 'payment_ar', docType: 'payment_ar' },
   { re: /mds|itp|\both\b/i, family: 'submittal', docType: 'rfa_log' },
   { re: /fl-.*tp|thau phu|to doi/i, family: 'team', docType: 'subcontractor_directory' },
   { re: /file start/i, family: 'reference', docType: 'file_index' },

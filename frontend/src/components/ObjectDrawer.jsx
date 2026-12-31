@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useEscape } from '../hooks/useEscape.js';
 import { authorizedFetch } from '../api/index.js';
+import { toast } from './toast.js';
 import { DataState } from './DataState.jsx';
 import LineageView from './LineageView.jsx';
 import { downloadUploadFile } from '../utils/source-download.js';
@@ -263,7 +264,28 @@ export default function ObjectDrawer({
               <strong>{sourceFile.relative_path || sourceFile.original_filename}</strong>
               <span className="meta">
                 {sourceFile.doc_type || ''}
-                {sourceFile.file_hash ? ` · ${t('prov.hash_prefix')}: ${String(sourceFile.file_hash).slice(0, 8)}` : ''}
+                {sourceFile.file_hash ? (
+                  <>
+                    {' · '}
+                    <code data-testid="object-drawer-hash" title={String(sourceFile.file_hash)}>
+                      {t('prov.hash_prefix')}: {String(sourceFile.file_hash).slice(0, 12)}…
+                    </code>
+                    {' '}
+                    <button
+                      type="button"
+                      className="btn-text"
+                      data-testid="object-drawer-copy-hash"
+                      style={{ fontSize: 11, padding: '1px 4px' }}
+                      onClick={() => {
+                        navigator.clipboard?.writeText(String(sourceFile.file_hash))
+                          .then(() => toast.success(t('prov.hash_copied')))
+                          .catch(() => {});
+                      }}
+                    >
+                      {t('prov.copy_hash')}
+                    </button>
+                  </>
+                ) : ''}
               </span>
             </div>
             <button

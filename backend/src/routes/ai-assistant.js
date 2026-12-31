@@ -94,9 +94,30 @@ router.post('/ask', qaLimiter, async (req,res)=>{
   if(isRateLimited(answer.fallback_reason)&&!signal.aborted)Object.assign(answer,await enqueueAnswer({user:req.user,projectId,modules:visibleModules,bundle,request:{question:question.trim(),locale:locale==='en'?'en':'vi',since:bundle.since,...(req.body.activity_id!=null?{activity_id:Number(req.body.activity_id)}:{}),...(req.body.department_id!=null?{department_id:Number(req.body.department_id)}:{})}}));
   const evidenceId=await retainAnswer({user:req.user,requestId:req.requestId,answer,bundle});
   await logAiDecision({tenantId:req.user.tenant_id,projectId,userId:req.user.id,question:question.trim(),intent:answer.intent||null,outcome:(answer.citations?.length?'ANSWERED':'REFUSED'),citationsCount:answer.citations?.length||0,evidenceId,provider:answer.provider||null,model:answer.model||null});
-  const enrichedCitations = await resolveRecordProvenance(getDb(), req.user.tenant_id, answer.citations || []);
-  const sourceFiles = summarizeSourceFiles(enrichedCitations);
-  res.json({...answer,citations:enrichedCitations,source_files:sourceFiles,evidence_id:evidenceId,request_id:req.requestId});
+  const db = getDb();
+  const enrichedCitations = await resolveRecordProvenance(db, req.user.tenant_id, answer.citations || []);
+  let enrichedMetrics = answer.metrics;
+  if (Array.isArray(answer.metrics) && answer.metrics.length > 0) {
+    const allSrc = [];
+    const seen = new Set();
+    for (const m of answer.metrics) {
+      for (const r of (m?.source_records || [])) {
+        const k = `${r.resource_type}:${r.resource_id}`;
+        if (!seen.has(k)) { seen.add(k); allSrc.push(r); }
+      }
+    }
+    const resolvedAll = await resolveRecordProvenance(db, req.user.tenant_id, allSrc);
+    const byKey = new Map(resolvedAll.map((r) => [`${r.resource_type}:${r.resource_id}`, r]));
+    enrichedMetrics = answer.metrics.map((m) => ({
+      ...m,
+      source_records: (m?.source_records || []).map((r) => byKey.get(`${r.resource_type}:${r.resource_id}`) || r),
+    }));
+  }
+  const sourceFiles = summarizeSourceFiles([
+    ...enrichedCitations,
+    ...(Array.isArray(enrichedMetrics) ? enrichedMetrics.flatMap((m) => m?.source_records || []) : []),
+  ]);
+  res.json({...answer,metrics:enrichedMetrics,citations:enrichedCitations,source_files:sourceFiles,evidence_id:evidenceId,request_id:req.requestId});
  }catch(e){if(!res.destroyed)res.status(e.status||500).json(errorBody(e));}
 });
 

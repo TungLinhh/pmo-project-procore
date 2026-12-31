@@ -203,7 +203,7 @@ function groupByZone(items) {
 export default function CommandCenter() {
   useLang();
   const me = getUser() || {};
-  const privileged = me.role === 'admin' || me.is_ceo;
+  const privileged = ['admin', 'pm', 'pmo'].includes(String(me.role || '').toLowerCase()) || !!me.is_ceo;
   const [projectId, setProjectId] = useProjectSelection();
   const [filter, setFilter] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
@@ -450,9 +450,10 @@ export default function CommandCenter() {
   const focusActivityId = (selectedActivityId && visibleItems.some((i) => Number(i.id) === Number(selectedActivityId))
     ? selectedActivityId
     : null) || overdueIds[0] || visibleItems[0]?.id || null;
-  const graphEdges = (zonesRes.data?.links || []).length
+  const hasExplicitLinks = (zonesRes.data?.links || []).length > 0;
+  const graphEdges = hasExplicitLinks
     ? zonesRes.data.links.map((l) => ({ from: l.predecessor_id, to: l.successor_id, type: l.link_type }))
-    : buildFallbackSequentialLinks(visibleItems);
+    : buildFallbackSequentialLinks(visibleItems).map((l) => ({ from: l.predecessor_id, to: l.successor_id, type: `${l.link_type}*` }));
 
   // --- AI staged proposal (CTL-02): chỉ simulate + giữ thẻ ở state cục bộ.
   // Simulate endpoint tự lưu một DRAFT kịch bản phía server (route cũ của
@@ -869,7 +870,14 @@ export default function CommandCenter() {
                   onSelect={openActivity}
                 />
                 <div>
-                  <div className="section-title"><span>{t('cmd.why_delayed')}</span></div>
+                  <div className="section-title">
+                    <span>{t('cmd.why_delayed')}</span>
+                    {!hasExplicitLinks && graphEdges.length > 0 && (
+                      <span className="badge workflow-PENDING" data-testid="command-inferred-links-badge">
+                        {t('cmd.inferred_links_badge')}
+                      </span>
+                    )}
+                  </div>
                   <div className="command-graph-wrap">
                   <DependencyGraph
                     nodes={visibleItems.map((i) => ({ id: i.id, label: i.name, status: i.status, overdue: isItemOverdue(i, todayStr) ? 1 : 0 }))}
@@ -1049,6 +1057,15 @@ export default function CommandCenter() {
                     {aiBusy && <span className="spinner" aria-hidden="true" />}
                     {t('cmd.ai_propose')}
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    aria-expanded={showPillarPanel}
+                    data-testid="command-open-scenarios"
+                    onClick={() => setShowPillarPanel((v) => !v)}
+                  >
+                    {t('cmd.open_scenarios')}
+                  </button>
                 </div>
                 {aiError && (
                   <div style={{ marginTop: 'var(--space-3)' }}>
@@ -1130,7 +1147,7 @@ export default function CommandCenter() {
                     </div>
                   </div>
                 )}
-                {showPillarPanel && aiCard && (
+                {showPillarPanel && (
                   <PillarControlPanel
                     projectId={projectId}
                     projectCode={selectedRow?.project?.code}

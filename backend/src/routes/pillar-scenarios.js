@@ -127,7 +127,7 @@ router.post('/pillar-scenarios/:id/apply', ...CAN_DECIDE, async (req, res) => {
       const fingerprintCheck = classifyScheduleFingerprint(currentRows, previewFingerprint);
       const previewDependencyFingerprint = previewResult?.baseline?.dependency_fingerprint;
       const itemSource = currentRows[0]?.item_source || 'legacy';
-      if (scenario.type === 'CTL-02' && previewDependencyFingerprint && itemSource === 'legacy') {
+      if (['CTL-02', 'CTL-05'].includes(scenario.type) && previewDependencyFingerprint && itemSource === 'legacy') {
         const currentLinks = (await client.query(
           'SELECT predecessor_id, successor_id, link_type, lag_days FROM schedule_links WHERE project_id = $1 ORDER BY id',
           [scenario.project_id],

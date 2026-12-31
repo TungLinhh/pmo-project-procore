@@ -265,10 +265,17 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
         // liệu có trong sheet; ứng dụng là nguồn sự thật cho vòng đời và trạng thái
         // duyệt**. Lần đầu tiên tạo mới thì các cột này vẫn vào đúng (giá trị trong
         // `row`), chỉ thôi ghi đè khi dòng đã tồn tại.
+        const etaDates = b.map((x) => x.eta).filter(Boolean).sort();
+        const actualDates = b.map((x) => x.actual).filter(Boolean).sort();
+        const expectedDeliveryAt = etaDates[etaDates.length - 1] || null;
+        const allBatchesDelivered = b.length > 0 && b.every((x) => x.actual != null);
+        const deliveredAt = allBatchesDelivered && actualDates.length ? actualDates[actualDates.length - 1] : null;
         const SET_COLS = [
           'zone_id', 'source_sheet', 'upload_id', 'name_vi',
           'request_date_1', 'delivery_date_1', 'request_date_2', 'delivery_date_2',
           'request_date_3', 'delivery_date_3', 'request_date_4', 'delivery_date_4',
+          ...(expectedDeliveryAt ? ['expected_delivery_at'] : []),
+          ...(deliveredAt ? ['delivered_at'] : []),
         ];
         await db.upsert('materials',
           { conflictCols: ['project_id', 'zone_id', 'material_code'], setCols: SET_COLS },
@@ -280,6 +287,8 @@ export async function commit(parsed, projectId, zoneCode, uploadId = null) {
             request_date_2: b[1]?.request_date || null, delivery_date_2: b[1]?.actual || null,
             request_date_3: b[2]?.request_date || null, delivery_date_3: b[2]?.actual || null,
             request_date_4: b[3]?.request_date || null, delivery_date_4: b[3]?.actual || null,
+            expected_delivery_at: expectedDeliveryAt,
+            delivered_at: deliveredAt,
              procurement_status: deriveProcurementStatus(row.status),
           }
         );

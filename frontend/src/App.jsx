@@ -5,6 +5,7 @@ import Login from './components/Login.jsx';
 import SsoCallback from './components/SsoCallback.jsx';
 import HqShell from './components/HqShell.jsx';
 import ToastContainer from './components/Toast.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { ConfirmProvider } from './components/Confirm.jsx';
 import FieldShell from './components/FieldShell.jsx';
 import NotFound from './components/NotFound.jsx';
@@ -120,6 +121,7 @@ export default function App() {
     <style>{OTDPage_css}</style>
     <style>{DailyReportForm_css}</style>
     <BrowserRouter>
+      <ErrorBoundary>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/change-password" element={<Login />} />
@@ -207,6 +209,7 @@ export default function App() {
           }
         />
       </Routes>
+      </ErrorBoundary>
     </BrowserRouter>
     <ToastContainer />
     </ConfirmProvider>

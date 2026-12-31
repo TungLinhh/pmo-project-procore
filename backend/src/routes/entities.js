@@ -43,6 +43,10 @@ async function assertProjectGate(req, res, projectId) {
 async function rowProjectId(db, entity, row) {
   if (!row) return null;
   if (entity.projectFilter === 'self') return Number(row.id);
+  if (entity.projectFilter === 'viaContract') {
+    const r = await db.prepare('SELECT project_id AS pid FROM contracts WHERE id = ?').getAsync(row.contract_id);
+    return r?.pid != null ? Number(r.pid) : null;
+  }
   if (entity.projectFilter === 'viaInvoice') {
     const r = await db.prepare(
       'SELECT _c.project_id AS pid FROM invoices _i JOIN contracts _c ON _c.id = _i.contract_id WHERE _i.id = ?',
@@ -115,6 +119,10 @@ function tenantClause(entity, params, tenantId) {
       return 'e.tenant_id = ?';
     case 'project':
       return 'EXISTS (SELECT 1 FROM projects _p WHERE _p.id = e.project_id AND _p.tenant_id = ?)';
+    case 'contract':
+      return 'EXISTS (SELECT 1 FROM contracts _c'
+        + ' JOIN projects _p ON _p.id = _c.project_id'
+        + ' WHERE _c.id = e.contract_id AND _p.tenant_id = ?)';
     case 'payment':
       return 'EXISTS (SELECT 1 FROM invoices _i'
         + ' JOIN contracts _c ON _c.id = _i.contract_id'
@@ -131,6 +139,8 @@ function projectClause(entity, projectId, params) {
   switch (entity.projectFilter) {
     case 'self':
       return 'e.id = ?';
+    case 'viaContract':
+      return 'EXISTS (SELECT 1 FROM contracts _c WHERE _c.id = e.contract_id AND _c.project_id = ?)';
     case 'viaInvoice':
       return 'EXISTS (SELECT 1 FROM invoices _i'
         + ' JOIN contracts _c ON _c.id = _i.contract_id'
@@ -148,7 +158,9 @@ function baseWhere(entity, tenantId, projectId, accessIds = null) {
   else if (accessIds !== null) {
     params.push(accessIds);
     if (entity.projectFilter === 'self') where.push('e.id = ANY(?)');
-    else if (entity.projectFilter === 'viaInvoice') {
+    else if (entity.projectFilter === 'viaContract') {
+      where.push('EXISTS (SELECT 1 FROM contracts _c WHERE _c.id = e.contract_id AND _c.project_id = ANY(?))');
+    } else if (entity.projectFilter === 'viaInvoice') {
       where.push('EXISTS (SELECT 1 FROM invoices _i JOIN contracts _c ON _c.id = _i.contract_id WHERE _i.id = e.invoice_id AND _c.project_id = ANY(?))');
     } else where.push('e.project_id = ANY(?)');
   }

@@ -222,6 +222,70 @@ export default function ReviewQueue() {
                     </div>
                     {r.skip_reason && <div style={{ fontSize: 11, color: 'var(--c-watch)' }}>{t('rq.skipped_prefix')}{r.skip_reason}</div>}
                     {c.reason && <div style={{ fontSize: 11, color: 'var(--c-text-3)' }}>{t('rq.predicted_prefix')}{c.reason} ({c.confidence})</div>}
+                    {r.report_summary && (r.report_summary.error_items?.length > 0 || r.report_summary.duplicate_rows?.length > 0) && (
+                      <details data-testid="review-dlq-details" style={{ marginTop: 6, fontSize: 12 }}>
+                        <summary style={{ cursor: 'pointer', color: 'var(--c-watch)', fontWeight: 600 }}>
+                          {t('rq.dlq_title')}
+                          {r.report_summary.error_items?.length > 0 ? ` · ${t('rq.dlq_errors_count', { n: r.report_summary.error_items.length })}` : ''}
+                          {r.report_summary.duplicate_rows?.length > 0 ? ` · ${t('rq.dlq_dups_count', { n: r.report_summary.duplicate_rows.length })}` : ''}
+                        </summary>
+                        <div style={{ marginTop: 6, display: 'grid', gap: 6 }}>
+                          {r.report_summary.error_items?.length > 0 && (
+                            <div>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                style={{ marginBottom: 6 }}
+                                onClick={() => {
+                                  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                                  const csv = [
+                                    ['sheet', 'row', 'ref', 'reason'].join(','),
+                                    ...r.report_summary.error_items.map((it) => [esc(it.sheet), esc(it.row), esc(it.ref), esc(it.error || it.message)].join(',')),
+                                  ].join('\n');
+                                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement('a');
+                                  a.href = url;
+                                  a.download = `dlq-upload-${r.id}.csv`;
+                                  a.click();
+                                  URL.revokeObjectURL(url);
+                                }}
+                              >
+                                {t('rq.dlq_export_csv')}
+                              </button>
+                              <div style={{ overflowX: 'auto' }}>
+                                <table className="wizard-preview-table">
+                                  <thead>
+                                    <tr>
+                                      <th scope="col">{t('rq.dlq_sheet')}</th>
+                                      <th scope="col">{t('rq.dlq_row')}</th>
+                                      <th scope="col">{t('rq.dlq_ref')}</th>
+                                      <th scope="col">{t('rq.dlq_reason')}</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {r.report_summary.error_items.map((it, idx) => (
+                                      <tr key={idx}>
+                                        <td>{it.sheet || '—'}</td>
+                                        <td>{it.row ?? '—'}</td>
+                                        <td>{it.ref || '—'}</td>
+                                        <td>{it.error || it.message || '—'}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          )}
+                          {r.report_summary.duplicate_rows?.length > 0 && (
+                            <div className="meta">
+                              {t('rq.dlq_dups_count', { n: r.report_summary.duplicate_rows.length })}:{' '}
+                              {r.report_summary.duplicate_rows.slice(0, 8).map((d) => `${d.ref || '?'} (${d.sheet || ''}#${d.row ?? '?'})`).join(', ')}
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                    )}
                   </div>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span className="badge">{r.status}</span>

@@ -1039,6 +1039,40 @@ async function ensurePitchUsers(client, tenantId) {
 }
 
 // ── Clean Live-Ingest Sandbox Project (`PITCH-LIVE`: 0 rows, ready for live 4-pillar stage upload) ──
+async function ensureDemo05Suspension(client, ctx) {
+  const { tenantId, ceoId, adminId, pmoId } = ctx;
+  const demo05 = (await client.query(
+    `SELECT id FROM projects WHERE tenant_id = $1 AND code = 'DEMO-05' LIMIT 1`,
+    [tenantId],
+  )).rows[0];
+  if (!demo05) return null;
+  const pid = Number(demo05.id);
+  const creatorId = pmoId || adminId;
+  const approverId = ceoId || adminId;
+  const existing = (await client.query(
+    `SELECT id FROM project_suspensions WHERE tenant_id = $1 AND project_id = $2 AND idempotency_key = 'pitch-demo-05-hold-01' LIMIT 1`,
+    [tenantId, pid],
+  )).rows[0];
+  if (existing) return Number(existing.id);
+  const ins = (await client.query(
+    `INSERT INTO project_suspensions
+       (tenant_id, project_id, scope, scope_ids, reason, start_date, expected_duration_days, created_by, approved_by, status, fingerprint, snapshot_id, decision_reason, approved_at, idempotency_key, request_hash)
+     VALUES ($1, $2, 'project', '[]'::jsonb, $3, $4, 45, $5, $6, 'ACTIVE', 'pitch-demo-05-fp-v1', NULL, $7, NOW(), 'pitch-demo-05-hold-01', 'pitch-demo-05-hash-v1')
+     ON CONFLICT (tenant_id, project_id, idempotency_key) DO NOTHING
+     RETURNING id`,
+    [
+      tenantId,
+      pid,
+      'Tạm dừng thi công theo yêu cầu đánh giá an toàn đập mùa mưa lũ (bản ghi mẫu demo).',
+      d(-18),
+      creatorId,
+      approverId,
+      'Phê duyệt tạm dừng bảo toàn nghĩa vụ bảo lãnh và công nợ hiện hữu.',
+    ],
+  )).rows[0];
+  return ins ? Number(ins.id) : null;
+}
+
 async function seedPitchLiveProject(client, ctx) {
   const one = async (sql, p = []) => (await client.query(sql, p)).rows[0];
   const { tenantId, adminId, pmId, siteId, techId, procId, acctId, pmoId, ceoId, hasPolygon } = ctx;
@@ -1121,6 +1155,7 @@ async function main() {
       const client = await ownerDb.getPool().connect();
       try {
         await client.query('BEGIN');
+        await client.query(`DELETE FROM project_suspensions WHERE tenant_id = $1 AND idempotency_key = 'pitch-demo-05-hold-01'`, [tenantId]);
         const res = await deletePitchProject(client, tenantId);
         await client.query('COMMIT');
         console.log(`[pitch-demo-setup] --clean complete: removed ${res.deleted} pitch project(s).`);
@@ -1179,7 +1214,9 @@ async function main() {
         }
         seededLive = { projectId: Number(existingLive.id), reused: true };
       }
+      const demo05SuspensionId = await ensureDemo05Suspension(client, ctx);
       await client.query('COMMIT');
+      seeded.demo05SuspensionId = demo05SuspensionId;
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
       throw e;

@@ -368,6 +368,11 @@ const aiDecWrite = psqlQuery(
 );
 check('ai_decisions append-only với pmo_app', Number(aiDecWrite) === 0, `write grants=${aiDecWrite}`);
 
+const auditTrg = psqlQuery(
+  "SELECT COUNT(*) FROM pg_trigger WHERE tgname IN ('audit_log_immutable_trg','audit_log_no_truncate_trg') AND tgrelid = 'public.audit_log'::regclass",
+);
+check('audit_log immutable triggers (9999cv)', Number(auditTrg) === 2, `triggers=${auditTrg}`);
+
 console.log(`\n=== Schema verify: ${log.filter(l => l.ok).length}/${log.length} PASS ===\n`);
 if (issues.length) {
   console.log('FAILED:', issues);
