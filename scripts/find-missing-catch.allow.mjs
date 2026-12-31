@@ -7,4 +7,18 @@ export const ALLOW = new Map([
        + 'nên Promise.all không thể reject. Thêm .catch ở đây là code chết. '
        + 'Rủi ro còn lại là setState ném lỗi — không xảy ra với các hàm này.',
   }],
+  ['frontend/src/App.jsx', {
+    line: 24,
+    why: 'React.lazy() tự chuyển rejection của dynamic import sang ErrorBoundary gần nhất; '
+       + 'thêm .catch() tại đây sẽ nuốt lỗi và làm Suspense treo hoặc trả component rỗng.',
+  }],
+  ['frontend/src/hq/PlanChange.jsx', {
+    line: 125,
+    why: 'Promise.all chỉ nhận 2 promise đã có .catch riêng trả fallback an toàn, '
+       + 'nên Promise.all không thể reject.',
+  }],
+  ['frontend/src/hq/RfiDrawings.jsx', {
+    line: 73,
+    why: 'Promise.all chỉ nhận 2 promise đã có .catch riêng trả [] nên không thể reject.',
+  }],
 ]);

@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "type": "module",
   "private": true,
-  "description": "PMO Backend \u2014 Express + PostgreSQL, 24 routers, 3 lib helpers",
+  "description": "PMO Backend \u2014 Express + PostgreSQL (61 routers, 124 lib modules)",
   "main": "src/index.js",
   "scripts": {
     "dev": "node --watch src/index.js",

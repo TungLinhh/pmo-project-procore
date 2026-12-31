@@ -28,7 +28,8 @@ const SRC = 'frontend/src';
 
 // Quét **mọi** chuỗi nguyên văn, không giới hạn theo hình dạng khoá: quy ước của
 // repo là truyền chữ Việt làm khoá cho `th()`, nên mẫu `^[a-z0-9_.]+$` bỏ sót 231 chỗ.
-const CALL_T = /\bt\(\s*(['"])([^'"]+)\1/g;
+const CALL_T = /\b(?:t|tr)\(\s*(['"`])([^'"`$]+)\1/g;
+const CALL_T_PREFIX = /\b(?:t|tr)\(\s*`([^`$]+)\$\{/g;
 const CALL_TH = /\bth\(\s*(['"])([^'"]+)\1/g;
 
 // `th()` chỉ cần khoá ở phía EN. Ở phía VI nó trả nguyên đối số, nên đối số phải là
@@ -78,6 +79,13 @@ function note(kind, key, file, detail) {
 
 for (const file of walk(SRC)) {
   const src = readFileSync(file, 'utf8');
+  for (const m of src.matchAll(CALL_T_PREFIX)) {
+    const key = m[1];
+    if (isPrefix(key)) {
+      usedT.add(key);
+      for (const k of vi) if (k.startsWith(key)) usedT.add(k);
+    }
+  }
   for (const m of src.matchAll(CALL_T)) {
     const key = m[2];
     if (isPrefix(key)) {

@@ -376,6 +376,16 @@ export default function CommandCenter() {
   };
   const [showPillarPanel, setShowPillarPanel] = useKeyedState(projectId, false);
 
+  const handleTabKeyDown = (e) => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+    const idx = viewTabs.findIndex((vt) => vt.id === activeTab);
+    const nextIdx = e.key === 'Home' ? 0
+      : e.key === 'End' ? viewTabs.length - 1
+        : (idx + (e.key === 'ArrowRight' ? 1 : -1) + viewTabs.length) % viewTabs.length;
+    e.preventDefault();
+    setActiveTab(viewTabs[nextIdx].id);
+  };
+
   if (!privileged) {
     return (
       <PageShell className="command-center" title={t('nav.command')} description={t('cmd.description')}>
@@ -713,7 +723,13 @@ export default function CommandCenter() {
             )}
           </section>
 
-          <div className="command-view-tabs" role="tablist" aria-label={t('nav.command')} data-testid="command-view-tabs">
+          <div
+            className="command-view-tabs"
+            role="tablist"
+            aria-label={t('nav.command')}
+            data-testid="command-view-tabs"
+            onKeyDown={handleTabKeyDown}
+          >
             {viewTabs.map((tab) => (
               <button
                 key={tab.id}
@@ -789,8 +805,9 @@ export default function CommandCenter() {
                     <DataState kind="loading" />
                   ) : (
                     (() => {
-                      const horizonDate = new Date(`${todayStr}T00:00:00Z`); horizonDate.setUTCDate(horizonDate.getUTCDate() + 42);
-                      const horizonEnd = horizonDate.toISOString().slice(0, 10);
+                      const [hy, hm, hd] = todayStr.split('-').map(Number);
+                      const horizonDate = new Date(hy, hm - 1, hd + 42);
+                      const horizonEnd = `${horizonDate.getFullYear()}-${String(horizonDate.getMonth() + 1).padStart(2, '0')}-${String(horizonDate.getDate()).padStart(2, '0')}`;
                       const rows = visibleItems
                         .filter((i) => i.start && String(i.start).slice(0, 10) <= horizonEnd && String(i.end || i.start).slice(0, 10) >= todayStr)
                         .sort((a, b) => String(a.start).localeCompare(String(b.start)))

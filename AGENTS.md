@@ -8,7 +8,7 @@ npm workspaces (`backend`, `frontend`), ESM, Node 22+, Postgres 16 + pgvector. K
 - `npm test` — 14 suite CI: `api` + `payment-sla` + `shop-approval` + `submittals` + `progress` + `procurement` + `quality` + `control-v2` + `field-input` + `approval-engine` + `legacy-retire` + `legacy-migration` + `data-quality` + `schema`, chạy trên scratch DB do `with-test-db.mjs` dựng. Đầy đủ: `npm run test:all` (+ browser + `tests/tools/schema-audit.mjs`)
 - Một bài: `node tests/e2e/<name>.mjs` · pipeline trên DB scratch: `node tests/e2e/pipeline-guard.mjs` (DB `pmo_pipeline`, tự drop)
 - Nhóm: `test:security` (refresh-reuse + realtime + secrets-hygiene), `test:monitoring`, `test:retention`, `storage:gc`, `test:reconcile`, `test:step1`
-- Lint: `npm run lint --workspace=backend` (**chỉ** `src/index.js` + `src/lib/*.js` + `src/routes/*.js` — `db/` và `services/` KHÔNG được quét) / `--workspace=frontend` (`oxlint`)
+- Lint: `npm run lint --workspace=backend` (`backend/scripts/check-syntax.mjs` quét toàn bộ `backend/src/`, chạy được từ mọi CWD) / `--workspace=frontend` (`oxlint --deny-warnings`)
 - Lint tài liệu: `node scripts/check-docs-status.mjs` — bắt số mục quyết định lỗi thời, khẳng định bản cài mới có dữ liệu mẫu, và số bài kiểm cứng thiếu ngày đo; miễn trừ khai báo trong script và **in ra mỗi lần chạy** (đừng thêm ngoại lệ ngầm). Trạng thái ba tầng: `docs/ACCEPTANCE_STATUS_VI.md`.
 - Postgres local: `./backend/scripts/pg-ctl.sh start` → `127.0.0.1:5433` (`pmo_user`/`pmo_dev_pwd`/`pmo`)
 
@@ -26,7 +26,7 @@ npm workspaces (`backend`, `frontend`), ESM, Node 22+, Postgres 16 + pgvector. K
 - Chỉ `db.prepare()` mới đổi `?`→`$N`; client thô trong `withAudit` phải tự viết `$N`. Gọi hàm dùng `getDb()` **bên trong** transaction ⇒ connection thứ hai từ pool, đủ 10 request song song là chết pool (`sync-pool.mjs`).
 - Lỗi từng dòng trong transaction cần `db.savepoint()`: một câu hỏng là Postgres hỏng **cả** transaction, `try/catch` không cứu được.
 - `NUMERIC` về là **float** (`pg.types.setTypeParser(1700, parseFloat)`). `db.upsert()` sinh `ON CONFLICT … DO UPDATE` — **cần unique index có sẵn**, `setCols` rỗng = DO NOTHING.
-- Migration: `backend/drizzle/*.sql` + ledger `schema_migrations` (checksum). Drift hoặc comment `//` trong SQL = boot fail. **Không sửa file đã apply**, thêm file mới. Thứ tự là rank list trong `db/migrate.js:orderedMigrationFiles` (**100 mục, hiện tới `9999cu_fk_indexes2.sql`, rank 100**; 113 file SQL).
+- Migration: `backend/drizzle/*.sql` + ledger `schema_migrations` (checksum). Drift hoặc comment `//` trong SQL = boot fail. **Không sửa file đã apply**, thêm file mới. Thứ tự là rank list trong `db/migrate.js:orderedMigrationFiles` (**101 mục, hiện tới `9999cv_audit_log_immutable.sql`, rank 101**; 114 file SQL).
 - `backend/src/db/init.js` còn: bootstrap **một** tenant + **một** admin (không dự án/danh mục), đặt hash dev `admin123`, cấp lại `GRANT SELECT` cho `pmo_backup` (thêm bảng mới mà thiếu grant thì `pg_dump` hỏng), và resync sequence bằng `GREATEST(last_value, MAX(id), MAX(audit_log.resource_id))` — `setval(seq, MAX(id))` cuộn lùi và cấp lại id mà `audit_log` (cố ý không FK) vẫn trỏ tới.
 - Zone: `init.js` **không** seed zone. Mọi zone do người dùng hoặc fixture tạo; bài test phải tự dựng zone thuộc dự án của chính nó, không giả định zone id tồn tại sẵn.
 

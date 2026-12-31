@@ -101,7 +101,7 @@ export async function runTvgsEscalation(scopeTenantId = null) {
         if (row.tvgs_escalated_at && businessToday(new Date(row.tvgs_escalated_at)) === businessToday()) return;
         const deadline = submittalDeadline(row, TVGS_REVIEW_DAYS);
         const daysLate = deadline == null ? 0
-          : Math.max(0, Math.floor((Date.now() - new Date(`${deadline}T00:00:00`).getTime()) / 86400000));
+          : Math.max(0, Math.floor((Date.parse(`${businessToday()}T00:00:00Z`) - Date.parse(`${String(deadline).slice(0, 10)}T00:00:00Z`)) / 86400000));
         overdue.push({
           ...project, source: row.source === 'v2' ? 'submittal' : 'material_submittal',
           kind, id: row.id, submittal_code: row.code, days_late: daysLate,

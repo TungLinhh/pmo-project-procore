@@ -1,11 +1,9 @@
-// PMO Backend — Express server (refactored Phase 1+2)
-// Mount routers (tách theo domain) thay vì viết 73 endpoint inline.
+// PMO Backend — Express server
+// Mount routers (tách theo domain) — xem app.use('/api/...') bên dưới.
 //  - lib/auth.js: requireAuth, requireRole, session management
 //  - lib/with-audit.js: transaction wrapper cho business + audit
 //  - lib/tx.js: BEGIN/COMMIT/ROLLBACK
-//  - routes/: 11 file router (auth, projects, issues, audit, kpi, kpi-targets, shop,
-//            material-submittals, payment, notifications, directives, materials,
-//            daily, sync, dashboard, master-data, business-process, upload, me)
+//  - routes/: 61 file router (giữ thứ tự mount có chủ đích)
 
 const isProductionAtBoot = process.env.NODE_ENV === 'production';
 await import('dotenv/config');

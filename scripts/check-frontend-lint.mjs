@@ -55,9 +55,8 @@ if (!denied.length) {
 console.log(`  ✗ ${denied.length} lỗi lint chặn được (ngoài ra còn ${warnings} cảnh báo không chặn):`);
 for (const d of denied) {
   const where = d.labels?.[0]?.span;
-  const line = where ? `${d.filename}:${where.offset !== undefined ? '' : ''}` : d.filename;
-  const pos = where?.offset;
-  console.log(`     ${d.code}  ${d.filename}${pos !== undefined ? ` (offset ${pos})` : ''}`);
+  const pos = where?.line != null ? `:${where.line}` : (where?.offset !== undefined ? ` (offset ${where.offset})` : '');
+  console.log(`     ${d.code}  ${d.filename}${pos}`);
   console.log(`        ${d.message}`);
 }
 console.log('\n     Sửa: thêm import thiếu, bỏ tên không dùng, hoặc dùng useEffect/useEvent đúng chỗ.');

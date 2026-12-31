@@ -11,6 +11,7 @@ import {
 } from '../lib/sso.js';
 import { dec } from '../lib/crypto.js';
 import { verifyTotp } from '../lib/mfa.js';
+import { errorBody } from '../lib/error-body.js';
 
 const router = Router({ mergeParams: true });
 
@@ -95,7 +96,7 @@ router.post('/callback', loginLimiter, async (req, res) => {
          ON CONFLICT (tenant_id, email) DO NOTHING`
       ).runAsync(tenantId, info.email, info.name, cfg.default_role || 'site');
       user = await db.prepare('SELECT * FROM users WHERE tenant_id = ? AND email = ?').getAsync(tenantId, info.email);
-      if (!user) return res.status(500).json({ error: 'Auto-provision that bai' });
+      if (!user) return res.status(500).json(errorBody(new Error('Auto-provision that bai')));
       await ssoAudit(db, tenantId, user.id, user.name, user.role, 'SSO_PROVISION', `SSO tu dong cap ${info.email}`, info.email);
     }
     // Subject da link cho sub khac -> chan (chong chiem doat), admin go link roi thu lai.

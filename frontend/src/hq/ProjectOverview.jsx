@@ -401,7 +401,20 @@ export default function ProjectOverview() {
                   const healthKey = { ON_TRACK: 'data.status.ON_TRACK', WATCH: 'dashboard.state.watch', BEHIND: 'data.status.DELAYED', CRITICAL: 'g.critical' }[health] || 'g.critical';
                   const rowCls = info.overdue > 0 ? 'critical' : (pct < 50 ? 'exception' : '');
                   return (
-                    <tr key={zone} className={rowCls} onClick={() => nav(`/hq/progress?project=${id}&zone=${zone}`)} style={{ cursor: 'pointer' }}>
+                    <tr
+                      key={zone}
+                      className={rowCls}
+                      tabIndex={0}
+                      role="link"
+                      onClick={() => nav(`/hq/progress?project=${id}&zone=${zone}`)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          nav(`/hq/progress?project=${id}&zone=${zone}`);
+                        }
+                      }}
+                      style={{ cursor: 'pointer' }}
+                    >
                       <td><code>{zone}</code></td>
                       <td className="num">{info.total}</td>
                       <td className="num">{info.done}</td>

@@ -52,7 +52,7 @@ function LinesEditor({ lines, setLines, withPrice, testPrefix }) {
     <div className="form-grid">
       {lines.map((line, index) => (
         <div key={index} className="card" style={{ padding: 8 }} data-testid={`${testPrefix}-line`}>
-          <div className="form-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+          <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
             <label>
               <span>{t('proc.material_code')}</span>
               <input className="input" data-testid={`${testPrefix}-line-code-${index}`} value={line.material_code}
@@ -687,7 +687,7 @@ export default function Procurement() {
             {vendors.length === 0 && (
               <div className="card" style={{ padding: 8 }} data-testid="proc-vendor-inline">
                 <p className="meta">{t('proc.no_vendor_hint')}</p>
-                <div className="form-grid" style={{ gridTemplateColumns: '1fr 2fr auto' }}>
+                <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }}>
                   <input className="input" placeholder={t('proc.code')} value={vendorForm.code}
                     onChange={(e) => setVendorForm({ ...vendorForm, code: e.target.value })} />
                   <input className="input" placeholder={t('proc.vendor')} value={vendorForm.name}

@@ -38,7 +38,7 @@ if (unknown.length) {
 }
 if (!process.env.DATABASE_URL) {
   console.error('[demo-showcase-seed] DATABASE_URL chưa được đặt. Đặt DATABASE_URL của DB cần seed rồi chạy lại, ví dụ:');
-  console.error('  DATABASE_URL=postgresql://pmo_user:<pwd>@127.0.0.1:5433/pmo node scripts/demo-showcase-seed.mjs');
+  console.error('  DATABASE_URL=postgresql://pmo_user:<pwd>@<host>:<port>/<db> node scripts/demo-showcase-seed.mjs');
   process.exit(1);
 }
 const { getOwnerDb, closeDb } = await import('../backend/src/db/index.js');

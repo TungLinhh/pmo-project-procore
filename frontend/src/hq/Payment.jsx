@@ -751,7 +751,7 @@ function ErpPanel({ projectId, profiles, setProfiles, pushProfile, setPushProfil
       <div className="u-row u-mb-2">
         <button className="btn btn-secondary" onClick={downloadCsv}><ICON.download size={12} />{t('pay.btn_export_ap')}</button>
         <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
-          <ICON.upload size={12} />{t('pay.btn_import_vendor')}<input type="file" accept=".csv" hidden onChange={importVendors} />
+          <ICON.upload size={12} />{t('pay.btn_import_vendor')}<input type="file" accept=".csv" className="sr-only" onChange={importVendors} />
         </label>
         <select className="input-sm" value={pushProfile} onChange={e => setPushProfile(e.target.value)} aria-label={t('pay.lbl_sftp_profile')}>
           <option value="">{t('pay.pick_sftp_profile')}</option>

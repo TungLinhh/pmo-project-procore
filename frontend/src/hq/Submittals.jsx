@@ -19,7 +19,6 @@ import ApprovalTrail from '../components/ApprovalTrail.jsx';
 import UploadWizard from '../components/UploadWizard.jsx';
 import { ICON } from '../icons.jsx';
 import { toast } from '../components/toast.js';
-import { useConfirm } from '../components/confirm-context.js';
 
 const PAGE_SIZE = 20;
 const TYPES = ['SHOP_DRAWING', 'MATERIAL', 'METHOD_STATEMENT', 'RFI', 'SAMPLE', 'MOCKUP', 'AS_BUILT'];
@@ -41,11 +40,11 @@ const emptyCreate = { type: 'SHOP_DRAWING', code: '', title_vi: '', required_lev
 
 export default function Submittals() {
   useLang();
-  const confirm = useConfirm();
   const canWrite = usePermission('shop', 'write');
   const canApprove = usePermission('shop', 'approve');
   const canUpload = usePermission('file_upload', 'write');
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [voidConfirming, setVoidConfirming] = useState(false);
   const [projectId, setProjectId] = useProjectSelection();
   const [projectError, setProjectError] = useState(null);
   const [searchParams] = useSearchParams();
@@ -266,7 +265,7 @@ export default function Submittals() {
       )}
 
       {(detail || detailError) && (
-        <Modal onClose={() => { setDetail(null); setDetailError(null); }} maxWidth={820}>
+        <Modal onClose={() => { setDetail(null); setDetailError(null); setVoidConfirming(false); }} maxWidth={820}>
           {detailError && <DataState kind="error" error={detailError} />}
           {detail && (
             <div data-testid="submittal-detail">
@@ -298,9 +297,18 @@ export default function Submittals() {
                   </button>
                 )}
                 {canWrite && detail.status !== 'VOID' && (
-                  <button className="btn btn-secondary" disabled={busy} onClick={async () => {
-                    if (await confirm({ message: t('subm.confirm_void') })) run(() => submittals.transition(detail.id, 'VOID'), 'subm.transition_done');
-                  }}>{t('subm.to_void')}</button>
+                  voidConfirming ? (
+                    <>
+                      <span className="meta" role="alert">{t('subm.confirm_void')}</span>
+                      <button type="button" className="btn btn-danger" disabled={busy} data-testid="submittal-void-confirm" onClick={() => {
+                        setVoidConfirming(false);
+                        run(() => submittals.transition(detail.id, 'VOID'), 'subm.transition_done');
+                      }}>{t('subm.to_void')}</button>
+                      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setVoidConfirming(false)}>{t('g.cancel')}</button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setVoidConfirming(true)}>{t('subm.to_void')}</button>
+                  )
                 )}
               </div>
 

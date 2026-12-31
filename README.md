@@ -259,7 +259,7 @@ Backend dev chạy ở `:3000`, Postgres `127.0.0.1:5433`. Mỗi suite tự dự
 | `ACCESS_TTL_SEC` | `86400` | TTL access token |
 | `UPLOADS_DIR` | `backend/uploads` | Mount volume ở prod |
 | `PG_POOL_MAX` | `10` | Pool Postgres duy nhất |
-| `STORAGE_DRIVER` | `local` | `s3` để dành (chưa có SDK) |
+| `STORAGE_DRIVER` | `local` | Hỗ trợ `local` và `s3` (`@aws-sdk/client-s3`, mock bằng `S3_EMULATOR=1`) |
 
 Gặp sự cố (`EADDRINUSE`, mất kết nối PG, drift schema): xem Troubleshooting trong tài liệu kỹ thuật.
 
