@@ -1,11 +1,11 @@
 /* OTD Page */
 .otd-filters {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   align-items: end;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
   background: var(--c-surface);
-  padding: 16px;
+  padding: 10px 12px;
   border-radius: 8px;
 }
 
@@ -21,32 +21,33 @@
 .otd-summary {
   background: var(--c-surface);
   border-radius: 8px;
-  padding: 24px;
+  padding: 14px 18px;
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 16px;
   border-left: 6px solid;
   box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-  margin-bottom: 24px;
+  margin-bottom: 12px;
 }
 
 .otd-pct {
-  font-size: 64px;
+  font-size: 40px;
   font-weight: 800;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .otd-detail {
   flex: 1;
-  font-size: 15px;
-  line-height: 1.8;
+  font-size: 13.5px;
+  line-height: 1.55;
 }
 
 .otd-section {
   background: var(--c-surface);
   border-radius: 8px;
-  padding: 20px;
-  margin-bottom: 20px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.05);
 }
 

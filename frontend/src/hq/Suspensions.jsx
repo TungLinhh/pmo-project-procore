@@ -211,7 +211,7 @@ function ProjectSuspensions({ projectId }) {
 
   const activeIndex = Math.max(0, steps.indexOf(step));
   const stepNav = <ol className="workflow-steps" data-testid="suspension-workflow">{steps.map((name, index) => <li key={name} aria-current={index === activeIndex ? 'step' : undefined}>
-    <button type="button" disabled={index > activeIndex} onClick={() => index < activeIndex && setStep(name)}><span>{index + 1}</span>{t(`susp.step.${name}`)}</button>
+    <button type="button" disabled={index > activeIndex} title={index > activeIndex ? t('susp.reason_step_locked') : undefined} onClick={() => index < activeIndex && setStep(name)}><span>{index + 1}</span>{t(`susp.step.${name}`)}</button>
   </li>)}</ol>;
   const pillarKeys = ['construction', 'shop_drawings', 'materials', 'payments'];
   const checklist = review?.checklist || [];
@@ -311,7 +311,7 @@ function ProjectSuspensions({ projectId }) {
             <label>{t('susp.resume_date')} <input data-testid="resume-date" type="date" required value={resumeDate} onChange={(event) => setResumeDate(event.target.value)} /></label>
             <label>{t('susp.available_days')} <input data-testid="resume-days" type="number" min="1" required value={availableDays} onChange={(event) => setAvailableDays(event.target.value)} /></label>
             <label>{t('planner.reason')} <textarea data-testid="resume-reason" required maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-            <button className="btn" data-testid="resume-submit" disabled={busy || hold.status !== 'ACTIVE' || !resumeDate || !availableDays || !reason.trim()}>{t('susp.submit_resume')}</button>
+            <button className="btn" data-testid="resume-submit" disabled={busy || hold.status !== 'ACTIVE' || !resumeDate || !availableDays || !reason.trim()} title={!busy && (hold.status !== 'ACTIVE' || !resumeDate || !availableDays || !reason.trim()) ? t('susp.reason_submit_locked') : undefined}>{t('susp.submit_resume')}</button>
           </>}
         </form>}
 
@@ -331,7 +331,7 @@ function ProjectSuspensions({ projectId }) {
           {hold && <p>{t('susp.hold')} #{hold.id} · {stateLabel(hold.status)}</p>}
           {mayApprove && draft.status === 'DRAFT' && <>
             <label>{t('planner.approval_reason')} <textarea data-testid="resume-decision-reason" value={decisionReason} maxLength={2000} onChange={(event) => setDecisionReason(event.target.value)} /></label>
-            <button className="btn" data-testid="resume-approve" disabled={busy || draft.result.resume?.status !== 'FEASIBLE' || !decisionReason.trim()} onClick={approveResume}>{t('planner.approve')}</button>
+            <button className="btn" data-testid="resume-approve" disabled={busy || draft.result.resume?.status !== 'FEASIBLE' || !decisionReason.trim()} title={!busy && (draft.result.resume?.status !== 'FEASIBLE' || !decisionReason.trim()) ? t('susp.reason_approve_locked') : undefined} onClick={approveResume}>{t('planner.approve')}</button>
           </>}
           {draft.status === 'APPROVED' && <PageState kind="empty" reason={t('susp.already_resumed')} />}
           <Link to={`/hq/plan-change?project=${projectId}&draft=${draft.id}`}>{t('susp.open_plan')}</Link>

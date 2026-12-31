@@ -319,7 +319,7 @@ export default function ProjectOverview() {
           </label>
           <button className="btn btn-secondary btn-sm" data-testid="evm-load" disabled={evmLoading || evmClosing || !evmAsOf} onClick={() => loadEvm(evmAsOf)}>{t('evm.load')}</button>
           {canCloseEvm && !evm?.period_closed && (
-            <button className="btn btn-secondary btn-sm" data-testid="evm-close" disabled={evmClosing || evmLoading || !evmAsOf || evmAsOf > todayLocal()} onClick={closeEvmPeriod}>{t('evm.close_period')}</button>
+            <button className="btn btn-secondary btn-sm" data-testid="evm-close" disabled={evmClosing || evmLoading || !evmAsOf || evmAsOf > todayLocal()} title={evmAsOf && evmAsOf > todayLocal() ? t('evm.reason_future') : undefined} onClick={closeEvmPeriod}>{t('evm.close_period')}</button>
           )}
           {evmLoading && <span className="meta" role="status">{t('g.loading')}</span>}
         </div>

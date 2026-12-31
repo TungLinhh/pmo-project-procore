@@ -133,7 +133,7 @@ export default function AuditLog() {
         </div>
       )}
       {!loadError && rows.length === 0 && !loading && (
-        <div className="empty" style={{ padding: 60 }}>{t('aud.empty_hint2')}</div>
+        <div className="empty empty-compact">{t('aud.empty_hint2')}</div>
       )}
 
       {rows.length > 0 && (
@@ -152,7 +152,18 @@ export default function AuditLog() {
           <tbody>
             {rows.map(r => (
               <Fragment key={r.id}>
-                <tr style={{ cursor: 'pointer' }} onClick={() => setExpanded(expanded === r.id ? null : r.id)}>
+                <tr
+                  className="clickable-row"
+                  tabIndex={0}
+                  onClick={() => setExpanded(expanded === r.id ? null : r.id)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget && e.target.closest?.('button,a,input,select,textarea')) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setExpanded(expanded === r.id ? null : r.id);
+                    }
+                  }}
+                >
                   <td>{expanded === r.id ? '▼' : '▶'}</td>
                   <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{formatApiDate(r.created_at)}</td>
                   <td>

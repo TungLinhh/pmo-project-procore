@@ -681,8 +681,17 @@ export default function CommandCenter() {
                         return (
                           <tr
                             key={row?.project?.id}
+                            className="clickable-row"
+                            tabIndex={0}
                             data-selected={selected || undefined}
                             onClick={() => setProjectId(row?.project?.id)}
+                            onKeyDown={(e) => {
+                              if (e.target !== e.currentTarget && e.target.closest?.('button,a,input,select,textarea')) return;
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setProjectId(row?.project?.id);
+                              }
+                            }}
                           >
                             <td>
                               <button
@@ -821,7 +830,19 @@ export default function CommandCenter() {
                                 {rows.map((i) => {
                                   const overdue = isItemOverdue(i, todayStr);
                                   return (
-                                    <tr key={i.id} onClick={() => openActivity(i.id)}>
+                                    <tr
+                                      key={i.id}
+                                      className="clickable-row"
+                                      tabIndex={0}
+                                      onClick={() => openActivity(i.id)}
+                                      onKeyDown={(e) => {
+                                        if (e.target !== e.currentTarget && e.target.closest?.('button,a,input,select,textarea')) return;
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault();
+                                          openActivity(i.id);
+                                        }
+                                      }}
+                                    >
                                       <td>
                                         <div>{i.name}</div>
                                         <div className="meta">{formatApiDay(i.start)} → {formatApiDay(i.end)}</div>

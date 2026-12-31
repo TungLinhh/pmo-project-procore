@@ -46,4 +46,5 @@ export const ICON = {
   folder: I(<><path d="M2 4h4l2 2h4v8H2z" /></>),
   bp: I(<><circle cx="4" cy="4" r="2" /><circle cx="12" cy="4" r="2" /><circle cx="4" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><path d="M4 6v4M12 6v4M6 4h4M6 12h4" /></>),
   trash: I(<><path d="M3 4h10M5 4V2h6v2M6 7v5M10 7v5M4 4l1 9h6l1-9" /></>),
+  info: I(<><circle cx="8" cy="8" r="6" /><path d="M8 7v4" /><circle cx="8" cy="4.7" r="0.6" fill="currentColor" /></>),
 };

@@ -119,7 +119,7 @@ export default function AiConfig() {
         <form onSubmit={e=>{e.preventDefault();saveKey();}} className="credential-fields">
           <label>{t('ux.api_key')}<input data-testid="ai-api-key" type="password" autoComplete="new-password" spellCheck={false} value={apiKey} maxLength={250} onChange={e=>setApiKey(e.target.value)} /></label>
           <label>{t('ux.change_reason')}<input data-testid="ai-key-reason" value={keyReason} maxLength={1000} onChange={e=>setKeyReason(e.target.value)} /></label>
-          <button className="btn" data-testid="ai-key-save" disabled={keyBusy||!credential?.encryption_ready||!apiKey.trim()||!keyReason.trim()}>{t('ux.key_save')}</button>
+          <button className="btn" data-testid="ai-key-save" disabled={keyBusy||!credential?.encryption_ready||!apiKey.trim()||!keyReason.trim()} title={!keyBusy && (!credential?.encryption_ready || !apiKey.trim() || !keyReason.trim()) ? t('ai.reason_key_locked') : undefined}>{t('ux.key_save')}</button>
           {credential?.source==='tenant'&&<button type="button" className="btn btn-secondary" disabled={keyBusy||!keyReason.trim()} onClick={()=>saveKey(true)}>{t('ux.key_remove')}</button>}
         </form>
       </section>

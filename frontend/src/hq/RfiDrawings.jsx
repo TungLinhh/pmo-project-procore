@@ -284,7 +284,21 @@ export default function RfiDrawings() {
                 </thead>
                 <tbody>
                   {rfiRows.map((row) => (
-                    <tr key={row.id} data-testid="rfi-row" data-status={row.status} onClick={() => openRfi(row.id)} style={{ cursor: 'pointer' }}>
+                    <tr
+                      key={row.id}
+                      className="clickable-row"
+                      tabIndex={0}
+                      data-testid="rfi-row"
+                      data-status={row.status}
+                      onClick={() => openRfi(row.id)}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget && e.target.closest?.('button,a,input,select,textarea')) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openRfi(row.id);
+                        }
+                      }}
+                    >
                       <td><strong>{row.code}</strong></td>
                       <td>{row.title_vi}</td>
                       <td><RfiBadge status={row.status} /></td>
@@ -335,7 +349,21 @@ export default function RfiDrawings() {
                 </thead>
                 <tbody>
                   {sheetRows.map((row) => (
-                    <tr key={row.id} data-testid="drawing-sheet-row" data-status={row.status} onClick={() => openSheet(row.id)} style={{ cursor: 'pointer' }}>
+                    <tr
+                      key={row.id}
+                      className="clickable-row"
+                      tabIndex={0}
+                      data-testid="drawing-sheet-row"
+                      data-status={row.status}
+                      onClick={() => openSheet(row.id)}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget && e.target.closest?.('button,a,input,select,textarea')) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openSheet(row.id);
+                        }
+                      }}
+                    >
                       <td><strong>{row.code}</strong></td>
                       <td>{row.title_vi || row.title_en || '—'}</td>
                       <td>{row.discipline || '—'}</td>

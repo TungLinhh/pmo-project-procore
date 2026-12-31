@@ -74,9 +74,12 @@
 .command-project-name { color: var(--c-text-2); }
 .command-row-btn,
 .command-zone-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   background: transparent;
   border: none;
-  padding: 0;
+  padding: 2px 0;
   color: var(--c-accent);
   font-weight: 600;
   text-align: left;

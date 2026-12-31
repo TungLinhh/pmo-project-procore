@@ -256,7 +256,7 @@ export default function Login() {
               {busy ? t('login.busy') : t('login.mfa_confirm')}
             </button>
             <div className="login-forgot">
-              <a href="#" onClick={e => { e.preventDefault(); setMfaStep(null); setError(null); }}>{t('login.mfa_back')}</a>
+              <button type="button" className="btn-text" onClick={() => { setMfaStep(null); setError(null); }}>{t('login.mfa_back')}</button>
             </div>
             {error && <div className="login-error" role="alert">{error}</div>}
           </form>
@@ -281,7 +281,7 @@ export default function Login() {
             {/* Without this the form is a dead end: the temporary password is
                 still valid, so going back to sign-in and trying again works. */}
             <div className="login-alt">
-              <a href="#" data-testid="cancel-forced-change" onClick={(e) => { e.preventDefault(); cancelForceChange(); }}>{t('login.mfa_back')}</a>
+              <button type="button" className="btn-text" data-testid="cancel-forced-change" onClick={cancelForceChange}>{t('login.mfa_back')}</button>
             </div>
             {error && <div className="login-error" role="alert">{error}</div>}
           </form>

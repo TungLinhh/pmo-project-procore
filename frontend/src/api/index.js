@@ -293,7 +293,6 @@ export const projects = {
   list: (opts = {}) => request('/projects', opts),
   // Cả dự án đã đóng (màn tổng quan cần mở lại được dự án CLOSED bằng URL).
   listAll: () => request('/projects?include_closed=1'),
-  get: (id) => request(`/projects/${id}`),
   zones: (id) => request(`/projects/${id}/zones`),
   areaHierarchy: (id) => request(`/projects/${id}/area-hierarchy`),
   scheduleBaselines: (id) => request(`/projects/${id}/schedule-baselines`),
@@ -456,7 +455,6 @@ export const correspondences = {
   ack: (id) => request(`/correspondences/${id}/ack`, { method: 'POST' }),
   send: (id, body) => request(`/correspondences/${id}/send`, { method: 'POST', body }),
   voidLetter: (id, reason) => request(`/correspondences/${id}/void`, { method: 'POST', body: { reason } }),
-  printUrl: (id) => `${BASE}/correspondences/${id}/print.html`,
   // Bản in cần Authorization (anchor thường không mang token) — tải blob qua
   // authorizedFetch rồi mở object URL, như mẫu photo/print ở các màn khác.
   printBlobUrl: async (id) => {

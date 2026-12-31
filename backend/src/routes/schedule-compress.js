@@ -474,7 +474,9 @@ router.post('/schedule-scenarios/:id/rollback', ...CAN_APPROVE, async (req, res)
         body: `Scenario #${sc.id} đã trả về ngày kế hoạch gốc. Các ban trở lại nhịp cũ.`,
         severity: 'info', resourceType: 'schedule_scenario', resourceId: Number(sc.id),
       });
-    } catch {}
+    } catch (err) {
+      console.warn('[schedule-compress:notify] rollback notify failed', { scenarioId: sc?.id, projectId: sc?.project_id, error: err?.message });
+    }
     res.json({ ok: true, restored: changes.length });
   } catch (e) {
     // `e.status` thay vì cứ 500: khối bên trong ném 404 (scenario biến mất giữa

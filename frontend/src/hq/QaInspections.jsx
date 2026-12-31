@@ -1,5 +1,6 @@
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { projects, qa, getUser, defaultProjectId } from '../api/index.js';
 import { toast } from '../components/toast.js';
@@ -118,6 +119,10 @@ export default function QaInspections() {
     <div>
       <div className="page-header">
         <div><h1>{t('qa.h1')}</h1><div className="meta">{t('qa.subtitle')}</div></div>
+      </div>
+      <div className="legacy-banner" role="note">
+        <span>{t('qa.legacy_notice')}</span>
+        <Link className="btn btn-secondary btn-sm" to={`/hq/quality${projectId ? `?project=${projectId}` : ''}`}>{t('qa.open_quality')}</Link>
       </div>
       <div className="kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }} data-testid="qa-kpis">
         <div className="kpi-card"><div className="label">{t('qa.lbl_total')}</div><div className="value">{items.length}</div></div>

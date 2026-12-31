@@ -14,6 +14,7 @@ import { usePermissions } from '../hooks/usePermission.js';
 import DatabaseReadinessNotice from './DatabaseReadinessNotice.jsx';
 import { formatApiTime } from '../utils/datetime.js';
 import WorkspaceTabs from './WorkspaceTabs.jsx';
+import BackButton from './BackButton.jsx';
 import { settingsPageForPath } from '../governance/settings-pages.js';
 import { dataPageLabelForPath } from '../hq/data-catalog-definitions.js';
 
@@ -30,7 +31,7 @@ const WORKSPACES = [
     { to: '/hq/correspondences', labelKey: 'nav.correspondences' },
   ] },
   { id: 'materials', group: 'pillars', to: '/hq/procurement', labelKey: 'nav.materials', icon: ICON.materials, routes: ['/hq/procurement'] },
-  { id: 'progress', group: 'pillars', to: '/hq/construction', labelKey: 'workspace.progress', icon: ICON.progress, routes: ['/hq/progress', '/hq/construction', '/hq/manpower', '/hq/qa', '/hq/quality', '/hq/daily-report'], tabs: [
+  { id: 'progress', group: 'pillars', to: '/hq/construction', labelKey: 'workspace.progress', icon: ICON.progress, routes: ['/hq/progress', '/hq/construction', '/hq/manpower', '/hq/qa', '/hq/quality', '/hq/daily-report', '/hq/otd'], tabs: [
     // Thứ tự tự nhiên từ hiện trường đến lịch: khối lượng -> nhật ký -> nhân lực -> chất lượng -> lịch.
     // Route /hq/qa vẫn hoạt động cho deep-link nhưng bỏ khỏi tab chính để tránh trùng với /hq/quality.
     { to: '/hq/construction', labelKey: 'nav.construction' },
@@ -46,7 +47,7 @@ const WORKSPACES = [
     { to: '/hq/suspensions', labelKey: 'susp.title' },
     { to: '/hq/approval', labelKey: 'nav.approval' },
   ] },
-  { id: 'data', to: '/hq/data', labelKey: 'workspace.data', icon: ICON.database, pinned: true, routes: ['/hq/data', '/hq/projects', '/hq/uploads', '/hq/data-readiness', '/hq/bim', '/hq/otd', '/hq/explorer'], tabs: [
+  { id: 'data', to: '/hq/data', labelKey: 'workspace.data', icon: ICON.database, pinned: true, routes: ['/hq/data', '/hq/uploads', '/hq/data-readiness', '/hq/bim', '/hq/explorer'], tabs: [
     { to: '/hq/data', labelKey: 'data.tab_catalog', end: true },
     { to: '/hq/uploads', labelKey: 'nav.uploads' },
     { to: '/hq/explorer', labelKey: 'nav.explorer' },
@@ -243,8 +244,19 @@ export default function HqShell() {
   });
   const activeWorkspace = workspaceForPath(location.pathname);
   const activeTab = tabForPath(activeWorkspace, location.pathname);
+  const isProjectOverview = /^\/hq\/projects\/[^/]+/.test(location.pathname);
+  const isIssueDetail = /^\/hq\/issues\/item/.test(location.pathname);
+  const isBimViewer = /^\/hq\/bim\/[^/]+/.test(location.pathname);
+  const isDataTable = /^\/hq\/data\/tables\//.test(location.pathname);
+  const isOtd = /^\/hq\/otd/.test(location.pathname);
   const activeSettingsPage = activeWorkspace?.id === 'settings' ? settingsPageForPath(location.pathname) : null;
   const activeDataPageLabel = activeWorkspace?.id === 'data' ? dataPageLabelForPath(location.pathname) : null;
+  const fallbackBackTo = isIssueDetail ? `/hq/issues${projectId ? `?project=${projectId}` : ''}`
+    : isBimViewer ? `/hq/bim${projectId ? `?project=${projectId}` : ''}`
+      : isDataTable ? `/hq/data${projectId ? `?project=${projectId}` : ''}`
+        : isProjectOverview ? `/hq/data/tables/projects${projectId ? `?project=${projectId}` : ''}`
+          : isOtd ? `/hq/progress${projectId ? `?project=${projectId}` : ''}`
+            : (activeTab && activeWorkspace ? `${activeWorkspace.to}${projectId ? `?project=${projectId}` : ''}` : null);
   useEffect(() => {
     if (activeWorkspace && activeTab) rememberTab(activeWorkspace.id, activeTab.to);
     // rememberTab is stable in behavior and intentionally omitted to avoid a write loop.
@@ -295,6 +307,7 @@ export default function HqShell() {
     const target = availableTabs.some((tab) => tab.to === remembered) ? remembered : availableTabs[0]?.to || workspace.to;
     return projectId ? `${target}?project=${projectId}` : target;
   };
+  const workspaceHref = activeWorkspace ? navTarget(activeWorkspace) : (projectId ? `/hq?project=${projectId}` : '/hq');
   const workspaceTabs = (activeWorkspace?.tabs || [])
     .filter((tab) => isPathAvailable(tab.to, tab) && (activeWorkspace.id !== 'shop' || canReadShop))
     .map((tab) => ({
@@ -399,38 +412,66 @@ export default function HqShell() {
             <div className="shell-user-name">{user.full_name || user.email}</div>
             <div className="shell-user-role">{user.is_ceo ? 'CEO' : user.role}{plan ? ` · ${plan}` : ''}</div>
           </div>
-          <button className="field-icon-btn" style={{ padding: '4px 8px', minHeight: 28, fontSize: 11 }} onClick={logout} title={t('shell.logout')} aria-label={t('shell.logout')}>
-            <ICON.logout size={13} />
+          <button className="shell-logout-btn" onClick={logout} title={t('shell.logout')} aria-label={t('shell.logout')}>
+            <ICON.logout size={14} />
           </button>
         </div>
       </aside>
       <div className="shell-main">
         <div className="shell-header">
-          <nav className="workspace-heading" aria-label={t('workspace.breadcrumb')} data-testid="workspace-breadcrumb">
-            {!activeTab && !activeSettingsPage && activeWorkspace?.id !== 'data' && <><span>{t('nav.projects')}</span><ICON.chevron size={13} /></>}
-            <span>{activeWorkspace ? t(activeWorkspace.labelKey) : t('shell.title')}</span>
-            {activeTab && <><ICON.chevron size={13} /><span aria-current="page">{t(activeTab.labelKey)}</span></>}
-            {!activeTab && activeSettingsPage && <><ICON.chevron size={13} /><span aria-current="page">{t(activeSettingsPage.labelKey)}</span></>}
-            {!activeTab && activeDataPageLabel && <><ICON.chevron size={13} /><span aria-current="page">{t(activeDataPageLabel)}</span></>}
-          </nav>
+          <div className="shell-header-nav">
+            <BackButton
+              fallbackTo={fallbackBackTo}
+              compact={false}
+              className="shell-back-btn"
+              testId="shell-back-button"
+            />
+            <nav className="workspace-heading" aria-label={t('workspace.breadcrumb')} data-testid="workspace-breadcrumb">
+              {isProjectOverview ? (
+                <>
+                  <Link to={`/hq/data/tables/projects${projectId ? `?project=${projectId}` : ''}`}>{t('nav.projects')}</Link>
+                  <ICON.chevron size={13} />
+                  <span aria-current="page">{location.pathname.split('/').pop()}</span>
+                </>
+              ) : (
+                <>
+                  {!activeTab && !activeSettingsPage && activeWorkspace?.id !== 'data' && (
+                    <>
+                      <Link to={`/hq/data/tables/projects${projectId ? `?project=${projectId}` : ''}`}>{t('nav.projects')}</Link>
+                      <ICON.chevron size={13} />
+                    </>
+                  )}
+                  {(activeTab || activeSettingsPage || activeDataPageLabel || isOtd) && activeWorkspace ? (
+                    <Link to={workspaceHref}>{t(activeWorkspace.labelKey)}</Link>
+                  ) : (
+                    <span>{activeWorkspace ? t(activeWorkspace.labelKey) : t('shell.title')}</span>
+                  )}
+                  {activeTab && <><ICON.chevron size={13} /><span aria-current="page">{t(activeTab.labelKey)}</span></>}
+                  {!activeTab && isOtd && <><ICON.chevron size={13} /><span aria-current="page">{t('nav.progress')}</span></>}
+                  {!activeTab && activeSettingsPage && <><ICON.chevron size={13} /><span aria-current="page">{t(activeSettingsPage.labelKey)}</span></>}
+                  {!activeTab && activeDataPageLabel && <><ICON.chevron size={13} /><span aria-current="page">{t(activeDataPageLabel)}</span></>}
+                </>
+              )}
+            </nav>
+          </div>
           <div className="workspace-project"><ProjectPicker value={projectId} onChange={setProjectId} allowAll={location.pathname === '/hq/assistant'} placeholder={t('opsui.project_context')} /></div>
           <div className="shell-header-right">
             {dataAtStr && <span className="shell-freshness"><span className="dot" />{t('shell.synced')} {dataAtStr}</span>}
             <button
-              className="field-icon-btn"
+              className="shell-icon-btn shell-lang-btn"
               onClick={toggleLang}
               title={getLang() === 'vi' ? t('shell.to_en') : t('shell.to_vi')}
-              style={{ background: 'transparent', border: '1px solid var(--c-border)', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}
+              aria-label={getLang() === 'vi' ? t('shell.to_en') : t('shell.to_vi')}
             >
               {getLang() === 'vi' ? 'EN' : 'VI'}
             </button>
             <button
-              className="field-icon-btn theme-toggle"
+              className="shell-icon-btn theme-toggle"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               title={theme === 'dark' ? t('shell.light') : t('shell.dark')}
-              style={{ background: 'transparent', border: '1px solid var(--c-border)', borderRadius: 6, padding: '4px 8px', cursor: 'pointer' }}
+              aria-label={theme === 'dark' ? t('shell.light') : t('shell.dark')}
             >
-              {theme === 'dark' ? <ICON.sun size={14} /> : <ICON.moon size={14} />}
+              {theme === 'dark' ? <ICON.sun size={15} /> : <ICON.moon size={15} />}
             </button>
             <BellDropdown />
           </div>

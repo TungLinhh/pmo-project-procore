@@ -713,7 +713,7 @@ table code { background: var(--c-surface-2); padding: 1px 5px; border-radius: 3p
 .pillar-card h3 { margin: 0; }
 
 .pillar-skeleton {
-  min-height: 148px;
+  min-height: 112px;
   overflow: hidden;
 }
 .pillar-skeleton strong,

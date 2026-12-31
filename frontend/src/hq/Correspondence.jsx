@@ -256,7 +256,21 @@ export default function Correspondence() {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id} data-testid="correspondence-row" data-status={row.status} onClick={() => openDetail(row.id)} style={{ cursor: 'pointer' }}>
+                <tr
+                  key={row.id}
+                  className="clickable-row"
+                  tabIndex={0}
+                  data-testid="correspondence-row"
+                  data-status={row.status}
+                  onClick={() => openDetail(row.id)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget && e.target.closest?.('button,a,input,select,textarea')) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openDetail(row.id);
+                    }
+                  }}
+                >
                   <td><strong>{row.code}</strong></td>
                   <td>{row.subject}</td>
                   <td>{label('corr.kind', row.kind)}</td>

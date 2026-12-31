@@ -245,6 +245,7 @@ export function FieldIssue() {
         {/* Chưa có dự án thì ảnh không có báo cáo nào để gắn: chặn trước khi mở
             hộp chọn file thay vì mở ra rồi im lặng bỏ qua file đã chọn. */}
         <label className="field-button" data-testid="field-photo-pick"
+          title={!projectId ? t('fld.pick_project') : undefined}
           style={{ marginTop: 12, textAlign: 'center', cursor: projectId ? 'pointer' : 'not-allowed' }}
           onClick={(e) => { if (!projectId) { e.preventDefault(); setPhotoPickError(true); } }}>
           <ICON.camera size={14} />{uploading ? t('fld.busy_uploading') : t('fld.photo_pick')}

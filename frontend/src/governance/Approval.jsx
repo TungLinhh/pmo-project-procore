@@ -302,7 +302,7 @@ function ApprovalContent({ access }) {
       ))}
 
       {totalPending === 0 && !loading && (
-        <div className="empty" style={{ marginTop: 30, padding: 40, textAlign: 'center', color: 'var(--c-text-2)' }}>{t('ap.toast_all_done')}</div>
+        <div className="empty empty-compact" style={{ textAlign: 'center', color: 'var(--c-text-2)' }}>{t('ap.toast_all_done')}</div>
       )}
 
       {rejectModal && (

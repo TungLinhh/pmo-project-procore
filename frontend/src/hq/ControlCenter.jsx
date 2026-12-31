@@ -514,7 +514,7 @@ export default function ProjectControlCenter() {
           Tránh ticket "số liệu sai" khi dự án mới tạo chưa upload. */}
       {!loading && selectedProject && !hasV2Data && !schedule.length && !shopData.length && !materialData.length && !paymentData.length && (
         <div className="section">
-          <div className="empty" style={{ padding: '28px 16px', textAlign: 'center' }}>
+          <div className="empty empty-compact" style={{ textAlign: 'center' }}>
             <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>{t('cc.empty_title')}</div>
             <div style={{ fontSize: 12.5, color: 'var(--c-text-2)', marginBottom: 12 }}>{t('cc.empty_help')}</div>
             {/* The header button is gated to admin/PM; this one was not, so a
@@ -525,7 +525,7 @@ export default function ProjectControlCenter() {
       )}
 
       {!loading && !selectedProject && !loadError && (
-        <div className="section empty" style={{ padding: '28px 16px', textAlign: 'center' }}>
+        <div className="section empty empty-compact" style={{ textAlign: 'center' }}>
           <strong>{t('cc.empty_no_project')}</strong>
           <div style={{ marginTop: 6 }}>{t('cc.empty_pick_project')}</div>
         </div>
@@ -601,9 +601,10 @@ export default function ProjectControlCenter() {
         ) : (
         <div className="pillar-grid layer-stack">
           {/* Shopdrawing L1 (SRS Mục 2.1 + 5) */}
-          <div
-            className={`pillar-card${layerWaiting('shop') ? ' is-waiting' : ''}`}
-            onClick={() => nav(`/hq/shop${selectedProject ? `?project=${selectedProject}` : ''}`)}
+          <button
+            type="button"
+            className={`pillar-card pillar-card-btn${layerWaiting('shop') ? ' is-waiting' : ''}`}
+            onClick={() => nav(`/hq/submittals${selectedProject ? `?project=${selectedProject}` : ''}`)}
           >
             {layerWaiting('shop') && <div className="gate-banner" title={layerReasonFull('shop')}>{layerReason('shop')}</div>}
             <div className="head">
@@ -628,12 +629,13 @@ export default function ProjectControlCenter() {
               <SCurveMini curve={sCurves?.shop} title={t('sl.ph_scurve')} />
             </div>
             <div className="view-link">{t('cc.btn_detail')}<ICON.arrow size={11} /></div>
-          </div>
+          </button>
 
           {/* Material L2 (SRS Mục 2.2 + 5) */}
-          <div
-            className={`pillar-card${layerWaiting('material') ? ' is-waiting' : ''}`}
-            onClick={() => nav(`/hq/materials${selectedProject ? `?project=${selectedProject}` : ''}`)}
+          <button
+            type="button"
+            className={`pillar-card pillar-card-btn${layerWaiting('material') ? ' is-waiting' : ''}`}
+            onClick={() => nav(`/hq/procurement${selectedProject ? `?project=${selectedProject}` : ''}`)}
           >
             {layerWaiting('material') && <div className="gate-banner" title={layerReasonFull('material')}>{layerReason('material')}</div>}
             <div className="head">
@@ -658,11 +660,12 @@ export default function ProjectControlCenter() {
               <SCurveMini curve={sCurves?.material} title={t('cc.scurve_material')} />
             </div>
             <div className="view-link">{t('cc.btn_detail')}<ICON.arrow size={11} /></div>
-          </div>
+          </button>
 
           {/* Construction + manpower L3 (SRS Mục 2.3 + 5) */}
-          <div
-            className={`pillar-card${layerWaiting('manpower') ? ' is-waiting' : ''}`}
+          <button
+            type="button"
+            className={`pillar-card pillar-card-btn${layerWaiting('manpower') ? ' is-waiting' : ''}`}
             onClick={() => nav(`/hq/progress${selectedProject ? `?project=${selectedProject}` : ''}`)}
           >
             {layerWaiting('manpower') && <div className="gate-banner" title={layerReasonFull('manpower')}>{layerReason('manpower')}</div>}
@@ -694,11 +697,12 @@ export default function ProjectControlCenter() {
               )}
             </div>
             <div className="view-link">{t('cc.btn_detail')}<ICON.arrow size={11} /></div>
-          </div>
+          </button>
 
           {/* Payment L4 (SRS Mục 2.4 + 5) */}
-          <div
-            className={`pillar-card${layerWaiting('payment') ? ' is-waiting' : ''}`}
+          <button
+            type="button"
+            className={`pillar-card pillar-card-btn${layerWaiting('payment') ? ' is-waiting' : ''}`}
             onClick={() => nav(`/hq/payment${selectedProject ? `?project=${selectedProject}` : ''}`)}
           >
             {layerWaiting('payment') && <div className="gate-banner" title={layerReasonFull('payment')}>{layerReason('payment')}</div>}
@@ -723,10 +727,10 @@ export default function ProjectControlCenter() {
               <SCurveMini curve={sCurves?.payment} title={t('cc.scurve_payment')} />
             </div>
             <div className="view-link">{t('cc.btn_detail')}<ICON.arrow size={11} /></div>
-          </div>
+          </button>
 
           {/* Optional extension pillar. The four SRS core cards above are unchanged. */}
-          <button type="button" className="pillar-card" onClick={() => nav(`/hq/qa?project=${selectedProject}`)}>
+          <button type="button" className="pillar-card pillar-card-btn" onClick={() => nav(`/hq/quality${selectedProject ? `?project=${selectedProject}` : ''}`)}>
             <div className="head">
               <h3><span className="layer-tag">+</span> QA/QC</h3>
               <span className={`badge ${qaInfo?.failed ? 'workflow-REJECTED' : 'workflow-APPROVED'}`}>

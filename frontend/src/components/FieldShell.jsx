@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from 'react';
 import { getUser, setToken, setUser, auth, projects, request, defaultProjectId } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import ProjectPicker from './ProjectPicker.jsx';
+import BackButton from './BackButton.jsx';
 import '../styles/field.css';
 import '../styles/operations.css';
 
@@ -82,9 +83,13 @@ export default function FieldShell() {
             {getLang() === 'vi' ? 'EN' : 'VI'}
           </button>
         {showBack ?
-          <button className="field-back" onClick={() => nav(-1)} title={t('fld.btn_back_plain')}>
-            <ICON.back size={14} /><span className="field-action-label">{t('fld.btn_back_plain')}</span>
-          </button> :
+          <BackButton
+            fallbackTo={projectId ? `/field?project=${projectId}` : '/field'}
+            label={t('fld.btn_back_plain')}
+            className="field-back"
+            alwaysShow={true}
+            testId="field-back-button"
+          /> :
           <button className="field-back" onClick={logout} title={t('fsh.btn_logout')}>
             <ICON.logout size={14} /><span className="field-action-label">{t('fsh.btn_logout')}</span></button>
         }

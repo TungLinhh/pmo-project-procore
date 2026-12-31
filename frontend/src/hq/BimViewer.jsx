@@ -5,6 +5,7 @@
 // Graceful: parse/geometry failure → metadata + download fallback, never blank.
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import BackButton from '../components/BackButton.jsx';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { IfcAPI, IFCWALL, IFCSLAB, IFCCOLUMN, IFCBEAM, IFCROOF, IFCSTAIR, IFCWINDOW, IFCDOOR, IFCBUILDINGELEMENTPROXY } from 'web-ifc';
@@ -185,8 +186,11 @@ export default function BimViewer() {
             {state.phase === 'error' && `${t('fld.err_generic')}${state.error}`}
           </div>
         </div>
+        <div className="page-header-right">
+          <BackButton fallbackTo="/hq/bim" label={t('id.btn_back_to_list')} testId="bim-viewer-back" />
+        </div>
       </div>
-      <div ref={mountRef} data-testid="bim-canvas" style={{ width: '100%', minHeight: 420, border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden' }} />
+      <div ref={mountRef} data-testid="bim-canvas" style={{ width: '100%', minHeight: 'min(420px, 55vh)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden' }} />
       {state.phase === 'ready' && (
         <div className="filter-bar" style={{ marginTop: 8 }}>
           {/* Tham số không tên `t` — xem scripts/check-i18n-shadow.mjs */}

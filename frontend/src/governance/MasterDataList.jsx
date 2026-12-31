@@ -246,15 +246,25 @@ export default function MasterDataList() {
                  </tr>
                </thead>
                 <tbody>
-                  {page.visible.map((row, i) => (
+                  {page.visible.map((row, i) => {
+                    const rowClickable = resource === 'business-processes' && Boolean(row.code);
+                    return (
                     <tr key={row.id || i}
-                      onClick={resource === 'business-processes' && row.code ? () => toggleBp(row.code) : undefined}
-                      style={{
-                        ...(resource === 'business-processes' && row.code ? { cursor: 'pointer' } : {}),
+                      className={rowClickable ? 'clickable-row' : undefined}
+                      tabIndex={rowClickable ? 0 : undefined}
+                      onClick={rowClickable ? () => toggleBp(row.code) : undefined}
+                      onKeyDown={rowClickable ? (e) => {
+                        if (e.target !== e.currentTarget && e.target.closest?.('button,a,input,select,textarea')) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleBp(row.code);
+                        }
+                      } : undefined}
+                      style={
                         // Bản ghi đã ẩn: làm mờ để không ai vô tình chọn phải cái
                         // không dùng được nữa.
-                        ...(row.status === 'INACTIVE' ? { opacity: 0.5 } : {}),
-                      }}
+                        row.status === 'INACTIVE' ? { opacity: 0.5 } : undefined
+                      }
                       title={resource === 'business-processes' ? t('md.click_steps') : undefined}>
                       {cols.map((c) => <td key={c.key}><code>{cellValue(row, c.key, { teamNames, workerNames })}</code></td>)}
                       {showActions && (
@@ -277,7 +287,8 @@ export default function MasterDataList() {
                         </td>
                       )}
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
               {resource === 'business-processes' && (bpLoading ? <div className="empty">{t('md.loading_steps')}</div> : bpDetail && (

@@ -297,7 +297,19 @@ export default function ProgressDetail() {
                 const h = healthOf(item);
                 const cls = h === OVERDUE || h === HEALTH.CRITICAL ? 'critical' : h === HEALTH.BEHIND ? 'exception' : '';
                 return (
-                  <tr key={item.id} className={cls} onClick={() => openDrill(item)} style={{ cursor: 'pointer' }}>
+                  <tr
+                    key={item.id}
+                    className={cls ? `${cls} clickable-row` : 'clickable-row'}
+                    tabIndex={0}
+                    onClick={() => openDrill(item)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget && e.target.closest?.('button,a,input,select,textarea')) return;
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openDrill(item);
+                      }
+                    }}
+                  >
                     <td><code>{item.zone_code}</code></td>
                     <td>{item.level_roman || item.level_arabic || '—'}</td>
                     <td style={{ maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(getLang() === 'en' ? item.name_en || item.name_vi : item.name_vi || item.name_en) || '—'}</td>

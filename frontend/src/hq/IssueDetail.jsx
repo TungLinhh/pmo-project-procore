@@ -2,13 +2,14 @@
 // Mục 6.5 - hiển thị issue + directives (CEO/PMO chỉ thị) + audit log + form gửi chỉ thị mới
 import { useEffect, useState } from 'react';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { issues, directives, audit, getUser } from '../api/index.js';
 import { ICON } from '../icons.jsx';
 import { toast } from '../components/toast.js';
 import { relativeTimeVi } from '../utils/datetime.js';
 import { t, th, useLang } from '../i18n/index.js';
 import DataState from '../components/PageState.jsx';
+import BackButton from '../components/BackButton.jsx';
 import { usePermission } from '../hooks/usePermission.js';
 
 const DETAIL_STATUS_KEY = {
@@ -39,7 +40,6 @@ export default function IssueDetail() {
   useLang(); // re-render table headers on VI/EN toggle
   const [params] = useSearchParams();
   const itemId = params.get('item') || params.get('issue');
-  const nav = useNavigate();
   const [directiveText, setDirectiveText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [recipients, setRecipients] = useState([]); // {id,name,role}
@@ -96,7 +96,7 @@ export default function IssueDetail() {
             <div className="meta">{t('id.empty_select')}</div>
           </div>
         </div>
-        <div className="empty" style={{ padding: 60 }}>{t('id.empty_none')}<a href="#" onClick={e => { e.preventDefault(); nav('/hq/issues'); }}>{t('id.btn_view_list')}</a>
+        <div className="empty empty-compact">{t('id.empty_none')} <Link to="/hq/issues">{t('id.btn_view_list')}</Link>
         </div>
       </div>
     );
@@ -111,7 +111,7 @@ export default function IssueDetail() {
           <h1>{t('issdetail.h1')}</h1>
         </div>
         <div className="page-header-right">
-          <button className="btn btn-secondary" onClick={() => nav('/hq/issues')}>{t('id.btn_back_to_list')}</button>
+          <BackButton fallbackTo="/hq/issues" label={t('id.btn_back_to_list')} testId="issue-back-button" />
         </div>
       </div>
       <DataState kind="error" reason={`${t('id.err_not_found')} #${itemId}`} retry={load} />
@@ -133,7 +133,7 @@ export default function IssueDetail() {
           <div className="meta">{t('id.issue_meta', { id: issue.id, category: issue.category, when: relativeTimeVi(issue.created_at) })}</div>
         </div>
         <div className="page-header-right">
-          <button className="btn btn-secondary" onClick={() => nav(-1)}>{t('id.btn_back_to_list')}</button>
+          <BackButton fallbackTo="/hq/issues" label={t('id.btn_back_to_list')} testId="issue-back-button" />
         </div>
       </div>
 

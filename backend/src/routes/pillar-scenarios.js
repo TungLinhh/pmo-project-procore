@@ -52,7 +52,9 @@ async function notifyCrew(db, req, sc, title, body, severity) {
       tenantId: req.user.tenant_id, projectId: sc.project_id,
       title, body, severity, resourceType: 'pillar_scenario', resourceId: Number(sc.id),
     });
-  } catch {}
+  } catch (err) {
+    console.warn('[pillar-scenarios:notify] failed', { scenarioId: sc?.id, projectId: sc?.project_id, error: err?.message });
+  }
 }
 
 function storedShiftDays(type, params, result) {

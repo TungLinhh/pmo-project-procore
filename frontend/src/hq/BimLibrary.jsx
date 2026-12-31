@@ -1,4 +1,6 @@
 import PageState from '../components/PageState.jsx';
+import { Link } from 'react-router-dom';
+import BackButton from '../components/BackButton.jsx';
 import { useProjectSelection } from '../hooks/useProjectSelection.js';
 // BIM model library (Wave 3 C1): upload .ifc, version table
 // with parsed storeys/spaces, zone link + suggestions, project quota display.
@@ -115,6 +117,9 @@ export default function BimLibrary() {
           <h1>{t('bim.h1')}</h1>
           <div className="meta">{t('bim.subtitle')}{fmtMB(usedBytes)} / 2048 MB</div>
         </div>
+        <div className="page-header-right">
+          <BackButton fallbackTo={`/hq/data${selectedProject ? `?project=${selectedProject}` : ''}`} label={t('nav.back_to_hub')} testId="bim-back-button" />
+        </div>
       </div>
 
       <div className="section">
@@ -137,7 +142,7 @@ export default function BimLibrary() {
             />
           </label>
           <input data-testid="bim-zone-code" value={zoneCode} onChange={e => setZoneCode(e.target.value)} placeholder={t('bim.zone_ph')} style={{ padding: 6, width: 280 }} />
-          <button className="btn" onClick={upload} disabled={busy || !file}>
+          <button className="btn" onClick={upload} disabled={busy || !file} title={!file ? t('up.reason_missing_step') : undefined}>
             <ICON.upload size={12} />{busy ? t('bim.busy_loading') : t('bim.btn_upload')}
           </button>
         </div>
@@ -170,7 +175,7 @@ export default function BimLibrary() {
                      {downloading === m.id ? t('bim.busy_loading') : t('bim.btn_download_ifc')}
                    </button>
                    : <span className="badge" title={m.status || 'STAGED'}>{m.status || 'STAGED'}</span>}</td>
-                 <td><a href={`/hq/bim/${m.id}`} style={{ fontSize: 12 }}>{t('bim.btn_view3d')}</a></td>
+                 <td><Link to={`/hq/bim/${m.id}${selectedProject ? `?project=${selectedProject}` : ''}`} style={{ fontSize: 12 }}>{t('bim.btn_view3d')}</Link></td>
                </tr>
              );
            })}

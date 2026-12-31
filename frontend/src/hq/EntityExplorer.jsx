@@ -351,11 +351,19 @@ export default function EntityExplorer({ defaultProjectId, apiBasePath = '/api/e
                       {(rowsResource.data?.rows || []).map((row) => (
                         <tr
                           key={row.id}
+                          className="clickable-row"
+                          tabIndex={0}
                           data-testid="entity-row"
                           data-entity-type={entity.code}
                           data-entity-id={row.id}
                           onClick={() => openObject(entity.code, row.id)}
-                          style={{ cursor: 'pointer' }}
+                          onKeyDown={(e) => {
+                            if (e.target !== e.currentTarget && e.target.closest?.('button,a,input,select,textarea')) return;
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              openObject(entity.code, row.id);
+                            }
+                          }}
                         >
                           <td>
                             <button

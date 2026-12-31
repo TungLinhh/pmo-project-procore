@@ -42,7 +42,9 @@ async function insertNotification(db, tenantId, userId, title, body, projectId, 
     try {
       const { publish } = await import('../lib/events.js');
       publish(userId, { type: 'notification.created', id: info.lastInsertRowid, severity, title, resource_type: resourceType, resource_id: resourceId, project_id: projectId || null });
-    } catch {}
+    } catch (err) {
+      console.warn('[jobs:notify] realtime publish failed', { userId, resourceType, resourceId, error: err?.message });
+    }
   });
 }
 
@@ -190,7 +192,9 @@ export async function runTvgsEscalation(scopeTenantId = null) {
           submittal_id: sub.id, submittal_code: sub.submittal_code,
           project_id: sub.project_id, days_late: daysLate, source: resourceType,
         });
-      } catch {}
+      } catch (err) {
+        console.warn('[jobs:webhook] submittal.overdue emit failed', { submittalId: sub.id, projectId: sub.project_id, error: err?.message });
+      }
 
       escalated.push({
         id: sub.id,

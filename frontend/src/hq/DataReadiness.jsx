@@ -220,7 +220,8 @@ function ProjectDataReadiness({ projectId }) {
                     className="btn btn-primary"
                     data-testid="mapping-approve"
                     disabled={busy || draft.error_count > 0}
-                    onClick={() => act(async () => setDraft(await request(`${base}/${draft.id}/approve`, { method: 'POST', body: JSON.stringify({ reason }) })))}
+                    title={draft.error_count > 0 ? t('readiness.reason_errors') : undefined}
+                    onClick={() => act(async () => setDraft(await request(`${base}/${draft.id}/approve`, { method: 'POST', body: { reason } })))}
                   >
                     {t('planner.approve')}
                   </button>
@@ -228,7 +229,7 @@ function ProjectDataReadiness({ projectId }) {
                     type="button"
                     className="btn btn-secondary"
                     disabled={busy}
-                    onClick={() => act(async () => setDraft(await request(`${base}/${draft.id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) })))}
+                    onClick={() => act(async () => setDraft(await request(`${base}/${draft.id}/reject`, { method: 'POST', body: { reason } })))}
                   >
                     {t('planner.reject')}
                   </button>

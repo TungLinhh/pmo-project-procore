@@ -422,7 +422,7 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
                   <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>{t('up.pick_folder')}<input type="file" webkitdirectory="" directory="" className="sr-only" onChange={e => { collectFiles(e.target.files); e.target.value = ''; }} />
                   </label>
                   {bulkFiles.length > 0 && (
-                    <button data-testid="bulk-stage" className="btn" onClick={handleBulkUpload} disabled={bulkBusy || resendable.length === 0}>
+                    <button data-testid="bulk-stage" className="btn" onClick={handleBulkUpload} disabled={bulkBusy || resendable.length === 0} title={!bulkBusy && resendable.length === 0 ? t('up.reason_missing_step') : undefined}>
                       {bulkBusy ? t('up.busy_staging') : t('up.stage_files', { n: resendable.length })}
                     </button>
                   )}
@@ -644,11 +644,11 @@ export default function UploadWizard({ open, onClose, onDone, defaultProjectId, 
         <div className="wizard-footer">
           {step > 0 && step < 3 && <button className="btn-secondary" onClick={() => setStep(s => s - 1)}>{t('up.back')}</button>}
           <div className="wizard-footer-spacer" />
-          {step === 0 && !bulkMode && <button data-testid="wizard-upload" className="btn-primary" onClick={handleUpload} disabled={!file || uploading}>{uploading ? t('g.uploading') : t('up.btn_upload')}</button>}
+          {step === 0 && !bulkMode && <button data-testid="wizard-upload" className="btn-primary" onClick={handleUpload} disabled={!file || uploading} title={!uploading && !file ? t('up.reason_missing_step') : undefined}>{uploading ? t('g.uploading') : t('up.btn_upload')}</button>}
           {step === 0 && bulkMode && <button className="btn-primary" onClick={onClose}>{t('up.finish_review')}</button>}
-          {step === 1 && <button data-testid="wizard-configure" className="btn-primary" onClick={handleConfigure} disabled={!projectId || !docType || configuring}>{configuring ? t('up.busy_parsing') : t('up.preview_next')}</button>}
+          {step === 1 && <button data-testid="wizard-configure" className="btn-primary" onClick={handleConfigure} disabled={!projectId || !docType || configuring} title={!configuring && (!projectId || !docType) ? t('up.reason_missing_step') : undefined}>{configuring ? t('up.busy_parsing') : t('up.preview_next')}</button>}
           {/* T39: khóa Hoàn tất khi thiếu dữ liệu — không POST commit 0 dòng. */}
-          {step === 2 && <button data-testid="wizard-commit" className="btn-primary" onClick={handleCommit} disabled={committing || !(preview?.total_rows > 0)} title={preview?.total_rows > 0 ? undefined : t('up.preview_required')}>{committing ? t('up.busy_inserting') : t('up.confirm_insert')}</button>}
+          {step === 2 && <button data-testid="wizard-commit" className="btn-primary" onClick={handleCommit} disabled={committing || !(preview?.total_rows > 0)} title={!committing && !(preview?.total_rows > 0) ? t('up.preview_required') : undefined}>{committing ? t('up.busy_inserting') : t('up.confirm_insert')}</button>}
           {step === 3 && <button className="btn-primary" onClick={onClose}>{t('up.close')}</button>}
         </div>
     </Modal>

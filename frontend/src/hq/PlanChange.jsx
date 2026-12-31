@@ -232,7 +232,7 @@ export default function PlanChange() {
   const deptMap = new Map(departmentsList.map((item) => [Number(item.id), item]));
   const stepNav = <ol className="workflow-steps" data-testid="planner-workflow">{FLOW.map((step, index) => (
     <li key={step} aria-current={index === activeIndex ? 'step' : undefined}>
-      <button type="button" data-testid={`planner-step-${step}`} disabled={!stepAvailable(index)} onClick={() => setStage(step)}>
+      <button type="button" data-testid={`planner-step-${step}`} disabled={!stepAvailable(index)} title={!stepAvailable(index) ? t('planner.reason_step_locked') : undefined} onClick={() => setStage(step)}>
         <span>{index + 1}</span>{t(`ux.step.${step}`)}
       </button>
     </li>
@@ -331,7 +331,7 @@ export default function PlanChange() {
           </section>
           {draft.status === 'DRAFT' && <section className="planner-decision-form" data-testid="planner-review-actions">
             {mayApprove ? <><label>{t('planner.approval_reason')} <textarea data-testid="planner-approval-reason" value={approvalReason} onChange={(event) => setApprovalReason(event.target.value)} /></label>
-              <div className="planner-action-row"><button className="btn" data-testid="planner-approve" disabled={busy || !approvalReason.trim() || plan?.status !== 'FEASIBLE' || plan?.calendar?.status !== 'APPROVED'} onClick={approve}>{t('planner.approve')}</button>
+              <div className="planner-action-row"><button className="btn" data-testid="planner-approve" disabled={busy || !approvalReason.trim() || plan?.status !== 'FEASIBLE' || plan?.calendar?.status !== 'APPROVED'} title={!busy && (!approvalReason.trim() || plan?.status !== 'FEASIBLE' || plan?.calendar?.status !== 'APPROVED') ? t('planner.reason_approve_locked') : undefined} onClick={approve}>{t('planner.approve')}</button>
                 <button className="btn btn-secondary" disabled={busy || !approvalReason.trim()} onClick={() => act(async () => { setDraft(await request(`${base}/${draft.id}/reject`, { method: 'POST', body: { reason: approvalReason } })); setStage('decision'); })}>{t('planner.reject')}</button></div>
             </> : <PageState kind="empty" reason={t('planner.awaiting_ceo_admin')} />}
           </section>}

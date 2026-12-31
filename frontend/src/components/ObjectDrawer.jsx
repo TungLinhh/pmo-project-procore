@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { useEscape } from '../hooks/useEscape.js';
 import { authorizedFetch } from '../api/index.js';
 import { toast } from './toast.js';
 import { DataState } from './DataState.jsx';
 import LineageView from './LineageView.jsx';
+import BackButton from './BackButton.jsx';
+import { useBackNavigation } from './useBackNavigation.js';
 import { downloadUploadFile } from '../utils/source-download.js';
 import { t, useLang } from '../i18n/index.js';
 import { formatApiDate, formatApiDay, formatApiNumber } from '../utils/datetime.js';
@@ -137,6 +139,9 @@ export default function ObjectDrawer({
   onOpenFile,
 }) {
   const lang = useLang();
+  const { pushPanel } = useBackNavigation();
+  const [entityStack, setEntityStack] = useState([]);
+  const navViaDrawerRef = useRef(false);
   const canFetch = Boolean(open && entityType && entityId != null && entityId !== '');
   const resource = useAsyncResource(
     canFetch ? JSON.stringify([apiBasePath, entityType, entityId]) : null,
@@ -168,6 +173,37 @@ export default function ObjectDrawer({
     null,
   );
 
+  const navigateEntity = useCallback((nextType, nextId) => {
+    if (!onNavigate || !nextType || nextId == null) return;
+    navViaDrawerRef.current = true;
+    const currentEntity = resource.data?.detail?.entity || null;
+    const currentTitle = entityRowTitle(currentEntity, null) || `${entityType} #${entityId}`;
+    setEntityStack((prev) => [...prev, { entityType, entityId, title: currentTitle }]);
+    onNavigate(nextType, nextId);
+  }, [entityId, entityType, onNavigate, resource.data]);
+
+  const goBackEntity = useCallback(() => {
+    if (entityStack.length === 0) {
+      onClose?.();
+      return;
+    }
+    const prev = entityStack[entityStack.length - 1];
+    setEntityStack((s) => s.slice(0, -1));
+    if (prev && onNavigate) onNavigate(prev.entityType, prev.entityId);
+  }, [entityStack, onClose, onNavigate]);
+
+  const handleClose = useCallback(() => {
+    setEntityStack([]);
+    onClose?.();
+  }, [onClose]);
+
+  // Register drawer in global NavigationHistory so shell/Esc/back buttons pop cleanly.
+  useEffect(() => {
+    if (!open) return undefined;
+    const label = entityStack.length > 0 ? entityStack[entityStack.length - 1].title : t('ui.close_panel');
+    return pushPanel(label, goBackEntity);
+  }, [open, entityStack, goBackEntity, pushPanel]);
+
   const handleOpenLineageNode = (node) => {
     if (!node) return;
     if (node.kind === 'file') {
@@ -180,10 +216,10 @@ export default function ObjectDrawer({
       return;
     }
     // Node table/audit không mang rowId nên tự bị bỏ qua ở đây.
-    if (node.entityType && node.rowId != null) onNavigate?.(node.entityType, node.rowId);
+    if (node.entityType && node.rowId != null) navigateEntity(node.entityType, node.rowId);
   };
 
-  useEscape(Boolean(open), onClose);
+  useEscape(Boolean(open), handleClose);
 
   const drawerRef = useRef(null);
   const openerRef = useRef(null);
@@ -234,7 +270,7 @@ export default function ObjectDrawer({
     <div
       className="object-drawer-backdrop"
       data-testid="object-drawer-backdrop"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <aside
         ref={drawerRef}
@@ -248,11 +284,20 @@ export default function ObjectDrawer({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="object-drawer-header">
-          <div>
+          <div style={{ minWidth: 0 }}>
+            {entityStack.length > 0 && (
+              <BackButton
+                onClick={goBackEntity}
+                label={t('ui.previous_entity')}
+                fallbackLabel={entityStack[entityStack.length - 1]?.title}
+                className="object-drawer-back"
+                testId="object-drawer-back"
+              />
+            )}
             <h2>{title}</h2>
             <small>{entityType} #{String(entityId ?? '')}</small>
           </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} data-testid="object-drawer-close">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleClose} data-testid="object-drawer-close">
             {t('g.close')}
           </button>
         </div>
@@ -338,7 +383,7 @@ export default function ObjectDrawer({
                                   <button
                                     type="button"
                                     className="btn btn-secondary btn-sm"
-                                    onClick={() => onNavigate(link.toEntity, sample.id)}
+                                    onClick={() => navigateEntity(link.toEntity, sample.id)}
                                     data-testid="object-drawer-link"
                                     data-entity-type={link.toEntity}
                                     data-entity-id={sample.id}

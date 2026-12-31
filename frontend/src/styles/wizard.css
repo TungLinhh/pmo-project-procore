@@ -28,7 +28,7 @@
 .wizard-close:hover { background: var(--c-surface-2); }
 
 .wizard-steps {
-  display: flex; padding: 16px 24px;
+  display: flex; padding: 10px 18px;
   border-bottom: 1px solid var(--c-border);
   background: var(--c-surface-2);
 }
@@ -64,7 +64,7 @@
 
 .wizard-dropzone {
   border: 2px dashed var(--c-border);
-  border-radius: 12px; padding: 48px 24px;
+  border-radius: 12px; padding: 28px 18px;
   text-align: center; cursor: pointer;
   background: var(--c-surface-2);
   transition: all 0.2s;

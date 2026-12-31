@@ -203,7 +203,21 @@ export default function Submittals() {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id} data-testid="submittal-row" data-status={row.status} onClick={() => openDetail(row.id)} style={{ cursor: 'pointer' }}>
+                <tr
+                  key={row.id}
+                  className="clickable-row"
+                  tabIndex={0}
+                  data-testid="submittal-row"
+                  data-status={row.status}
+                  onClick={() => openDetail(row.id)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget && e.target.closest?.('button,a,input,select,textarea')) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openDetail(row.id);
+                    }
+                  }}
+                >
                   <td><strong>{row.code}</strong></td>
                   <td>{label('type', row.type)}</td>
                   <td>{row.title_vi || t('g.no_data')}</td>
