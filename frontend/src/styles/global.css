@@ -684,6 +684,12 @@ body.theme-dark .filter-bar {
 body.theme-dark .page-header {
   border-color: var(--c-border);
 }
+body.theme-dark button.badge,
+body.theme-dark span.badge:not([class*="workflow-"]):not([class*="status-"]):not([class*="sev-"]) {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  border: 1px solid var(--c-border);
+}
 body.theme-dark .shell-sidebar {
   background: var(--c-surface);
   border-color: var(--c-border);

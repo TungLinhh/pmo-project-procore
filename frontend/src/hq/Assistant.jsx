@@ -102,9 +102,9 @@ function Citation({ c, nav, onInspectEntity }) {
     );
   }
   if (target) {
-    return <button className="badge" style={{ cursor: 'pointer', margin: '0 4px 4px 0' }} onClick={() => nav(target)} title={t('ai.btn_sources')} aria-label={`${t('ai.btn_sources')}: ${label}`}>{label}</button>;
+    return <button type="button" className="badge citation-badge" style={{ cursor: 'pointer', margin: '0 4px 4px 0' }} onClick={() => nav(target)} title={t('ai.btn_sources')} aria-label={`${t('ai.btn_sources')}: ${label}`}>{label}</button>;
   }
-  return <span className="badge" style={{ margin: '0 4px 4px 0' }} title={t('ai.source_record')}>{label}</span>;
+  return <span className="badge citation-badge" style={{ margin: '0 4px 4px 0' }} title={t('ai.source_record')}>{label}</span>;
 }
 
 const ASSISTANT_TABS = [
